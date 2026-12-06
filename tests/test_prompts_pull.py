@@ -21,7 +21,7 @@ def _load(name: str, relative: str):
 
 pull = _load("scripts.prompts_pull", "scripts/prompts_pull.py")
 
-BUNDLED = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static.md"
+BUNDLED = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
 
 
 @pytest.fixture(autouse=True)
@@ -56,7 +56,7 @@ class TestFetch:
 
         assert pull.fetch_text(client, label="production") == "LIVE TEXT"
         assert client.calls[0] == {
-            "name": "piloti-system-static",
+            "name": "chat-system-static-deep",
             "label": "production",
             "cache_ttl_seconds": 0,
             "type": "text",
@@ -90,7 +90,7 @@ class TestWriteFallback:
         assert pull.write_fallback("SOME PROMPT", target) is False
 
     def test_the_bundled_file_round_trips_through_a_pull(self, tmp_path: Path):
-        bundled = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static.md"
+        bundled = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
         target = tmp_path / "copy.md"
         target.write_text(bundled.read_text(encoding="utf-8"), encoding="utf-8")
 

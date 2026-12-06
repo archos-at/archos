@@ -14,18 +14,22 @@ import { Label } from '@/components/ui/label'
 import { isCoarsePointer } from '@/components/ui/overlay-focus'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
+import { RichTextEditor, type RichTextImageRefusal } from '@/components/ui/rich-text-editor'
 import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useTranslations } from '@/i18n'
 import { feedbackCopy } from '@/i18n/namespaces/feedback'
 import { capturePosthog, getPosthogSupportContext } from '@/lib/analytics/posthog'
 import {
   captureFeedbackContext,
+  uploadFeedbackImage,
   type SubmitProductFeedbackRequest,
   type SubmitProductFeedbackResult,
 } from '@/lib/product-feedback/client'
 import {
   type SubmittedProductFeedbackView,
+  PRODUCT_FEEDBACK_IMAGE_ACCEPT,
+  PRODUCT_FEEDBACK_IMAGE_BYTES_MAX,
+  PRODUCT_FEEDBACK_IMAGES_MAX,
   PRODUCT_FEEDBACK_KINDS,
   PRODUCT_FEEDBACK_MESSAGE_MAX,
   PRODUCT_FEEDBACK_MESSAGE_MIN,
@@ -75,11 +79,9 @@ export function FeedbackForm({
   const [error, setError] = React.useState<string | null>(null)
   const [showLengthHint, setShowLengthHint] = React.useState(false)
   const [captured] = React.useState(() => captureFeedbackContext())
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null)
-
-  React.useEffect(() => {
-    if (!isCoarsePointer()) textareaRef.current?.focus()
-  }, [])
+  const [focusEditor] = React.useState(() => !isCoarsePointer())
+  const [imageNote, setImageNote] = React.useState<RichTextImageRefusal | null>(null)
+  const [imagesUploading, setImagesUploading] = React.useState(false)
 
   const setBusy = (next: boolean): void => {
     setSending(next)
@@ -88,14 +90,15 @@ export function FeedbackForm({
 
   const trimmedLength = message.trim().length
   const tooShort = trimmedLength < PRODUCT_FEEDBACK_MESSAGE_MIN
+  const tooLong = message.length > PRODUCT_FEEDBACK_MESSAGE_MAX
 
   async function send(): Promise<void> {
     if (sending) return
     if (tooShort) {
       setShowLengthHint(true)
-      textareaRef.current?.focus()
       return
     }
+    if (tooLong || imagesUploading) return
     setError(null)
     setBusy(true)
     const result = await submit({
@@ -121,6 +124,7 @@ export function FeedbackForm({
   }
 
   function handleKeyDown(event: React.KeyboardEvent): void {
+    if ((event.target as HTMLElement).isContentEditable) return
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
       void send()
@@ -169,20 +173,34 @@ export function FeedbackForm({
                 {t('dialog.counter', { count: message.length, max: PRODUCT_FEEDBACK_MESSAGE_MAX })}
               </span>
             </div>
-            <Textarea
+            <RichTextEditor
               id={messageId}
-              ref={textareaRef}
               value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              onBlur={() => trimmedLength > 0 && setShowLengthHint(true)}
+              onChange={(next) => {
+                setMessage(next)
+                setImageNote(null)
+              }}
               placeholder={t(`kinds.${kind}.placeholder`)}
-              maxLength={PRODUCT_FEEDBACK_MESSAGE_MAX}
               disabled={sending}
-              aria-invalid={showLengthHint && tooShort}
-              aria-describedby={`${messageId}-hint`}
-              className="max-h-[40dvh] min-h-32"
-              data-testid="feedback-message"
+              autoFocus={focusEditor}
+              invalid={(showLengthHint && tooShort) || tooLong}
+              ariaLabel={t('dialog.messageLabel')}
+              ariaDescribedBy={`${messageId}-hint`}
+              className="max-h-[50dvh]"
+              testId="feedback-message"
+              uploadImage={uploadFeedbackImage}
+              acceptImages={PRODUCT_FEEDBACK_IMAGE_ACCEPT}
+              maxImages={PRODUCT_FEEDBACK_IMAGES_MAX}
+              maxImageBytes={PRODUCT_FEEDBACK_IMAGE_BYTES_MAX}
+              onImageRefused={setImageNote}
+              onUploadingChange={setImagesUploading}
+              onSubmitShortcut={() => void send()}
             />
+            {imageNote && (
+              <p role="status" className="text-warning text-xs" data-testid="feedback-image-note">
+                {t(`dialog.images.${imageNote}`, { max: PRODUCT_FEEDBACK_IMAGES_MAX })}
+              </p>
+            )}
             {showLengthHint && tooShort ? (
               <FieldError id={`${messageId}-hint`}>{t('dialog.tooShort', { min: PRODUCT_FEEDBACK_MESSAGE_MIN })}</FieldError>
             ) : (
@@ -192,6 +210,8 @@ export function FeedbackForm({
                   <Kbd>↵</Kbd>
                 </KbdGroup>
                 {t('dialog.shortcut')}
+                <span aria-hidden>·</span>
+                {t('dialog.imagesHint')}
               </FieldDescription>
             )}
           </Field>
@@ -229,7 +249,12 @@ export function FeedbackForm({
         <Button type="button" variant="ghost" onClick={onCancel} disabled={sending}>
           {t('dialog.cancel')}
         </Button>
-        <Button type="submit" disabled={sending} data-testid="feedback-send">
+        <Button
+          type="submit"
+          disabled={sending || imagesUploading}
+          title={imagesUploading ? t('dialog.imagesUploading') : undefined}
+          data-testid="feedback-send"
+        >
           {sending && <Spinner className="size-4" />}
           {sending ? t('dialog.sending') : t('dialog.send')}
         </Button>

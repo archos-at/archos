@@ -1,3 +1,6 @@
+import { useAuth } from '@/adapters/auth'
+import { usePathname } from 'next/navigation'
+import { chatSideOf } from '@/components/shell/rail-mode'
 import {
   useState,
   useCallback,
@@ -33,7 +36,7 @@ import { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
 import { useDocumentReference } from '@/features/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { useLayoutStore } from '../../store'
-import { computePresetSourceIds } from '../../lib/source-presets'
+import { selectKnowledgeLayerOpen } from '../../source-catalog'
 import { FIELD_SIZING_CONTENT, TEXTAREA_MAX_HEIGHT_PX } from './composer-helpers'
 import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
@@ -48,7 +51,13 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { createDictationChannel, insertTranscript, type ComposerCaret } from '@/features/dictation'
+import {
+  createDictationChannel,
+  createDictationShortcut,
+  insertTranscript,
+  textBeforeDictation,
+  type ComposerCaret,
+} from '@/features/dictation'
 import { useFileUpload } from '@/features/documents'
 import type { TrackedFile } from '@/features/documents/types'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -105,8 +114,13 @@ export function useInputAreaController({
   })
 
   const currentConversationId = useChatStore((state) => state.currentConversation?.id)
-  const chatHasProject = useChatStore(
-    (state) => (state.currentConversation ? state.currentConversation.projectId : state.projectId) != null
+  const routeSide = chatSideOf(usePathname() ?? '')
+  const chatHasProject = useChatStore((state) =>
+    state.currentConversation
+      ? state.currentConversation.projectId != null
+      : routeSide !== undefined
+        ? routeSide !== null
+        : state.projectId != null
   )
   const canMention = canCollaborate && chatHasProject
   const ensureSession = useChatStore((state) => state.ensureSession)
@@ -163,21 +177,12 @@ export function useInputAreaController({
 
   const setChatSendFn = useChatStore((state) => state.setChatSendFn)
   useEffect(() => {
-    setChatSendFn(sendMessage)
+    setChatSendFn((content, options) => void sendMessage(content, options))
     return () => setChatSendFn(null)
   }, [sendMessage, setChatSendFn])
 
-  const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
-  const applySourcePreset = useLayoutStore((s) => s.applySourcePreset)
+  const knowledgeLayerAvailable = useLayoutStore(selectKnowledgeLayerOpen)
   const projectId = useChatStore((s) => s.projectId)
-
-  useEffect(() => {
-    if (!composerSubject) return
-    if (composerSubject.shelf && composerSubject.shelf !== 'project') return
-    const sources = useLayoutStore.getState().availableDataSources ?? []
-    applySourcePreset('project', computePresetSourceIds('project', sources))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composerSubject?.resourceId, composerSubject?.shelf, applySourcePreset])
 
   const isStreaming = useChatStore((s) => s.isStreaming)
 
@@ -219,6 +224,7 @@ export function useInputAreaController({
   })
 
   const isDisabledByAuth = !isAuthenticated
+  const { isLoading: authLoading } = useAuth()
   const isViewerInSharedThread = capabilities.deniedBy === 'read-only-role'
   const cannotChatInProject = capabilities.deniedBy === 'no-project-chat-permission'
   const cannotContribute = !capabilities.canContribute
@@ -261,7 +267,7 @@ export function useInputAreaController({
     if (composerPrefill === null || isDisabledByAuth) return
     const existingDraft = currentSessionId ? getComposerDraft(currentSessionId) : ''
     const composerHasText = message.trim().length > 0 || existingDraft.trim().length > 0
-    if (composerHasText) {
+    if (composerHasText && !composerPrefill.replace) {
       consumeComposerPrefill()
       return
     }
@@ -269,6 +275,7 @@ export function useInputAreaController({
     if (prefill === null) return
     setMessage(prefill.text)
     if (prefill.mentions && prefill.mentions.length > 0) setMentions(prefill.mentions)
+    else if (prefill.replace) setMentions([])
     if (currentSessionId) setComposerDraft(currentSessionId, prefill.text)
     requestAnimationFrame(() => {
       const el = textareaRef.current
@@ -288,7 +295,7 @@ export function useInputAreaController({
   ])
 
   const getPlaceholder = (): string => {
-    if (!isAuthenticated) return t('inputArea.signInToStart')
+    if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
     if (isResponseMode) return t('inputArea.typeResponse')
     if (steering) return t('inputArea.steer')
     if (typingAhead) return t('inputArea.typeAhead')
@@ -364,6 +371,7 @@ export function useInputAreaController({
   const slash = useSlashCommand({
     text: message,
     enabled: !cannotContribute && !isResponseMode,
+    projectId,
     onReplaceText: replaceComposerText,
   })
   syncSlashQueryRef.current = slash.syncQuery
@@ -405,7 +413,20 @@ export function useInputAreaController({
     [message, replaceComposerText]
   )
 
+  const draftRef = useRef(message)
+  useEffect(() => {
+    draftRef.current = message
+  }, [message])
+  const readDictationContext = useCallback(
+    () => screenChat(textBeforeDictation(draftRef.current, dictationCaretRef.current)).text,
+    [screenChat]
+  )
+
   const dictationChannel = useMemo(() => createDictationChannel(), [])
+  const dictationShortcut = useMemo(
+    () => createDictationShortcut(() => dictationChannel.get()),
+    [dictationChannel]
+  )
   const reportDictationError = useCallback(
     (text: string) => setComposerNote({ text, tone: 'error' }),
     []
@@ -598,7 +619,9 @@ export function useInputAreaController({
     slash,
     reference,
     handleTranscript,
+    readDictationContext,
     dictationChannel,
+    dictationShortcut,
     reportDictationError,
     explainDictation,
     threadAwaitsHuman,

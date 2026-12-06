@@ -226,62 +226,6 @@ class TestExtractFederalState:
         assert nr.extract_federal_state(None) is None
 
 
-def _render_registry() -> nr.NormRegistry:
-    entries = [
-        _entry(
-            "aschg",
-            rank="federal_law",
-            federal_state="",
-            short="ASchG",
-            title="ArbeitnehmerInnenschutzgesetz",
-            application="BrKons",
-            document_number="NOR40262244",
-        ),
-        _entry(
-            "bo-wien",
-            short="BO Wien",
-            title="Bauordnung für Wien",
-            federal_state="Wien",
-            binding_note="Macht die OIB-Richtlinien in Wien verbindlich.",
-        ),
-        _entry(
-            "bo-tirol",
-            short="Tiroler BO",
-            title="Tiroler Bauordnung",
-            federal_state="Tirol",
-            document_number="LTI40047551",
-        ),
-    ]
-    return nr.NormRegistry(entries=[nr.NormEntry.model_validate(e) for e in entries])
-
-
-class TestRenderPromptBlock:
-    def test_federal_lane_and_all_states_without_federal_state(self):
-        block = nr.render_prompt_block(_render_registry(), federal_state=None)
-
-        assert "Federal law (Bundesrecht):" in block
-        assert "ASchG" in block
-        assert "State law (Landesrecht) — Wien:" in block
-        assert "State law (Landesrecht) — Tirol:" in block
-        assert "Ausgabe Mai 2023" not in block
-
-    def test_focused_state_drops_other_states(self):
-        block = nr.render_prompt_block(_render_registry(), federal_state="Wien")
-
-        assert "Federal law (Bundesrecht):" in block
-        assert "State law (Landesrecht) — Wien:" in block
-        assert "Tirol" not in block  # other state's law entirely absent
-
-    def test_no_binding_note_is_rendered(self):
-        block = nr.render_prompt_block(_render_registry(), federal_state="Wien")
-
-        assert "Legal notes (curated):" not in block
-        assert "Macht die OIB-Richtlinien in Wien verbindlich." not in block
-
-    def test_render_block_for_prompt_none_when_missing(self, tmp_path):
-        assert nr.render_block_for_prompt(norms_dir=str(tmp_path / "nope")) is None
-
-
 class TestOibDocClass:
     @pytest.mark.parametrize(
         "filename,expected",
@@ -386,7 +330,7 @@ class TestLaneForHit:
         assert nr.lane_for_hit(collection="proj_123", doc_class="other") == ("project", "Projektwissen")
         assert nr.lane_for_hit(collection="archiv_org", doc_class="other") == ("office", "Bürobibliothek")
         assert nr.lane_for_hit(collection="s_chat", doc_class="other") == ("project", "Private Sitzung")
-        assert nr.lane_for_hit(collection="oib_knowledge", doc_class="other") == ("building_law_base", "Basisdokument")
+        assert nr.lane_for_hit(collection="base_corpus", doc_class="other") == ("building_law_base", "Basisdokument")
 
     def test_unknown_defaults_to_web(self):
         assert nr.lane_for_hit() == ("web", "Web")
@@ -399,7 +343,7 @@ class TestLaneForHit:
         )
 
     def test_explicit_doc_class_overrides_the_base_collection(self):
-        assert nr.lane_for_hit(collection="oib_knowledge", doc_class="law") == (
+        assert nr.lane_for_hit(collection="base_corpus", doc_class="law") == (
             "building_law_ris",
             "Rechtsquelle (RIS)",
         )
@@ -563,26 +507,10 @@ class TestNonRisEntries:
         entry.update(over)
         return entry
 
-    def test_web_source_entry_loads_and_renders_with_source(self, tmp_path):
+    def test_web_source_entry_loads(self, tmp_path):
         registry = nr.load_registry(self._write(tmp_path, [self._base()]))
         assert registry is not None and registry.entries[0].id == "ma37"
-        block = nr.render_prompt_block(registry, federal_state="Wien")
-        assert "Authority information" in block
-        assert "Source: https://www.wien.gv.at/x" in block
-
-    def test_entry_with_both_urls_renders_both(self, tmp_path):
-        entry = self._base(full_law_url="https://www.ris.bka.gv.at/GeltendeFassung/x")
-        registry = nr.load_registry(self._write(tmp_path, [entry]))
-        block = nr.render_prompt_block(registry, federal_state="Wien")
-        assert "Full text: https://www.ris.bka.gv.at/GeltendeFassung/x" in block
-        assert "Source: https://www.wien.gv.at/x" in block
-
-    def test_norm_extern_stub_renders_kein_volltext(self, tmp_path):
-        stub = self._base(id="oenorm", rank="external_standard", federal_state="", source_url="")
-        registry = nr.load_registry(self._write(tmp_path, [stub]))
-        block = nr.render_prompt_block(registry)
-        assert "External standards" in block
-        assert "no full text available" in block
+        assert registry.entries[0].source_url == "https://www.wien.gv.at/x"
 
     def test_law_rank_without_ris_pointer_is_dropped(self, tmp_path):
         bad = self._base(id="bad-law", rank="state_law")
@@ -633,8 +561,8 @@ class TestParcelNote:
         d.mkdir(parents=True)
         (d / "registry.yml").write_text(yaml.safe_dump({"version": 1, "entries": []}), encoding="utf-8")
         parsed = yaml.safe_load(open("configs/norms/at/registry.yml"))
-        assert nr.NormsFile.model_validate(parsed).corpus_collection == "oib_knowledge"
-        assert nr.NormsFile(version=1, entries=[]).corpus_collection == "oib_knowledge"
+        assert nr.NormsFile.model_validate(parsed).corpus_collection == "base_corpus"
+        assert nr.NormsFile(version=1, entries=[]).corpus_collection == "base_corpus"
 
 
 class TestGuessDisplayTitle:

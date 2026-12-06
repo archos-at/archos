@@ -73,7 +73,7 @@ The first slices serve DACH concretely: feld72 in Vienna, German offices from th
 | Layer | Coupling [V] |
 |---|---|
 | Detection | one `CountryProfile`; `resolve_country` maps `other` to `at` and `de`, `ch` to an AT fallback (`norm_registry.py:544-591`); no country in `RequestContext` |
-| Prompt | `chat_static.md` (fallback of Langfuse `piloti-system-static`) hard-codes the Austrian chain and OIB few-shots | <!-- brand-history -->
+| Prompt | `chat_static_deep.md` (fallback of Langfuse `piloti-system-static`) hard-codes the Austrian chain and OIB few-shots | <!-- brand-history -->
 | Rules | OIB verdicts without a country gate (`applicability.py:462-479`, `oib/applicable-standards.ts`); GK in `derivations.ts`; `bim/rules.ts` |
 | Corpus | editions only in filenames, stripped from the family key (`clause_chunking.py:578`); `office_id` written, never filtered (`vector_store/scope.py`) |
 | Setup | typed address stored as confirmed; `country=at` for `outside_austria` (`intake-seed.ts:66-76`); phase label "Einreichplanung" (`project-basis.ts:93-107`) |
@@ -134,7 +134,7 @@ The first slices serve DACH concretely: feld72 in Vienna, German offices from th
 | Locale | person | UI and answer language | legal terms, law |
 | Area of law | `areas[]` on a work | grouping, coverage page, golden strata | bindingness |
 
-**Invariant A1.** No axis is inferred from another. A turn with no site and no named place gets `site_unknown`: no role is assigned, and home-country law is only labelled `information`. A typed address with a stated country and Land resolves there as `unverified`.
+**Invariant A1.** No axis is inferred from another. A turn with no site and no named place gets `site_unknown`: no role is assigned, and home-country law is only labelled `information`. A question for a requirement gets no figure, not even as orientation: the answer asks for the place (golden A3). A typed address with a stated country and Land resolves there as `unverified`.
 
 **Connecting factors.** HOAI § 1 attaches to an office seated in Germany, VgV to a public contracting authority above the thresholds, the RDG to where legal services are rendered, ÖNORM B 2110 to a contract. Such works carry `connects_by` (`office_seat`, `client`, `contract`, `professional`). Until P1 adds their date sources, they render as `information` with "Anwendbarkeit hängt von Bürositz, Auftraggeber oder Vertrag ab". Germany `open` therefore never tells a private client's project that VgV binds.
 
@@ -960,7 +960,7 @@ This is an example sequence, not a commitment. Migrations start at 0193 [V]. Eac
 | 01-18 | **B8** naming, labels | SourceKind; labels from node records; `at-only-terms.spec.ts`; `knowledge_unavailable` | no Fluchtniveau in a Munich project |
 | 01-25 | **A9** office coverage | region records; contribution | a CH-GR record answers for its office only |
 | 01-25 | **B9** privacy | inventory, erasure, retention ratchet, receipts, backup encryption | removal scan across every store |
-| 2027-03 | **Contract step** (ask first) | drops `norm_registry`, `oib_knowledge`; `pg_dump`, Qdrant snapshot kept 30 d, read alias | 14 days with every org on the new path |
+| 2027-03 | **Contract step** (ask first) | drops `norm_registry` (the corpus is `base_corpus` since 2026-11); `pg_dump`, Qdrant snapshot kept 30 d, read alias | 14 days with every org on the new path |
 
 PR order inside A4: queue and approvals, then preview and golden runs, then rollback and kit. Inside B4: access types, then engines, then sandbox, then the RIS move.
 

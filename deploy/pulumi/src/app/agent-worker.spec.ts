@@ -151,8 +151,9 @@ describe("the agent-worker tier", () => {
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });
 
-  it("sets its floor per stack: zero in dev, one warm worker in prod", () => {
-    expect(stackConfigValue("prod", "agentWorkerMinReplicas")).toBe("1");
-    expect(stackConfigValue("dev", "agentWorkerMinReplicas")).toBe("0");
+  it("keeps one research worker up on every stack, or no run is ever queued for KEDA to see", () => {
+    for (const stack of ["dev", "prod"]) {
+      expect(Number(stackConfigValue(stack, "agentWorkerMinReplicas")), `${stack} lets the research tier reach zero`).toBeGreaterThanOrEqual(1);
+    }
   });
 });

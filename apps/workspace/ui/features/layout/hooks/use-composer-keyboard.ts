@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '@/features/chat/store'
+import { applyEdit, entersNewlineByDefault, newlineEdit } from '../lib/composer-newline'
 import type { MentionPickerHandle } from '@/features/collaboration/components/MentionPicker'
 import type { useDocumentReference } from '@/features/search'
 import type { useSlashCommand } from '@/features/skills/hooks/use-slash-command'
@@ -35,9 +36,10 @@ export function useComposerKeyboard({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      const submit = (): void => void handleSubmit()
 
-      if (slash.handleKeyDown(e, handleSubmit)) return
-      if (reference.handleKeyDown(e, handleSubmit)) return
+      if (slash.handleKeyDown(e, submit)) return
+      if (reference.handleKeyDown(e, submit)) return
 
       if (mentionPickerOpen) {
         if (e.key === 'ArrowDown') {
@@ -54,7 +56,7 @@ export function useComposerKeyboard({
           e.preventDefault()
           if (mentionPickerRef.current?.selectActive()) return
           setMentionDismissed(true)
-          if (e.key === 'Enter') handleSubmit()
+          if (e.key === 'Enter') submit()
           return
         }
         if (e.key === 'Escape') {
@@ -67,13 +69,20 @@ export function useComposerKeyboard({
       }
 
       if (e.key !== 'Enter') return
-      if (e.shiftKey) return
+      if (e.shiftKey || (entersNewlineByDefault() && !e.metaKey && !e.ctrlKey)) {
+        const field = e.currentTarget
+        const edit = newlineEdit(field.value, field.selectionStart, field.selectionEnd)
+        if (!edit) return
+        e.preventDefault()
+        applyEdit(field, edit)
+        return
+      }
       if (e.repeat) {
         e.preventDefault()
         return
       }
       e.preventDefault()
-      handleSubmit()
+      submit()
     },
     [handleSubmit, mentionPickerOpen, slash, reference]
   )

@@ -1,6 +1,6 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
-import { bindAbbreviations } from './document-names'
+import { bindAbbreviations, nameForPerson } from './document-names'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -10,6 +10,7 @@ export interface WorkParts {
   result: string
   tone: WorkTone
   note?: string
+  detail?: string
 }
 
 export interface WorkFold {
@@ -217,21 +218,19 @@ const searchVerb = (t: Translator, action: StoredAction): string => {
   return t(`thinking.work.verb.search${mode}${action.target ? 'In' : ''}`)
 }
 
-const searchObject = (t: Translator, action: StoredAction): string => {
-  const { target } = action
-  const query = action.query ? quoteQuery(t, action.query) : ''
-  if (target && query)
-    return t('thinking.work.object.queryIn', { target: breadcrumb(target), query })
-  if (target) return breadcrumb(target)
-  const shelf = shelfPhrase(t, action)
-  if (!query) return shelf
-  return shelf
-    ? t('thinking.work.object.queryShelf', { query, shelf })
-    : t('thinking.work.object.query', { query })
-}
+const searchObject = (t: Translator, action: StoredAction): string =>
+  action.title?.trim() || (action.target ? breadcrumb(action.target) : shelfPhrase(t, action))
 
 const quotedQuery = (t: Translator, query: string | undefined): string =>
   query ? t('thinking.work.object.query', { query: quoteQuery(t, query) }) : ''
+
+const SEARCHED_FOR = new Set<StoredAction['verb']>(['search', 'law', 'lookup', 'web'])
+
+const searchedFor = (t: Translator, action: StoredAction): string | undefined =>
+  SEARCHED_FOR.has(action.verb) && !action.mount ? quotedQuery(t, action.query) || undefined : undefined
+
+export const documentName = (action: Pick<StoredAction, 'title' | 'target'>): string =>
+  action.title?.trim() || nameForPerson(action.target) || ''
 
 const placeObject = (
   t: Translator,
@@ -240,6 +239,7 @@ const placeObject = (
   where?: string
 ): string => {
   const name = bindAbbreviations(target)
+  if (!name) return ''
   if (!pages) return name
   if (isClause(pages))
     return t('thinking.work.object.clause', { target: name, pages: clauseLabel(pages) })
@@ -278,33 +278,25 @@ const verbAndObject = (
 ): { verb: string; object: string } => {
   const placed = placeVerbAndObject(t, action)
   if (placed) return placed
-  const { verb, query, target, pages } = action
+  const { verb, target, pages } = action
+  const named = documentName(action)
   switch (verb) {
     case 'search':
       return { verb: searchVerb(t, action), object: searchObject(t, action) }
     case 'list':
       return { verb: t('thinking.work.verb.list'), object: target ? breadcrumb(target) : '' }
     case 'read':
-      return {
-        verb: t('thinking.work.verb.read'),
-        object: target ? placeObject(t, target, pages) : '',
-      }
+      return { verb: t('thinking.work.verb.read'), object: placeObject(t, named, pages) }
     case 'look':
-      return {
-        verb: t('thinking.work.verb.look'),
-        object: target ? placeObject(t, target, pages, where) : '',
-      }
+      return { verb: t('thinking.work.verb.look'), object: placeObject(t, named, pages, where) }
     case 'law':
-      return {
-        verb: t('thinking.work.verb.law'),
-        object: target ? bindAbbreviations(target) : quotedQuery(t, query),
-      }
+      return { verb: t('thinking.work.verb.law'), object: target ? bindAbbreviations(target) : '' }
     case 'lookup':
     case 'web':
     case 'model':
-      return { verb: t(`thinking.work.verb.${verb}`), object: quotedQuery(t, query) }
+      return { verb: t(`thinking.work.verb.${verb}`), object: '' }
     case 'workspace':
-      return { verb: t('thinking.work.verb.workspace'), object: target ?? '' }
+      return { verb: t('thinking.work.verb.workspace'), object: '' }
     case 'measure':
       return {
         verb: t(
@@ -312,7 +304,7 @@ const verbAndObject = (
             ? 'thinking.work.verb.measurePrinted'
             : 'thinking.work.verb.measure'
         ),
-        object: target ? placeObject(t, target, pages) : '',
+        object: placeObject(t, named, pages),
       }
   }
 }
@@ -353,9 +345,11 @@ export function workParts(
   const named = verbAndObject(t, action, where)
   const object = folded ? foldedObject(t, action, folded.count) : named.object
   const verb = folded && !FOLD_KEEPS_VERB.has(sentenceKind(action)) ? '' : named.verb
-  const parts = object
-    ? { verb, object }
-    : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }
+  const detail = folded ? undefined : searchedFor(t, action)
+  const parts = {
+    ...(object ? { verb, object } : { verb: '', object: t(`thinking.work.fallback.${action.verb}`) }),
+    ...(detail ? { detail } : {}),
+  }
   if (running) return { ...parts, result: t('thinking.work.running'), tone: 'running' }
   if (action.status === 'running')
     return { ...parts, result: t('thinking.work.interrupted'), tone: 'interrupted' }
@@ -401,7 +395,8 @@ const incomplete = (
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
   const parts = workParts(t, action)
-  const object = name || (parts.verb ? parts.object : '')
+  const searched = SEARCHED_FOR.has(action.verb) && !action.mount
+  const object = name || (parts.verb && !searched ? parts.object : '')
   return object
     ? t(`thinking.work.done.${sentenceKind(action)}`, { name: object })
     : t(`thinking.work.doneFallback.${action.verb}`)
@@ -410,5 +405,6 @@ export function settledHead(t: Translator, action: StoredAction, name?: string):
 export const workPartsText = (parts: WorkParts): string => {
   const head = [parts.verb, parts.object].filter(Boolean).join(' ')
   const said = parts.result ? `${head}: ${parts.result}` : head
-  return parts.tone === 'incomplete' && parts.note ? `${said} (${parts.note})` : said
+  const noted = parts.tone === 'incomplete' && parts.note ? `${said} (${parts.note})` : said
+  return parts.detail ? `${noted} – ${parts.detail}` : noted
 }

@@ -3,12 +3,14 @@
 import type { JSX } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { RevisionCompare } from './revision-compare'
-import type { CompareFile, CompareRegion, SourceLoader } from './types'
+import type { CompareFile, CompareMode, CompareRegion, SourceLoader } from './types'
 
 interface OpenState {
   older: CompareFile
   newer: CompareFile
   overlays: readonly CompareRegion[]
+  page: number
+  mode?: CompareMode
 }
 
 export interface RevisionCompareHandle {
@@ -16,6 +18,7 @@ export interface RevisionCompareHandle {
     older: CompareFile,
     newer: CompareFile,
     overlays?: readonly CompareRegion[],
+    at?: { page?: number; mode?: CompareMode },
   ) => void
   closeRevisionCompare: (older: CompareFile, newer: CompareFile) => boolean
   compareElement: JSX.Element | null
@@ -30,8 +33,8 @@ export function useRevisionCompare(
   const current = useRef<OpenState | null>(null)
 
   const openRevisionCompare = useCallback<RevisionCompareHandle['openRevisionCompare']>(
-    (older, newer, overlays = []) => {
-      current.current = { older, newer, overlays }
+    (older, newer, overlays = [], at = {}) => {
+      current.current = { older, newer, overlays, page: at.page ?? 1, mode: at.mode }
       setOpen(current.current)
     },
     [],
@@ -58,6 +61,8 @@ export function useRevisionCompare(
           older={open.older}
           newer={open.newer}
           overlays={open.overlays}
+          initialPage={open.page}
+          initialMode={open.mode}
           loadSource={loadSource}
           onClose={close}
           onOpenTextCompare={

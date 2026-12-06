@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronLeft, Folder, SquarePen } from 'lucide-react'
+import { Folder, SquarePen } from 'lucide-react'
 
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnap } from '@/components/motion'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -31,18 +31,22 @@ import { InboxBell } from '@/features/collaboration/components'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
 import { ProjectSwitcher, type ProjectSwitcherProject } from './project-switcher'
-import { SidebarUserMenu, type SidebarUser } from './sidebar-user-menu'
+import { SidebarUserMenu } from './sidebar-user-menu'
+import { shellAccount, type ShellAccount } from './shell-account'
+import { onSideChat } from './shell-side'
 import {
   railGroups,
   isSectionPathActive,
+  PROJECT_SETTINGS_SECTION,
   sectionLinkHref,
   type ProjectNavGroup,
   type ProjectSection,
 } from './project-sections'
-import { phoneBackTarget } from './phone-tabs'
-import { framesProjectPage } from './project-section-frame'
+import { phoneBackTarget } from './phone-back'
 import { useRecordRecentProject } from './recent-projects'
-import { ShellSearchButton } from './shell-search-button'
+import { framesProjectPage } from './project-section-frame'
+import { PhoneFloatingBar } from './phone-floating-bar'
+import { useShellOverlays } from './shell-overlays'
 import { RailActivePill } from './rail-active-pill'
 import { RailChatList, useRailChats } from './rail-chats'
 import { RailModeSwitch } from './rail-mode-switch'
@@ -51,7 +55,7 @@ import { NEW_PERSONAL_CHAT_HREF, PERSONAL_CHAT_PATH, PERSONAL_SHELF_PATH, type R
 import { ConnectionBand } from './connection-band'
 import { ShortcutKeys } from './shortcut-keys'
 import { LEADER_KEY } from './shortcuts'
-import { sectionAnchor } from '@/lib/onboarding/product-tour'
+import { TOUR_ANCHORS, sectionAnchor } from '@/lib/onboarding/product-tour'
 
 
 const SIDE_DIRECTION: Record<RailMode, number> = { personal: -1, project: 1 }
@@ -66,23 +70,19 @@ export function railActivePillId(iconRail: boolean, side: RailMode): string {
   return `rail-active-${side}-${iconRail ? 'icon' : 'full'}`
 }
 
-export interface AppSidebarProps {
+export interface AppSidebarProps extends ShellAccount {
   projectId: string | null
+  onSide?: boolean
   projects: ProjectSwitcherProject[]
-  user?: SidebarUser
-  organizationName?: string | null
-  authRequired: boolean
-  canManageOrganization?: boolean
-  canViewOrganization?: boolean
-  canManagePlatform?: boolean
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
   showModels?: boolean
-  showSkills?: boolean
+  showAutomation?: boolean
   canAccessInbox: boolean
   inboundMailEnabled?: boolean
   pathname?: string
   navigateSide?: (href: string) => void
+  phoneMenuMark?: React.ReactNode
 }
 
 export interface RailItemModel {
@@ -119,24 +119,22 @@ export function AppSidebar(props: AppSidebarProps) {
   )
 }
 
-function AppSidebarFrame({
-  projectId,
-  projects,
-  user,
-  organizationName = null,
-  authRequired,
-  canManageOrganization = false,
-  canViewOrganization = false,
-  canManagePlatform = false,
-  canAccessOfficeShelf = false,
-  canAccessOfficeStandards = false,
-  showModels = false,
-  showSkills = false,
-  canAccessInbox,
-  inboundMailEnabled = false,
-  pathname: pathnameOverride,
-  navigateSide,
-}: AppSidebarProps) {
+function AppSidebarFrame(props: AppSidebarProps) {
+  const {
+    projectId,
+    onSide = true,
+    projects,
+    organizationName = null,
+    canAccessOfficeShelf = false,
+    canAccessOfficeStandards = false,
+    showModels = false,
+    showAutomation = false,
+    canAccessInbox,
+    inboundMailEnabled = false,
+    pathname: pathnameOverride,
+    navigateSide,
+    phoneMenuMark,
+  } = props
   const routerPathname = usePathname()
   const pathname = pathnameOverride ?? routerPathname ?? ''
   const t = useTranslations(navCopy)
@@ -152,17 +150,23 @@ function AppSidebarFrame({
 
   const base = sideProjectId === null ? '' : `/app/projects/${sideProjectId}`
 
-  const isChatRoute = pathname === `${base}/chat` || pathname.startsWith(`${base}/chat/`)
+  const onChat = onSideChat(pathname, projectId, onSide)
   const iconRail = state === 'collapsed' && !isMobile && !peek
   const chatOpen = railChats ? (railChats.chatOpen ?? railChats.items.some((chat) => chat.current)) : false
-  const back = projectId === null ? null : phoneBackTarget(pathname, projectId)
-  const pageHasHeader = projectId === null || framesProjectPage(pathname, projectId)
-
+  const back = projectId === null || !onSide ? null : phoneBackTarget(pathname, projectId)
+  const menuOpen = useShellOverlays((s) => s.menuOpen)
+  const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
+  const paletteOpen = useShellOverlays((s) => s.paletteOpen)
   React.useEffect(() => {
-    pruneProjectSections(projects.map((project) => project.id))
-  }, [projects])
+    setMenuOpen(false)
+  }, [pathname, paletteOpen, setMenuOpen])
 
-  const groups: RailGroupModel[] = railGroups({ showSkills, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
+  const projectIds = React.useMemo(() => projects.map((project) => project.id), [projects])
+  React.useEffect(() => {
+    pruneProjectSections(projectIds)
+  }, [projectIds])
+
+  const groups: RailGroupModel[] = railGroups({ showAutomation, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
     (group) => ({
       key: group.group,
       label: group.group === 'org' && organizationName ? organizationName : t(`sectionGroups.${group.group}`),
@@ -185,9 +189,10 @@ function AppSidebarFrame({
   const projectItems: RailItemModel[] =
     mode === 'personal'
       ? personalRailItems(pathname, t, chatOpen, iconRail)
-      : groups
-          .filter((g) => g.key !== 'org')
-          .flatMap((g) => g.items)
+      : [
+          ...groups.filter((g) => g.key !== 'org').flatMap((g) => g.items),
+          ...(isMobile && sideProjectId !== null ? [projectOverviewItem(base, pathname, t)] : []),
+        ]
 
   const activePillId = railActivePillId(iconRail, mode)
   const railItem = (item: RailItemModel): React.JSX.Element => (
@@ -210,40 +215,20 @@ function AppSidebarFrame({
 
   return (
     <>
-      {/* The top of a phone page. Hidden on chat, whose toolbar is its own.
-          Where the page has a header (`ProjectSectionFrame`: every page but
-          the bare flows) this draws nothing: the page starts with its title,
-          whose line holds the way back and the search. What is left here is
-          the screen's top inset and the connection's line, which takes room
-          only while the link is not fine. No project name stands above a
-          phone page, as a band or as a crumb: the project is the first row of
-          „Mehr" in the tab bar (`PhoneTabBar`), and nowhere else on a phone. */}
-      <header
-        data-scope="project"
-        className={cn(
-          'bg-background w-full shrink-0 flex-col pt-[env(safe-area-inset-top)] md:hidden',
-          isChatRoute ? 'hidden' : 'flex'
-        )}
-      >
-        {/* A bare flow (the Einrichtung) has no page header: its way back and the search keep one 44px line. */}
-        {!pageHasHeader && (
-        <div data-slot="phone-bare-line" className="flex min-h-11 items-center gap-1 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))]">
-          {back && (
-            <Link
-              href={back.href}
-              aria-label={t('backTo', { label: t(`sections.${back.sectionKey}`) })}
-              className="text-muted-foreground hover:text-foreground active:bg-desk flex size-11 shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out motion-reduce:transition-none"
-            >
-              <ChevronLeft className="size-5" aria-hidden />
-            </Link>
-          )}
-          <ShellSearchButton className="ml-auto" />
-        </div>
-        )}
-        {isMobile && <ConnectionBand />}
-      </header>
+      <PhoneFloatingBar
+        onChat={onChat}
+        newChatHref={sideProjectId === null ? NEW_PERSONAL_CHAT_HREF : `/app/projects/${sideProjectId}/chat?new=1`}
+        back={back && !framesProjectPage(pathname, projectId!) ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
+        menuMark={phoneMenuMark}
+      />
 
-      <Sidebar collapsible="icon" peekOnHover data-scope={mode} aria-label={t(mode === 'personal' ? 'personalNavigation' : 'projectNavigation')}>
+      <Sidebar
+        collapsible="icon"
+        peekOnHover
+        drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title') }}
+        data-scope={mode}
+        aria-label={t(mode === 'personal' ? 'personalNavigation' : 'projectNavigation')}
+      >
         {/* `shrink-0` on the header and footer is load-bearing, not defensive.
             `SidebarContent` between them is `flex-1 basis-0`, whose scaled
             shrink factor is 0 — so under a height deficit the whole deficit
@@ -262,9 +247,9 @@ function AppSidebarFrame({
         >
           <SidebarBrand iconRail={iconRail} />
           <div className={cn('flex', iconRail ? 'mt-2 justify-center' : 'mb-1.5')}>
-            <RailModeSwitch mode={mode} collapsed={iconRail} navigate={navigateSide} />
+            <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={iconRail} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
           </div>
-          {projectId !== null && <ProjectRecorder projectId={projectId} />}
+          {projectId !== null && onSide && <ProjectRecorder projectId={projectId} />}
         </SidebarHeader>
 
         <SidebarContent className={cn('relative min-h-0 flex-1 gap-0 overflow-hidden', column)}>
@@ -286,7 +271,7 @@ function AppSidebarFrame({
               keeps it as a tile of its initials, on the selector's own line,
               so nothing below it moves when the rail opens under the pointer. */}
           {sideProjectId !== null && (
-            <div className={cn('mt-1 flex h-10 shrink-0 items-center pointer-coarse:h-11', iconRail && 'justify-center')}>
+            <div data-tour={TOUR_ANCHORS.projectSwitcher} className={cn('mt-1 flex h-10 shrink-0 items-center pointer-coarse:h-11', iconRail && 'justify-center')}>
               <ProjectSwitcher projects={projects} activeProjectId={sideProjectId} collapsed={iconRail} />
             </div>
           )}
@@ -340,25 +325,21 @@ function AppSidebarFrame({
           <div className={cn('relative flex min-w-0 items-center gap-1', iconRail ? 'flex-col-reverse' : 'w-full')} data-slot="rail-person">
             <div className={cn('min-w-0', !iconRail && 'flex-1')}>
               <SidebarUserMenu
-                user={user}
-                organizationName={organizationName}
-                authRequired={authRequired}
+                {...shellAccount(props)}
+                tourAnchor={TOUR_ANCHORS.account}
                 compact={iconRail}
                 avatarSizeClass="size-6"
                 menuSide={iconRail ? 'right' : 'top'}
                 menuAlign="end"
                 menuSideOffset={iconRail ? 24 : 6}
                 menuMatchTrigger={!iconRail}
-                canManageOrganization={canManageOrganization}
-                canViewOrganization={canViewOrganization}
-                canManagePlatform={canManagePlatform}
                 beforeChevron={canAccessInbox && !iconRail ? 'w-12' : undefined}
               />
             </div>
             {canAccessInbox && (
               <InboxBell
                 compact={iconRail}
-                tourAnchor={sectionAnchor('inbox')}
+                tourAnchor={TOUR_ANCHORS.inbox}
                 pathname={pathname}
                 className={iconRail ? undefined : 'absolute right-8 top-1/2 z-10 h-7 min-w-7 -translate-y-1/2 border-transparent px-1.5 pointer-coarse:h-9'}
               />
@@ -369,10 +350,12 @@ function AppSidebarFrame({
             so the one control a keyboard user lands on has to speak the app's
             language like every other. `iconRail` is already the collapse
             control's source of truth two rows up — same state, same wording. */}
-        <SidebarRail
-          aria-label={t('resizeSidebar')}
-          title={iconRail ? t('expandSidebarHint') : t('resizeSidebarHint')}
-        />
+        {!isMobile && (
+          <SidebarRail
+            aria-label={t('resizeSidebar')}
+            title={iconRail ? t('expandSidebarHint') : t('resizeSidebarHint')}
+          />
+        )}
       </Sidebar>
     </>
   )
@@ -383,6 +366,20 @@ function ProjectRecorder({ projectId }: { projectId: string }): null {
   useRecordProjectSection(projectId)
   useRecordRecentProject(projectId)
   return null
+}
+
+const UNDER_OVERVIEW: readonly string[] = ['settings', 'setup', 'intake']
+
+/** The desktop reaches the project's overview through the project selector; the drawer lists it, as the phone's tab did. */
+function projectOverviewItem(base: string, pathname: string, t: (key: string) => string): RailItemModel {
+  return {
+    key: 'settings',
+    href: `${base}/settings`,
+    icon: PROJECT_SETTINGS_SECTION.icon,
+    label: t('sections.settings'),
+    active: UNDER_OVERVIEW.some((segment) => pathname === `${base}/${segment}` || pathname.startsWith(`${base}/${segment}/`)),
+    waitingCount: null,
+  }
 }
 
 function personalRailItems(pathname: string, t: (key: string) => string, chatOpen: boolean, iconRail: boolean): RailItemModel[] {

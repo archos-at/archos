@@ -171,7 +171,7 @@ The workspace surfaces, each with its own doc:
 - **Files, Bürobibliothek and document roles:** [documents guide](../user-guides/documents.md), [the agent in the file system](filesystem-design.md), [document roles](document-roles.md)
 - **Building model (IFC):** [IFC models guide](../user-guides/bim-models.md)
 - **Tasks and jobs:** §5.12 below, and [projects guide, Jobs](../user-guides/projects.md#jobs-feature-flagged)
-- **Research and reports:** [reports the agent writes](../user-guides/agent-authored-reports.md), [deep research report](deep-research-report.md)
+- **Research and reports:** [reports the agent writes](../user-guides/agent-authored-reports.md)
 - **Team and access:** [collaboration lifecycle](collaboration-lifecycle.md), [sensitive data and access](../user-guides/sensitive-data-and-access.md)
 - **Office knowledge:** [project memory design](project-memory-design.md)
 - **Project mail:** [the E-Mail-Eingang and the E-Mail-Verläufe](inbound-mail.md), [Outlook archive import](mail-import.md)
@@ -199,7 +199,7 @@ different questions and reach the agent differently:
   uploaded documents, and chat attachments live as embeddings in Qdrant,
   queried per turn and scoped by the turn's signed scope (its decision, or a
   run's signed envelope):
-  `[oib_knowledge, archiv_<org>, proj_<id>, s_<conversation>]`. Legal claims
+  `[base_corpus, archiv_<org>, proj_<id>, s_<conversation>]`. Legal claims
   must ground here and are cited.
 - **Memory & context — "the briefing, carried every turn."** The intake profile
   and agent-curated project/org memory are compact text, **injected into every
@@ -216,7 +216,7 @@ project | web`) are a labelling dimension *within* it, not a second hierarchy:
 
 | Level | Documents (Qdrant) | Learned state (`app`) | Visible to |
 |---|---|---|---|
-| Platform | `oib_knowledge` (OIB corpus) | platform lessons | everyone |
+| Platform | `base_corpus` (OIB corpus) | platform lessons | everyone |
 | Organization | `archiv_<org>` (Archiv, ADR-0024, feature-gated) | — | that org |
 | Project | `proj_<id>` (uploaded documents) | project memory | project members |
 | Conversation | `s_<conversation>` (chat attachments) | — | that conversation |
@@ -374,7 +374,7 @@ marks it purged. Restore is possible only while the row is un-claimed.
 | **`jobs`** (Postgres) | backend | backend async-run info/access/events (deep research) — not a scheduled task, which is a `task_definitions` row in `app` (§5.12), document summaries |
 | **`checkpoints`** (Postgres) | backend | LangGraph conversation checkpoints (thread state) |
 | **SeaweedFS** (`grid-documents`) | BFF writes, backend/purger read | OIB PDFs + uploaded documents, keyed by org/project |
-| **Qdrant** | backend | two physical collections, `piloti_corpus` (the legal corpus, `oib_knowledge`) and `piloti_office` (everything an office uploads). The logical collections `archiv_<org>`, `proj_<id>`, `<proj>_r<folder>` and `s_<conversation>` are payload fields, and a request's scope is one filter compiled in `scope_filter` (ADR-0116). Memory and lessons are not in Qdrant — they live in `app`, with row-resident embeddings for recall ([semantic-notes.md](./semantic-notes.md)). |
+| **Qdrant** | backend | two physical collections, `piloti_corpus` (the legal corpus, `base_corpus`) and `piloti_office` (everything an office uploads). The logical collections `archiv_<org>`, `proj_<id>`, `<proj>_r<folder>` and `s_<conversation>` are payload fields, and a request's scope is one filter compiled in `scope_filter` (ADR-0116). Memory and lessons are not in Qdrant — they live in `app`, with row-resident embeddings for recall ([semantic-notes.md](./semantic-notes.md)). |
 
 Schema evolves via Drizzle migrations (`apps/workspace/migrations/`, applied on
 frontend start). → `docs/database/`.
@@ -473,5 +473,5 @@ What lives where in the checkout.
 | `docs/architecture/` | Architecture docs (see `backend-deep-dive.md`, `project-memory-design.md`, `docs/audit/citation-system-audit-2026-07.md` for the citation pipeline as built) |
 | `skills/` | API-consumer skill examples |
 | `scripts/` | Utility scripts, including `scripts/upload_oib_corpus.py` |
-| `releasenotes/` | reno release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
+| `releasenotes/` | Release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
 | `data/oib/` | A local, gitignored copy of the OIB Richtlinien PDFs for the evals and tests. The platform does not read it: the base corpus is uploaded through the admin UI into object storage |

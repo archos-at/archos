@@ -1,15 +1,41 @@
 import 'server-only'
 import { and, desc, eq, gte, inArray, isNull, lt, or, type SQL } from 'drizzle-orm'
+import { BadRequestError } from '@/lib/api/errors'
 import { getDb } from '@/lib/db'
 import { organizations } from '@/lib/db/schema/organizations'
-import { productFeedback, type NewProductFeedback, type ProductFeedback, type ProductFeedbackKind } from '@/lib/db/schema/product-feedback'
+import {
+  productFeedback,
+  productFeedbackImages,
+  type NewProductFeedback,
+  type ProductFeedback,
+  type ProductFeedbackKind,
+} from '@/lib/db/schema/product-feedback'
 
 export const PRODUCT_FEEDBACK_LIST_LIMIT = 50
 
-export async function insertProductFeedback(values: NewProductFeedback): Promise<ProductFeedback> {
+export async function insertProductFeedback(
+  values: NewProductFeedback,
+  imageIds: readonly string[] = []
+): Promise<ProductFeedback> {
   const db = getDb()
-  const [row] = await db.insert(productFeedback).values(values).returning()
-  return row
+  return db.transaction(async (tx) => {
+    const [row] = await tx.insert(productFeedback).values(values).returning()
+    if (imageIds.length === 0) return row
+    const claimed = await tx
+      .update(productFeedbackImages)
+      .set({ reportId: row.id })
+      .where(
+        and(
+          inArray(productFeedbackImages.id, [...imageIds]),
+          eq(productFeedbackImages.organizationId, values.organizationId),
+          eq(productFeedbackImages.userId, values.userId),
+          isNull(productFeedbackImages.reportId)
+        )
+      )
+      .returning({ id: productFeedbackImages.id })
+    if (claimed.length !== imageIds.length) throw new BadRequestError('An image in this message is not one you uploaded.')
+    return row
+  })
 }
 
 export async function setProductFeedbackTicket(

@@ -38,31 +38,31 @@ def _result(chunks, success=True, error=None, backend="llamaindex", query="q") -
 class TestResolveTargetCollections:
     def test_legacy_fixed_collection_ignores_session(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             use_fixed_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "s_abc") == ["oib_knowledge"]
+        assert _resolve_target_collections(config, "s_abc") == ["base_corpus"]
 
     def test_base_plus_session(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "s_abc") == ["oib_knowledge", "s_abc"]
+        assert _resolve_target_collections(config, "s_abc") == ["base_corpus", "s_abc"]
 
     def test_raw_conversation_id_is_normalized_to_session_collection(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, "abc") == ["oib_knowledge", "s_abc"]
+        assert _resolve_target_collections(config, "abc") == ["base_corpus", "s_abc"]
 
     def test_session_only_when_base_disabled(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=False,
             include_session_collection=True,
         )
@@ -70,13 +70,13 @@ class TestResolveTargetCollections:
 
     def test_project_collections_appended_in_order(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
             project_collections=["proj_a", "proj_b"],
         )
         assert _resolve_target_collections(config, "s_abc") == [
-            "oib_knowledge",
+            "base_corpus",
             "s_abc",
             "proj_a",
             "proj_b",
@@ -84,46 +84,47 @@ class TestResolveTargetCollections:
 
     def test_dedup_preserves_order(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
-            project_collections=["oib_knowledge", "s_abc", "proj_a", "proj_a"],
+            project_collections=["base_corpus", "s_abc", "proj_a", "proj_a"],
         )
-        assert _resolve_target_collections(config, "s_abc") == ["oib_knowledge", "s_abc", "proj_a"]
+        assert _resolve_target_collections(config, "s_abc") == ["base_corpus", "s_abc", "proj_a"]
 
     def test_no_session_available(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
-        assert _resolve_target_collections(config, None) == ["oib_knowledge"]
+        assert _resolve_target_collections(config, None) == ["base_corpus"]
 
     def test_empty_falls_back_to_base(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=False,
             include_session_collection=False,
         )
-        assert _resolve_target_collections(config, None) == ["oib_knowledge"]
+        assert _resolve_target_collections(config, None) == ["base_corpus"]
 
 
 class TestRestrictScopeToTurn:
-    def test_session_focus_drops_office_shelf_but_keeps_the_building_code(self):
+    @pytest.mark.parametrize("shelf", ["session", "project", "office_shelf"])
+    def test_an_open_file_keeps_every_shelf_in_the_search(self, shelf):
         from agent.common.focus_file import set_turn_intent
         from agent.common.source_kinds import Shelf
         from agent.knowledge.scoping import ScopedCollection
 
-        set_turn_intent(shelf="session")
+        set_turn_intent(file_name="Baubeschreibung.pdf", shelf=shelf)
         try:
             entries = [
-                ScopedCollection("oib_knowledge", Shelf.BASE),
+                ScopedCollection("base_corpus", Shelf.BASE),
                 ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
+                ScopedCollection("proj_1", Shelf.PROJECT),
                 ScopedCollection("s_1", Shelf.SESSION),
             ]
             kept = [entry.collection for entry in restrict_scope_to_turn(entries)]
-            assert "archiv_org" not in kept
-            assert set(kept) == {"s_1", "oib_knowledge"}
+            assert kept == ["base_corpus", "archiv_org", "proj_1", "s_1"]
         finally:
             set_turn_intent()
 
@@ -135,18 +136,26 @@ class TestRestrictScopeToTurn:
         set_turn_intent(source_preset="project")
         try:
             entries = [
-                ScopedCollection("oib_knowledge", Shelf.BASE),
+                ScopedCollection("base_corpus", Shelf.BASE),
                 ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
                 ScopedCollection("proj_1", Shelf.PROJECT),
                 ScopedCollection("s_1", Shelf.SESSION),
             ]
             assert [entry.collection for entry in restrict_scope_to_turn(entries)] == [
-                "oib_knowledge",
+                "base_corpus",
                 "proj_1",
                 "s_1",
             ]
         finally:
             set_turn_intent()
+
+
+@pytest.fixture
+def open_file():
+    from agent.common.focus_file import set_turn_intent
+
+    yield lambda name: set_turn_intent(file_name=name)
+    set_turn_intent()
 
 
 class TestMergeResults:
@@ -157,18 +166,40 @@ class TestMergeResults:
         assert merged.success is True
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.5), ("c.pdf", 0.7), ("b.pdf", 0.9)]
 
-    def test_focused_file_does_not_pad_with_other_corpora(self, monkeypatch):
-        monkeypatch.setattr(
-            "agent.common.focus_file.get_focused_file_name",
-            lambda: "upload.pdf",
-        )
-        monkeypatch.setattr(
-            "agent.common.focus_file.get_focused_shelf",
-            lambda: None,
-        )
+    def test_the_open_file_leads_and_the_other_documents_still_fill_the_slate(self, open_file):
+        open_file("upload.pdf")
         r1 = _result([_chunk(0.95, "upload.pdf"), _chunk(0.9, "archiv-plan.pdf")])
         merged = merge_results([r1], query="q", top_k=5, backend_name="llamaindex")
-        assert [c.file_name for c in merged.chunks] == ["upload.pdf"]
+        assert [c.file_name for c in merged.chunks] == ["upload.pdf", "archiv-plan.pdf"]
+
+    def test_a_better_match_elsewhere_reaches_the_slate_behind_the_open_file(self, open_file):
+        open_file("Baubeschreibung.pdf")
+        project = _result(
+            [
+                _chunk(0.91, "Brandschutzkonzept.pdf", rank=0, collection="proj_1"),
+                _chunk(0.88, "Brandschutzkonzept.pdf", rank=1, collection="proj_1"),
+                _chunk(0.42, "Baubeschreibung.pdf", rank=2, collection="proj_1"),
+            ]
+        )
+        law = _result([_chunk(0.8, "oib-rl_2.pdf", rank=0, collection="base_corpus")])
+        merged = merge_results([law, project], query="q", top_k=4, backend_name="llamaindex")
+        assert [c.file_name for c in merged.chunks] == [
+            "Baubeschreibung.pdf",
+            "oib-rl_2.pdf",
+            "Brandschutzkonzept.pdf",
+            "Brandschutzkonzept.pdf",
+        ]
+
+    def test_the_open_file_takes_no_more_than_its_share_of_the_slate(self, open_file):
+        open_file("Baubeschreibung.pdf")
+        own = [_chunk(0.9 - i / 100, "Baubeschreibung.pdf", rank=i) for i in range(5)]
+        other = [_chunk(0.5, "Brandschutzkonzept.pdf", rank=5)]
+        merged = merge_results([_result([*own, *other])], query="q", top_k=3, backend_name="llamaindex")
+        assert [c.file_name for c in merged.chunks] == [
+            "Baubeschreibung.pdf",
+            "Baubeschreibung.pdf",
+            "Brandschutzkonzept.pdf",
+        ]
 
     def test_truncates_to_top_k_of_the_fused_order(self):
         r1 = _result([_chunk(0.5, "a.pdf", rank=0), _chunk(0.9, "b.pdf", rank=1), _chunk(0.1, "c.pdf", rank=2)])
@@ -214,7 +245,7 @@ class TestMergeResults:
 
 
 class TestMergeEmbeddingMismatch:
-    def _mismatch(self, collection: str = "oib_knowledge"):
+    def _mismatch(self, collection: str = "base_corpus"):
         return _result(
             [],
             success=False,
@@ -234,7 +265,7 @@ class TestMergeEmbeddingMismatch:
 
     def test_mismatch_exception_layer_is_an_error(self):
         merged = merge_results(
-            [RuntimeError("Collection 'oib_knowledge' embedding mismatch: stale vectors")],
+            [RuntimeError("Collection 'base_corpus' embedding mismatch: stale vectors")],
             query="q",
             top_k=5,
             backend_name="llamaindex",
@@ -306,7 +337,7 @@ class TestMergeDiversity:
         assert [c.score for c in merged.chunks] == [0.9, 0.8, 0.7, 0.6]
 
     def test_same_file_name_in_different_collections_counts_separately(self):
-        base = _result([_chunk(0.9, "a.pdf", rank=0, collection="oib_knowledge"), _chunk(0.5, "b.pdf", rank=1)])
+        base = _result([_chunk(0.9, "a.pdf", rank=0, collection="base_corpus"), _chunk(0.5, "b.pdf", rank=1)])
         project = _result([_chunk(0.8, "a.pdf", rank=0, collection="proj_123")])
         merged = merge_results([base, project], query="q", top_k=2, backend_name="llamaindex", max_per_document=1)
         assert [(c.file_name, c.score) for c in merged.chunks] == [("a.pdf", 0.9), ("a.pdf", 0.8)]
@@ -358,7 +389,7 @@ class TestTTLSessionExclusion:
         reaper = _FakeReaper(
             [
                 _expired_collection("s_session1"),
-                _expired_collection("oib_knowledge"),
+                _expired_collection("base_corpus"),
                 _expired_collection("project_corpus"),
             ]
         )
@@ -366,7 +397,7 @@ class TestTTLSessionExclusion:
         assert reaper.deleted == ["s_session1"]
 
     def test_non_session_never_deleted_even_when_expired(self):
-        reaper = _FakeReaper([_expired_collection("oib_knowledge")])
+        reaper = _FakeReaper([_expired_collection("base_corpus")])
         reaper._cleanup_expired_collections()
         assert reaper.deleted == []
 

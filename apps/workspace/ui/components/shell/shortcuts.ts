@@ -7,9 +7,15 @@ import {
   Building2,
   CircleCheck,
   Command,
+  Copy,
   CornerDownLeft,
   Delete,
   Eye,
+  FolderUp,
+  Pencil,
+  Scissors,
+  Trash2,
+  Undo2,
   FolderKanban,
   Keyboard,
   ListOrdered,
@@ -157,8 +163,9 @@ export type ShortcutOwner =
   | 'inbox'
   | 'search'
   | 'inboundMail'
+  | 'files'
 
-export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'review' | 'inbox' | 'inboundMail'
+export type ShortcutGroupId = 'general' | 'navigation' | 'chat' | 'search' | 'files' | 'review' | 'inbox' | 'inboundMail'
 
 export interface ShortcutRow {
   id: string
@@ -271,6 +278,23 @@ export function shortcutSections(flags: ShortcutFlags): ShortcutSection[] {
       note: false,
       rows: [
         { id: 'searchHitActions', label: shortcutLabel('searchHitActions'), keys: [chord('Shift', 'F10')], owner: 'search', icon: MoreHorizontal },
+      ],
+    },
+    {
+      id: 'files',
+      i18nKey: 'files',
+      note: false,
+      rows: [
+        { id: 'filesSelectAll', label: shortcutLabel('filesSelectAll'), keys: [chord(MOD, 'A')], owner: 'files', icon: SquareCheck },
+        { id: 'filesExtend', label: shortcutLabel('filesExtend'), keys: [chord('Shift', '↑'), OR, chord('Shift', '↓')], owner: 'files', icon: ArrowDownUp },
+        { id: 'filesClear', label: shortcutLabel('filesClear'), keys: [chord('Esc')], owner: 'files', icon: X },
+        { id: 'filesRename', label: shortcutLabel('filesRename'), keys: [chord('F2')], owner: 'files', icon: Pencil },
+        { id: 'filesDelete', label: shortcutLabel('filesDelete'), keys: [chord('⌦'), OR, chord('⌘', '⌫')], owner: 'files', icon: Trash2 },
+        { id: 'filesUp', label: shortcutLabel('filesUp'), keys: [chord('Alt', '↑'), OR, chord('⌫')], owner: 'files', icon: FolderUp },
+        { id: 'filesCut', label: shortcutLabel('filesCut'), keys: [chord(MOD, 'X'), THEN, chord(MOD, 'V')], owner: 'files', icon: Scissors },
+        { id: 'filesCopy', label: shortcutLabel('filesCopy'), keys: [chord(MOD, 'C'), THEN, chord(MOD, 'V')], owner: 'files', icon: Copy },
+        { id: 'filesCopyDrop', label: shortcutLabel('filesCopyDrop'), keys: [chord('Alt')], owner: 'files', icon: Copy },
+        { id: 'filesUndo', label: shortcutLabel('filesUndo'), keys: [chord(MOD, 'Z')], owner: 'files', icon: Undo2 },
       ],
     },
     {

@@ -1,11 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { BIM_ELEMENTS_PAGE_LIMIT } from '@/lib/bim/types'
 import { useBimHighlightGroups, type BimHighlightSpec } from './use-bim-model'
 
 const MODEL_ID = 'model-1'
 
-let fetchMock: ReturnType<typeof vi.fn>
+type ElementsFetch = (url: string, init: RequestInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+
+let fetchMock: Mock<ElementsFetch>
 
 function requestedFilters(): unknown[] {
   return fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string).filter)
@@ -21,7 +23,7 @@ const rows = (count: number, offset = 0) =>
   }))
 
 beforeEach(() => {
-  fetchMock = vi.fn()
+  fetchMock = vi.fn<ElementsFetch>()
   vi.stubGlobal('fetch', fetchMock)
 })
 

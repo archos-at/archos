@@ -34,7 +34,8 @@ export const chat = {
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Open in RIS',
+    openAtSite: 'Open on {host}',
+    openInSource: 'Open in {label}',
     renditionNote: 'PDF preview of the original',
     renditionPending: 'Creating PDF preview…',
     downloadOriginal: 'Download original',
@@ -98,11 +99,13 @@ export const chat = {
   },
   dictation: {
     start: 'Dictate',
-    startHint: 'Speak, and {productName} writes it into your message. Stops after {seconds} seconds.',
+    startHint:
+      'Speak naturally, and {productName} writes it up as your message. Click to start and stop, or hold while you talk (also Ctrl/⌘ + Shift + Space in the message field). Up to {minutes} minutes.',
     starting: 'Waiting for the microphone. Press again to cancel.',
     stop: 'Stop and insert',
+    stopHint: 'Stop and insert. Esc discards the recording.',
     recording: 'Recording, {elapsed}',
-    transcribing: 'Transcribing …',
+    transcribing: 'Writing it up …',
     unavailable: {
       unsupported: 'This browser cannot record from a microphone.',
       insecure: 'Voice input needs a secure (https) connection.',
@@ -191,9 +194,6 @@ export const chat = {
       not_applicable: 'not applicable',
     },
     grounding: { sourced: 'sourced', derived: 'derived', open: 'unsourced' },
-    clarify: 'Clarify',
-    clarifyClosed: 'Closed project: no new research to clarify open findings.',
-    commissioned: 'Task created',
     change: {
       new: 'new',
       changed: 'changed',
@@ -211,6 +211,7 @@ export const chat = {
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
     more: '+{count} more',
+    showAll: 'Show all {count} sources',
     less: 'Show fewer',
     clause: 'Sec.\u00A0{clause}',
     clausePage: 'Sec.\u00A0{clause} · p.\u00A0{page}',
@@ -263,6 +264,9 @@ export const chat = {
   answerActions: {
     copy: 'Copy answer',
     copyWithSources: 'Copy answer with full source references',
+    copyMenu: 'Copy',
+    copyMenuWithSources: 'With sources',
+    copyMenuPlain: 'Answer only',
     copied: 'Copied',
     copyFailed: 'The answer could not be copied.',
     sourcesHeading: 'Sources',
@@ -304,6 +308,12 @@ export const chat = {
     olderRevision: 'Older revision. Current:',
     openCurrentRevisionAria: 'Open the current revision: {name}',
     currentRevisionUnavailable: 'The current revision cannot be opened.',
+  },
+  viewAsk: {
+    replaceTitle: 'Replace your draft?',
+    replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
+    replace: 'Replace draft',
+    keep: 'Keep draft',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
@@ -518,6 +528,16 @@ export const chat = {
       },
     },
     documentDraft: {
+      release: {
+        title: 'Based on confidential sources',
+        body: 'Not everyone who sees the chosen place may read these sources. Check the draft before you file it there:',
+        folder: 'Folder “{name}”',
+        folderIn: 'Folder “{name}” in {project}',
+        project: 'Project “{name}”',
+        confirm: 'I checked the draft. It holds nothing confidential from these sources.',
+        file: 'Release and file',
+        keep: 'Don’t file',
+      },
       eyebrow: 'Draft',
       version: 'v{version}',
       draftState: 'Draft',
@@ -533,6 +553,21 @@ export const chat = {
       previewRetry: 'Try again',
       filed: 'Filed in the project',
       open: 'Open in the project',
+      personal: {
+        file: 'Save to Meine Ablage',
+        fileConflict: 'A file with this name is already in Meine Ablage.',
+        fileAnyway: 'Save under a new name',
+        filed: 'Saved in Meine Ablage',
+        filedIn: 'Saved in Meine Ablage, folder “{folder}”',
+        updated: 'Updated, saved in Meine Ablage',
+        update: 'Update in Meine Ablage',
+        eyebrowFiled: 'In Meine Ablage',
+        open: 'Open in Meine Ablage',
+      },
+    },
+    viewDraft: {
+      revised: 'This view was revised further down.',
+      removed: 'View deleted',
     },
     fileDraft: {
       revisedFiledNumbered: 'In the project as revision {number} of “{name}”',
@@ -566,6 +601,7 @@ export const chat = {
         image: 'Image',
         csv: 'CSV table',
         markdown: 'Markdown text',
+        html: 'View',
         text: 'Text file',
       },
       open: 'Open',
@@ -600,10 +636,15 @@ export const chat = {
     },
     revisionCompare: {
       eyebrow: 'Fassungen compared',
-      page: 'p. {page}',
+      title: '{sheet}, page {page}',
+      page: 'Page {page}',
       older: 'Older Fassung',
       newer: 'Newer Fassung',
-      open: '{side}, p. {page}: open with the changes',
+      side: '{side}, page {page}',
+      open: '{side}, page {page}: open with the changes',
+      minor: '{count, plural, one {and # minor change} other {and # minor changes}}',
+      openCompare: 'Open in the comparison',
+      openCompareLabel: '{title}: open in the comparison',
     },
     taskCreated: {
       eyebrow: 'Task',
@@ -763,6 +804,15 @@ export const chat = {
       showAll: 'Show all ({length} characters)',
       showLess: 'Show less',
       readAllFirst: '{count, plural, one {Read the shortened value in full before you apply.} other {Read the # shortened values in full before you apply.}}',
+      group: {
+        title: '{count, plural, one {# action proposed} other {# actions proposed}}',
+        acceptAll: 'Apply all',
+        applying: 'Applying …',
+        nothingReady: 'Nothing can be applied yet: read the shortened values below first.',
+        refused: '{count, plural, one {# action could not be applied:} other {# actions could not be applied:}}',
+        unknown: 'The request did not come back; each action below shows what happened to it.',
+        note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
+      },
       targetsLabel: 'Applies to',
       target: {
         project: 'Project {name}',
@@ -985,7 +1035,7 @@ export const chat = {
     yourResponse: 'Your response:',
     approvalInstructionThreeWay:
       'Start the research, have your question answered briefly instead, or cancel.',
-    durationHint: 'Deep research can take several minutes to run and consumes usage quota.',
+    durationHint: 'Research takes a few minutes and costs more than a short answer.',
     planPreviewHeading: 'Research plan',
     planTitleLabel: 'Title:',
     planSectionsLabel: 'Sections:',
@@ -1142,9 +1192,9 @@ export const chat = {
         folder: 'in {folder}',
       },
       verb: {
-        search: 'Searches for',
-        searchExact: 'Searches for the exact phrase',
-        searchRegex: 'Searches for the pattern',
+        search: 'Searches',
+        searchExact: 'Searches verbatim',
+        searchRegex: 'Searches by pattern',
         searchIn: 'Searches',
         searchExactIn: 'Searches verbatim in',
         searchRegexIn: 'Searches by pattern in',
@@ -1153,10 +1203,10 @@ export const chat = {
         glob: 'Looks for',
         read: 'Reads',
         look: 'Looks at',
-        lookup: 'Searches other projects for',
-        law: 'Searches the RIS for',
-        web: 'Searches the web for',
-        model: 'Queries the building model for',
+        lookup: 'Searches other projects',
+        law: 'Searches the RIS:',
+        web: 'Searches the web',
+        model: 'Queries the building model',
         workspace: 'Workspace:',
         measure: 'Measures',
         measurePrinted: 'Reads a dimension figure in',
@@ -1189,8 +1239,6 @@ export const chat = {
       },
       object: {
         query: '“{query}”',
-        queryShelf: '“{query}” {shelf}',
-        queryIn: '{target} for “{query}”',
         grepExact: '{place} for the exact words “{query}”',
         grepRegex: '{place} for the pattern “{query}”',
         grepWords: '{place} for {words}',
@@ -1284,10 +1332,11 @@ export const chat = {
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
         retrieval: {
-          withQuery: 'Searching {corpus}: “{query}”',
+          withQuery: 'Searching {corpus} …',
           plain: 'Searching {corpus} …',
           clause: 'Reading {document}, Sec.\u00A0{clause} …',
-          page: 'Reading {document}, p.\u00A0{page} …',
+          page: 'Reading {document} …',
+          read: 'Reading a document …',
           requery: 'Searching with other terms …',
         },
         action: {
@@ -1299,6 +1348,8 @@ export const chat = {
           draftEdit: 'Revising the draft …',
           fileProposal: 'Preparing a suggestion for your files …',
           draftFiled: 'Filing the draft in the project …',
+          draftPresented: 'Showing the draft …',
+          viewShown: 'Building the view …',
           codeRun: 'Getting ready …',
           fileMake: 'Making the {format}: {file} …',
           filesMake: 'Making {count, plural, one {#\u00A0file} other {#\u00A0files}} …',
@@ -1315,6 +1366,9 @@ export const chat = {
           annotationsReply: 'Replying to an annotation …',
           look: 'Looking at the document …',
           workspaceCall: 'Working in the workspace …',
+          deepResearch: 'Handing the question to deep research …',
+          resultsRead: 'Reading an earlier result in parts …',
+          historyRead: 'Rereading the earlier conversation …',
         },
         synthesis: 'Composing the answer …',
         citations: 'Checking every citation against the sources …',
@@ -1400,6 +1454,7 @@ export const chat = {
       reading: 'Reading',
       draft: 'Draft',
       filing: 'Filing',
+      view: 'View',
       task: 'Task',
       annotations: 'Annotations',
       fileProposal: 'File proposal',
@@ -1412,6 +1467,9 @@ export const chat = {
       note: 'Note',
       card: 'Card',
       compliance: 'Compliance check',
+      deepResearch: 'Deep research',
+      results: 'Earlier result',
+      history: 'Earlier conversation',
     },
     nodeName: {
       clarification: 'Clarifying question',
@@ -1425,7 +1483,6 @@ export const chat = {
       failed: '{count, plural, one {#\u00A0call failed} other {#\u00A0calls failed}}',
       files: '{count, plural, one {#\u00A0file not finished} other {#\u00A0files not finished}}',
       open: '{count, plural, one {#\u00A0open point} other {#\u00A0open points}}',
-      unbacked: '{count, plural, one {#\u00A0statement not backed} other {#\u00A0statements not backed}}',
       contradicted:
         '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
@@ -1826,6 +1883,28 @@ export const chat = {
       citationFallback:
         'Medium confidence: the source shown was attached by the assistant, not cited by the answer itself.',
     },
+    cited: {
+      ariaLabel: 'Source check of the answer: {level}',
+      tooltip:
+        'A checking model reads each cited statement against its source and looks for statements of law without a citation. It does not check what is said about you, your office or the project. It can be wrong.',
+      sourcesChecked:
+        '{count, plural, one {#\u00A0cited source checked.} other {#\u00A0cited sources checked.}}',
+      nothingCited: 'No source cited.',
+      ownLevel: "The answer cites no source. The level is the assistant's own assessment.",
+      levelMeanings: {
+        high: 'High: every cited statement is borne out by its source, and every statement of law has a citation.',
+        medium:
+          'Medium: a source says nothing about a cited statement, a statement of law has no citation, or the answer itself names an open point.',
+        low: 'Low: a source says something other than the answer.',
+      },
+      findingsLabel: 'Please check',
+      problems: {
+        contradicted: 'The source says something else',
+        sourceSilent: 'The source says nothing about it',
+        lawUncited: 'Statement of law without a citation',
+      },
+      checkedAgainst: 'Checked against {source}',
+    },
     checked: {
       ariaLabel: 'Evidence check of the answer: {level}',
       tooltip:
@@ -1835,15 +1914,15 @@ export const chat = {
         medium: 'Medium: the main point is backed, secondary statements are not.',
         low: 'Low: the main point is not backed, or a source contradicts the answer.',
       },
-      findingsLabel: 'Not backed',
-      problems: { unbacked: 'not backed', contradicted: 'contradicts the source' },
-      checkedAgainst: 'checked against {source}',
-      noSource: 'no source',
-      quoteUnverified: 'A quotation could not be confirmed word for word in its source, so the level is capped.',
+      quoteUnverified:
+        'A quotation could not be confirmed word for word in its source, so the level is capped.',
       lawUnsettled:
         'Which edition binds at this site is not yet settled by reviewed records, so the level is at most medium.',
       openPoint:
         'Capped by the answer itself: an open point it names, or its own lower assessment. The check does not raise the level above it.',
+      pending: 'Checking evidence …',
+      pendingTooltip:
+        'The answer is complete. {productName} is still checking whether its sources back it; the level appears here once the check is done.',
       unavailable: 'Evidence check unavailable',
       unavailableTooltip:
         'The evidence check could not run for this answer, so {productName} shows no level; the answer itself is unchanged.',
@@ -1910,7 +1989,7 @@ export const chat = {
     chip: '{count, plural, one {One other project} other {# other projects}}',
     title: 'This chat draws on other projects: {projects}.',
     gone: 'a project that no longer exists',
-    body: 'It can be shared only with people who may open those projects. Nothing from it goes into project memory, tasks, deep research or the project’s files.',
+    body: 'It can be shared only with people who may open those projects. Nothing from it goes into project memory, tasks or deep research. A draft reaches the project’s files only once you have checked and released it, unless your office forbids that.',
   },
   screening: {
     title: 'Contains {items} (Sensitive data).',

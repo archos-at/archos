@@ -1,6 +1,3 @@
-
-
-
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
 import { cn } from '@/lib/utils'
@@ -11,7 +8,22 @@ import { ModelStageCanvasLayer, ModelStageChromeLayer } from './model-stage-laye
 import { ModelStageDockLayer } from './model-stage-dock-layer'
 
 export function ModelStageView({ controller }: { controller: ModelStageController }) {
-  const { advancedOpen, closeAdvanced, compactSheet, layout, model, onClose, phoneSheet, selectedGlobalId, setPhoneSheet, setView, stageRef, t, viewport } = controller
+  const {
+    advancedOpen,
+    closeAdvanced,
+    compactSheet,
+    layout,
+    marks,
+    model,
+    onClose,
+    phoneSheet,
+    selectedGlobalId,
+    setPhoneSheet,
+    setView,
+    stageRef,
+    t,
+    viewport,
+  } = controller
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -27,8 +39,8 @@ export function ModelStageView({ controller }: { controller: ModelStageControlle
                 colour so the strips beside the notch read as more stage rather
                 than as a frame around it.
               */
-              'bg-muted sm:h-[100dvh] sm:max-h-[100dvh] sm:w-full sm:max-w-full sm:rounded-none sm:border-0'
-            : 'sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)] sm:max-w-[calc(100vw-3rem)] sm:rounded-3xl'
+              'bg-desk sm:h-[100dvh] sm:max-h-[100dvh] sm:w-full sm:max-w-full sm:rounded-none sm:border-0'
+            : 'sm:rounded-overlay sm:h-[calc(100dvh-3rem)] sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)] sm:max-w-[calc(100vw-3rem)]'
         )}
         showCloseButton={false}
         onOpenAutoFocus={(event) => {
@@ -45,6 +57,11 @@ export function ModelStageView({ controller }: { controller: ModelStageControlle
           } else if (phoneSheet !== null) {
             event.preventDefault()
             setPhoneSheet(null)
+          } else if (marks.open) {
+            event.preventDefault()
+            if (marks.draft || marks.capturing) marks.dropDraft()
+            else if (marks.review.selectedId) marks.openMark(null)
+            else marks.close()
           } else if (selectedGlobalId) {
             event.preventDefault()
             setView({ element: undefined })
@@ -56,7 +73,7 @@ export function ModelStageView({ controller }: { controller: ModelStageControlle
         </DialogTitle>
 
         <div
-          className="group/stage bg-muted relative min-h-0 flex-1"
+          className="group/stage bg-desk relative min-h-0 flex-1"
           data-sheet={layout === 'phone' && compactSheet ? 'open' : undefined}
         >
           <ModelStageCanvasLayer controller={controller} />

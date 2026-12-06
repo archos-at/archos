@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
 
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.backends.protocol import EditResult
@@ -75,6 +76,8 @@ if TYPE_CHECKING:
     from .listing import Listing
 
 logger = logging.getLogger(__name__)
+
+DESCRIBED_SHELVES: dict[Mount, Literal["project", "office_shelf"]] = {"project": "project", "office": "office_shelf"}
 
 
 class EstateBackend(BackendProtocol):
@@ -194,9 +197,14 @@ class EstateBackend(BackendProtocol):
         resolution = await self.resolve(parsed)
         file = resolution.file
         if file is None:
-            miss = ToolOutput(no_such_file(parsed.path, resolution.suggestions), status="error")
+            miss = ToolOutput(resolution.miss(parsed.path), status="error")
             return miss, ReadRowFacts(target=asked_document(parsed.path), missing=True)
-        facts = ReadRowFacts(target=file.row.file_name if may_name(file.row.collection) else None, shelf=file.row.shelf)
+        nameable = may_name(file.row.collection)
+        facts = ReadRowFacts(
+            target=file.row.file_name if nameable else None,
+            title=file.row.display_title if nameable and file.row.display_title != file.row.file_name else None,
+            shelf=file.row.shelf,
+        )
         if file.row.file_name.lower().endswith(MODEL_EXTENSIONS):
             return ToolOutput(_model_message(file)), facts
         clause_text = str(clause).strip().strip(".") if clause is not None else ""
@@ -210,7 +218,9 @@ class EstateBackend(BackendProtocol):
         return output, facts
 
     async def _page_text(self, file: EstateFile, wanted: set[int] | None) -> stored_pages.PageText | None:
-        return await self._page_reader(file.row.collection, file.row.file_name, wanted=wanted)
+        return await self._page_reader(
+            file.row.collection, file.row.file_name, wanted=wanted, document_id=file.row.document_id
+        )
 
     async def _read_pages(
         self, file: EstateFile, wanted: list[int] | None, offset: int, limit: int, note: str
@@ -302,7 +312,12 @@ class EstateBackend(BackendProtocol):
         from knowledge_layer.read_passage import _outline_block
         from knowledge_layer.read_passage import outline_for
 
-        target = PassageTarget(collection=file.row.collection, file_name=file.row.file_name, shelf=file.row.shelf)
+        target = PassageTarget(
+            collection=file.row.collection,
+            file_name=file.row.file_name,
+            shelf=file.row.shelf,
+            document_id=file.row.document_id,
+        )
         try:
             outline = await outline_for([target], file.row.file_name)
         except Exception:  # noqa: BLE001 - the outline is an index beside the page, never worth the read
@@ -317,8 +332,13 @@ class EstateBackend(BackendProtocol):
         from knowledge_layer.read_passage import _fetch_all
         from knowledge_layer.read_passage import _passage_filters
 
-        target = PassageTarget(collection=file.row.collection, file_name=file.row.file_name, shelf=file.row.shelf)
-        fetched = await _fetch_all([target], lambda name: _passage_filters(name, clause, None), clause, 12)
+        target = PassageTarget(
+            collection=file.row.collection,
+            file_name=file.row.file_name,
+            shelf=file.row.shelf,
+            document_id=file.row.document_id,
+        )
+        fetched = await _fetch_all([target], lambda target: _passage_filters(target, clause, None), clause, 12)
         chunks = sorted((chunk for chunk in fetched.chunks if _addresses(chunk, clause, None)), key=_clause_sort_key)
         if fetched.failures and not chunks:
             return ToolOutput(_store_down(file), status="error")
@@ -344,6 +364,22 @@ class EstateBackend(BackendProtocol):
         except Exception:  # noqa: BLE001 - the abstract is a line beside the counts, never worth the listing
             logger.info("estate: no folder abstracts", exc_info=True)
             return {}
+
+    async def _described(self, mount: Mount | None) -> dict[str, str]:
+        from agent.common.bff_http import SignedEnvelope
+        from agent.knowledge.estate_tree_client import read_estate_tree
+        from agent.project_context import get_request_envelope_from_context
+
+        shelf = DESCRIBED_SHELVES.get(mount) if mount is not None else None
+        header, signature = get_request_envelope_from_context()
+        if shelf is None or not header or not signature:
+            return {}
+        try:
+            tree = await read_estate_tree(shelf, SignedEnvelope(header=header, signature=signature), limit=1)
+        except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
+            logger.info("estate: no folder descriptions", exc_info=True)
+            return {}
+        return {folder.path: folder.description for folder in tree.folders if folder.description}
 
     async def _folder_card(self, parsed: EstatePath) -> Listing | None:
         from .listing import has_real_readme
@@ -376,10 +412,14 @@ class EstateBackend(BackendProtocol):
                 listing = render_root(files, drafts=drafts)
             else:
                 in_flight = await _in_flight([file for file in files if file.mount == parsed.mount])
+                abstracts, described = await asyncio.gather(
+                    self._abstracts(files, parsed.mount), self._described(parsed.mount)
+                )
                 listing = render_folder(
                     files,
                     parsed,
-                    abstracts=await self._abstracts(files, parsed.mount),
+                    abstracts=abstracts,
+                    described=described,
                     in_flight=in_flight,
                     depth=max(1, min(int(depth or 1), 4)),
                 )

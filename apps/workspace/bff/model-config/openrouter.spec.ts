@@ -40,15 +40,15 @@ const CATALOG: OpenRouterModel[] = [
 ]
 
 describe('validateModelForGroup', () => {
-  const deepResearch = getAgentGroup('deep_research')!
-  const followUps = getAgentGroup('follow_ups')!
+  const researchGroup = getAgentGroup('agent')!
+  const followUps = getAgentGroup('small')!
 
   it('accepts a capable model for deep research', () => {
-    expect(validateModelForGroup(model({}), deepResearch)).toEqual({ ok: true, reasons: [] })
+    expect(validateModelForGroup(model({}), researchGroup)).toEqual({ ok: true, reasons: [] })
   })
 
   it('rejects a model without tool support for tool-calling groups', () => {
-    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), deepResearch)
+    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons).toContainEqual(
       expect.objectContaining({ code: 'missing_parameter', params: { parameter: 'tools' } }),
@@ -56,10 +56,10 @@ describe('validateModelForGroup', () => {
   })
 
   it('rejects a model with too little context', () => {
-    const result = validateModelForGroup(model({ contextLength: 8192 }), deepResearch)
+    const result = validateModelForGroup(model({ contextLength: 8192 }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons.map((r) => r.code)).toEqual(['context_too_small'])
-    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 131072 })
+    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 65536 })
   })
 
   it('rejects a model that cannot take text input', () => {
@@ -72,8 +72,8 @@ describe('validateModelForGroup', () => {
     expect(validateModelForGroup(model({ contextLength: 32768 }), followUps).ok).toBe(true)
   })
 
-  it('ingest_vlm accepts a vision model and rejects a text-only one', () => {
-    const ingestVlm = getAgentGroup('ingest_vlm')!
+  it('vision accepts a vision model and rejects a text-only one', () => {
+    const ingestVlm = getAgentGroup('vision')!
     expect(validateModelForGroup(model({ inputModalities: ['text', 'image'] }), ingestVlm).ok).toBe(true)
     const textOnly = validateModelForGroup(model({ inputModalities: ['text'] }), ingestVlm)
     expect(textOnly.ok).toBe(false)
@@ -81,21 +81,21 @@ describe('validateModelForGroup', () => {
   })
 
   it('vision requirement self-skips when the catalog has no modality metadata (BYOK)', () => {
-    const ingestVlm = getAgentGroup('ingest_vlm')!
+    const ingestVlm = getAgentGroup('vision')!
     expect(validateModelForGroup(model({ inputModalities: [] }), ingestVlm).ok).toBe(true)
   })
 })
 
-describe('reasoning-off enforcement (follow_ups group runs reasoning_effort:none)', () => {
-  const followUps = getAgentGroup('follow_ups')!
-  const shallow = getAgentGroup('shallow_research')!
+describe('reasoning-off enforcement (small group runs reasoning_effort:none)', () => {
+  const followUps = getAgentGroup('small')!
+  const shallow = getAgentGroup('agent')!
 
-  it('non-reasoning model passes for the reasoning-off follow_ups group', () => {
+  it('non-reasoning model passes for the reasoning-off small group', () => {
     const nonReasoning = model({ id: 'vendor/plain', supportedParameters: ['tools', 'temperature'] })
     expect(validateModelForGroup(nonReasoning, followUps).ok).toBe(true)
   })
 
-  it('reasoning-mandatory family (denylisted, e.g. x-ai/grok-4) fails for follow_ups but passes for shallow_research', () => {
+  it('reasoning-mandatory family (denylisted, e.g. x-ai/grok-4) fails for small but passes for agent', () => {
     const grok = model({
       id: 'x-ai/grok-4.5',
       supportedParameters: ['tools', 'temperature', 'reasoning'],
@@ -107,12 +107,12 @@ describe('reasoning-off enforcement (follow_ups group runs reasoning_effort:none
     expect(validateModelForGroup(grok, shallow).ok).toBe(true)
   })
 
-  it('OpenAI o-series (denylisted prefix) fails for the reasoning-off follow_ups group', () => {
+  it('OpenAI o-series (denylisted prefix) fails for the reasoning-off small group', () => {
     const o3 = model({ id: 'openai/o3-mini', supportedParameters: ['tools', 'reasoning'] })
     expect(validateModelForGroup(o3, followUps).ok).toBe(false)
   })
 
-  it('hybrid reasoning model (declares reasoning, not denylisted) now PASSES for follow_ups', () => {
+  it('hybrid reasoning model (declares reasoning, not denylisted) now PASSES for small', () => {
     const hybrid = model({
       id: 'anthropic/claude-sonnet-4.5',
       supportedParameters: ['tools', 'temperature', 'reasoning'],
@@ -139,12 +139,12 @@ describe('reasoning-off enforcement (follow_ups group runs reasoning_effort:none
 
 describe('searchModelsForGroup', () => {
   it('filters to appropriate models only', () => {
-    const results = searchModelsForGroup(CATALOG, 'deep_research', '')
+    const results = searchModelsForGroup(CATALOG, 'agent', '')
     expect(results.map((m) => m.id)).toEqual(['vendor/full-model', 'x-ai/grok-4.5'])
   })
 
   it('applies the text query', () => {
-    expect(searchModelsForGroup(CATALOG, 'follow_ups', 'no-tools').map((m) => m.id)).toEqual(['vendor/no-tools'])
+    expect(searchModelsForGroup(CATALOG, 'small', 'no-tools').map((m) => m.id)).toEqual(['vendor/no-tools'])
   })
 
   it('returns nothing for an unknown group', () => {
@@ -154,36 +154,36 @@ describe('searchModelsForGroup', () => {
 
 describe('validateOverrides', () => {
   it('accepts a valid overrides object and snapshots catalog metadata', () => {
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' })
+    const result = validateOverrides(CATALOG, { agent: 'vendor/full-model' })
     expect(result.ok).toBe(true)
-    expect(result.snapshot.deep_research.id).toBe('vendor/full-model')
+    expect(result.snapshot.agent.id).toBe('vendor/full-model')
   })
 
   it('rejects unknown groups, unknown models, and capability mismatches', () => {
     const result = validateOverrides(CATALOG, {
       bogus_group: 'vendor/full-model',
-      follow_ups: 'vendor/not-in-catalog',
-      shallow_research: 'vendor/no-tools',
+      small: 'vendor/not-in-catalog',
+      agent: 'vendor/no-tools',
     })
     expect(result.ok).toBe(false)
     expect(result.errors.bogus_group.map((r) => r.code)).toEqual(['unknown_group'])
-    expect(result.errors.follow_ups).toEqual([
+    expect(result.errors.small).toEqual([
       expect.objectContaining({ code: 'not_in_catalog', params: { model: 'vendor/not-in-catalog' } }),
     ])
-    expect(result.errors.shallow_research.map((r) => r.code)).toEqual(['missing_parameter'])
+    expect(result.errors.agent.map((r) => r.code)).toEqual(['missing_parameter'])
   })
 
-  it('rejects a reasoning-mandatory model for the reasoning-off follow_ups group (save-path 422)', () => {
-    const result = validateOverrides(CATALOG, { follow_ups: 'x-ai/grok-4.5' })
+  it('rejects a reasoning-mandatory model for the reasoning-off small group (save-path 422)', () => {
+    const result = validateOverrides(CATALOG, { small: 'x-ai/grok-4.5' })
     expect(result.ok).toBe(false)
-    expect(result.errors.follow_ups.map((r) => r.code)).toEqual(['reasoning_mandatory'])
-    expect(result.snapshot.follow_ups).toBeUndefined()
+    expect(result.errors.small.map((r) => r.code)).toEqual(['reasoning_mandatory'])
+    expect(result.snapshot.small).toBeUndefined()
   })
 
   it('accepts the same reasoning model for a group that keeps reasoning on', () => {
-    const result = validateOverrides(CATALOG, { shallow_research: 'x-ai/grok-4.5' })
+    const result = validateOverrides(CATALOG, { agent: 'x-ai/grok-4.5' })
     expect(result.ok).toBe(true)
-    expect(result.snapshot.shallow_research.id).toBe('x-ai/grok-4.5')
+    expect(result.snapshot.agent.id).toBe('x-ai/grok-4.5')
   })
 })
 
@@ -261,7 +261,7 @@ const index = (...endpoints: Array<Partial<ZdrEndpoint> & { modelId: string }>):
 }
 
 describe('ZDR matching is exact', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('agent')!
   const zdr = index({ modelId: 'vendor/full-model' }, { modelId: 'qwen/qwen3.8-27b:free' })
 
   it('matches the exact id the listing names', () => {
@@ -287,47 +287,47 @@ describe('ZDR matching is exact', () => {
   it('requires an endpoint that serves the group, not just any endpoint', () => {
     const noTools = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
     expect(hasZdrEndpoint('vendor/full-model', noTools)).toBe(true)
-    expect(hasZdrEndpoint('vendor/full-model', noTools, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', noTools, researchGroup)).toBe(false)
 
     const mixed = index(
       { modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] },
       { modelId: 'vendor/full-model', supportedParameters: ['tools'] },
     )
-    expect(hasZdrEndpoint('vendor/full-model', mixed, deepResearch)).toBe(true)
+    expect(hasZdrEndpoint('vendor/full-model', mixed, researchGroup)).toBe(true)
   })
 
   it('requires the ZDR endpoint itself to carry the group’s minimum context', () => {
     const shortEndpoint = index({ modelId: 'vendor/full-model', contextLength: 32768 })
-    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, researchGroup)).toBe(false)
   })
 })
 
 describe('validation under zero data retention', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('agent')!
 
   it('names a catalog model without a ZDR endpoint as not_zdr, not as missing from the catalog', () => {
     const zdr = index({ modelId: 'vendor/other' })
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr)
+    const result = validateOverrides(CATALOG, { agent: 'vendor/full-model' }, true, zdr)
     expect(result.ok).toBe(false)
-    expect(result.errors.deep_research).toEqual([
+    expect(result.errors.agent).toEqual([
       expect.objectContaining({ code: 'not_zdr', params: { model: 'vendor/full-model' } }),
     ])
   })
 
   it('names a model whose ZDR endpoints cannot serve the group as zdr_endpoint_lacks_capability', () => {
     const zdr = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
-    const result = validateModelForGroup(model({}), deepResearch, true, zdr)
+    const result = validateModelForGroup(model({}), researchGroup, true, zdr)
     expect(result.reasons.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
   it('accepts a model with a ZDR endpoint that serves the group', () => {
     const zdr = index({ modelId: 'vendor/full-model' })
-    expect(validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr).ok).toBe(true)
+    expect(validateOverrides(CATALOG, { agent: 'vendor/full-model' }, true, zdr).ok).toBe(true)
   })
 
   it('narrows the picker to models with a serving ZDR endpoint', () => {
     const zdr = index({ modelId: 'x-ai/grok-4.5' })
-    expect(searchModelsForGroup(CATALOG, 'deep_research', '', 30, true, zdr).map((m) => m.id)).toEqual([
+    expect(searchModelsForGroup(CATALOG, 'agent', '', 30, true, zdr).map((m) => m.id)).toEqual([
       'x-ai/grok-4.5',
     ])
   })
@@ -404,7 +404,7 @@ describe('fetchZdrEndpoints', () => {
     expect(hasZdrEndpoint('anthropic/claude-sonnet-4.5', cached)).toBe(true)
     expect(hasZdrEndpoint('vendor/no-tools', cached)).toBe(false)
     expect(
-      searchModelsForGroup([model({}), model({ id: 'vendor/no-tools' })], 'follow_ups', '', 30, true, cached).map(
+      searchModelsForGroup([model({}), model({ id: 'vendor/no-tools' })], 'small', '', 30, true, cached).map(
         (m) => m.id,
       ),
     ).toEqual(['vendor/full-model'])

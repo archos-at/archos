@@ -37,7 +37,7 @@ config:
   grid-oib:backendLimitsMemory: 4Gi
   grid-oib:backendMaxActiveJobsPerOrg: "2"
   grid-oib:backendIngestMaxWorkers: "2"
-  grid-oib:agentWorkerMinReplicas: "0"
+  grid-oib:agentWorkerMinReplicas: "1"
   grid-oib:agentWorkerMaxReplicas: "3"
   grid-oib:agentWorkerConcurrency: "1"
   grid-oib:agentWorkerDrainSeconds: "180"
@@ -90,3 +90,9 @@ config:
   grid-oib:inboundMailZoneId: 66de14f8d07a729634f5d230418bb907 # pragma: allowlist secret (public zone id of piloti.at, Cloudflare zone Overview page)
   grid-oib:inboundMailOperatorAddress: matthias.bigl+mail-dev@archos.tech
   grid-oib:inboundMailPaused: "false"
+  grid-oib:ciRunnersEnabled: "true"
+  grid-oib:ciRunnersGithubAppId: "5902031"
+  grid-oib:ciRunnersGithubAppInstallationId: "185330621"
+  grid-oib:ciRunnersImage: ghcr.io/archos-at/ci-runner@sha256:ca1ca5e2757b28f2c447a6a3180462e963974f853c1d74718ab97771d1fe21f1
+  grid-oib:ciRunnersMaxRunners: "12"
+  grid-oib:ciRunnersMinRunners: "2"

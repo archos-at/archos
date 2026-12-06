@@ -8,6 +8,14 @@ export const PLATFORM_PUBLIC = {
   reason: 'the operator console is the platform operator’s, not an office’s: every write there reaches every tenant',
 } as const satisfies Exposure
 
+export const RATED_TURN = {
+  external: false,
+  agent: false,
+  platform: true,
+  reason:
+    'a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content',
+} as const satisfies Exposure
+
 export interface TenantContentExposure extends Exposure {
   readonly external: false
   readonly agent: false
@@ -32,20 +40,19 @@ export const retired = (reason: string): RetiredExposure => ({
   withheld: { category: 'product-config', reason },
 })
 
-export type PlatformExposure = typeof PLATFORM_PUBLIC | TenantContentExposure | RetiredExposure
+export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure | RetiredExposure
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
 
 const CONVERSATIONS = 'the conversations of every office, their questions and answers'
 const FEEDBACK = 'product feedback people in offices wrote, with their names and emails'
 const LESSONS = 'lessons distilled from offices’ down-voted turns, with the turns they came from'
-const RATINGS = 'ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text'
 
 export const PLATFORM_EXPOSURE = {
-  'platform-answer-feedback-digest-get': tenantContent(`a model’s summary of ${RATINGS}`),
-  'platform-answer-feedback-export': tenantContent(`an export of ${RATINGS}`),
-  'platform-answer-feedback-get': tenantContent(RATINGS),
-  'platform-answer-feedback-options-get': tenantContent(`counts over ${RATINGS}: a search over that text answers by its count`),
+  'platform-answer-feedback-digest-get': RATED_TURN,
+  'platform-answer-feedback-export': RATED_TURN,
+  'platform-answer-feedback-get': RATED_TURN,
+  'platform-answer-feedback-options-get': RATED_TURN,
   'platform-audit-portal-link': PLATFORM_PUBLIC,
   'platform-card-list': PLATFORM_PUBLIC,
   'platform-citation-health-export': tenantContent(`the flagged turns of ${CONVERSATIONS}, with what each cited`),
@@ -75,6 +82,7 @@ export const PLATFORM_EXPOSURE = {
   'platform-norm-verify': PLATFORM_PUBLIC,
   'platform-org-budget-get': PLATFORM_PUBLIC,
   'platform-org-budget-update': PLATFORM_PUBLIC,
+  'platform-org-ingest-allowance-update': PLATFORM_PUBLIC,
   'platform-org-storage-get': PLATFORM_PUBLIC,
   'platform-org-storage-update': PLATFORM_PUBLIC,
   'platform-org-upload-limit-update': PLATFORM_PUBLIC,

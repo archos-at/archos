@@ -3,13 +3,12 @@ import hashlib
 import hmac
 import json
 
+from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
 
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
 from agent.core.models import ResearchAgentState
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
 from agent.core.prompt import trigger_block
 from agent.project_context import RequestContext
 from agent.turn import context as turn_context
@@ -31,14 +30,14 @@ def _state(**fields) -> ResearchAgentState:
 
 
 def test_a_woken_turn_renders_its_block_below_the_cache_boundary():
-    rendered = render_turn_context(system_prompt_template(), _state(trigger=MENTION), CANVAS)
+    rendered = rendered_note(_state(trigger=MENTION), CANVAS)
 
     assert HEADING in rendered
     assert rendered.index(BOUNDARY_ANCHOR) < rendered.index(HEADING)
 
 
 def test_a_typed_turn_renders_none():
-    assert HEADING not in render_turn_context(system_prompt_template(), _state(), CANVAS)
+    assert HEADING not in rendered_note(_state(), CANVAS)
 
 
 def test_it_says_who_what_and_where_to_answer():
@@ -122,3 +121,12 @@ def test_a_new_document_check_says_what_woke_it_and_has_no_anmerkung():
     assert "`check-1`" in block
     assert "canvas__reply" not in block
     assert "do not wait" in block
+
+
+def test_a_plan_check_says_who_started_it_and_where_to_read_it():
+    trigger = TurnTrigger(kind="plan_check", event_id="check-2")
+    block = trigger_block(_state(trigger=trigger), [tool["name"] for tool in CANVAS])
+
+    assert "Anna Weber started a plan check" in block
+    assert "plan-check-get" in block
+    assert "`check-2`" in block

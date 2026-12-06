@@ -1,12 +1,11 @@
 import { useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useChatStore } from '@/features/chat/store'
+import { useLinkedChatPending } from '../../hooks/use-chat-started'
+import { useThreadPhase } from '../../hooks/use-thread-phase'
 
 import type { ChatMessage } from '@/features/chat/types'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
-import type { Finding } from '@/lib/conversations/message-findings'
-import { useCommissionRun } from '@/features/runs/hooks/use-commission-run'
-import { continuationBrief, findingBrief } from '@/features/runs/lib/carry-forward'
 import { useMessageAnchor } from '@/features/collaboration/hooks/use-message-anchor'
 import { useSharedThread } from '@/features/collaboration/hooks/use-shared-thread'
 import { useSpectatedTurn } from '@/features/collaboration/hooks/use-spectated-turn'
@@ -23,7 +22,6 @@ import { useShowReasoningSkills } from '@/lib/user-preferences/use-show-reasonin
 import {
   isDisplayableMessage,
   isTransientConnectionError,
-  selectThreadPhase,
 } from '../../lib/thread-phase'
 import { ROW_GAP_PX } from './chat-area-helpers'
 import { useThreadScrollState, useThreadFollow } from '../../hooks/use-thread-scroll'
@@ -53,7 +51,7 @@ export function useChatAreaController({
         isRecoveryPending: s.isRecoveryPending,
       }))
     )
-  const threadPhase = useChatStore(selectThreadPhase)
+  const threadPhase = useThreadPhase()
   const pendingMessagesFor = useChatStore((s) => s.pendingMessagesFor)
   const setPendingMessagesFor = useChatStore((s) => s.setPendingMessagesFor)
   const revealingId = useAnswerRevealStore((s) => s.revealingId)
@@ -167,24 +165,6 @@ export function useChatAreaController({
   )
 
   const messages = currentConversation?.messages
-  const commissionRun = useCommissionRun(activeProjectId ?? null, currentConversation?.id ?? null)
-  const commissionFromFinding = useCallback(
-    async (finding: Finding): Promise<boolean> => {
-      if (!commissionRun) return false
-      const brief = findingBrief(finding)
-      return commissionRun.commission(brief.question, brief.context)
-    },
-    [commissionRun]
-  )
-  const continueRun = useCallback(
-    async (message: ChatMessage): Promise<void> => {
-      if (!commissionRun) return
-      const brief = continuationBrief(message)
-      await commissionRun.commission(brief.question, brief.context, brief.documents)
-    },
-    [commissionRun]
-  )
-
   const displayableMessages = useMemo(
     () => (messages ?? []).filter(isDisplayableMessage),
     [messages]
@@ -196,8 +176,9 @@ export function useChatAreaController({
 
   const isEmpty = displayableMessages.length === 0
   const sharedHistoryPending = shared && sharedLoading && isEmpty
+  const linkedChatPending = useLinkedChatPending()
   const showSkeleton =
-    threadPhase === 'hydrating' || threadPhase === 'loading' || sharedHistoryPending
+    threadPhase === 'loading' || sharedHistoryPending || (linkedChatPending && isEmpty)
   const listReady = !showSkeleton
   const sharedPendingClaimRef = useRef<string | null>(null)
   useLayoutEffect(() => {
@@ -430,9 +411,6 @@ export function useChatAreaController({
     readerActed,
     rowVariants,
     messages,
-    commissionRun,
-    commissionFromFinding,
-    continueRun,
     displayableMessages,
     isEmpty,
     showSkeleton,

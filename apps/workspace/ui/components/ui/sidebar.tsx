@@ -5,10 +5,12 @@ import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSidebarPeek } from '@/components/ui/sidebar-peek'
+import { SidebarDrawerPanel, type SidebarDrawer } from '@/components/ui/sidebar-drawer'
 
 const SIDEBAR_STORAGE_KEY = 'sidebar.collapsed'
 const SIDEBAR_WIDTH_STORAGE_KEY = 'sidebar.width'
@@ -178,10 +180,12 @@ function SidebarProvider({
   )
 }
 
+
 function Sidebar({
   side = 'left',
   collapsible = 'offcanvas',
   peekOnHover = false,
+  drawer,
   className,
   children,
   ...props
@@ -189,12 +193,14 @@ function Sidebar({
   side?: 'left' | 'right'
   collapsible?: 'offcanvas' | 'icon'
   peekOnHover?: boolean
+  drawer?: SidebarDrawer
 }): React.JSX.Element | null {
-  const { isMobile, state, peek, setPeek } = useSidebar()
+  const { state, peek, setPeek } = useSidebar()
   const peekHandlers = useSidebarPeek(peekOnHover && collapsible === 'icon' && state === 'collapsed', peek, setPeek)
 
-
-  if (isMobile) return null
+  if (useIsMobileOnceKnown() === true) {
+    return drawer ? <SidebarDrawerPanel drawer={drawer} side={side} {...props}>{children}</SidebarDrawerPanel> : null
+  }
 
   return (
     <div
@@ -232,7 +238,7 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-[var(--visual-viewport-height,100dvh)] w-(--sidebar-width) transition-transform duration-deliberate ease-entrance group-data-[collapsible=offcanvas]:ease-exit motion-reduce:transition-none md:flex',
+          'fixed inset-y-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] w-(--sidebar-width) transition-transform duration-deliberate ease-entrance group-data-[collapsible=offcanvas]:ease-exit motion-reduce:transition-none md:flex',
           side === 'left'
             ? 'left-0 group-data-[collapsible=offcanvas]:-translate-x-full'
             : 'right-0 group-data-[collapsible=offcanvas]:translate-x-full',

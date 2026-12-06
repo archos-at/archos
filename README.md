@@ -31,7 +31,7 @@ and Node on your `PATH`, and [go-task](https://taskfile.dev) (`task`). See
 
 ```bash
 task setup                              # 1. backend venv, UI, web and infra dependencies
-.venv/bin/pre-commit install            # 2. git hooks (separate from setup)
+.venv/bin/prek install --force          # 2. git hooks (separate from setup)
 task verify                             # 3. the merge gate, the same tasks CI runs
 
 cp deploy/.env.example deploy/.env      # 4. then set OPENROUTER_API_KEY and TAVILY_API_KEY in deploy/.env

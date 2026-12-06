@@ -115,8 +115,7 @@ const mockLayoutState = () => ({
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>
@@ -328,6 +327,16 @@ describe('InputArea', () => {
           )
           expect(screen.getByTestId('composer-steer-chip')).toHaveTextContent('steering')
           expect(screen.getByRole('button', { name: /stop response/i })).toBeInTheDocument()
+        })
+
+        test('the chip stands out of the flow, so the composer keeps its height as turns start and end', () => {
+          offerSteering()
+          startOwnTurn()
+          render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+          const chip = screen.getByTestId('composer-steer-chip')
+          expect(chip.parentElement?.className).toMatch(/(^|\s)absolute(\s|$)/)
+          expect(chip.className).not.toMatch(/(^|\s)mb-/)
         })
 
         test('Enter sends the note into the running turn, not a question, and clears the field', async () => {

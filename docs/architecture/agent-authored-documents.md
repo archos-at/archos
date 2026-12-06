@@ -21,7 +21,7 @@ produces exactly one thing the office wanted: a report. That report is written
 by `writer-agent` to `/shared/output.md`, read back out by
 `_extract_final_markdown`, returned as a chat message, and **discarded** — the
 run's whole file system with it
-(`packages/agent/src/agent/agents/deep_researcher/agent.py`, `deepagents_runtime.py`).
+(the deep researcher, retired by ADR-0201).
 There is even a fallback that mines the last assistant message when the file is
 missing, which is the code saying the file, not the message, was the artifact.
 
@@ -155,7 +155,7 @@ Cut deliberately, each with the reason:
 | Mounts as an implementation | Nine mounts × seven capability bits is a second authorization model living outside `catalog.ts`. One writable destination, one catalog permission. |
 | Saved `.view` selectors, the context digest | `shelves_for_turn` already implements ceiling ∩ intent, and the digest only wins on a measurement nobody has taken. |
 | `run:/` streaming, a work drawer, the `/work` tier | Watchable runs are a real want and a separate change. Nothing here depends on them. |
-| Modal / sandbox execution | A procurement decision (`compliance/external-dependencies.md` lists it as a non-default subprocessor), not a design decision. |
+| Sandbox execution | A procurement decision, not a design decision. |
 | Chat-turn writes, skills, memory, Archiv, re-ingestion | Each is a second consumer. One first. |
 
 ## Data model
@@ -546,7 +546,7 @@ seam so every producer rides one switch rather than one each.
 
 The seam was real, and this is the proof: changing the output format was **a new
 renderer at an existing call site**, not a new pipeline. `fileGeneratedDocument`
-is untouched; `research-report.ts` swapped `answer-export/docx` for
+is untouched; the (since retired) research report filing swapped `answer-export/docx` for
 `@/lib/pdf/markdown-pdf` and passed the same two provenance options.
 
 **Why the format changed.** `PREVIEW_TYPES` in
@@ -710,6 +710,21 @@ anything else or with a different content type.
   working directory kept as text is filed as a file too. The card, its preview
   (`/draft/rendition`, Gotenberg for Office) and its download (`/draft/download`):
   [agent-made-files-ux.md](../design/agent-made-files-ux.md).
+- **In a chat without a project** the same card reads „In Meine Ablage legen“,
+  and `fileDraftToPersonalShelf`
+  (`apps/workspace/bff/conversations/personal-draft-filing.ts`) saves the draft
+  to the person's own shelf, in the folder they pick in the same save dialog a
+  project uses (`SaveToProjectDialog` with `shelf: { kind: 'personal' }`, its
+  folders from `/api/personal-shelf/folders`), through `uploadToPersonalShelf`: the
+  bytes are stamped with the AI marking as above, but the row is the person's
+  own upload, not an agent-authored document, because Meine Ablage has no review
+  or Fassungen. `requireMayFileFrom` decides with the person's shelf as the
+  destination, so a chat that drew on someone else's shelf is refused, and one
+  that drew on a project or a restricted folder files only once the person
+  releases it on the card (ADR-0198, „Beruht auf vertraulichen Unterlagen“). A name already taken answers `409
+  same-name`; „Unter neuem Namen ablegen“ saves as „Name (2)“. Saving a changed
+  draft again replaces the file it saved before as a new version, wherever the
+  person moved it.
 
 ## Open questions
 

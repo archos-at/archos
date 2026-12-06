@@ -251,7 +251,7 @@ export async function loadMailViews(
     maskRulesFor(session.organizationId, projectId),
     findFollowDeciders(mails.map((mail) => mail.id)),
     findFiledVias(mails.map((mail) => mail.id)),
-    Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : NO_MEMORY))),
+    Promise.all(mails.map((mail) => (options.senderMemory ? senderMemoryOf(session, projectId, mail) : Promise.resolve(NO_MEMORY)))),
   ])
   const byMail = groupParts(parts)
   const now = Date.now()

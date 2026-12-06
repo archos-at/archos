@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type ReactNode, useRef, useState } from 'react'
+import { type FC, type MutableRefObject, type ReactNode, useEffect, useRef, useState } from 'react'
 import { PRESSABLE } from '@/components/ui/press'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
@@ -30,6 +30,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
   const live = useAnswerLive()
   const touch = useCoarsePointer()
   const returningFocus = useRef(false)
+  const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
   if (pending != null) return live ? <PendingCitationMarker number={pending} /> : <>{`[${pending}]`}</>
@@ -50,8 +51,10 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
           else peek.triggerProps.onFocus()
         }}
         onClick={() => {
-          peek.triggerProps.onClick()
           scope.focus(number)
+          const open = touch ? null : openFromMarker.current
+          if (open) open()
+          else peek.triggerProps.onClick()
         }}
         aria-label={t('citationPeek.markerAria', {
           number,
@@ -102,6 +105,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
           <ResolvedCitationPeek
             citation={ref}
             snippet={snippet}
+            openFromMarker={openFromMarker}
             onOpen={() => {
               peek.dismiss()
               setOpenDocument(ref)
@@ -196,11 +200,18 @@ const ResolvedCitationPeek: FC<{
   snippet?: string
   onOpen: () => void
   presentation?: 'popover' | 'sheet'
-}> = ({ citation, snippet, onOpen, presentation }) => {
+  openFromMarker?: MutableRefObject<(() => void) | null>
+}> = ({ citation, snippet, onOpen, presentation, openFromMarker }) => {
   const projectId = useChatStore((s) => s.projectId)
   const conversationId = useChatStore((s) => s.currentConversation?.id ?? null)
   const url = citation.document.url
-  const previewIndex = useSourcePreviewIndex(projectId, conversationId, !url, citedFileName(citation.document))
+  const previewIndex = useSourcePreviewIndex(
+    projectId,
+    conversationId,
+    !url,
+    citedFileName(citation.document),
+    citation.document.storedDocumentId ?? null
+  )
 
   const target = resolveCitationTarget(citation.document, {
     locus: citation.locus,
@@ -212,6 +223,14 @@ const ResolvedCitationPeek: FC<{
   const downloadTarget = target.kind === 'download' ? target : null
   const { isDownloading, download } = useCitationDownload(downloadTarget)
   const openable = target.kind === 'document' || target.kind === 'ris'
+  const webUrl = target.kind === 'url' ? target.url : url
+  useEffect(() => {
+    if (!openFromMarker) return
+    openFromMarker.current = openable ? onOpen : webUrl ? () => window.open(webUrl, '_blank', 'noopener,noreferrer') : null
+    return () => {
+      openFromMarker.current = null
+    }
+  })
 
   return (
     <CitationPeek

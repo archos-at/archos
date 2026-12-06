@@ -37,7 +37,7 @@ describe('the strip button where the sheet carries an estimated scale', () => {
   it('names the estimate instead of „No scale“, until a scale is set', async () => {
     const { client } = recordingClient()
     render(<CalibrationSheet client={client} estimatedRatio={100} />)
-    expect(await screen.findByRole('button', { name: 'Scale 1:100, estimated' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Scale 1:100, not confirmed' })).toBeInTheDocument()
   })
 
   it('shows a scale for every page on a page that has none of its own', async () => {

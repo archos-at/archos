@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_host.jobs.callbacks import DeepResearchEventCallback
+from agent_host.jobs.callbacks import AgentEventCallback
 from agent_host.jobs.step_events import ArtifactType
 from agent_host.jobs.step_events import EventCategory
 from agent_host.jobs.step_events import EventData
@@ -120,41 +120,41 @@ class TestIntermediateStepEvent:
         assert ArtifactType.TODO.value == "todo"
 
 
-class TestDeepResearchEventCallback:
+class TestAgentEventCallback:
     def test_init_without_event_store(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         assert callback._event_store is None
 
     def test_init_with_event_store(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         assert callback._event_store == mock_store
 
     def test_get_chain_name_from_serialized_name(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         name = callback._get_chain_name({"name": "test_chain"})
 
         assert name == "test_chain"
 
     def test_get_chain_name_from_serialized_id(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         name = callback._get_chain_name({"id": ["module", "class", "chain_name"]})
 
         assert name == "chain_name"
 
     def test_get_chain_name_from_kwargs(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         name = callback._get_chain_name(None, name="kwarg_name")
 
         assert name == "kwarg_name"
 
     def test_get_chain_name_default(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         name = callback._get_chain_name(None)
 
@@ -162,7 +162,7 @@ class TestDeepResearchEventCallback:
 
     def test_on_chain_start_with_agent_emits_workflow_start(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_chain_start({"name": "planner-agent"}, inputs={})
 
@@ -173,20 +173,20 @@ class TestDeepResearchEventCallback:
 
     def test_on_chain_start_non_agent_chain_no_event(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_chain_start({"name": "some_other_chain"}, inputs={})
 
         mock_store.store.assert_not_called()
 
     def test_on_chain_start_without_event_store(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         callback.on_chain_start({"name": "planner-agent"}, inputs={})
 
     def test_on_chain_end_with_agent_emits_workflow_end(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback._run_id_to_name["test-run-id"] = "researcher-agent"
         callback._agent_run_ids["test-run-id"] = ("researcher-agent", "test-run-id")
@@ -200,7 +200,7 @@ class TestDeepResearchEventCallback:
 
     def test_on_tool_start_emits_event(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_tool_start({"name": "web_search"}, input_str="{'query': 'test'}")
 
@@ -212,7 +212,7 @@ class TestDeepResearchEventCallback:
 
     def test_on_tool_end_emits_event(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback._run_id_to_name["test-run-id"] = "web_search"
 
@@ -224,13 +224,13 @@ class TestDeepResearchEventCallback:
         assert call_args["name"] == "web_search"
 
     def test_on_tool_start_without_event_store(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         callback.on_tool_start({"name": "web_search"}, input_str="query")
 
     def test_on_tool_start_with_none_serialized(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_tool_start(None, input_str="query")
 
@@ -239,7 +239,7 @@ class TestDeepResearchEventCallback:
 
     def test_on_llm_start_emits_event(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_llm_start({"name": "nemotron-70b"}, prompts=["test prompt"])
 
@@ -250,7 +250,7 @@ class TestDeepResearchEventCallback:
 
     def test_on_chat_model_start_emits_event(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback.on_chat_model_start({"name": "gpt-4"}, messages=[])
 
@@ -261,70 +261,6 @@ class TestDeepResearchEventCallback:
 
 
 class TestRunAgentStateFields:
-    @pytest.mark.asyncio
-    async def test_run_agent_sets_deep_research_state_fields(self):
-        from agent.agents.deep_researcher.models import DeepResearchAgentState
-        from agent_host.jobs.agent_run import _run_agent
-
-        captured: dict = {}
-
-        class FakeDeepAgent:
-            async def run(self, state):
-                captured["state"] = state
-                return state
-
-        FakeDeepAgent.state_model = DeepResearchAgentState
-
-        monitor = MagicMock()
-        monitor.is_cancelled = False
-        monitor.start = MagicMock()
-        monitor.stop = AsyncMock()
-
-        await _run_agent(
-            agent=FakeDeepAgent(),
-            input_text="What does OIB 4 require for stair widths?",
-            monitor=monitor,
-            user_info={"name": "Ada", "email": "ada@example.com"},
-            clarifier_result="Scope: residential buildings only.",
-            project_context="facts:\n  building_class: GK3",
-        )
-
-        state = captured["state"]
-        assert isinstance(state, DeepResearchAgentState)
-        assert state.user_info == {"name": "Ada", "email": "ada@example.com"}
-        assert state.clarifier_result == "Scope: residential buildings only."
-        assert state.project_context == "facts:\n  building_class: GK3"
-
-    @pytest.mark.asyncio
-    async def test_run_agent_carries_the_organization_onto_the_deep_state(self):
-        from agent.agents.deep_researcher.models import DeepResearchAgentState
-        from agent_host.jobs.agent_run import _run_agent
-
-        captured: dict = {}
-
-        class FakeDeepAgent:
-            async def run(self, state):
-                captured["state"] = state
-                return state
-
-        FakeDeepAgent.state_model = DeepResearchAgentState
-
-        monitor = MagicMock()
-        monitor.is_cancelled = False
-        monitor.start = MagicMock()
-        monitor.stop = AsyncMock()
-
-        await _run_agent(
-            agent=FakeDeepAgent(),
-            input_text="Wie hoch muss das Geländer sein?",
-            monitor=monitor,
-            organization_id="org_01H",
-        )
-
-        state = captured["state"]
-        assert isinstance(state, DeepResearchAgentState)
-        assert state.organization_id == "org_01H"
-
     @pytest.mark.asyncio
     async def test_run_agent_skips_unsupported_state_fields(self):
         from agent.core.models import ResearchAgentState
@@ -643,9 +579,9 @@ class TestToolArtifactMapping:
         assert custom["artifact_type"] == ArtifactType.OUTPUT
 
 
-class TestDeepResearchEventCallbackAdvanced:
+class TestAgentEventCallbackAdvanced:
     def test_extract_urls(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         text = "Check out https://example.com and http://test.org/page for more info."
         urls = callback._extract_urls(text)
@@ -653,7 +589,7 @@ class TestDeepResearchEventCallbackAdvanced:
         assert urls == ["https://example.com", "http://test.org/page"]
 
     def test_extract_urls_cleans_trailing_punctuation(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         text = "Visit https://example.com)."
         urls = callback._extract_urls(text)
@@ -661,7 +597,7 @@ class TestDeepResearchEventCallbackAdvanced:
         assert urls == ["https://example.com"]
 
     def test_is_search_tool(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         assert callback._is_search_tool("tavily_search")
         assert callback._is_search_tool("web_search_tool")
@@ -669,7 +605,7 @@ class TestDeepResearchEventCallbackAdvanced:
         assert not callback._is_search_tool("write_file")
 
     def test_contains_tool_call_syntax(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         assert callback._contains_tool_call_syntax('Let me call task("query")')
         assert callback._contains_tool_call_syntax("Let me call task(query=value)")
@@ -678,7 +614,7 @@ class TestDeepResearchEventCallbackAdvanced:
 
     def test_emit_artifact_adds_workflow_metadata(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
 
         callback._emit_artifact(
             ArtifactType.OUTPUT,
@@ -694,7 +630,7 @@ class TestDeepResearchEventCallbackAdvanced:
 
     def test_on_chain_end_clears_agent_tracking(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
         callback._agent_run_ids["run-1"] = ("researcher-agent", "run-1")
         callback._run_id_to_name["run-1"] = "researcher-agent"
 
@@ -705,7 +641,7 @@ class TestDeepResearchEventCallbackAdvanced:
 
     def test_on_tool_end_extracts_search_urls(self):
         mock_store = MagicMock()
-        callback = DeepResearchEventCallback(event_store=mock_store)
+        callback = AgentEventCallback(event_store=mock_store)
         callback._run_id_to_name["run-1"] = "tavily_search"
 
         callback.on_tool_end("Found: https://example.com/result", run_id="run-1")
@@ -714,19 +650,19 @@ class TestDeepResearchEventCallbackAdvanced:
         assert mock_store.store.call_count >= 2
 
     def test_parse_tool_input_dict_string(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         result = callback._parse_tool_input("{'key': 'value'}")
         assert result == {"key": "value"}
 
     def test_parse_tool_input_plain_string(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         result = callback._parse_tool_input("plain text query")
         assert result == "plain text query"
 
     def test_extract_input_with_messages(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         msg = MagicMock()
         msg.content = "message content"
 
@@ -734,7 +670,7 @@ class TestDeepResearchEventCallbackAdvanced:
         assert result == "message content"
 
     def test_extract_output_with_output_key(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
 
         result = callback._extract_output({"output": "the result"})
         assert result == "the result"
@@ -1076,44 +1012,7 @@ class TestSQLAlchemyPoolFilter:
 
 class TestAsyncJobRunnerAgentFactory:
     @pytest.mark.asyncio
-    async def test_create_llm_provider_configures_deep_research_roles(self):
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent.common import LLMRole
-        from agent_host.jobs.agent_construction import _create_llm_provider
-
-        llms = {
-            "orchestrator": MagicMock(name="orchestrator_llm"),
-            "router": MagicMock(name="source_router_llm"),
-            "planner": MagicMock(name="planner_llm"),
-            "researcher": MagicMock(name="researcher_llm"),
-            "writer": MagicMock(name="writer_llm"),
-        }
-
-        async def get_llm(llm_ref, wrapper_type):
-            return nat_langchain_client(llms[llm_ref])
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock(side_effect=get_llm)
-        fn_config = DeepResearchAgentConfig(
-            orchestrator_llm="orchestrator",
-            source_router_llm="router",
-            planner_llm="planner",
-            researcher_llm="researcher",
-            writer_llm="writer",
-        )
-
-        provider, default_llm = await _create_llm_provider(builder, fn_config)
-
-        assert default_llm is llms["orchestrator"]
-        assert provider.get(LLMRole.ORCHESTRATOR) is llms["orchestrator"]
-        assert provider.get(LLMRole.ROUTER) is llms["router"]
-        assert provider.get(LLMRole.PLANNER) is llms["planner"]
-        assert provider.get(LLMRole.RESEARCHER) is llms["researcher"]
-        assert provider.get(LLMRole.REPORT_WRITER) is llms["writer"]
-        assert builder.get_llm.await_count == 5
-
-    @pytest.mark.asyncio
-    async def test_create_llm_provider_reuses_shared_llm_refs(self):
+    async def test_create_llm_provider_serves_every_role_from_the_configured_llm(self):
         from types import SimpleNamespace
 
         from agent.common import LLMRole
@@ -1127,536 +1026,13 @@ class TestAsyncJobRunnerAgentFactory:
 
         builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
         builder.get_llm = AsyncMock(side_effect=get_llm)
-        fn_config = SimpleNamespace(
-            source_router_llm="shared",
-            planner_llm="shared",
-            researcher_llm="shared",
-            writer_llm="shared",
-            llm="shared",
-        )
+        fn_config = SimpleNamespace(llm="shared")
 
         provider, default_llm = await _create_llm_provider(builder, fn_config)
 
         assert default_llm is shared_llm
-        assert provider.get(LLMRole.ROUTER) is shared_llm
-        assert provider.get(LLMRole.PLANNER) is shared_llm
         assert provider.get(LLMRole.RESEARCHER) is shared_llm
-        assert provider.get(LLMRole.REPORT_WRITER) is shared_llm
         builder.get_llm.assert_awaited_once()
-
-    def test_create_agent_instance_passes_deep_research_config_as_explicit_args(self):
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSandboxConfig
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSkillsConfig
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        class FakeDeepResearcherAgent:
-            def __init__(
-                self,
-                *,
-                llm_provider,
-                tools,
-                verbose,
-                callbacks,
-                domain_catalog_path=None,
-                enable_source_router=True,
-                enable_citation_verification=True,
-                skills=None,
-                sandbox=None,
-                job_id=None,
-                max_research_concurrency=None,
-                max_concurrent_source_tool_calls=None,
-                max_source_tool_batch_size=None,
-                max_run_seconds=None,
-                checkpointer=None,
-            ):
-                self.llm_provider = llm_provider
-                self.tools = tools
-                self.verbose = verbose
-                self.callbacks = callbacks
-                self.domain_catalog_path = domain_catalog_path
-                self.enable_source_router = enable_source_router
-                self.enable_citation_verification = enable_citation_verification
-                self.skills = skills
-                self.sandbox = sandbox
-                self.job_id = job_id
-                self.max_research_concurrency = max_research_concurrency
-                self.max_concurrent_source_tool_calls = max_concurrent_source_tool_calls
-                self.max_source_tool_batch_size = max_source_tool_batch_size
-                self.max_run_seconds = max_run_seconds
-                self.checkpointer = checkpointer
-
-        fn_config = DeepResearchAgentConfig(
-            orchestrator_llm="llm",
-            domain_catalog_path="configs/domain_catalogs/deep_research_domain_catalog.yml",
-            enable_source_router=False,
-            enable_citation_verification=False,
-            skills=DeepResearchSkillsConfig(agents={"writer-agent": ("synthesis",)}),
-            sandbox=DeepResearchSandboxConfig(app_name="async-aiq"),
-            max_research_concurrency=2,
-            max_concurrent_source_tool_calls=3,
-            max_source_tool_batch_size=4,
-        )
-
-        agent = _create_agent_instance(
-            agent_cls=FakeDeepResearcherAgent,
-            llm_provider="provider",
-            llm="llm",
-            tools=["tool"],
-            fn_config=fn_config,
-            verbose=True,
-            callbacks=["callback"],
-            job_id="job-123",
-        )
-
-        assert agent.job_id == "job-123"
-        assert agent.domain_catalog_path == "configs/domain_catalogs/deep_research_domain_catalog.yml"
-        assert agent.enable_source_router is False
-        assert agent.enable_citation_verification is False
-        assert agent.skills is fn_config.skills
-        assert agent.skills.agents == {"writer-agent": ("synthesis",)}
-        assert agent.sandbox is fn_config.sandbox
-        assert agent.sandbox is not None
-        assert agent.sandbox.app_name == "async-aiq"
-        assert agent.max_research_concurrency == 2
-        assert agent.max_concurrent_source_tool_calls == 3
-        assert agent.max_source_tool_batch_size == 4
-        assert agent.max_run_seconds == 2400
-
-    def test_async_deep_researcher_constructor_applies_config_tuning(self):
-        from agent.agents.deep_researcher.agent import DeepResearcherAgent
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent.common import LLMProvider
-        from agent.common import LLMRole
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        mock_llm = MagicMock()
-        provider = LLMProvider()
-        provider.set_default(mock_llm)
-        provider.configure(LLMRole.ORCHESTRATOR, mock_llm)
-        fn_config = DeepResearchAgentConfig(
-            orchestrator_llm="llm",
-            domain_catalog_path="configs/domain_catalogs/deep_research_domain_catalog.yml",
-            enable_source_router=False,
-            max_research_concurrency=2,
-            max_concurrent_source_tool_calls=3,
-            max_source_tool_batch_size=4,
-        )
-
-        agent = _create_agent_instance(
-            agent_cls=DeepResearcherAgent,
-            llm_provider=provider,
-            llm=mock_llm,
-            tools=[],
-            fn_config=fn_config,
-            verbose=False,
-            callbacks=[],
-            job_id="async-job-123",
-        )
-
-        assert agent.domain_catalog_path == "configs/domain_catalogs/deep_research_domain_catalog.yml"
-        assert agent.enable_source_router is False
-        assert agent.max_research_concurrency == 2
-        assert agent.max_concurrent_source_tool_calls == 3
-        assert agent.max_source_tool_batch_size == 4
-
-    def test_async_deep_researcher_constructor_preserves_writer_skills(self):
-        from langchain_core.messages import HumanMessage
-        from langchain_core.tools import tool
-
-        from agent.agents.deep_researcher.agent import DeepResearcherAgent
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSandboxConfig
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSkillsConfig
-        from agent.agents.deep_researcher.models import DeepResearchAgentState
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent.common import LLMProvider
-        from agent.common import LLMRole
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        @tool(description="Search test tool.")
-        def async_test_search(query: str) -> str:
-            return f"results for {query}"
-
-        mock_llm = MagicMock()
-        provider = LLMProvider()
-        provider.set_default(mock_llm)
-        provider.configure(LLMRole.ORCHESTRATOR, mock_llm)
-        provider.configure(LLMRole.PLANNER, mock_llm)
-        provider.configure(LLMRole.RESEARCHER, mock_llm)
-        provider.configure(LLMRole.REPORT_WRITER, mock_llm)
-        fn_config = DeepResearchAgentConfig(
-            orchestrator_llm="llm",
-            skills=DeepResearchSkillsConfig(agents={"writer-agent": ("synthesis",)}),
-            sandbox=DeepResearchSandboxConfig(app_name="async-aiq"),
-        )
-        mock_deep_agent = MagicMock()
-        mock_deep_agent.with_config.return_value = mock_deep_agent
-
-        with (
-            patch(
-                "agent.agents.deep_researcher.deepagents_runtime._create_sandbox_backend",
-                return_value=MagicMock(),
-            ) as create_backend,
-            patch(
-                "agent.agents.deep_researcher.factory.create_deep_agent",
-                return_value=mock_deep_agent,
-            ) as create,
-            patch(
-                "agent.agents.deep_researcher.factory.create_summarization_middleware",
-                return_value=MagicMock(),
-            ),
-            patch(
-                "agent.agents.deep_researcher.factory.create_agent",
-                return_value=MagicMock(),
-            ),
-        ):
-            agent = _create_agent_instance(
-                agent_cls=DeepResearcherAgent,
-                llm_provider=provider,
-                llm=mock_llm,
-                tools=[async_test_search],
-                fn_config=fn_config,
-                verbose=False,
-                callbacks=[],
-                job_id="async-job-123",
-            )
-            state = DeepResearchAgentState(
-                messages=[
-                    HumanMessage(
-                        content=(
-                            "Compare AI infrastructure capex over the last 8 quarters. Include QoQ and YoY growth."
-                        )
-                    )
-                ]
-            )
-            agent._prepare_run(state)
-
-        kwargs = create.call_args.kwargs
-        assert "skills" not in kwargs
-        subagents = {subagent["name"]: subagent for subagent in kwargs["subagents"]}
-        assert "skills" not in subagents["planner-agent"]
-        writer_middleware = subagents["writer-agent"]["middleware"]
-        writer_skills = [m for m in writer_middleware if m.__class__.__name__ == "SkillsMiddleware"]
-        assert [m.sources for m in writer_skills] == [["/skills/synthesis/"]]
-        assert "Available Skills:" not in kwargs["system_prompt"]
-        assert "Use read_file to load the relevant SKILL.md BEFORE writing any code" not in kwargs["system_prompt"]
-        assert 'execute("python /workspace/[name].py")' not in kwargs["system_prompt"]
-        assert "Skills System" not in kwargs["system_prompt"]
-        assert "Shell commands cannot see `/shared/`" in kwargs["system_prompt"]
-        assert "writer-agent" in kwargs["system_prompt"]
-        assert "data-table-analysis" not in kwargs["system_prompt"]
-        assert create_backend.call_args.args[1] == "async-job-123"
-
-    def test_async_deep_researcher_empty_data_sources_keeps_internal_tools(self):
-        from langchain_core.messages import HumanMessage
-
-        from agent.agents.deep_researcher.agent import DeepResearcherAgent
-        from agent.agents.deep_researcher.models import DeepResearchAgentState
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent.common import LLMProvider
-        from agent.common import LLMRole
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        mock_llm = MagicMock()
-        provider = LLMProvider()
-        provider.set_default(mock_llm)
-        provider.configure(LLMRole.ORCHESTRATOR, mock_llm)
-        provider.configure(LLMRole.PLANNER, mock_llm)
-        provider.configure(LLMRole.RESEARCHER, mock_llm)
-        provider.configure(LLMRole.REPORT_WRITER, mock_llm)
-        mock_deep_agent = MagicMock()
-        mock_deep_agent.with_config.return_value = mock_deep_agent
-
-        with (
-            patch("agent.agents.deep_researcher.factory.create_deep_agent", return_value=mock_deep_agent) as create,
-            patch(
-                "agent.agents.deep_researcher.factory.create_summarization_middleware",
-                return_value=MagicMock(),
-            ),
-            patch(
-                "agent.agents.deep_researcher.factory.create_agent",
-                return_value=MagicMock(),
-            ),
-        ):
-            agent = _create_agent_instance(
-                agent_cls=DeepResearcherAgent,
-                llm_provider=provider,
-                llm=mock_llm,
-                tools=[],
-                fn_config=DeepResearchAgentConfig(orchestrator_llm="llm"),
-                verbose=False,
-                callbacks=[],
-                job_id="async-job-123",
-            )
-            state = DeepResearchAgentState(messages=[HumanMessage(content="Research without tools")])
-            agent._prepare_run(state)
-
-        tool_names = [tool.name for tool in create.call_args.kwargs["tools"]]
-        assert tool_names == ["think", "get_verified_sources", "run_research_batch"]
-        assert [tool.name for tool in create.call_args.kwargs["subagents"][0]["tools"]] == [
-            "lookup_source_catalog",
-        ]
-        assert [tool.name for tool in create.call_args.kwargs["subagents"][1]["tools"]] == [
-            "think",
-            "get_verified_sources",
-        ]
-
-    def test_create_agent_instance_does_not_swallow_deep_research_constructor_type_error(self):
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSandboxConfig
-        from agent.agents.deep_researcher.deepagents_runtime import DeepResearchSkillsConfig
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-        from agent_host.jobs.agent_construction import _create_agent_instance
-
-        class BrokenDeepResearcherAgent:
-            def __init__(
-                self,
-                *,
-                llm_provider,
-                tools,
-                verbose,
-                callbacks,
-                domain_catalog_path=None,
-                enable_source_router=True,
-                enable_citation_verification=True,
-                skills=None,
-                sandbox=None,
-                job_id=None,
-                max_research_concurrency=None,
-                max_concurrent_source_tool_calls=None,
-                max_source_tool_batch_size=None,
-                max_run_seconds=None,
-                checkpointer=None,
-            ):
-                raise TypeError("internal constructor failure")
-
-        fn_config = DeepResearchAgentConfig(
-            orchestrator_llm="llm",
-            skills=DeepResearchSkillsConfig(agents={"writer-agent": ("synthesis",)}),
-            sandbox=DeepResearchSandboxConfig(app_name="async-aiq"),
-        )
-
-        with pytest.raises(TypeError, match="internal constructor failure"):
-            _create_agent_instance(
-                agent_cls=BrokenDeepResearcherAgent,
-                llm_provider="provider",
-                llm="llm",
-                tools=["tool"],
-                fn_config=fn_config,
-                verbose=True,
-                callbacks=["callback"],
-                job_id="job-123",
-            )
-
-
-class TestDeepResearchReflection:
-    @staticmethod
-    def _identity(project_id="proj-1"):
-        return {
-            "identity": {
-                "project_id": project_id,
-                "organization_id": "org-1",
-                "conversation_id": "conv-1",
-            }
-        }
-
-    @pytest.mark.asyncio
-    async def test_reflects_on_successful_report(self):
-        from contextlib import nullcontext
-
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock(return_value=MagicMock())
-        report = "R" * 80
-
-        with (
-            patch(
-                "agent.memory.reflection.run_memory_reflection",
-                new=AsyncMock(return_value=["mem-1"]),
-            ) as mock_reflect,
-            patch(
-                "agent.common.cost_tracking.track_llm_costs",
-                side_effect=lambda **_: nullcontext(),
-            ),
-        ):
-            await _run_deep_research_reflection(
-                builder=builder,
-                job_id="job-1",
-                reflection_llm_ref="card_llm",
-                reflection_enabled=True,
-                query="what beam depth did we settle on?",
-                report=report,
-                usage_context=self._identity(),
-                memory_digest="existing project memory",
-                org_credential=None,
-                model_overrides=None,
-            )
-
-        builder.get_llm.assert_awaited_once()
-        mock_reflect.assert_awaited_once()
-        kwargs = mock_reflect.await_args.kwargs
-        assert kwargs["answer"] == report
-        assert kwargs["query"] == "what beam depth did we settle on?"
-        assert kwargs["project_id"] == "proj-1"
-        assert kwargs["organization_id"] == "org-1"
-        assert kwargs["conversation_id"] == "conv-1"
-        assert kwargs["memory_digest"] == "existing project memory"
-
-    @pytest.mark.asyncio
-    async def test_skips_when_disabled(self):
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock()
-
-        with patch(
-            "agent.memory.reflection.run_memory_reflection",
-            new=AsyncMock(),
-        ) as mock_reflect:
-            await _run_deep_research_reflection(
-                builder=builder,
-                job_id="job-1",
-                reflection_llm_ref="card_llm",
-                reflection_enabled=False,
-                query="q",
-                report="R" * 80,
-                usage_context=self._identity(),
-                memory_digest="mem",
-                org_credential=None,
-                model_overrides=None,
-            )
-
-        builder.get_llm.assert_not_awaited()
-        mock_reflect.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_skips_without_llm_ref(self):
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock()
-
-        with patch(
-            "agent.memory.reflection.run_memory_reflection",
-            new=AsyncMock(),
-        ) as mock_reflect:
-            await _run_deep_research_reflection(
-                builder=builder,
-                job_id="job-1",
-                reflection_llm_ref=None,
-                reflection_enabled=True,
-                query="q",
-                report="R" * 80,
-                usage_context=self._identity(),
-                memory_digest="mem",
-                org_credential=None,
-                model_overrides=None,
-            )
-
-        builder.get_llm.assert_not_awaited()
-        mock_reflect.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_skips_without_project_scope(self):
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock()
-
-        with patch(
-            "agent.memory.reflection.run_memory_reflection",
-            new=AsyncMock(),
-        ) as mock_reflect:
-            await _run_deep_research_reflection(
-                builder=builder,
-                job_id="job-1",
-                reflection_llm_ref="card_llm",
-                reflection_enabled=True,
-                query="q",
-                report="R" * 80,
-                usage_context=self._identity(project_id=None),
-                memory_digest="mem",
-                org_credential=None,
-                model_overrides=None,
-            )
-
-        builder.get_llm.assert_not_awaited()
-        mock_reflect.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_never_raises_on_reflection_failure(self):
-        from contextlib import nullcontext
-
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock(return_value=MagicMock())
-
-        with (
-            patch(
-                "agent.memory.reflection.run_memory_reflection",
-                new=AsyncMock(side_effect=RuntimeError("boom")),
-            ),
-            patch(
-                "agent.common.cost_tracking.track_llm_costs",
-                side_effect=lambda **_: nullcontext(),
-            ),
-        ):
-            await _run_deep_research_reflection(
-                builder=builder,
-                job_id="job-1",
-                reflection_llm_ref="card_llm",
-                reflection_enabled=True,
-                query="q",
-                report="R" * 80,
-                usage_context=self._identity(),
-                memory_digest="mem",
-                org_credential=None,
-                model_overrides=None,
-            )
-
-    @pytest.mark.asyncio
-    async def test_a_slow_reflection_is_cut_at_the_stage_timeout(self):
-        import asyncio
-        from contextlib import nullcontext
-
-        from agent_host.jobs.report_passes import _run_deep_research_reflection
-
-        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
-        builder.get_llm = AsyncMock(return_value=MagicMock())
-        started = asyncio.Event()
-
-        async def never_finishes(**_):
-            started.set()
-            await asyncio.sleep(60)
-
-        with (
-            patch(
-                "agent.memory.reflection.run_memory_reflection",
-                new=AsyncMock(side_effect=never_finishes),
-            ),
-            patch(
-                "agent.common.cost_tracking.track_llm_costs",
-                side_effect=lambda **_: nullcontext(),
-            ),
-            patch("agent.stages.memory_reflection.REFLECTION_TIMEOUT_S", 0.05),
-        ):
-            await asyncio.wait_for(
-                _run_deep_research_reflection(
-                    builder=builder,
-                    job_id="job-1",
-                    reflection_llm_ref="card_llm",
-                    reflection_enabled=True,
-                    query="q",
-                    report="R" * 80,
-                    usage_context=self._identity(),
-                    memory_digest="mem",
-                    org_credential=None,
-                    model_overrides=None,
-                ),
-                timeout=5,
-            )
-        assert started.is_set()
 
 
 class TestCitedSourceEmission:
@@ -1670,7 +1046,7 @@ class TestCitedSourceEmission:
                 citation_key="oib-rl_2_ausgabe_mai_2023.pdf, p.12",
                 title="OIB-Richtlinie 2",
                 source_type="knowledge_layer",
-                collection="oib_knowledge",
+                collection="base_corpus",
                 tool_name="knowledge_search",
             )
         )
@@ -1681,7 +1057,7 @@ class TestCitedSourceEmission:
         from agent.citations.session import reset_session_registry
         from agent.citations.session import set_session_registry
 
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         emitted: list[dict] = []
         token = set_session_registry(self._registry())
         try:
@@ -1746,7 +1122,7 @@ class TestCitedSourceEmission:
         from agent.citations.session import reset_session_registry
         from agent.citations.session import set_session_registry
 
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         emitted: list[dict] = []
         token = set_session_registry(self._registry())
         try:
@@ -1763,7 +1139,7 @@ class TestCitedSourceEmission:
         assert len(cited) == 2  # one document + one URL, each emitted once
 
     def test_without_a_registry_documents_are_not_guessed(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         emitted: list[dict] = []
         with patch.object(
             callback,
@@ -1802,7 +1178,7 @@ def _kb_registry():
             citation_key="oib-rl_2_ausgabe_mai_2023.pdf, p.12",
             title="OIB-Richtlinie 2",
             source_type="knowledge_layer",
-            collection="oib_knowledge",
+            collection="base_corpus",
             tool_name="knowledge_search",
         )
     )
@@ -1836,7 +1212,7 @@ REPORT_CITING_BOTH = (
 
 class TestCitedSourceRegistryResolution:
     def test_an_attached_registry_marks_a_document_cited(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.emit_final_report(REPORT_CITING_BOTH)
@@ -1845,7 +1221,7 @@ class TestCitedSourceRegistryResolution:
         assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" in keys
 
     def test_an_attached_registry_still_marks_the_web_source_cited(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.emit_final_report(REPORT_CITING_BOTH)
@@ -1860,7 +1236,7 @@ class TestCitedSourceRegistryResolution:
             calls.append(1)
             return registry
 
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         callback.set_source_registry(provider)
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
@@ -1876,7 +1252,7 @@ class TestCitedSourceRegistryResolution:
         def provider():
             raise RuntimeError("registry handle went away")
 
-        callback = DeepResearchEventCallback(source_registry=provider)
+        callback = AgentEventCallback(source_registry=provider)
         emitted, patcher = _capture_artifacts(callback)
         token = set_session_registry(_kb_registry())
         try:
@@ -1888,14 +1264,14 @@ class TestCitedSourceRegistryResolution:
         assert any(item.get("citation_key") for item in _cited(emitted))
 
     def test_tool_results_alone_are_enough_to_mark_a_document_cited(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         tool_output = (
             "Found 1 relevant document(s):\n\n"
             "--- Result 1 ---\n"
             "Source: oib-rl_2_ausgabe_mai_2023.pdf\n"
             "Page: 12\n"
             "Citation: oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
-            "Collection: oib_knowledge\n\n"
+            "Collection: base_corpus\n\n"
             "Brandabschnitte sind zu begrenzen."
         )
         emitted, patcher = _capture_artifacts(callback)
@@ -1907,7 +1283,7 @@ class TestCitedSourceRegistryResolution:
         assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" in keys
 
     def test_a_document_no_tool_ever_returned_is_not_guessed(self):
-        callback = DeepResearchEventCallback()
+        callback = AgentEventCallback()
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.emit_final_report(REPORT_CITING_BOTH)
@@ -1917,7 +1293,7 @@ class TestCitedSourceRegistryResolution:
 
 class TestVerifiedCitedSourceStream:
     def test_raw_streaming_output_claims_nothing_as_cited(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.on_llm_end(_StubLLMResult(REPORT_CITING_BOTH + "x" * 200), run_id="run-1")
@@ -1926,7 +1302,7 @@ class TestVerifiedCitedSourceStream:
         assert any(item["type"] == ArtifactType.OUTPUT for item in emitted)
 
     def test_the_verified_report_is_what_announces_cited_sources(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.on_llm_end(_StubLLMResult(REPORT_CITING_BOTH + "x" * 200), run_id="run-1")
@@ -1943,7 +1319,7 @@ class TestVerifiedCitedSourceStream:
         draft = (
             "Brandabschnitte sind zu begrenzen [1]. Weiters [2].\n\n"
             "## Quellen\n"
-            "- [1] oib-rl_2_ausgabe_mai_2023.pdf | oib_knowledge | Seiten 12 | Punkte 3 | Turn 1\n"
+            "- [1] oib-rl_2_ausgabe_mai_2023.pdf | base_corpus | Seiten 12 | Punkte 3 | Turn 1\n"
             "- [2] [Web] Beispiel: https://example.com/a\n"
         )
         verification = verify_citations(draft, registry)
@@ -1952,7 +1328,7 @@ class TestVerifiedCitedSourceStream:
             "fixture no longer strips the RETRIEVED document, so it cannot discriminate"
         )
 
-        callback = DeepResearchEventCallback(source_registry=registry)
+        callback = AgentEventCallback(source_registry=registry)
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.on_llm_end(_StubLLMResult(draft + "x" * 200), run_id="run-1")
@@ -1980,7 +1356,7 @@ class TestVerifiedCitedSourceStream:
             "Brandabschnitte sind zu begrenzen [1].\n\n## Quellen\n- [1] [Web] Beispiel A: https://example.com/a\n"
         )
 
-        callback = DeepResearchEventCallback(source_registry=registry)
+        callback = AgentEventCallback(source_registry=registry)
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.on_llm_end(_StubLLMResult(notes), run_id="run-researcher")
@@ -1990,7 +1366,7 @@ class TestVerifiedCitedSourceStream:
         assert cited_urls == ["https://example.com/a"]
 
     def test_the_runners_second_emit_does_not_duplicate_citations(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher:
             callback.emit_final_report(REPORT_CITING_BOTH)
@@ -1999,7 +1375,7 @@ class TestVerifiedCitedSourceStream:
         assert len(_cited(emitted)) == 2  # one document + one URL, each once
 
     def test_a_citation_failure_never_costs_the_user_the_report(self):
-        callback = DeepResearchEventCallback(source_registry=_kb_registry())
+        callback = AgentEventCallback(source_registry=_kb_registry())
         emitted, patcher = _capture_artifacts(callback)
         with patcher, patch.object(callback, "_emit_cited_sources", side_effect=RuntimeError("boom")):
             callback.emit_final_report(REPORT_CITING_BOTH)
@@ -2025,25 +1401,6 @@ class TestWorkerHeaderInjection:
         assert headers["x-existing"] == "1"
         assert headers["x-grid-project-id"] == "proj-1"
         assert headers["x-grid-organization-id"] == "org-1"
-
-
-class TestWorkflowReflectionLlmRef:
-    def test_reads_the_workflow_ref_as_a_plain_string(self):
-        from agent_host.jobs.agent_construction import _workflow_reflection_llm_ref
-
-        class _Ref(str):
-            pass
-
-        config = SimpleNamespace(workflow=SimpleNamespace(memory_reflection_llm=_Ref("memory_reflection_llm")))
-        ref = _workflow_reflection_llm_ref(config)
-        assert ref == "memory_reflection_llm"
-        assert type(ref) is str
-
-    def test_none_when_the_workflow_declares_no_ref(self):
-        from agent_host.jobs.agent_construction import _workflow_reflection_llm_ref
-
-        assert _workflow_reflection_llm_ref(SimpleNamespace(workflow=SimpleNamespace())) is None
-        assert _workflow_reflection_llm_ref(SimpleNamespace()) is None
 
 
 class _LiveAttrs:

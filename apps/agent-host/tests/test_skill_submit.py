@@ -20,7 +20,7 @@ def _valid_body(**overrides) -> dict:
     body = {
         "input": "Act as a building-physics advisor: check the OIB thermal requirements.",
         "skills": ["oib-thermal-check", "building-physics-advisor"],
-        "output": "deep-research",
+        "output": "chat",
         "organization_id": "org_123",
         "user_id": "user_abc",
         "project_id": "proj-uuid-1",
@@ -158,16 +158,16 @@ def test_chat_output_selects_researcher(client, prod_token, submit_mock):
     assert submit_mock.await_args.kwargs["agent_type"] == "researcher"
 
 
-def test_deep_research_output_selects_deep_researcher(client, prod_token, submit_mock):
+def test_a_deep_research_output_is_retired_and_runs_nothing(client, prod_token, submit_mock):
     resp = _post(client, _valid_body(output="deep-research", agent_type=None))
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "deep_researcher"
+    assert resp.status_code == 410
+    submit_mock.assert_not_awaited()
 
 
-def test_explicit_agent_type_overrides_the_output_default(client, prod_token, submit_mock):
+def test_an_agent_type_that_no_longer_exists_is_refused(client, prod_token, submit_mock):
     resp = _post(client, _valid_body(output="chat", agent_type="deep_researcher"))
-    assert resp.status_code == 200
-    assert submit_mock.await_args.kwargs["agent_type"] == "deep_researcher"
+    assert resp.status_code == 400
+    submit_mock.assert_not_awaited()
 
 
 def test_output_only_is_the_new_contract(client, prod_token, submit_mock):
@@ -251,7 +251,7 @@ def test_successful_submit_forwards_identity_and_no_unsigned_scope(client, prod_
     assert resp.status_code == 200
 
     kwargs = submit_mock.await_args.kwargs
-    assert kwargs["agent_type"] == "deep_researcher"
+    assert kwargs["agent_type"] == "researcher"
     assert kwargs["input_text"] == "Act as a building-physics advisor: check the OIB thermal requirements."
     assert "force_skills" not in kwargs
     assert kwargs["owner"] == "creator@example.com"
@@ -362,7 +362,7 @@ def test_a_submit_without_a_run_id_still_runs(client, prod_token, submit_mock):
 
 
 def test_a_body_that_names_a_scope_no_envelope_signs_is_refused(client, prod_token, submit_mock):
-    resp = _post(client, _valid_body(collection_scope=["oib_knowledge", "proj_other"]))
+    resp = _post(client, _valid_body(collection_scope=["base_corpus", "proj_other"]))
     assert resp.status_code == 422
     submit_mock.assert_not_awaited()
 

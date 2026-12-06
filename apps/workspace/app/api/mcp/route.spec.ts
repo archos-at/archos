@@ -208,9 +208,9 @@ describe('when WorkOS does not answer', () => {
 })
 
 describe('stateless transport', () => {
-  it('answers GET and DELETE with 405', async () => {
+  it('answers GET and DELETE with 405', () => {
     for (const handler of [GET, DELETE]) {
-      const response = await handler()
+      const response = handler()
       expect(response.status).toBe(405)
       expect(response.headers.get('allow')).toBe('POST')
     }

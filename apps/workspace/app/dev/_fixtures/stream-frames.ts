@@ -15,7 +15,7 @@ export interface RecordedTurn {
   frames: RecordedFrame[]
 }
 
-export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
+export const STREAM_FRAMES: Record<'varianten' | 'oib2' | 'deep', RecordedTurn> = {
  "varianten": {
   "question": "Neubau Wohngebäude in Gebäudeklasse 4, Wien: Für den zweiten Fluchtweg vergleichen wir eine offene Außentreppe mit einem zweiten Treppenhaus. Was müssten wir bei jeder Variante nachweisen?",
   "frames": [
@@ -577,11 +577,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -598,11 +598,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.30",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.30",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -619,11 +619,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -692,11 +692,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -713,11 +713,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.30",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.30",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -734,11 +734,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -776,10 +776,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     ],
     "read_sources": [
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf, p.23",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -788,10 +788,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 23
      },
      {
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.7",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -800,10 +800,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 7
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.11",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -812,10 +812,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 11
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -824,10 +824,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 13
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.1_ausgabe_mai_2023.pdf, p.6",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -836,10 +836,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 6
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -848,10 +848,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_4_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_4_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 4, Ausgabe Mai 2023",
       "citation_key": "oib-rl_4_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -860,10 +860,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 4, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -1505,11 +1505,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1526,11 +1526,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.5",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.5",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1547,11 +1547,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1568,11 +1568,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 4,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1589,11 +1589,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 5,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1610,11 +1610,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 6,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.15",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.15",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1631,11 +1631,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 7,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.23",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.23",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1652,11 +1652,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 8,
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1673,11 +1673,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 9,
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1717,11 +1717,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1738,11 +1738,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.5",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.5",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1760,10 +1760,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     ],
     "read_sources": [
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1772,10 +1772,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1784,10 +1784,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1796,10 +1796,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -1808,10 +1808,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -1982,6 +1982,243 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "reason": "Die Gliederung zeigt die Themenbereiche; ich öffne die zentralen Punkte, damit die Übersicht auf Richtlinientext statt nur auf dem Index beruht."
      }
     ]
+   }
+  ]
+ },
+ "deep": {
+  "question": "Neubau Wohngebäude GK 4 in Wien: offene Außentreppe oder zweites Treppenhaus als zweiter Fluchtweg – was müssen wir jeweils nachweisen?",
+  "frames": [
+   {
+    "t": 12,
+    "status": "in_progress",
+    "content": "",
+    "answer_meta": {
+     "v": 1,
+     "kind": "ruling",
+     "topic": "Zweiter Fluchtweg",
+     "context": "OIB-Richtlinie 2, Ausgabe Mai 2023 · Wien",
+     "summary": "Wählen Sie die Variante und führen Sie deren Nachweise im Brandschutzkonzept.",
+     "verdict": {
+      "value": "Außentreppe: A2; Treppenhaus: REI 60",
+      "subject": "Brandschutzanforderung an den zweiten Fluchtweg in GK 4",
+      "reference": {
+       "document": "OIB-Richtlinie 2",
+       "section": "Pkt. 5",
+       "edition": "Ausgabe Mai 2023"
+      }
+     }
+    }
+   },
+   {
+    "t": 12.08,
+    "status": "in_progress",
+    "content": "Für den zweiten Fluchtweg in "
+   },
+   {
+    "t": 12.16,
+    "status": "in_progress",
+    "content": "**Gebäudeklasse 4** sind beide Varianten "
+   },
+   {
+    "t": 12.24,
+    "status": "in_progress",
+    "content": "möglich; nachzuweisen ist je Variante "
+   },
+   {
+    "t": 12.32,
+    "status": "in_progress",
+    "content": "etwas anderes [1][2].\n\n| Variante "
+   },
+   {
+    "t": 12.4,
+    "status": "in_progress",
+    "content": "| Nachweis | Fundstelle |\n"
+   },
+   {
+    "t": 12.48,
+    "status": "in_progress",
+    "content": "|---|---|---|\n| Offene Außentreppe | "
+   },
+   {
+    "t": 12.56,
+    "status": "in_progress",
+    "content": "Baustoffe A2, Abstand zu Fenstern "
+   },
+   {
+    "t": 12.64,
+    "status": "in_progress",
+    "content": "und Türen, Witterungsschutz der Stufen "
+   },
+   {
+    "t": 12.72,
+    "status": "in_progress",
+    "content": "| [2] |\n| Zweites "
+   },
+   {
+    "t": 12.8,
+    "status": "in_progress",
+    "content": "Treppenhaus | Wände REI 60, "
+   },
+   {
+    "t": 12.88,
+    "status": "in_progress",
+    "content": "Türen EI2 30-C, Rauchabzug an "
+   },
+   {
+    "t": 12.96,
+    "status": "in_progress",
+    "content": "oberster Stelle | [1] |\n\n"
+   },
+   {
+    "t": 13.04,
+    "status": "in_progress",
+    "content": "In Wien gilt die OIB-RL "
+   },
+   {
+    "t": 13.12,
+    "status": "in_progress",
+    "content": "2 über die Bautechnikverordnung; die "
+   },
+   {
+    "t": 13.2,
+    "status": "in_progress",
+    "content": "Tiefenrecherche fand für den zweiten "
+   },
+   {
+    "t": 13.28,
+    "status": "in_progress",
+    "content": "Fluchtweg keine Abweichung."
+   },
+   {
+    "t": 13.44,
+    "status": "in_progress",
+    "content": "Für den zweiten Fluchtweg in **Gebäudeklasse 4** sind beide Varianten möglich; nachzuweisen ist je Variante etwas anderes [1][2].\n\n| Variante | Nachweis | Fundstelle |\n|---|---|---|\n| Offene Außentreppe | Baustoffe A2, Abstand zu Fenstern und Türen, Witterungsschutz der Stufen | [2] |\n| Zweites Treppenhaus | Wände REI 60, Türen EI2 30-C, Rauchabzug an oberster Stelle | [1] |\n\nIn Wien gilt die OIB-RL 2 über die Bautechnikverordnung; die Tiefenrecherche fand für den zweiten Fluchtweg keine Abweichung.\n\n## Quellen\n- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12\n- [2] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13\n",
+    "stream_replace": true,
+    "sources": [
+     {
+      "number": 1,
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+      "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "collection": "base_corpus",
+      "shelf": "base",
+      "source_type": "knowledge_layer",
+      "tool": "knowledge_search",
+      "origin": "kb",
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "lane_label": "OIB-Richtlinie",
+      "binding_status": "declared_binding",
+      "file_name": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 12,
+      "clause": "5.1",
+      "snippet": "5.1 Treppenhäuser … in Gebäuden der Gebäudeklasse 4 … Wände in REI 60 …"
+     },
+     {
+      "number": 2,
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+      "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
+      "collection": "base_corpus",
+      "shelf": "base",
+      "source_type": "knowledge_layer",
+      "tool": "knowledge_search",
+      "origin": "kb",
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "lane_label": "OIB-Richtlinie",
+      "binding_status": "declared_binding",
+      "file_name": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 13,
+      "clause": "5.2",
+      "snippet": "5.2 Außentreppen … Baustoffe der Klasse A2 … Abstand zu Öffnungen …"
+     }
+    ],
+    "answer_meta": {
+     "v": 1,
+     "kind": "ruling",
+     "topic": "Zweiter Fluchtweg",
+     "context": "OIB-Richtlinie 2, Ausgabe Mai 2023 · Wien",
+     "summary": "Wählen Sie die Variante und führen Sie deren Nachweise im Brandschutzkonzept.",
+     "verdict": {
+      "value": "Außentreppe: A2; Treppenhaus: REI 60",
+      "subject": "Brandschutzanforderung an den zweiten Fluchtweg in GK 4",
+      "reference": {
+       "document": "OIB-Richtlinie 2",
+       "section": "Pkt. 5",
+       "edition": "Ausgabe Mai 2023"
+      }
+     }
+    }
+   },
+   {
+    "t": 13.76,
+    "status": "complete",
+    "content": "Für den zweiten Fluchtweg in **Gebäudeklasse 4** sind beide Varianten möglich; nachzuweisen ist je Variante etwas anderes [1][2].\n\n| Variante | Nachweis | Fundstelle |\n|---|---|---|\n| Offene Außentreppe | Baustoffe A2, Abstand zu Fenstern und Türen, Witterungsschutz der Stufen | [2] |\n| Zweites Treppenhaus | Wände REI 60, Türen EI2 30-C, Rauchabzug an oberster Stelle | [1] |\n\nIn Wien gilt die OIB-RL 2 über die Bautechnikverordnung; die Tiefenrecherche fand für den zweiten Fluchtweg keine Abweichung.\n\n## Quellen\n- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12\n- [2] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13\n",
+    "cards": [],
+    "answer_confidence": "high",
+    "answer_confidence_reason": "Beide Nachweise stehen wörtlich in der OIB-Richtlinie 2.",
+    "sources": [
+     {
+      "number": 1,
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+      "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+      "collection": "base_corpus",
+      "shelf": "base",
+      "source_type": "knowledge_layer",
+      "tool": "knowledge_search",
+      "origin": "kb",
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "lane_label": "OIB-Richtlinie",
+      "binding_status": "declared_binding",
+      "file_name": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 12,
+      "clause": "5.1",
+      "snippet": "5.1 Treppenhäuser … in Gebäuden der Gebäudeklasse 4 … Wände in REI 60 …"
+     },
+     {
+      "number": 2,
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
+      "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
+      "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
+      "collection": "base_corpus",
+      "shelf": "base",
+      "source_type": "knowledge_layer",
+      "tool": "knowledge_search",
+      "origin": "kb",
+      "kind": "building_law",
+      "lane": "building_law_oib",
+      "lane_label": "OIB-Richtlinie",
+      "binding_status": "declared_binding",
+      "file_name": "oib-rl_2_ausgabe_mai_2023.pdf",
+      "page": 13,
+      "clause": "5.2",
+      "snippet": "5.2 Außentreppen … Baustoffe der Klasse A2 … Abstand zu Öffnungen …"
+     }
+    ],
+    "routing_decision": "shallow",
+    "answer_meta": {
+     "v": 1,
+     "kind": "ruling",
+     "topic": "Zweiter Fluchtweg",
+     "context": "OIB-Richtlinie 2, Ausgabe Mai 2023 · Wien",
+     "summary": "Wählen Sie die Variante und führen Sie deren Nachweise im Brandschutzkonzept.",
+     "verdict": {
+      "value": "Außentreppe: A2; Treppenhaus: REI 60",
+      "subject": "Brandschutzanforderung an den zweiten Fluchtweg in GK 4",
+      "reference": {
+       "document": "OIB-Richtlinie 2",
+       "section": "Pkt. 5",
+       "edition": "Ausgabe Mai 2023"
+      }
+     }
+    }
    }
   ]
  }

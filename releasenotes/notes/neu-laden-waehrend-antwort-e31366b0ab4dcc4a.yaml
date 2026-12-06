@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-25
 fixes:
   - >
     Reloading the page while Piloti is still answering now shows the answer

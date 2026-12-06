@@ -196,6 +196,8 @@ describe('fileFormatMessage', () => {
     expect(label(tDe, { filename: 'Katasterauszug.dxf', contentType: 'application/dxf' })).toBe('CAD-Datei (DXF)')
     expect(label(tDe, { filename: 'Lageplan', contentType: 'image/vnd.dxf' })).toBe('CAD-Datei (DXF)')
     expect(label(tEn, { filename: 'Katasterauszug.dxf' })).toBe('CAD file (DXF)')
+    expect(label(tEn, { filename: 'Koordination KW49.bcfzip', contentType: 'application/zip' })).toBe('BCF file (BIM topics)')
+    expect(label(tDe, { filename: 'clash.bcf' })).toBe('BCF-Datei (BIM-Themen)')
   })
 
   it('labels images by their format, normalising the spellings', () => {

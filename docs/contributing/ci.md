@@ -13,8 +13,8 @@ Where it is going, with the numbers: [ci-north-star.md](ci-north-star.md).
 | Put a green `develop` commit on staging | after a green push run of CI | `deploy.yml` | Staging only ever runs a commit CI passed |
 | Put the pinned commit on production | push to `prod`, with reviewers | `deploy.yml` | The `production` environment's reviewers |
 | Notice what turns red without a code change: new CVEs, a secret in history, external links, model drift, WorkOS drift | weekly | `security.yml`, `docs-links.yml`, `turn-shapes-live.yml`, `workos-drift.yml` | No. A red run is a finding to triage |
+| Run the suites that need a real Hatchet engine (ingest, folder cards, research, the BFF's jobs) | by hand only (Actions → **Hatchet engine** → **Run workflow**), after changing the Hatchet layer: the ingest, folder card or research workflows, `bff/jobs-queue/`, `bff/scheduling/`, the SDK pins or the engine tag | `hatchet-engine.yml` | No. Nothing runs them on its own since 2026-12-03, when they left CI, where they cost ~5 minutes of every full run |
 | PR hygiene: Conventional title, closing keywords, labels | PR events | `pr.yml` | The title check |
-| Publish the changelog | merge touching `releasenotes/` | `release-notes.yml` | No |
 | Build the dev cluster's CI runner image ([ADR-0184](../adr/0184-pull-request-ci-runs-on-runners-in-the-dev-cluster.md)) | a pull request that changes `deploy/ci-runner/` builds it; dispatched on `develop`, it pushes it | `ci-runner-image.yml` | No |
 | Merge Dependabot's minor and patch updates once `CI OK` passes | Dependabot pull requests | `dependabot-auto-merge.yml` | `CI OK`, through auto-merge ([setup](testing-and-verification.md)) |
 | Close a pull request opened since 2026-11-18 after 10 days without activity (`stale` label at 7, closed at 10; any push, comment, review or label change resets it; reopening undoes it; `keep-open` and Dependabot exempt, since a closed Dependabot PR makes it skip that version; issues untouched) | daily | `stale-prs.yml` | No |
@@ -69,8 +69,8 @@ It also lists the third-party image pins the change adds or moves
 three Repo checks, Semgrep, the Workspace job, Website, Infra, Packages, CMS, the
 code runner end to end and trivy when touched, and the affected backend tests
 when testmon can select them.
-Those fail most and cost least. Backend core and suites, the Workspace tests, the
-Hatchet engine tests and the image builds run on the push to `develop` after the
+Those fail most and cost least. Backend core and suites, the Workspace tests and
+the image builds run on the push to `develop` after the
 merge, the run the deploy to staging waits for, and production only ever gets a
 commit staging ran ([cd.md](../deployment/cd.md)). So staging and production are
 always proven in full, and a pull request in a few minutes
@@ -108,17 +108,17 @@ light run always runs in full.
 | Backend core (`backend`) | backend tier: pushes, and `ci:full` PRs testmon cannot select for | the core suite in 4 shards (`task be:test:shard`), each writing coverage data |
 | Backend coverage gate (`backend-coverage`) | backend tier | combines the shards' data and applies the 65% gate; the total is in the job log and summary (a sticky PR comment listed only changed files, read "no changed files" on most PRs and re-notified every push, so it was removed) |
 | Backend suites (`backend-suites`) | backend tier: pushes, and `ci:full` PRs testmon cannot select for | three jobs side by side: the agent_host suite, the Python packages' suites (`sources`), and the claim-queue suites on a real Postgres (`task be:test:postgres`) |
-| Workspace (`workspace`) | workspace tier | card schema check, lint, types, and the tenant-isolation suite against a real Postgres |
-| Workspace tests (`workspace-test`) | workspace tier: pushes, and `ci:full` PRs unless nothing a UI spec reads changed | the vitest suite in 8 shards, split by recorded time (`tests/vitest-durations.json`, refreshed with `task workspace:test:durations`, read by `config/vitest/duration-sequencer.ts`); on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
+| Workspace (`workspace`) | workspace tier | card schema check, lint, types |
+| Tenant isolation (`workspace-rls`) | workspace tier | the tenant-isolation suite against a real Postgres; its own job since 2026-11-30, when its 115 s sat behind lint and types on every workspace PR's critical path |
+| Workspace tests (`workspace-test`) | workspace tier: pushes, and `ci:full` PRs unless nothing a UI spec reads changed | the vitest suite in 4 shards, split by recorded time, imports included (`tests/vitest-durations.json`, refreshed with `task workspace:test:durations`, read by `config/vitest/duration-sequencer.ts`); on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
 | Workspace accessibility (`task workspace:a11y`) | not in CI yet: run it locally, a shard at a time | axe-core, WCAG 2.2 AA, over every `/dev` preview route except those still listed in `apps/workspace/scripts/a11y-pending-routes.json` (not yet audited; the list only shrinks), light and dark, 1440 and 390 (`task workspace:a11y -- --shard i/4`). The script starts `next dev` itself with placeholder WorkOS settings; fails on a violation not in `apps/workspace/scripts/a11y-baseline.json` and on an entry that is gone. The CI job follows in a separate PR: its first run (4 shards) failed shards 1, 3 and 4 while the same shards pass locally, so the baseline does not yet hold on the runner. On GitHub Actions the script writes each difference as an `::error` annotation, which the check-run API returns where job logs cannot be fetched |
-| Agent to engine tests (`agent-engine`) | backend or packages tier, except on a light pull request run | the root environment plus the IFC engine as `apps/agent-host/Dockerfile` installs it, and every suite that otherwise skips without the engine (`importorskip("ifc_spatial…")`): `test_question_battery.py` and three more. Fails when its one report holds no test or a skipped one; an expected failure counts as run, here and in `hatchet`, which shares the check (`ci/hatchet_engine.sh require-ran`). `tests/test_ci_workflows.py` fails when a gated suite is not named here. The install floats on purpose, like the image's: a new release of a dependency can turn this red with no commit, on every full run in these tiers and on `publish`. The image built next would carry that release, which is how ifcopenshell 0.9 got there unnoticed. Green proves only what these suites call, not that the engine works on that release |
+| Agent to engine tests (`agent-engine`) | backend or packages tier, except on a light pull request run | the root environment plus the IFC engine as `apps/agent-host/Dockerfile` installs it, and every suite that otherwise skips without the engine (`importorskip("ifc_spatial…")`): `test_question_battery.py` and three more. Fails when its one report holds no test or a skipped one; an expected failure counts as run, here and in `hatchet-engine.yml`, which shares the check (`ci/hatchet_engine.sh require-ran`). `tests/test_ci_workflows.py` fails when a gated suite is not named here. The install floats on purpose, like the image's: a new release of a dependency can turn this red with no commit, on every full run in these tiers and on `publish`. The image built next would carry that release, which is how ifcopenshell 0.9 got there unnoticed. Green proves only what these suites call, not that the engine works on that release |
 | Website, Infra, Standalone packages | their tier | `task website:verify`; `task infra:types` + `infra:test`; `task pkg:test:*`, and in the same `packages` job `task browser:test` and `task runner:test` (the browser renderer's and the code runner's own suites) |
-| Infra preview (`infra-preview`) | infra tier, pull requests from this repository only (not Dependabot) | `deploy/pulumi/scripts/preview-pull-request.sh`: `pulumi preview` with the policy pack against the staging stack, pinned to the images and PostHog release staging runs, then `deploy/pulumi/scripts/validate-crs.mjs` and `deploy/pulumi/scripts/summarize-plan.mjs`. The job summary lists what the change would create, update, replace and delete. It fails when the preview fails, when a custom resource is invalid, or when it would replace or delete a Namespace, PersistentVolumeClaim, StatefulSet or CNPG Cluster, unless the pull request is labelled `infra:destroys-state` |
+| Infra preview (`infra-preview`) | infra tier, pull requests from this repository only (not Dependabot) | `deploy/pulumi/scripts/preview-pull-request.sh`: `pulumi preview` with the policy pack against the staging stack, pinned to the images and PostHog release staging runs, then `deploy/pulumi/scripts/validate-crs.mjs` and `deploy/pulumi/scripts/summarize-plan.mjs`. The job summary lists what the change would create, update, replace and delete. It fails when the preview fails, when a custom resource is invalid, or when it would replace or delete a Namespace, PersistentVolumeClaim, CNPG Cluster, or a StatefulSet with volume claim templates (or whose old state the plan does not show), unless the pull request is labelled `infra:destroys-state` |
 | Code runner end to end (`runner-e2e`) | `runner_e2e` tier: the code runner, the agent's `tools/execute/` and `tools/documents/`, the office skills, their test | the root venv and the runner's Node toolchain in one job; `task runner:e2e` starts the real runner and drives the agent's `execute` and `file_draft` tools against it (about 20 s after install). The task builds first, so a missing toolchain fails rather than skips |
-| Hatchet engine tests (`hatchet`) | pushes and `ci:full` PRs, `hatchet` tier: the ingest, folder card and research Hatchet code, the BFF's jobs and scheduler, the SDK pins | starts `hatchet-lite` at production's tag and its Postgres, makes an API token in the container (`ci/hatchet_engine.sh`), and runs every suite that otherwise skips without an engine: `test_ingest_workflow_engine.py`, `test_folder_card_workflow_engine.py`, `test_research_workflow_engine.py` and each `bff/*/orchestrator.integration.spec.ts` over the RLS script's database. Fails when one of them ran no test or skipped one |
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
-| Image build (`image`) | `ci:full` PRs that change an image's inputs (a push builds in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
-| Image build + push (`image-push`) | pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache |
+| Image build (`image`) | `ci:full` PRs that change an image's inputs (the merge queue and a push build in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
+| Image build + push (`image-push`) | merge queue runs and pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache. The queue run builds it, so the push that lands the PR finds the tag and only `publish` tags it |
 | Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer), and `latest` on `develop` |
 | `CI OK` (`ci-ok`) | always | fails unless every needed job passed or was skipped; on a green `ci:full` PR, records the tested tree for reuse |
 
@@ -168,10 +168,38 @@ Smaller decisions in `ci.yml`, each with the measurement behind it:
   GHCR needs the `image-manifest`/`oci-mediatypes` form. The builder is not
   cleaned up: on a discarded runner that took 52 s of the frontend image job
   (2026-10-09).
+- Turbopack's build cache (`.next/cache`, 1.4 GB) lives in GHCR too, as the
+  frontend repository's tag `next-cache`: one zstd layer (gzip does not shrink
+  it and took 35 s), written only by a push (`build-image`'s `next-cache`),
+  read by the push and the pull request build as the Dockerfile's
+  `next-cache-seed` context. It is pinned by digest: a seed that changed
+  between the image build and the source-map export would rebuild the builder
+  stage. Inside the build it sits in a cache mount,
+  never in a layer. Measured locally on 4 cores (2026-12-01, one source file
+  changed): compile 117 s cold, 66 to 79 s warm in a container, against 9 to
+  12 s for the same cache outside one; why a container recompiles the rest is
+  not known yet. Writing the cache back costs 16 to 19 s of the push.
+- The runner stage's COPYs are `--link`, so BuildKit stacks them without
+  pulling the 350 MB production `node_modules` layer from the cache first (30 s
+  of the frontend job, run 46673119923).
 - `setup-python-env` caches the synced venv itself, since `uv sync` in copy mode
   writes ~900 MB (~20 s) even when every wheel is cached. The key holds the exact
   interpreter and the checkout path, because a venv names both (a venv cached
   before the repository was renamed left `pre-commit: command not found`).
+  Its uv cache is off: it misses exactly when the venv does, and restoring it
+  cost ~11 s in every Python job.
+- `setup-workspace` caches the workspace's `node_modules` (2 GB, ~550 MB
+  packed) on self-hosted runners only; GitHub's install in ~8 s. On a cluster runner `bun install` downloaded all 1,321 packages in
+  204 s of a 6-minute test shard (2026-11-30); on a hit it checks the tree and
+  runs the postinstall in under a second. Only a push saves it, so pull requests
+  read develop's entry and a Dependabot bump cannot crowd the 10 GB budget.
+- Each UI test shard restores Vitest's compiled modules (`node_modules/.vitest-cache`,
+  ~34 MB packed for the whole suite) from the last push's run of the same shard,
+  keyed on the lockfile, and a push saves them. Warm, a sixteenth of the suite took
+  40 s against 67 s cold, the transform share falling from 23 % to 7 % (2026-11-30).
+  Running the specs without isolation was measured too and not adopted: 294 of
+  2,468 spec files fail, 200 of them because a `vi.mock` only applies to a module
+  its file loads first.
 - The weekly link sweep (`docs-links.yml`) runs markdown-link-check directly with
   its own config, because a hook's `args` cannot be overridden per run; the gate's
   hook ignores `^https?://` and checks relative links only. Its version follows
@@ -223,7 +251,7 @@ deploy exactly as before.
 
 | Piece | Where | What it does |
 |---|---|---|
-| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact; the Source maps workflow uploads them for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
+| Source maps and release | The frontend Docker build (inject, offline) and `.github/workflows/sourcemaps.yml` (upload, after CI) | The build emits maps and injects a chunk id into each shipped chunk; `image-push` exports the maps as an artifact on a queue run or a push; the Source maps workflow uploads them, whether that run went green or red (an image it pushed can still be adopted), for release `workspace-ui` at the commit that built the image, the `GIT_SHA` the container reports |
 | Backend release | `deploy.yml` (staging), before the plan (`PostHog/resolve-release`) | Finds or creates release `grid-agent` at the backend image's commit and hands its id to the Python tiers as `POSTHOG_RELEASE_ID` (below) |
 | Deploy marker | `deploy.yml`, after each `Pulumi up` (`deploy/pulumi/scripts/posthog-annotate.sh`) | A project annotation `deploy dev <sha>` or `deploy prod <sha>` at the time the apply finished. `continue-on-error`: a PostHog outage never turns a deploy red |
 
@@ -242,18 +270,28 @@ Why it is built this way:
   inside `next build`, it took ~232 s of every frontend build (4360 chunks,
   run 41688820888), on the path every deploy waited for. Now the build keeps
   maps and injected chunks in a `sourcemaps` stage, `image-push` exports it
-  (`build-image`'s `export-sourcemaps`, seconds from the warm builder), and the
+  as one tar (`build-image`'s `export-sourcemaps`, seconds from the warm
+  builder; as ~7,000 loose files the local exporter hung for 38 min in run
+  46665737292), and the
   Source maps workflow uploads it when CI completes, beside the deploy. It is a
   workflow of its own and not a job in `ci.yml` because the deploy follows the
   CI run as a whole.
-- **No key in the build, so every build is the same build.** `posthog-cli
-  sourcemap inject` without a release name contacts nobody; it only insists
-  that credentials exist, and the Dockerfile gives it placeholders (measured on
-  0.18.11: with `--release-*` it calls the API, without them it logs "injecting
-  chunk ids only"). A pull request build therefore injects exactly as a push
-  does, and an image no longer differs by whether its builder held the secret.
-  The release is linked at upload (`--release-name workspace-ui --release-version
-  <commit>`), so unmerged code still never creates one.
+- **No key in the build, so every build is the same build.** On `@posthog/cli`
+  0.18.11, `sourcemap inject` without `--release-*` contacted nobody. It only
+  insisted that credentials exist, and with the Dockerfile's placeholders it
+  logged "injecting chunk ids only". Measured again on 0.20.0 (2026-11-29, one
+  `chunk.js` plus a one-line map, `POSTHOG_CLI_API_KEY=phx_offline_inject`,
+  `POSTHOG_CLI_PROJECT_ID=0`, no `POSTHOG_CLI_HOST`): that no longer holds.
+  Inject calls
+  `GET https://us.i.posthog.com/api/projects/0/error_tracking/releases/hash/<hash>`
+  and exits 1 on the 401, with or without `--release-name` / `--release-version`,
+  and in both `--release-mode event` and `symbol-set`. The chunk is left
+  unchanged; the log does not say "injecting chunk ids only". Without the two
+  variables it still exits 1, after failing to read `~/.posthog/credentials.json`.
+  The Dockerfile still passes those placeholders and no release name, so an
+  image build on 0.20.0 fails at inject. The release is linked at upload
+  (`--release-name workspace-ui --release-version <commit>`), so unmerged code
+  still never creates one there.
 - **The maps are kept aside and not served.** Next serves `.next/static/**/*.map`,
   original source included, to anyone. `next.config.ts` turns browser and
   server maps on only for the image build (`EMIT_SOURCE_MAPS=1`); the RUN
@@ -261,9 +299,11 @@ Why it is built this way:
   with the `sourceMappingURL` comments that pointed at them, and fails if a map
   survives or a chunk carries no id. The `sourcemaps` stage sits before the
   runner, which stays the default target.
-- **`symbol-set` release mode**, the CLI's default: the maps are bound to the
-  release. The newer `event` mode injects a release id for posthog-js to send
-  per event, which the pinned posthog-js is not known to read.
+- **`symbol-set` release mode** was the CLI's default through 0.18.11: the maps
+  are bound to the release. On 0.20.0 `--help` the default is `event`
+  (`--release-mode`, or `POSTHOG_RELEASE_MODE`). `event` injects a release id
+  for posthog-js to send per event, which the pinned posthog-js is not known to
+  read. The Dockerfile does not set the mode, so 0.20.0 uses `event`.
 - **Why the release is a build commit.** An image whose inputs did not change is
   re-tagged, not rebuilt (above), and its run exports no maps: its chunks kept
   their ids, and PostHog has their maps from the build that made them. The
@@ -325,11 +365,16 @@ A pull request run tests the PR against the develop it branched from, not
 against the PR merged just before it. The merge queue closes that gap. `ci.yml`
 answers its `merge_group` event with a full run (`ci/ci_depth.py`) on the
 queue's merge of develop and the PRs ahead. That run records its tree as green,
-and the push that lands it reuses the result (`ci/reuse_green_run.py`). To use
-it, an owner ticks **Require merge queue** in the `protect-develop` ruleset
-(Settings → Rules → Rulesets), with `CI OK` as the required check. The
-release-notes push uses `RELEASE_PAT`, an admin's token, and admins bypass the
-queue.
+and the push that lands it reuses the result (`ci/reuse_green_run.py`) and the
+images the queue run pushed (`image-push`), so a landed PR costs the push only
+`Plan` and `publish`. An image the queue built reports the queue commit as its
+`GIT_SHA`, as an adopted image reports the older commit that built it. The
+queue is on: **Require merge queue** in the `protect-develop` ruleset
+(Settings → Rules → Rulesets) merges by squash, groups 1 to 5 PRs and fails a
+check that reports nothing within 20 minutes; `CI OK` is the required check
+(`require-ci-ok`). Merge with **Merge when ready**; an admin's direct merge
+skips the queue. The release-notes push uses `RELEASE_PAT`, an admin's token,
+and admins bypass the queue.
 
 ## Runner slots are the budget
 
@@ -343,7 +388,7 @@ nine minutes for a runner.
 
 So the rule is: work that shares a toolchain shares a job, unless splitting it
 shortens the critical path. Lint, the release-note checks and gitleaks share the
-Python job; tenant isolation rides with UI lint and types. Security scans that
+Python job. Security scans that
 cannot be caused by a change moved to the weekly run.
 
 Splitting does shorten the critical path for the two test suites, and by
@@ -375,14 +420,15 @@ gitleaks and trivy from the runner image (`deploy/ci-runner/Dockerfile`)
 instead of from containers, and skips the `sudo` install of Chromium's
 libraries, which the image carries. A job that needs Docker, root, a secret or
 a write token says `runs-on: ubuntu-latest`: the image builds, `publish`, the
-Hatchet engine tests, the standalone packages (the browser renderer's
+Hatchet engine workflow, the standalone packages (the browser renderer's
 hardened-container suite), the staging preview of the cluster program
 (`infra-preview`) and the source-map upload.
 `tests/test_ci_workflows.py` holds both directions: a job runs on GitHub
 exactly when it needs one of those, following `task` calls and scripts, and
-with the variable unset every job runs as before. Switch it on only once the
-repository is private: on a public one a fork's pull request can name the
-scale set in its own copy of a workflow. Deploys have their own variable,
+with the variable unset every job runs as before. While the repository is
+public, a fork's pull request can name the scale set in its own copy of a
+workflow, so every outside contributor's run waits for a maintainer's approval
+(Settings → Actions → General). Deploys have their own variable,
 `DEPLOY_RUNNER`, because a runner inside the cluster it deploys to dies with a
 rollout that takes the cluster down, halfway through `pulumi up`.
 
@@ -464,9 +510,8 @@ What it was made of, and what was done about each:
   PR's critical path (`docs/audit/blast-radius-2026-10.md` §7). A pull
   request's Repo checks now start at depth 1 and `ci/fetch_merge_base.sh`
   deepens them only down to the merge base, which the release-note rule and
-  gitleaks read; reno's own lint, which walks the whole history, runs only
-  when the notes, reno's config or its pin change (`release:lint:house` is the
-  rest). A push keeps the full clone. `semgrep ci` finds its merge base itself,
+  gitleaks read; the release-note lint reads the notes as files. A push keeps
+  the full clone. `semgrep ci` finds its merge base itself,
   from the GitHub API (`GH_TOKEN`) or by deepening the shallow clone.
 
 **A pull request runs only the Python tests its change reaches.** Sharding
@@ -559,8 +604,8 @@ Checked against GitHub's feature set on 2026-10-09.
 | Environments, deployments | Used | `staging` and `production`, with the stack's `appUrl` as the deployment URL; production has required reviewers |
 | Actions pinned by commit SHA | Used | A tag can be moved after review (tj-actions/changed-files, March 2025). Dependabot bumps the SHA and its version comment, workflows and composite actions both. A test and Semgrep's `github-actions-mutable-action-tag` rule refuse a tag |
 | Job-scoped `GITHUB_TOKEN` permissions | Used | Read-only by default; only `image-push` and `publish` can write packages |
-| Caching | Used where measured | pre-commit envs, uv, npm, Astro assets, trivy layers. Not `bun install`: 8 seconds cold, so a cache restore would buy nothing |
-| Merge queue | **Ready, off until an owner enables it** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset |
+| Caching | Used where measured | pre-commit envs, the venv, the workspace's `node_modules`, npm, Astro assets, trivy layers. `node_modules` was left out while `bun install` took 8 s on hosted runners; on the cluster's it takes 204 s |
+| Merge queue | **On since 2026-12-01** | Tests each PR on top of the ones queued before it, with the full suite. `ci.yml` answers `merge_group`; the switch is **Require merge queue** in the `protect-develop` ruleset (squash, group of 1 to 5, 20 min check timeout) |
 | Artifact attestations | **Not used: plan** | Signed provenance for the images. Private repositories need GitHub Enterprise Cloud |
 | OIDC to Pulumi Cloud | **Not used: your setting** | Would replace the stored `PULUMI_ACCESS_TOKEN` with a short-lived token per job. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) has the steps |
 | Environment branch policies | **Your setting** | `staging` deploys only from `develop`, `production` only from `prod`, and the token is an environment secret, not a repository one. [cd.md](../deployment/cd.md#3-github-environments-settings--environments) |
@@ -598,8 +643,11 @@ that does not serve one of the jobs in the first table needs a reason.
   `needs` as well as `CI OK`'s; the same test checks that.
 - A push diffs against the last green commit (`steps.green.outputs.sha`), never
   `github.event.before`: the previous push hides a red tier.
-- Only `image-push` and `publish` write to GHCR, and only on a push. No pull
-  request job gets `packages: write`.
+- Only `image-push` and `publish` write to GHCR: `image-push` on a merge queue
+  run or a push, `publish` on a push. No pull request job gets `packages: write`.
+  The queue runs only approved code, the same code its push runs. A PR run that
+  edits its own `ci.yml` can still grant itself the scope; closing that is
+  slice 3 of [the north star](ci-north-star.md).
 - Image inputs come from the Dockerfiles' `COPY` lines
   ([`ci/image_inputs.py`](../../ci/image_inputs.py)). Do not hand-list paths.
 - A finding the change did not cause (a new CVE in an untouched pin) belongs in
@@ -616,7 +664,7 @@ Verify a change before you push it:
 
 ```bash
 actionlint                                  # go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-.venv/bin/pre-commit run --files <changed>
+.venv/bin/prek run --files <changed>
 .venv/bin/pytest tests/test_ci_workflows.py tests/test_reuse_green_run.py \
   tests/test_last_green.py tests/test_image_inputs.py tests/test_pinned_images.py \
   tests/test_plan_summary.py -q

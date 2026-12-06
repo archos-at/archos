@@ -9,8 +9,6 @@ from unittest.mock import patch
 
 import pytest
 
-from agent_host.jobs.agent_construction import _create_agent_instance
-from agent_host.jobs.agent_construction import _resolve_deep_research_checkpointer
 from agent_host.jobs.conversation_output import write_job_turn
 from agent_host.jobs.job_cancellation import CancellationMonitor
 from agent_host.jobs.job_errors import _GRAPH_RECURSION_ERROR_MSG
@@ -26,7 +24,6 @@ from agent_host.jobs.run_result import mark_degraded
 from agent_host.jobs.runner import _DEGRADED_EVENT_FIELDS
 from agent_host.jobs.runner import JOB_DEGRADED_EVENT_TYPE
 from agent_host.jobs.runner import _b64url_encode_text
-from agent_host.jobs.runner import _purge_deep_checkpoint
 
 
 def _ensure_job_info_table(db_url: str) -> None:
@@ -376,134 +373,6 @@ class TestBudgetMessagesSurvive:
         assert "raise limits" in message
 
 
-class TestResolveDeepResearchCheckpointer:
-    @pytest.mark.asyncio
-    async def test_returns_none_for_non_deep_research_agent(self):
-        fn_config = SimpleNamespace(type="research_agent", checkpoint_db="./checkpoints.db")
-
-        result = await _resolve_deep_research_checkpointer(fn_config)
-
-        assert result is None
-
-    @pytest.mark.asyncio
-    async def test_returns_none_when_checkpoint_db_unset(self):
-        fn_config = SimpleNamespace(type="deep_research_agent", checkpoint_db=None)
-
-        result = await _resolve_deep_research_checkpointer(fn_config)
-
-        assert result is None
-
-    @pytest.mark.asyncio
-    async def test_builds_checkpointer_via_get_checkpointer_when_configured(self):
-        import agent.common as common_module
-
-        fn_config = SimpleNamespace(type="deep_research_agent", checkpoint_db="./deep_research_checkpoints.db")
-        fake_checkpointer = MagicMock(name="fake_checkpointer")
-        get_checkpointer_mock = AsyncMock(return_value=fake_checkpointer)
-
-        with patch.object(common_module, "get_checkpointer", get_checkpointer_mock):
-            result = await _resolve_deep_research_checkpointer(fn_config)
-
-        get_checkpointer_mock.assert_awaited_once_with("./deep_research_checkpoints.db")
-        assert result is fake_checkpointer
-
-
-class TestCreateAgentInstanceForwardsCheckpointer:
-    def test_deep_research_agent_receives_checkpointer(self):
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-
-        fn_config = DeepResearchAgentConfig(orchestrator_llm="llm")
-        fake_checkpointer = MagicMock(name="fake_checkpointer")
-        captured_kwargs = {}
-
-        def _agent_cls(*args, **kwargs):
-            captured_kwargs.update(kwargs)
-            return MagicMock()
-
-        _create_agent_instance(
-            agent_cls=_agent_cls,
-            llm_provider=MagicMock(),
-            llm=MagicMock(),
-            tools=[],
-            fn_config=fn_config,
-            verbose=False,
-            callbacks=[],
-            job_id="job-1",
-            checkpointer=fake_checkpointer,
-        )
-
-        assert captured_kwargs["checkpointer"] is fake_checkpointer
-
-    def test_deep_research_agent_defaults_checkpointer_to_none(self):
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-
-        fn_config = DeepResearchAgentConfig(orchestrator_llm="llm")
-        captured_kwargs = {}
-
-        def _agent_cls(*args, **kwargs):
-            captured_kwargs.update(kwargs)
-            return MagicMock()
-
-        _create_agent_instance(
-            agent_cls=_agent_cls,
-            llm_provider=MagicMock(),
-            llm=MagicMock(),
-            tools=[],
-            fn_config=fn_config,
-            verbose=False,
-            callbacks=[],
-            job_id="job-1",
-        )
-
-        assert captured_kwargs["checkpointer"] is None
-
-    def test_deep_research_agent_receives_max_run_seconds(self):
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-
-        fn_config = DeepResearchAgentConfig(orchestrator_llm="llm", max_run_seconds=999)
-        captured_kwargs = {}
-
-        def _agent_cls(*args, **kwargs):
-            captured_kwargs.update(kwargs)
-            return MagicMock()
-
-        _create_agent_instance(
-            agent_cls=_agent_cls,
-            llm_provider=MagicMock(),
-            llm=MagicMock(),
-            tools=[],
-            fn_config=fn_config,
-            verbose=False,
-            callbacks=[],
-            job_id="job-1",
-        )
-
-        assert captured_kwargs["max_run_seconds"] == 999
-
-    def test_deep_research_agent_receives_max_run_seconds_zero(self):
-        from agent.agents.deep_researcher.register import DeepResearchAgentConfig
-
-        fn_config = DeepResearchAgentConfig(orchestrator_llm="llm", max_run_seconds=0)
-        captured_kwargs = {}
-
-        def _agent_cls(*args, **kwargs):
-            captured_kwargs.update(kwargs)
-            return MagicMock()
-
-        _create_agent_instance(
-            agent_cls=_agent_cls,
-            llm_provider=MagicMock(),
-            llm=MagicMock(),
-            tools=[],
-            fn_config=fn_config,
-            verbose=False,
-            callbacks=[],
-            job_id="job-1",
-        )
-
-        assert captured_kwargs["max_run_seconds"] == 0
-
-
 class TestWallClockTimeout:
     def test_wall_clock_timeout_uses_curated_message(self):
         message = sanitize_job_error(TimeoutError("deep research exceeded the 2400 s wall-clock budget"))
@@ -536,15 +405,6 @@ class TestGraphRecursionErrorClassification:
 
         message = sanitize_job_error(GraphRecursionError("some error"))
         assert "internal error" not in message
-
-
-class TestPurgeDeepCheckpointImportable:
-    def test_purge_function_exists_in_runner(self):
-        assert callable(_purge_deep_checkpoint)
-
-    def test_purge_is_noop_without_dsn(self, monkeypatch):
-        monkeypatch.delenv("DEEP_CHECKPOINT_DB", raising=False)
-        _purge_deep_checkpoint("job-x")  # must not raise
 
 
 class TestExtractSkillsActivated:
@@ -877,63 +737,3 @@ class TestReportFollowUps:
         monkeypatch.setattr(follow_ups_module, "FOLLOW_UPS", stage)
         payload = await report_passes._propose_report_follow_ups(object(), query="q", report="r", organization_id="org")
         assert payload == {"items": [{"question": "Und in GK 5?"}]}
-
-
-class TestTheFindingsRideIntoMemory:
-    def test_each_finding_is_one_line_after_the_report(self) -> None:
-        from agent_host.jobs.report_passes import _reflection_text
-
-        text = _reflection_text(
-            "Bericht.",
-            {
-                "items": [
-                    {"requirement": "Feuerwiderstand", "value": "REI 60", "status": "met", "comment": "x"},
-                    {"requirement": "Fluchtweg", "status": "open", "comment": "Fluchtniveau unbekannt."},
-                ]
-            },
-        )
-        assert text == (
-            "Bericht.\n\n## Befunde\n- Feuerwiderstand — REI 60 — met\n- Fluchtweg — open (Fluchtniveau unbekannt.)"
-        )
-
-    def test_a_row_without_a_status_states_none(self) -> None:
-        from agent_host.jobs.report_passes import _reflection_text
-
-        text = _reflection_text("Bericht.", {"items": [{"requirement": "Stellplätze", "value": "12"}]})
-        assert text == "Bericht.\n\n## Befunde\n- Stellplätze — 12"
-
-    def test_no_findings_leaves_the_report_as_it_was(self) -> None:
-        from agent_host.jobs.report_passes import _reflection_text
-
-        assert _reflection_text("Bericht.", None) == "Bericht."
-        assert _reflection_text("Bericht.", {"items": []}) == "Bericht."
-
-
-class TestReportReflectionHasNoScopeCheck:
-    def test_the_reflection_takes_no_collection_scope(self) -> None:
-        import inspect
-
-        from agent_host.jobs import report_passes
-
-        assert "collection_scope" not in inspect.signature(report_passes._run_deep_research_reflection).parameters
-
-    @pytest.mark.asyncio
-    async def test_a_report_still_reflects(self, monkeypatch) -> None:
-        from agent import common
-        from agent_host.jobs import report_passes
-
-        get_llm = AsyncMock(side_effect=RuntimeError("stop before the model call"))
-        monkeypatch.setattr(common, "get_langchain_llm", get_llm)
-        await report_passes._run_deep_research_reflection(
-            builder=object(),
-            job_id="job-1",
-            reflection_llm_ref="card_llm",
-            reflection_enabled=True,
-            query="q",
-            report="Bericht.",
-            usage_context={"identity": {"project_id": "p1", "organization_id": "o1"}},
-            memory_digest=None,
-            org_credential=None,
-            model_overrides=None,
-        )
-        get_llm.assert_called_once()

@@ -3,14 +3,25 @@ from langchain_core.messages import AIMessage
 from agent.citations.entries import SourceEntry
 from agent.core.answer_pipeline import CitedSource
 from agent.core.answer_pipeline import FinalAnswer
-from agent.core.ledger import assemble_result
+from agent.core.ledger import answer_fields
 from agent.core.ledger import read_but_uncited
+from agent.core.ledger import record_answer
+from agent.core.models import ResearchAgentState
+
+
+def assemble_result(_graph, final, *, turn_sources, turn_measurements):
+    fields = answer_fields(
+        final, turn_sources=turn_sources, turn_measurements=turn_measurements, measurement_grounded=False
+    )
+    state = ResearchAgentState(messages=[], **fields)
+    record_answer(final, state, turn_sources=turn_sources)
+    return state
 
 
 def _kb(
     citation_key: str,
     *,
-    collection: str = "oib_knowledge",
+    collection: str = "base_corpus",
     doc_class: str | None = "oib_guideline",
     tool_name: str = "knowledge_tool",
 ) -> SourceEntry:
@@ -69,7 +80,7 @@ class TestReadButUncited:
         wire = read_but_uncited([_kb("oib-rl_2.pdf, p.12")], [])
         assert wire is not None
         entry = wire[0]
-        assert entry["document_id"] == "doc:oib_knowledge:oib-rl_2.pdf"
+        assert entry["document_id"] == "doc:base_corpus:oib-rl_2.pdf"
         assert entry["file_name"] == "oib-rl_2.pdf"
         assert entry["page"] == 12
         assert entry["kind"] == "building_law"

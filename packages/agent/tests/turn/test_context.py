@@ -4,13 +4,16 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 
 import pytest
 from agent_testing.turn_decision import signed_decision
 
+from agent.common.knowledge_context import KnowledgeContext
 from agent.common.platform_lessons import LessonsResolution
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
+from agent.knowledge.project_memory import LiveMemory
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
@@ -22,6 +25,7 @@ from agent.turn.context import load_turn_context
 from agent.turn.context import settle_restriction
 from agent.turn.context import thread_id_for_turn
 from agent.turn.context import turn_identity
+from agent.turn.context import unavailable_values
 from agent.turn.context import user_info_for
 from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import TurnContextError
@@ -65,7 +69,6 @@ def stubs(monkeypatch):
         "lessons": "LESSONS",
         "digest": "LIVE",
         "stages": frozenset({"follow_ups"}),
-        "deep_research_allowed": True,
         "tasks_allowed": True,
     }
 
@@ -79,19 +82,18 @@ def stubs(monkeypatch):
         value = calls["digest"]
         if isinstance(value, Exception):
             raise value
-        return value
+        return LiveMemory(value)
 
     async def turn_flags(*, organization_id, memory_reflection_enabled, project_id=None):
         calls["stages_args"] = (organization_id, memory_reflection_enabled)
         calls["flags_project"] = project_id
         return TurnFlags(
             enabled_stages=calls["stages"],
-            deep_research_allowed=calls["deep_research_allowed"],
             tasks_allowed=calls["tasks_allowed"],
         )
 
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lessons)
-    monkeypatch.setattr(context_mod, "fetch_memory_digest", digest)
+    monkeypatch.setattr(context_mod, "fetch_live_memory", digest)
     monkeypatch.setattr(context_mod, "resolve_turn_flags", turn_flags)
     monkeypatch.setattr(context_mod, "get_user_message_id_from_context", lambda: "msg-1")
     return calls
@@ -103,7 +105,7 @@ class TestLoadTurnContext:
 
         context = await load_turn_context(request, conversation_id="c1", query_text="Wie hoch?", resolve_stages=True)
 
-        assert context.project_context == "PROFILE\n\nLIVE"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "LIVE")
         assert context.platform_lessons == "LESSONS"
         assert stubs["digest_args"] == ("p1", "org", "Wie hoch?")
         assert stubs["flags_project"] == "p1"
@@ -123,7 +125,7 @@ class TestLoadTurnContext:
 
         context = await load_turn_context(request, conversation_id="c1", query_text="q", resolve_stages=True)
 
-        assert context.project_context == "FROZEN"
+        assert (context.project_context, context.recalled_memory) == (None, "FROZEN")
         assert context.stage_facts.organization_id == "org"
         assert context.stage_facts.memory_digest == "FROZEN"
         assert context.stage_facts.federal_state == "vienna"
@@ -150,18 +152,15 @@ class TestLoadTurnContext:
             _request(project_memory="FROZEN"), conversation_id="c1", query_text="q", resolve_stages=False
         )
         assert "digest_args" not in stubs
-        assert context.project_context == "FROZEN"
+        assert (context.project_context, context.recalled_memory) == (None, "FROZEN")
 
     async def test_no_stage_has_a_model_but_the_capability_half_is_still_resolved(self, stubs):
-        stubs["deep_research_allowed"] = False
-
         context = await load_turn_context(
             _request(organization_id="org"), conversation_id="c1", query_text="q", resolve_stages=False
         )
 
         assert stubs["stages_args"] == ("org", False)
         assert context.stage_facts.enabled_stages == frozenset()
-        assert context.deep_research_allowed is False
 
     async def test_no_organization_resolves_nothing_and_keeps_the_permissive_defaults(self, stubs):
         context = await load_turn_context(
@@ -170,18 +169,8 @@ class TestLoadTurnContext:
 
         assert "stages_args" not in stubs
         assert context.stage_facts.enabled_stages == frozenset()
-        assert context.deep_research_allowed is True
 
-    async def test_a_withdrawn_flag_reaches_the_turn(self, stubs):
-        stubs["deep_research_allowed"] = False
-
-        context = await load_turn_context(
-            _request(organization_id="org"), conversation_id="c1", query_text="q", resolve_stages=True
-        )
-
-        assert context.deep_research_allowed is False
-
-    async def test_the_two_capabilities_are_withdrawn_independently(self, stubs):
+    async def test_a_withdrawn_task_capability_reaches_the_turn(self, stubs):
         stubs["tasks_allowed"] = False
 
         context = await load_turn_context(
@@ -189,9 +178,8 @@ class TestLoadTurnContext:
         )
 
         assert context.tasks_allowed is False
-        assert context.deep_research_allowed is True
 
-    async def test_a_failed_context_load_leaves_deep_research_allowed(self, stubs):
+    async def test_a_failed_context_load_leaves_no_project_context(self, stubs):
         stubs["digest"] = TypeError("a bug, not a transport failure")
 
         context = await load_turn_context(
@@ -202,7 +190,6 @@ class TestLoadTurnContext:
         )
 
         assert context.project_context is None
-        assert context.deep_research_allowed is True
 
     async def test_the_three_round_trips_overlap(self, monkeypatch):
 
@@ -218,7 +205,7 @@ class TestLoadTurnContext:
             return TurnFlags(enabled_stages=frozenset())
 
         monkeypatch.setattr(context_mod, "resolve_platform_lessons", slow_lessons)
-        monkeypatch.setattr(context_mod, "fetch_memory_digest", slow_digest)
+        monkeypatch.setattr(context_mod, "fetch_live_memory", slow_digest)
         monkeypatch.setattr(context_mod, "resolve_turn_flags", slow_flags)
 
         async def load() -> None:
@@ -260,7 +247,10 @@ class TestTurnIdentity:
 
 class TestBffTurnContext:
     async def test_context_is_read_fresh_each_turn_without_legacy_memory_fetch(self, stubs, monkeypatch):
-        blocks = [ContextBlocks("PROFILE", "MEMORY", "POLICY"), ContextBlocks("NEW PROFILE", None, "NEW POLICY")]
+        blocks = [
+            ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY"),
+            ContextBlocks("NEW PROFILE", None, "NEW POLICY"),
+        ]
         calls = []
 
         def fetch(request, *, query):
@@ -284,7 +274,7 @@ class TestBffTurnContext:
         stubs["lessons"] = "NEW LESSONS"
         second = await load_turn_context(request, conversation_id="conv_text", query_text="next", resolve_stages=True)
 
-        assert first.project_context == "PROFILE\n\nMEMORY"
+        assert (first.project_context, first.recalled_memory) == ("PROFILE", "MEMORY")
         assert first.org_instructions == "POLICY"
         assert first.platform_lessons == "LESSONS"
         assert first.tasks_allowed is True
@@ -394,7 +384,7 @@ class TestBffTurnContext:
             return LessonsResolution(digest="LESSONS", arm="off")
 
         def fetch(*_a, **_kw):
-            return ContextBlocks("PROFILE", "MEMORY", "POLICY")
+            return ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY")
 
         async def flags(*_a, **_kw):
             await started.wait()
@@ -410,7 +400,22 @@ class TestBffTurnContext:
             ),
             timeout=1,
         )
-        assert context.project_context == "PROFILE\n\nMEMORY"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "MEMORY")
+
+
+def test_a_part_that_failed_to_load_is_named_so_the_head_sends_nothing_for_it():
+    blocks = ContextBlocks(None, None, None, unavailable=frozenset({"folderDescriptions", "personalMemory"}))
+    failed = LessonsResolution(digest=None, arm="off", failed=True)
+    assert unavailable_values(blocks, failed) == (
+        "building_law",
+        "folder_descriptions",
+        "jurisdiction_note",
+        "office_folder_descriptions",
+        "personal_memory",
+        "platform_lessons",
+    )
+    read = replace(blocks, unavailable=frozenset(), knowledge_context=KnowledgeContext(gate="core"))
+    assert unavailable_values(read, LessonsResolution(digest=None, arm="holdout")) == ()
 
 
 class TestLessonsReachTheTrace:
@@ -488,7 +493,7 @@ def test_turn_identity_is_the_parsed_request_in_ledger_shape():
 
 
 class TestRestrictedMemoryInTheLiveDigest:
-    _SCOPE = ["oib_knowledge", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
+    _SCOPE = ["base_corpus", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
 
     async def test_a_signed_scope_passes_its_restricted_collections(self, stubs):
         request = _request(
@@ -525,7 +530,7 @@ class TestRestrictedMemoryInTheLiveDigest:
 
 
 class TestRestrictedMemoryOnTheCompactHandshake:
-    _SCOPE = ["oib_knowledge", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
+    _SCOPE = ["base_corpus", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
 
     def _bff_request(self, **overrides):
         fields = dict(
@@ -541,7 +546,9 @@ class TestRestrictedMemoryOnTheCompactHandshake:
 
     async def test_a_signed_restricted_scope_takes_the_live_digest_and_keeps_the_other_blocks(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         with decided():
             context = await load_turn_context(
@@ -549,23 +556,27 @@ class TestRestrictedMemoryOnTheCompactHandshake:
             )
         assert stubs["digest_restricted"] == ["proj_p1_r0123456789ab"]
         assert stubs["digest_user"] == "user_asker"
-        assert context.project_context == "PROFILE\n\nLIVE"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "LIVE")
         assert context.org_instructions == "POLICY"
         assert context.stage_facts.memory_digest == "LIVE"
 
     async def test_a_failed_live_digest_leaves_the_open_digest(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         stubs["digest"] = RuntimeError("down")
         context = await load_turn_context(
             self._bff_request(), conversation_id="c1", query_text="q", resolve_stages=False
         )
-        assert context.project_context == "PROFILE\n\nOPEN"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "OPEN")
 
     async def test_an_open_scope_asks_no_live_digest(self, stubs, monkeypatch):
         monkeypatch.setattr(
-            context_mod, "fetch_turn_context", lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY")
+            context_mod,
+            "fetch_turn_context",
+            lambda request, *, query: ContextBlocks("PROFILE", "OPEN", "POLICY", recalled_memory="OPEN"),
         )
         context = await load_turn_context(
             self._bff_request(collection_scope=["proj_p1"]),
@@ -574,11 +585,11 @@ class TestRestrictedMemoryOnTheCompactHandshake:
             resolve_stages=False,
         )
         assert "digest_args" not in stubs
-        assert context.project_context == "PROFILE\n\nOPEN"
+        assert (context.project_context, context.recalled_memory) == ("PROFILE", "OPEN")
 
 
 class TestAConfinedTurnOffersNothingTheWholeProjectReads:
-    _SCOPE = ["oib_knowledge", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
+    _SCOPE = ["base_corpus", "proj_p1", "proj_p1_r0123456789ab", "s_c1"]
 
     def _signed(self, scope=None) -> RequestContext:
         return _request(
@@ -594,20 +605,17 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
             context = await self._settled(self._signed())
         assert context.confined is True
         assert context.restricted_scope == ("proj_p1_r0123456789ab",)
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)
 
     async def test_a_conversation_that_drew_on_one_stays_confined_with_nothing_drawable(self, stubs):
         with bound_use(drawable=(), confined=True):
             context = await self._settled(self._signed())
         assert context.restricted_scope == ()
         assert context.confined is True
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)
 
     async def test_nothing_drawable_and_nothing_recorded_is_an_open_turn(self, stubs):
         with bound_use(drawable=(), confined=False):
             context = await self._settled(self._signed())
         assert context.confined is False
-        assert (context.deep_research_allowed, context.tasks_allowed) == (True, True)
 
     async def test_restricted_memory_served_this_turn_confines_it(self, stubs):
         with bound_use(drawable=()) as use:
@@ -618,7 +626,6 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
     async def test_an_open_scope_keeps_what_the_tenant_allows(self, stubs):
         context = await self._settled(self._signed(["proj_p1"]))
         assert context.confined is False
-        assert (context.deep_research_allowed, context.tasks_allowed) == (True, True)
 
     async def test_the_fail_open_context_stays_confined(self, stubs):
         stubs["digest"] = TypeError("a bug, not a transport failure")
@@ -626,4 +633,3 @@ class TestAConfinedTurnOffersNothingTheWholeProjectReads:
             context = await self._settled(self._signed())
         assert context.project_context is None
         assert context.confined is True
-        assert (context.deep_research_allowed, context.tasks_allowed) == (False, False)

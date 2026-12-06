@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-03
 fixes:
   - >
     Drawings, photos and scanned pages are read even when many uploads arrive

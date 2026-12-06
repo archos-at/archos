@@ -12,6 +12,8 @@ from knowledge_layer.ingest import pdfium_pause
 
 MAX_SEGMENTS_PER_PAGE = 2_000_000
 MAX_CHARACTERS_PER_PAGE = 400_000
+BEZIER_TOLERANCE_PT = 0.25
+MAX_BEZIER_PIECES = 32
 
 MM_PER_POINT = 25.4 / 72
 
@@ -229,23 +231,70 @@ def _read_raw(
 def _chords(points: list[tuple], place: Any) -> list[tuple[tuple[float, float], tuple[float, float]]]:
     out: list[tuple[tuple[float, float], tuple[float, float]]] = []
     previous = first = None
-    pending = 0
+    controls: list[tuple[float, float]] = []
     for px, py, kind, close in points:
         here = place(px, py)
         if kind == _MOVE:
-            previous, first, pending = here, here, 0
+            previous, first, controls = here, here, []
             continue
-        pending = pending + 1 if kind == _BEZIER else 0
-        if 0 < pending < 3:
+        controls = [*controls, here] if kind == _BEZIER else []
+        if 0 < len(controls) < 3:
             continue
-        pending = 0
-        if previous is not None and previous != here:
-            out.append((previous, here))
-        previous = here
-        if close and first is not None and first != here:
-            out.append((here, first))
+        previous = _joined(out, previous, _ends(previous, controls, here))
+        controls = []
+        if close and first is not None and previous is not None and first != previous:
+            out.append((previous, first))
             previous = first
     return out
+
+
+def _ends(
+    previous: tuple[float, float] | None, controls: list[tuple[float, float]], here: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """The points a line runs to: the point itself, or a Bézier's three cut into the points along it."""
+    if not controls:
+        return [here]
+    return _flattened(previous, *controls) if previous is not None else []
+
+
+def _joined(
+    out: list, previous: tuple[float, float] | None, ends: list[tuple[float, float]]
+) -> tuple[float, float] | None:
+    for end in ends:
+        if previous is not None and previous != end:
+            out.append((previous, end))
+        previous = end
+    return previous
+
+
+def _flattened(
+    start: tuple[float, float], one: tuple[float, float], two: tuple[float, float], end: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """The points after `start` of a cubic cut into chords that stay within BEZIER_TOLERANCE_PT of it."""
+    bulge = max(_off_chord(one, start, end), _off_chord(two, start, end))
+    # n chords miss a cubic by at most 3/4 of its control polygon's bulge over n squared; one more keeps an arc an arc
+    pieces = 1
+    if bulge > BEZIER_TOLERANCE_PT:
+        pieces = min(MAX_BEZIER_PIECES, math.ceil(math.sqrt(0.75 * bulge / BEZIER_TOLERANCE_PT)) + 1)
+    out = []
+    for step in range(1, pieces + 1):
+        t = step / pieces
+        s = 1 - t
+        out.append(
+            (
+                s**3 * start[0] + 3 * s * s * t * one[0] + 3 * s * t * t * two[0] + t**3 * end[0],
+                s**3 * start[1] + 3 * s * s * t * one[1] + 3 * s * t * t * two[1] + t**3 * end[1],
+            )
+        )
+    return out
+
+
+def _off_chord(point: tuple[float, float], start: tuple[float, float], end: tuple[float, float]) -> float:
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    if length == 0:
+        return math.dist(point, start)
+    return abs((point[0] - start[0]) * dy - (point[1] - start[1]) * dx) / length
 
 
 def _segments(drawn: dict[str, Any], frame: dict[str, Any]) -> dict[str, Any]:

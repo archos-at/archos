@@ -1,4 +1,6 @@
-import { type FC, type ReactNode } from 'react'
+import { type FC, type ReactNode, useSyncExternalStore } from 'react'
+import { OFFICE_TIME_ZONE } from '@/lib/format'
+import { useChatArrival } from '../../hooks/use-thread-phase'
 import { ShimmerText } from '@/components/ui/shimmer-text'
 import { HatGlasses, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -127,19 +129,28 @@ const greetingKeyForHour = (hour: number): 'morning' | 'afternoon' | 'evening' =
   return 'evening'
 }
 
+const officeHour = (): number =>
+  Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: OFFICE_TIME_ZONE }).format(new Date()))
+const localHour = (): number => new Date().getHours()
+const neverChanges = (): (() => void) => () => undefined
+
+export const useGreetingHour = (): number => useSyncExternalStore(neverChanges, localHour, officeHour)
+
 export const WelcomeState: FC<WelcomeStateProps> = ({
   isAuthenticated = false,
   onSignIn,
 }) => {
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
   const composerSubject = useChatStore((s) => s.composerSubject)
   const conversationId = useChatStore((s) => s.currentConversation?.id)
   const temporary = useTemporarySwitch(conversationId).pressed
   const tFiles = useTranslations(filesCopy)
+  const { greetingName } = useChatArrival()
+  const hour = useGreetingHour()
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isLoading) {
     return (
       <div
         className="flex flex-1 items-end justify-center px-4 pt-20 sm:pt-16"
@@ -159,8 +170,9 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
     )
   }
 
-  const greeting = tChat(`greeting.${greetingKeyForHour(new Date().getHours())}`)
-  const firstName = user?.name?.trim().split(/\s+/)[0]
+  const greeting = tChat(`greeting.${greetingKeyForHour(hour)}`)
+  const nameKnown = !isLoading || greetingName !== undefined
+  const firstName = (user?.name ?? greetingName)?.trim().split(/\s+/)[0]
   const heading = firstName ? tChat('greeting.withName', { greeting, name: firstName }) : greeting
 
   return (
@@ -175,7 +187,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
           than showing static examples. */}
       <div className="grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
         <WelcomeFace shown={!temporary} testId="new-chat-greeting">
-          <h1 className="text-foreground text-center text-[23px] font-medium">{heading}</h1>
+          <h1 className={cn('text-foreground text-center text-[23px] font-medium', !nameKnown && 'invisible')}>{heading}</h1>
           <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-center text-sm" data-testid="new-chat-only-you">
             <Lock className="size-3.5 shrink-0" aria-hidden="true" />
             {tChat('privacy.newChat')}
@@ -209,7 +221,7 @@ const WelcomeFace: FC<{ shown: boolean; testId: string; children: ReactNode }> =
     aria-hidden={shown ? undefined : true}
     inert={!shown}
     className={cn(
-      'col-start-1 row-start-1 flex flex-col items-center transition-opacity duration-quick ease-out motion-reduce:transition-none',
+      'col-start-1 row-start-1 flex w-full flex-col items-center transition-opacity duration-quick ease-out motion-reduce:transition-none',
       shown ? 'opacity-100' : 'pointer-events-none opacity-0'
     )}
   >

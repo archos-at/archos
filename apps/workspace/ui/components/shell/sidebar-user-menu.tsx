@@ -207,6 +207,7 @@ export function SidebarUserMenu({
             {t('userMenu.memory')}
           </Link>
         </DropdownMenuItem>
+
         {(canViewOrganization || canManageOrganization) && (
           <DropdownMenuItem asChild className="gap-2">
             <Link href="/app/organization">
@@ -265,8 +266,8 @@ export function SidebarUserMenu({
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {/* The tour lives on the projects home; from anywhere else this
-            navigates there first. */}
+        {/* The welcome tour lives on the personal chat; from anywhere but a
+            project this navigates there first. */}
         <DropdownMenuItem onSelect={() => startTour()} className="gap-2">
           <Compass className="size-4 text-muted-foreground" aria-hidden />
           {t('userMenu.productTour')}
@@ -301,7 +302,7 @@ export function SidebarUserMenu({
         {authRequired && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => signOut()} className="gap-2">
+            <DropdownMenuItem onSelect={() => void signOut()} className="gap-2">
               <LogOut className="size-4 text-muted-foreground" aria-hidden />
               {tc('actions.signOut')}
             </DropdownMenuItem>

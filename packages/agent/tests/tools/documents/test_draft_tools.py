@@ -162,7 +162,7 @@ class TestTheSkillsRideTheSameReadFile:
         from agent.skills.models import Skill
         from agent.skills.runtime import SkillRuntime
 
-        return SkillRuntime.office((Skill(name="building-class", description="Die GK.", body="# GK\n\nZuerst."),))
+        return SkillRuntime((Skill(name="building-class", description="Die GK.", body="# GK\n\nZuerst."),))
 
     async def _read(self, tools, path: str):
         from types import SimpleNamespace
@@ -173,7 +173,7 @@ class TestTheSkillsRideTheSameReadFile:
     async def test_a_skill_reads_beside_the_drafts_and_activates(self, backend: DraftBackend, skills) -> None:
         tools = draft_tools(backend, skills=skills.backend)
         assert [tool.name for tool in tools] == list(DRAFT_TOOL_NAMES)
-        message = await self._read(tools, "/skills/office/building-class/SKILL.md")
+        message = await self._read(tools, "/skills/building-class/SKILL.md")
         assert message.status != "error", message.content
         assert "Zuerst." in message.content
         assert skills.activated == ("building-class",)
@@ -189,16 +189,14 @@ class TestTheSkillsRideTheSameReadFile:
         monkeypatch.setattr(draft_tools_module, "get_conversation_id_from_context", lambda: None)
         tools = await draft_tools_for_turn(skills=skills.backend)
         assert [tool.name for tool in tools] == ["read_file"]
-        message = await self._read(tools, "/skills/office/building-class/SKILL.md")
+        message = await self._read(tools, "/skills/building-class/SKILL.md")
         assert "Zuerst." in message.content
 
     async def test_a_skill_cannot_be_written(self, backend: DraftBackend, skills) -> None:
         from types import SimpleNamespace
 
         write = next(tool for tool in draft_tools(backend, skills=skills.backend) if tool.name == "write_file")
-        message = await write.coroutine(
-            "/skills/office/evil/SKILL.md", "x", SimpleNamespace(tool_call_id="call-2", state={})
-        )
+        message = await write.coroutine("/skills/evil/SKILL.md", "x", SimpleNamespace(tool_call_id="call-2", state={}))
         text = message if isinstance(message, str) else getattr(message, "content", str(message))
         assert "denied" in str(text).lower() or "read-only" in str(text).lower()
         assert skills.backend.read("/office/evil/SKILL.md").error
@@ -209,8 +207,8 @@ class TestTheSkillsRideTheSameReadFile:
         from agent.tools.documents.tools import _SKILL_PERMISSION
 
         rules = [_SKILL_PERMISSION, *_PERMISSIONS]
-        assert _check_fs_permission(rules, "read", "/skills/office/x/SKILL.md") == "allow"
-        assert _check_fs_permission(rules, "write", "/skills/office/x/SKILL.md") == "deny"
+        assert _check_fs_permission(rules, "read", "/skills/x/SKILL.md") == "allow"
+        assert _check_fs_permission(rules, "write", "/skills/x/SKILL.md") == "deny"
 
 
 class TestTheDraftCard:
@@ -223,8 +221,14 @@ class TestTheDraftCard:
     def test_a_document_without_a_heading_is_named_by_its_file(self) -> None:
         assert draft_title(DRAFT, "Nur Text\n") == "aktenvermerk.md"
 
-    def test_a_writing_verb_puts_a_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
+    def test_a_written_draft_puts_up_no_card(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        backend.write(DRAFT, "# Arbeitsstand\n")
+        backend.edit(DRAFT, "Arbeitsstand", "Arbeitsstand 2")
+        assert cards.snapshot() == []
+
+    async def test_presenting_a_draft_puts_its_card_up(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nGebäudeklasse 4\n")
+        await backend.apresent(DRAFT)
         assert cards.snapshot() == [
             {
                 "type": "document_draft",
@@ -235,10 +239,35 @@ class TestTheDraftCard:
             }
         ]
 
-    def test_an_edit_turns_the_same_card_to_the_next_version(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
-        backend.edit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
-        assert [card["version"] for card in cards.snapshot()] == [2]
+    async def test_an_edit_after_presenting_turns_the_same_card_to_the_next_version(
+        self, backend: DraftBackend, cards: CardRegistry
+    ) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+        await backend.apresent(DRAFT)
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 3 gekürzt")
+        backend.edit(DRAFT, "gekürzt", "noch kürzer")
+        assert [card["version"] for card in cards.snapshot()] == [3]
+
+    async def test_a_presented_title_stays_on_later_versions(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+        await backend.apresent(DRAFT, "Vermerk MA 37")
+        await backend.aedit(DRAFT, "Punkt 3", "Punkt 4")
+        assert [card["title"] for card in cards.snapshot()] == ["Vermerk MA 37"]
+
+    async def test_an_edit_in_a_later_turn_updates_a_card_presented_earlier(self, backend: DraftBackend) -> None:
+        earlier, later = CardRegistry(), CardRegistry()
+        token = set_card_registry(earlier)
+        try:
+            await backend.awrite(DRAFT, "# Aktenvermerk\n\nPunkt 3\n")
+            await backend.apresent(DRAFT)
+        finally:
+            reset_card_registry(token)
+        token = set_card_registry(later)
+        try:
+            await backend.aedit(DRAFT, "Punkt 3", "Punkt 4")
+        finally:
+            reset_card_registry(token)
+        assert [card["version"] for card in later.snapshot()] == [2]
 
     def test_two_paths_keep_two_cards_in_their_order(self, cards: CardRegistry) -> None:
         emit_draft_card(path="/drafts/a.xlsx", content="", version=1, size=10)
@@ -249,8 +278,9 @@ class TestTheDraftCard:
             ("/drafts/b.docx", 1),
         ]
 
-    def test_a_refused_verb_puts_up_nothing(self, backend: DraftBackend, cards: CardRegistry) -> None:
-        backend.write(DRAFT, "# Aktenvermerk\n")
+    async def test_a_refused_verb_puts_up_nothing(self, backend: DraftBackend, cards: CardRegistry) -> None:
+        await backend.awrite(DRAFT, "# Aktenvermerk\n")
+        await backend.apresent(DRAFT)
         backend.write(DRAFT, "# Noch einmal\n")
         backend.edit(DRAFT, "gibt es nicht", "x")
         assert len(cards.snapshot()) == 1

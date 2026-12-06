@@ -29,6 +29,9 @@ URL_ENV = "DECISIONS_URL"
 DEDICATED_ENV = "DECISIONS_API_KEY"  # pragma: allowlist secret
 
 DEFAULT_MODEL = "typesafe/jev-1.13"
+IMAGE_MODEL_ENV = "DECISIONS_IMAGE_MODEL"
+DEFAULT_IMAGE_MODEL = "liquid/d1.3-ultra"
+IMAGE_HEADER = {"TypeSafe-Danger-Zone-Images": "true"}
 DEFAULT_PATH = "/api/alpha/decisions"
 _FALLBACK_KEY_ENV = "OPENROUTER_API_KEY"
 _DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -47,6 +50,7 @@ SKIPPED_BREAKER = "breaker"
 SKIPPED_TIMEOUT = "timeout"
 SKIPPED_ERROR = "error"
 SKIPPED_TOO_SHORT = "too_short"
+SKIPPED_DEADLINE = "deadline"
 
 _BREAKER_THRESHOLD = 5
 _BREAKER_COOLDOWN_S = 300.0
@@ -59,7 +63,7 @@ def noul(instructions: str, *, true: str, false: str) -> dict[str, Any]:
     return {"type": "noul", "instructions": instructions, "criteria": {"true": true, "false": false}}
 
 
-def choice(instructions: str, options: Mapping[str, str]) -> dict[str, Any]:
+def choice(instructions: str, options: Mapping[str, Any]) -> dict[str, Any]:
     if not options or len(options) > 255:
         raise ValueError("a choice needs between 1 and 255 options")
     return {"type": "choice", "instructions": instructions, "criteria": dict(options)}
@@ -69,6 +73,26 @@ def score(instructions: str, levels: Sequence[str]) -> dict[str, Any]:
     if not 2 <= len(levels) <= 10:
         raise ValueError("a score needs between 2 and 10 levels")
     return {"type": "score", "instructions": instructions, "criteria": list(levels)}
+
+
+def box(instructions: str) -> dict[str, Any]:
+    return {"type": "box", "instructions": instructions}
+
+
+def text_part(text: str) -> dict[str, Any]:
+    return {"type": "text", "text": text}
+
+
+def image_part(png: bytes) -> dict[str, Any]:
+    import base64
+
+    return {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}}
+
+
+def _shows_images(state: Any) -> bool:
+    return isinstance(state, list) and any(
+        isinstance(part, Mapping) and part.get("type") == "image_url" for part in state
+    )
 
 
 @dataclass(frozen=True)
@@ -105,6 +129,19 @@ class Decision:
         value = answer.get("score")
         return float(value) if isinstance(value, (int, float)) and math.isfinite(float(value)) else None
 
+    def box(self, key: str) -> tuple[tuple[float, float, float, float], float] | None:
+        answer = self.answers.get(key)
+        edges = answer.get("box") if isinstance(answer, Mapping) else None
+        if not isinstance(edges, Mapping):
+            return None
+        sides = [_probability(edges.get(side)) for side in ("left", "top", "right", "bottom")]
+        if any(side is None for side in sides):
+            return None
+        left, top, right, bottom = (float(side) for side in sides if side is not None)
+        if right <= left or bottom <= top:
+            return None
+        return (left, top, right, bottom), _probability(answer.get("confidence")) or 0.0
+
     def summary(self) -> dict[str, float | str | None]:
         out: dict[str, float | str | None] = {}
         for key, answer in self.answers.items():
@@ -117,6 +154,10 @@ class Decision:
                 chosen, distribution = self.choice(key)
                 out[key] = chosen
                 out[f"{key}.p"] = round(distribution.get(chosen or "", 0.0), 3)
+            elif kind == "box" or (isinstance(answer, Mapping) and "box" in answer):
+                found = self.box(key)
+                out[key] = ",".join(f"{side:.3f}" for side in found[0]) if found else None
+                out[f"{key}.p"] = round(found[1], 3) if found else None
         return out
 
 
@@ -250,6 +291,21 @@ async def _client(timeout: float, transport: Any) -> AsyncIterator[Any]:
     yield _shared_client[1]
 
 
+_REFUSAL_CHARS = 160
+
+
+def _refusal(response: Any) -> str:
+    code = f"http_{response.status_code}"
+    if response.status_code >= 500:
+        return code
+    try:
+        said = response.json().get("error", {})
+        message = said.get("message") if isinstance(said, Mapping) else said
+    except Exception:  # noqa: BLE001 - a refusal without a body is named by its code
+        return code
+    return f"{code}: {' '.join(str(message).split())[:_REFUSAL_CHARS]}" if message else code
+
+
 async def _post(
     endpoint: _Endpoint,
     state: Any,
@@ -260,14 +316,14 @@ async def _post(
 ) -> _Outcome:
     import httpx
 
-    body = PLATFORM_FIXED.apply({"model": endpoint.model, "state": state, "questions": dict(questions)})
+    images = _shows_images(state)
+    model = (os.environ.get(IMAGE_MODEL_ENV, "").strip() or DEFAULT_IMAGE_MODEL) if images else endpoint.model
+    body = PLATFORM_FIXED.apply({"model": model, "state": state, "questions": dict(questions)})
+    headers = {"Authorization": f"Bearer {endpoint.api_key}", "Content-Type": "application/json"}
     started = time.monotonic()
     try:
         response = await client.post(
-            endpoint.url,
-            json=body,
-            timeout=timeout,
-            headers={"Authorization": f"Bearer {endpoint.api_key}", "Content-Type": "application/json"},
+            endpoint.url, json=body, timeout=timeout, headers={**headers, **(IMAGE_HEADER if images else {})}
         )
     except httpx.TimeoutException:
         _record_failure()
@@ -280,7 +336,7 @@ async def _post(
         if response.status_code >= 500 or response.status_code == 429:
             _record_failure()
         logger.warning("Decision endpoint answered HTTP %s", response.status_code)
-        return _Outcome(skipped=SKIPPED_ERROR, detail=f"http_{response.status_code}")
+        return _Outcome(skipped=SKIPPED_ERROR, detail=_refusal(response))
     try:
         payload = response.json()
         answers = payload["answers"]
@@ -294,7 +350,7 @@ async def _post(
     cost = usage.get("cost")
     decision = Decision(
         answers=answers,
-        model=str(payload.get("model") or endpoint.model),
+        model=str(payload.get("model") or model),
         latency_ms=latency_ms,
         input_tokens=int(usage.get("input_tokens") or 0),
         output_tokens=int(usage.get("output_tokens") or 0),
@@ -303,6 +359,26 @@ async def _post(
     )
     _record_cost(decision, byok=endpoint.byok)
     return _Outcome(decision=decision)
+
+
+async def _post_before(
+    endpoint: _Endpoint,
+    state: Any,
+    questions: Mapping[str, Mapping[str, Any]],
+    *,
+    timeout: float,
+    client: Any,
+    deadline: float | None,
+) -> _Outcome:
+    if deadline is None:
+        return await _post(endpoint, state, questions, timeout=timeout, client=client)
+    left = min(timeout, deadline - time.monotonic())
+    if left <= 0:
+        return _Outcome(skipped=SKIPPED_DEADLINE)
+    try:
+        return await asyncio.wait_for(_post(endpoint, state, questions, timeout=left, client=client), left)
+    except TimeoutError:
+        return _Outcome(skipped=SKIPPED_DEADLINE)
 
 
 def _record_cost(decision: Decision, *, byok: bool) -> None:
@@ -339,6 +415,7 @@ def _observe(
     decisions: Sequence[Decision | None] = (),
     latency_ms: int | None = None,
     skipped: str | None = None,
+    detail: str | None = None,
 ) -> None:
     try:
         from agent.observability.decision_trace import decision_observation
@@ -357,6 +434,7 @@ def _observe(
             cost_usd=sum(costs) if costs else None,
             decided=len(made),
             skipped=skipped,
+            detail=detail,
         )
         emit_decision_span(slot, body_in, body_out)
     except Exception:  # noqa: BLE001 — telemetry never takes a decision down
@@ -368,7 +446,7 @@ def record_skipped(
 ) -> None:
     logger.info("Decision %s did not run: %s", slot, reason)
     _record(slot, {"skipped": reason, **({"detail": detail} if detail else {})})
-    _observe(slot, questions, states=1, skipped=reason)
+    _observe(slot, questions, states=1, skipped=reason, detail=detail)
 
 
 async def decide(
@@ -441,6 +519,7 @@ def decide_many_blocking(
     timeout: float = DEFAULT_TIMEOUT_S,
     concurrency: int = DEFAULT_CONCURRENCY,
     organization_id: str | None = None,
+    deadline: float | None = None,
 ) -> list[Decision | None]:
     import httpx
 
@@ -454,6 +533,7 @@ def decide_many_blocking(
                 concurrency=concurrency,
                 organization_id=organization_id,
                 transport=httpx.AsyncHTTPTransport(),
+                deadline=deadline,
             )
         )
 
@@ -477,6 +557,7 @@ async def decide_many(
     concurrency: int = DEFAULT_CONCURRENCY,
     organization_id: str | None = None,
     transport: Any = None,
+    deadline: float | None = None,
 ) -> list[Decision | None]:
     if not states or not questions:
         return [None] * len(states)
@@ -491,7 +572,7 @@ async def decide_many(
 
         async def _one(state: Any) -> _Outcome:
             async with gate:
-                return await _post(endpoint, state, questions, timeout=timeout, client=client)
+                return await _post_before(endpoint, state, questions, timeout=timeout, client=client, deadline=deadline)
 
         outcomes = await asyncio.gather(*(_one(state) for state in states))
     decided = [outcome.decision for outcome in outcomes]
@@ -502,9 +583,11 @@ async def decide_many(
         "latencyMs": int((time.monotonic() - started) * 1000),
         "inputTokens": sum(d.input_tokens for d in made),
     }
-    failed = [o.skipped for o in outcomes if o.decision is None and o.skipped]
+    failed = [o for o in outcomes if o.decision is None and o.skipped]
     if failed:
-        values["skipped"] = failed[0]
+        values["skipped"] = failed[0].skipped
+        if failed[0].detail:
+            values["detail"] = failed[0].detail
     _record(slot, values)
     _observe(
         slot,
@@ -512,6 +595,7 @@ async def decide_many(
         states=len(states),
         decisions=decided,
         latency_ms=values["latencyMs"],
-        skipped=failed[0] if failed else None,
+        skipped=failed[0].skipped if failed else None,
+        detail=failed[0].detail if failed else None,
     )
     return decided

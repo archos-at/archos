@@ -6,9 +6,12 @@ import { runBimExtractJob, runOfficeRenditionJob } from '@/lib/documents/extract
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
 import { runPurgeBinnedChunksSlice, runRestoreFolderSlice } from '@/lib/projects/folder-bin-jobs'
+import { runBinDocumentsSlice, runRestoreBinnedDocumentsSlice } from '@/lib/projects/document-bin-runs/job'
+import { runPurgeBinEntriesSlice, runRestoreBinEntriesSlice } from '@/lib/projects/bin-entry-runs/job'
+import { runMoveItemsSlice, runReturnMovedItemsSlice } from '@/lib/projects/document-move-runs/job'
+import { runCopyItemsSlice, runRemoveCopiedItemsSlice } from '@/lib/projects/document-copy-runs/job'
 import { runPlacementReingestSlice } from '@/lib/projects/collection-placement'
 import { runMailImportSlice } from '@/lib/mail-import/job'
-import { runReportFilingJob } from '@/lib/tasks/service'
 import { runAgentWake } from '@/lib/annotations/wake-job'
 import { runAgentWakeStop } from '@/lib/annotations/wake-stop-job'
 import { runIntakeReadSlice } from '@/lib/project-intake/service'
@@ -18,6 +21,7 @@ import { runInboxPush } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runDocumentCheckSlice } from '@/lib/document-check/job'
 import { runRevisionNotice } from '@/lib/revision-notice/job'
+import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
 import { runInboundMailFiling } from '@/lib/inbound-mail/file-job'
 import { runInboundMailFollow } from '@/lib/inbound-mail/follow-job'
 import { runInboundMailReceive } from '@/lib/inbound-mail/receive-job'
@@ -25,12 +29,17 @@ import { runInboundMailSenderFile } from '@/lib/inbound-mail/sender-file-job'
 import { runInboundMailSuggest } from '@/lib/inbound-mail/suggest-job'
 import { runSearchFacetsSyncSlice } from '@/lib/search/shelf-projection'
 import { runEraseConversationsSlice } from '@/lib/conversations/conversation-erasure'
+import { runDocumentsZipJob } from '@/lib/documents/zip-archive/job'
+import { runSitePhotoCheckJob } from '@/lib/annotations/site-photo-job'
 import { isLastAttempt } from './attempts'
 import {
   annotationDueRemindersPayloadSchema,
   bimExtractPayloadSchema,
+  binEntryRunPayloadSchema,
+  documentBinRunPayloadSchema,
+  documentMoveRunPayloadSchema,
+  documentCopyRunPayloadSchema,
   eraseConversationsPayloadSchema,
-  fileResearchReportPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
   mailImportPayloadSchema,
@@ -44,6 +53,7 @@ import {
   reingestFailedPayloadSchema,
   restoreFolderBinPayloadSchema,
   revisionNoticePayloadSchema,
+  revisionChangesPayloadSchema,
   documentCheckPayloadSchema,
   inboundMailFilePayloadSchema,
   inboundMailFollowPayloadSchema,
@@ -52,6 +62,7 @@ import {
   inboundMailSuggestPayloadSchema,
   rootSortPayloadSchema,
   searchFacetsSyncPayloadSchema,
+  sitePhotoCheckPayloadSchema,
   type BffJobKind,
   type JobAttempt,
   type JobRequester,
@@ -133,10 +144,17 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   reingest_failed: handler(reingestFailedPayloadSchema, runReingestFailedSlice),
   placement_reingest: systemSliceHandler(placementReingestPayloadSchema, runPlacementReingestSlice),
   restore_folder_bin: handler(restoreFolderBinPayloadSchema, runRestoreFolderSlice),
+  bin_documents: handler(documentBinRunPayloadSchema, runBinDocumentsSlice),
+  restore_binned_documents: handler(documentBinRunPayloadSchema, runRestoreBinnedDocumentsSlice),
+  restore_bin_entries: handler(binEntryRunPayloadSchema, runRestoreBinEntriesSlice),
+  purge_bin_entries: handler(binEntryRunPayloadSchema, runPurgeBinEntriesSlice),
+  move_items: handler(documentMoveRunPayloadSchema, runMoveItemsSlice),
+  return_moved_items: handler(documentMoveRunPayloadSchema, runReturnMovedItemsSlice),
+  copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
+  remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   purge_binned_chunks: systemSliceHandler(purgeBinnedChunksPayloadSchema, runPurgeBinnedChunksSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
   office_rendition: systemHandler(officeRenditionPayloadSchema, runOfficeRenditionJob),
-  file_research_report: systemHandler(fileResearchReportPayloadSchema, runReportFilingJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),
@@ -148,6 +166,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   }),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_notice: systemHandler(revisionNoticePayloadSchema, runRevisionNotice),
+  revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
   document_check: systemSliceHandler(documentCheckPayloadSchema, runDocumentCheckSlice),
   inbound_mail_receive: systemSliceHandler(inboundMailReceivePayloadSchema, runInboundMailReceive),
   inbound_mail_suggest: systemHandler(inboundMailSuggestPayloadSchema, runInboundMailSuggest),
@@ -160,4 +179,6 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   platform_text_index: systemHandler(platformTextIndexPayloadSchema, runPlatformTextIndex),
   platform_text_deindex: systemHandler(platformTextDeindexPayloadSchema, runPlatformTextDeindex),
   erase_conversations: handler(eraseConversationsPayloadSchema, runEraseConversationsSlice),
+  documents_zip: runDocumentsZipJob,
+  site_photo_check: systemHandler(sitePhotoCheckPayloadSchema, runSitePhotoCheckJob),
 }

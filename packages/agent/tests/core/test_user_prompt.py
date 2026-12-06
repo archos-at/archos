@@ -4,12 +4,10 @@ import hmac
 import json
 
 import pytest
-from langchain_core.messages import HumanMessage
+from agent_testing.deep_prompt import rendered_note
 
 from agent.auth import utils as auth_utils
-from agent.core.models import ResearchAgentState
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
+from agent.core.models import ConversationState
 from agent.project_context import RequestContext
 from agent.turn import context as turn_context
 
@@ -18,10 +16,8 @@ ANNA = {"name": "Anna Weber", "email": "anna@example.at", "organizationName": "A
 
 
 def _context_block(user_info) -> str:
-    state = ResearchAgentState(messages=[HumanMessage(content="?")], user_info=user_info)
-    rendered = render_turn_context(system_prompt_template(), state, [])
-    head = rendered[rendered.index("<turn_context>") :]
-    return head.split("\n\n", 1)[0] + "\n"
+    note = rendered_note(ConversationState(messages=[], user_info=user_info))
+    return note.split("\n\n", 1)[0] + "\n"
 
 
 def _signed(payload: dict, secret: str = SECRET) -> RequestContext | None:

@@ -35,7 +35,7 @@ general:
       expose_headers:
         - "*"
 
-# model_name is the boot floor only: Platform → Models picks the live model, except for summary_llm and rerank_llm.
+# model_name is the boot floor only: Platform → Models picks the live model per slot (agent-groups.ts).
 llms:
   research_llm:
     _type: openai
@@ -50,67 +50,7 @@ llms:
     reasoning_effort: medium
     api_type: chat_completion
 
-  clarifier_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 65536
-    max_retries: 2
-    request_timeout: 120
-    reasoning_effort: medium
-
-  deep_orchestrator_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 128000
-    max_retries: 1
-    request_timeout: 600
-    reasoning_effort: medium
-
-  deep_planner_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 128000
-    max_retries: 2
-    request_timeout: 180
-    reasoning_effort: medium
-
-  deep_researcher_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 65536
-    max_retries: 2
-    request_timeout: 120
-    reasoning_effort: medium
-
-  deep_router_llm:
-    _type: openai
-    model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
-    base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
-    api_key: ${OPENROUTER_API_KEY}
-    temperature: 1.0
-    top_p: 0.95
-    max_tokens: 8192
-    max_retries: 2
-    request_timeout: 60
-    reasoning_effort: medium
-
-  ris_planner_llm:
+  law_planner_llm:
     _type: openai
     model_name: ${DEFAULT_MODEL:-openai/gpt-6-luna}
     base_url: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
@@ -186,21 +126,14 @@ functions:
         name: "Web Search"
         description: "Search the web for real-time information."
         tools:
-          - web_search_tool
           - advanced_web_search_tool
       - id: knowledge_layer
         name: "Knowledge Base"
         description: "Search uploaded documents and files."
-        tools:
-          - knowledge_search
-          - read_passage
-          - list_files
-          - project_lookup
       - id: ris
         name: "RIS – Österreichisches Recht"
         description: "Search Austrian federal/state law and case law in the official RIS (Rechtsinformationssystem des Bundes) and fetch entire documents on demand."
         tools:
-          - law_lookup
           - ris_search_tool
           - ris_fetch_tool
           - ris_catalog_lookup_tool
@@ -223,7 +156,7 @@ functions:
     _type: ris_search
     page_size: 20
     max_results: 20
-    planner_llm: ris_planner_llm
+    planner_llm: law_planner_llm
 
   ris_fetch_tool:
     _type: ris_fetch_document
@@ -234,7 +167,7 @@ functions:
     _type: law_lookup
     source: at-ris
     tool_name: law_lookup
-    planner_llm: ris_planner_llm
+    planner_llm: law_planner_llm
     ingest_into_knowledge: true
 
   ris_catalog_lookup_tool:
@@ -249,7 +182,7 @@ functions:
 
   knowledge_search:
     _type: knowledge_retrieval
-    collection_name: ${COLLECTION_NAME:-oib_knowledge}
+    collection_name: base_corpus
     include_base_collection: true
     include_session_collection: true
     project_collections: []
@@ -310,9 +243,6 @@ functions:
   emit_card:
     _type: emit_card
 
-  ask_user:
-    _type: ask_user
-
   describe_card:
     _type: describe_card
 
@@ -324,6 +254,15 @@ functions:
 
   file_draft:
     _type: file_draft
+
+  present_draft:
+    _type: present_draft
+
+  show_view:
+    _type: show_view
+
+  view_guide:
+    _type: view_guide
 
   execute:
     _type: execute
@@ -354,70 +293,14 @@ functions:
     _type: research_agent
     llm: research_llm
     filesystem: knowledge_search
-    tools:
-      - web_search_tool
-      - knowledge_search
-      - list_files
-      - look
-      - show_in_viewer
-      - law_lookup
-      - remember
-      - surface_documents
-      - propose_file_change
-      - file_draft
-      - execute
-      - create_task
-      - project_lookup
-      - canvas
-      - workspace
-      - ifc_query
-      - ifc_measure
-      - dxf_measure
-      - drawing_measure
-      - ask_user
     verbose: true
-    max_tool_iterations: 7
     max_input_tokens_per_turn: 600000
-    max_calls_per_round: 12
+    max_tool_calls_per_turn: 120
     repair_pass: true
     card_repair_llm: card_llm
     claim_judge_llm: follow_ups_llm
     skills_enabled: true
-    turn_decisions: true
     skill_allowlist: []
-
-  deep_research_skills:
-    _type: deep_research_skills
-    agents:
-      researcher-agent: [oib, bim]
-      writer-agent: [synthesis]
-
-  deep_research_agent:
-    _type: deep_research_agent
-    enable_citation_verification: true
-    orchestrator_llm: deep_orchestrator_llm
-    source_router_llm: deep_router_llm
-    researcher_llm: deep_researcher_llm
-    planner_llm: deep_planner_llm
-    writer_llm: deep_orchestrator_llm
-    skills: deep_research_skills
-    tools:
-      - knowledge_search
-      - read_passage
-      - list_files
-      - look
-      - ris_search_tool
-      - ris_fetch_tool
-      - ris_catalog_lookup_tool
-      - advanced_web_search_tool
-      - remember
-      - emit_card
-      - surface_documents
-      - ifc_query
-      - ifc_measure
-      - dxf_measure
-    verbose: true
-    checkpoint_db: ${DEEP_CHECKPOINT_DB:-}
 
   project_intake_agent:
     _type: project_intake_agent
@@ -432,16 +315,6 @@ functions:
 workflow:
   _type: chat_deepresearcher_agent
   verbose: true
-  max_history_tokens: 40000
-  enable_clarifier: true
-  clarifier:
-    llm: clarifier_llm
-    planner_llm: clarifier_llm
-    max_turns: 3
-    enable_plan_approval: true
-    log_response_max_chars: 2000
-    verbose: true
-  use_async_deep_research: true
   checkpoint_db: ${CHECKPOINT_DB:-./checkpoints.db}
   memory_reflection_llm: card_llm
   follow_ups_llm: follow_ups_llm

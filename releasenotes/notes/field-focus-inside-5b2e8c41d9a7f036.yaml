@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 fixes:
   - >
     Renaming a chat in „Letzte Chats“ no longer shows a cut-off field: its

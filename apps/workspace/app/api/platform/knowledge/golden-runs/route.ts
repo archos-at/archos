@@ -5,8 +5,6 @@ import { asProblem } from '@/lib/base-knowledge/http/problem'
 import { startGoldenRun } from '@/lib/base-knowledge/golden/run'
 import { goldenRunBodySchema } from '@/lib/base-knowledge/wire/golden-case'
 
-export const dynamic = 'force-dynamic'
-
 export const POST = platformApiRoute(
   async ({ session, request }) => {
     const body = await parseJsonBody(request, goldenRunBodySchema)

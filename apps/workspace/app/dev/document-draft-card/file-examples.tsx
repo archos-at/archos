@@ -14,7 +14,7 @@ export function Panel({ title, note, children }: { title: string; note: string; 
   )
 }
 
-const urls = (rendition: string, download = rendition) => ({ rendition, download })
+const urls = (rendition: string, download = rendition) => ({ rendition, download, view: '/dev/html-views/frame' })
 
 const MISSING = urls('/dev/no-such-rendition.pdf', '/dev/no-such-file')
 

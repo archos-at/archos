@@ -121,6 +121,7 @@ export function FacetOption({
       aria-pressed={active}
       onClick={onToggle}
       data-testid={testId}
+      data-attr="search-facet-toggle"
       className={cn(
         'flex min-h-7 w-full min-w-0 items-start gap-2 rounded-sm px-1 py-1 text-left text-sm leading-5 transition-colors duration-snap ease-out motion-reduce:transition-none pointer-coarse:min-h-11 pointer-coarse:items-center',
         FOCUS_RING_INSET,

@@ -61,9 +61,9 @@ echo "Data Sources installed"
 
 # Setup pre-commit
 echo ""
-echo "Setting up pre-commit hooks..."
-pre-commit install
-echo "Pre-commit hooks installed"
+echo "Setting up the git hooks (prek)..."
+.venv/bin/prek install --force
+echo "Git hooks installed"
 
 # Setup environment file
 echo ""

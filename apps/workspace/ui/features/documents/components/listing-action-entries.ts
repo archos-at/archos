@@ -1,6 +1,6 @@
 import { FolderPlus, FolderUp, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import type { FileSort, FileSortKey } from '../lib/file-sort'
+import { defaultDirectionFor, type FileSort, type FileSortKey } from '../lib/file-sort'
 
 export interface ListingActionLabels {
   newFolder: string
@@ -11,6 +11,7 @@ export interface ListingActionLabels {
   sortName: string
   sortStatus: string
   sortSize: string
+  sortType: string
   sortAdded: string
 }
 
@@ -25,8 +26,9 @@ export interface ListingActionEntriesInput {
   onSortChange?: (sort: FileSort) => void
 }
 
-const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded'> }[] = [
+const SORT_KEYS: { key: FileSortKey; labelKey: keyof Pick<ListingActionLabels, 'sortName' | 'sortStatus' | 'sortSize' | 'sortAdded' | 'sortType'> }[] = [
   { key: 'name', labelKey: 'sortName' },
+  { key: 'type', labelKey: 'sortType' },
   { key: 'status', labelKey: 'sortStatus' },
   { key: 'size', labelKey: 'sortSize' },
   { key: 'added', labelKey: 'sortAdded' },
@@ -100,7 +102,7 @@ export function listingActionEntries({
         if (!key) return
         onSortChange({
           key,
-          direction: key === 'name' ? 'asc' : 'desc',
+          direction: defaultDirectionFor(key),
         })
       },
       items: SORT_KEYS.map((row) => ({

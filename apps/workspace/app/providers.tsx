@@ -100,7 +100,7 @@ const useDataSourcesInit = (): void => {
 
   useEffect(() => {
     if (availableDataSources === null) {
-      fetchDataSources()
+      void fetchDataSources()
     }
   }, [fetchDataSources, availableDataSources])
 }
@@ -176,7 +176,7 @@ const useConversationsInit = (): void => {
   useEffect(() => {
     if (loadedRef.current) return
     loadedRef.current = true
-    useChatStore.getState().loadServerConversations()
+    void useChatStore.getState().loadServerConversations()
   }, [])
 }
 

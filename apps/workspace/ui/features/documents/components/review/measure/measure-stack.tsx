@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button'
 import { FloatingNote } from '@/components/ui/floating-toolbar'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import type { DetectedRoom } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
+import type { StripMode } from '../../../hooks/use-sheet-tape'
+import { DetectedRoomsPanel } from './detected-rooms-panel'
 import { MeasureModeStrip } from './measure-mode-strip'
 
 const step = (tape: DocumentReview['tape']): 'start' | 'next' | 'close' => {
@@ -20,32 +23,46 @@ export function MeasureStack({
   touch,
   scale,
   onSetScale,
+  onShow,
   settingScale = false,
 }: {
-  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'>
+  review: Pick<DocumentReview, 'tool' | 'setTool' | 'tape'> & Partial<Pick<DocumentReview, 'rooms'>>
   page: number
   touch: boolean
   scale: JSX.Element
   onSetScale?: (page: number) => void
+  onShow?: (page: number, room: DetectedRoom) => void
   settingScale?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
-  const { tape } = review
+  const { tape, rooms } = review
   const shownPage = tape.page ?? page
   const { load } = tape
   const on = review.tool === 'measure' && tape.available
+  const { setMode } = tape
+  const counting = tape.mode === 'count'
   useEffect(() => {
     if (on) load(shownPage)
   }, [on, load, shownPage])
-  if (!on) return null
+  useEffect(() => {
+    if (on && counting) setMode('distance')
+  }, [on, counting, setMode])
+  const wanted = on && Boolean(rooms?.wanted)
+  const detect = rooms?.detect
+  useEffect(() => {
+    if (wanted) detect?.(page)
+  }, [wanted, detect, page])
+  if (!on || counting) return null
+  const mode = tape.mode as StripMode
   const where = tape.phase === 'placing' ? step(tape) : 'start'
   const guide = touch
     ? [
-        t(`review.measure.hintTouch.${tape.mode}.${where}`),
+        t(`review.measure.hintTouch.${mode}.${where}`),
         where === 'start' ? t('review.measure.hintTouch.zoom') : null,
       ]
-    : [t(`review.measure.hint.${tape.mode}.${where}`), t('review.measure.hint.escape')]
-  const note = tape.unscaled(shownPage)
+    : [t(`review.measure.hint.${mode}.${where}`), t('review.measure.hint.escape')]
+  const unscaled = tape.unscaled(shownPage)
+  const note = unscaled
     ? t('review.measure.noScale')
     : tape.phase === 'measuring'
       ? t('review.measure.measuring')
@@ -61,13 +78,19 @@ export function MeasureStack({
       <MeasureModeStrip
         unscaled={tape.unscaled(shownPage)}
         tape={tape}
-        onExit={() => review.setTool('select')}
+        onExit={() => {
+          rooms?.hide()
+          review.setTool('select')
+        }}
+        onDetectRooms={rooms?.available ? rooms.request : undefined}
+        detecting={Boolean(rooms?.listed) && rooms?.phase === 'detecting'}
         scale={scale}
       />
+      {rooms?.listed && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} onClose={rooms.hide} />}
       {note && !settingScale && (
         <FloatingNote
           role={
-            tape.phase === 'failed' || tape.phase === 'refused' || tape.unscaled(shownPage)
+            tape.phase === 'failed' || tape.phase === 'refused' || unscaled
               ? 'alert'
               : 'status'
           }
@@ -81,7 +104,7 @@ export function MeasureStack({
           }
         >
           {note}
-          {tape.unscaled(shownPage) && onSetScale && (
+          {unscaled && onSetScale && (
             <Button
               size="sm"
               variant="secondary"

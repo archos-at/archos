@@ -26,6 +26,9 @@ jobs:
           node-version: "22"
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-task
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
       - run: task workspace:install
       - name: Authorization catalog vs WorkOS
         run: task workspace:provision:authz

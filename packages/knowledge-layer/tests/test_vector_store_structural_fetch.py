@@ -28,7 +28,7 @@ from agent.knowledge.scoping import ScopedCollection
 rp = importlib.import_module("knowledge_layer.read_passage.tool")
 
 DIM = 8
-SCOPE = "oib_knowledge"
+SCOPE = "base_corpus"
 OIB = "oib-rl_2_ausgabe_mai_2023.pdf"
 OIB_21 = "oib-rl_2.1_ausgabe_mai_2023.pdf"
 REPORT = "Brandschutzkonzept.pdf"
@@ -128,7 +128,7 @@ def _markdown() -> list[dict[str, Any]]:
 
 @pytest.fixture
 def qdrant_env(qdrant_store, monkeypatch):
-    monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None: {})
+    monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
     return qdrant_store
 
 

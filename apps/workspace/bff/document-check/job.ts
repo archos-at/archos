@@ -26,10 +26,13 @@ import { chatSocketUrl, runHeadlessTurn, type HeadlessUserMessage } from '@/lib/
 import { HEADLESS_MODE_HEADERS } from '@/lib/turns/headless-mode'
 import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import { socketTurnHeaders } from '@/lib/turns/turn-headers.js'
+import type { Locale } from '@/i18n/config'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import {
   checkExcerpt,
   checkInstruction,
   checkMessage,
+  checkTitle,
   documentCheckConversationId,
   documentCheckMessageId,
   MAX_WAITS,
@@ -72,6 +75,7 @@ export function checkTurnMessage(input: {
   conversationId: string
   document: Pick<Document, 'id' | 'filename' | 'displayName'>
   authorName: string | null
+  locale: Locale
 }): HeadlessUserMessage {
   const { payload, document } = input
   const name = documentDisplayName(document)
@@ -79,7 +83,7 @@ export function checkTurnMessage(input: {
     type: 'user_message',
     conversation_id: input.conversationId,
     message_id: payload.checkId,
-    text: checkInstruction({ id: document.id, name }),
+    text: checkInstruction({ id: document.id, name }, input.locale),
     author_name: input.authorName,
     ...documentFocus(document),
     focus_shelf: 'project',
@@ -98,7 +102,8 @@ async function startCheck(
   const done: Result = { done: true, payload }
   const conversationId = documentCheckConversationId(payload.checkId)
   const name = documentDisplayName(document)
-  const instruction = checkInstruction({ id: document.id, name })
+  const locale = await personLocale(session)
+  const instruction = checkInstruction({ id: document.id, name }, locale)
   const end = async (reason: string): Promise<Result> => {
     console.debug(`[document-check] ended without a turn: ${reason}`)
     await eraseConversation(organizationId, conversationId)
@@ -116,7 +121,7 @@ async function startCheck(
     id: conversationId,
     organizationId,
     createdBy: session.userId,
-    title: `Abgleich: ${name}`.slice(0, MAX_TITLE),
+    title: checkTitle(name, locale).slice(0, MAX_TITLE),
     projectId: document.projectId ?? null,
     subjectResourceType: 'document',
     subjectResourceId: document.id,
@@ -148,7 +153,7 @@ async function startCheck(
     conversationId,
     projectId: context.projectId,
     headers: { ...socketTurnHeaders(context, { issuedAt: Date.now(), secret }), ...HEADLESS_MODE_HEADERS },
-    message: checkTurnMessage({ payload, conversationId, document, authorName: session.name }),
+    message: checkTurnMessage({ payload, conversationId, document, authorName: session.name, locale }),
     requires: CHECK_REQUIRES,
   })
   switch (outcome.kind) {
@@ -197,18 +202,19 @@ async function finishCheck(
     await eraseConversation(organizationId, conversationId)
     return
   }
+  const locale = await personLocale(session)
   await leaveNotice({
     session,
     newer: document,
     conversationId: await noticeThread(session, document),
     messageId: documentCheckMessageId(payload.checkId),
-    content: checkMessage({ documentName: documentDisplayName(document), marks }),
+    content: checkMessage({ documentName: documentDisplayName(document), marks }, locale),
     metadata: {
       ...(traceId ? { trace_id: traceId } : {}),
       documentCheck: { checkId: payload.checkId, conversationId },
     },
     marks,
-    excerpt: checkExcerpt(marks),
+    excerpt: checkExcerpt(marks, locale),
     variant: marks.length === 1 ? 'check_one' : 'check_many',
   })
 }

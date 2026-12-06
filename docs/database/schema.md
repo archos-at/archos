@@ -41,7 +41,6 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `documents.ts` | `documents` |
 | `project-folders.ts` | `project_folders` |
 | `folder-cards.ts` | `folder_cards` (the tier-1 abstract and key facts of a folder, migration 0180, ADR-0127) |
-| `project-folder-grants.ts` | `project_folder_grants` (deprecated by ADR-0097, read only by the conversion script) |
 | `user-preferences.ts` | `user_preferences` |
 | `answer-feedback.ts` | `answer_feedback` |
 | `platform-lessons.ts` | `platform_lessons`, `platform_lesson_reports`, `platform_lesson_events` |
@@ -176,7 +175,7 @@ export const conversations = pgTable('conversations', {
 | `job_id` | `uuid` | FK → `task_definitions.id` ON DELETE SET NULL (repointed by migration `0086`; was `jobs.id`, and the definition ids for job-backed rows are the same uuids) | **Provenance, not ownership**: the definition whose `output='chat'` run was materialised into this thread, or NULL when a person started it (every row before 0044, and the great majority after). `created_by` on a job conversation is still the JOB'S OWNER — a real user id, because the sharing roster, the last-owner invariant, `attributeLegacyAuthor` and audit all read that column as a person — so this column is the only thing that says "nobody typed this". Two behaviours hang off it: rendering the thread with the job's name and a job glyph instead of the owner's face, and filtering it out of the owner's personal sessions list (a weekly job is 52 threads a year) while it stays openable by URL and from the job's run history. `SET NULL`, because deleting a definition must never delete its output. **From PR 1 (ADR-0062) a standing definition owns exactly ONE thread**, and each fire appends its run message to it rather than minting a conversation per fire. The invariant is held by the thread's ID, which is derived from the definition's (`lib/tasks/task-thread.ts`, uuid5) so the primary key plus `ON CONFLICT DO NOTHING` makes „ensure the thread“ idempotent: **this column is NOT unique and cannot become unique**, because every fire before that change stamped its own conversation with the same value, and clearing the duplicates would delete the provenance the column exists for (migration `0091`'s header carries the record). That derived id is also how a reader tells the two apart: the standing thread is shown in the sessions list, the per-fire conversations stay hidden. |
 | `audience_version` | `integer` | NOT NULL, default `0` (migration 0261, ADR-0194) | Counts the changes of who may read the chat. Bumped by the database, never the app: trigger `conversations_audience_version` on a change of `visibility`, `created_by` or `project_id` (a hand-set value other than the next number is ignored), and `resource_shares_conversation_audience` on an insert, update or delete of a conversation grant. A bump that would be lost (a grant naming another organization's chat, or none) raises; only the delete of an orphaned grant passes. The BFF decides a turn under the version it read and compares it under the audience lock (`decidedUnder`, `bff/conversation-context/audience.ts`); a chat with no row yet is `null` there, never `0` |
 | `personal_shelf_used_at` | `timestamptz` | NULL (migration 0265, ADR-0193) | When a turn of this solo chat without a project first read from its owner's own shelf („Meine Ablage“). Written under the audience lock by the admission (`admitPersonalShelf`, `bff/conversations/personal-shelf-use.ts`); sharing a chat that has it asks its owner first |
-| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). |
+| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269, [row-level security](row-level-security.md#rows-one-person-reads)). |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | |
 | `updated_at` | `timestamptz` | NOT NULL, `defaultNow()` | Updated on message activity |
 
@@ -209,7 +208,7 @@ export const messages = pgTable('messages', {
 | `role` | `text` | NOT NULL | `user`, `assistant`, `system`, or agent name |
 | `author_user_id` | `text` | | WorkOS user id of the human author; NULL for assistant/system/tool rows and for messages written before authorship existed. `role` only recorded the KIND of author, which was free with one human per thread and a defect with two. Legacy NULL-author `user` rows are attributed to the conversation's `created_by` **at read time**, never backfilled, so the column never claims a precision the data lacks (spec MG-3). |
 | `content` | `text` | NOT NULL | Message body |
-| `run_id` | `text` | | The `task_runs` row this message is the account of (migration `0091`, ADR-0062). A run — a deep-research run, a scheduled task — is ONE assistant message in the conversation it was commissioned in, and that message carries the run ledger in `metadata.run_ledger`; this column is what finds it. NULL on every message a person or an ordinary turn wrote. `text` and no foreign key, for the reason `document_versions.origin_conversation_id` has none: the honest constraint would be composite with the tenant column, worth its cost on a row that decides access and not on one that decides rendering. Rendering and lookup only — never authorization, which comes from the conversation. |
+| `run_id` | `text` | | The `task_runs` row this message is the account of (migration `0091`, ADR-0062). A run — a scheduled task, and in old chats a deep-research run — is ONE assistant message in the conversation it was commissioned in, and that message carries the run ledger in `metadata.run_ledger`; this column is what finds it. NULL on every message a person or an ordinary turn wrote. `text` and no foreign key, for the reason `document_versions.origin_conversation_id` has none: the honest constraint would be composite with the tenant column, worth its cost on a row that decides access and not on one that decides rendering. Rendering and lookup only — never authorization, which comes from the conversation. |
 | `metadata` | `jsonb` | | Flexible: see the key list below |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | The client's time when it sends one (`message-insert.ts`), so it can run behind; it orders the display |
 | `received_seq` | `bigint` | NOT NULL, default `nextval('messages_received_seq')` (migration 0266, ADR-0194) | The order in which the server received the message. No insert sets it, so the client cannot move it, and the rows of one batched insert keep their order. The cut for a reader who joined later is taken in this order (`listMessagePage` `until`, `readerCut`). Rows from before 0266 are numbered in `created_at` order |
@@ -297,9 +296,9 @@ export const documents = pgTable('documents', {
   projectId: uuid('project_id').notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
   createdBy: text('created_by').notNull(),
-  // The document's IDENTITY, written once at upload: the join key to the stored
-  // object and, as (collection_name, filename), to its chunks in the retrieval
-  // index. A rename never touches it — see `display_name` and migration 0048.
+  // The stored name, a label: the document's identity is `id` (ADR-0200), and
+  // a name is unique within its folder. A rename writes `display_name`
+  // (migration 0048); only a move that keeps both documents rewrites it.
   filename: text('filename').notNull(),
   displayName: text('display_name'),
   storageKey: text('storage_key').notNull(),
@@ -383,7 +382,7 @@ export const documents = pgTable('documents', {
 
 - `uniq_documents_authored_ref_producer_per_project` — **UNIQUE**, on (`organization_id`, `project_id`, `authored_by_ref`, `authored_by_producer`), **PARTIAL** (`WHERE authored_by <> 'user'`) — one machine-authored document per reference per producer. Its columns are exactly the WHERE clause of `findDocumentAuthoredByRef`: an index narrower than that probe rejects rows the probe would accept, a wider one admits the duplicates the probe was meant to prevent, so the two are changed together or not at all. Introduced without the producer as `uniq_documents_authored_run_per_project` (migration `0064`, one document per RUN) and widened by migration `0065`, because a run can owe more than one file — a diagram is a previewable SVG that carries its own source and an attachable PDF, and under the old key the second call answered "already filed". Restated under the renamed column by migration `0066` rather than renamed, so the live rule is readable in one file instead of split between a `CREATE` in `0065` and an `ALTER … RENAME` in `0066`. `authored_by_ref_kind` is deliberately NOT in the key: it is a function of `authored_by_producer`, which is already in it. Partial on `<> 'user'` because the CHECK below deliberately lets a HUMAN row carry a reference too, and two colleagues saving one run's artefact into one project must not collide. A NULL producer is not covered (NULL never equals NULL), which `documents_authorship_requires_provenance` makes unreachable for these rows.
 
-- `uniq_documents_live_name_per_collection` — **UNIQUE**, on (`organization_id`, `collection_name`, `filename`), **PARTIAL** (`WHERE authored_by = 'user' OR filename LIKE 'piloti/%'`) — one live document per filename per collection over every row that can own chunks, because the ingest pipeline replaces passages by filename and a second row under one name is a ghost (migration `0074`, widened by `0083`). The predicate is two disjoint arms: `authored_by = 'user'` is 0074's rule, and `filename LIKE 'piloti/%'` covers the namespace an agent-authored document is filed under once a version of it may be published and therefore indexed (ADR-0054). They cannot meet — no browser produces a filename containing a slash, so no upload can reach the second arm — and a machine-authored row OUTSIDE the namespace is in neither: it carries a model-chosen name, owns no chunks, and must coexist with a person's file of the same name. Its columns and its FIRST arm are the WHERE clause of `findLiveDocumentByFilename`, the probe that makes a re-upload replace instead of insert; the index closes the concurrent-first-upload race the probe cannot. Its refusal is an OUTCOME, not a bug: `insertDocumentWithinQuota` maps a 23505 on THIS index (by name, `lib/documents/unique-conflicts.ts`) to `LiveFilenameTakenError`, a `409`, and the project and Archiv upload paths answer it by retrying once as a re-upload (`retryRacedUpload`) — the refused insert charged nothing and `admitOrDiscard` already deleted the loser's object, so the retry's bytes become the next version of the winner's document, under a `v<n>/<write id>/` key of their own, charged in full (ADR-0054 correction 14). The second arm has no probe and needs none — the document id inside the namespace is unique by construction, and the filing path's idempotency is `uniq_documents_authored_ref_producer_per_project` one level up — so it is the database refusing to hold a collision the application has no way to create. Created with `AND deleted_at IS NULL` and restated without it by migration `0077`, which dropped `documents.deleted_at`: the column was added by `0009` for a soft delete that documents never got (every document delete is a hard DELETE), so the clause was inert, and a predicate over a column nothing writes hides rows the day something does. `projects` and `conversations` keep their `deleted_at`.
+- `uniq_documents_live_name_per_collection` — **UNIQUE**, on (`organization_id`, `collection_name`, `COALESCE(folder_id, nil uuid)`, `lower(normalize(btrim(filename), NFC))`), **PARTIAL** (`WHERE authored_by = 'user' OR authored_by_producer IN ('agent_document', 'agent_file')`) — one live document per name per FOLDER (ADR-0200, migration `0271`; before it, per collection: `0074`, widened by `0083`, `0243` and `0246`). A document's identity is `documents.id`; the name is its label, compared trimmed, NFC-normalised and case-folded. The project root keys as the nil UUID, because NULL never equals NULL in a unique index, so the root is a folder of its own, and a shelf without folders (a chat's attachments) keeps one document per name. `lower()` folds what the database's `LC_CTYPE` folds, which under C is ASCII only: `Plan.pdf` and `plan.pdf` collide here, `Änderung.pdf` and `änderung.pdf` do not. The BFF decides first, with `documentNameMatchKey` over the file name and the rename (`findLiveDocumentByFilename`, which narrows in SQL and matches in TypeScript), and answers a held name with `409 name_conflict` until the request chooses `replace`, `keep_both` or `skip`; this index closes the race the probe cannot. The predicate's arms: `authored_by = 'user'` is 0074's rule, and `authored_by_producer IN ('agent_document', 'agent_file')` (0246) are the machine producers whose documents may be published and so indexed (ADR-0054, ADR-0182); any other machine-authored row carries a model-chosen name, owns no chunks, and may share a person's name. Its refusal is an OUTCOME, not a bug: `insertDocumentWithinQuota` maps a 23505 on THIS index (by name, `lib/documents/unique-conflicts.ts`) to `LiveFilenameTakenError`, and the upload retries its decision once (`retryRacedUpload`): the refused insert charged nothing and `admitOrDiscard` already deleted the loser's object, so the retry meets the winner as a held name and does what the request chose. 0271's guard refuses to build the index while a folder holds two live names that differ only in case, form or whitespace, listing them, and deduplicates nothing ([the runbook](../deployment/documents-unique-per-folder-runbook.md)). Created with `AND deleted_at IS NULL` and restated without it by migration `0077`, which dropped `documents.deleted_at`: the column was added by `0009` for a soft delete that documents never got (every document delete is a hard DELETE), so the clause was inert, and a predicate over a column nothing writes hides rows the day something does. `projects` and `conversations` keep their `deleted_at`.
 
 The three `authored_by` partial indexes above live **only in the migration** — they were never declared in the schema file, although `.where(sql`…`)` can express them — with a NOTE beside the relevant column in `schema/documents.ts`; the filename one is declared in the schema as well. `documents.spec.ts` pins each one to its migration so a regeneration cannot quietly drop it.
 
@@ -413,9 +412,9 @@ threw the previous bytes away. That was versioning without the history. Now:
 | Who | What happens |
 |---|---|
 | a person uploads a file | version 1, `published`, `origin = 'upload'`, `published_by = created_by` and **no approver** (migration `0137`) — the person who uploaded it IS the assertion, and no review round is invented. Rows written before 0137 carried the uploader in `approved_by`; the migration cleared it |
-| a person re-uploads the same name | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
+| a person re-uploads the same name into the same folder (or chooses „Ersetzen“) | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
 | a person files a file the agent made (its card, or `file_draft` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
-| a background run files its result (a task's report, a deep-research report) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
+| a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
 
 `documents.published_version_id` points at the live version and the item's
 `storage_key` / `storage_bucket` / `file_size` / `content_type` / `content_hash`
@@ -458,6 +457,7 @@ reset stays NULL, and stays closed to members.
 - `document_versions_review_complete` — `(reviewed_by IS NULL) = (reviewed_at IS NULL)`. Copied from `tasks_review_complete` (migration `0075`): a decision is by somebody, at some time, or it is not a decision.
 - `document_versions_published_is_approved` — `state <> 'published' OR origin IN ('upload', 'filing') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)` (migration `0137`, widened by `0249`). **The publish door.** Only a published version is ever dispatched to the retrieval index, so this makes "indexed ⟹ a person uploaded it, filed it or approved it" a row invariant rather than a predicate in a fail-open retrieval path.
 - `document_versions_origin_known` — `upload | filing | draft` (migration `0137`, `filing` from `0249`, ADR-0104). How the version began: a person's upload, a person's filing of a file the agent made, or a draft that is published only through an approval. Defaults to `draft`, the value that demands an approver, so a writer that names none is refused rather than publishing unreviewed bytes.
+- `document_versions_title_block_code_bounded` — `title_block_code IS NULL OR char_length(btrim(title_block_code)) BETWEEN 1 AND 16` (migration `0302`). With `title_block_issued_on` (`date`), what the revision's title block printed, kept on the version once read so it survives the upload that replaces it; NULL where nobody read it ([revisions](../architecture/revisions.md#revisions-in-the-drawing-review)).
 - `document_versions_refusal_has_comment` — `state NOT IN ('changes_requested', 'rejected') OR review_comment IS NOT NULL`. A refusal with nothing in it is a decision the next attempt cannot act on.
 - `document_versions_submitted_by_actor_known` — `human | agent` (migration `0085`).
 
@@ -700,8 +700,9 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   constraints copied from 0075). **`kind` has NO check, deliberately**: the
   vocabulary lives in one place, `TASK_KINDS` in `lib/tasks/task-vocabulary.ts`,
   rather than in a column and a tuple that can disagree. Six members:
-  `deep-research` and `chat` are a job's output (`JOB_OUTPUTS`) and describe how
-  a JOB delivers its result; `compliance_check`, `submission_check`, `document`
+  `chat` is a job's output (`JOB_OUTPUTS`) and describes how a JOB delivers its
+  result, and `deep-research` is the kind of the retired deep research, kept so
+  its rows read (ADR-0202); `compliance_check`, `submission_check`, `document`
   and `revision` are what a person DELEGATES (`DELEGATABLE_TASK_KINDS`,
   generated from the agent's `TaskKind` in `cards/models.py` by
   `scripts/generate_vocabularies.py`).
@@ -830,18 +831,18 @@ export const projectFolders = pgTable('project_folders', {
 
 **Why a row has to state its tenant (ADR-0078).** Before the Archiv had folders, "same project" implied "same organization". An Archiv folder has no project, so the tenant is a column and `documents` references the folder through it: see `documents_folder_id_organization_id_scope_fkey`.
 
-### project_folder_grants (migration 0111, ADR-0088; deprecated by ADR-0097)
+### project_folder_grants (migration 0111, ADR-0088; dropped by `0273`)
 
-One role's access to a folder with its own list, as ADR-0088 had it. **Nothing
-in the app reads or writes it since migration `0128`.** Its one reader is the
-conversion script `apps/workspace/scripts/migrate-folder-grants-to-workos.ts`
-(`migrate:folder-grants`, run by the deploy Job `grid-app-folder-grants`), which
-turns each role entry into folder roles of the people who hold that role
-([the rollout](../deployment/workos-provisioning.md#rolling-out-folder-roles-adr-0097)).
-`0128` itself carried the `*` entries over: one that read became
+One role's access to a folder with its own list, as ADR-0088 had it. Nothing
+in the app read or wrote it after migration `0128`; the conversion script
+`migrate-folder-grants-to-workos.ts` turned each role entry into folder roles of
+the people who held that role
+([the rollout](../deployment/workos-provisioning.md#rolling-out-folder-roles-adr-0097)),
+and `0128` itself carried the `*` entries over: one that read became
 `project_folders.everyone_reads`, one that wrote turned the folder back to
-`inherit`. A later migration drops the table once the script has run in every
-environment.
+`inherit`. **Migration `0273` drops the table** (2026-12), with the script, once
+every deploy's run had long found nothing (`docs/audit/deploy-resources-2026-12.md`).
+Its down recreates the table empty. The columns below are as they stood.
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
@@ -1636,6 +1637,52 @@ recipients still hold, so a re-read can announce a Fassung once more.
 
 ---
 
+## revision_comparisons, annotation_bulk_notes (migration 0301, ADR-0215)
+
+A new revision's unasked differences become review items of kind `change`
+([`revisions.md`](../architecture/revisions.md#a-new-revisions-unasked-changes-are-items)).
+
+**`revision_comparisons`**: one row per page of a newer revision laid on the one
+it replaces, unique over (`document_id`, `version_id`, `older_document_id`,
+`older_version_id`, `page`), the versions compared with `COALESCE` so a null
+counts as one value. The `revision_changes` job writes it under an advisory lock
+on the pair and page; a retry or a second announcement finds the row and goes on from it.
+Behind `secure_table` (`organization_id = current_org()`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `id` | `uuid` | PK | |
+| `organization_id` | `text` | NOT NULL | RLS |
+| `document_id`, `version_id` | `uuid` | FK `documents` (with the org) and `document_versions`, ON DELETE CASCADE | The newer revision |
+| `older_document_id`, `older_version_id` | `uuid` | same | The one it replaces: the version before on a same-name version, another document on a confirmed link |
+| `revision_number` | `integer` | | The newer revision's number on its sheet |
+| `page` | `integer` | NOT NULL, ≥ 1 | |
+| `state` | `text` | `pending`, `aligned`, `failed` | Only an aligned page writes items |
+| `reasons` | `jsonb` | array | Why a page failed: `[{ reason, side, count }]` |
+| `aligned_by` | `text` | `texts`, `same_page`, `points`; set when aligned | |
+| `points`, `points_by` | `jsonb`, `text` | both or neither | Two grid points a person picked on each revision, and who; set only while the page is failed |
+| `matrix`, `anchors`, `grid`, `max_deviation_mm`, `detects_from_mm`, `scale`, `title_block_excluded`, `not_compared` | | | How the pages were laid on each other and how well |
+| `differences`, `left_out` | `integer` | ≥ 0 | Differences found, and those counted but not listed |
+| `answers` | `jsonb` | array | What the revision did at each open mark of the revision before: `[{ annotationId, state, placed }]` |
+| `compared_at`, `created_at`, `updated_at` | `timestamptz` | | |
+
+**`document_annotations.found_in`, `found_at`**: the comparison a change item
+came from (FK, ON DELETE SET NULL) and its index in that page's list. Unique
+together where `found_in` is set, so a difference is written once whatever
+reruns; `found_at` only on `kind = 'change'`.
+
+**`annotation_bulk_notes`**: "noted 10 in Unit 4 · 13 Jan", one row for a
+person noting many changes at once. `grouped_by` is `all`, `area` or `kind`, with
+a `label` (1 to 60 characters) exactly when not `all`; `noted` ≥ 1 and `skipped`
+(the guarded changes left for a look). FK `documents` with the org, ON DELETE
+CASCADE; behind `secure_table`. **`annotation_notes.bulk_note_id`** points each
+note at its bulk note (ON DELETE SET NULL).
+
+The down drops both tables and the three columns; the change items stay,
+without their trace to a comparison.
+
+---
+
 ## project_memory.restricted_folder_ids (migration 0113, ADR-0087, ADR-0088)
 
 The table itself is described in
@@ -1741,10 +1788,10 @@ This PostgreSQL entrypoint script runs on first container startup and creates tw
 | `job_info` | Agent-runtime job-store metadata | `job_id` (PK), `status`, `config_file`, `error`, `output_path`, `created_at`, `updated_at`, `expiry_seconds`, `is_expired` |
 | `job_access` | Who may reach a job: its owner, and callers whose signed scope matches its organization and project or conversation (ADR-0084) | `job_id` (PK), `owner_auth_type`, `owner_subject`, `owner_email`, `conversation_id`, `project_collection`, `organization_id`, `created_at` |
 | `job_events` | SSE streaming event persistence | `id` (serial PK), `job_id`, `event_type`, `event_data`, `created_at` |
-| `document_metadata` | Per-document metadata (was `summaries`) | `collection` + `filename` (composite PK), `summary`, `tags` (`TEXT`, JSON list; nullable), `doc_class` (`TEXT`; nullable), `display_title` (`TEXT`; nullable), `folder_path` (`TEXT`; nullable — the BFF's materialised `project_folders.path`, ADR-0049), `provenance` (`TEXT`, JSON object; nullable — who wrote a published the agent document and who released it, ADR-0054; deleted with the chunks by `unregister_summary`), `tags_set_by` (`TEXT`; nullable — `person` when a person chose the tags through the tag edit, or chose the document type when the file was filed (`document_type` on `POST /v1/ingest`, stored by the ingest job beside the classifier's discipline tags); ingest and the backfill then leave `tags` alone, and a re-ingest carries them to the new version), `topics` (`TEXT`, JSON list; nullable — open Themen the summary model recognised, or a person's; kept with the tags on the same `tags_set_by` marker), `capture` (`TEXT`, JSON object; nullable — what a camera wrote into a photo: `captured_at`, `latitude`, `longitude`, `camera`; the position is for the BFF and never rendered to a model), `superseded_by` (`TEXT`; nullable — on the OLDER document's row: the `filename` of the newer document in the same collection that a PERSON confirmed replaces it; written only by a person's confirmation (`PUT /v1/collections/{collection}/revision` or `revision_of` at upload, both through `link_revision`), kept across a re-ingest; a purge that can be undone leaves it and it reads as nothing until the newer row is back, a permanent delete of the newer document clears it; search leaves the file out of the ranking unless a call names it), `revision_suggestion` (`TEXT`, JSON object; nullable — on the NEWER document's row: The agent's suggestion that it is a newer Fassung of another, `{of, confidence, reason, basis: title_block\|name\|content, dismissed, dismissed_of}`; advice only, links and hides nothing; `dismissed_of` lists every file a person refused, kept across every write so none is suggested again), `change_summary` (`TEXT`; nullable — German bullet lines on what changed against the Fassung `change_basis` names) `change_basis` (`TEXT`; nullable — the `filename` compared against: the document's own name for its previous upload, another name for a confirmed Fassung) and `revision_facts` (`TEXT`, JSON object; nullable — what the title block (Plankopf) of the document's first drawing page that has one says, read by the vision model during ingestion in the same call as the drawing analysis: `document_number` (Plannummer, as printed), `revision` (the Index as printed, letter or number), `revision_date` (ISO `YYYY-MM-DD`), `scale`, `title` (Planinhalt) and `page` (1-based, where it was read); present keys only, never guessed; replaced by a re-upload, so a re-upload without a title block clears it; decoded through `agent.knowledge.title_block.normalise_revision_facts`), `page_count` (`INTEGER`; nullable), `mail_thread` (`TEXT`, JSON object; nullable — on a filed E-Mail-Verlauf (ADR-0137): `latest_sent_at` (RFC 3339 UTC, the newest message's clamped send time, which is the document's `document_date`), `message_count`, `locale`) and `mail_origin` (`TEXT`, JSON object; nullable — on a file a person filed from a mail: the message it came with, `sent_at`, `received_at`, `from_name`, `from_domain`, `signer_domain`, `sender_trust`, `thread_document_id`, `locale`; a display name and domains, never an address; both decoded through `agent.knowledge.mail_facts`, rewritten by every ingest of the name). `supersedes` (the files a document replaces) is derived on read, never stored |
-| `document_revision_retained` | The Fassung facts a person made, kept while a purge that can be undone has taken the `document_metadata` row away (archive, folder bin, a publish that re-reads) | `collection` + `filename` (composite PK), `superseded_by`, `revision_suggestion` (refusals only), `change_summary` + `change_basis` (only when the basis is another file). Written by `DocumentMetadataStore.unregister` without `permanent`; taken back and deleted by the next `register` of the name; a permanent delete removes it and clears `superseded_by` pointing at the file. Created by the store at init, like `document_metadata` |
+| `document_metadata` | Per-document metadata (was `summaries`) | `collection` + `document_id` (`TEXT`, the `documents.id`; one row per id in a collection), `filename` (the stored name, a label; it keys only a row without `document_id`, the base corpus and a row the `document-metadata-document-id` backfill has not reached, one per name in a collection), `summary`, `tags` (`TEXT`, JSON list; nullable), `doc_class` (`TEXT`; nullable), `display_title` (`TEXT`; nullable), `folder_path` (`TEXT`; nullable — the BFF's materialised `project_folders.path`, ADR-0049), `provenance` (`TEXT`, JSON object; nullable — who wrote a published the agent document and who released it, ADR-0054; deleted with the chunks by `unregister_summary`), `tags_set_by` (`TEXT`; nullable — `person` when a person chose the tags through the tag edit, or chose the document type when the file was filed (`document_type` on `POST /v1/ingest`, stored by the ingest job beside the classifier's discipline tags); ingest and the backfill then leave `tags` alone, and a re-ingest carries them to the new version), `topics` (`TEXT`, JSON list; nullable — open Themen the summary model recognised, or a person's; kept with the tags on the same `tags_set_by` marker), `capture` (`TEXT`, JSON object; nullable — what a camera wrote into a photo: `captured_at`, `latitude`, `longitude`, `camera`; the position is for the BFF and never rendered to a model), `superseded_by` (`TEXT`; nullable — on the OLDER document's row: the `filename` of the newer document in the same collection that a PERSON confirmed replaces it, with its id in `superseded_by_id` when it has one, which is what a reader follows; written only by a person's confirmation (`PUT /v1/collections/{collection}/revision` or `revision_of` at upload, both through `link_revision`), kept across a re-ingest; a purge that can be undone leaves it and it reads as nothing until the newer row is back, a permanent delete of the newer document clears it; search leaves the file out of the ranking unless a call names it), `revision_suggestion` (`TEXT`, JSON object; nullable — on the NEWER document's row: The agent's suggestion that it is a newer Fassung of another, `{of, confidence, reason, basis: title_block\|name\|content, dismissed, dismissed_of}`, with `of_id` and `dismissed_of_ids` when the documents have ids; advice only, links and hides nothing; `dismissed_of` lists every file a person refused, kept across every write so none is suggested again), `change_summary` (`TEXT`; nullable — German bullet lines on what changed against the Fassung `change_basis` names) `change_basis` (`TEXT`; nullable — the `filename` compared against: the document's own name for its previous upload, another name for a confirmed Fassung) and `revision_facts` (`TEXT`, JSON object; nullable — what the title block (Plankopf) of the document's first drawing page that has one says, read by the vision model during ingestion in the same call as the drawing analysis: `document_number` (Plannummer, as printed), `revision` (the Index as printed, letter or number), `revision_date` (ISO `YYYY-MM-DD`), `scale`, `title` (Planinhalt) and `page` (1-based, where it was read); present keys only, never guessed; replaced by a re-upload, so a re-upload without a title block clears it; decoded through `agent.knowledge.title_block.normalise_revision_facts`), `page_count` (`INTEGER`; nullable), `mail_thread` (`TEXT`, JSON object; nullable — on a filed E-Mail-Verlauf (ADR-0137): `latest_sent_at` (RFC 3339 UTC, the newest message's clamped send time, which is the document's `document_date`), `message_count`, `locale`) and `mail_origin` (`TEXT`, JSON object; nullable — on a file a person filed from a mail: the message it came with, `sent_at`, `received_at`, `from_name`, `from_domain`, `signer_domain`, `sender_trust`, `thread_document_id`, `locale`; a display name and domains, never an address; both decoded through `agent.knowledge.mail_facts`, rewritten by every ingest of the name). `supersedes` (the files a document replaces) is derived on read, never stored |
+| `document_revision_retained` | The Fassung facts a person made, kept while a purge that can be undone has taken the `document_metadata` row away (archive, folder bin, a publish that re-reads) | `collection` + `document_id` (or `filename` for a row without one, as in `document_metadata`), `superseded_by` + `superseded_by_id`, `revision_suggestion` (refusals only), `change_summary` + `change_basis` (only when the basis is another file). Written by `DocumentMetadataStore.unregister` without `permanent`; taken back and deleted by the next `register` of the document (its id, else its name); a permanent delete removes it and clears `superseded_by` pointing at the file. Created by the store at init, like `document_metadata` |
 
-Indexes: `job_info(status)`, `job_info(created_at)`, `job_access(owner_auth_type, owner_subject)`, `job_events(job_id)`, `job_events(job_id, id)`, `document_metadata(collection)`.
+Indexes: `job_info(status)`, `job_info(created_at)`, `job_access(owner_auth_type, owner_subject)`, `job_events(job_id)`, `job_events(job_id, id)`, `document_metadata(collection)`, and on both metadata tables the unique `(collection, document_id) WHERE document_id IS NOT NULL` and `(collection, filename) WHERE document_id IS NULL`.
 
 > **`document_metadata`** (renamed from `summaries`) is the per-document metadata store: the one-sentence `summary`, controlled ingestion `tags` (JSON list, e.g. `["Grundriss","Brandschutz"]`), the explicit `doc_class` ("Dokumentart"), and the user-facing `display_title` (the citation-chip name; the OIB corpus never shows a raw filename). **`init-db.sql` pre-creates only `summary`**; `tags`, `doc_class`, and `display_title` are added at runtime by `DocumentMetadataStore` on first access, and an existing `summaries` table is **renamed in place** to `document_metadata` (rows preserved) — so both the rename and the ALTER-TABLE column-adds are always exercised on a live deployment. See `docs/database/migrations.md` (init-db.sql section).
 
@@ -1883,14 +1930,17 @@ job is a `task_definitions` row with a schedule; a skill may be attached to it,
 exactly as typing `/name` before a message would attach it, and its snapshot
 is kept in the definition's `plan.skill`.
 
-- `skills`: the org toolbox — denormalized `organization_id`, the SKILL.md
-  contract (`name`, `description`, `body`, `metadata` jsonb with the reserved
-  `grid-agents` / `grid-cards` keys), `origin`
+- `skills`: the skills a person, the office or a project holds (ADR-0203) —
+  denormalized `organization_id`, `scope` (`organization` | `project` |
+  `user`) with its holder `project_id` (composite FK to `projects (id,
+  organization_id)`) or `owner_user_id` (CHECK `skills_scope_holder`, migration
+  0274), the SKILL.md contract (`name`, `description`, `body`, `metadata` jsonb
+  with the reserved `grid-agents` / `grid-cards` keys), `origin`
   (`org` | `platform-clone`) + `cloned_from`, `enabled`,
-  `created_by`/`created_by_email`. Unique index `idx_skills_org_name` on
-  `(organization_id, name)`: one skill per name per org, and the point query
-  the fire/resolve paths make. Platform-authored skills are **not** rows — they
-  ship as files under `packages/agent/src/agent/skills/builtin/<collection>/`.
+  `created_by`/`created_by_email`. A name is unique within its holder
+  (`idx_skills_org_name`, `idx_skills_project_name`, `idx_skills_user_name`).
+  RLS reads a personal row for its owner or a system reader only. Platform-authored skills are
+  `platform_skills` rows below; no skill ships as a file in the repository (ADR-0206).
 
 **Migration 0044** adds `conversations.job_id` (see the `conversations` section
 above) — the other direction of the link, answering "who is this thread" rather
@@ -1901,7 +1951,7 @@ in or out of the boundary.
 
 ---
 
-## platform_skills / curated_skill_activations (migrations 0046, 0047, 0050)
+## platform_skills / platform_skill_files / platform_skill_audit / curated_skill_activations (migrations 0046, 0047, 0050, 0277, 0278)
 
 The other two tiers of the skills substrate (`docs/architecture/agent-skills.md`).
 `skills` above is what an ORGANIZATION writes; these are what the PLATFORM writes
@@ -1920,10 +1970,12 @@ and what each organization decided about it. Schema:
   - `published` boolean NOT NULL default **false** — whether the skill is live
     at all. A draft is invisible fleet-wide, which is what makes the dashboard a
     writing surface rather than a publish-on-save wire.
-  - `delivery` text NOT NULL default **`'offer'`** (0050), constrained by
-    `platform_skills_delivery_check` to the single value `offer` since 0088.
-    A published skill goes on every org's Skills tab behind a switch, and the
-    model chooses it from there. The second value, `standard`, was fleet
+  - `delivery` text NOT NULL default **`'offer'`** (0050),
+    `platform_skills_delivery_check` admits `offer` and, since 0277, `always`
+    (ADR-0206). An offer goes on every org's Skills tab behind a switch, and the
+    model chooses it from there. An `always` skill is served to every agent of
+    every office, listed in its catalog and read on demand, never switchable.
+    The retired value, `standard`, was fleet
     standard equipment: resolved for every organization with no activation
     row, never listed, not switchable. It was retired by 0088 because forcing
     a skill is a system-prompt edit in disguise (ADR-0060); what the platform
@@ -1933,17 +1985,49 @@ and what each organization decided about it. Schema:
     `idx_platform_skills_standard` that served the resolver's
     `delivery = 'standard'` lookup.
 
+  - `revision` text NOT NULL default `''` (0277): SHA-256 hex over the
+    folder's `path:sha256` lines sorted by UTF-8 bytes and joined with a newline.
+    `name`, `description`, `metadata` and `body` are derived from the folder's
+    `SKILL.md` on every write.
+
   The CHECK stays in the database and not only in the BFF's zod schema so
   that the retired value cannot come back through a tenant-side write: the
   RLS grant is SELECT and nothing else, and an unrecognised value errors
   rather than being read as an offer.
 
+- `platform_skill_files` (0277): every file of a platform skill — PK
+  `(skill_id, path)`, `skill_id` FK ON DELETE CASCADE, `content` bytea, `size`,
+  `sha256`, `is_text`. 0277 wrote each existing row's `SKILL.md` from its
+  columns. `secure_platform_table`.
+
+- **Migration 0278** seeds the skills every environment starts with, as
+  published `always` folders: `execute`, `office-design`, `office-word`,
+  `office-excel`, `office-powerpoint`, `office-pdf`, `ifc-spatial-reasoning`,
+  `excalidraw-sketch` (`created_by = 'migration'`, one `import` audit row
+  each). Its SQL was generated through `bff/skills/folder.ts`, so each row's
+  columns and `revision` are what a console write of the same folder stores;
+  applying it again rewrites the same rows. It ends in a `DO` block that raises
+  unless every expected name is published, `always`, at its revision, with its
+  `SKILL.md` and its file count. It also deletes the `curated_skill_activations`
+  rows naming the eleven builtins that were not carried over or their old
+  names, and detaches those skills from `task_definitions.plan.skill` (the
+  definition runs as its prompt; `office-pdf-charts` and `office-html-pdf` get
+  `office-pdf`). Its down deletes the seeded rows; the dropped decisions and
+  detached skills do not come back.
+
+- `platform_skill_audit` (0277): one row per write to a platform skill —
+  `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
+  `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,
+  `unpublish`, `delete`), `revision`, `delivery`, `published`, `actor`,
+  `actor_email`, `created_at`; index `(skill_id, created_at)`.
+  `secure_platform_table`.
+
 - `curated_skill_activations` (0046): one organization's decision about one
   OFFER — PK `(organization_id, skill_name)`, `enabled` boolean NOT NULL default
   false, updater columns. No row = no decision = **off**, because an offer is an
-  offer and not an installation. `skill_name` is plain text and not an FK: its
-  referent may be a builtin file rather than a row, so a decision naming a skill
-  that no longer ships is inert and survives if the skill returns. A `standard`
+  offer and not an installation. `skill_name` is plain text and not an FK, so
+  a decision naming a skill that is withdrawn is inert and survives if the
+  skill returns. A `standard`
   skill consults none of this — a leftover row from when it was an offer is kept
   but not read, so promoting and then demoting returns the fleet to where it
   started rather than to a blank slate.
@@ -2005,8 +2089,8 @@ Under the claim queue, one row was one job a `bff-jobs` replica
 claimed and ran (project reindex, failed-ingestion rescan, the sort of a shelf's root
 `root_sort`, ADR-0121, the re-read of the documents collection placement moved
 `placement_reingest`; and, one step each,
-IFC extraction `bim_extract`, office conversion `office_rendition` and research
-report filing `file_research_report`). The claim is SQL in
+IFC extraction `bim_extract` and office conversion `office_rendition`; the
+retired research report filing `file_research_report` has no handler any more). The claim is SQL in
 `apps/workspace/workers/job-queue.js` until ADR-0150 removed it, in the order
 ADR-0076 proved for ingestion: the lane with the fewest live claims, then the
 lane served longest ago (`bff_job_lane_turns`), then inside a
@@ -2033,7 +2117,7 @@ no `placement_reingest` slice has taken yet also carries
 `metadata.placementReingest` (ADR-0087): the job takes marked rows, so its
 payload is the project alone. Migration 0103 lets `task_runs.filing_status` be
 `queued` (a `file_research_report` job holds the report) and adds the partial
-index `ix_task_runs_filing_queued` the filing sweep reads.
+index `ix_task_runs_filing_queued`, which the retired filing sweep read.
 
 Indexes: `(lane, priority, created_at)` over the rows that are not dead (the
 claim's second step), `(heartbeat_at)` over claimed rows (the stale test and

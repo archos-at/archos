@@ -118,7 +118,9 @@ function requestBodyOf(op: AgentOperation, body: z.ZodType): JsonSchemaNode {
   const required = !body.isOptional()
   if (op.bodyEncoding === 'multipart') {
     const fields = formFieldsOf(body)
-    const requiredFields = (schemaOf(body).properties as Record<string, JsonSchemaNode> | undefined)?.fields?.required
+    const node = schemaOf(body)
+    const requiredFields = (node.properties as Record<string, JsonSchemaNode> | undefined)?.fields?.required
+    const fileRequired = Array.isArray(node.required) && node.required.includes('files')
     return {
       required,
       description:
@@ -129,7 +131,7 @@ function requestBodyOf(op: AgentOperation, body: z.ZodType): JsonSchemaNode {
           schema: {
             type: 'object',
             properties: { file: { type: 'string', format: 'binary' }, ...fields },
-            required: ['file', ...(Array.isArray(requiredFields) ? requiredFields : [])],
+            required: [...(fileRequired ? ['file'] : []), ...(Array.isArray(requiredFields) ? requiredFields : [])],
           },
         },
       },

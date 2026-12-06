@@ -107,6 +107,7 @@ export const CustomRolesSection: FC = () => {
                           title={tc('actions.edit')}
                           onClick={() => setEditing({ mode: 'edit', role })}
                           data-testid={`custom-role-edit-${role.slug}`}
+                          data-attr="office-role-edit"
                         >
                           <Pencil className="size-4" aria-hidden />
                         </Button>
@@ -117,6 +118,7 @@ export const CustomRolesSection: FC = () => {
                           title={tc('actions.delete')}
                           onClick={() => setDeleting(role)}
                           data-testid={`custom-role-delete-${role.slug}`}
+                          data-attr="office-role-delete"
                         >
                           <Trash2 className="size-4" aria-hidden />
                         </Button>

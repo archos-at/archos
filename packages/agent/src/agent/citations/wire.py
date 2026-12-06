@@ -8,6 +8,7 @@ from agent.citations.citation_keys import parse_citation_key
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import is_look_place
 from agent.citations.office_lines import office_line_fields
+from agent.citations.registry import bare_file_name
 from agent.citations.roles import classification_for
 from agent.citations.roles import role_fields
 from agent.citations.roles import use_for_entry
@@ -17,6 +18,7 @@ from agent.citations.source_identity import source_origin_token
 from agent.common.knowledge_context import EditionUse
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import kind_for_lane
+from agent.common.web_sources import source_name_at
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,8 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
     file_name: str | None = None
     page: int | None = None
     if entry.citation_key:
-        parsed_name, page = parse_citation_key(entry.citation_key)
+        _key_name, page = parse_citation_key(entry.citation_key)
+        parsed_name = bare_file_name(entry)
         project_qualifier = f" ({entry.project_name})" if entry.project_name else None
         if project_qualifier and parsed_name.endswith(project_qualifier):
             parsed_name = parsed_name[: -len(project_qualifier)].rstrip()
@@ -51,6 +54,7 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
     payload: dict[str, Any] = {
         "number": number,
         "document_id": document_key(entry),
+        "stored_document_id": entry.document_id,
         "content": content,
         "title": entry.title or file_name,
         "citation_key": entry.citation_key,
@@ -78,9 +82,11 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
 
 
 def _line_fields(entry: SourceEntry, use: EditionUse | None) -> dict[str, Any]:
+    public_url = entry.public_url or (use.source_url if use else None)
     return {
         **(role_fields(use) or office_line_fields(entry)),
-        "public_url": entry.public_url or (use.source_url if use else None),
+        "public_url": public_url,
+        "site_name": source_name_at(entry.url or public_url),
         "retrieved_at": entry.retrieved_at,
         "revision": _wire_revision(entry),
     }
@@ -103,6 +109,7 @@ def _wire_project(entry: SourceEntry) -> dict[str, str] | None:
 _READ_SOURCE_WIRE_KEYS = frozenset(
     {
         "document_id",
+        "stored_document_id",
         "citation_key",
         "file_name",
         "page",

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-29
 fixes:
   - >
     A large upload no longer shows as failed while it is still being read:

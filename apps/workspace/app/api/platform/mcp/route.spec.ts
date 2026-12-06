@@ -225,8 +225,8 @@ describe('who may knock', () => {
     expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
-  it('answers GET and DELETE with 405: stateless', async () => {
-    for (const handler of [GET, DELETE]) expect((await handler()).status).toBe(405)
+  it('answers GET and DELETE with 405: stateless', () => {
+    for (const handler of [GET, DELETE]) expect(handler().status).toBe(405)
   })
 })
 

@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 from agent.common import bff_http
 from agent.common import retrieval_status
-from agent.common import status_keys
 from agent.tools.documents import filing
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import FILED_AT_DRAFT_VERSION_KEY
@@ -272,8 +271,9 @@ class TestTheCard:
         assert card["version_id"] == "ver-1"
         assert card["version_state"] == "draft"
 
-    async def test_an_unfiled_write_emits_a_card_with_no_document(self, _one_store, registry) -> None:
+    async def test_a_presented_unfiled_draft_shows_a_card_with_no_document(self, _one_store, registry) -> None:
         await _write(_one_store)
+        await filing_tools.run_present_draft(DRAFT)
         card = _draft_cards(registry)[-1]
         assert "document_id" not in card
         assert "version_state" not in card
@@ -372,5 +372,5 @@ class TestTheLiveLine:
         def key(args: dict) -> str | None:
             return retrieval_status._describe_calls([{"name": "file_draft", "args": args}])["key"]
 
-        assert key({"path": DRAFT}) == status_keys.KEY_ACTION_DRAFT_FILED
-        assert key({"path": DRAFT, "submit": True}) == status_keys.KEY_ACTION_DRAFT_FILED
+        assert key({"path": DRAFT}) == "status.action.draftFiled"
+        assert key({"path": DRAFT, "submit": True}) == "status.action.draftFiled"

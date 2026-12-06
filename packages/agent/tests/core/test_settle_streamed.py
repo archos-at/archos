@@ -33,7 +33,7 @@ def test_a_quote_no_passage_holds_carries_no_marker_when_it_settles():
         SourceEntry(
             citation_key="oib-rl_2_ausgabe_mai_2023.pdf, p.12",
             source_type="knowledge_layer",
-            collection="oib_knowledge",
+            collection="base_corpus",
             tool_name="knowledge_search",
             chunk_text="Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m betragen.",
         )
@@ -87,7 +87,7 @@ def test_the_settled_label_is_the_terminal_frame_byte_for_byte(monkeypatch):
     from langchain_core.messages import ToolMessage
 
     from agent.core import retrieval_attempts
-    from agent.core.answer_pipeline import finalize_answer
+    from agent.core.deep.middleware.settle import settle_answer
 
     monkeypatch.setattr(retrieval_attempts, "get_source_id_for_tool", {"knowledge_search": "knowledge_layer"}.get)
 
@@ -101,7 +101,7 @@ def test_the_settled_label_is_the_terminal_frame_byte_for_byte(monkeypatch):
     registry = _one_source()
 
     settled = settle_streamed_citations(prose, sources, registry)
-    final = asyncio.run(finalize_answer(messages, registry=registry, tools=[], repair=None, turn_sources=[]))
+    final = asyncio.run(settle_answer(messages, 3, registry=registry, tools=[], patch=None)).final
 
     assert not final.citation_grounded and final.cited == ()
     assert settled.content == final.content.rstrip()

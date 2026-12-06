@@ -7,8 +7,15 @@ import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 
 import { useModelViewport } from '../hooks/use-model-viewport'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
+import type { IfcViewerCanvasProps } from './ifc-viewer-canvas-contract'
 
-import { IfcViewerCanvasLazy, ModelViewportProgress, ViewerRetry } from './ifc-model-viewer'
+import {
+  IfcViewerCanvasLazy,
+  ModelViewportProgress,
+  ViewerRetry,
+  viewportNotice,
+} from './ifc-model-viewer'
 
 import { ViewerNotice } from './viewer'
 
@@ -21,6 +28,8 @@ export function StageCanvas({
   model,
   source,
   viewport,
+  bridge,
+  canvasOverride = null,
 }: {
   isLoading: boolean
   error: string | null
@@ -30,6 +39,8 @@ export function StageCanvas({
   model: { status: string; errorMessage: string | null } | null
   source: { data: string | null; error: string | null; reload: () => void }
   viewport: ReturnType<typeof useModelViewport>
+  bridge?: ViewerBridge
+  canvasOverride?: Partial<IfcViewerCanvasProps> | null
 }): JSX.Element {
   const t = useTranslations(bimCopy)
 
@@ -72,30 +83,8 @@ export function StageCanvas({
       />
     )
   }
-  if (!viewport.webGpu) {
-    return (
-      <ViewerNotice
-        icon={MonitorX}
-        title={t('viewer.unsupported.title')}
-        description={t('viewer.unsupported.description')}
-      />
-    )
-  }
-  if (viewport.status.phase === 'error') {
-    return (
-      <ViewerNotice
-        icon={MonitorX}
-        title={t('viewer.unavailable.title')}
-        description={t('viewer.unavailable.description')}
-        detail={
-          viewport.status.message
-            ? t('viewer.unavailable.reason', { message: viewport.status.message })
-            : undefined
-        }
-        action={<ViewerRetry onClick={source.reload} />}
-      />
-    )
-  }
+  const notice = viewportNotice(viewport, t)
+  if (notice) return notice
   if (source.error) {
     return (
       <ViewerNotice
@@ -109,20 +98,14 @@ export function StageCanvas({
   if (!viewport.canvasProps) {
     return <ModelViewportProgress phase="downloading" percent={null} />
   }
-  if (viewport.download.cancelled) {
-    return (
-      <ViewerNotice
-        icon={Boxes}
-        title={t('stage.download.cancelled.title')}
-        description={t('stage.download.cancelled.description')}
-        action={<ViewerRetry onClick={viewport.download.restart} label={t('stage.download.restart')} />}
-      />
-    )
-  }
-
   return (
     <>
-      <IfcViewerCanvasLazy {...viewport.canvasProps} className="size-full" />
+      <IfcViewerCanvasLazy
+        {...viewport.canvasProps}
+        {...canvasOverride}
+        bridge={bridge}
+        className="size-full"
+      />
       <ModelViewportProgress
         phase={viewport.status.phase}
         percent={viewport.status.percent}

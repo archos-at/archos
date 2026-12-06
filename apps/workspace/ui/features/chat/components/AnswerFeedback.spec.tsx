@@ -41,10 +41,10 @@ const downThumb = () => screen.getByRole('button', { name: 'Mark this answer as 
 
 describe('AnswerFeedback', () => {
   describe('resting state', () => {
-    test('is the question and two thumbs — nothing else', () => {
+    test('is two thumbs — nothing else, the question only in their tooltip', () => {
       render(<AnswerFeedback messageId="msg_1" />)
 
-      expect(screen.getByText('Was this helpful?')).toBeInTheDocument()
+      expect(screen.queryByText('Was this helpful?')).not.toBeInTheDocument()
       expect(upThumb()).toHaveAttribute('aria-pressed', 'false')
       expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
 
@@ -89,10 +89,6 @@ describe('AnswerFeedback', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Rating saved.')
       expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-      expect(screen.getByText('Was this helpful?')).toHaveAttribute('aria-hidden', 'true')
-      expect(screen.getByText('Was this helpful?').parentElement).toBe(
-        screen.getByRole('status').parentElement
-      )
 
       await waitFor(() => expect(postCalls()).toHaveLength(1))
       const [url, init] = postCalls()[0] as [string, RequestInit]
@@ -295,7 +291,6 @@ describe('AnswerFeedback', () => {
 
       await waitFor(() => expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument())
       expect(screen.getByRole('status')).toHaveTextContent('')
-      expect(screen.getByText('Was this helpful?')).toBeInTheDocument()
     })
   })
 
@@ -326,7 +321,7 @@ describe('AnswerFeedback', () => {
   })
 
   describe('PostHog', () => {
-    test('holds a down-vote for its reason and sends it once, with the reason, the trace and no words', async () => {
+    test('holds a down-vote for its reason and sends it once, then says a note followed, never its words', async () => {
       const user = userEvent.setup()
       mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
         init?.method === 'POST' ? okJson({ traceId: 'trace_1' }) : okJson({ feedback: [] }),
@@ -354,7 +349,12 @@ describe('AnswerFeedback', () => {
       await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
       await user.click(screen.getByRole('button', { name: 'Send note' }))
       await waitFor(() => expect(postCalls()).toHaveLength(3))
-      expect(capturePosthog).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(capturePosthog).toHaveBeenCalledTimes(2))
+      expect(capturePosthog).toHaveBeenLastCalledWith(
+        'answer_feedback_note_added',
+        expect.objectContaining({ verdict: 'down', reason: 'wrong_source', has_comment: true, comment_length: 29 }),
+      )
+      expect(vi.mocked(capturePosthog).mock.calls.filter(([event]) => event === 'answer_feedback_submitted')).toHaveLength(1)
       expect(JSON.stringify(vi.mocked(capturePosthog).mock.calls)).not.toContain('Brüstungshöhe')
     })
 

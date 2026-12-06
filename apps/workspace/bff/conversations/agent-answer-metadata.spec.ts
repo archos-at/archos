@@ -306,7 +306,7 @@ describe('normalizeAgentAnswerMetadata', () => {
       sources: [kbSource()],
       read_sources: [
         {
-          document_id: 'doc:oib_knowledge:oib-rl_3.pdf',
+          document_id: 'doc:base_corpus:oib-rl_3.pdf',
           citation_key: 'OIB-RL-3.pdf, p.4',
           file_name: 'OIB-RL-3.pdf',
           page: 4,
@@ -326,7 +326,7 @@ describe('normalizeAgentAnswerMetadata', () => {
     const result = normalizeAgentAnswerMetadata({
       read_sources: [
         {
-          document_id: 'doc:oib_knowledge:oib-rl_3.pdf',
+          document_id: 'doc:base_corpus:oib-rl_3.pdf',
           citation_key: 'OIB-RL-3.pdf, p.4',
           file_name: 'OIB-RL-3.pdf',
           page: 4,
@@ -472,6 +472,31 @@ describe('normalizeAgentAnswerMetadata', () => {
       citations: { v: CITATIONS_PAYLOAD_VERSION, sources: [] },
     }
     expect(normalizeAgentAnswerMetadata(clientMetadata)).toBe(clientMetadata)
+  })
+
+  it('stores the question a turn ended on as the prompt the reader answers after a reload', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: {
+        interaction_id: 'int-1',
+        input: 'choice',
+        text: 'Welches Modell?',
+        options: [
+          { id: '1', label: 'Castle.ifc' },
+          { id: '2', label: 'Institute.ifc' },
+        ],
+        placeholder: null,
+        expires_at: 0,
+      },
+    })
+    expect(result?.prompt).toEqual({
+      promptId: 'int-1',
+      promptInputType: 'choice',
+      promptOptions: [
+        { id: '1', label: 'Castle.ifc' },
+        { id: '2', label: 'Institute.ifc' },
+      ],
+    })
+    expect(result).not.toHaveProperty('pending_interaction')
   })
 
   it('tolerates no metadata at all', () => {

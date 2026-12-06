@@ -28,4 +28,4 @@ def test_the_agent_group_ids_match(mirror_source: str):
 
 
 def test_the_mirror_actually_parses(mirror_source: str):
-    assert len(_mirrored_ids(mirror_source)) >= 5
+    assert len(_mirrored_ids(mirror_source)) >= 3

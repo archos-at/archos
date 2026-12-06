@@ -89,21 +89,22 @@ describe('the base knowledge a turn carries while the office is not asked about 
 })
 
 describe('the base knowledge a turn carries', () => {
-  it('names the standard, its edition, its file and its last check', () => {
+  it('names the standard, its edition and its file, and no check date that would change the turn context', () => {
     const block = renderBaseKnowledgeBlock([entry()], VIENNA)
     expect(block?.split('\n')[0]).toBe(`${BASE_KNOWLEDGE_HEADER} ${UNATTESTED_RULE}`)
     expect(block).toContain('ÖNORM B 1600:2017 „Barrierefreies Bauen“: technical standard, edition 2017-04-01')
     expect(block).toContain('file „ÖNORM B 1600.pdf“')
     expect(block).toContain('licensed copy')
-    expect(block).toContain('last checked 2026-10-02 (current)')
+    expect(block).not.toMatch(/2026-10-02|last check/)
     expect(block).not.toContain('OVERDUE')
+    const newer = entry({}, { freshness: { ...entry().freshness, lastCheck: { ...entry().freshness.lastCheck!, result: 'newer_known' } } })
+    expect(renderBaseKnowledgeBlock([newer], VIENNA)).toContain("the office's last check found: newer known")
   })
 
   it('never asks an answer to warn about a manual check, however long ago or never', () => {
     const stale = entry({}, { freshness: { ...entry().freshness, overdue: true } })
     const never = entry({}, { freshness: { intervalDays: 365, lastCheck: null, dueAt: null, overdue: true } })
     const block = renderBaseKnowledgeBlock([stale, never], VIENNA) ?? ''
-    expect(block).toContain('last checked 2026-10-02 (current)')
     expect(block).not.toMatch(/overdue|never checked|say so in the answer|when it was last checked/i)
   })
 
@@ -162,7 +163,7 @@ describe('the base knowledge a turn carries', () => {
     expect(lines[2]).toContain("You may answer from the office's copy")
     expect(lines[2]).not.toMatch(/do not answer|upload/i)
     expect(lines[3]).toBe(
-      `- ÖNORM B 1600:2017: technical standard, edition 2017-04-15; ${OTHER_EDITION_BINDING} on 2024-03-01: edition 2023-02-01, made binding by OIB-RL 4 2023; role: requirement source where a law makes it binding; file „OENORM_B_1600_2017.pdf“; licensed copy; last checked 2026-10-02 (current); title „Barrierefreies Bauen“`,
+      `- ÖNORM B 1600:2017: technical standard, edition 2017-04-15; ${OTHER_EDITION_BINDING} on 2024-03-01: edition 2023-02-01, made binding by OIB-RL 4 2023; role: requirement source where a law makes it binding; file „OENORM_B_1600_2017.pdf“; licensed copy; title „Barrierefreies Bauen“`,
     )
   })
 

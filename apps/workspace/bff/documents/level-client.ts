@@ -22,6 +22,7 @@ export interface ShelfServerFilters {
 
 export interface LevelPageRequest extends ShelfListingRoute, ShelfServerFilters {
   folderId?: string | null
+  subtree?: boolean
   sort: DocumentLevelSort
   dir: DocumentLevelDirection
   q?: string
@@ -45,6 +46,7 @@ function serverFilterParams(params: URLSearchParams, filters: ShelfServerFilters
 export function levelPageUrl(request: LevelPageRequest): string {
   const params = new URLSearchParams({ ...(request.listParams ?? {}) })
   if (request.folderId !== undefined) params.set('folderId', request.folderId ?? 'root')
+  if (request.subtree && typeof request.folderId === 'string') params.set('subtree', 'true')
   params.set('sort', request.sort)
   params.set('dir', request.dir)
   const q = request.q?.trim() ?? ''

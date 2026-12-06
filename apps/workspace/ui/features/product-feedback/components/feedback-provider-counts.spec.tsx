@@ -3,6 +3,10 @@ import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import type { OwnProductFeedbackListResponse } from '@/lib/product-feedback/types'
+
+vi.mock('@/components/ui/rich-text-editor', async () => ({
+  RichTextEditor: (await import('./rich-text-editor.fake')).FakeRichTextEditor,
+}))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/app/projects',
   useSearchParams: () => new URLSearchParams(),

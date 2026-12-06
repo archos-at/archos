@@ -63,6 +63,32 @@ export const PEEK_ACTION_CLASSES = cn(
   FOCUS_RING
 )
 
+const siteHost = (url: string): string | null => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') || null
+  } catch {
+    return null
+  }
+}
+
+export const ExternalSourceLink: FC<{ url: string; tint: string; label?: string }> = ({ url, tint, label }) => {
+  const t = useTranslations(chatCopy)
+  const host = siteHost(url)
+  if (!host) return null
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={PEEK_ACTION_CLASSES}
+      style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
+    >
+      {label ? t('sourcePreview.openInSource', { label }) : t('sourcePreview.openAtSite', { host })}
+      <ExternalLink aria-hidden="true" className="size-3" />
+    </a>
+  )
+}
+
 export const LocusLine: FC<{ citation: CitationRef }> = ({ citation }) => {
   const t = useTranslations(chatCopy)
   const page = refPage(citation)
@@ -325,18 +351,7 @@ export const CitationPeek: FC<CitationPeekProps> = ({
         {onDownload && !onOpen && (
           <PeekDownloadButton tint={tint} onDownload={onDownload} pending={downloadPending} />
         )}
-        {url && (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={PEEK_ACTION_CLASSES}
-            style={{ color: `var(--source-${tint}-text, var(--foreground))` }}
-          >
-            {t('sourcePreview.openExternal')}
-            <ExternalLink aria-hidden="true" className="size-3" />
-          </a>
-        )}
+        {url && <ExternalSourceLink url={url} tint={tint} label={doc.line?.site_name} />}
         <DocumentHomeLink shelf={doc.shelf} tint={tint} />
         <span className="flex-1" />
         <CopyCitationLinkButton citation={citation} icon={<Link2 className="size-3" />} />

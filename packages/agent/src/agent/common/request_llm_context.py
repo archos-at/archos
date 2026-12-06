@@ -98,7 +98,7 @@ async def _read_reasoning_efforts() -> dict[str, str]:
 def with_turn_effort(efforts: dict[str, str], turn_effort: str | None) -> dict[str, str]:
     if turn_effort is None:
         return efforts
-    return {**efforts, AgentGroup.RESEARCH.value: turn_effort}
+    return {**efforts, AgentGroup.AGENT.value: turn_effort}
 
 
 async def _read_zdr_only() -> bool:

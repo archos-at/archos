@@ -153,7 +153,7 @@ on identifiers with the German stems in `ci/german_stems.json`.
 | Branches | Cut from `develop`; a prefix and a short `kebab-case` description (`claude/<slug>` for agent work) | `claude/archos-rebrand-docs` | Review |
 | Commits and PR titles | Conventional Commits; the scope, when there is one, is the area in lowercase | `fix(ui): …`, `docs(contributing): …` | The **Conventional PR title** job (type only) |
 | ADRs | `NNNN-short-kebab-title.md` | `0149-the-product-name-is-copy-….md` | `scripts/check_adrs.py` |
-| Release-note slugs | `kebab-case`, through `task release:note -- <slug>` | `re-index-projects` | reno |
+| Release-note slugs | `kebab-case`, through `task release:note -- <slug>` | `re-index-projects` | `scripts/release_notes.py` |
 
 ## One word per concept
 
@@ -226,7 +226,7 @@ brand-word renames are in ADR-0149's map, not here.
 | "agent door" in tool descriptions | `catalog/platform-base-corpus.ts`, `catalog/documents.ts:26` (`SIZE_NOTE`) | "the MCP server", or drop the phrase | High |
 | canvas tools `marks`, `mark` | `packages/agent/src/agent/tools/canvas/register.py` | `annotations`, `annotation` | High |
 | `document-bin` operation, `/dev/bin` | `catalog/documents.ts:98` | `document-trash`, `/dev/trash`, old name aliased one release | High |
-| `## Trace-Lanes` heading in tool results | the grounding block (`common/grounding_block.py`), parsed in `deep_researcher/custom_middleware.py` | `## Collections searched` | High |
+| `## Trace-Lanes` heading in tool results | the grounding block (`common/grounding_block.py`), parsed in `citations/grounding_text.py` | `## Collections searched` | High |
 | `document-version-*` operations, `document_versions` | `catalog/`, `bff/db/schema/documents.ts` | `document-approval-*`, `revision_approvals` | High |
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |

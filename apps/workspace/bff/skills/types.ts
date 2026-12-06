@@ -3,7 +3,7 @@ import {
   isSelectableCardType,
   parsePreferredCardTypes,
 } from '@/features/skills/lib/card-catalog'
-import type { SkillOrigin } from '@/lib/db/schema/jobs'
+import { SKILL_SCOPES, type SkillOrigin } from '@/lib/db/schema/jobs'
 import { PLATFORM_SKILL_DELIVERIES } from '@/lib/db/schema/platform-skills'
 import { readMetadata } from './legacy-names'
 
@@ -14,14 +14,6 @@ export const MAX_SKILL_BODY_LENGTH = 32000
 export const METADATA_AGENTS = 'agents'
 
 export const METADATA_CARDS = 'cards'
-
-export const METADATA_CATALOG = 'catalog'
-
-export const CATALOG_CURATED = 'curated'
-
-export function isCuratedPlatformSkill(metadata: Record<string, string>): boolean {
-  return (readMetadata(metadata, METADATA_CATALOG) ?? '').trim().toLowerCase() === CATALOG_CURATED
-}
 
 export const METADATA_HIDDEN = 'hidden'
 
@@ -101,7 +93,7 @@ const bodySchema = z
   .min(1, 'The skill body is required.')
   .max(MAX_SKILL_BODY_LENGTH, `Skill bodies are at most ${MAX_SKILL_BODY_LENGTH} characters.`)
 
-const metadataSchema = z
+export const skillMetadataSchema = z
   .record(z.string(), z.string())
   .refine(
     (metadata) => Object.keys(metadata).length <= 64,
@@ -125,22 +117,37 @@ const metadataSchema = z
 
 export const categoryIdSchema = z.string().trim().guid('A skill category id must be a UUID.')
 
+export const skillScopeSchema = z
+  .enum(SKILL_SCOPES)
+  .describe('Who holds it: `user`, `organization` or `project` (with `projectId`).')
+
+const projectIdSchema = z.string().trim().guid('A project id must be a UUID.')
+
+export const skillReachQuerySchema = z.object({
+  projectId: projectIdSchema
+    .optional()
+    .describe('A project you are in; its skills join in and win by name.'),
+})
+export type SkillReachQuery = z.infer<typeof skillReachQuerySchema>
+
 export const createSkillSchema = z.object({
+  scope: skillScopeSchema.default('organization'),
+  projectId: projectIdSchema.optional().describe('The project a `project` skill belongs to.'),
   name: skillNameSchema,
   description: descriptionSchema,
   body: bodySchema,
-  metadata: metadataSchema.optional(),
+  metadata: skillMetadataSchema.optional(),
   enabled: z.boolean().optional(),
   clonedFrom: z.string().trim().min(1).max(MAX_SKILL_NAME_LENGTH).optional(),
   categoryId: categoryIdSchema.optional(),
 })
-export type CreateSkillInput = z.infer<typeof createSkillSchema>
+export type CreateSkillInput = z.input<typeof createSkillSchema>
 
 export const patchSkillSchema = z.object({
   name: skillNameSchema.optional(),
   description: descriptionSchema.optional(),
   body: bodySchema.optional(),
-  metadata: metadataSchema.optional(),
+  metadata: skillMetadataSchema.optional(),
   enabled: z.boolean().optional(),
   categoryId: categoryIdSchema.nullable().optional(),
 })
@@ -198,13 +205,15 @@ export const curatedSkillActivationSchema = z.object({
 
 export type CuratedSkillActivationInput = z.infer<typeof curatedSkillActivationSchema>
 
-export const platformSkillDeliverySchema = z.enum(PLATFORM_SKILL_DELIVERIES)
+export const platformSkillDeliverySchema = z
+  .enum(PLATFORM_SKILL_DELIVERIES)
+  .describe('`offer`: each office switches it on. `always`: every agent of every office has it; set only in the console.')
 
 export const createPlatformSkillSchema = z.object({
   name: skillNameSchema,
   description: descriptionSchema,
   body: bodySchema,
-  metadata: metadataSchema.optional(),
+  metadata: skillMetadataSchema.optional(),
   published: z.boolean().optional(),
   delivery: platformSkillDeliverySchema.optional(),
   categoryId: categoryIdSchema.optional(),
@@ -212,14 +221,71 @@ export const createPlatformSkillSchema = z.object({
 
 export type CreatePlatformSkillInput = z.infer<typeof createPlatformSkillSchema>
 
+const skillRevisionSchema = z
+  .string()
+  .max(64)
+  .describe('The `revision` of the skill as you read it (platform-skill-get); a write against another revision is refused.')
+
 export const patchPlatformSkillSchema = createPlatformSkillSchema
   .partial()
-  .extend({ categoryId: categoryIdSchema.nullable().optional() })
+  .extend({ categoryId: categoryIdSchema.nullable().optional(), revision: skillRevisionSchema.optional() })
 
 export type PatchPlatformSkillInput = z.infer<typeof patchPlatformSkillSchema>
 
+export const MAX_SKILL_FILE_BYTES = 256 * 1024
+export const MAX_SKILL_FOLDER_BYTES = 2 * 1024 * 1024
+export const MAX_SKILL_FILES = 64
+const MAX_SKILL_PATH_LENGTH = 512
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+const base64Schema = (maxBytes: number) =>
+  z
+    .string()
+    .max(Math.ceil(maxBytes / 3) * 4)
+    .regex(BASE64, 'Standard base64, without line breaks.')
+
+export const skillFileInputSchema = z
+  .object({
+    path: z
+      .string()
+      .min(1)
+      .max(MAX_SKILL_PATH_LENGTH)
+      .describe('The path inside the skill folder: `SKILL.md`, `references/…`, `scripts/…`, `assets/…`, `LICENSE*`, `NOTICE*`.'),
+    text: z.string().max(MAX_SKILL_FILE_BYTES).optional().describe('The content of a text file.'),
+    base64: base64Schema(MAX_SKILL_FILE_BYTES).optional().describe('The content of a binary file, base64.'),
+  })
+  .refine((file) => (file.text === undefined) !== (file.base64 === undefined), 'Give a file either `text` or `base64`.')
+
+export type SkillFileInput = z.infer<typeof skillFileInputSchema>
+
+export const putPlatformSkillFilesSchema = z.object({
+  revision: skillRevisionSchema,
+  files: z
+    .array(skillFileInputSchema)
+    .min(1)
+    .max(MAX_SKILL_FILES)
+    .describe('Every file of the skill, SKILL.md included: the folder is replaced whole, so a file left out is deleted.'),
+})
+
+export type PutPlatformSkillFilesInput = z.infer<typeof putPlatformSkillFilesSchema>
+
+export const importPlatformSkillSchema = z.object({
+  zipBase64: base64Schema(2 * MAX_SKILL_FOLDER_BYTES)
+    .min(1)
+    .describe('A zip of one skill folder (or of SKILL.md and its folders at the root), base64.'),
+  replace: z
+    .boolean()
+    .optional()
+    .describe('Replace the files of the platform skill of the same name, keeping whether it is published and its delivery.'),
+  revision: skillRevisionSchema.optional(),
+})
+
+export type ImportPlatformSkillInput = z.infer<typeof importPlatformSkillSchema>
+
 export const resolveQuerySchema = z.object({
-  organization_id: z.string().trim().min(1),
+  organization_id: z.string().trim().min(1).optional(),
+  project_id: z.string().trim().guid().optional(),
+  user_id: z.string().trim().min(1).optional(),
   agent: z.string().trim().min(1).optional(),
 })
 
@@ -248,6 +314,7 @@ export const skillSearchQuerySchema = z.object({
     .max(SKILL_SEARCH_MAX)
     .default(10)
     .describe(`Most hits (default 10, most ${SKILL_SEARCH_MAX}).`),
+  projectId: skillReachQuerySchema.shape.projectId,
 })
 
 export type SkillSearchQuery = z.infer<typeof skillSearchQuerySchema>

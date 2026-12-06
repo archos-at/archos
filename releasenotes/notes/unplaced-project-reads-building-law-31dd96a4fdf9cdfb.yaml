@@ -1,5 +1,6 @@
 ---
 # area: building-law
+# date: 2026-11-12
 fixes:
   - >
     In a project whose site is not set yet, the assistant now searches the

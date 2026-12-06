@@ -166,7 +166,7 @@ async def _handler(ctx: StageContext) -> dict[str, Any] | StageEmpty | None:
 MEMORY_REFLECTION = register_stage(
     StageSpec(
         id=MEMORY_REFLECTION_STAGE_ID,
-        agent_group=AgentGroup.MEMORY_REFLECTION,
+        agent_group=AgentGroup.SMALL,
         flag_slug="memory-reflection",
         timeout_s=REFLECTION_TIMEOUT_S,
         gate=_gate,

@@ -60,8 +60,6 @@ def clear_event_store_caches():
 def auth_on(monkeypatch):
     monkeypatch.setenv("REQUIRE_AUTH", "true")
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
-    monkeypatch.setenv("OIB_COLLECTION_NAME", "oib_knowledge")
-    monkeypatch.delenv("COLLECTION_NAME", raising=False)
 
 
 def _insert_job_info(db_url: str, job_id: str, *, is_expired: bool = False) -> None:
@@ -110,7 +108,7 @@ def _envelope(
     issued_at: int | None | object = ...,
     secret: str | None = SECRET,
 ) -> dict[str, str]:
-    scope: list[dict[str, str]] = [{"collection": "oib_knowledge", "shelf": "base"}]
+    scope: list[dict[str, str]] = [{"collection": "base_corpus", "shelf": "base"}]
     if organization_id:
         scope.append({"collection": f"archiv_{organization_id}", "shelf": "office_shelf"})
     if project_collection:
@@ -378,9 +376,7 @@ def test_job_routes_under_auth_through_the_middleware_chain(db_url, auth_on, mon
 
     assert call("GET", "/v1/jobs/async/job/job-1", OWNER, owner_envelope) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, project_envelope) == 200
-    assert call("POST", "/v1/jobs/async/job/job-1/write-now", TEAMMATE, project_envelope) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, conversation_envelope) == 200
-    assert call("POST", "/v1/jobs/async/job/job-1/write-now", TEAMMATE, conversation_envelope) == 404
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, other_project_envelope) == 404
     assert call("GET", "/v1/jobs/async/job/job-1", OWNER, None) == 200
     assert call("GET", "/v1/jobs/async/job/job-1", TEAMMATE, None) == 404

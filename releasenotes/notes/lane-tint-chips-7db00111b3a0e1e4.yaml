@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-13
 fixes:
   - >
     The source labels under an answer keep their colours. Grey labels looked

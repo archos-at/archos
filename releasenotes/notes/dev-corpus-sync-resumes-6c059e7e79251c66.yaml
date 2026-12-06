@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-12
 operators:
   - >
     The staging stack no longer sets the Chroma migration flag. While it was

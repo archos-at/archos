@@ -19,6 +19,7 @@ const sideKeyOf = (projectId: string | null): string => projectId ?? ''
 const withoutOpenConversation = (projectId: string | null) => ({
   projectId,
   currentConversation: null,
+  composerTemporary: false,
   isStreaming: false,
   isLoading: false,
   currentUserMessageId: null,
@@ -135,7 +136,7 @@ export const createConversationActions = (
         'addUserMessage'
       )
 
-      get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage)
       return newMessage
     },
 

@@ -53,6 +53,17 @@
                           }
                         ]
                       },
+                      "document_id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "source": {
                         "anyOf": [
                           {
@@ -449,6 +460,17 @@
                   }
                 ]
               },
+              "document_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "source": {
                 "anyOf": [
                   {
@@ -828,6 +850,40 @@
                       "reason": {
                         "type": "string"
                       },
+                      "conflict": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "const": "name_conflict"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "existingDocumentId": {
+                            "type": "string"
+                          },
+                          "existingName": {
+                            "type": "string"
+                          },
+                          "suggestedName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "name",
+                          "folderId",
+                          "existingDocumentId",
+                          "existingName",
+                          "suggestedName"
+                        ]
+                      },
                       "itemId": {
                         "type": "string"
                       },
@@ -881,6 +937,17 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 512
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "document_id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid"
                           },
                           {
                             "type": "null"
@@ -1158,6 +1225,40 @@
                       "reason": {
                         "type": "string"
                       },
+                      "conflict": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "const": "name_conflict"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "existingDocumentId": {
+                            "type": "string"
+                          },
+                          "existingName": {
+                            "type": "string"
+                          },
+                          "suggestedName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "name",
+                          "folderId",
+                          "existingDocumentId",
+                          "existingName",
+                          "suggestedName"
+                        ]
+                      },
                       "itemId": {
                         "type": "string"
                       },
@@ -1360,6 +1461,40 @@
                       "reason": {
                         "type": "string"
                       },
+                      "conflict": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "const": "name_conflict"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "existingDocumentId": {
+                            "type": "string"
+                          },
+                          "existingName": {
+                            "type": "string"
+                          },
+                          "suggestedName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "name",
+                          "folderId",
+                          "existingDocumentId",
+                          "existingName",
+                          "suggestedName"
+                        ]
+                      },
                       "itemId": {
                         "type": "string"
                       },
@@ -1548,6 +1683,40 @@
                       },
                       "reason": {
                         "type": "string"
+                      },
+                      "conflict": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "const": "name_conflict"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "existingDocumentId": {
+                            "type": "string"
+                          },
+                          "existingName": {
+                            "type": "string"
+                          },
+                          "suggestedName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "name",
+                          "folderId",
+                          "existingDocumentId",
+                          "existingName",
+                          "suggestedName"
+                        ]
                       },
                       "itemId": {
                         "type": "string"
@@ -1760,6 +1929,40 @@
                       },
                       "reason": {
                         "type": "string"
+                      },
+                      "conflict": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "const": "name_conflict"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "folderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "existingDocumentId": {
+                            "type": "string"
+                          },
+                          "existingName": {
+                            "type": "string"
+                          },
+                          "suggestedName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "name",
+                          "folderId",
+                          "existingDocumentId",
+                          "existingName",
+                          "suggestedName"
+                        ]
                       },
                       "itemId": {
                         "type": "string"
@@ -1974,6 +2177,40 @@
                           "reason": {
                             "type": "string"
                           },
+                          "conflict": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "const": "name_conflict"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "folderId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "existingDocumentId": {
+                                "type": "string"
+                              },
+                              "existingName": {
+                                "type": "string"
+                              },
+                              "suggestedName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "name",
+                              "folderId",
+                              "existingDocumentId",
+                              "existingName",
+                              "suggestedName"
+                            ]
+                          },
                           "itemId": {
                             "type": "string"
                           },
@@ -2027,6 +2264,17 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 512
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "document_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
                               },
                               {
                                 "type": "null"
@@ -2304,6 +2552,40 @@
                           "reason": {
                             "type": "string"
                           },
+                          "conflict": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "const": "name_conflict"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "folderId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "existingDocumentId": {
+                                "type": "string"
+                              },
+                              "existingName": {
+                                "type": "string"
+                              },
+                              "suggestedName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "name",
+                              "folderId",
+                              "existingDocumentId",
+                              "existingName",
+                              "suggestedName"
+                            ]
+                          },
                           "itemId": {
                             "type": "string"
                           },
@@ -2506,6 +2788,40 @@
                           "reason": {
                             "type": "string"
                           },
+                          "conflict": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "const": "name_conflict"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "folderId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "existingDocumentId": {
+                                "type": "string"
+                              },
+                              "existingName": {
+                                "type": "string"
+                              },
+                              "suggestedName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "name",
+                              "folderId",
+                              "existingDocumentId",
+                              "existingName",
+                              "suggestedName"
+                            ]
+                          },
                           "itemId": {
                             "type": "string"
                           },
@@ -2694,6 +3010,40 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "conflict": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "const": "name_conflict"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "folderId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "existingDocumentId": {
+                                "type": "string"
+                              },
+                              "existingName": {
+                                "type": "string"
+                              },
+                              "suggestedName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "name",
+                              "folderId",
+                              "existingDocumentId",
+                              "existingName",
+                              "suggestedName"
+                            ]
                           },
                           "itemId": {
                             "type": "string"
@@ -2906,6 +3256,40 @@
                           },
                           "reason": {
                             "type": "string"
+                          },
+                          "conflict": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "const": "name_conflict"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "folderId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "existingDocumentId": {
+                                "type": "string"
+                              },
+                              "existingName": {
+                                "type": "string"
+                              },
+                              "suggestedName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason",
+                              "name",
+                              "folderId",
+                              "existingDocumentId",
+                              "existingName",
+                              "suggestedName"
+                            ]
                           },
                           "itemId": {
                             "type": "string"

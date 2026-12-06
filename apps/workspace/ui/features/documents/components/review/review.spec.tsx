@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 
 describe('the review', () => {
-  it('walks the marks the sheet draws in the order the list shows them: proposals first, ghosts too; K from nothing is the last', async () => {
+  it('walks the marks the sheet draws in the order the list shows them: what waits on you first, ghosts too; K from nothing is the last', async () => {
     serve([
       view({ id: 'a', number: 1 }),
       view({ id: 'b', number: 2 }),
@@ -38,7 +38,7 @@ describe('the review', () => {
     act(() => void (back = review?.step(-1)?.id))
     expect(back).toBe('ghost')
 
-    await userEvent.click(screen.getByTestId('review-filter-closed'))
+    await userEvent.click(screen.getByRole('button', { name: 'Closed · 2' }))
     act(() => review?.select(null))
     const closed: Array<string | undefined> = []
     for (let i = 0; i < 2; i += 1) act(() => void closed.push(review?.step(1)?.id))
@@ -53,13 +53,15 @@ describe('the review', () => {
     ])
     render(<Harness transport={scriptedRoom().transport} />)
 
-    const rows = await screen.findAllByTestId('review-row')
-    expect(rows.map((row) => row.querySelector('[data-slot="comment-pin"]')?.getAttribute('aria-hidden'))).toEqual(['true', 'true'])
-    expect(rows[0]).toHaveAccessibleName(/^Annotation 3: Question · proposal\. /)
-    expect(rows[1]).toHaveAccessibleName(/^Annotation 1: Defect\. Tür ohne Feuerwiderstandsklasse/)
+    const proposal = await screen.findByTestId('review-row')
+    expect(proposal.querySelector('[data-slot="comment-pin"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(proposal).toHaveAccessibleName(/^Annotation 3: Question · proposal\. /)
 
-    await userEvent.click(screen.getByTestId('review-filter-closed'))
-    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 2: Defect · resolved\. /)
+    await userEvent.click(screen.getByRole('button', { name: 'Not assigned · 1' }))
+    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 1: Correction\. Tür ohne Feuerwiderstandsklasse/)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Closed · 1' }))
+    expect(screen.getByTestId('review-row')).toHaveAccessibleName(/^Annotation 2: Correction · resolved\. /)
   })
 
   it('draws a point as a pin and a region as a box with its pin at the corner', async () => {
@@ -105,7 +107,8 @@ describe('the review', () => {
     fireEvent.pointerUp(capture, { clientX: 320, clientY: 300, pointerId: 1 })
 
     const draft = await screen.findByTestId('review-draft')
-    await userEvent.click(within(draft).getByTestId('thread-kind-question'))
+    await userEvent.click(within(draft).getByTestId('review-draft-kind'))
+    await userEvent.click(await screen.findByTestId('thread-kind-question'))
     await userEvent.type(within(draft).getByTestId('review-draft-body'), 'Raumhöhe nachweisen?{Enter}')
 
     await waitFor(() => expect(posted).toHaveLength(1))
@@ -260,7 +263,7 @@ describe('a thread with news the reader has not read', () => {
     const pins = await within(screen.getByTestId('sheet')).findAllByTestId('review-pin')
     await waitFor(() => expect(pins[1]).toHaveAttribute('data-unread', 'true'))
     expect(pins[0]).not.toHaveAttribute('data-unread')
-    expect(pins[1]?.getAttribute('aria-label')).toBe('Annotation 2: Defect · unread')
+    expect(pins[1]?.getAttribute('aria-label')).toBe('Annotation 2: Correction · unread')
     const rows = screen.getAllByTestId('review-row')
     expect(rows[1]).toHaveTextContent('unread')
     expect(rows[1]?.querySelector('[data-slot="comment-pin-unread"]')).not.toBeNull()

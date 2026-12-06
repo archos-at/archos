@@ -35,7 +35,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "KI-Gateway für alle Sprachmodell-, Embedding-, Bildmodell- und Transkriptionsanfragen",
-          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten",
+          "Chat-Nachrichten; Dokumentinhalte, die eine Frage braucht (Passagen, bei Bedarf ganze Seiten); beim Einlesen jede Seite eines Dokuments; abgerufene Vorschriften; erzeugte Antworten; Audio von Diktaten und ihr Text, den ein schnelles Modell ausformuliert, mit dem maskierten Entwurf davor",
           "USA (Gateway); vorgelagerter Modellanbieter variiert — siehe Hinweis unten",
           "Standardvertragsklauseln (Art. 46 DSGVO); EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist",
           "Ja"
@@ -191,7 +191,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       ]
     },
     "latent": [
-      "Modal Labs (USA) — Isolierte Code-Ausführung bei Tiefenrecherchen; Code und Daten, die der Recherche-Agent ausführt.",
       "Serper (Google-Suche) (USA) — aus Ihren Fragen abgeleitete Suchanfragen; derzeit mit keinem Codepfad verbunden.",
       "Jina AI (Deutschland) — Dokumentauszüge zur Neusortierung von Suchtreffern; derzeit mit keinem Codepfad verbunden.",
       "Weights & Biases (USA) — Evaluierungsläufe; derzeit mit keinem Codepfad verbunden.",
@@ -237,7 +236,7 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
         [
           "OpenRouter, Inc.",
           "AI gateway for all language-model, embedding, vision-model and transcription requests",
-          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio",
+          "Chat messages; the document content a question needs (passages, and whole pages where needed); every page of a document when it is read in; retrieved regulations; generated answers; dictation audio and its transcript, which a fast model writes up with the masked draft before it",
           "USA (gateway); upstream model provider varies — see notice below",
           "Standard contractual clauses (Art. 46 GDPR); EU-US Data Privacy Framework where the provider is certified",
           "Yes"
@@ -393,7 +392,6 @@ export const SUBPROCESSOR_PAGE: Record<'de' | 'en', SubprocessorPageParts> = {
       ]
     },
     "latent": [
-      "Modal Labs (USA) — sandboxed code execution during deep research; code and data the research agent chooses to execute.",
       "Serper (Google search) (USA) — search queries derived from your questions; not wired to any code path today.",
       "Jina AI (Germany) — document excerpts for re-ranking search hits; not wired to any code path today.",
       "Weights & Biases (USA) — evaluation runs; not wired to any code path today.",

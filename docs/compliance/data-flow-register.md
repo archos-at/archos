@@ -38,7 +38,7 @@ and that no file names:
 | A `.hog` file under `deploy/posthog/` | a row's `hog_files` |
 | A destination id in `deploy/posthog/README.md`, whole or cut short (`01a15d7e…`) | a row's `posthog_destinations` (a short id is claimed by a full one it starts), or `not-flows.yaml` |
 | A direct runtime dependency (the `pyproject.toml` of the agent, its packages and `ifc-spatial-py`; the `package.json` of the workspace, the CMS and the website): an SDK reaches its vendor's default host with no URL in our code | a row's `sdks` (`py:<name>` or `js:<name>`), or `not-flows.yaml`'s `packages`, grouped under the reason it opens no flow of its own |
-| A latent row's `activation_config` pattern in a config under `configs/` (Modal's `deep_research_sandbox`) | nothing: the vendor must become `active` first |
+| A latent row's `activation_config` pattern in a config under `configs/` | nothing: the vendor must become `active` first |
 
 Every row must name at least one thing the scan finds (`hosts`, `env`,
 `activation_env`, `sdks`, `hog_files`, `posthog_destinations`, `model_vendors`),
@@ -67,9 +67,9 @@ destination created in PostHog without a row there is not seen.
 ## The boot check
 
 A row with `status: latent` is a vendor the code can reach and nobody uses:
-Modal's sandbox, Serper, Jina, Weights & Biases, LangSmith, Anthropic and Gemini
+Serper, Jina, Weights & Biases, LangSmith, Anthropic and Gemini
 direct. Its `activation_env` names the variables that would switch it on, and
-`activation_files` the files (`~/.modal.toml`).
+`activation_files` the files they read.
 `agent.common.data_flow_register.assert_no_latent_vendor` runs when each Python
 process starts (both web roles, the job worker, the ingest worker) and refuses to
 start a deployment people sign in to (`REQUIRE_AUTH=true`) while one of them is

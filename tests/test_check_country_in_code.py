@@ -107,7 +107,6 @@ def test_what_is_data_by_nature_and_what_lies_outside_the_roots_is_not_checked(c
         "configs/knowledge-packs/loader.py",
         "scripts/build_catalog.py",
         "docs/examples/sample.py",
-        "apps/workspace/bff/skills/platform-skills.ts",
         "packages/agent/src/agent/README.md",
         "packages/agent/src/agent/tools/AGENTS.md",
         "docs/prompts/notes.md",
@@ -125,7 +124,6 @@ def test_what_is_data_by_nature_and_what_lies_outside_the_roots_is_not_checked(c
     [
         "packages/agent/src/agent/agents/research/prompts/planner.j2",
         "packages/agent/src/agent/agents/chat/prompts/chat_static.md",
-        "packages/agent/src/agent/skills/builtin/fire/escape-routes/SKILL.md",
         "apps/workspace/bff/agent-api/door/prompts/building-law-check.md",
         "apps/workspace/bff/agent-api/door/guide.md",
     ],

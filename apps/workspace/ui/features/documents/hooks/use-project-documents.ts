@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useFileUpload, type UploadFilesOptions } from '@/features/documents/hooks/use-file-upload'
 import { useDocumentsStore } from '@/features/documents/store'
 import { storedSince, type StoredUpload } from './use-office-shelf-documents'
+import type { UploadRefusal } from '../validation'
 
 interface UseProjectDocumentsOptions {
   projectId?: string
@@ -25,6 +26,7 @@ interface UseProjectDocumentsReturn {
   isPolling: boolean
   error: string | null
   clearError: () => void
+  refusalOf: (file: File) => UploadRefusal | null
   collectionName?: string
 }
 

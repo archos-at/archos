@@ -55,8 +55,8 @@ drawing's motion: `packages/brand/css/status.css`). Old public addresses and the
 
 `/changelog/` and `/en/changelog/` render `src/data/changelog.json`: the weekly summaries from
 `releasenotes/summaries.yaml` and nothing else (ADR-0156; every single note is in the app, behind
-sign-in). `scripts/release_notes.py publish` writes it and the release-notes workflow commits it on
-every merge to `develop` (`docs/contributing/release-notes.md`). Never edit the JSON; write a summary.
+sign-in). `scripts/release_notes.py publish` writes it, at `task website:install` and before the `web` image
+builds; it is not in git (`docs/contributing/release-notes.md`). Never edit the JSON; write a summary.
 `src/lib/changelog.ts` reads it and builds the RSS feeds (`/changelog/rss.xml`, `/en/changelog/rss.xml`),
 `src/views/ChangelogView.astro` lays each week out as a `ui-rows` row, its dates left and its summary
 right, with a stable anchor per week (`#r-2026-W44`). Summaries from before the rename keep the name
@@ -97,9 +97,11 @@ What is measured, all by the SDK unless named:
 | `video_played` `{ video, locale }` | `Video.astro`, first play |
 | Heatmaps | `enable_heatmaps` |
 
-No event carries what a visitor typed. Dashboards: PostHog's Web Analytics product is the dashboard
-(no dashboard as code). The demo funnel to build there: `$pageview` on `/demo/` (or `/en/demo/`), then
-`$autocapture` change with `form = demo`, then `form_submitted` with `form = demo`.
+No event carries what a visitor typed. Dashboards: PostHog's Web Analytics product, filtered to
+`archos.tech`, and the dashboard „Website (archos.tech)", whose SQL is in
+[`deploy/posthog/website/analytics/`](../../deploy/posthog/website/analytics/) over the view
+`website_events`. The conversion goals (the demo form, the contact form, a click to sign in) are in
+[`deploy/posthog/project/settings.json`](../../deploy/posthog/project/settings.json).
 
 ## Forms
 

@@ -8,10 +8,10 @@ const CLEAR: ZdrCoverage = { status: 'checked', blockedGroups: [], unresolvedGro
 const BLOCKED: ZdrCoverage = {
   status: 'checked',
   blockedGroups: [
-    { group: 'deep_research', modelId: 'vendor/router-mini', source: 'platform', reason: 'not_zdr' },
-    { group: 'clarifier', modelId: 'vendor/chat-lite', source: 'org', reason: 'zdr_endpoint_lacks_capability' },
+    { group: 'small', modelId: 'vendor/router-mini', source: 'platform', reason: 'not_zdr' },
+    { group: 'agent', modelId: 'vendor/chat-lite', source: 'org', reason: 'zdr_endpoint_lacks_capability' },
   ],
-  unresolvedGroups: ['ingest_vlm'],
+  unresolvedGroups: ['vision'],
 }
 const UNKNOWN: ZdrCoverage = { status: 'unknown', blockedGroups: [], unresolvedGroups: [] }
 
@@ -32,7 +32,7 @@ export default function ZdrPolicyDevPage(): JSX.Element {
       node: (
         <>
           <ZdrPolicySection zdrOnly zdrApplicable provider={null} coverage={BLOCKED} onChanged={noop} />
-          {['deep_research', 'clarifier', 'ingest_vlm'].map((group) => (
+          {['small', 'agent', 'vision'].map((group) => (
             <div key={group} className="rounded-md border p-3">
               <p className="text-sm font-medium">{group}</p>
               <ZdrGroupNotice groupId={group} coverage={BLOCKED} />

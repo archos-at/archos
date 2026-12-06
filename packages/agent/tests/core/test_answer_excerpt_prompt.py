@@ -1,11 +1,10 @@
+from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
 
 from agent.core.models import ResearchAgentState
 from agent.core.prompt import EXCERPT_CLOSE
 from agent.core.prompt import EXCERPT_OPEN
 from agent.core.prompt import answer_excerpt_block
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
 
 HEADING = "## Selected part of an earlier answer"
 BOUNDARY_ANCHOR = "<turn_context>"
@@ -17,7 +16,7 @@ def _state(**fields) -> ResearchAgentState:
 
 
 def _render(**fields) -> str:
-    return render_turn_context(system_prompt_template(), _state(**fields), [])
+    return rendered_note(_state(**fields), [])
 
 
 class TestTheBlockReachesTheModel:

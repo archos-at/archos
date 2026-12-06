@@ -20,6 +20,8 @@ Cause = Literal[
     "two_regions",
     "scan",
     "not_an_area",
+    "no_room",
+    "no_symbol",
     "other",
 ]
 CAUSES: tuple[Cause, ...] = (
@@ -31,6 +33,8 @@ CAUSES: tuple[Cause, ...] = (
     "two_regions",
     "scan",
     "not_an_area",
+    "no_room",
+    "no_symbol",
     "other",
 )
 CAUSE_OF_UNSNAPPED: dict[str, Cause] = {"none": "none_in_reach", "several": "several_in_reach", "dense": "too_dense"}
@@ -55,6 +59,40 @@ class PrintedOnSpan:
     agrees: bool | None
 
 
+JudgementKind = Literal["annexes", "piers", "wide_openings"]
+JUDGEMENT_KINDS: tuple[JudgementKind, ...] = ("annexes", "piers", "wide_openings")
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """A call the reading made that the drawing does not settle: said as a guess, with the value if it is wrong."""
+
+    kind: JudgementKind
+    count: int
+    otherwise: float | None  # the value had the call gone the other way; None when no other value is read
+    widest_m: float | None = None
+
+
+_JUDGEMENT_LINES: dict[JudgementKind, str] = {
+    "annexes": (
+        "{count} small room(s) without a name of their own open only into this one (a WC or shower cabin, a niche) "
+        "and are counted in"
+    ),
+    "piers": "{count} pier(s) or shaft(s) standing inside are left out",
+    "wide_openings": (
+        "{count} opening(s) without a door, up to {widest:.2f} m wide, are read as the room's edge, "
+        "not as a way into a larger room"
+    ),
+}
+
+
+def judgement_line(judgement: Judgement, unit: str) -> str:
+    said = _JUDGEMENT_LINES[judgement.kind].format(count=judgement.count, widest=judgement.widest_m or 0.0)
+    if judgement.otherwise is None:
+        return f"Judgement, not read from the drawing: {said}."
+    return f"Judgement, not read from the drawing: {said}. Otherwise: {_number(judgement.otherwise, unit)}."
+
+
 @dataclass(frozen=True)
 class Outcome:
     verdict: Verdict
@@ -77,6 +115,8 @@ class Measurement:
     outcome: Outcome | None = None
     notes: tuple[str, ...] = ()
     perimeter: float | None = None
+    room: tuple[str, ...] = ()
+    judgements: tuple[Judgement, ...] = ()
 
     def __post_init__(self) -> None:
         if self.provenance not in PROVENANCES:
@@ -200,12 +240,16 @@ def _measurement_lines(answer: Measurement) -> list[str]:
     if answer.moved_pt:
         moved = ", ".join(f"{distance:.1f}" for distance in answer.moved_pt)
         lines.append(f"Each point was moved to linework by {moved} pt; {answer.inside} lines cross the span inside.")
+    if answer.room:
+        lines.append(f"Room stamp inside the outline, as printed: {' / '.join(inert(line) for line in answer.room)}.")
     if answer.printed is not None:
         agrees = {True: "agrees", False: "DISAGREES", None: "not compared"}[answer.printed.agrees]
-        lines.append(f"Printed figure on the span: {inert(answer.printed.text)} ({agrees}).")
+        where = "Printed area in the room stamp" if answer.unit == "m2" else "Printed figure on the span"
+        lines.append(f"{where}: {inert(answer.printed.text)} ({agrees}).")
     if answer.outcome is not None:
         lines.append(f"Verdict: {answer.outcome.verdict}." + "".join(f"\n  - {r}" for r in answer.outcome.reasons))
     lines.extend(answer.notes)
+    lines.extend(judgement_line(judgement, answer.unit) for judgement in answer.judgements)
     return lines
 
 

@@ -114,7 +114,7 @@ export function AssignPopover({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         {trigger ?? (
-          <Button type="button" variant="secondary" size="sm">
+          <Button type="button" variant="secondary" size="sm" data-attr="assign-open">
             {triggerLabel ?? (assignees.length > 0 ? t('assignment.edit') : t('assignment.assign'))}
           </Button>
         )}
@@ -140,6 +140,7 @@ export function AssignPopover({
                     disabled={busy}
                     aria-label={`${label} · ${t('assignment.unassigned')}`}
                     onClick={() => void write('unassign', person.userId, label)}
+                    data-attr="assign-remove"
                   >
                     <X className="size-3.5" aria-hidden />
                   </Button>
@@ -155,6 +156,7 @@ export function AssignPopover({
             className="w-full"
             disabled={busy}
             onClick={() => void write('assign', actorId, t('assignment.assignToMe'))}
+            data-attr="assign-to-me"
           >
             {t('assignment.assignToMe')}
           </Button>
@@ -236,6 +238,7 @@ export function AssignPopover({
                 >
                   <button
                     type="button"
+                    data-attr="assign-person-pick"
                     disabled={busy || (!pickOnly && assigned)}
                     onClick={() => {
                       if (onPick) {

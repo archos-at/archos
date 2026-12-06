@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-11
 operators:
   - >
     The authorization catalog now retires a permission it no longer defines:

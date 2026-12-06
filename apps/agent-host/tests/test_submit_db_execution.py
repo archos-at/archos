@@ -6,7 +6,7 @@ import json
 from agent_host.jobs.agent_job import run_agent_job
 from agent_host.jobs.submit import _build_run_agent_payload
 
-UNKNOWN_TO_THE_PREVIOUS_WORKER = {"agent_type"}  # drop after release 2026-W50
+LEGACY_PARAMETERS = {"agent_class_path"}  # drop after release 2026-W50
 
 
 def _sample_payload():
@@ -17,7 +17,7 @@ def _sample_payload():
         config_path="/app/configs/c.yml",
         job_id="job-1",
         input_text="research this",
-        agent_type="deep_researcher",
+        agent_type="researcher",
         parent_trace_context=("span", "fn", "fname", "run", 123, "conv", {"tag": "v"}),
         available_documents=[{"file_name": "d.pdf", "summary": "s"}],
         data_sources=["web"],
@@ -37,15 +37,15 @@ def _sample_payload():
 
 def test_payload_keys_match_run_agent_job_signature():
     payload = _sample_payload()
-    params = set(inspect.signature(run_agent_job).parameters) - UNKNOWN_TO_THE_PREVIOUS_WORKER
+    params = set(inspect.signature(run_agent_job).parameters) - LEGACY_PARAMETERS
     assert set(payload.keys()) == params
 
 
-def test_a_worker_on_the_previous_image_can_run_the_payload():
+def test_the_payload_names_the_agent_by_its_registry_key():
     payload = _sample_payload()
 
-    assert "agent_type" not in payload
-    assert payload["agent_class_path"] == "agent.agents.deep_researcher.agent.DeepResearcherAgent"
+    assert payload["agent_type"] == "researcher"
+    assert "agent_class_path" not in payload
 
 
 def test_payload_is_json_serializable():
@@ -65,8 +65,8 @@ def test_a_job_s_project_collection_comes_from_the_signed_envelope_alone(monkeyp
 
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
     header, signature = signed_envelope(
-        organizationId="org_1", userId="user_1", collectionScope=["oib_knowledge", "proj_signed"]
+        organizationId="org_1", userId="user_1", collectionScope=["base_corpus", "proj_signed"]
     )
-    assert signed_job_scope({"header": header, "signature": signature}) == ["oib_knowledge", "proj_signed"]
+    assert signed_job_scope({"header": header, "signature": signature}) == ["base_corpus", "proj_signed"]
     assert derive_project_collection(signed_job_scope({"header": header, "signature": signature})) == "proj_signed"
     assert signed_job_scope({"header": header, "signature": "0" * 64}) is None

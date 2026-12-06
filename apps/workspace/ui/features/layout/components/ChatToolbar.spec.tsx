@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ResourceSharingState } from '@/lib/sharing/types'
 import { ChatToolbar } from './ChatToolbar'
+import { TOOLBAR_BREATH_PX, TOOLBAR_CLEAR_PADDING } from '../lib/toolbar-clearance'
 import { useShellOverlays } from '@/components/shell/shell-overlays'
 import type { ChatMessage } from '@/features/chat/types'
-import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
 import {
   markConversationMinted,
   markConversationOnServer,
@@ -63,7 +63,6 @@ vi.mock('@/adapters/auth', () => ({
   useAuth: vi.fn(() => ({ isAuthenticated: mockIsAuthenticated })),
 }))
 
-let mockIsDeepResearchStreaming = false
 let mockCurrentSessionId: string | null = 'session-1'
 const mockUpdateConversationTitle = vi.fn()
 
@@ -78,18 +77,7 @@ vi.mock('@/features/chat/store', () => ({
       currentConversation: mockCurrentSessionId
         ? {
             id: mockCurrentSessionId,
-            messages: mockIsDeepResearchStreaming
-              ? [
-                  {
-                    id: 'run-1',
-                    role: 'assistant',
-                    content: '',
-                    messageType: 'agent_response',
-                    timestamp: new Date('2026-01-01T00:00:00Z'),
-                    runLedger: setRunStatus(emptyRunLedger('run-1'), 'running'),
-                  },
-                ]
-              : [],
+            messages: [],
           }
         : null,
       updateConversationTitle: mockUpdateConversationTitle,
@@ -114,45 +102,11 @@ describe('ChatToolbar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockIsAuthenticated = true
-    mockIsDeepResearchStreaming = false
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
   })
 
-  describe('research status', () => {
-    test('a live run is STATUS in the header, and the header offers nothing else', async () => {
-      mockIsDeepResearchStreaming = true
-      mockSharingState = SHARED_STATE
-      const user = userEvent.setup()
-
-      render(<ChatToolbar conversationId="session-1" isCollaborationEnabled />)
-
-      const running = screen.getAllByTestId('research-running')[0]!
-      expect(running).toBeInTheDocument()
-      expect(running.querySelector('button')).toBeNull()
-
-      await openThreadMenu(user)
-      expect(screen.queryByTestId('research-panel-toggle')).not.toBeInTheDocument()
-    })
-
-    test('says nothing about research when nothing is running', () => {
-      mockIsDeepResearchStreaming = false
-      mockSharingState = SHARED_STATE
-
-      render(<ChatToolbar conversationId="session-1" isCollaborationEnabled />)
-
-      expect(screen.queryByTestId('research-running')).not.toBeInTheDocument()
-    })
-
-    test('a run alone puts no menu on the thread', () => {
-      mockIsDeepResearchStreaming = true
-      mockCurrentSessionId = null // …and nothing else to put in the menu either
-
-      render(<ChatToolbar />)
-
-      expect(screen.getByTestId('thread-menu')).toHaveClass('sm:hidden')
-    })
-
+  describe('the thread menu', () => {
     test('a thread with something to disclose keeps the menu on every width', () => {
       render(<ChatToolbar sessionTitle="My Session" />)
 
@@ -175,28 +129,6 @@ describe('ChatToolbar', () => {
       expect(onNewSession).toHaveBeenCalledTimes(1)
     })
 
-    test('beside a title the door’s word stands under its glyph, so the title keeps its room', () => {
-      render(<ChatToolbar sessionTitle="Brandschutz Stiegenhaus" />)
-
-      expect(screen.getByTestId('chat-history-door')).toHaveClass('max-sm:flex-col', 'max-sm:text-meta')
-    })
-  })
-
-  describe('thread row on a phone — a run and a rule together', () => {
-    test('the title hyphenates at syllables, and the spinner stands beside the faces', () => {
-      mockIsDeepResearchStreaming = true
-      mockSharingState = { ...SHARED_STATE, visibility: 'project' }
-
-      render(
-        <ChatToolbar sessionTitle="Brandschutzkonzept" conversationId="session-1" isCollaborationEnabled />
-      )
-
-      expect(screen.getByText('Brandschutzkonzept')).toHaveClass('hyphens-auto', 'break-words')
-      const phone = document.querySelector('[data-status-surface="phone"]')
-      expect(phone?.querySelector('[data-testid="research-running"]')).not.toBeNull()
-      expect(phone?.querySelector('[data-testid="access-chip"]')).toBeNull()
-      expect(document.querySelector('[data-status-surface="desktop"] [data-testid="participant-strip"]')).not.toBeNull()
-    })
   })
 
   describe('phone top', () => {
@@ -237,6 +169,68 @@ describe('ChatToolbar', () => {
     })
   })
 
+  describe('the header holds still while the chat starts and its title arrives', () => {
+    test('on a phone the header leaves the corners to the shell’s floating menu and new chat', () => {
+      render(<ChatToolbar isChatStarted />)
+      expect(screen.getByRole('banner')).toHaveClass('max-md:px-16')
+    })
+
+    test('the pill draws its glass on a layer of its own, so its padding stays put', () => {
+      const { rerender } = render(<ChatToolbar isChatStarted={false} />)
+      const pill = document.querySelector('[data-slot="chat-header-thread"]') as HTMLElement
+      const empty = pill.className.split(' ').filter((name) => name !== 'sm:invisible' && name !== 'max-md:hidden')
+
+      rerender(<ChatToolbar isChatStarted />)
+
+      expect(pill.className.split(' ')).toEqual(empty)
+    })
+
+    test('the title slot and the ⋯ stand before the title arrives; the title only fills the slot', () => {
+      const { rerender } = render(<ChatToolbar isChatStarted />)
+      const slot = screen.getByRole('navigation')
+      const menu = screen.getByTestId('thread-menu')
+      const slotClass = slot.className
+      expect(menu.previousElementSibling).toBe(slot)
+
+      rerender(<ChatToolbar isChatStarted sessionTitle="Was ist eine Abstandsfläche?" />)
+      rerender(<ChatToolbar isChatStarted sessionTitle="Abstandsflächen nach § 79 der Bauordnung für Wien" />)
+
+      expect(screen.getByRole('navigation')).toBe(slot)
+      expect(screen.getByTestId('thread-menu')).toBe(menu)
+      expect(slot.className).toBe(slotClass)
+      expect(slot).toContainElement(screen.getByText('Abstandsflächen nach § 79 der Bauordnung für Wien'))
+    })
+
+    test('from `sm` the slot is as wide and as tall as a title, whatever the title says', () => {
+      render(<ChatToolbar isChatStarted />)
+      const slot = screen.getByRole('navigation')
+
+      expect(slot.className).toMatch(/(^| )sm:w-\[[^\]]+\]( |$)/)
+      expect(slot).toHaveClass('min-h-9', 'pointer-coarse:min-h-11', 'sm:justify-start')
+    })
+
+    test('from `sm` the pill keeps its height in an empty chat, and the thread clears exactly that header', () => {
+      const { rerender } = render(<ChatToolbar isChatStarted={false} />)
+      const pill = document.querySelector('[data-slot="chat-header-thread"]') as HTMLElement
+      expect(pill).toHaveClass('sm:invisible')
+      expect(pill).not.toHaveClass('sm:hidden')
+      const height = Number(/(?:^| )sm:min-h-\[([\d.]+)rem\]/.exec(pill.className)?.[1])
+
+      rerender(<ChatToolbar isChatStarted />)
+      expect(pill).toHaveClass(`sm:min-h-[${height}rem]`)
+
+      const fallback = Number(/sm:pt-\[var\(--chat-toolbar-clear,calc\(max\(0\.5rem,[^)]*\)\)\)\+([\d.]+)rem\)\)\]/.exec(TOOLBAR_CLEAR_PADDING)?.[1])
+      expect(fallback).toBe(0.5 + height + TOOLBAR_BREATH_PX / 16)
+    })
+
+    test('the pill leaves the room of who-can-read, so their arrival does not narrow the title', () => {
+      render(<ChatToolbar isChatStarted />)
+      const pill = document.querySelector('[data-slot="chat-header-thread"]') as HTMLElement
+
+      expect(pill.className).toMatch(/(^| )sm:max-w-\[calc\(100%-\d+rem\)\]( |$)/)
+    })
+  })
+
   describe('chat-started gating', () => {
     test('hides New chat, the thread menu and the breadcrumb before a chat has started', () => {
       render(
@@ -245,8 +239,6 @@ describe('ChatToolbar', () => {
           isChatStarted={false}
         />
       )
-
-      expect(screen.getByRole('button', { name: 'Chats' })).toBeInTheDocument()
 
       expect(screen.queryByTestId('thread-menu')).not.toBeInTheDocument()
       expect(
@@ -286,44 +278,22 @@ describe('ChatToolbar', () => {
     })
   })
 
-  describe('the history door is never a glyph alone', () => {
-    const HIDING = /(^|:)(hidden|sr-only|invisible)$/
-
+  describe('the chats are the drawer’s', () => {
     test.each([
       ['an empty chat', { isChatStarted: false }],
-      ['a chat with a title', { isChatStarted: true, sessionTitle: 'Fluchtweglängen OG2' }],
-      ['a chat whose title is not in yet', { isChatStarted: true }],
-    ])('%s: the door says „Chats“ in words, and stands on a phone only, where there is no rail', (_, props) => {
+      ['a started chat', { isChatStarted: true, sessionTitle: 'Fluchtweglängen OG2' }],
+    ])('%s has no door to the chat list in its header', (_, props) => {
       render(<ChatToolbar {...props} />)
-
-      const door = screen.getByTestId('chat-history-door')
-      const label = door.querySelector('[data-slot="history-door-label"]')
-      expect(label?.textContent).toBe('Chats')
-      expect(door).not.toHaveAttribute('aria-label')
-      expect(door).toHaveAccessibleName('Chats')
-      expect([...(label?.classList ?? [])].filter((c) => HIDING.test(c))).toEqual([])
-      expect([...door.classList].filter((c) => HIDING.test(c))).toEqual(['sm:hidden'])
-    })
-  })
-
-  describe('sessions toggle', () => {
-    test('toggles the sessions panel', async () => {
-      const user = userEvent.setup()
-
-      render(<ChatToolbar />)
-
-      await user.click(screen.getByRole('button', { name: 'Chats' }))
-
-      expect(mockToggleSessionsPanel).toHaveBeenCalledOnce()
+      expect(screen.queryByTestId('chat-history-door')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Chats' })).toBeNull()
     })
   })
 
   describe('phone layout', () => {
-    test('has no hamburger: the phone tab bar owns the drawer', () => {
+    test('has no menu button of its own: the shell floats the one that opens the drawer', () => {
       render(<ChatToolbar sessionTitle="Fluchtwegbreiten Treppenhaus 2" />)
 
-      expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Chats' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument()
     })
 
     test('the title takes the leftover width and may use two lines', () => {
@@ -354,26 +324,6 @@ describe('ChatToolbar', () => {
       const header = screen.getByRole('banner')
       expect(header.className).toContain('bg-background')
       expect(header.className).not.toContain('pointer-events-none')
-    })
-
-    test('a running research is on the phone too, at the end of the title row, not behind `hidden sm:flex`', () => {
-      mockIsDeepResearchStreaming = true
-
-      render(<ChatToolbar sessionTitle="Brandschutz" />)
-
-      const phone = document.querySelector('[data-status-surface="phone"]')
-      expect(phone).not.toBeNull()
-      expect(phone).toHaveTextContent('Researching')
-      expect(phone?.className).toContain('sm:hidden')
-      expect(phone?.className).not.toContain('hidden sm:')
-    })
-
-    test('a running research with no title yet still has its status line', () => {
-      mockIsDeepResearchStreaming = true
-
-      render(<ChatToolbar sessionTitle="" />)
-
-      expect(document.querySelector('[data-status-surface="phone"]')).not.toBeNull()
     })
 
     test('who can read the thread is on the phone too', () => {
@@ -556,7 +506,6 @@ describe('ChatToolbar — sharing surfaces', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockIsAuthenticated = true
-    mockIsDeepResearchStreaming = false
     mockCurrentSessionId = 'session-1'
     mockSharingState = null
   })

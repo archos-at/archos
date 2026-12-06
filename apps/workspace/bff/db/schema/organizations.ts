@@ -15,7 +15,7 @@ export const organizations = pgTable('organizations', {
 export type Organization = typeof organizations.$inferSelect
 export type NewOrganization = typeof organizations.$inferInsert
 
-export const PLATFORM_OWNED_SETTINGS = ['storageQuotaBytes', 'maxUploadFileBytes'] as const
+export const PLATFORM_OWNED_SETTINGS = ['storageQuotaBytes', 'maxUploadFileBytes', 'ingestMonthlyAllowance'] as const
 
 export type PlatformOwnedSetting = (typeof PLATFORM_OWNED_SETTINGS)[number]
 
@@ -28,6 +28,8 @@ export const DEDICATED_ROUTE_SETTINGS = {
     'the download log retention is changed through PUT /api/organization/download-log/retention, which bounds it to 30-365 days and audits it',
   webSearchEnabled:
     'web search is switched through PUT /api/organization/web-search, which takes a boolean and audits it',
+  confidentialReleaseForbidden:
+    'whether the office forbids releasing a draft drawn from restricted folders or other projects is switched through PUT /api/organization/confidential-release, which takes a boolean and audits it',
   deletedFolderContent:
     'what happens to content derived from deleted folders is changed through PUT /api/organization/deleted-folder-content, which validates the choice',
 } as const

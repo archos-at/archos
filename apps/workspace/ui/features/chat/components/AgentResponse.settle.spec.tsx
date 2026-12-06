@@ -33,7 +33,11 @@ vi.mock('../store', () => ({
 }))
 
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
-vi.mock('./AnswerFeedback', () => ({ AnswerFeedback: () => null }))
+vi.mock('./AnswerFeedback', () => ({
+  AnswerFeedback: () => null,
+  AnswerFeedbackThumbs: () => null,
+  AnswerFeedbackReasons: () => null,
+}))
 
 const animations = vi.hoisted(() => [] as { keyframes: unknown; stops: number }[])
 vi.mock('motion/react', async (importOriginal) => {
@@ -137,7 +141,7 @@ describe('the end of a streamed answer', () => {
     act(() => vi.advanceTimersByTime(3000))
     expect(screen.getByTestId('prose').textContent).toBe(STREAMED)
     rerender(answer(`${STREAMED}\n\n## Quellen\n\n1. OIB-Richtlinie 2, Ausgabe Mai 2023`, false))
-    expect(screen.getByRole('button', { name: /Copy answer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Copy( answer)?$/ })).toBeInTheDocument()
     expect(useAnswerRevealStore.getState().revealingId).toBeNull()
     expect(signal).toEqual(['m-1', null])
   })
@@ -371,6 +375,39 @@ describe('a summary that leads a fresh answer', () => {
   })
 })
 
+class BrowserAnimation {
+  onfinish: (() => void) | null = null
+  playState: 'running' | 'finished' | 'idle' = 'running'
+  playbackRate = 1
+  startTime = performance.now()
+  readonly effect: { getComputedTiming: () => { duration: number }; updateTiming: () => void }
+  readonly finished: Promise<void>
+  private resolve = () => {}
+  private readonly timer: ReturnType<typeof setTimeout>
+  constructor(private readonly duration: number) {
+    this.finished = new Promise((resolve) => (this.resolve = resolve))
+    this.effect = { getComputedTiming: () => ({ duration }), updateTiming: () => {} }
+    this.timer = setTimeout(() => this.finish(), duration)
+  }
+  get currentTime(): number | null {
+    return this.playState === 'idle' ? null : Math.min(this.duration, performance.now() - this.startTime)
+  }
+  set currentTime(_time: number | null) {}
+  finish() {
+    clearTimeout(this.timer)
+    this.playState = 'finished'
+    this.onfinish?.()
+    this.resolve()
+  }
+  cancel() {
+    clearTimeout(this.timer)
+    this.playState = 'idle'
+  }
+  commitStyles() {}
+  pause() {}
+  play() {}
+}
+
 describe('a retracted round', () => {
   beforeEach(() => {
     vi.useFakeTimers({
@@ -402,5 +439,48 @@ describe('a retracted round', () => {
     expect(screen.queryByTestId('answer-retracting')).toBeNull()
     expect(screen.getByTestId('prose').textContent).toContain('Fluchtwege')
     expect(ledeOn()).toBe(false)
+  })
+
+  describe('in a browser, where an opacity fade runs on WAAPI', () => {
+    beforeEach(() => {
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        writable: true,
+        value: (_keyframes: unknown, options: { duration: number }) => new BrowserAnimation(options.duration),
+      })
+    })
+    afterEach(() => {
+      delete (Element.prototype as { animate?: unknown }).animate
+    })
+
+    it('shows the next round whole when its masthead arrives while the old words still fade', async () => {
+      const meta = { v: 1, kind: 'walkthrough', topic: 'OIB-Richtlinie 2 – Brandschutz' } as const
+      const next = (content: string, isStreaming: boolean) => (
+        <AgentResponse content={content} isStreaming={isStreaming} messageId="m-1" answerMeta={meta} />
+      )
+      const { rerender } = render(answer(PREAMBLE, true))
+      await act(async () => {
+        vi.advanceTimersByTime(500)
+      })
+      rerender(answer('', true))
+      await act(async () => {
+        vi.advanceTimersByTime(100)
+      })
+      rerender(next('', true))
+      await act(async () => {
+        vi.advanceTimersByTime(FRAME_MS * 2)
+      })
+      rerender(next(FINAL, true))
+      await act(async () => {
+        vi.advanceTimersByTime(200)
+      })
+      rerender(next(FINAL, false))
+      await act(async () => {
+        vi.advanceTimersByTime(5000)
+      })
+
+      expect(screen.getByTestId('prose').textContent).toBe(FINAL)
+      expect(screen.getByTestId('prose').parentElement!.style.opacity).toMatch(/^1?$/)
+    })
   })
 })

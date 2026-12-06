@@ -238,7 +238,7 @@ export function formDataOf(body: UploadBody): FormData {
   for (const [key, value] of Object.entries(body.fields ?? {})) {
     if (typeof value === 'string' && value !== '') form.append(key, value)
   }
-  for (const file of body.files) {
+  for (const file of body.files ?? []) {
     const bytes = decodeBase64(file.contentBase64)
     if (!bytes) throw new OperationInputError('body.files: contentBase64 is not valid base64 or is over the size cap')
     form.append('file', new File([bytes], file.name, { type: file.mimeType || 'application/octet-stream' }))

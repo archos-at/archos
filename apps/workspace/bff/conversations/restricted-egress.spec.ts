@@ -23,6 +23,7 @@ import {
   requireMayFileFrom,
   requireMayLeaveConversation,
   requirePlanDocumentsOpen,
+  type FilingRelease,
 } from './restricted-egress'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -69,7 +70,7 @@ describe('a chat that read its owner’s shelf (ADR-0193, rule 4)', () => {
     vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: 'user_owner' })
   })
 
-  it.each(['deepResearch', 'task', 'profilePatch', 'memory'] as const)('lets nothing leave it as %s', async (action) => {
+  it.each(['task', 'profilePatch', 'memory'] as const)('lets nothing leave it as %s', async (action) => {
     const error = await refusal(requireMayLeaveConversation({ conversationId: CONV, locale: 'de' }, ORG, action))
     expect(error.details).toEqual({ action: 'personalShelf' })
     expect(error.message).toContain('Meine Ablage')
@@ -93,8 +94,26 @@ describe('a chat that read its owner’s shelf (ADR-0193, rule 4)', () => {
   })
 })
 
+describe('a chat the caller may not see, someone else’s personal one (0269)', () => {
+  beforeEach(() => {
+    vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: null })
+  })
+
+  it('lets nothing leave it and files it nowhere, not even into a personal shelf', async () => {
+    expect((await refusal(requireMayLeaveConversation({ conversationId: CONV, locale: 'de' }, ORG, 'memory'))).details).toEqual({
+      action: 'personalShelf',
+    })
+    await refusal(
+      requireMayFileFrom(
+        { conversationId: CONV, locale: 'de' },
+        { organizationId: ORG, projectId: null, projectCollection: personalShelfCollectionName(ORG, 'user_owner'), folderId: null },
+      ),
+    )
+  })
+})
+
 describe('requireMayLeaveConversation — runs, tasks and the profile', () => {
-  it.each(['deepResearch', 'task', 'profilePatch'] as const)(
+  it.each(['task', 'profilePatch'] as const)(
     'refuses %s from a conversation that recorded a restricted folder',
     async (action) => {
       vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
@@ -110,15 +129,15 @@ describe('requireMayLeaveConversation — runs, tasks and the profile', () => {
   it('speaks the reader’s language', async () => {
     vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
     const error = await refusal(
-      requireMayLeaveConversation({ conversationId: CONV, locale: 'en' }, ORG, 'deepResearch')
+      requireMayLeaveConversation({ conversationId: CONV, locale: 'en' }, ORG, 'task')
     )
     expect(error.message).toContain('folder with restricted access')
-    expect(error.message).toContain('deep research')
+    expect(error.message).toContain('task')
   })
 
   it('lets a conversation through that recorded nothing, whatever its socket could search', async () => {
     await expect(
-      requireMayLeaveConversation({ conversationId: CONV, locale: 'de' }, ORG, 'deepResearch')
+      requireMayLeaveConversation({ conversationId: CONV, locale: 'de' }, ORG, 'task')
     ).resolves.toBeUndefined()
   })
 
@@ -240,7 +259,7 @@ describe('a conversation that drew on another project (ADR-0094)', () => {
   })
 
   it('refuses every door a whole project reads, with no restricted folder recorded at all', async () => {
-    for (const action of ['deepResearch', 'task', 'profilePatch'] as const) {
+    for (const action of ['task', 'profilePatch'] as const) {
       const error = await refusal(requireMayLeaveConversation(origin, ORG, action))
       expect(error.action).toBe(action)
       expect(error.message).toContain('anderes Projekt')
@@ -257,5 +276,41 @@ describe('a conversation that drew on another project (ADR-0094)', () => {
 
     await expect(requireMayLeaveConversation(origin, ORG, 'task')).resolves.toBeUndefined()
     await expect(requireMayFileFrom(origin, destination('open'))).resolves.toBeUndefined()
+  })
+})
+
+describe('a person releases what the sources would keep in (confidential release)', () => {
+  const lift = vi.fn<FilingRelease['lift']>()
+  const origin = { conversationId: CONV, locale: 'de' as const, release: { lift } }
+
+  beforeEach(() => lift.mockReset().mockResolvedValue(undefined))
+
+  it('hands a refused filing from a restricted folder or another project to the release, and files when it passes', async () => {
+    vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
+    await expect(requireMayFileFrom(origin, destination('open'))).resolves.toBeUndefined()
+    vi.mocked(recordedRestrictedFolders).mockResolvedValue([])
+    vi.mocked(recordedSourceProjects).mockResolvedValue(['project_other'])
+    await expect(requireMayFileFrom(origin, destination('open'))).resolves.toBeUndefined()
+    expect(lift).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses as before when the release refuses', async () => {
+    vi.mocked(recordedSourceProjects).mockResolvedValue(['project_other'])
+    lift.mockImplementationOnce((_conversation, _locale, _destination, refused) => Promise.reject(refused))
+    expect((await refusal(requireMayFileFrom(origin, destination('open')))).action).toBe('filing')
+  })
+
+  it('never releases without a person behind the call, nor content of someone’s own shelf', async () => {
+    vi.mocked(recordedSourceProjects).mockResolvedValue(['project_other'])
+    await refusal(requireMayFileFrom({ conversationId: CONV, locale: 'de' }, destination('open')))
+    vi.mocked(personalShelfUseOf).mockResolvedValue({ ownerId: 'user_me' })
+    expect((await refusal(requireMayFileFrom(origin, destination('open')))).action).toBe('personalShelf')
+    expect(lift).not.toHaveBeenCalled()
+  })
+
+  it('does not ask for a release where the sources already allow the folder', async () => {
+    vi.mocked(recordedRestrictedFolders).mockResolvedValue([VERTRAEGE])
+    await expect(requireMayFileFrom(origin, destination(FEES))).resolves.toBeUndefined()
+    expect(lift).not.toHaveBeenCalled()
   })
 })

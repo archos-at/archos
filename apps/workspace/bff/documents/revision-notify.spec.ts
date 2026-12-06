@@ -20,6 +20,10 @@ vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), findRevisionCounter
 vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn(), refreshCollectionFiles: vi.fn() }))
 vi.mock('./version-repository', () => ({ findPublishedVersion: vi.fn(), findPreviousVersion: vi.fn() }))
 vi.mock('@/lib/revision-notice/queue', () => ({ planRevisionNotice: vi.fn(), insertRevisionNotice: vi.fn() }))
+vi.mock('@/lib/drawing-reviews/changes-queue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/drawing-reviews/changes-queue')>()),
+  insertRevisionChanges: vi.fn(),
+}))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
 const committedClaims: string[] = []
 vi.mock('@/lib/db', () => ({
@@ -33,6 +37,7 @@ vi.mock('@/lib/db', () => ({
   }),
 }))
 vi.mock('@/lib/document-check/queue', () => ({ queueDocumentCheck: vi.fn().mockResolvedValue(true) }))
+vi.mock('@/lib/annotations/site-photo-queue', () => ({ queueSitePhotoCheck: vi.fn().mockResolvedValue(false) }))
 vi.mock('@/lib/upload-batches/repository', () => ({ findBatchSettleEffects: vi.fn() }))
 vi.mock('./revision-announcement-repository', () => ({
   claimRevisionAnnouncement: vi.fn(),
@@ -48,7 +53,9 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { queueDocumentCheck } from '@/lib/document-check/queue'
+import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { insertRevisionNotice, planRevisionNotice, type RevisionNoticeJob } from '@/lib/revision-notice/queue'
+import { insertRevisionChanges } from '@/lib/drawing-reviews/changes-queue'
 import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
 import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
 import { SCREENED_ONLY } from './document-reader'
@@ -131,6 +138,7 @@ const openMark = (fields: Partial<AnnotationRecord>): AnnotationRecord =>
 
 beforeEach(() => {
   vi.mocked(queueDocumentCheck).mockClear()
+  vi.mocked(queueSitePhotoCheck).mockClear()
   vi.mocked(listDocumentAnnotations).mockReset()
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
   vi.mocked(emitInboxItems).mockReset()
@@ -164,6 +172,8 @@ beforeEach(() => {
   vi.mocked(planRevisionNotice).mockResolvedValue(NOTICE_JOB)
   vi.mocked(insertRevisionNotice).mockReset()
   vi.mocked(insertRevisionNotice).mockResolvedValue(true)
+  vi.mocked(insertRevisionChanges).mockReset()
+  vi.mocked(insertRevisionChanges).mockResolvedValue(true)
   vi.mocked(releaseRevisionAnnouncement).mockReset()
   vi.mocked(releaseRevisionAnnouncement).mockResolvedValue(undefined)
   vi.mocked(findBatchSettleEffects).mockReset()
@@ -290,6 +300,17 @@ describe('notifyNewRevision — a confirmed link', () => {
     await notifyNewRevision(link)
 
     expect(emitted()[0].payload).toMatchObject({ related: 'EG Index C' })
+  })
+
+  it('queues the comparison of the replacing document with the one it replaces (ADR-0215)', async () => {
+    assignedTo('anna')
+
+    await notifyNewRevision(link)
+
+    expect(insertRevisionChanges).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ documentId: 'doc-b', olderDocumentId: 'doc-a' }) }),
+      expect.anything()
+    )
   })
 
   it('asks both documents through the screened-only reader, so a held one is never read', async () => {
@@ -540,6 +561,18 @@ describe('notifyNewRevision — a same-name version', () => {
     expect(items[0].payload).not.toHaveProperty('related')
   })
 
+  it('queues the comparison of the new version with the one before it, with the claim (ADR-0215)', async () => {
+    await notifyNewRevision(sameName)
+
+    expect(insertRevisionChanges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'revision_changes',
+        payload: expect.objectContaining({ documentId: 'doc-a', versionId: 'v2', olderDocumentId: 'doc-a' }),
+      }),
+      expect.anything()
+    )
+  })
+
   it('makes a second version a second row', async () => {
     await notifyNewRevision(sameName)
     await notifyNewRevision({ ...sameName, versionId: 'v3' })
@@ -612,6 +645,18 @@ describe('announceSettledVersions', () => {
     await announceSettledVersions('org-1', ids)
 
     expect(queueDocumentCheck).toHaveBeenCalledTimes(10)
+  })
+
+  it('hands every settled document to the site photo check, a bulk upload of photos included', async () => {
+    const ids = Array.from({ length: 11 }, (_, index) => `photo-${index}`)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => doc({ id }))
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ versionNumber: 1 }))
+
+    await announceSettledVersions('org-1', ids)
+
+    expect(vi.mocked(queueSitePhotoCheck).mock.calls.map(([org, document]) => [org, document.id])).toEqual(
+      ids.map((id) => ['org-1', id])
+    )
   })
 
   it('queues no check for a document that is not a project\'s', async () => {
@@ -800,6 +845,7 @@ describe('announceSettledVersions — a link written at ingestion', () => {
   })
 
   it('does not tell the older document\'s own followers about a link to itself', async () => {
+    vi.mocked(readRevisionLinkNames).mockResolvedValue({ ...written(), supersedes: ['doc-b', 'Grundriss_B.pdf'] })
     vi.mocked(findRevisionCounterparts).mockResolvedValue([
       { id: 'doc-b', filename: 'Grundriss_B.pdf', projectId: 'p1', folderId: null, createdAt: new Date() },
     ])
@@ -807,6 +853,29 @@ describe('announceSettledVersions — a link written at ingestion', () => {
     await announceSettledVersions('org-1', ['doc-b'])
 
     expect(emitInboxItems).not.toHaveBeenCalled()
+  })
+
+  describe('with a same-named document in another folder', () => {
+    const DRAFT = { id: 'doc-a', filename: 'Grundriss_A.pdf', projectId: 'p1', folderId: 'folder-entwurf', createdAt: new Date() }
+    const BESTAND = { id: 'doc-c', filename: 'Grundriss_A.pdf', projectId: 'p1', folderId: 'folder-bestand', createdAt: new Date() }
+
+    it('announces to the followers of the document the link names by id, with the excerpt written against it', async () => {
+      vi.mocked(readRevisionLinkNames).mockResolvedValue({ ...written('Wand verschoben.', 'doc-a'), supersedes: ['doc-a'] })
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT, BESTAND])
+
+      await announceSettledVersions('org-1', ['doc-b'])
+
+      expect(new Set(emitted().map((item) => item.anchorId))).toEqual(new Set(['doc-a']))
+      expect(emitted()[0]?.payload).toMatchObject({ excerpt: 'Wand verschoben.' })
+    })
+
+    it('announces nothing for a name both carry, rather than telling the followers of both', async () => {
+      vi.mocked(findRevisionCounterparts).mockResolvedValue([DRAFT, BESTAND])
+
+      await announceSettledVersions('org-1', ['doc-b'])
+
+      expect(emitInboxItems).not.toHaveBeenCalled()
+    })
   })
 })
 

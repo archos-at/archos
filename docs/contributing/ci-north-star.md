@@ -97,8 +97,8 @@ it is private.
    merge, and the push only tags and deploys. Catches the selection gaps and
    push-only checks before develop (~3,088 red minutes) and makes the push a
    reuse every time, so merge to staging is tag plus `pulumi up`. Needs `merge_group` in `ci.yml` and `pr.yml`, a `ci-release-<tree>`
-   marker the push accepts, and `release-notes.yml` opening a PR instead of
-   pushing. **Plan**: on a private repository the merge queue needs GitHub
+   marker the push accepts, and the translation commit of `release-notes-publish` opening a PR
+   instead of pushing. **Plan**: on a private repository the merge queue needs GitHub
    Enterprise Cloud.
 3. **Build once, verified.** Today a same-repo PR can grant its own run
    `packages: write` and push bytes under the `inputs-<hash>` tag its merge

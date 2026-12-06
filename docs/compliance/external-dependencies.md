@@ -11,8 +11,7 @@
 ## Statement on runtime AI-model switching (OpenRouter)
 
 > **The agent's effective AI-model provider is dynamic, not fixed.** Organization admins
-> can re-point each of the six agent groups (`intent`, `clarifier`,
-> `shallow_research`, `deep_research`, `deep_research_router`, `memory_reflection`)
+> can re-point each of the three model slots (`agent`, `small`, `vision`)
 > at **any model in the OpenRouter public catalog at runtime** (ADR-0014). The
 > upstream vendor that processes an organization's prompts, RAG excerpts of uploaded
 > documents, project context and memory digests (e.g. OpenAI — the reference
@@ -47,7 +46,6 @@
 | **Tavily** | `api.tavily.com` | Primary web/news search | Search queries (LLM-derived from prompts); results flow back into prompts | Yes (all configs) | `TAVILY_API_KEY` | `packages/tavily-web-search/src/tavily_web_search/register.py:103-108` |
 | **OpenAI direct** | `api.openai.com` | summary fallback only | Yes | Optional | `OPENAI_API_KEY` | `apps/agent-host/.../generate_summary.py:52-58` |
 | **Serper.dev / Exa / DuckDuckGo / Polymarket** | various | Optional search plugins | Prompt-derived queries | Optional | `SERPER_API_KEY`, `EXA_API_KEY`, none, none | `packages/*/src/register.py` |
-| **Modal** | modal.com | Deep-research code sandbox (non-default config only; packages ship in prod image) | Agent-authored code + research-derived files | Optional | `MODAL_TOKEN_ID/SECRET` | `deepagents_runtime.py:244-366` |
 | **LangSmith** | `api.smith.langchain.com` | Tracing — **one env var away**: lib is installed transitively; `LANGCHAIN_TRACING_V2=true` exports **full prompts/completions** | Yes if enabled | Optional, off | `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY` | `.env.example`; `uv.lock` |
 | **W&B / Jina** | — | Vestigial: env slots documented, **no code reads them** (`wandb` not even in lockfile) | No | Dead — remove | `WANDB_API_KEY`, `JINA_API_KEY` | negative code search |
 | **OTLP/Phoenix exporter** | configurable | Agent-runtime span export incl. LLM I/O; **no shipped config enables it** (console only). Identity enrichment: `TRACE_USER_IDENTITY_MODE=full` adds cleartext email/name to spans (default `none`) | If enabled | Optional, off | workflow YAML; `GRID_TRACE_*` | `agent_host/auth/middleware.py:59-89` |
@@ -68,7 +66,7 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 | SeaweedFS | `chrislusf/seaweedfs:3.80` | Raw uploaded documents (`grid-documents`) |
 | Qdrant | `qdrant/qdrant:v1.19.2` (pinned; ADR-0115) | Embeddings + chunk text (OIB corpus + user docs); daily shard snapshots in the in-cluster SeaweedFS bucket `qdrant-snapshots`. Replaced Chroma, whose volume (`data-chroma-0` on Kubernetes, `chroma_data` in Compose) holds the same data until it is deleted after the migration |
 | Dragonfly | `dragonflydb/dragonfly:v1.27.1` (pinned) | Transient cache, rate-limit counters (no persistence) |
-| ClamAV (clamd + freshclam, ADR-0157; off by default) | `clamav/clamav:1.5.4@sha256:…` (digest-pinned, trivy-scanned) | Signatures only. The bytes it scans arrive on a socket and are gone with the reply; nothing is stored and nothing leaves the cluster, so it is no third-party processing |
+| ClamAV (clamd + freshclam, ADR-0157; off by default) | `clamav/clamav:1.5.5@sha256:…` (digest-pinned, trivy-scanned) | Signatures only. The bytes it scans arrive on a socket and are gone with the reply; nothing is stored and nothing leaves the cluster, so it is no third-party processing |
 | Frontend/purger | from `node:22-slim` (floating) | — |
 | Backend | from `debian:bookworm-slim` (floating) | local OIB PDFs, fallback DBs |
 
@@ -76,7 +74,7 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 
 - **Python:** uv workspace, `uv.lock` + `uv sync --frozen` in image (fully pinned).
   Core: `nvidia-nat*==1.9.0`, `deepagents==0.7.32` (exact: every 0.7 patch release changed something), `langgraph-checkpoint-*`, `qdrant-client`,
-  `llama-index`, `langchain-tavily`, `langchain-modal==0.0.7` (pre-alpha maturity).
+  `llama-index`, `langchain-tavily`.
   Outlook archives (ADR-0085): `libpff-python==20260926` (libyal, LGPL-3.0-or-later,
   a native extension used unmodified as a library from its manylinux wheel; the
   maintainer labels it alpha, and this is its first release with cp314 wheels)

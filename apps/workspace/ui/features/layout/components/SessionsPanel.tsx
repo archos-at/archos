@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { CountPill } from '@/components/ui/count-pill'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ItemList } from '@/components/ui/item'
+import { useRailChats } from '@/components/shell/rail-chats'
+import { PHONE_RECENT_CHATS, RecentChatsSection } from './sessions-panel/recent-chats-section'
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -27,9 +29,8 @@ import { useLayoutStore } from '../store'
 import { useChatStore } from '@/features/chat/store'
 import { DeleteSessionConfirmationModal } from './DeleteSessionConfirmationModal'
 import { DeleteAllSessionsConfirmationModal } from './DeleteAllSessionsConfirmationModal'
-import { useDeepResearchRuns } from '../hooks/use-deep-research-runs'
 import { groupSessionsByDate } from '../lib/group-sessions-by-date'
-import { hasResearchMark, withRunMarks } from '../lib/run-marks'
+import { hasResearchMark } from '../lib/run-marks'
 import { HISTORY_SCOPES, SCOPE_LABEL_KEY, isHistoryScope, type HistoryScope } from '../lib/history-scope'
 import type { Session } from '../types'
 import { SessionItem } from './sessions-panel/session-item'
@@ -78,11 +79,6 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
     }
   }, [isSessionsPanelOpen])
 
-  const { deepResearch } = useDeepResearchRuns({
-    isSessionsPanelOpen,
-    projectId,
-  })
-
   const handleDeleteClick = useCallback((sessionId: string) => {
     setSessionToDelete(sessionId)
     setDeleteModalOpen(true)
@@ -128,25 +124,35 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const trimmedQuery = searchQuery.trim()
   const isSearching = trimmedQuery !== ''
 
-  const markedSessions = useMemo(
-    () => withRunMarks(sessions, deepResearch.kind === 'loaded' ? deepResearch.runs : []),
-    [sessions, deepResearch]
+  const railChats = useRailChats()
+  const recentChats = useMemo(
+    () => (isMobile && !isSearching && scopeFilter === 'all' ? (railChats?.items ?? []).slice(0, PHONE_RECENT_CHATS) : []),
+    [isMobile, isSearching, scopeFilter, railChats]
   )
-  const researchCount = useMemo(() => markedSessions.filter(hasResearchMark).length, [markedSessions])
+  const openRecent = useCallback(
+    (id: string) => {
+      railChats?.onOpen?.(id)
+      handleClose()
+    },
+    [railChats, handleClose]
+  )
 
-  const deepResearchEnabled = Boolean(projectId) && deepResearch.kind !== 'unavailable'
-  const scope: HistoryScope = deepResearchEnabled ? scopeFilter : 'all'
+  const researchCount = useMemo(() => sessions.filter(hasResearchMark).length, [sessions])
+
+  const scope: HistoryScope = researchCount > 0 ? scopeFilter : 'all'
 
   const filteredSessions = useMemo(() => {
     const query = trimmedQuery.toLowerCase()
-    return markedSessions.filter((s) => {
+    const shownAbove = new Set(recentChats.map((chat) => chat.id))
+    return sessions.filter((s) => {
+      if (shownAbove.has(s.id)) return false
       if (scope === 'research' && !hasResearchMark(s)) return false
       if (scope === 'chats' && hasResearchMark(s)) return false
       if (!query) return true
       const title = s.title.trim() || untitledLabel
       return title.toLowerCase().includes(query)
     })
-  }, [markedSessions, scope, trimmedQuery, untitledLabel])
+  }, [sessions, scope, trimmedQuery, untitledLabel, recentChats])
 
   const todayLabel = t('sessionsPanel.today')
   const groupedSessions = useMemo(
@@ -164,7 +170,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
   const hasSessions = sessions.length > 0
   const deleteAllLabel =
     side === 'personal' ? t('sessionsPanel.deleteAllPersonal') : t('sessionsPanel.deleteAllProject')
-  const isEmptyState = filteredSessions.length === 0
+  const isEmptyState = filteredSessions.length === 0 && recentChats.length === 0
 
   return (
     <PageSheet
@@ -233,7 +239,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
 
           {/* Scope filter (FB-10) — the inbox toolbar pattern. It composes with
               the search: the query still covers whichever list is showing. */}
-          {deepResearchEnabled && (
+          {researchCount > 0 && (
             <ToggleGroup
               type="single"
               variant="outline"
@@ -269,6 +275,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
           sheet's own rise is the arrival. */}
       <div className="scroll-fade-bottom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scroll-pt-8 px-4 pb-6 md:px-8">
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+          <RecentChatsSection chats={recentChats} onOpen={openRecent} />
           {groupedSessions.map(([dateLabel, dateSessions]) => (
               <div key={dateLabel} className="mb-4 flex flex-col gap-1.5 last:mb-0">
                 {/* Sticky so the day you are scrolling through stays named. The

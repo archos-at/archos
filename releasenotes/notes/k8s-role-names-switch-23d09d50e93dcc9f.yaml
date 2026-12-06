@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-28
 operators:
   - >
     On Kubernetes every caller now reaches the backend through the new chat and

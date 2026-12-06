@@ -85,7 +85,7 @@ describe("the program constructs in the split topology", () => {
   });
 
   it("keeps no files on the web role: no volume claim, nothing mounted at /app/data", () => {
-    const web = RESOURCES.find((r) => r.type === "kubernetes:apps/v1:StatefulSet" && r.name === "aiq-agent");
+    const web = RESOURCES.find((r) => r.type === "kubernetes:apps/v1:StatefulSet" && r.name === "chat");
     const spec = web?.inputs.spec;
     expect(spec).toBeDefined();
     expect(spec?.volumeClaimTemplates).toBeUndefined();
@@ -104,23 +104,24 @@ describe("the program constructs in the split topology", () => {
   });
 
   it("runs the backend as two roles: the chat StatefulSet and the api Deployment, Service and HPA", () => {
-    expect(named("kubernetes:apps/v1:StatefulSet")).toContain("aiq-agent");
-    expect(named("kubernetes:apps/v1:Deployment")).toContain("aiq-api");
-    expect(named("kubernetes:core/v1:Service")).toEqual(expect.arrayContaining(["aiq-agent", "aiq-api"]));
-    expect(named("kubernetes:autoscaling/v2:HorizontalPodAutoscaler")).toContain("aiq-api");
+    expect(named("kubernetes:apps/v1:StatefulSet")).toContain("chat");
+    expect(named("kubernetes:apps/v1:Deployment")).toContain("api");
+    expect(named("kubernetes:core/v1:Service")).toEqual(expect.arrayContaining(["chat", "api"]));
+    expect(named("kubernetes:autoscaling/v2:HorizontalPodAutoscaler")).toContain("api");
 
     const role = (type: string, name: string) => {
       const spec = RESOURCES.find((r) => r.type === type && r.name === name)?.inputs.spec;
       const env = spec?.template?.spec.containers[0].env as Array<{ name: string; value?: string }> | undefined;
       return env?.filter((e) => e.name === "PROCESS_ROLE").map((e) => e.value);
     };
-    expect(role("kubernetes:apps/v1:StatefulSet", "aiq-agent")).toEqual(["chat"]);
-    expect(role("kubernetes:apps/v1:Deployment", "aiq-api")).toEqual(["api"]);
+    expect(role("kubernetes:apps/v1:StatefulSet", "chat")).toEqual(["chat"]);
+    expect(role("kubernetes:apps/v1:Deployment", "api")).toEqual(["api"]);
   });
 
-  it("points every caller at chat and api while the legacy tiers drain beside them", () => {
-    expect(named("kubernetes:apps/v1:StatefulSet")).toEqual(expect.arrayContaining(["aiq-agent", "chat"]));
-    expect(named("kubernetes:apps/v1:Deployment")).toEqual(expect.arrayContaining(["aiq-api", "api"]));
+  it("points every caller at chat and api, and runs no second copy of either tier", () => {
+    for (const legacy of ["aiq-agent", "aiq-api"]) {
+      expect(RESOURCES.filter((r) => r.name === legacy || r.name.startsWith(`${legacy}-`)).map((r) => `${r.type}/${r.name}`)).toEqual([]);
+    }
 
     const envOf = (type: string, name: string) =>
       RESOURCES.find((r) => r.type === type && r.name === name)?.inputs.spec?.template?.spec.containers[0].env;
@@ -129,7 +130,6 @@ describe("the program constructs in the split topology", () => {
     expect(valueIn("BACKEND_URL")).toBe("http://api:8000");
     expect(valueIn("BACKEND_CHAT_URL")).toBe("http://chat:8000");
     expect(valueIn("BACKEND_POD_WS_TEMPLATE")).toBe("ws://chat-{i}.chat-headless:8000");
-    expect(named("kubernetes:keda.sh/v1alpha1:ScaledObject")).not.toContain("aiq-agent");
   });
 
   it("gives every backend tier the frontend's WorkOS posture, with a client id to validate against", () => {
@@ -143,8 +143,8 @@ describe("the program constructs in the split topology", () => {
     const frontend = envOf("kubernetes:apps/v1:Deployment", "frontend");
     expect(valueIn(frontend, "REQUIRE_AUTH")).toBe("true");
     const tiers = {
-      chat: envOf("kubernetes:apps/v1:StatefulSet", "aiq-agent"),
-      api: envOf("kubernetes:apps/v1:Deployment", "aiq-api"),
+      chat: envOf("kubernetes:apps/v1:StatefulSet", "chat"),
+      api: envOf("kubernetes:apps/v1:Deployment", "api"),
       "agent-worker": envOf("kubernetes:apps/v1:Deployment", "agent-worker"),
       "ingest-worker": envOf("kubernetes:apps/v1:Deployment", "ingest-worker"),
     };
@@ -265,8 +265,8 @@ describe("the program constructs in the split topology", () => {
     expect(named("kubernetes:apps/v1:StatefulSet")).toContain("qdrant");
     expect(named("kubernetes:core/v1:Service")).toEqual(expect.arrayContaining(["qdrant", "qdrant-headless"]));
     for (const [type, name] of [
-      ["kubernetes:apps/v1:StatefulSet", "aiq-agent"],
-      ["kubernetes:apps/v1:Deployment", "aiq-api"],
+      ["kubernetes:apps/v1:StatefulSet", "chat"],
+      ["kubernetes:apps/v1:Deployment", "api"],
       ["kubernetes:apps/v1:Deployment", "agent-worker"],
       ["kubernetes:apps/v1:Deployment", "ingest-worker"],
     ]) {

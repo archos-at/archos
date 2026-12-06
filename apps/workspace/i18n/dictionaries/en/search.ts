@@ -86,6 +86,25 @@ export const search = {
     pagesNotRead: '{count, plural, one {1 page not read} other {# pages not read}}',
     index: 'Index {index}',
   },
+  understood: {
+    label: 'Read as',
+    fileType: 'File type {value}',
+    pattern: 'Name like {value}',
+    phrase: 'Exactly “{value}”',
+    exclude: 'Without “{value}”',
+    project: 'Project {value}',
+    uploader: 'Uploaded by {value}',
+    remove: 'Take “{token}” out of the search',
+    none: 'Searched with {parts}. Without one of them the search may find more.',
+    noFileTypeOffice: 'There is no {type} file in the whole office.',
+    noFileTypeHere: 'There is no {type} file here.',
+  },
+  similar: {
+    status: '{count, plural, one {# similar in meaning} other {# similar in meaning}}',
+    heading: 'Only similar in meaning',
+    hint: 'These do not contain the words, but say something similar.',
+    count: '{exact} · {similar} similar',
+  },
   matchedOn: {
     label: 'Found in',
     name: 'file name',
@@ -98,7 +117,8 @@ export const search = {
     kinds: {
       hint: 'Note',
       question: 'Question',
-      defect: 'Defect',
+      defect: 'Correction',
+      change: 'Change',
     },
     statuses: {
       proposed: 'Proposed',

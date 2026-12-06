@@ -8,7 +8,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { findDocumentForSession } from '@/lib/documents/access'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
-import { documentShelf, type SharedShelf } from '@/lib/documents/shelf'
+import { documentShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN } from '@/lib/documents/shelf-folders'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { binPolicyOf } from './bin-shelf'
@@ -27,19 +27,19 @@ export const DOCUMENT_NOT_IN_BIN_REASON = 'document-not-in-bin'
 
 const HOLDER_NAME_MAX = 110
 
-async function shelfDocumentFor(session: AuthorizedSession, documentId: string): Promise<{ doc: Document; shelf: SharedShelf }> {
+async function shelfDocumentFor(session: AuthorizedSession, documentId: string): Promise<{ doc: Document; shelf: DocumentShelf }> {
   const doc = await findDocumentForSession(session, documentId)
   if (!doc) throw new NotFoundError('Document not found')
   const shelf = documentShelf(doc)
-  if (!shelf || shelf.kind === 'personal') {
-    throw new ConflictError('Only a project or office shelf document can go to the bin; this one is deleted permanently.', {
+  if (!shelf) {
+    throw new ConflictError('Only a document on a shelf can go to the bin; this one is deleted permanently.', {
       reason: DOCUMENT_HAS_NO_BIN_REASON,
     })
   }
   return { doc, shelf }
 }
 
-async function folderOf(organizationId: string, shelf: SharedShelf, folderId: string | null) {
+async function folderOf(organizationId: string, shelf: DocumentShelf, folderId: string | null) {
   if (!folderId) return null
   return withTenant({ organizationId }, () => findFolderInOrg(getDb(), shelf, organizationId, folderId))
 }
@@ -51,7 +51,7 @@ function holderName(documentName: string, attempt: number): string {
   return checked.ok && checked.name ? checked.name : `${attempt}`
 }
 
-async function makeHolder(session: AuthorizedSession, shelf: SharedShelf, parentId: string | null, documentName: string) {
+async function makeHolder(session: AuthorizedSession, shelf: DocumentShelf, parentId: string | null, documentName: string) {
   const policy = binPolicyOf(shelf)
   for (let attempt = 1; attempt <= 20; attempt++) {
     const created = await policy.createHolder(session, parentId, holderName(documentName, attempt))
@@ -61,16 +61,24 @@ async function makeHolder(session: AuthorizedSession, shelf: SharedShelf, parent
   throw new ConflictError('Could not name the folder that takes the document to the bin.')
 }
 
-export async function moveDocumentToBin(
+export async function assertMayBinDocument(
   session: AuthorizedSession,
-  documentId: string,
-  request?: Request
-): Promise<DocumentBinResult> {
+  documentId: string
+): Promise<{ doc: Document; shelf: DocumentShelf }> {
   const { doc, shelf } = await shelfDocumentFor(session, documentId)
   await binPolicyOf(shelf).assertMayBinDocument(session, doc)
   await assertNoActiveHold(session.organizationId, 'document', documentId)
   const current = await folderOf(session.organizationId, shelf, doc.folderId)
   if (current?.deletedAt) throw new ConflictError('This document is already in the bin.')
+  return { doc, shelf }
+}
+
+export async function moveDocumentToBin(
+  session: AuthorizedSession,
+  documentId: string,
+  request?: Request
+): Promise<DocumentBinResult> {
+  const { doc, shelf } = await assertMayBinDocument(session, documentId)
 
   const holder = await makeHolder(session, shelf, doc.folderId, documentDisplayName(doc))
   let moved = false
@@ -91,7 +99,7 @@ export async function moveDocumentToBin(
 
 async function undoBin(
   session: AuthorizedSession,
-  shelf: SharedShelf,
+  shelf: DocumentShelf,
   documentId: string,
   folderId: string | null,
   holderId: string,
@@ -99,7 +107,7 @@ async function undoBin(
 ): Promise<void> {
   try {
     if (moved) {
-      const back = await moveDocumentToFolder({ documentId, folderId, expectedFolderId: holderId }, session)
+      const back = await moveDocumentToFolder({ documentId, folderId, expectedFolderId: holderId, onConflict: 'keep_both' }, session)
       if (!back.ok) throw new Error(back.error)
     }
     if (await deleteEmptyCreatedFolder(session.organizationId, shelf, holderId)) {
@@ -134,7 +142,10 @@ export async function restoreDocumentFromBin(
 
   const { restoredTo } = await restoreFolderFromBin(session, { shelf, folderId: holder.id }, request)
   const target = restoredTo === 'root' ? null : holder.parentId
-  const back = await moveDocumentToFolder({ documentId, folderId: target, expectedFolderId: holder.id }, session)
+  const back = await moveDocumentToFolder(
+    { documentId, folderId: target, expectedFolderId: holder.id, onConflict: 'keep_both' },
+    session
+  )
   if (!back.ok) throw new BadRequestError(back.error)
   if (await deleteEmptyCreatedFolder(session.organizationId, shelf, holder.id)) {
     publishShelfChanged(session.organizationId, shelf, { folders: true })

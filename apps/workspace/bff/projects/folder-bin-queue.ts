@@ -7,6 +7,7 @@ import { DELETION_LIFECYCLE, DELETION_MAX_ATTEMPTS, deletionQueue, type Deletion
 
 export interface FolderBinPayload {
   projectId: string | null
+  ownerUserId?: string
   folderIds: string[]
   documents: number
   chunksPurgedAt?: string
@@ -40,6 +41,7 @@ export async function insertFolderBinEntry(
     folderId: string
     displayName: string
     requestedBy: string
+    ownerUserId: string | null
     purgeAfter: Date
     payload: FolderBinPayload
   }
@@ -52,6 +54,7 @@ export async function insertFolderBinEntry(
       displayName: entry.displayName,
       organizationId: entry.organizationId,
       requestedBy: entry.requestedBy,
+      ownerUserId: entry.ownerUserId,
       purgeAfter: entry.purgeAfter,
       payload: { ...entry.payload },
     })

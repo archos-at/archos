@@ -79,7 +79,6 @@ describe('AGENT_FOR_OUTPUT', () => {
   it('maps each output kind onto the one agent that runs it', () => {
     expect(AGENT_FOR_OUTPUT).toEqual({
       chat: 'researcher',
-      'deep-research': 'deep_researcher',
     })
   })
 })

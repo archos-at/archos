@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-06
+features:
+  - >
+    A BCF file that came by mail or that you drop into a project's files is
+    kept there, and opened it brings its topics onto the project's model with
+    one click, or onto the model you pick when there are several.
+  - >
+    The agent can bring a BCF file from the project's files onto a model too;
+    it proposes the import, and it runs when you accept.

@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm'
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -56,6 +57,8 @@ export const documentVersions = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }),
     reviewComment: text('review_comment'),
     changeNote: text('change_note'),
+    titleBlockCode: text('title_block_code'),
+    titleBlockIssuedOn: date('title_block_issued_on', { mode: 'string' }),
     createdBy: text('created_by').notNull(),
     originConversationId: text('origin_conversation_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -96,6 +99,10 @@ export const documentVersions = pgTable(
     refusalHasComment: check(
       'document_versions_refusal_has_comment',
       sql`${table.state} NOT IN ('changes_requested', 'rejected') OR ${table.reviewComment} IS NOT NULL`
+    ),
+    titleBlockCodeBounded: check(
+      'document_versions_title_block_code_bounded',
+      sql`${table.titleBlockCode} IS NULL OR char_length(btrim(${table.titleBlockCode})) BETWEEN 1 AND 16`
     ),
   })
 )

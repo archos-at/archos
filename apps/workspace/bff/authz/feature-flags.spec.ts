@@ -22,7 +22,6 @@ import {
   requireSkillsEnabled,
   type KnownFeatureFlag,
 } from './feature-flags'
-import { LEGACY_FLAG_KEYS } from './legacy-feature-flags'
 
 const FLAG = FEATURE_FLAGS.modelConfiguration
 
@@ -64,6 +63,8 @@ describe('the registry', () => {
         'office-conventions',
         'office-standards',
         'platform-agent-mcp',
+        'review-invites',
+        'review-meetings',
         'revision-suggestions',
         'runtime-model-config',
         'skills',
@@ -189,19 +190,16 @@ describe('where nobody signs in (REQUIRE_AUTH unset): rollouts on, entitlements 
   })
 })
 
-describe('the agent switches renamed in WorkOS (ADR-0149): either key turns the feature on', () => {
+describe('the agent switches renamed in WorkOS (ADR-0149): only the new key turns the feature on', () => {
   beforeEach(() => {
     vi.stubEnv('REQUIRE_AUTH', 'true')
   })
 
-  it('names the four new keys and keeps the four old ones only in the legacy module', () => {
+  it('names the four new keys', () => {
     expect(FEATURE_FLAGS.threadReplies).toBe('agent-thread-replies')
     expect(FEATURE_FLAGS.agentActs).toBe('agent-direct-edits')
     expect(FEATURE_FLAGS.agentNotices).toBe('revision-suggestions')
     expect(FEATURE_FLAGS.agentAsk).toBe('agent-requests')
-    expect(Object.keys(LEGACY_FLAG_KEYS).sort()).toEqual(
-      ['agent-direct-edits', 'agent-requests', 'agent-thread-replies', 'revision-suggestions'].sort()
-    )
   })
 
   it.each([
@@ -209,22 +207,19 @@ describe('the agent switches renamed in WorkOS (ADR-0149): either key turns the 
     ['isAgentActsEnabled', isAgentActsEnabled, 'agent-direct-edits'],
     ['isAgentNoticesEnabled', isAgentNoticesEnabled, 'revision-suggestions'],
     ['isAgentAskEnabled', isAgentAskEnabled, 'agent-requests'],
-  ])('%s is on for the new key and for the key it had, and off for neither', (_name, enabled, slug) => {
-    expect(LEGACY_FLAG_KEYS[slug]).toBeDefined()
+  ] as const)('%s is on for its registry key and for no other key', (_name, enabled, slug) => {
     expect(enabled({ featureFlags: [slug] })).toBe(true)
-    expect(enabled({ featureFlags: [String(LEGACY_FLAG_KEYS[slug])] })).toBe(true)
+    expect(enabled({ featureFlags: ['agent-ask'] })).toBe(false)
     expect(enabled({ featureFlags: [] })).toBe(false)
     expect(enabled({ featureFlags: null })).toBe(false)
   })
 
-  it('lets requireFeature pass for the key it had, so the office keeps the feature until the contract step', () => {
-    expect(requireFeature({ featureFlags: [String(LEGACY_FLAG_KEYS['agent-direct-edits'])] }, FEATURE_FLAGS.agentActs)).toBeNull()
+  it('refuses requireFeature for any key but the registry one', () => {
+    expect(requireFeature({ featureFlags: ['agent-ask'] }, FEATURE_FLAGS.agentAsk)).not.toBeNull()
     expect(requireFeature({ featureFlags: ['agent-direct-edits'] }, FEATURE_FLAGS.agentActs)).toBeNull()
   })
 
-  it('keeps the old keys out of the registry, so provisioning reports only the new names', () => {
-    for (const legacy of Object.values(LEGACY_FLAG_KEYS)) {
-      expect(REGISTRY_FLAG_SLUGS as readonly string[]).not.toContain(legacy)
-    }
+  it('keeps agent-ask, the slug deleted from WorkOS on 2026-11-30, out of the registry', () => {
+    expect(REGISTRY_FLAG_SLUGS as readonly string[]).not.toContain('agent-ask')
   })
 })

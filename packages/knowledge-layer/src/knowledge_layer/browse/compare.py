@@ -9,6 +9,8 @@ from typing import Any
 from .revisions import MAX_CHAIN_CANDIDATES
 from .revisions import _chain_candidates
 from .revisions import _resolve_chain
+from .revisions import addresses
+from .revisions import named_rows
 from .rows import _SHELF_LABELS
 from .rows import USER_SHELVES
 from .rows import FileRow
@@ -36,11 +38,9 @@ def _other_document(
 ) -> tuple[FileRow | None, str]:
     shelves = (shelf,) if shelf else tuple(default_shelves)
     where = " and ".join(_SHELF_LABELS.get(name, name) for name in shelves)
-    chain = {(row.collection, row.file_name) for row in members}
+    chain = {row.key for row in members}
     scoped = [
-        row
-        for row in rows
-        if (row.shelf in shelves or (not shelf and row.shelf is None)) and (row.collection, row.file_name) not in chain
+        row for row in rows if (row.shelf in shelves or (not shelf and row.shelf is None)) and row.key not in chain
     ]
     candidates = _chain_candidates(scoped, target)
     chain_names = ", ".join(row.file_name for row in members[:MAX_CHAIN_CANDIDATES])
@@ -50,11 +50,11 @@ def _other_document(
             f"{chain_names}. Find the exact name of the other file with `list_files(name_contains=…)`."
         )
     if len(candidates) > 1:
-        names = ", ".join(row.file_name for row in candidates[:MAX_CHAIN_CANDIDATES])
+        names = "; ".join(addresses(candidates)[:MAX_CHAIN_CANDIDATES])
         rest = len(candidates) - MAX_CHAIN_CANDIDATES
         return None, (
             f'"{target}" matches several files on {where}: {names}{f" and {rest} more" if rest > 0 else ""}. '
-            "Name one exactly in `compare_to`."
+            "Name one in `compare_to` as written here."
         )
     return candidates[0], ""
 
@@ -66,11 +66,12 @@ def resolve_compare(
     *,
     shelf: str | None = None,
     default_shelves: Sequence[str] = USER_SHELVES,
+    folder: str | None = None,
 ) -> tuple[ComparePair | None, str]:
-    members, refusal = _resolve_chain(rows, wanted, shelf=shelf, default_shelves=default_shelves)
+    members, refusal = _resolve_chain(rows, wanted, shelf=shelf, default_shelves=default_shelves, folder=folder)
     if refusal:
         return None, refusal
-    exact = [row for row in members if fold(wanted.strip()) in (fold(row.file_name), fold(row.display_title or ""))]
+    exact = named_rows(members, wanted)
     anchor = exact[0] if len(exact) == 1 else members[0]
     position = members.index(anchor)
     target = (compare_to or "").strip()
@@ -86,8 +87,8 @@ def resolve_compare(
     else:
         candidates = _chain_candidates(members, target)
         if len(candidates) > 1:
-            names = ", ".join(row.file_name for row in members[:MAX_CHAIN_CANDIDATES])
-            return None, f'"{target}" matches several Fassungen; name one exactly: {names}.'
+            names = "; ".join(addresses(members)[:MAX_CHAIN_CANDIDATES])
+            return None, f'"{target}" matches several Fassungen; name one as written here: {names}.'
         if not candidates:
             outside, refusal = _other_document(rows, members, target, shelf=shelf, default_shelves=default_shelves)
             return (ComparePair(first=anchor, second=outside, related=False) if outside else None), refusal
@@ -104,12 +105,14 @@ def _change_line_between(older: FileRow, newer: FileRow) -> str | None:
     return None
 
 
-def _stored_chunks(collection: str, file_name: str) -> tuple[list[Any], list[Any]] | None:
+def _stored_chunks(
+    collection: str, file_name: str, document_id: str | None = None
+) -> tuple[list[Any], list[Any]] | None:
     from agent.knowledge.collection_pages import read_chunks
     from agent.knowledge.revision_diff import chunk_from_store
     from agent.knowledge.table_diff import table_chunk_from_store
 
-    stored = read_chunks(collection, file_name)
+    stored = read_chunks(collection, file_name, document_id=document_id)
     if stored is None:
         return None
     return (
@@ -128,7 +131,7 @@ def _licensed(row: FileRow) -> bool:
             "quote_max_chars": row.quote_max_chars,
             "ai_processing_attested": row.ai_processing_attested,
         }
-    ) or document_licence(row.collection, row.file_name)
+    ) or document_licence(row.collection, row.file_name, document_id=row.document_id)
     return terms is not None and terms.licensed
 
 
@@ -143,8 +146,8 @@ async def compare_files(pair: ComparePair) -> str:
     try:
         licensed = await asyncio.gather(*(asyncio.to_thread(_licensed, row) for row in (first, second)))
         first_stored, second_stored = await asyncio.gather(
-            asyncio.to_thread(_stored_chunks, first.collection, first.file_name),
-            asyncio.to_thread(_stored_chunks, second.collection, second.file_name),
+            asyncio.to_thread(_stored_chunks, first.collection, first.file_name, first.document_id),
+            asyncio.to_thread(_stored_chunks, second.collection, second.file_name, second.document_id),
         )
     except Exception:  # noqa: BLE001 - an outage is said as one, never as "not in the index"
         logger.warning("compare_files: the index did not answer", exc_info=True)

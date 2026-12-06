@@ -45,6 +45,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => [...pendingDown.keys()].forEach(flushPendingDown))
 }
 
+const wroteNote = (previous: AnswerFeedbackState, next: AnswerFeedbackState): boolean =>
+  (next.comment !== null && next.comment !== previous.comment) ||
+  (next.expectedAnswer !== null && next.expectedAnswer !== previous.expectedAnswer)
+
 function recordVote(
   messageId: string,
   previous: AnswerFeedbackState | null,
@@ -71,7 +75,10 @@ function recordVote(
     if (next.reason !== null) flushPendingDown(messageId)
     return
   }
-  if (previous?.verdict === next.verdict && previous.reason === next.reason) return
+  if (previous?.verdict === next.verdict && previous.reason === next.reason) {
+    if (wroteNote(previous, next)) capturePosthog('answer_feedback_note_added', properties)
+    return
+  }
   if (next.verdict === 'down' && next.reason === null) {
     pendingDown.set(messageId, { properties, timer: setTimeout(() => flushPendingDown(messageId), REASON_GRACE_MS) })
     return

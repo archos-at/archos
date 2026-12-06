@@ -17,11 +17,10 @@ SHARED_STORE_VARS = (
     "QDRANT_URL",
     "REDIS_URL",
     "CHECKPOINT_DB",
-    "DEEP_CHECKPOINT_DB",
     "NAT_JOB_STORE_DB_URL",
     "SUMMARY_DB",
 )
-DSN_VARS = ("CHECKPOINT_DB", "DEEP_CHECKPOINT_DB", "NAT_JOB_STORE_DB_URL", "SUMMARY_DB")
+DSN_VARS = ("CHECKPOINT_DB", "NAT_JOB_STORE_DB_URL", "SUMMARY_DB")
 
 POSTGRES_URL = re.compile(r"postgres(?:ql)?(?:\+[a-z0-9_]+)?://")
 WRAPPED_DEFAULT = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*:-(.*)\}", re.DOTALL)

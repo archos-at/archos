@@ -97,7 +97,7 @@ export const MARKDOWN_COMPONENTS = {
   table: MarkdownTable,
   caption: MarkdownCaption,
   thead: ({ children }: React.ComponentPropsWithoutRef<'thead'>) => (
-    <thead className="bg-muted/50">{children}</thead>
+    <thead className="bg-foreground/8">{children}</thead>
   ),
   tbody: ({ children }: React.ComponentPropsWithoutRef<'tbody'>) => <tbody>{children}</tbody>,
   tr: MarkdownRow,

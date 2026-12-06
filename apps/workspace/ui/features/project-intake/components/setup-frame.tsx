@@ -277,7 +277,7 @@ export function SetupFooter({
       <div className="flex flex-col gap-1.5 md:shrink-0 md:flex-row md:items-center">
         <div ref={slotRef('primary')} className="contents [&>*]:w-full md:[&>*]:w-auto" />
         {!ownsPrimary && next && onNext && (
-          <Button type="button" onClick={onNext} className={PRIMARY_ACTION_CLASS}>
+          <Button type="button" onClick={onNext} className={PRIMARY_ACTION_CLASS} data-attr="intake-next">
             {tShell('footer.next', { step: tShell(`steps.${next}`) })}
             <ArrowRight aria-hidden />
           </Button>

@@ -2,6 +2,7 @@ import type {
   AnnotationAuthor,
   AnnotationKind,
   AnnotationStatus,
+  PersonKind,
   UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
 import type { CardDecision } from '../card-decision'
@@ -63,9 +64,28 @@ export type CanvasActivityItem =
 
 export type CanvasSetItem = CanvasProposedItem | CanvasCreatedItem
 
+export type CanvasDocumentShelf = 'project' | 'office' | 'session'
+
 export interface CanvasActivityDocument {
   id: string
   name: string
+  shelf?: CanvasDocumentShelf | null
+  project_id?: string | null
+}
+
+export interface DocumentPlace {
+  source: CanvasDocumentShelf
+  projectId: string | null
+}
+
+export async function placeOfDocument(
+  document: CanvasActivityDocument,
+  chatProjectId: string | null,
+  lookupProjectId: (documentId: string) => Promise<string | null>
+): Promise<DocumentPlace> {
+  if (document.shelf) return { source: document.shelf, projectId: document.project_id ?? null }
+  const projectId = chatProjectId ?? (await lookupProjectId(document.id))
+  return projectId ? { source: 'project', projectId } : { source: 'session', projectId: null }
 }
 
 export const isProposed = (item: CanvasActivityItem): item is CanvasProposedItem => item.action === 'proposed'
@@ -138,7 +158,7 @@ export function activityCounts(items: readonly CanvasActivityItem[]): {
   }
 }
 
-const isKind = (value: string | null | undefined): value is AnnotationKind =>
+const isKind = (value: string | null | undefined): value is PersonKind =>
   value === 'hint' || value === 'question' || value === 'defect'
 
 const isReversible = (value: string | null | undefined): value is 'open' | 'resolved' =>

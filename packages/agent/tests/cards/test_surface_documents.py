@@ -26,7 +26,7 @@ class TestSourceForCollection:
     def test_project_and_office_shelf_and_base(self):
         assert _source_for_collection("proj_abc") == "project"
         assert _source_for_collection("archiv_org1") == "office"
-        assert _source_for_collection("oib_knowledge") is None
+        assert _source_for_collection("base_corpus") is None
         assert _source_for_collection("s_conversation") is None
 
     def test_signed_shelf_map_does_not_fall_back_to_prefix(self):
@@ -41,7 +41,7 @@ class TestSourceForCollection:
 
 class TestTargetCollections:
     def test_keeps_only_project_and_office_shelf_dedup_order(self):
-        scope = ["oib_knowledge", "proj_a", "archiv_o", "proj_a", "s_x"]
+        scope = ["base_corpus", "proj_a", "archiv_o", "proj_a", "s_x"]
         assert _target_collections(scope) == ["proj_a", "archiv_o"]
 
     def test_none_scope(self):
@@ -57,10 +57,10 @@ class TestTargetCollections:
         assert _target_collections(None, scoped=scoped) == ["proj_a"]
 
     def test_base_only_scope_yields_nothing(self):
-        assert _target_collections(["oib_knowledge"]) == []
+        assert _target_collections(["base_corpus"]) == []
 
     def test_shelf_office_shelf_drops_project(self):
-        scope = ["proj_a", "archiv_o", "oib_knowledge"]
+        scope = ["proj_a", "archiv_o", "base_corpus"]
         assert _target_collections(scope, shelf="office_shelf") == ["archiv_o"]
 
     def test_shelf_project_drops_office_shelf(self):
@@ -74,7 +74,7 @@ class TestTargetCollections:
         scoped = [
             ScopedCollection("custom_project_store", Shelf.PROJECT),
             ScopedCollection("custom_office_store", Shelf.OFFICE_SHELF),
-            ScopedCollection("oib_knowledge", Shelf.BASE),
+            ScopedCollection("base_corpus", Shelf.BASE),
         ]
         assert _target_collections([], shelf="office_shelf", scoped=scoped) == ["custom_office_store"]
         assert _target_collections([], shelf="project", scoped=scoped) == ["custom_project_store"]
@@ -462,8 +462,11 @@ class TestBrowseThroughWorkspaceSearch:
         return {"kind": "document", "id": filename, "filename": filename, "shelf": shelf, "passage": passage}
 
     @staticmethod
-    def _answer(hits, total=None):
-        return {"sections": {"document": {"hits": hits, "total": len(hits) if total is None else total}}}
+    def _answer(hits, total=None, similar=None):
+        section = {"hits": hits, "total": len(hits) if total is None else total}
+        if similar is not None:
+            section["similar"] = similar
+        return {"sections": {"document": section}}
 
     def _make_env(self, monkeypatch, answers):
         import agent.cards.surface_documents as surface_module
@@ -536,6 +539,19 @@ class TestBrowseThroughWorkspaceSearch:
         assert card["documents"][0]["snippet"] == "Grundriss Erdgeschoss"
         assert card["search"] == {"text": "Grundriss", "scope": "office"}
         assert "finds 8 document(s)" in output
+
+    async def test_the_count_leaves_out_the_hits_only_near_in_meaning_and_names_them_apart(self, monkeypatch):
+        self._make_env(
+            monkeypatch,
+            lambda scope: self._answer([self._hit("Brandschutzkonzept.pdf", "office_shelf")], total=12, similar=9),
+        )
+
+        async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
+            output = await info.single_fn(
+                info.input_schema(query="Brandschutzkonzept", mode="many", shelf="office_shelf")
+            )
+
+        assert "finds 3 document(s) for 'Brandschutzkonzept', and 9 more only near in meaning" in output
 
     async def test_a_browse_of_one_shelf_links_that_shelf(self, monkeypatch):
         calls, _retriever, registry = self._make_env(

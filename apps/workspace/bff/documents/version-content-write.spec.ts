@@ -216,7 +216,7 @@ describe('writeVersionContent — one object per write, swapped only if unchange
 
   it('stores the bytes under a fresh key BEFORE the swap, and swaps on what it read', async () => {
     const order: string[] = []
-    vi.mocked(s3Client.send).mockImplementation(async () => {
+    vi.mocked(s3Client.send as (command: unknown) => Promise<object>).mockImplementation(async () => {
       order.push('put')
       return {}
     })

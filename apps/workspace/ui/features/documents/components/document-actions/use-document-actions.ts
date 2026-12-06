@@ -1,10 +1,11 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { undoAction } from '../../lib/last-undo'
+import { useCallback, useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { DOCUMENT_SCOPE_COPY, scopeHasBin, type DocumentScope } from './document-scope'
+import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { formatCalendarDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
@@ -14,6 +15,15 @@ import { documentBinResultSchema } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
 import { requestReingest } from '../../lib/reingest-request'
 import { requestCancelIngest } from '../../lib/cancel-request'
+import type { NameConflict } from '@/lib/documents/name-conflict-wire'
+import {
+  moveConflictRow,
+  movePatchBody,
+  nameConflictOfResponse,
+  replaceUnavailableOfResponse,
+  type SentConflictChoice,
+} from '../../lib/name-conflict'
+import { NameConflictAskContext } from '../../hooks/use-name-conflict-prompt'
 
 
 export interface ActionableDocument extends NamedDocument {
@@ -32,7 +42,10 @@ export interface UseDocumentActionsOptions {
   onCancelled?: (documentId: string, status: string) => void
   onDeleted?: (documentId: string) => void
   onMoved?: (documentId: string, folderId: string | null) => void
+  folderPath?: (folderId: string | null | undefined, name: string) => string
 }
+
+export type RenameOutcome = 'renamed' | 'failed' | 'nameTaken'
 
 export interface DocumentActions {
   name: string
@@ -44,7 +57,7 @@ export interface DocumentActions {
   isReingesting: boolean
   isCancelling: boolean
   downloadFailed: boolean
-  rename: (displayName: string | null) => Promise<boolean>
+  rename: (displayName: string | null) => Promise<RenameOutcome>
   remove: () => Promise<boolean>
   download: () => Promise<void>
   downloadPdf: () => Promise<void>
@@ -85,10 +98,12 @@ export function useDocumentActions({
   onReingested,
   onCancelled,
   onMoved,
+  folderPath,
 }: UseDocumentActionsOptions): DocumentActions {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const tFiles = useTranslations(filesCopy)
   const { locale } = useLocale()
+  const askConflicts = useContext(NameConflictAskContext)
   const [isRenaming, setIsRenaming] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
@@ -99,10 +114,10 @@ export function useDocumentActions({
 
   const name = documentDisplayName(document)
   const isRenamed = name !== document.filename
-  const erases = document.status === HELD_STATUS || !scopeHasBin(scope)
+  const erases = document.status === HELD_STATUS
 
   const rename = useCallback(
-    async (displayName: string | null): Promise<boolean> => {
+    async (displayName: string | null): Promise<RenameOutcome> => {
       setIsRenaming(true)
       try {
         const res = await fetch(`/api/documents/${document.id}`, {
@@ -110,6 +125,7 @@ export function useDocumentActions({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ displayName }),
         })
+        if (await nameConflictOfResponse(res)) return 'nameTaken'
         if (!res.ok) throw new Error(`Rename failed (${res.status})`)
         const body: unknown = await res.json().catch(() => null)
         const stored =
@@ -118,20 +134,33 @@ export function useDocumentActions({
             : displayName
         notifyDocumentsChanged()
         onRenamed?.(document.id, stored)
-        toast.success(
-          stored === null
-            ? t('rename.restored', { name: document.filename })
-            : t('rename.success', { name: stored })
-        )
-        return true
+        const before = document.displayName ?? null
+        const undo = async (): Promise<void> => {
+          const back = await fetch(`/api/documents/${document.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ displayName: before }),
+          }).catch(() => null)
+          if (!back?.ok) {
+            toast.error(t('rename.error'))
+            return
+          }
+          notifyDocumentsChanged()
+          onRenamed?.(document.id, before)
+          toast.success(tFiles('workspace.renameUndone', { name: before ?? document.filename }))
+        }
+        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: stored })
+        if (before === stored) toast.success(said)
+        else toast.success(said, { action: undoAction(tFiles('folders.moveUndo'), undo) })
+        return 'renamed'
       } catch {
         toast.error(t('rename.error'))
-        return false
+        return 'failed'
       } finally {
         setIsRenaming(false)
       }
     },
-    [document.id, document.filename, onRenamed, t]
+    [document.id, document.filename, document.displayName, onRenamed, t, tFiles]
   )
 
   const remove = useCallback(async (): Promise<boolean> => {
@@ -145,11 +174,21 @@ export function useDocumentActions({
       if (!res.ok && res.status !== 204) throw new Error(`Delete failed (${res.status})`)
       const restorableUntil = erases ? null : await binnedUntil(res)
       notifyDocumentsChanged()
-      toast.success(
-        restorableUntil
-          ? tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) })
-          : t('delete.success', { name })
-      )
+      const restore = async (): Promise<void> => {
+        try {
+          const restored = await fetch(`/api/documents/${encodeURIComponent(document.id)}/restore`, { method: 'POST' })
+          if (!restored.ok) throw new Error(`Restore failed (${restored.status})`)
+          notifyDocumentsChanged()
+          toast.success(tFiles('workspace.restoreUndone', { name }))
+        } catch {
+          toast.error(tFiles('workspace.restoreUndoFailed', { name }))
+        }
+      }
+      if (restorableUntil) {
+        toast.success(tFiles('workspace.binFolderDone', { name, date: formatCalendarDate(restorableUntil, locale) }), {
+          action: undoAction(tFiles('folders.moveUndo'), restore),
+        })
+      } else toast.success(t('delete.success', { name }))
       onDeleted?.(document.id)
       return true
     } catch {
@@ -231,19 +270,50 @@ export function useDocumentActions({
   const move = useCallback(
     async (folderId: string | null, folderName: string): Promise<boolean> => {
       setIsMoving(true)
-      try {
-        const res = await fetch(`/api/documents/${document.id}/folder`, {
+      const send = (onConflict?: SentConflictChoice) =>
+        fetch(`/api/documents/${document.id}/folder`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ folderId }),
+          body: movePatchBody(folderId, onConflict),
         })
+      try {
+        let res = await send()
+        const conflict = await nameConflictOfResponse(res)
+        let movedAs = name
+        if (conflict) {
+          const path = folderPath?.(document.folderId, name) ?? name
+          const askAbout = async (asking: NameConflict) =>
+            askConflicts
+              ? (await askConflicts({ operation: 'move', folderName, rows: [moveConflictRow({ id: document.id, name, path }, asking)] }))?.get(
+                  document.id
+                )
+              : undefined
+          let choice = await askAbout(conflict)
+          if (!choice || choice === 'skip') {
+            if (!askConflicts) toast.error(tFiles('errors.nameConflict', { name }))
+            return false
+          }
+          for (let offered = await replaceUnavailableOfResponse((res = await send(choice))); offered; ) {
+            choice = await askAbout({ ...conflict, choices: offered })
+            if (!choice || choice === 'skip') return false
+            offered = await replaceUnavailableOfResponse((res = await send(choice)))
+          }
+          if (res.ok && choice === 'replace') {
+            notifyDocumentsChanged()
+            onDeleted?.(document.id)
+            toast.success(tFiles('nameConflicts.movedAsRevision', { name, existing: conflict.existingName }))
+            return true
+          }
+          movedAs = conflict.suggestedName
+        }
         if (res.status === 409) {
           toast.error(tFiles('folders.access.ifcRefused'))
           return false
         }
         if (!res.ok) throw new Error(`Move failed (${res.status})`)
         onMoved?.(document.id, folderId)
-        toast.success(t('actions.moved', { name, folder: folderName }))
+        if (movedAs !== name) notifyDocumentsChanged()
+        toast.success(t('actions.moved', { name: movedAs, folder: folderName }))
         return true
       } catch {
         toast.error(t('actions.moveError'))
@@ -252,7 +322,7 @@ export function useDocumentActions({
         setIsMoving(false)
       }
     },
-    [document.id, name, onMoved, t, tFiles]
+    [document.id, document.folderId, name, onMoved, onDeleted, askConflicts, folderPath, t, tFiles]
   )
 
   return {

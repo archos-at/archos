@@ -6,6 +6,7 @@ import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useConnectionRestoring } from '@/features/chat/connection-restoring'
+import { ViewAskProvider } from '@/features/chat/view-ask'
 import { MentionPeopleProvider } from '@/features/collaboration/context/mention-people'
 import { TypingPresence } from '@/features/collaboration/components/TypingPresence'
 import {
@@ -79,14 +80,17 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
             {controller.showSkeleton && (
               <motion.div
                 key="skeleton"
-                className="flex flex-1 flex-col"
+                data-testid="thread-skeleton-overlay"
+                className="pointer-events-none absolute inset-0 flex flex-col"
                 exit={{ opacity: 0, transition: controller.rowLeave }}
               >
                 <MessageListSkeleton />
               </motion.div>
             )}
           </AnimatePresence>
-          <ChatMessageList controller={controller} />
+          <ViewAskProvider conversationId={controller.currentConversation?.id}>
+            <ChatMessageList controller={controller} />
+          </ViewAskProvider>
         </div>
 
         {/* The status dock: one quiet line just above the composer, in the gap

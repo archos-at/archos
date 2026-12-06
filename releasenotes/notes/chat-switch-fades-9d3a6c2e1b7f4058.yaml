@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-25
+fixes:
+  - >
+    Switching to another chat now fades its messages in instead of swapping
+    them in a single frame.

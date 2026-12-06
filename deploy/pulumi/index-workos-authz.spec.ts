@@ -44,15 +44,12 @@ describe("WorkOS authorization rollout runs with the deploy", () => {
     );
   }, 120_000);
 
-  it("carries folder grants over only after the frontend, the migrations and the catalog", () => {
-    expect(graph.waitsOn(JOB, "grid-app-folder-grants", DEPLOYMENT, "frontend")).toBe(true);
-    expect(graph.waitsOn(JOB, "grid-app-folder-grants", JOB, "grid-app-migrate")).toBe(true);
-    expect(graph.waitsOn(JOB, "grid-app-folder-grants", JOB, "grid-app-authz-catalog")).toBe(true);
+  it("no longer carries folder grants over: both stacks finished the carry-over, and every later run was a no-op", () => {
+    expect(commands.has("grid-app-folder-grants")).toBe(false);
   });
 
   it("never makes the frontend wait on WorkOS", () => {
     expect(graph.waitsOn(DEPLOYMENT, "frontend", JOB, "grid-app-authz-catalog")).toBe(false);
-    expect(graph.waitsOn(DEPLOYMENT, "frontend", JOB, "grid-app-folder-grants")).toBe(false);
   });
 
   it("runs only bundles the frontend image builds, from scripts that exist", () => {
@@ -64,7 +61,7 @@ describe("WorkOS authorization rollout runs with the deploy", () => {
     const listEnd = loop?.findIndex((word) => word.endsWith(";")) ?? -1;
     expect(listEnd, "deploy/Dockerfile has no `for script in ...;` RUN loop").toBeGreaterThan(2);
     const bundled = (loop ?? []).slice(3, listEnd + 1).map((word) => (word.endsWith(";") ? word.slice(0, -1) : word));
-    for (const job of ["grid-app-authz-catalog", "grid-app-folder-grants"]) {
+    for (const job of ["grid-app-authz-catalog"]) {
       const command = commands.get(job) ?? [];
       expect(command[0]).toBe("node");
       const bundle = /^dist-scripts\/(.+)\.mjs$/.exec(command[1] ?? "");
@@ -81,7 +78,7 @@ describe("WorkOS authorization rollout runs with the deploy", () => {
         paths: instruction.getArguments().map((argument) => argument.getValue()),
       }));
     expect(copies).toContainEqual({
-      flags: ["from=builder", "chown=nextjs:nodejs"],
+      flags: ["link=null", "from=builder", "chown=1001:1001"],
       paths: ["/app/dist-scripts", "./dist-scripts"],
     });
   });

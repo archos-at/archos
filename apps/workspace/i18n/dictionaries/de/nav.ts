@@ -44,8 +44,6 @@ export const nav: typeof en.nav = {
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
     settings: 'Projekteinstellungen',
-    settingsShort: 'Projekt',
-    filesShort: 'Ablage',
     intake: 'Einrichtung',
     setup: 'Einrichtung',
   },
@@ -55,7 +53,7 @@ export const nav: typeof en.nav = {
   },
   sectionSubtitles: {
     automation:
-      'Was {productName} erledigt hat, während Sie weg waren, was als Nächstes ansteht — und die Skills, mit denen es arbeitet.',
+      'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake: 'Geführtes Briefing für dieses Projekt.',
@@ -106,16 +104,11 @@ export const nav: typeof en.nav = {
     showAll: 'Alle Projekte anzeigen',
   },
   inboundMailWaiting: '{count, plural, one {# E-Mail wartet auf Ablage} other {# E-Mails warten auf Ablage}}',
-  tabBar: {
-    label: 'Hauptnavigation',
-    more: 'Mehr',
-    moreSheet: {
-      title: 'Mehr',
-      description: 'Weitere Bereiche und das Konto.',
-      close: 'Schließen',
-      project: 'Projekt',
-      account: 'Konto',
-    },
+  phoneMenu: {
+    open: 'Menü öffnen',
+    title: 'Menü',
+    news: 'Neues im Menü',
+    place: '{place}, Menü öffnen',
   },
   search: {
     open: 'Suche',

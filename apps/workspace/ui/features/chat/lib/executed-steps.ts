@@ -1,5 +1,6 @@
 import { skillActivityOf, skillLabel } from '@/features/skills/lib/skill-activity'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 
 export interface ExecutedStep {
   key: string
@@ -12,52 +13,27 @@ export interface ExecutedStep {
 
 const LEGAL_DATABASE = 'ris'
 
-const TOOL_LABEL_KEYS: Record<string, string> = {
-  web_search_tool: 'webSearch',
+const STORED_TURN_LABEL_KEYS: Record<string, string> = {
   advanced_web_search_tool: 'webSearch',
   ris_search_tool: LEGAL_DATABASE,
   ris_fetch_tool: LEGAL_DATABASE,
-  law_lookup: LEGAL_DATABASE,
   ris_lookup_tool: LEGAL_DATABASE,
   ris_catalog_lookup_tool: LEGAL_DATABASE,
-  knowledge_search: 'corpus',
-  project_lookup: 'otherProjects',
-  read_passage: 'reading',
-  ifc_query: 'model',
-  ifc_measure: 'measure',
-  dxf_measure: 'measure',
-  // A page of a PDF drawing read and measured from the file (ADR-0190).
-  drawing_measure: 'measure',
   // Retired for `look` (ADR-0128); a read-side alias, because stored turns carry it.
   view_knowledge_image: 'drawing',
-  surface_documents: 'documents',
-  list_files: 'documents',
-  remember: 'note',
   emit_card: 'card',
   compliance_check: 'compliance',
-  write_file: 'draft',
-  read_file: 'draft',
-  edit_file: 'draft',
-  ls: 'draft',
-  file_draft: 'filing',
   submit_draft: 'filing',
-  create_task: 'task',
-  look: 'drawing',
-  room: 'annotations',
-  point: 'annotations',
-  highlight: 'annotations',
-  marks: 'annotations',
-  mark: 'annotations',
-  reply: 'annotations',
   document_annotations: 'annotations',
-  propose_file_change: 'fileProposal',
   move_document: 'fileProposal',
   rename_document: 'fileProposal',
   create_folder: 'fileProposal',
   assign_document: 'fileProposal',
   set_doc_class: 'fileProposal',
-  call: 'workspace',
+  deep_research: 'deepResearch',
 }
+
+const TOOL_LABEL_KEYS: Record<string, string> = { ...STORED_TURN_LABEL_KEYS, ...TOOL_STEP_KINDS }
 
 export const stepNameLabel = (tool: string, t: (key: string) => string): string | null => {
   const key = TOOL_LABEL_KEYS[tool]
@@ -86,12 +62,16 @@ const ESTATE_LABEL_KEYS: Record<string, string> = {
   grep: 'documents',
 }
 
-const OFF_ESTATE: ReadonlySet<string> = new Set(['drafts', 'skills'])
+const OWN_FILE_LABEL_KEYS: Readonly<Record<string, string | undefined>> = {
+  drafts: 'draft',
+  skills: undefined,
+  results: 'results',
+  history: 'history',
+}
 
 const toolLabelKey = (tool: string, mount: unknown): string | undefined => {
   if (typeof mount === 'string' && ESTATE_LABEL_KEYS[tool]) {
-    if (mount === 'skills') return undefined
-    return OFF_ESTATE.has(mount) ? 'draft' : ESTATE_LABEL_KEYS[tool]
+    return mount in OWN_FILE_LABEL_KEYS ? OWN_FILE_LABEL_KEYS[mount] : ESTATE_LABEL_KEYS[tool]
   }
   return TOOL_LABEL_KEYS[tool]
 }

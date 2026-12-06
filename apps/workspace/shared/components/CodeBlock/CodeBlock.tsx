@@ -49,7 +49,7 @@ export const CodeBlock: FC<CodeBlockProps> = ({
         </span>
         <button
           type="button"
-          onClick={handleCopy}
+          onClick={() => void handleCopy()}
           aria-label={copied ? t('codeBlock.copied') : t('codeBlock.copyCode')}
           className="text-subtle hover:text-primary inline-flex min-h-7 items-center gap-1 rounded-full px-2 text-xs pointer-coarse:min-h-11 pointer-coarse:px-3 transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         >

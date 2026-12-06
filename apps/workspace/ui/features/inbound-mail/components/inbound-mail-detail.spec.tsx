@@ -105,12 +105,15 @@ describe('the mail pane', () => {
     expect(screen.getByTestId('not-staged-original')).toHaveTextContent('download it above under “Details”')
   })
 
-  it('has one primary that names the act, and says what dismissing does', () => {
+  it('files a mail with nothing left to ask in one press, offers „Change …“ beside it, and says what dismissing does', () => {
     renderDetail('member-verified')
-    const open = screen.getByTestId('decision-open')
-    expect(open).toHaveTextContent('Review and file …')
-    expect(open.className).toContain('bg-primary')
-    expect(open).toHaveAccessibleDescription('Shows what goes where first. Nothing is filed until you confirm.')
+    const file = screen.getByTestId('decision-file')
+    expect(file).toHaveTextContent('File')
+    expect(file.className).toContain('bg-primary')
+    expect(file).toHaveAccessibleDescription('Files everything as shown above.')
+    expect(screen.getByTestId('decision-open')).toHaveTextContent('Change …')
+    expect(screen.getByTestId('decision-open').className).not.toContain('bg-primary')
+    expect(screen.getByTestId('filing-where-text')).toHaveTextContent('Mail text')
     expect(screen.getByTestId('decision-dismiss').className).not.toContain('bg-primary')
     expect(screen.getByTestId('decision-dismiss-note')).toHaveTextContent(/^Dismissing acts only in \S+, not in the mail program, and can be restored for 7 days\.$/)
     expect(screen.getByTestId('decision-dismiss')).toHaveAccessibleDescription(screen.getByTestId('decision-dismiss-note').textContent ?? '')
@@ -1159,5 +1162,33 @@ describe('the mail’s text and its follow', () => {
     await userEvent.click(control)
     await waitFor(() => expect(unfollow).toHaveBeenCalled())
     await waitFor(() => expect(control).not.toBeChecked())
+  })
+})
+
+const TEXT_LOADING = 'Loading the text …'
+
+describe('the text of a mail someone else handled meanwhile', () => {
+  it('reloads the mail instead of offering a retry the server will refuse again', async () => {
+    const fixture = DETAIL_VARIANTS['member-verified']
+    const client = fixtureClient({ detail: fixture })
+    vi.spyOn(client, 'text').mockRejectedValue(new Error('gone'))
+    vi.spyOn(client, 'get').mockResolvedValue({ ...fixture.view, status: 'handled' })
+    render(
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+    )
+    expect(screen.getByRole('status', { name: TEXT_LOADING })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('status', { name: TEXT_LOADING })).not.toBeInTheDocument())
+    expect(client.get).toHaveBeenCalled()
+    expect(screen.queryByText('The text could not be loaded.')).not.toBeInTheDocument()
+  })
+
+  it('still offers the retry while the mail is waiting, where a second try can succeed', async () => {
+    const fixture = DETAIL_VARIANTS['member-verified']
+    const client = fixtureClient({ detail: fixture })
+    vi.spyOn(client, 'text').mockRejectedValue(new Error('network'))
+    render(
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+    )
+    expect(await screen.findByText('The text could not be loaded.')).toBeInTheDocument()
   })
 })

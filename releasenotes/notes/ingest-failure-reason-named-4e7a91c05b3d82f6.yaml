@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-22
 operators:
   - >
     A failed document read now says what went wrong in PostHog. The

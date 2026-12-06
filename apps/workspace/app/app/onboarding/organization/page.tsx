@@ -55,7 +55,7 @@ const OrganizationOnboardingPage = (): ReactNode => {
       createdName={createdName}
       error={error}
       onCreate={create}
-      onSignOut={() => signOut()}
+      onSignOut={() => void signOut()}
     />
   )
 }

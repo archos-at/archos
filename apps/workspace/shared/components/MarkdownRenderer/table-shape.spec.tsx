@@ -17,6 +17,14 @@ const CHECK = [
 ].join('\n')
 
 describe('an answer table', () => {
+  it('sets its header row apart from the zebra rows: an 8% ink fill, ink text, a 35% ink rule below', () => {
+    const { container } = render(<MarkdownRenderer content={CHECK} />)
+    expect(container.querySelector('thead')?.className).toContain('bg-foreground/8')
+    const head = container.querySelector('th')?.className ?? ''
+    expect(head).toContain('text-foreground')
+    expect(head).toContain('border-foreground/35')
+  })
+
   it('tallies a Status column above the rows', () => {
     render(<MarkdownRenderer content={CHECK} />)
     expect(screen.getByTestId('status-tally').textContent).toContain('2 erfüllt')

@@ -17,6 +17,7 @@ import {
 import { TEXT_FIXTURES } from './text-fixtures'
 import { MAIL_ATTACHMENT_FILE, MAIL_PROJECT_ID, MAIL_THREAD_FILE } from './mail-fixtures'
 import { DRAWING_FIXTURE } from './drawing-fixtures'
+import { isPhotoVariant, photoFixture } from './photo-fixtures'
 import { REVIEW_FIXTURE, REVIEW_PERMISSIONS } from './review-fixtures'
 import { ScrollRailIntoView } from './scroll-rail-into-view'
 import { SettlingPreview } from './settling-preview'
@@ -64,15 +65,17 @@ export default function FilePreviewDevPage({
     ? officeFixture(variant)
     : isPdfVariant(variant)
       ? pdfFixture(variant)
-      : variant === 'drawing'
-        ? DRAWING_FIXTURE
-        : variant === 'search-hit'
-          ? SEARCH_HIT_FIXTURE
-          : variant === 'mail-thread'
-            ? MAIL_THREAD_FILE
-            : variant === 'mail-attachment'
-              ? MAIL_ATTACHMENT_FILE
-              : null
+      : isPhotoVariant(variant)
+        ? photoFixture(variant)
+        : variant === 'drawing'
+          ? DRAWING_FIXTURE
+          : variant === 'search-hit'
+            ? SEARCH_HIT_FIXTURE
+            : variant === 'mail-thread'
+              ? MAIL_THREAD_FILE
+              : variant === 'mail-attachment'
+                ? MAIL_ATTACHMENT_FILE
+                : null
 
   return (
     <FilePreviewDialog

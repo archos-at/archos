@@ -24,6 +24,10 @@ PLAN = "Brandschutzkonzept.pdf"
 SHEET = "Kostenaufstellung.xlsx"
 
 
+def _target(file_name: str):
+    return rp.PassageTarget(collection="base_corpus", file_name=file_name, shelf=None)
+
+
 def _document(file_name: str, display_title: str | None = None) -> SimpleNamespace:
     return SimpleNamespace(file_name=file_name, display_title=display_title, summary=None, tags=None)
 
@@ -110,7 +114,7 @@ def store(monkeypatch):
     monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _documents)
     monkeypatch.setattr(
         "agent.knowledge.scoping.get_scoped_collections_from_context",
-        lambda: [ScopedCollection("oib_knowledge", Shelf.BASE)],
+        lambda: [ScopedCollection("base_corpus", Shelf.BASE)],
     )
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
@@ -120,7 +124,7 @@ def store(monkeypatch):
 def _builder() -> MagicMock:
     builder = MagicMock()
     builder.get_function_config = MagicMock(
-        return_value=KnowledgeRetrievalConfig(collection_name="oib_knowledge", include_base_collection=True)
+        return_value=KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
     )
     return builder
 
@@ -413,7 +417,7 @@ class TestWhatTheStoreIsAsked:
             ]
         }
         assert call["top_k"] == rp._MAX_OUTLINE_CHUNKS == 160
-        assert call["collection"] == "oib_knowledge"
+        assert call["collection"] == "base_corpus"
 
     async def test_the_fetch_names_the_document_alone(self, store):
         store.outline_chunks = _oib_outline()
@@ -440,8 +444,8 @@ class TestWhatTheStoreIsAsked:
     def test_both_filters_survive_the_real_translator(self):
         from knowledge_layer.vector_store import translate
 
-        assert translate(rp._outline_filters(OIB)) is not None
-        assert translate(rp._whole_document_filters(OIB)) is not None
+        assert translate(rp._outline_filters(_target(OIB))) is not None
+        assert translate(rp._whole_document_filters(_target(OIB))) is not None
 
 
 class TestADocumentWhosePageLabelIsNotAPage:
@@ -470,7 +474,7 @@ class TestADocumentWhosePageLabelIsNotAPage:
 
 class TestTheDepthClauseMatchesTheRecheck:
     def test_the_clause_asks_for_both_spellings(self):
-        assert rp._outline_filters(OIB)["$and"][1]["$or"][1:] == [
+        assert rp._outline_filters(_target(OIB))["$and"][1]["$or"][1:] == [
             {"clause_depth": {"$in": [1, 2]}},
             {"clause_depth": {"$in": ["1", "2"]}},
         ]
@@ -480,7 +484,7 @@ class TestTheDepthClauseMatchesTheRecheck:
 
         asked = [
             depth
-            for clause in rp._outline_filters(OIB)["$and"][1]["$or"][1:]
+            for clause in rp._outline_filters(_target(OIB))["$and"][1]["$or"][1:]
             for depth in clause["clause_depth"]["$in"]
         ]
 

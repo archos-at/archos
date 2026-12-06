@@ -1,4 +1,8 @@
+import { rememberInks } from '@/lib/person-inks/known'
+import type { PersonInks } from '@/lib/person-inks/wire'
 import { ROOM_PEER_HEADER } from './peer-header'
+import { annotationRecheckResponseSchema, type AnnotationRecheckResponse } from './recheck-wire'
+import { sitePhotoCheckSchema, type SitePhotoCheck, type SitePhotoDecision } from './site-photo-wire'
 import {
   projectMarksHref,
   projectMarksResponseSchema,
@@ -19,6 +23,13 @@ import {
   type UpdateAnnotationRequest,
   type UpdateReplyRequest,
 } from './types'
+import { annotationBatchResponseSchema, type CreateAnnotationBatchRequest } from './batch-wire'
+import type { NotRaisedView, SetAsideRequest } from './set-aside-wire'
+
+export interface AnnotationBatchResponse {
+  annotations: AnnotationView[]
+  notRaised: NotRaisedView[]
+}
 
 export type AnnotationFetch = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -36,7 +47,7 @@ export class AnnotationRequestError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   run: AnnotationFetch,
   path: string,
   init: RequestInit,
@@ -62,7 +73,7 @@ export interface WriteOptions {
   run?: AnnotationFetch
 }
 
-const json = (method: string, payload: unknown, peerId?: string | null): RequestInit => ({
+export const json = (method: string, payload: unknown, peerId?: string | null): RequestInit => ({
   method,
   headers: { 'content-type': 'application/json', ...(peerId ? { [ROOM_PEER_HEADER]: peerId } : {}) },
   body: JSON.stringify(payload),
@@ -73,15 +84,22 @@ export const annotationsPath = (documentId: string) => `${documentPath(documentI
 const annotationPath = (documentId: string, annotationId: string) =>
   `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}`
 
-const one = (value: unknown) => annotationResponseSchema.parse(value).annotation
+const inked = <T extends { inks?: PersonInks }>(view: T): T => {
+  rememberInks(view.inks)
+  return view
+}
+
+const one = (value: unknown) => inked(annotationResponseSchema.parse(value).annotation)
 
 export function listAnnotations(
   documentId: string,
   run: AnnotationFetch = defaultFetch
 ): Promise<AnnotationListResponse> {
-  return request(run, annotationsPath(documentId), { method: 'GET' }, (value) =>
-    annotationListResponseSchema.parse(value)
-  )
+  return request(run, annotationsPath(documentId), { method: 'GET' }, (value) => {
+    const list = annotationListResponseSchema.parse(value)
+    list.annotations.forEach(inked)
+    return list
+  })
 }
 
 export function getAnnotation(
@@ -100,6 +118,68 @@ export function createAnnotation(
   return request(run, annotationsPath(documentId), json('POST', input, peerId), one)
 }
 
+export function recheckMarks(
+  newerId: string,
+  olderId: string,
+  run: AnnotationFetch = defaultFetch
+): Promise<AnnotationRecheckResponse> {
+  return request(run, `${annotationsPath(newerId)}/recheck`, json('POST', { older: olderId }), (value) =>
+    annotationRecheckResponseSchema.parse(value)
+  )
+}
+
+const sitePhotoCheckPath = (photoId: string) => `${documentPath(photoId)}/site-photo-check`
+
+export function readSitePhotoCheck(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), { method: 'GET' }, (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function checkSitePhoto(photoId: string, run: AnnotationFetch = defaultFetch): Promise<SitePhotoCheck> {
+  return request(run, sitePhotoCheckPath(photoId), json('POST', {}), (value) => sitePhotoCheckSchema.parse(value))
+}
+
+export function decideSitePhotoProposal(
+  photoId: string,
+  annotationId: string,
+  decision: SitePhotoDecision,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, `${sitePhotoCheckPath(photoId)}/${encodeURIComponent(annotationId)}`, json('POST', { decision }, peerId), one)
+}
+
+export const annotationBatchPath = (documentId: string) => `${annotationsPath(documentId)}/batch`
+
+export function createAnnotationBatch(
+  documentId: string,
+  input: CreateAnnotationBatchRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationBatchResponse> {
+  return request(run, annotationBatchPath(documentId), json('POST', input, peerId), (value) => {
+    const parsed = annotationBatchResponseSchema.parse(value)
+    return { annotations: parsed.annotations.map(inked), notRaised: parsed.notRaised ?? [] }
+  })
+}
+
+const setAsidePath = (documentId: string, annotationId: string) =>
+  `${annotationsPath(documentId)}/${encodeURIComponent(annotationId)}/set-aside`
+
+export function setFindingAside(
+  documentId: string,
+  annotationId: string,
+  input: SetAsideRequest,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('POST', input, peerId), one)
+}
+
+export function undoFindingSetAside(
+  documentId: string,
+  annotationId: string,
+  { peerId, run = defaultFetch }: WriteOptions = {}
+): Promise<AnnotationView> {
+  return request(run, setAsidePath(documentId, annotationId), json('DELETE', {}, peerId), one)
+}
+
 export function updateAnnotation(
   documentId: string,
   annotationId: string,
@@ -115,9 +195,11 @@ export function updateAnnotationWithWake(
   input: UpdateAnnotationRequest,
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<AnnotationResponse> {
-  return request(run, annotationPath(documentId, annotationId), json('PATCH', input, peerId), (value) =>
-    annotationResponseSchema.parse(value)
-  )
+  return request(run, annotationPath(documentId, annotationId), json('PATCH', input, peerId), (value) => {
+    const parsed = annotationResponseSchema.parse(value)
+    inked(parsed.annotation)
+    return parsed
+  })
 }
 
 export function replyToAnnotation(
@@ -126,9 +208,11 @@ export function replyToAnnotation(
   input: CreateReplyRequest,
   { peerId, run = defaultFetch }: WriteOptions = {}
 ): Promise<ReplyResponse> {
-  return request(run, `${annotationPath(documentId, annotationId)}/replies`, json('POST', input, peerId), (value) =>
-    replyResponseSchema.parse(value)
-  )
+  return request(run, `${annotationPath(documentId, annotationId)}/replies`, json('POST', input, peerId), (value) => {
+    const parsed = replyResponseSchema.parse(value)
+    inked(parsed.annotation)
+    return parsed
+  })
 }
 
 const replyPath = (documentId: string, annotationId: string, replyId: string) =>

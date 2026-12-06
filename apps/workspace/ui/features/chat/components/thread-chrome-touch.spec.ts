@@ -4,13 +4,11 @@ import { fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { productionSources, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { coarseFloorAxes } from '@/test-utils/touch-floor'
-import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
 import { useChatStore } from '@/features/chat/store'
 import { AnswerActions } from './AnswerActions'
 import { AnswerFeedback } from './AnswerFeedback'
 import { RetryThoroughButton } from './RetryThoroughButton'
 import { ChatArea } from '@/features/layout/components/ChatArea'
-import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
 import { SessionItem } from '@/features/layout/components/sessions-panel/session-item'
 import type { Session } from '@/features/layout/types'
 
@@ -168,18 +166,6 @@ describe('thread chrome on a phone', () => {
     const overlay = [...container.querySelectorAll('div')].find((el) => el.classList.contains('pointer-coarse:hidden'))
     expect(overlay).toBeDefined()
     expect([...(overlay as HTMLElement).classList]).toEqual(expect.arrayContaining(['animate-in']))
-  })
-
-  it('the toolbar title is not capped to a share of the row, and its status is not desktop-only', () => {
-    setConversation([
-      { ...question, id: 'run-1', role: 'assistant', messageType: 'agent_response', content: '', runLedger: setRunStatus(emptyRunLedger('run-1'), 'running') },
-    ])
-    const { container } = render(createElement(ChatToolbar, { conversationId: 'session-1', isCollaborationEnabled: false }))
-    expect(classesIn(container)).not.toContain('max-w-[64%]')
-    const status = container.querySelector('[data-status-surface="phone"]') as HTMLElement
-    expect(status).not.toBeNull()
-    expect(status.querySelector('[data-testid="research-running"]')).not.toBeNull()
-    expect([...status.classList]).toContain('flex')
   })
 
   it('the scroll-to-latest button is 44px to a finger and 36px to the eye, low in the list\'s end gap on a phone', async () => {

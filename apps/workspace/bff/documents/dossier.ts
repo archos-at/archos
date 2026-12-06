@@ -296,3 +296,8 @@ export function parseReadingCoverage(raw: unknown): ReadingCoverage | null {
     reasons,
   }
 }
+
+export function withMappedDrawings(coverage: ReadingCoverage | null, mappedDrawings: number): ReadingCoverage | null {
+  if (!coverage || mappedDrawings <= coverage.drawings) return coverage
+  return { ...coverage, drawings: Math.min(mappedDrawings, coverage.pages) }
+}

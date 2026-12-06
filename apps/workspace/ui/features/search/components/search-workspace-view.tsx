@@ -11,7 +11,9 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
 import { SearchField } from '@/components/ui/search-field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { PHONE_QUERY, useIsMobile } from '@/hooks/use-is-mobile'
+import { MobileLayoutOnly } from '@/components/ui/layout-only'
+import { PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
@@ -20,12 +22,13 @@ import { clearFilters } from '../lib/active-filters'
 import type { SearchExportFormat } from '../lib/search-client'
 import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
-import { useSearchReturn } from '../hooks/use-search-return'
+import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
 import { activeFilterCount, filtersByReading, officeSearchHref, withView, type SearchUrlState, type SearchView } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
+import { UnderstoodChips, understoodNone } from './understood-chips'
 import {
   ChoiceStrip,
   EmptyActions,
@@ -103,7 +106,8 @@ export function SearchWorkspaceView({
   const { locale } = useLocale()
   const router = useRouter()
   const from = useSearchReturn()
-  const sheetLayout = useIsMobile()
+  const toSearchPage = useSearchPageLink()
+  const sheetLayout = useIsMobileOnceKnown() === true
   const phone = useMediaQuery(PHONE_QUERY)
   const [sheetOpen, setSheetOpen] = useState(filtersOpen)
   const field = useRef<HTMLInputElement | null>(null)
@@ -184,6 +188,7 @@ export function SearchWorkspaceView({
   )
   const anyHits = visibleSections.some((section) => section.hits.length > 0)
   const total = visibleSections.reduce((sum, section) => sum + section.total, 0)
+  const similar = visibleSections.reduce((sum, section) => sum + (section.similar ?? 0), 0)
   const lowerBound = visibleSections.some((section) => section.totalIsLowerBound)
   const documents = sections.document as SectionView<DocumentHit> | undefined
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
@@ -206,7 +211,9 @@ export function SearchWorkspaceView({
       ? t('loading')
       : lowerBound
         ? t('summaryAtLeast', { count: total })
-        : t('total', { count: total })
+        : similar > 0 && similar < total
+          ? `${t('total', { count: total - similar })} · ${t('similar.status', { count: similar })}`
+          : t('total', { count: total })
   const buildingNote = filtersByReading(state) && !phone ? 'notes.buildingFiltered' : 'notes.buildingShort'
   const statusLine = status && building > 0 && anyHits && !loading ? `${status} · ${t(buildingNote, { count: building })}` : status
 
@@ -250,16 +257,19 @@ export function SearchWorkspaceView({
     ),
     officeWide ? null : (
       <Button key="office" asChild variant="secondary" size="sm">
-        <Link href={officeSearchHref(state)} data-testid="search-empty-office">
+        <Link href={toSearchPage(officeSearchHref(state))} data-testid="search-empty-office">
           {t('empty.wholeOffice')}
         </Link>
       </Button>
     ),
   ].filter(Boolean)
+  const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
   const emptyDescription =
     building > 0
       ? t('empty.reading', { count: building })
-      : filterCount > 0
+      : understoodEmpty
+        ? understoodEmpty
+        : filterCount > 0
         ? t('empty.withFilters')
         : oneKind
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
@@ -267,7 +277,7 @@ export function SearchWorkspaceView({
 
   return (
     <SearchFrame
-      rail={sheetLayout ? null : rail}
+      rail={rail}
       toolbar={
         <>
           <SearchToolbar
@@ -306,7 +316,7 @@ export function SearchWorkspaceView({
                     <Table2 aria-hidden />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                {sheetLayout ? (
+                <MobileLayoutOnly>
                   <Button
                     type="button"
                     variant="secondary"
@@ -319,13 +329,16 @@ export function SearchWorkspaceView({
                     <SlidersHorizontal aria-hidden />
                     {filterCount > 0 ? t('filters.toggleCount', { count: filterCount }) : t('filters.toggle')}
                   </Button>
-                ) : null}
+                </MobileLayoutOnly>
                 {savedSearches}
                 {onExport && state.view === 'register' ? <SearchExportMenu onExport={onExport} busy={exporting} /> : null}
               </>
             }
           />
           <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
+          {state.text.trim() ? (
+            <UnderstoodChips understood={response?.understood} text={state.text} onText={(text) => onStateChange({ ...state, text })} />
+          ) : null}
           {sheetLayout ? (
             <FilterSheet
               open={sheetOpen}
@@ -425,7 +438,7 @@ export function SearchWorkspaceView({
             <SearchResultList
               sections={sections}
               onLoadMore={onLoadMore}
-              text={state.text}
+              text={response?.understood ? response.understood.terms.join(' ') : state.text}
               activeKey={activeKey}
               listId={listId}
               optionId={optionId}

@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-11
 fixes:
   - >
     When you ask to see a model, a room or a storey, the 3D view now stays in

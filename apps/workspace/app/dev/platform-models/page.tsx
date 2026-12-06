@@ -11,22 +11,27 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { AGENT_GROUPS as REGISTRY } from '@/lib/model-config/agent-groups'
 
-const AGENT_GROUPS = REGISTRY.map(({ id, label, description }) => ({ id, label, description }))
+const AGENT_GROUPS = REGISTRY.map(({ id, label, description, requirements }) => ({
+  id,
+  label,
+  description,
+  requirements,
+}))
 
 const DEFAULTS = {
-  follow_ups: {
-    model: 'deepseek/deepseek-v4-flash',
-    updatedByEmail: 'owner@app.example',
-    updatedAt: '2026-07-28T09:00:00Z',
-    zdrSafe: true,
-  },
-  shallow_research: {
+  agent: {
     model: 'anthropic/claude-sonnet-5',
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-07-28T09:00:00Z',
     zdrSafe: true,
   },
-  deep_research_router: {
+  small: {
+    model: 'deepseek/deepseek-v4-flash',
+    updatedByEmail: 'owner@app.example',
+    updatedAt: '2026-07-28T09:00:00Z',
+    zdrSafe: true,
+  },
+  vision: {
     model: 'vendor/router-mini',
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-07-28T09:00:00Z',
@@ -39,26 +44,17 @@ const WORKFLOW_DEFAULTS = Object.fromEntries(
 )
 
 const EFFORTS = {
-  follow_ups: {
-    effort: 'none',
-    updatedByEmail: 'owner@app.example',
-    updatedAt: '2026-08-01T09:00:00Z',
-  },
-  deep_research: {
-    effort: 'xhigh',
+  vision: {
+    effort: 'high',
     updatedByEmail: 'owner@app.example',
     updatedAt: '2026-08-01T09:00:00Z',
   },
 }
 
 const WORKFLOW_EFFORTS: Record<string, string | null> = {
-  follow_ups: 'none',
-  clarifier: 'medium',
-  shallow_research: 'low',
-  deep_research: 'medium',
-  deep_research_router: 'none',
-  memory_reflection: 'medium',
-  ingest_vlm: null,
+  agent: 'medium',
+  small: 'none, medium',
+  vision: null,
 }
 
 const CATALOG = [

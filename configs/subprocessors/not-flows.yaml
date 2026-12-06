@@ -97,6 +97,7 @@ env:
   DST_ACCESS_KEY: the storage migration script's target, our own object store
   DST_ENDPOINT: the storage migration script's target, our own object store
   DST_SECRET_KEY: the storage migration script's target, our own object store
+  PHONE_AUDIT_BASE_URL: the phone audit script's target, our own app
   SRC_ACCESS_KEY: the storage migration script's source, our own object store
   SRC_ENDPOINT: the storage migration script's source, our own object store
   SRC_SECRET_KEY: the storage migration script's source, our own object store
@@ -156,6 +157,12 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extensions'
+    - 'js:@tiptap/markdown'
+    - 'js:@tiptap/pm'
+    - 'js:@tiptap/react'
+    - 'js:@tiptap/starter-kit'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
@@ -247,6 +254,7 @@ packages:
     - 'js:remark-gfm'
     - 'js:remark-math'
     - 'js:roughjs'
+    - 'js:saxes'
     - 'js:server-only'
     - 'js:sonner'
     - 'js:structured-headers'
@@ -284,6 +292,11 @@ packages:
     - 'js:pdfjs-dist'
     - 'js:@react-pdf/renderer'
     - 'js:geist'
+  'served from our own host to sandboxed HTML views (scripts/copy-view-libs.mjs, public/view-libs); opens no flow':
+    - 'js:chart.js'
+    - 'js:d3'
+    - 'js:lucide'
+    - 'js:three'
   'a client that connects only to the address we give it: a service in the cluster (in-cluster.yaml), our own routes, or a host a row names':
     - 'js:@payloadcms/db-postgres'
     - 'js:@payloadcms/storage-s3'
@@ -318,6 +331,7 @@ packages:
     - 'py:pyjwt'
     - 'py:redis'
     - 'py:sqlalchemy'
+    - 'py:websockets'
   'DNS lookups of a mail sender''s domain (DKIM, DMARC, SPF) through the cluster''s resolver; no message content':
     - 'js:mailauth'
   'the agent runtime and its frameworks: network only through the models and exporters the rows above name':

@@ -57,13 +57,15 @@ export function OpenMarksChip({
   file,
   name,
   className,
+  tabIndex,
 }: {
   file: OpenMarksSubject
   name: string
   className?: string
+  tabIndex?: number
 }): JSX.Element | null {
   if (!file.marks || !hasLiveMarks(file.marks)) return null
-  return <OpenMarksButton documentId={file.id} name={name} marks={file.marks} className={className} />
+  return <OpenMarksButton documentId={file.id} name={name} marks={file.marks} className={className} tabIndex={tabIndex} />
 }
 
 function OpenMarksButton({
@@ -71,11 +73,13 @@ function OpenMarksButton({
   name,
   marks,
   className,
+  tabIndex,
 }: {
   documentId: string
   name: string
   marks: MarkTally
   className?: string
+  tabIndex?: number
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -89,6 +93,7 @@ function OpenMarksButton({
             type="button"
             data-slot="open-marks"
             data-testid="open-marks"
+            tabIndex={tabIndex}
             aria-label={t('annotations.listedOpenIn', { marks: label, name })}
             onPointerDown={keep}
             onKeyDown={keep}

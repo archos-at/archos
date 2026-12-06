@@ -29,9 +29,10 @@ BODY = {
 
 
 class _Store:
-    def __init__(self, chunks: int = 3, exists: bool = True) -> None:
-        self.chunks, self.present = chunks, exists
+    def __init__(self, chunks: int = 3, exists: bool = True, documents: tuple[str, ...] = ()) -> None:
+        self.chunks, self.present, self.documents = chunks, exists, documents
         self.written: list[tuple[str, dict]] = []
+        self.keys: list[str] = []
         self.counted: list[tuple[str, dict]] = []
 
     def exists(self, scope: str) -> bool:
@@ -41,8 +42,13 @@ class _Store:
         self.counted.append((scope, filters))
         return self.chunks
 
-    def set_file_payloads(self, scope: str, payloads: dict) -> None:
+    def facet_counts(self, scope: str, key: str, filters: dict) -> dict[str, int]:
+        assert key == "document_id"
+        return {document_id: self.chunks for document_id in self.documents}
+
+    def set_file_payloads(self, scope: str, payloads: dict, *, key: str = "file_name") -> None:
         self.written.append((scope, payloads))
+        self.keys.append(key)
 
 
 @pytest.fixture
@@ -217,19 +223,21 @@ async def test_an_ingest_job_with_an_unknown_class_is_refused(ingest_app):
     assert await _ingest(app, licence_class="free_for_all") == 422
 
 
-async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_reingest_keeps_it(store, monkeypatch):
+@pytest.mark.parametrize("collection", ["base_corpus", "oib_knowledge"])
+async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_reingest_keeps_it(
+    store, monkeypatch, collection
+):
     from agent import corpus_store
-    from agent.oib_sync import COLLECTION_NAME
 
     marks: dict[str, object] = {"OIB-RL_2.pdf": corpus_store.FileMark(country_id="AT", edition_id="edition:rl2")}
     monkeypatch.setattr(corpus_store, "get_mark", lambda name: marks.get(name))
     monkeypatch.setattr(corpus_store, "set_mark", lambda name, mark: marks.__setitem__(name, mark))
 
     response = await _put(
-        {"file_name": "OIB-RL_2.pdf", "released": False}, path=f"/v1/collections/{COLLECTION_NAME}/knowledge-mark"
+        {"file_name": "OIB-RL_2.pdf", "released": False}, path=f"/v1/collections/{collection}/knowledge-mark"
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 200, "a BFF still on the old name during a rollout reaches the corpus row too"
     withdrawn = corpus_store.FileMark(country_id="AT", edition_id="edition:rl2", released=False)
     assert marks["OIB-RL_2.pdf"] == withdrawn
     assert withdrawn.job_config() == {"country_id": "AT", "knowledge_edition_id": "edition:rl2", "released": False}

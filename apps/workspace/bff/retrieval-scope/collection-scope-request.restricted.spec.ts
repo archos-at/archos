@@ -10,7 +10,7 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: vi.fn(async () => ({ role: 'project-editor', closed: false, readsBecauseClosed: false })),
 }))
-vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn() }))
+vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn(), personalConversationHidden: vi.fn(async () => false) }))
 vi.mock('@/lib/projects/repository', () => ({
   findProjectCollectionName: vi.fn(),
   findProjectTenancy: vi.fn(async () => ({ organizationId: 'org-1', deletedAt: null, status: 'active' })),
@@ -98,7 +98,6 @@ const chatTurn = { projectId: PROJECT_ID, conversationId: CONVERSATION_ID, inter
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('REQUIRE_AUTH', 'true')
-  vi.stubEnv('BASE_COLLECTION_NAME', 'oib_knowledge')
   vi.mocked(findProjectCollectionName).mockResolvedValue(PROJECT_COLLECTION)
   vi.mocked(findConversationTenancy).mockResolvedValue(null)
   vi.mocked(countGrantsForResource).mockResolvedValue(0)

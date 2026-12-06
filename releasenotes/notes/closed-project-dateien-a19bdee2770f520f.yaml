@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-19
 fixes:
   - >
     Dateien opens again in a closed project. You can read its files as before;

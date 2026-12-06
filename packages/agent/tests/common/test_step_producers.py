@@ -181,6 +181,33 @@ async def test_every_tool_call_is_a_started_and_a_finished_step_with_its_basenam
     assert all("passage" not in body.model_dump_json() and "secret" not in body.model_dump_json() for body in bodies)
 
 
+@tool(description="Read a file.")
+async def read_file(file_path: str) -> str:
+    return "the set-aside text"
+
+
+async def test_a_read_of_the_agents_own_files_names_which_ones() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([read_file]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    calls = [
+        {"name": "read_file", "args": {"file_path": "/large_tool_results/c0"}, "id": "c1"},
+        {"name": "read_file", "args": {"file_path": "/conversation_history/thread.md"}, "id": "c2"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    assert {body.step.mount for body in bodies if body.step.kind == "tool"} == {"results", "history"}
+
+
 async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
     async def work() -> None:
         with turn_status.step_scope("deep"):

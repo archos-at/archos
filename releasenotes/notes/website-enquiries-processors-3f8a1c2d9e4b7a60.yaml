@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-19
 improvements:
   - >
     The list of subprocessors now names Google Workspace and Attio. They handle

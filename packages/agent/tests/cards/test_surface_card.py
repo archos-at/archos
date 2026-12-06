@@ -7,8 +7,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from agent.cards.envelope import render_envelope_cards_contract
-from agent.cards.envelope import validate_model_card
+from agent.cards.model_cards import validate_model_card
 from agent.cards.models import answer_card_adapter
 from agent.cards.surface_card import SURFACE_EXCLUDED_LEAVES
 from agent.cards.surface_card import SURFACE_MAX_CHILDREN
@@ -128,14 +127,6 @@ class TestTheCardsInsideAreCardChecked:
         assert _refusal(card)
 
 
-class TestTheModelIsTaughtToCompose:
-    def test_the_contract_carries_the_shape_and_its_limits(self):
-        contract = render_envelope_cards_contract()
-        assert "COMPOSE." in contract
-        assert '"component": "Tabs"' in contract
-        assert "the surface 2 to 6 leaves" in contract
-
-
 def _text(component_id: str, text: str, **extra: Any) -> dict[str, Any]:
     return {"id": component_id, "component": "Text", "text": text, **extra}
 
@@ -159,11 +150,6 @@ class TestTextLeaves:
 
     def test_text_takes_no_other_prop(self):
         assert "takes only `text`" in _refusal(self._variants(_text("a", "x", variant="h1"), BASIS_B))
-
-    def test_the_contract_teaches_text_in_tabs(self):
-        contract = render_envelope_cards_contract()
-        assert '"component": "Text"' in contract
-        assert "Tabs" in contract
 
 
 class TestTextCitations:
@@ -350,23 +336,6 @@ class TestSurfaceIntegrity:
 
 
 class TestWhereASurfaceIsTaught:
-    def test_the_shape_hint_is_the_compose_rule(self):
-        from agent.cards.catalog import shape_hint_for
-
-        hint = shape_hint_for("surface") or ""
-        assert hint.startswith("COMPOSE.")
-        assert '"component": "Tabs"' in hint
-        assert "PLAIN TEXT" not in hint
-
-    def test_the_rendered_details_are_the_compose_rule(self):
-        from agent.cards.catalog import render_card_details
-        from agent.cards.envelope import compose_rule
-
-        assert render_card_details(["surface"]) == compose_rule()
-        with_another = render_card_details(["surface", "ifc_model_picker"])
-        assert with_another.endswith(compose_rule())
-        assert '"ifc_model_picker"' in with_another and "`Text` leaf is the one exception" in with_another
-
     def test_a_leaf_that_fails_is_repaired_from_its_own_shape(self):
         card = _tabs()
         del card["components"][1]["title"]
@@ -431,18 +400,6 @@ class TestWhereASurfaceIsTaught:
         from agent.cards.register import _build_tool_description
 
         assert '"surface"' not in _build_tool_description()
-
-    def test_the_chat_contract_still_offers_it(self):
-        assert '"surface"' in render_envelope_cards_contract()
-
-    def test_the_compose_rule_states_the_validators_limits(self):
-        from agent.cards import surface_card
-
-        contract = render_envelope_cards_contract()
-        assert f"2 to {surface_card.SURFACE_MAX_CHILDREN} children" in contract
-        assert f"2 to {surface_card.SURFACE_MAX_TABS} tabs" in contract
-        assert f"at most {surface_card.SURFACE_TEXT_MAX} characters" in contract
-        assert "envelope field" in contract
 
 
 class TestPipelineRecital:

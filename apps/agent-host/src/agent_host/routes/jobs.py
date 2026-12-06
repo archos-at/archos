@@ -131,40 +131,6 @@ _JOB_ROUTES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
         ),
     ),
     (
-        "POST",
-        "/v1/jobs/async/job/{job_id}/write-now",
-        "write_now",
-        dict(
-            tags=["async jobs"],
-            summary="Ask a running deep research to write its report from what it has",
-            description=(
-                "Records the reader's request; the worker stops researching after the current batch "
-                "and writes the report from the notes gathered so far. The job keeps running until the report is filed."
-            ),
-            responses={
-                400: {"description": "Job is not running"},
-                404: {"description": "Job not found"},
-            },
-        ),
-    ),
-    (
-        "POST",
-        "/v1/jobs/async/job/{job_id}/documents",
-        "add_document",
-        dict(
-            tags=["async jobs"],
-            summary="Add a document to the Grundlage of a running deep research",
-            description=(
-                "Records the reader's addition; the worker plans one dedicated research query for the "
-                "document in its next batch and the run block lists it beside the other Grundlage."
-            ),
-            responses={
-                400: {"description": "Job is not running"},
-                404: {"description": "Job not found"},
-            },
-        ),
-    ),
-    (
         "GET",
         "/v1/jobs/async/job/{job_id}/state",
         "get_job_state",
@@ -307,10 +273,13 @@ def _add_housekeeping_routes(app: FastAPI, job_store, db_url: str, expiry_second
         from agent import oib_sync
 
         from ..jobs.corpus_payloads import mark_corpus_chunks
+        from ..jobs.corpus_payloads import move_legacy_corpus_scope
 
         _require_internal_token(request)
+        moved = await asyncio.to_thread(move_legacy_corpus_scope)
         result = await asyncio.to_thread(oib_sync.sync, enqueue=enqueue_only, mark_chunks=mark_corpus_chunks)
         return {
+            "scope_moved": moved,
             "enqueued": result.enqueued,
             "ingested_recorded": result.ingested_recorded,
             "failed": result.failed,

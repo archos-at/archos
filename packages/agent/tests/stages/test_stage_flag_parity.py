@@ -26,13 +26,20 @@ def _mirrored_stages(source: str) -> dict[str, str]:
     return dict(entries)
 
 
+def _flagged() -> dict[str, str]:
+    return {spec.id: spec.flag_slug for spec in iter_stages() if spec.flag_slug is not None}
+
+
 def test_every_declared_stage_can_be_switched_on(mirror_source: str):
-    assert set(_mirrored_stages(mirror_source)) == {spec.id for spec in iter_stages()}
+    assert set(_mirrored_stages(mirror_source)) == set(_flagged())
 
 
 def test_each_stage_is_gated_by_the_slug_it_declares(mirror_source: str):
-    mirrored = _mirrored_stages(mirror_source)
-    assert {spec.id: spec.flag_slug for spec in iter_stages()} == mirrored
+    assert _flagged() == _mirrored_stages(mirror_source)
+
+
+def test_only_the_answer_check_runs_without_a_flag():
+    assert {spec.id for spec in iter_stages() if spec.flag_slug is None} == {"confidence"}
 
 
 def test_the_mirror_actually_parses(mirror_source: str):

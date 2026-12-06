@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from agent.cards.catalog import render_card_details
-from agent.cards.envelope import validate_model_card
 from agent.cards.formula_card import COVERAGE_OF_GATE
 from agent.cards.formula_card import MAX_SITE_EDITIONS
+from agent.cards.model_cards import validate_model_card
 from agent.common.knowledge_context import GATE_STATES
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context

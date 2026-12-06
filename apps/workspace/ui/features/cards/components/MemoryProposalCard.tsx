@@ -93,7 +93,7 @@ function BrowserWrittenMemoryCard({
     }
   }
 
-  const handleSaveOrg = () => save('/api/organization/memory', 'savedOrg')
+  const handleSaveOrg = () => void save('/api/organization/memory', 'savedOrg')
   const handleSaveProject = () => {
     if (!projectId) return
     void save(`/api/projects/${projectId}/memory`, 'savedProject')

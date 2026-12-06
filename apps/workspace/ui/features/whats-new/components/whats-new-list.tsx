@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Chip, ChipCount } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { formatDayRange } from '@/lib/format'
 import { whatsNewCopy } from '@/i18n/namespaces/whats-new'
 import type {
   LocalizedReleaseNote,
@@ -120,14 +121,7 @@ function AreaFilter({ list, address, t }: { list: LocalizedReleaseNoteList; addr
 export function weekTitle(week: LocalizedReleaseNoteWeek, locale: string, unreleased: string): string {
   if (week.kind === 'version' && week.version) return week.version
   if (!week.date) return unreleased
-  const format = new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-  const start = new Date(`${week.date}T00:00:00Z`)
-  return week.dateEnd ? format.formatRange(start, new Date(`${week.dateEnd}T00:00:00Z`)) : format.format(start)
+  return formatDayRange(week.date, week.dateEnd ?? week.date, locale === 'de' ? 'de-AT' : 'en-GB', 'long')
 }
 
 export function groupByArea(

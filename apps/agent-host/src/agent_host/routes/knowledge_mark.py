@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from dataclasses import replace
 from typing import Any
 
@@ -32,7 +33,8 @@ def _mark(collection: str, update: KnowledgeMarkUpdate) -> int | None:
 
     remembered = _remember_corpus_country(collection, update)
     store = _store()
-    chunks = store.count(collection, {"file_name": update.file_name}) if store.exists(collection) else 0
+    marked = _marked_document(store, collection, update)
+    chunks = store.count(collection, marked.counted()) if store.exists(collection) else 0
     if not chunks:
         return 0 if remembered else None
     licence = {
@@ -49,16 +51,51 @@ def _mark(collection: str, update: KnowledgeMarkUpdate) -> int | None:
         payload[COUNTRY_FIELD] = update.country_id
     if "released" in named:
         payload[RELEASED_FIELD] = update.released
-    store.set_file_payloads(collection, {update.file_name: payload})
+    if marked.document_id:
+        store.set_file_payloads(collection, {marked.document_id: payload}, key="document_id")
+    if marked.file_name:
+        store.set_file_payloads(collection, {marked.file_name: payload}, key="file_name")
     return chunks
+
+
+class AmbiguousMark(Exception): ...
+
+
+@dataclass(frozen=True)
+class _Marked:
+    document_id: str | None
+    file_name: str | None
+
+    def counted(self) -> dict[str, Any]:
+        by_id, by_name = {"document_id": self.document_id}, {"file_name": self.file_name}
+        if self.document_id and self.file_name:
+            return {"$or": [by_id, by_name]}
+        return by_id if self.document_id else by_name
+
+
+def _marked_document(store: Any, collection: str, update: KnowledgeMarkUpdate) -> _Marked:
+    from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
+
+    holders = (
+        set(store.facet_counts(collection, DOCUMENT_ID_FIELD, {"file_name": update.file_name}))
+        if store.exists(collection)
+        else set()
+    )
+    if update.document_id is not None:
+        document_id = str(update.document_id)
+        return _Marked(document_id, update.file_name if holders <= {document_id} else None)
+    if len(holders) > 1:
+        raise AmbiguousMark(update.file_name)
+    return _Marked(next(iter(holders), None), update.file_name)
 
 
 def _remember_corpus_country(collection: str, update: KnowledgeMarkUpdate) -> bool:
     from agent import corpus_store
+    from agent.common.source_kinds import current_collection
     from agent.oib_sync import COLLECTION_NAME
 
     named = update.model_fields_set
-    if collection != COLLECTION_NAME or not named & {"country_id", "released"}:
+    if current_collection(collection) != COLLECTION_NAME or not named & {"country_id", "released"}:
         return False
     current = corpus_store.get_mark(update.file_name) or corpus_store.FileMark()
     changed = {field: getattr(update, field) for field in ("country_id", "edition_id", "released") if field in named}
@@ -84,6 +121,11 @@ def add_knowledge_mark_routes(router: APIRouter) -> None:
             raise HTTPException(status_code=409, detail="this deployment has no Qdrant store") from e
         try:
             chunks = await asyncio.to_thread(_mark, collection_name, request)
+        except AmbiguousMark:
+            raise HTTPException(
+                status_code=409,
+                detail={"reason": "ambiguous_name", "message": f"More than one document is '{request.file_name}'"},
+            ) from None
         except Exception as e:
             logger.exception("Marking %s in %s failed", request.file_name, collection_name)
             raise HTTPException(status_code=502, detail="the vector store refused the knowledge mark") from e

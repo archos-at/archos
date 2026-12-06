@@ -17,7 +17,7 @@ const KB_WIRE: WireCitationSource = {
   content: '[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12',
   title: 'OIB-Richtlinie 2',
   citation_key: 'oib-rl_2_ausgabe_mai_2023.pdf, p.12',
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   source_type: 'knowledge_layer',
   tool: 'knowledge_search',
   origin: 'kb',
@@ -89,6 +89,22 @@ describe('citationFromWire', () => {
   test('drops unknown to undefined so it renders as no badge, not a hedge', () => {
     expect(citationFromWire({ ...KB_WIRE, binding_status: 'unknown' }).bindingStatus).toBeUndefined()
     expect(citationFromWire(KB_WIRE).bindingStatus).toBeUndefined()
+  })
+})
+
+describe('citationFromWire — the stored document id', () => {
+  const ID = '3f1c2a7e-9b4d-4c1e-8a2f-5d6e7f809a1b'
+  const wire = (stored_document_id: string | null): WireCitationSource => ({
+    content: '[KB] Plan.pdf, p.3',
+    file_name: 'Plan.pdf',
+    document_id: `doc:id:${stored_document_id}`,
+    stored_document_id,
+  })
+
+  test('carries a document id, and drops anything else so the preview falls back to the name', () => {
+    expect(citationFromWire(wire(ID)).storedDocumentId).toBe(ID)
+    expect(citationFromWire(wire('Plan.pdf')).storedDocumentId).toBeUndefined()
+    expect(citationFromWire(wire(null)).storedDocumentId).toBeUndefined()
   })
 })
 

@@ -22,6 +22,8 @@ from agent.common.budget_snapshot import INGEST_ACTIVITY
 from agent.common.budget_snapshot import BudgetExceededError
 from agent.common.budget_snapshot import BudgetSnapshot
 from agent.common.provider_usage import ACCOUNTING_FIELDS
+from agent.common.provider_usage import PROVIDER_GENERATION_ID_KEY
+from agent.common.provider_usage import PROVIDER_USAGE_KEY
 from agent.common.provider_usage import as_int as _as_int
 from agent.common.provider_usage import install_chat_stream_cost_carrier
 from agent.common.provider_usage import model_id_once
@@ -92,6 +94,14 @@ class UsageEvent:
         }
 
 
+def _provider_generation_id(llm_output: Mapping[str, Any], response_metadata: Mapping[str, Any]) -> str | None:
+    for source in (response_metadata, llm_output):
+        candidate = source.get(PROVIDER_GENERATION_ID_KEY)
+        if isinstance(candidate, str) and candidate:
+            return candidate
+    return None
+
+
 def extract_usage_event(response: Any) -> UsageEvent | None:
     llm_output = getattr(response, "llm_output", None) or {}
     usage = llm_output.get("token_usage") or llm_output.get("usage") or {}
@@ -105,10 +115,10 @@ def extract_usage_event(response: Any) -> UsageEvent | None:
     except AttributeError, IndexError:
         generation = None
     if message is not None:
-        generation_id = getattr(message, "id", None)
         response_metadata = getattr(message, "response_metadata", None) or {}
+        generation_id = _provider_generation_id(llm_output, response_metadata) or getattr(message, "id", None)
         if not usage:
-            usage = response_metadata.get("token_usage") or {}
+            usage = response_metadata.get(PROVIDER_USAGE_KEY) or {}
         if not usage:
             usage = _usage_from_langchain_metadata(
                 getattr(message, "usage_metadata", None), response_metadata.get(RESPONSES_ACCOUNTING_KEY)
@@ -347,6 +357,14 @@ def _provider_accounting(usage: Any) -> dict[str, Any] | None:
     return accounting or None
 
 
+def _carry_responses_usage(message: Any, accounting: dict[str, Any] | None) -> None:
+    if accounting:
+        message.response_metadata[RESPONSES_ACCOUNTING_KEY] = dict(accounting)
+    usage = _usage_from_langchain_metadata(getattr(message, "usage_metadata", None), accounting)
+    if usage:
+        message.response_metadata[PROVIDER_USAGE_KEY] = usage
+
+
 def install_responses_cost_carrier() -> bool:
     try:
         from langchain_openai.chat_models import base as lc_openai
@@ -364,9 +382,8 @@ def install_responses_cost_carrier() -> bool:
         result = original(response, *args, **kwargs)
         try:
             accounting = _provider_accounting(getattr(response, "usage", None))
-            if accounting:
-                for generation in result.generations:
-                    generation.message.response_metadata[RESPONSES_ACCOUNTING_KEY] = dict(accounting)
+            for generation in result.generations:
+                _carry_responses_usage(generation.message, accounting)
         except Exception:  # noqa: BLE001 - accounting must never break an answer
             logger.warning("Could not carry the Responses usage cost", exc_info=True)
         return result

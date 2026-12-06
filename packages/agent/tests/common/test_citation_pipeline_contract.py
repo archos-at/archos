@@ -132,7 +132,7 @@ class TestProducerParserContract:
     OIB = Hit(
         file_name="oib-rl_2_ausgabe_mai_2023.pdf",
         page=12,
-        collection="oib_knowledge",
+        collection="base_corpus",
         doc_class="oib_guideline",
         body="Brandabschnitte sind so auszubilden, dass eine Brandausbreitung begrenzt wird.",
     )
@@ -163,7 +163,7 @@ class TestProducerParserContract:
         second = Hit(
             file_name="erlaeuterungen_oib-rl_2.pdf",
             page=3,
-            collection="oib_knowledge",
+            collection="base_corpus",
             doc_class="oib_explanatory_note",
             body="Erlaeuternde Bemerkungen zur Richtlinie 2.",
         )
@@ -179,7 +179,7 @@ class TestProducerParserContract:
         loose = Hit(file_name="lose_notiz.pdf", page=2, body="Handnotiz ohne Collection.")
         loose_entry, oib_entry = roundtrip(loose, self.OIB)
         assert (loose_entry.collection, loose_entry.doc_class) == (None, None)
-        assert (oib_entry.collection, oib_entry.doc_class) == ("oib_knowledge", "oib_guideline")
+        assert (oib_entry.collection, oib_entry.doc_class) == ("base_corpus", "oib_guideline")
 
     def test_single_hit(self):
         (entry,) = roundtrip(self.OIB)
@@ -194,7 +194,7 @@ class TestProducerParserContract:
                     Hit(
                         file_name=f"oib-rl_{index}_ausgabe_mai_2023.pdf",
                         page=index + 1,
-                        collection="oib_knowledge",
+                        collection="base_corpus",
                         doc_class="oib_guideline",
                         body=f"Richtlinientext {index}.",
                     )
@@ -205,7 +205,7 @@ class TestProducerParserContract:
         assert identities(entries) == [hit.identity for hit in hits]
 
     def test_pageless_hit_keeps_a_pageless_citation_key(self):
-        pageless = Hit(file_name="leitfaden.pdf", collection="oib_knowledge", body="Ohne Seitenzahl.")
+        pageless = Hit(file_name="leitfaden.pdf", collection="base_corpus", body="Ohne Seitenzahl.")
         entry, oib_entry = roundtrip(pageless, self.OIB)
         assert entry.citation_key == "leitfaden.pdf"
         assert source_entry_to_wire(entry).get("page") is None
@@ -241,7 +241,7 @@ GOLDEN_HITS = [
     Hit(
         file_name="oib-rl_2_ausgabe_mai_2023.pdf",
         page=12,
-        collection="oib_knowledge",
+        collection="base_corpus",
         doc_class="oib_guideline",
         shelf="base",
         body="Brandabschnitte sind so auszubilden, dass eine Brandausbreitung begrenzt wird.",
@@ -376,7 +376,7 @@ class TestGoldenPathToWire:
     def test_every_chip_names_the_document_it_is_a_passage_of(self):
         _, _, _, wire = run_golden_path()
         assert [source["document_id"] for source in wire] == [
-            "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+            "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
             "doc:proj_abc:einreichplan_og.pdf",
         ]
 
@@ -387,7 +387,7 @@ class TestTheNoticeIsInsideTheBytes:
         from agent.common.grounding_block import end_grounding_capture
         from agent.common.grounding_block import get_grounding_block
 
-        hit = Hit(file_name="oib-rl_2_ausgabe_mai_2023.pdf", page=12, collection="oib_knowledge")
+        hit = Hit(file_name="oib-rl_2_ausgabe_mai_2023.pdf", page=12, collection="base_corpus")
         result = SimpleNamespace(success=True, error_message=None, chunks=[hit.chunk()])
         token = begin_grounding_capture()
         try:
@@ -416,7 +416,7 @@ class TestTheTwoReadersAgree:
         Hit(
             file_name="oib-rl_2_ausgabe_mai_2023.pdf",
             page=12,
-            collection="oib_knowledge",
+            collection="base_corpus",
             doc_class="oib_guideline",
             shelf="base",
             clause="3.5.2",
@@ -550,7 +550,7 @@ class TestDocumentKey:
         pages = [
             SourceEntry(
                 citation_key=f"oib-rl_2_ausgabe_mai_2023.pdf, p.{page}",
-                collection="oib_knowledge",
+                collection="base_corpus",
                 source_type="knowledge_layer",
             )
             for page in (5, 12, 18)
@@ -606,29 +606,6 @@ class TestSharedWireFixturesAreCurrent:
         assert {source["lane"] for source in wire} <= set(keys)
 
 
-class TestBatchToolOutputContract:
-    def batch(self, *results: tuple[str, str | None, str | None]) -> str:
-        from agent.agents.deep_researcher.tools.source_tool_batching import _format_batch_tool_output
-
-        return _format_batch_tool_output(list(results))
-
-    def test_a_batch_where_every_query_failed_cites_nothing(self):
-        output = self.batch(("alpha", None, "connection refused"), ("beta", None, "timeout"))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_a_batch_where_every_query_found_nothing_cites_nothing(self):
-        output = self.batch(("alpha", "No RIS documents found for query alpha.", None))
-        assert extract_sources_from_tool_result("ris_search_tool", output) == []
-
-    def test_one_good_query_survives_alongside_a_failed_one(self):
-        output = self.batch(
-            ("alpha", None, "connection refused"),
-            ("beta", "Title: Bauordnung\nhttps://ris.bka.gv.at/eli/lgbl/W/1930/11", None),
-        )
-        entries = extract_sources_from_tool_result("ris_search_tool", output)
-        assert [entry.url for entry in entries] == ["https://ris.bka.gv.at/eli/lgbl/W/1930/11"]
-
-
 class TestPassageBodyCannotForgeHeaderFields:
     POISONED = Hit(
         file_name="einreichplan_og.pdf",
@@ -644,3 +621,25 @@ class TestPassageBodyCannotForgeHeaderFields:
     def test_a_project_upload_stays_out_of_the_baurecht_lane(self):
         (entry,) = roundtrip(self.POISONED)
         assert source_lane(entry) == ("project", "Projektwissen")
+
+
+class TestAUserDocumentsIdReachesTheWire:
+    DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
+
+    @pytest.mark.parametrize("reader", ["records", "text"])
+    def test_the_producers_id_is_the_chips_stored_document(self, reader):
+        chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
+        chunk.metadata["document_id"] = self.DOCUMENT_ID
+        token = begin_grounding_capture() if reader == "records" else None
+        try:
+            text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
+            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
+        finally:
+            if token is not None:
+                end_grounding_capture(token)
+
+        wire = source_entry_to_wire(entry)
+        assert (wire["stored_document_id"], wire["document_id"]) == (self.DOCUMENT_ID, f"doc:id:{self.DOCUMENT_ID}")
+
+    def test_the_base_corpus_renders_no_document_id_line(self):
+        assert "Document-ID:" not in format_hits([TestProducerParserContract.OIB])

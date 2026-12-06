@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { WebSocketServer } from "ws";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +19,9 @@ const BODY_TIMEOUT_MS = 30_000;
 const DEFAULT_SLOT_MEMORY_MIB = 768;
 const RECYCLE_ABOVE_MIB = 128;
 const MEMORY_POLL_MS = 25;
+const MAX_TOOL_ARGS_BYTES = 1 * MiB;
+const CLOSE_GRACE_MS = 2_000;
+const MAX_TOOL_RESULT_BYTES = 16 * MiB;
 
 function log(entry) {
   console.error(JSON.stringify(entry));
@@ -114,7 +118,7 @@ function watchMemory(slot, limitBytes) {
   return { exceeded, stop: () => clearInterval(timer) };
 }
 
-async function runOn(slot, body, deadlineMs, limitBytes) {
+async function runOn(slot, body, deadlineMs, limitBytes, cancelled = new Promise(() => {})) {
   const started = Date.now();
   let timer;
   const watchdog = new Promise((resolve) => {
@@ -122,13 +126,14 @@ async function runOn(slot, body, deadlineMs, limitBytes) {
   });
   const memory = watchMemory(slot, limitBytes);
   try {
-    const answer = await Promise.race([slot.run(body), watchdog, memory.exceeded]).catch(async () => ((await slot.diedOfMemory()) ? "memory" : "stopped"));
+    const answer = await Promise.race([slot.run(body), watchdog, memory.exceeded, cancelled]).catch(async () => ((await slot.diedOfMemory()) ? "memory" : "stopped"));
     if (typeof answer === "object") return { answer, failed: false };
     const limitMiB = Math.round(limitBytes / MiB);
     const messages = {
       timeout: ["timeout", "The run did not stop at its time limit, so its runtime was stopped.\n"],
       memory: ["error", `The run used more memory than allowed (${limitMiB} MiB), so its runtime was stopped.\n`],
       stopped: ["error", "The runtime stopped during the run.\n"],
+      cancelled: ["error", "The caller closed the connection, so the run was stopped.\n"],
     };
     const [status, stderr] = messages[answer];
     log({ message: "run stopped", slot: slot.index, reason: answer });
@@ -137,6 +142,109 @@ async function runOn(slot, body, deadlineMs, limitBytes) {
     clearTimeout(timer);
     memory.stop();
   }
+}
+
+function relayAnswer(res, status, body) {
+  send(res, status, body);
+}
+
+function serveToolRelay(slot) {
+  const relay = createServer((req, res) => {
+    if (req.method !== "POST" || req.url !== "/call") return relayAnswer(res, 404, { error: "Not found." });
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_TOOL_ARGS_BYTES) {
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", async () => {
+      const call = slot.toolCall;
+      if (!call) return relayAnswer(res, 200, { ok: false, error: "This run can call no tools." });
+      let request;
+      try {
+        request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } catch {
+        return relayAnswer(res, 400, { error: "The tool call is not JSON." });
+      }
+      const answer = await call({ name: String(request?.name ?? ""), args: request?.args ?? {} });
+      relayAnswer(res, 200, answer);
+    });
+  });
+  return new Promise((resolve, reject) => {
+    relay.once("error", reject);
+    rm(slot.relaySocket, { force: true })
+      .then(() => relay.listen(slot.relaySocket, () => resolve(relay)))
+      .catch(reject);
+  });
+}
+
+function socketCaller(ws, maxResultBytes) {
+  const pending = new Map();
+  let next = 0;
+  let closed = false;
+  let cancel;
+  const cancelled = new Promise((resolve) => {
+    cancel = () => resolve("cancelled");
+  });
+  ws.on("message", (data) => {
+    let message;
+    try {
+      message = JSON.parse(data.toString("utf8"));
+    } catch {
+      return;
+    }
+    if (message?.type !== "tool_result") return;
+    const resolve = pending.get(message.id);
+    if (!resolve) return;
+    pending.delete(message.id);
+    if (data.length > maxResultBytes) return resolve({ ok: false, error: `The tool answered more than ${maxResultBytes} bytes. Ask for less per call.` });
+    resolve(message.ok === true ? { ok: true, value: message.value ?? null } : { ok: false, error: String(message.error ?? "the tool failed") });
+  });
+  ws.on("close", () => {
+    closed = true;
+    cancel();
+    for (const resolve of pending.values()) resolve({ ok: false, error: "The caller went away." });
+    pending.clear();
+  });
+  return {
+    cancelled,
+    get closed() {
+      return closed;
+    },
+    call({ name, args }) {
+      if (closed) return Promise.resolve({ ok: false, error: "The caller went away." });
+      next += 1;
+      const id = next;
+      return new Promise((resolve) => {
+        pending.set(id, resolve);
+        ws.send(JSON.stringify({ type: "tool_call", id, name, args }));
+      });
+    },
+    settle() {
+      for (const resolve of pending.values()) resolve({ ok: false, error: "The run ended." });
+      pending.clear();
+    },
+  };
+}
+
+function firstMessage(ws, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const finish = (data) => {
+      clearTimeout(timer);
+      ws.off("message", onMessage);
+      ws.off("close", onClose);
+      resolve(data);
+    };
+    const onMessage = (data) => finish(Buffer.isBuffer(data) ? data : Buffer.from(data));
+    const onClose = () => finish(null);
+    ws.on("message", onMessage);
+    ws.on("close", onClose);
+  });
 }
 
 export async function startServer({
@@ -153,6 +261,7 @@ export async function startServer({
   const sockets = await mkdtemp(join(tmpdir(), "code-runner-"));
   const config = join(ROOT, "config.capnp");
   const slots = Array.from({ length: count }, (_, index) => new Slot({ index, root: sockets, config, storageRoot: storage, log, browserAddr }));
+  const relays = await Promise.all(slots.map((slot) => serveToolRelay(slot)));
   await Promise.all(slots.map((slot) => slot.start()));
   const limitBytes = slotMemoryMiB * MiB;
   const recycleBytes = RECYCLE_ABOVE_MIB * MiB;
@@ -189,6 +298,53 @@ export async function startServer({
     }
   }
 
+  function finishSocket(ws, status, body) {
+    if (ws.readyState !== ws.OPEN) return;
+    const payload = Buffer.isBuffer(body) ? body.toString("utf8") : JSON.stringify(body);
+    ws.send(`{"type":"result","status":${status},"body":${payload}}`, () => ws.close(1000));
+    setTimeout(() => ws.terminate(), CLOSE_GRACE_MS).unref();
+  }
+
+  async function handleSocketRun(ws) {
+    try {
+      const first = await firstMessage(ws, bodyTimeoutMs);
+      if (first === null) return finishSocket(ws, 408, { error: `The run did not arrive within ${bodyTimeoutMs} ms.` });
+      let message;
+      try {
+        message = JSON.parse(first.toString("utf8"));
+      } catch (error) {
+        return finishSocket(ws, 400, { error: `The run is not JSON: ${error.message}` });
+      }
+      if (message === null || typeof message !== "object" || message.type !== "run") {
+        return finishSocket(ws, 400, { error: 'The first message must be {"type":"run", ...the run}.' });
+      }
+      const { type: _type, ...run } = message;
+      const body = Buffer.from(JSON.stringify(run));
+      const request = parseRequest(body);
+      const slot = freeSlot();
+      if (!slot) return finishSocket(ws, 503, { error: "busy" });
+      slot.busy = true;
+      const caller = socketCaller(ws, MAX_TOOL_RESULT_BYTES);
+      slot.toolCall = (call) => caller.call(call);
+      try {
+        const outcome = await runOn(slot, body, request.timeoutMs + watchdogGraceMs, limitBytes, caller.cancelled);
+        slot.toolCall = null;
+        caller.settle();
+        if (outcome.failed) await restart(slot);
+        finishSocket(ws, outcome.answer.status, outcome.answer.body);
+        if (!outcome.failed && (slot.memoryBytes() ?? 0) > (slot.baselineBytes ?? 0) + recycleBytes) await restart(slot);
+      } finally {
+        slot.toolCall = null;
+        slot.busy = false;
+      }
+    } catch (error) {
+      if (!(error instanceof RequestRefused)) throw error;
+      finishSocket(ws, error.status, { error: error.message });
+    }
+  }
+
+  const runSockets = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY_BYTES });
+
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url, "http://runner");
     if (pathname === "/health") {
@@ -200,6 +356,25 @@ export async function startServer({
     handleRun(req, res).catch((error) => {
       console.error(JSON.stringify({ message: "run failed", error: String(error) }));
       if (!res.headersSent) send(res, 500, { error: "internal" });
+    });
+  });
+  server.on("upgrade", (req, socket, head) => {
+    const { pathname } = new URL(req.url, "http://runner");
+    if (pathname !== "/run") return socket.end("HTTP/1.1 404 Not Found\r\nconnection: close\r\ncontent-length: 0\r\n\r\n");
+    const busy = 'HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\ncontent-type: application/json\r\ncontent-length: 16\r\n\r\n{"error":"busy"}';
+    if (!freeSlot() || !budget.take(MAX_BODY_BYTES)) return socket.end(busy);
+    let accepted = false;
+    socket.once("close", () => {
+      if (!accepted) budget.release(MAX_BODY_BYTES);
+    });
+    runSockets.handleUpgrade(req, socket, head, (ws) => {
+      accepted = true;
+      ws.once("close", () => budget.release(MAX_BODY_BYTES));
+      ws.on("error", () => ws.terminate());
+      handleSocketRun(ws).catch((error) => {
+        console.error(JSON.stringify({ message: "run failed", error: String(error) }));
+        finishSocket(ws, 500, { error: "internal" });
+      });
     });
   });
   server.headersTimeout = Math.min(bodyTimeoutMs, 60_000);
@@ -214,8 +389,10 @@ export async function startServer({
     slots,
     async close() {
       clearInterval(sweeper);
+      for (const ws of runSockets.clients) ws.terminate();
       await new Promise((resolve) => server.close(resolve));
       await Promise.all(slots.map((slot) => slot.stop()));
+      await Promise.all(relays.map((relay) => new Promise((resolve) => relay.close(resolve))));
     },
   };
 }

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-27
 fixes:
   - >
     Asking which documents deal with a topic lists each document once again, even

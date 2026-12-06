@@ -3,7 +3,30 @@ import type { en } from '../en'
 export const skills: typeof en.skills = {
   title: 'Skills',
   subtitle:
-    'Wiederverwendbare Anweisungen, die Ihre Organisation einmal schreibt und danach im Chat mit „/“ aufruft oder an einen Job anhängt. Eine Bearbeitung ändert nie einen Job, der den Skill bereits verwendet — dieser behält seinen gespeicherten Stand.',
+    'Wie Sie, Ihr Büro und Ihre Projekte arbeiten: die Schritte, was zu prüfen ist, was abzugeben ist. {productName} folgt einem Skill, wenn die Arbeit ihn braucht, oder wenn Sie ihn mit „/“ aufrufen. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+
+  section: {
+    rowActions: 'Aktionen für „{name}“',
+    user: {
+      title: 'Meine Skills',
+      description:
+        'Wie Sie eine Arbeit erledigt haben wollen: die Schritte, was zu prüfen ist, was abzugeben ist. Nur Sie sehen sie, und {productName} folgt ihnen in Ihrer ganzen Arbeit.',
+      empty: 'Noch keine eigenen Skills.',
+    },
+    organization: {
+      title: 'Skills des Büros',
+      description:
+        'Wie das Büro arbeitet, für alle Mitglieder. Ein Skill gleichen Namens einer Person oder eines Projekts gilt vor dem des Büros. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+      empty: 'Das Büro hat noch keine eigenen Skills.',
+    },
+    project: {
+      title: 'Skills des Projekts',
+      description:
+        'Wie in diesem Projekt gearbeitet wird, für alle darin. Ein Projekt-Skill gilt vor einem persönlichen oder einem des Büros gleichen Namens.',
+      empty: 'Dieses Projekt hat noch keine eigenen Skills.',
+      alsoInReach: 'Außerdem in Verwendung',
+    },
+  },
 
   toolbox: {
     ownHeading: 'Ihre Skills',
@@ -12,11 +35,18 @@ export const skills: typeof en.skills = {
     empty: {
       title: 'Noch keine Skills',
       description:
-        'Schreiben Sie einen für Ihre Organisation. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Anweisung selbst.',
+        'Schreiben Sie einen für sich, Ihr Büro oder dieses Projekt. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Arbeitsweise selbst.',
       action: 'Neuer Skill',
     },
     origin: {
       disabled: 'Ausgeschaltet',
+    },
+    holder: {
+      user: 'Persönlich',
+      organization: 'Büro',
+      project: 'Projekt',
+      platform: 'Von {productName}',
+      shadowedBy: 'Nicht in Verwendung: der Skill gleichen Namens ({holder}) gilt',
     },
     scope: {
       chatOnly: 'Nur Chat-Agent',

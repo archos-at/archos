@@ -40,7 +40,7 @@ export function MeasurementsGroup({
           data-testid="measurements-total"
           className="text-meta text-foreground flex justify-between gap-2 border-t px-2.5 pt-1.5 pb-1 tabular-nums"
         >
-          <span className="text-muted-foreground">{t('review.measurementsTotal', { count: total.count })}</span>
+          <span className="text-muted-foreground">{t(`review.measurementsTotal.${total.unit}`, { count: total.count })}</span>
           <span className="font-medium">{formatRounded(total, locale)}</span>
         </p>
       ))}

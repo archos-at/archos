@@ -38,7 +38,7 @@ const FIXTURES = {
     'export default function Page({ flag, id }: { flag: boolean; id: string }) {',
     '  if (flag) { const [x] = useState(0); void x }',
     '  useEffect(() => { void id }, [])',
-    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /></div>',
+    '  return <div className="transition-all"><img src="/x.png" alt="" /><input className="focus-visible:ring-2" /><button className="size-7" /></div>',
     '}',
   ].join('\n'),
   'bff/canary.ts': [
@@ -62,6 +62,13 @@ const FIXTURES = {
   ].join('\n'),
   'app/api/internal/usage/route.ts': "import { db } from '@/lib/db'\nexport const handle = db",
   'ui/features/cards/schematics/kit.tsx': "export const size = 'text-sm'",
+  'ui/canary-layout.tsx': [
+    "import { useIsMobile } from '@/hooks/use-is-mobile'",
+    'export function Register() {',
+    '  const isMobile = useIsMobile()',
+    '  return isMobile ? <ul /> : <table />',
+    '}',
+  ].join('\n'),
   'tests/canary.test.ts': 'export const fixture: any = {}',
   'bff/canary-repository.ts': "import { projects } from '@/lib/db/schema'\nexport const table = projects",
   'bff/canary-table.ts': "import { projects } from '@/lib/db/schema/projects'\nexport const table = projects",
@@ -76,11 +83,14 @@ const EXPECTED = [
   ['app/canary/page.tsx', 'grid(motion-vocabulary)'],
   ['app/canary/page.tsx', 'next(no-img-element)'],
   ['app/canary/page.tsx', 'grid(field-focus-inside)'],
+  ['app/canary/page.tsx', 'grid(touch-target)'],
+  ['app/canary/page.tsx', 'grid(click-label)'],
   ['bff/canary.ts', 'grid(require-tenant-cache-key)'],
   ['bff/canary.ts', 'grid(no-restricted-syntax)'],
   ['app/api/canary/route.ts', 'eslint(no-restricted-imports)'],
   ['bff/canary-repository.ts', 'eslint(no-restricted-imports)'],
   ['ui/features/cards/schematics/kit.tsx', 'grid(card-type-scale)'],
+  ['ui/canary-layout.tsx', 'grid(layout-before-paint)'],
   ['tests/canary.test.ts', 'typescript(no-explicit-any)'],
 ]
 
@@ -135,7 +145,7 @@ describe('.oxlintrc.json', () => {
       execFileSync(process.execPath, [OXLINT, '-c', path.join(UI, '.oxlintrc.json'), '--print-config'], { encoding: 'utf8' }),
     )
     const exempt = overrides.filter(
-      (o) => o.rules?.['typescript/no-restricted-imports'] === 'allow' && !o.files.some((f) => f.includes('spec')),
+      (o) => o.rules?.['no-restricted-imports'] === 'allow' && !o.files.some((f) => f.includes('spec')),
     )
     expect(exempt.flatMap((o) => o.files)).toEqual(PRE_EXISTING_DB_IMPORTERS)
   })

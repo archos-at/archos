@@ -1,35 +1,48 @@
 import 'server-only'
 import { canManageSkills } from '@/lib/authz/organizations'
-import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { authorize } from '@/lib/authz/decide'
 import type { Skill, SkillOrigin } from '@/lib/db/schema/jobs'
-import type { SkillCategoryRow } from '@/lib/db/schema/skill-categories'
+import type { PlatformSkillDelivery, PlatformSkillRow } from '@/lib/db/schema/platform-skills'
 import * as repository from './repository'
+import type { SkillReach } from './repository'
+import {
+  SCOPE_RANK,
+  assertMayWrite,
+  holderLabel,
+  holderOf,
+  holderOfInput,
+  mayWrite,
+  narrower,
+  narrowestRow,
+  reachFor,
+  type SkillHolderScope,
+} from './holders'
 import * as categoryRepository from './skill-category-repository'
+import { assertCategoryInScope, assertSkillsFeatureOn, toCategoryListItem } from './categories'
 import * as platformRepository from './platform-repository'
 import {
   CHAT_SKILL_AGENT,
   KNOWN_SKILL_AGENTS,
   METADATA_AGENTS,
   canonicalSkillAgent,
-  isCuratedPlatformSkill,
-  type CreateCategoryInput,
   type CreateSkillInput,
-  type PatchCategoryInput,
   type PatchSkillInput,
+  type SkillReachQuery,
   type SkillCategoryListItem,
   type SkillSnapshot,
 } from './types'
 import { operationScorer, queryLineMatcher } from '@/lib/text/operation-search'
-import { canonicalSkillName, findSkillNamed, readMetadata } from './legacy-names'
-import { findPlatformSkill, listPlatformSkills, type PlatformSkill } from './platform-skills'
+import { findSkillNamed, readMetadata, skillNameFamily } from './legacy-names'
 
-function assertSkillsFeatureOn(session: AuthorizedSession): void {
-  if (requireSkillsEnabled(session)) {
-    throw new ForbiddenError('Agent Skills is disabled.')
-  }
-}
+export type { SkillHolderScope }
+export {
+  createSkillCategory,
+  deleteSkillCategory,
+  listSkillCategories,
+  updateSkillCategory,
+} from './categories'
 
 export type SkillListItem = {
   id: string | null
@@ -38,6 +51,10 @@ export type SkillListItem = {
   body: string
   metadata: Record<string, string>
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
+  projectId: string | null
+  shadowedBy: SkillHolderScope | null
+  canEdit: boolean
   enabled: boolean
   clonedFrom: string | null
   categoryId: string | null
@@ -45,23 +62,27 @@ export type SkillListItem = {
   updatedAt: Date | null
 }
 
-type CuratedSkill = Pick<PlatformSkill, 'name' | 'description' | 'body' | 'metadata'> & {
-  categoryId: string | null
-  collection?: string
-}
-
-type LivePlatformSkills = {
-  offers: CuratedSkill[]
-}
-
-function toCurated(row: {
+type CuratedSkill = {
+  id: string
   name: string
   description: string
   body: string
   metadata: Record<string, string>
-  categoryId?: string | null
-}): CuratedSkill {
+  delivery: PlatformSkillDelivery
+  revision: string
+  categoryId: string | null
+}
+
+type LivePlatformSkills = {
+  offers: CuratedSkill[]
+  always: CuratedSkill[]
+}
+
+function fromRow(row: PlatformSkillRow): CuratedSkill {
   return {
+    id: row.id,
+    delivery: row.delivery,
+    revision: row.revision,
     name: row.name,
     description: row.description,
     body: row.body,
@@ -71,27 +92,30 @@ function toCurated(row: {
 }
 
 async function livePlatformSkills(): Promise<LivePlatformSkills> {
-  const offerRows = await platformRepository.listPublishedOfferRows()
-  const offers = new Map<string, CuratedSkill>()
-  for (const file of listPlatformSkills()) {
-    if (isCuratedPlatformSkill(file.metadata))
-      offers.set(file.name, { ...toCurated(file), collection: file.collection })
+  const rows = await platformRepository.listPublishedRows()
+  const skills = rows.map(fromRow)
+  return {
+    offers: skills.filter((skill) => skill.delivery !== 'always'),
+    always: skills.filter((skill) => skill.delivery === 'always'),
   }
-  for (const row of offerRows) {
-    if (findPlatformSkill(row.name)) continue
-    offers.set(row.name, toCurated(row))
-  }
-  return { offers: [...offers.values()] }
 }
 
-async function curatedOffers(): Promise<CuratedSkill[]> {
-  return (await livePlatformSkills()).offers
+function alwaysNamesOf(always: readonly CuratedSkill[]): Set<string> {
+  return new Set(always.flatMap((skill) => skillNameFamily(skill.name)))
+}
+
+async function assertNotAlwaysName(name: string): Promise<void> {
+  const { always } = await livePlatformSkills()
+  if (alwaysNamesOf(always).has(name)) {
+    throw new ConflictError(`"${name}" is a skill every office has from the platform; choose another name.`)
+  }
 }
 
 function platformToListItem(
   platform: CuratedSkill,
   enabled: boolean,
   categoryId: string | null,
+  canEdit = false,
 ): SkillListItem {
   return {
     id: null,
@@ -100,6 +124,10 @@ function platformToListItem(
     body: platform.body,
     metadata: { ...platform.metadata },
     origin: 'platform',
+    scope: 'platform',
+    projectId: null,
+    shadowedBy: null,
+    canEdit,
     enabled,
     clonedFrom: null,
     categoryId,
@@ -108,22 +136,14 @@ function platformToListItem(
   }
 }
 
-function fileOfferDefaultsOn(name: string): boolean {
-  const file = findPlatformSkill(name)
-  if (!file || !isCuratedPlatformSkill(file.metadata)) return false
-  return skillTargetsAgent(file.metadata, CHAT_SKILL_AGENT)
-}
-
 function isActivated(
   activations: { skillName: string; enabled: boolean }[],
-  name: string,
+  offer: CuratedSkill,
 ): boolean {
-  const row = activations.find((activation) => activation.skillName === name)
-  if (row) return row.enabled
-  return fileOfferDefaultsOn(name)
+  return activations.find((activation) => activation.skillName === offer.name)?.enabled ?? false
 }
 
-function orgToListItem(skill: Skill): SkillListItem {
+function orgToListItem(skill: Skill, canEdit: boolean): SkillListItem {
   return {
     id: skill.id,
     name: skill.name,
@@ -131,6 +151,10 @@ function orgToListItem(skill: Skill): SkillListItem {
     body: skill.body,
     metadata: { ...skill.metadata },
     origin: skill.origin,
+    scope: skill.scope,
+    projectId: skill.projectId,
+    shadowedBy: null,
+    canEdit,
     enabled: skill.enabled,
     clonedFrom: skill.clonedFrom,
     categoryId: skill.categoryId,
@@ -139,52 +163,52 @@ function orgToListItem(skill: Skill): SkillListItem {
   }
 }
 
-function toCategoryListItem(row: SkillCategoryRow): SkillCategoryListItem {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    slug: row.slug,
-    sortOrder: row.sortOrder,
-    scope: row.organizationId === null ? 'platform' : 'org',
+function markShadows(items: SkillListItem[], alwaysNames: ReadonlySet<string>): SkillListItem[] {
+  const winner = new Map<string, SkillHolderScope>()
+  const officeNames = new Set(items.filter((item) => item.scope === 'organization').map((item) => item.name))
+  for (const item of items) {
+    if (!item.enabled) continue
+    const current = winner.get(item.name)
+    if (!current || narrower(item.scope, current)) winner.set(item.name, item.scope)
   }
-}
-
-function fileOfferCategoryId(
-  collection: string | undefined,
-  platformCategories: SkillCategoryListItem[],
-): string | null {
-  if (!collection) return null
-  const folded = collection.trim().toLowerCase()
-  return (
-    platformCategories.find(
-      (category) => category.slug !== null && category.slug.toLowerCase() === folded,
-    )?.id ?? null
-  )
+  return items.flatMap((item) => {
+    if (item.scope === 'platform' && officeNames.has(item.name)) return []
+    if (alwaysNames.has(item.name)) return [{ ...item, shadowedBy: 'platform' as const }]
+    const top = winner.get(item.name)
+    if (!top || top === item.scope || !narrower(top, item.scope)) return [item]
+    return [{ ...item, shadowedBy: top }]
+  })
 }
 
 export async function listSkills(
   session: AuthorizedSession,
+  query: SkillReachQuery = {},
 ): Promise<{ skills: SkillListItem[]; categories: SkillCategoryListItem[] }> {
   assertSkillsFeatureOn(session)
-  const [rows, activations, offers, categoryRows] = await Promise.all([
-    repository.listSkillsInOrg(session.organizationId),
+  const reach = await reachFor(session, query.projectId)
+  const [rows, activations, live, categoryRows, mayWriteProject] = await Promise.all([
+    repository.listSkillsInReach(session.organizationId, reach),
     repository.listCuratedSkillActivations(session.organizationId),
-    curatedOffers(),
+    livePlatformSkills(),
     categoryRepository.listCategoriesForOrg(session.organizationId),
+    reach.projectId ? mayWrite(session, { scope: 'project', projectId: reach.projectId }) : Promise.resolve(false),
   ])
   const categories = categoryRows.map(toCategoryListItem)
-  const platformCategories = categories.filter((category) => category.scope === 'platform')
-  const byName = new Map<string, SkillListItem>()
-  for (const offer of offers) {
-    const categoryId =
-      offer.categoryId ?? fileOfferCategoryId(offer.collection, platformCategories)
-    byName.set(offer.name, platformToListItem(offer, isActivated(activations, offer.name), categoryId))
-  }
+  const canManageOffice = canManageSkills(session)
+  const items: SkillListItem[] = live.offers.map((offer) =>
+    platformToListItem(
+      offer,
+      isActivated(activations, offer),
+      offer.categoryId,
+      canManageOffice,
+    ),
+  )
   for (const row of rows) {
-    byName.set(row.name, orgToListItem(row))
+    const editable =
+      row.scope === 'organization' ? canManageOffice : row.scope === 'user' ? row.ownerUserId === session.userId : mayWriteProject
+    items.push(orgToListItem(row, editable))
   }
-  return { skills: [...byName.values()], categories }
+  return { skills: markShadows(items, alwaysNamesOf(live.always)), categories }
 }
 
 export async function setCuratedSkillEnabled(
@@ -195,7 +219,8 @@ export async function setCuratedSkillEnabled(
   assertSkillsFeatureOn(session)
   if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
 
-  const offer = findSkillNamed(await curatedOffers(), name)
+  const live = await livePlatformSkills()
+  const offer = alwaysNamesOf(live.always).has(name) ? undefined : findSkillNamed(live.offers, name)
   if (!offer) throw new NotFoundError(`Unknown platform skill "${name}".`)
 
   await repository.upsertCuratedSkillActivation({
@@ -205,29 +230,26 @@ export async function setCuratedSkillEnabled(
     updatedBy: session.userId,
     updatedByEmail: session.email,
   })
-  const platformCategories = (
-    await categoryRepository.listCategoriesForOrg(session.organizationId)
-  )
-    .map(toCategoryListItem)
-    .filter((category) => category.scope === 'platform')
-  const categoryId = offer.categoryId ?? fileOfferCategoryId(offer.collection, platformCategories)
-  return { skill: platformToListItem(offer, enabled, categoryId) }
+  return { skill: platformToListItem(offer, enabled, offer.categoryId, true) }
 }
 
 export type InvocableSkill = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
 }
 
 export async function listInvocableSkills(
   session: AuthorizedSession,
+  query: SkillReachQuery = {},
 ): Promise<{ skills: InvocableSkill[] }> {
   assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId, CHAT_SKILL_AGENT)
+  const reach = await reachFor(session, query.projectId)
+  const { skills } = await resolveSelectableSkills(session.organizationId, CHAT_SKILL_AGENT, reach)
   return {
     skills: skills
-      .map(({ name, description, origin }) => ({ name, description, origin }))
+      .map(({ name, description, origin, scope }) => ({ name, description, origin, scope }))
       .sort((left, right) => left.name.localeCompare(right.name)),
   }
 }
@@ -239,6 +261,7 @@ export type SkillSearchHit = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
   lines: { line: number; text: string }[]
 }
 
@@ -258,9 +281,11 @@ export async function searchSkills(
   session: AuthorizedSession,
   query: string,
   limit: number,
+  projectId?: string,
 ): Promise<{ skills: SkillSearchHit[]; total: number }> {
   assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId)
+  const reach = await reachFor(session, projectId)
+  const { skills } = await resolveSelectableSkills(session.organizationId, undefined, reach)
   const searchable = skills.map((skill) => ({ skill, text: { name: skill.name, summary: skill.description, description: skill.body } }))
   const score = operationScorer(query, searchable.map((entry) => entry.text))
   const matchesLine = queryLineMatcher(query)
@@ -274,6 +299,7 @@ export async function searchSkills(
       name: skill.name,
       description: skill.description,
       origin: skill.origin,
+      scope: skill.scope,
       lines: matchingLines(skill.body, matchesLine),
     })),
   }
@@ -282,24 +308,20 @@ export async function searchSkills(
 export async function readSkill(
   session: AuthorizedSession,
   name: string,
-): Promise<{ skill: { name: string; description: string; origin: SkillOrigin | 'platform'; body: string } }> {
+  projectId?: string,
+): Promise<{
+  skill: { name: string; description: string; origin: SkillOrigin | 'platform'; scope: SkillHolderScope; body: string }
+}> {
   assertSkillsFeatureOn(session)
-  const { skills } = await resolveSelectableSkills(session.organizationId)
+  const reach = await reachFor(session, projectId)
+  const { skills } = await resolveSelectableSkills(session.organizationId, undefined, reach)
   const wanted = name.trim().toLowerCase()
   const skill =
     skills.find((candidate) => candidate.name.toLowerCase() === wanted) ?? findSkillNamed(skills, wanted)
   if (!skill) throw new NotFoundError(`Unknown skill "${name}".`)
-  return { skill: { name: skill.name, description: skill.description, origin: skill.origin, body: skill.body } }
-}
-
-async function assertCategoryInScope(
-  organizationId: string,
-  categoryId: string | null | undefined,
-): Promise<string | null> {
-  if (categoryId === undefined || categoryId === null) return null
-  const category = await categoryRepository.findCategoryInScope(categoryId, organizationId)
-  if (!category) throw new NotFoundError('Skill category not found.')
-  return category.id
+  return {
+    skill: { name: skill.name, description: skill.description, origin: skill.origin, scope: skill.scope, body: skill.body },
+  }
 }
 
 export async function createSkill(
@@ -307,16 +329,21 @@ export async function createSkill(
   input: CreateSkillInput,
 ): Promise<{ skill: Skill }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
+  const holder = holderOfInput(session, input)
+  await assertMayWrite(session, holder)
 
-  const existing = await repository.findSkillByName(input.name, session.organizationId)
+  const existing = await repository.findSkillByNameForHolder(input.name, session.organizationId, holder)
   if (existing) {
-    throw new ConflictError(`A skill named "${input.name}" already exists in this organization.`)
+    throw new ConflictError(`A skill named "${input.name}" already exists in ${holderLabel(holder)}.`)
   }
+  await assertNotAlwaysName(input.name)
   const categoryId = await assertCategoryInScope(session.organizationId, input.categoryId)
 
   const skill = await repository.insertSkill({
     organizationId: session.organizationId,
+    scope: holder.scope,
+    projectId: holder.scope === 'project' ? holder.projectId : null,
+    ownerUserId: holder.scope === 'user' ? holder.userId : null,
     name: input.name,
     description: input.description,
     body: input.body,
@@ -331,20 +358,29 @@ export async function createSkill(
   return { skill }
 }
 
+async function findSkillYouMayRead(session: AuthorizedSession, skillId: string): Promise<Skill> {
+  const existing = await repository.findSkill(skillId, session.organizationId)
+  if (!existing) throw new NotFoundError('Skill not found.')
+  const holder = holderOf(existing)
+  if (holder.scope === 'user' && holder.userId !== session.userId) throw new NotFoundError('Skill not found.')
+  if (holder.scope === 'project') await authorize(session, 'project:view', { type: 'project', id: holder.projectId })
+  return existing
+}
+
 export async function updateSkill(
   session: AuthorizedSession,
   skillId: string,
   patch: PatchSkillInput,
 ): Promise<{ skill: Skill }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await repository.findSkill(skillId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill not found.')
+  const existing = await findSkillYouMayRead(session, skillId)
+  const holder = holderOf(existing)
+  await assertMayWrite(session, holder)
 
   if (patch.name !== undefined && patch.name !== existing.name) {
-    const other = await repository.findSkillByName(patch.name, session.organizationId)
-    if (other) throw new ConflictError(`A skill named "${patch.name}" already exists in this organization.`)
+    const other = await repository.findSkillByNameForHolder(patch.name, session.organizationId, holder)
+    if (other) throw new ConflictError(`A skill named "${patch.name}" already exists in ${holderLabel(holder)}.`)
+    await assertNotAlwaysName(patch.name)
   }
 
   const { categoryId, ...rest } = patch
@@ -364,99 +400,32 @@ export async function deleteSkill(
   skillId: string,
 ): Promise<{ deleted: true }> {
   assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await repository.findSkill(skillId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill not found.')
+  const existing = await findSkillYouMayRead(session, skillId)
+  await assertMayWrite(session, holderOf(existing))
   await repository.deleteSkill(skillId, session.organizationId)
   return { deleted: true }
 }
 
-export async function listSkillCategories(
-  session: AuthorizedSession,
-): Promise<{ categories: SkillCategoryListItem[] }> {
-  assertSkillsFeatureOn(session)
-  const rows = await categoryRepository.listCategoriesForOrg(session.organizationId)
-  return { categories: rows.map(toCategoryListItem) }
-}
-
-export async function createSkillCategory(
-  session: AuthorizedSession,
-  input: CreateCategoryInput,
-): Promise<{ category: SkillCategoryListItem }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategoryByName(input.name, session.organizationId)
-  if (existing) {
-    throw new ConflictError(`A category named "${input.name}" already exists in this organization.`)
+function snapshotOfPlatform(skill: CuratedSkill): SkillSnapshot {
+  return {
+    name: skill.name,
+    description: skill.description,
+    body: skill.body,
+    metadata: { ...skill.metadata },
+    origin: 'platform',
   }
-  const own = await categoryRepository.listOrgCategories(
-    session.organizationId,
-    categoryRepository.CATEGORIES_LIST_LIMIT + 1,
-  )
-  if (own.length >= categoryRepository.CATEGORIES_LIST_LIMIT) {
-    throw new ConflictError(
-      `Category limit reached (${categoryRepository.CATEGORIES_LIST_LIMIT}). Remove an unused category before adding another.`
-    )
-  }
-  const row = await categoryRepository.insertCategory(
-    categoryRepository.orgCategoryValues(session.organizationId, {
-      name: input.name,
-      description: input.description ?? null,
-      sortOrder: input.sortOrder ?? 0,
-      createdBy: session.userId,
-      createdByEmail: session.email,
-    }),
-  )
-  return { category: toCategoryListItem(row) }
-}
-
-export async function updateSkillCategory(
-  session: AuthorizedSession,
-  categoryId: string,
-  patch: PatchCategoryInput,
-): Promise<{ category: SkillCategoryListItem }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategory(categoryId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill category not found.')
-
-  if (patch.name !== undefined && patch.name !== existing.name) {
-    const other = await categoryRepository.findOrgCategoryByName(patch.name, session.organizationId)
-    if (other) {
-      throw new ConflictError(`A category named "${patch.name}" already exists in this organization.`)
-    }
-  }
-  const row = await categoryRepository.updateCategory(categoryId, {
-    ...(patch.name !== undefined ? { name: patch.name } : {}),
-    ...(patch.description !== undefined ? { description: patch.description } : {}),
-    ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
-    updatedAt: new Date(),
-  })
-  if (!row) throw new NotFoundError('Skill category not found.')
-  return { category: toCategoryListItem(row) }
-}
-
-export async function deleteSkillCategory(
-  session: AuthorizedSession,
-  categoryId: string,
-): Promise<{ deleted: true }> {
-  assertSkillsFeatureOn(session)
-  if (!canManageSkills(session)) throw new ForbiddenError('You need org skills management rights.')
-
-  const existing = await categoryRepository.findOrgCategory(categoryId, session.organizationId)
-  if (!existing) throw new NotFoundError('Skill category not found.')
-  await categoryRepository.deleteCategory(categoryId)
-  return { deleted: true }
 }
 
 export async function resolveSkillSnapshot(
   name: string,
   organizationId: string,
+  reach: SkillReach = { userId: null, projectId: null },
 ): Promise<SkillSnapshot> {
-  const orgSkill = await repository.findSkillByName(name, organizationId)
+  const live = await livePlatformSkills()
+  const always = findSkillNamed(live.always, name)
+  if (always) return snapshotOfPlatform(always)
+
+  const orgSkill = narrowestRow(await repository.findSkillByNameInReach(name, organizationId, reach))
   if (orgSkill) {
     return {
       name: orgSkill.name,
@@ -466,106 +435,120 @@ export async function resolveSkillSnapshot(
       origin: orgSkill.origin,
     }
   }
-  const platform = findPlatformSkill(name) ?? findPlatformSkill(canonicalSkillName(name))
-  if (platform && !isCuratedPlatformSkill(platform.metadata)) {
-    return {
-      name: platform.name,
-      description: platform.description,
-      body: platform.body,
-      metadata: {},
-      origin: 'platform',
-    }
-  }
-
-  const offer = findSkillNamed(await curatedOffers(), name)
+  const offer = findSkillNamed(live.offers, name)
   if (offer) {
     const activations = await repository.listCuratedSkillActivations(organizationId)
-    if (!isActivated(activations, offer.name)) {
+    if (!isActivated(activations, offer)) {
       throw new NotFoundError(`Unknown skill "${name}".`)
     }
-    return {
-      name: offer.name,
-      description: offer.description,
-      body: offer.body,
-      metadata: { ...offer.metadata },
-      origin: 'platform',
-    }
+    return snapshotOfPlatform(offer)
   }
   throw new NotFoundError(`Unknown skill "${name}".`)
 }
 
+export type ResolvedSkillFile = { path: string; size: number; sha256: string; is_text: boolean }
+
 export type ResolvedSkill = {
+  id: string | null
   name: string
   description: string
   body: string
   metadata: Record<string, string>
   origin: SkillOrigin | 'platform'
+  scope: SkillHolderScope
+  delivery: PlatformSkillDelivery | null
+  revision: string
+  files: ResolvedSkillFile[]
 }
 
+const NO_REACH: SkillReach = { userId: null, projectId: null }
+
+type Resolved = { skills: ResolvedSkill[]; always: ReadonlySet<string> }
+
 async function resolveAll(
-  organizationId: string,
+  organizationId: string | null,
   agent?: string,
-): Promise<{ skills: ResolvedSkill[] }> {
+  reach: SkillReach = NO_REACH,
+): Promise<Resolved> {
   const [rows, activations, live] = await Promise.all([
-    repository.listSkillsInOrg(organizationId),
-    repository.listCuratedSkillActivations(organizationId),
+    organizationId ? repository.listSkillsInReach(organizationId, reach) : Promise.resolve([]),
+    organizationId ? repository.listCuratedSkillActivations(organizationId) : Promise.resolve([]),
     livePlatformSkills(),
   ])
   const byName = new Map<string, ResolvedSkill>()
-  const put = (skill: CuratedSkill, origin: SkillOrigin | 'platform') => {
+  const put = (skill: CuratedSkill) => {
     if (agent && !skillTargetsAgent(skill.metadata, agent)) return
     byName.set(skill.name, {
+      id: skill.id,
       name: skill.name,
       description: skill.description,
       body: skill.body,
       metadata: { ...skill.metadata },
-      origin,
+      origin: 'platform',
+      scope: 'platform',
+      delivery: skill.delivery,
+      revision: skill.revision,
+      files: [],
     })
   }
 
-  const machinery = listPlatformSkills()
-    .filter((skill) => !isCuratedPlatformSkill(skill.metadata))
-    .map(toCurated)
-  const taken = live.offers.filter((offer) => isActivated(activations, offer.name))
-  for (const platform of [...taken, ...machinery]) put(platform, 'platform')
+  const taken = organizationId ? live.offers.filter((offer) => isActivated(activations, offer)) : []
+  for (const platform of taken) put(platform)
 
-  for (const row of rows) {
+  const narrowestLast = [...rows].sort((left, right) => SCOPE_RANK[left.scope] - SCOPE_RANK[right.scope])
+  for (const row of narrowestLast) {
     if (!row.enabled) continue
     if (agent && !skillTargetsAgent(row.metadata, agent)) continue
     byName.set(row.name, {
+      id: row.id,
       name: row.name,
       description: row.description,
       body: row.body,
       metadata: { ...row.metadata },
       origin: row.origin,
+      scope: row.scope,
+      delivery: null,
+      revision: '',
+      files: [],
     })
   }
 
-  return { skills: [...byName.values()] }
+  for (const skill of live.always) {
+    if (agent && !skillTargetsAgent(skill.metadata, agent)) continue
+    for (const name of skillNameFamily(skill.name)) byName.delete(name)
+    put(skill)
+  }
+
+  const platformIds = [...byName.values()].flatMap((skill) => (skill.delivery !== null && skill.id ? [skill.id] : []))
+  const manifests = await platformRepository.listPlatformSkillManifests(platformIds)
+  const skills = [...byName.values()].map((skill) =>
+    skill.delivery !== null && skill.id
+      ? {
+          ...skill,
+          files: (manifests.get(skill.id) ?? []).map(({ path, size, sha256, isText }) => ({ path, size, sha256, is_text: isText })),
+        }
+      : skill,
+  )
+  return { skills, always: new Set(live.always.map((skill) => skill.name)) }
 }
 
 export async function resolveSkillsForAgent(
-  organizationId: string,
+  organizationId: string | null,
   agent?: string,
+  reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills } = await resolveAll(organizationId, agent)
+  const { skills } = await resolveAll(organizationId, agent, reach)
   return { skills }
-}
-
-function isBuiltinMachinery(name: string): boolean {
-  const file = findPlatformSkill(name)
-  return Boolean(file && !isCuratedPlatformSkill(file.metadata))
 }
 
 export async function resolveSelectableSkills(
   organizationId: string,
   agent?: string,
+  reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills } = await resolveAll(organizationId, agent)
+  const { skills, always } = await resolveAll(organizationId, agent, reach)
   return {
-    skills: skills.filter(
-      (skill) => skill.origin !== 'platform' || !isBuiltinMachinery(skill.name),
-    ),
+    skills: skills.filter((skill) => skill.origin !== 'platform' || !always.has(skill.name)),
   }
 }
 

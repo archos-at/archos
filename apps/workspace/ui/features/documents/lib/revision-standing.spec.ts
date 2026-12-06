@@ -96,6 +96,7 @@ describe('revisionStanding — the header describes the newest Fassung', () => {
   it('does not point at a published Fassung when there is none', () => {
     expect(standingOf([reviewed(1, 'in_review')]).answer).toEqual({ kind: 'notYet' })
     expect(standingOf([reviewed(1, 'rejected')]).answer).toEqual({ kind: 'never' })
+    expect(standingOf([reviewed(1, 'approved')]).answer).toEqual({ kind: 'notYetPublished' })
     expect(standingOf([reviewed(1, 'published'), reviewed(2, 'rejected')]).answer).toEqual({ kind: 'older', number: 1 })
   })
 

@@ -6,20 +6,17 @@ vi.mock('./RunBlock', () => ({
   RunBlock: ({
     ledger,
     title,
-    live,
     onCancel,
     addDocumentFailure,
   }: {
     ledger: { status: string }
     title?: string | null
-    live?: boolean
     onCancel?: (() => void) | null
     addDocumentFailure?: string | null
   }) => (
     <div
       data-testid="run-block"
       data-status={ledger.status}
-      data-live={live ? 'true' : undefined}
       data-cancellable={onCancel ? 'true' : undefined}
     >
       {title}
@@ -59,12 +56,10 @@ describe('RunBlockMessage', () => {
   it('renders the block from the hook’s ledger with the message’s title', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
-      live: true,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
 
     render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
@@ -72,7 +67,6 @@ describe('RunBlockMessage', () => {
     expect(useRunLedger).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }))
     const block = screen.getByTestId('run-block')
     expect(block).toHaveAttribute('data-status', 'running')
-    expect(block).toHaveAttribute('data-live', 'true')
     expect(block).toHaveTextContent('Normprüfung: Fluchtwege')
     expect(screen.getByTestId('run-block-message')).toHaveAttribute('data-run-id', 'run-1')
   })
@@ -81,12 +75,10 @@ describe('RunBlockMessage', () => {
     const cancel = vi.fn()
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
-      live: true,
       cancel,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: 'live',
     })
 
     const { unmount } = render(
@@ -97,12 +89,10 @@ describe('RunBlockMessage', () => {
 
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('done'),
-      live: false,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
     render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
     expect(screen.getByTestId('run-block')).not.toHaveAttribute('data-cancellable')
@@ -111,12 +101,10 @@ describe('RunBlockMessage', () => {
   it('keeps the report out of sight while the run is still going', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
-      live: true,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
@@ -127,12 +115,10 @@ describe('RunBlockMessage', () => {
   it('renders the report beneath the block once the run is finished', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('done'),
-      live: false,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
@@ -145,12 +131,10 @@ describe('RunBlockMessage', () => {
   it('renders the report of an interrupted run too — the block says one was written', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('interrupted'),
-      live: false,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
 
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
@@ -161,12 +145,10 @@ describe('RunBlockMessage', () => {
   it('shows no empty answer card for a finished run whose message has no content', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('done'),
-      live: false,
       cancel: null,
       writeNow: null,
       addDocument: null,
       addDocumentFailure: null,
-      connection: null,
     })
 
     render(<RunBlockMessage message={message({ content: '   ' })} answer={answer} />)
@@ -178,12 +160,10 @@ describe('RunBlockMessage', () => {
     const refusal = 'A document you named sits in a folder with restricted access …'
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
-      live: true,
       cancel: null,
       writeNow: null,
       addDocument: vi.fn(),
       addDocumentFailure: { message: refusal },
-      connection: null,
     })
 
     render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
@@ -194,12 +174,10 @@ describe('RunBlockMessage', () => {
   it('words any other failed add itself', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
-      live: true,
       cancel: null,
       writeNow: null,
       addDocument: vi.fn(),
       addDocumentFailure: { message: null },
-      connection: null,
     })
 
     render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)

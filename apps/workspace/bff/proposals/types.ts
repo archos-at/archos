@@ -27,6 +27,7 @@ const text = (max: number) => z.string().trim().min(1).max(max)
 export const fileOperationItemSchema = z
   .object({
     document: text(512).nullish(),
+    document_id: z.guid().nullish(),
     source: z.preprocess(
       (value) => (value === 'project' ? 'project' : value === 'office' ? 'office' : value),
       z.enum(['project', 'office']).nullish()
@@ -156,10 +157,20 @@ export const operationTargetViewSchema = z.object({
 })
 export type OperationTargetView = z.infer<typeof operationTargetViewSchema>
 
+export const proposedNameConflictSchema = z.object({
+  reason: z.literal('name_conflict'),
+  name: z.string(),
+  folderId: z.string().nullable(),
+  existingDocumentId: z.string(),
+  existingName: z.string(),
+  suggestedName: z.string(),
+})
+
 export const proposedChangeResultSchema = z.object({
   label: z.string(),
   ok: z.boolean(),
   reason: z.string().optional(),
+  conflict: proposedNameConflictSchema.optional(),
   itemId: z.string().optional(),
   scope: z.enum(MEMORY_SCOPES).optional(),
 })

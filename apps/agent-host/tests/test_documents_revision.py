@@ -15,6 +15,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.document_revisions import NO_CHANGE_TEXT
+from agent.knowledge.document_sheets import SheetFacts
 from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import configure_summary_db
 from agent.knowledge.factory import set_active_ingestor
@@ -28,6 +29,9 @@ from agent_host.routes.documents import add_document_routes
 COLLECTION = "proj_a"
 OLDER = "Grundriss_EG_Index_B.pdf"
 NEWER = "Grundriss_EG_Index_C.pdf"
+OLDER_ID = "7186991c-6da4-449a-96b5-fd486486b5f3"
+NEWER_ID = "1ff98258-d47c-4636-9d9c-81149342c013"
+ORG_HEADERS = {"x-grid-organization-id": "org_1"}
 SUGGESTION = {
     "of": OLDER,
     "confidence": 0.9,
@@ -124,6 +128,7 @@ class TestLinking:
         assert res.status_code == 200
         assert res.json() == {
             "superseded_by": NEWER,
+            "superseded_by_id": None,
             "change_summary": "- Stiege nach Norden\n- Lift neu",
             "change_basis": OLDER,
         }
@@ -189,7 +194,12 @@ class TestLinking:
         res = await _put(app, LINK, _gateway(error=httpx.ConnectError("down")))
 
         assert res.status_code == 200
-        assert res.json() == {"superseded_by": NEWER, "change_summary": None, "change_basis": None}
+        assert res.json() == {
+            "superseded_by": NEWER,
+            "superseded_by_id": None,
+            "change_summary": None,
+            "change_basis": None,
+        }
         assert _docs(store)[OLDER].superseded_by == NEWER
 
     async def test_a_failing_model_keeps_what_the_newer_file_already_says_about_itself(self, app, store):
@@ -251,8 +261,31 @@ class TestLinking:
     async def test_the_organization_header_reaches_the_credential_resolution(self, app, store):
         with patch("agent_host.routes.document_revisions._llm_settings") as settings:
             settings.return_value = MagicMock(api_key="")
-            await _put(app, LINK, headers={"x-grid-organization-id": "org_1"})
+            await _put(app, LINK, headers=ORG_HEADERS)
         settings.assert_called_once_with("org_1")
+
+    async def test_the_model_reads_the_scale_each_sheet_prints_from_the_sheet_index(self, summary_db, app):
+        store = DocumentMetadataStore(summary_db)
+        store.register(COLLECTION, OLDER, "Einreichplan Erdgeschoss, M 1:100.", document_id=OLDER_ID)
+        store.register(COLLECTION, NEWER, "Einreichplan Erdgeschoss, Badezimmertür versetzt.", document_id=NEWER_ID)
+        printed = {
+            OLDER_ID: (SheetFacts(page=1, drawing_number="A-EG-101", revision_index="B", scale="1:100"),),
+            NEWER_ID: (SheetFacts(page=1, drawing_number="A-EG-101", revision_index="C", scale="1:100"),),
+        }
+        gateway = _gateway()
+
+        with patch(
+            "agent_host.routes.document_revisions.read_document_sheets",
+            side_effect=lambda organization_id, document_id: printed[document_id],
+        ) as sheets:
+            body = {"newer_id": NEWER_ID, "older_id": OLDER_ID, "linked": True}
+            await _put(app, body, gateway, headers=ORG_HEADERS)
+
+        _, post = gateway
+        sent = post.call_args.kwargs["json"]["messages"][0]["content"]
+        newer_line = sent.split("Newer Fassung:\n", 1)[1]
+        assert '"scale": "1:100"' in newer_line and '"index": "C"' in newer_line
+        assert {call.args for call in sheets.call_args_list} == {("org_1", OLDER_ID), ("org_1", NEWER_ID)}
 
 
 class TestRefusing:
@@ -368,7 +401,9 @@ class TestThePurge:
         res, delete_files = await self._delete(app, body)
 
         assert res.status_code == 200
-        ingestor.delete_documents.assert_called_once_with([("doc-1", OLDER)], COLLECTION, permanent=True)
+        ingestor.delete_documents.assert_called_once_with(
+            [("doc-1", OLDER)], COLLECTION, permanent=True, by_id_only=False
+        )
         delete_files.assert_not_called()
 
 

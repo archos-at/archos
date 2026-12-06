@@ -13,13 +13,6 @@ BUDGET_SLOT = "budget"
 INPUT_BUDGET_SLOT = "budget:input"
 
 
-COVERAGE_SLOT = "coverage"
-
-
-def emit_family_coverage(*, family: str, listed: int, opened: int) -> None:
-    turn_status.emit_technical(f"{COVERAGE_SLOT}:{family}", family=family, listed=listed, opened=opened)
-
-
 REPEAT_FETCH_SLOT = "repeat"
 
 
@@ -34,37 +27,11 @@ def emit_refused_source(*, round_index: int, withheld: int) -> None:
     turn_status.emit_technical(f"{REFUSED_SOURCE_SLOT}:{round_index}", round=round_index, withheld=withheld)
 
 
-WIDTH_CAP_SLOT = "width"
-
-
-def emit_width_cap(*, round_index: int, kept: int, withheld: int) -> None:
-    turn_status.emit_technical(f"{WIDTH_CAP_SLOT}:{round_index}", round=round_index, kept=kept, withheld=withheld)
-
-
 STEERED_SLOT = "steered"
 
 
 def emit_steered_writes(*, round_index: int, withheld: int) -> None:
     turn_status.emit_technical(f"{STEERED_SLOT}:{round_index}", round=round_index, withheld=withheld)
-
-
-def emit_research_truncated(
-    *,
-    ceiling: int,
-    research_budget: int,
-    spent: int,
-    rounds: int,
-    shape: list[str] | None = None,
-) -> None:
-    turn_status.emit_technical(
-        BUDGET_SLOT,
-        truncated=True,
-        ceiling=ceiling,
-        research_budget=research_budget,
-        spent=spent,
-        rounds=rounds,
-        tools=list(shape) if shape else None,
-    )
 
 
 def emit_input_budget_exhausted(
@@ -79,57 +46,7 @@ def emit_input_budget_exhausted(
     )
 
 
-DEEP_BUDGET_SLOT = "budget:deep"
-
-
-CUTOFF_WALL_CLOCK = "wall_clock"
-
-
-CUTOFF_STEP_LIMIT = "step_limit"
-
-
-CUTOFF_RUN_BUDGET = "run_budget"
-
-
-CUTOFF_UPSTREAM_TIMEOUT = "upstream_timeout"
-
-
-CUTOFF_USER_REQUESTED = "user_requested"
-
-
-DEGRADED_NO_REPORT_FILE = "no_report_file"
-
-
-DEGRADED_NO_VALID_CITATIONS = "no_valid_citations"
-
-
-DEGRADED_UNVERIFIED_QUOTES = "unverified_quotes"
-
-
 DEGRADED_CARDS_GENERATION_FAILED = "cards_generation_failed"
-
-
-DEGRADED_BASIS_UNREAD = "basis_unread"
-
-
-def emit_deep_research_cutoff(
-    *,
-    reason: str,
-    salvaged: bool,
-    source_count: int,
-    report_chars: int,
-    elapsed_seconds: float | None = None,
-) -> None:
-    turn_status.emit_technical(
-        DEEP_BUDGET_SLOT,
-        truncated=True,
-        agent="deep",
-        reason=reason,
-        salvaged=salvaged,
-        source_count=source_count,
-        report_chars=report_chars,
-        elapsed_seconds=round(elapsed_seconds, 1) if elapsed_seconds is not None else None,
-    )
 
 
 def emit_answer_degraded(*, agent: str, reasons: list[str]) -> None:

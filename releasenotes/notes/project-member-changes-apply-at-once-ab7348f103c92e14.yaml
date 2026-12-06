@@ -1,5 +1,6 @@
 ---
 # area: collaboration
+# date: 2026-11-05
 fixes:
   - >
     Removing someone from a project or changing their role now takes effect on

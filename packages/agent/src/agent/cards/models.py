@@ -16,6 +16,7 @@ from agent.cards.ifc_cards import IfcModelPickerCard
 from agent.cards.ifc_cards import IfcScheduleCard
 from agent.cards.ifc_cards import IfcViewerCard
 from agent.cards.look_card import LookCard
+from agent.cards.plan_check_card import PlanCheckCard
 from agent.cards.proposal_cards import MemoryProposalCard
 from agent.cards.proposal_cards import OperationProposalCard
 from agent.cards.proposal_cards import ProjectProfilePatchCard
@@ -54,6 +55,7 @@ AnswerCard = (
     | CanvasActivityCard
     | LookCard
     | RevisionCompareCard
+    | PlanCheckCard
     | IfcViewerCard
     | IfcComplianceCard
     | IfcScheduleCard

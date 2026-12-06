@@ -137,7 +137,7 @@ The agent already has four knowledge layers. Memory is the missing fifth.
 | **Intake profile** | Structured facts/goals/unknowns | Project | Yes | Hard project facts (Gebäudeklasse, Nutzung…) |
 | **Conversation history** | Raw messages | Conversation | **No** (siloed per chat) | The current dialog |
 | **Uploaded documents (RAG)** | Chunked text, embedded | Project (`proj_*`) | Yes | The user's own files |
-| **OIB corpus (RAG)** | Chunked Richtlinien | Global (`oib_knowledge`) | Yes | The law |
+| **OIB corpus (RAG)** | Chunked Richtlinien | Global (`base_corpus`) | Yes | The law |
 | **→ Project Memory (NEW)** | Curated, evolving findings | Project | **Yes** | What the agent has *learned/decided* about the project |
 
 The gap memory fills: today, anything the agent figures out in conversation #3
@@ -309,6 +309,13 @@ same text can both be live.
   is left in two places: the handshake of a deployment where nobody signs in,
   and the job worker, which fetches the digest over HTTP and writes it into
   its own request state.
+- **Where the digest reaches the model (ADR-0204).** The chat agent gets it in two
+  halves from one call (`buildMemoryDigests`): the standing notes, ranked without the
+  question and without recall reinforcement, sit in the conversation head as
+  `/context/project/memory.md` and `/context/office/memory.md` and change only when a
+  note does; the notes the question ranks beyond them, picked by id, come in that
+  turn's `<turn_context>`. A restricted note is never standing. A note written in a
+  turn reaches the model at the start of the next turn as a `<context_update>`.
 - **Per-query recall (RAG)**: designed as a dedicated vector namespace
   (`mem_<project>`) reached through the turn's signed scope. Not built.
   Recall runs inside the digest query over the row's own vector (§3.6).

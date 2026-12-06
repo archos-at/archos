@@ -12,7 +12,6 @@ from agent.common import provider_limiter
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import limited_async_http_client
 from agent.observability.direct_trace import observed_generation
-from agent.skills import BUILTIN_SKILLS_DIR
 from agent.skills import parse_skill_md
 
 from ..models.review_requests import SkillReviewFinding
@@ -34,7 +33,7 @@ MAX_CHECK_CHARS = 64
 
 MAX_BODY_CHARS = 12000
 
-RULEBOOK_PATH = BUILTIN_SKILLS_DIR.parent / "review" / "skill-check" / "SKILL.md"
+RULEBOOK_PATH = Path(__file__).parent / "prompts" / "skill-check.md"
 
 _UPSELL_RE = re.compile(r"getskillcheck\.com|upgrade to pro", re.IGNORECASE)
 

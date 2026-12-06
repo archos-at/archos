@@ -25,15 +25,19 @@ from langgraph.checkpoint.memory import InMemorySaver
 from starlette.datastructures import QueryParams
 from starlette.websockets import WebSocketDisconnect
 
+from agent.auth.request_identity import get_current_user
 from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.human_prompt import build_human_prompt
 from agent.common.human_prompt import extract_user_response
+from agent.common.steering import current_steer_inbox
+from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
 from agent.common.wire_v2 import AnswerSnapshot
 from agent.common.wire_v2 import CancelTurn
+from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
@@ -49,6 +53,8 @@ from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
 from agent.common.write_fence import TurnFenced
 from agent.common.write_fence import current_write_fence
+from agent.core.deep import resume
+from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.observability import posthog_client
 from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
@@ -835,6 +841,97 @@ async def test_a_stop_while_asking_resolves_the_question_as_cancelled(harness):
     assert sock.events()[-2]["value"]["outcome"] == "cancelled"
 
 
+_OPEN_QUESTION = InteractionRequestValue(
+    interaction_id="ask_01",
+    input="choice",
+    text="Welches Modell?",
+    options=[InteractionOption(id="1", label="Castle.ifc"), InteractionOption(id="2", label="Institute.ifc")],
+    expires_at=0,
+)
+
+
+def _stops_on_a_question(seen: list[dict]):
+    async def turn(request, ask):
+        seen.append(
+            {
+                "request": request,
+                "reply": resume._REPLY.get(),
+                "inbox": current_steer_inbox(),
+                "fence": current_write_fence(),
+                "user": get_current_user(),
+            }
+        )
+        if resume._REPLY.get() is None and request.message_id == "t1":
+            yield _finished(
+                request, text=_OPEN_QUESTION.text, outcome="awaiting_input", pending_interaction=_OPEN_QUESTION
+            )
+            return
+        yield _finished(request, text="Gewählt.")
+
+    return turn
+
+
+async def test_a_question_left_open_ends_its_turn_and_its_row_keeps_the_question(harness, persisted):
+    sock = harness(_stops_on_a_question([])).connect()
+
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+    await until(lambda: bool(persisted))
+
+    assert sock.events()[-1]["outcome"] == "awaiting_input"
+    assert persisted[0]["text"] == "Welches Modell?"
+    assert persisted[0]["message_type"] == "prompt"
+    assert persisted[0]["metadata"]["pending_interaction"]["interaction_id"] == "ask_01"
+
+
+async def test_a_reply_to_an_ended_turn_runs_as_a_turn_of_its_own_with_every_turn_binding(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: len(seen) == 2)
+    reply_id = seen[1]["request"].message_id
+    await until(lambda: _last(sock, reply_id) == "RUN_FINISHED")
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="2")
+    assert seen[1]["request"].text == "2"
+    assert seen[1]["inbox"] is not None and seen[1]["inbox"] is not seen[0]["inbox"]
+    assert seen[1]["user"] == seen[0]["user"]
+    assert sock.events(reply_id)[0]["type"] == "RUN_STARTED"
+    assert sock.events(reply_id)[-1]["outcome"] == "answered"
+
+
+async def test_a_reply_sent_twice_runs_once(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    for _ in range(2):
+        sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: sock.rejected())
+    await until(lambda: len(seen) == 2 and _last(sock, seen[1]["request"].message_id) == "RUN_FINISHED")
+
+    assert sock.rejected() == [{"of": "user_message", "code": "duplicate_turn"}]
+    assert len(seen) == 2
+
+
+async def test_a_typed_message_while_a_question_is_open_is_an_ordinary_turn(harness):
+    seen: list[dict] = []
+    sock = harness(_stops_on_a_question(seen)).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    sock.client(type="user_message", message_id="t2", text="Andere Frage")
+    await until(lambda: _last(sock, "t2") == "RUN_FINISHED")
+
+    assert seen[1]["reply"] is None
+    assert seen[1]["request"].text == "Andere Frage"
+
+
 async def test_attach_replays_after_the_cursor_and_then_goes_live(harness):
     gate = Gate()
     h = harness(gate.turn)
@@ -1004,7 +1101,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
         one_frame_stage.register_stage(
             StageSpec(
                 id="follow_ups",
-                agent_group=AgentGroup.MEMORY_REFLECTION,
+                agent_group=AgentGroup.SMALL,
                 flag_slug="probe-stage",
                 timeout_s=0.05,
                 gate=lambda facts: GateDecision.proceed(),
@@ -1018,7 +1115,7 @@ async def test_a_failing_stage_never_changes_the_answer_frames(harness, one_fram
     stage_tasks: list[asyncio.Task] = []
 
     async def turn_with_stages(request, ask):
-        stage_tasks.extend(runner.schedule_post_answer_stages(facts, llms={AgentGroup.MEMORY_REFLECTION: object()}))
+        stage_tasks.extend(runner.schedule_post_answer_stages(facts, llms={"follow_ups": object()}))
         async for body in answering(request, ask):
             yield body
 
@@ -1099,12 +1196,6 @@ async def test_waiting_on_a_person_does_not_count_against_the_deadline_but_model
     await until(answered.is_set)
     await until(lambda: _last(sock) == "RUN_ERROR")
     assert sock.events()[-1]["details"].startswith(chat_run.DEADLINE_DETAILS)
-
-
-def test_the_deadline_never_pre_empts_the_in_process_deep_research_budget():
-    from agent.agents.deep_researcher.agent import DEFAULT_MAX_RUN_SECONDS
-
-    assert chat_turn.TurnDeadline().seconds > DEFAULT_MAX_RUN_SECONDS
 
 
 async def test_a_base_exception_group_still_ends_the_turn_and_is_logged(harness, caplog):
@@ -1706,7 +1797,7 @@ _RESTRICTED = "proj_8f2c3b1e_r22222222aaaa"
 
 
 def _restricted_envelope(*collections: str) -> list[tuple[bytes, bytes]]:
-    scope = [{"collection": name, "shelf": "project"} for name in ("oib_knowledge", *collections)]
+    scope = [{"collection": name, "shelf": "project"} for name in ("base_corpus", *collections)]
     return _envelope(
         {"organizationId": "org_1", "userId": "user_asker", "collectionScope": scope, "conversationId": CONV}
     )
@@ -2448,6 +2539,8 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     from unittest.mock import MagicMock
     from unittest.mock import patch
 
+    from agent_testing.deep_chat import ScriptedChatModel
+    from agent_testing.deep_chat import deep_chat
     from langchain_core.messages import AIMessage
     from langchain_core.messages import HumanMessage
     from langchain_core.messages import ToolMessage
@@ -2455,13 +2548,11 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
 
     from agent.citations.entries import SourceEntry
     from agent.citations.registry import SourceRegistry
-    from agent.common import LLMProvider
     from agent.common.steering import HELD_FOR_STEER
-    from agent.core.agent import ChatAgent
-    from agent.core.models import ResearchAgentState
+    from agent.core.deep.harness import DeepChatHarness
+    from agent.core.models import ConversationState
 
     ran: list[str] = []
-    requests: list[list] = []
     deciding, steered = asyncio.Event(), asyncio.Event()
 
     @tool("look", description="Look at a page.")
@@ -2486,23 +2577,17 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         AIMessage(content="Die Treppe ist markiert."),
     ]
 
-    async def respond(messages, *_args, **_kwargs):
-        requests.append(list(messages))
-        if len(requests) == 1:
-            deciding.set()
-            await steered.wait()  # the person types while the model decides
-        return replies[len(requests) - 1]
+    class _Deciding(ScriptedChatModel):
+        async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+            if not self.requests:
+                deciding.set()
+                await steered.wait()  # the person types while the model decides
+            return self._reply(list(messages), kwargs)
 
-    llm = MagicMock()
-    llm.bind_tools = MagicMock(return_value=llm)
-    llm.ainvoke = AsyncMock(side_effect=respond)
-    provider = MagicMock(spec=LLMProvider)
-    provider.get = MagicMock(return_value=llm)
-    agent = ChatAgent(llm_provider=provider, tools=[look, mark], system_prompt="Du bist der Agent.")
+    model = _Deciding(script=replies)
+    agent = DeepChatHarness(deep_chat(model, [look, mark]))
 
     async def graph_turn(request, ask):
-        bodies: asyncio.Queue = asyncio.Queue()
-        monkeypatch.setattr("agent.common.turn_status.get_stream_writer", lambda: bodies.put_nowait)
         with (
             patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
             patch("agent.core.answer_pipeline.verify_citations") as verify,
@@ -2512,14 +2597,13 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
                 verified_report=content, removed_citations=[]
             )
             sanitize.side_effect = lambda content: MagicMock(sanitized_report=content)
-            run = asyncio.create_task(agent.run(ResearchAgentState(messages=[HumanMessage(content=request.text)])))
-            while not run.done() or not bodies.empty():
-                try:
-                    yield await asyncio.wait_for(bodies.get(), timeout=0.01)
-                except TimeoutError:
-                    continue
-            result = await run
-        yield _finished(request, text=str(result.messages[-1].content))
+            final = None
+            async for item in agent.stream(ConversationState(messages=[HumanMessage(content=request.text)]), "c-1"):
+                if isinstance(item, ConversationState):
+                    final = item
+                else:
+                    yield item
+        yield _finished(request, text=str(final.messages[-1].content))
 
     sock = harness(graph_turn).connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
@@ -2536,9 +2620,9 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     held = next(event for event in sock.events() if event.get("step", {}).get("id") == "status:steered:0")
     assert held["step"]["detail"] == {"round": 0, "withheld": 1}
     assert ran == ["look", "mark:Treppe"]
-    second = requests[1]
+    second = model.requests[1]
     assert isinstance(second[-1], HumanMessage) and "nicht die Tür, die Treppe" in second[-1].content
-    assert isinstance(second[-2], ToolMessage) and second[-2].content == HELD_FOR_STEER
+    assert any(isinstance(m, ToolMessage) and m.content == HELD_FOR_STEER for m in second)
     assert sock.events()[-1]["result"]["text"] == "Die Treppe ist markiert."
 
 
@@ -2617,7 +2701,6 @@ async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_hea
     caller, code = await authenticate_websocket_connection(sock)
 
     assert code is None
-    assert caller["skip_clarifier"] is True
     assert caller["headless"] is True
 
 

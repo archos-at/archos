@@ -11,6 +11,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { cn } from '@/lib/utils'
 import type { FolderItem } from '../file-types'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
 export function folderPath(folders: FolderItem[], folderId: string | null): FolderItem[] {
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
@@ -56,7 +57,7 @@ export function FolderPlaceInHeader({
     wrapStep(
       folderId,
       label,
-      <button type="button" data-attr="files-navigate" className={STEP} title={label} onClick={() => onNavigate(folderId)}>
+      <button type="button" data-attr="files-navigate" className={STEP} title={label} onClick={() => onNavigate(folderId)} onAuxClick={opensInNewTabOnMiddleClick({ folderId })}>
         {label}
       </button>
     )

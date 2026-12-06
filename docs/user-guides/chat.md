@@ -2,7 +2,7 @@
 
 The chat talks to the agent over a WebSocket, for real-time interaction with full HITL (human-in-the-loop) support.
 
-On small screens (below the `md` breakpoint) the chat is mobile-first: the navigation rail is replaced by a tab bar at the bottom of the screen, and the thread header is the first thing on the screen. **Mehr** in the tab bar starts with the **Persönlich | Projekt** switch. Inside a project its next entry shows the project, and **Projekt wechseln** opens the list. Under Persönlich the tab bar carries **Chat** (a new personal chat), **Meine Ablage**, **Postfach** and **Mehr**, and **Mehr** lists the office's places and your account, no project. **Suche** is in **Mehr** on both sides.
+On small screens (below the `md` breakpoint) the chat is mobile-first: the navigation rail opens as a drawer from the **menu** button at the top left, and the chat fills the rest of the screen. Round buttons float over the top of the chat: the menu at the left, **Neuer Chat** at the right, and between them the chat's title with its **…** menu (in an empty chat, the project's name, or **Persönlich**). The drawer is the same rail as on a desktop: the **Persönlich | Projekt** switch, the project selector, the project's places (Chat, Ablage, Projekteinstellungen), **Letzte Chats**, the Bürobibliothek, the search beside the wordmark, and your account with the Postfach bell. Tapping a place or a chat in it closes it. A dot on the menu button means something new waits in the Postfach or in your feedback. Off the chat, the place you are in floats beside the menu as a pill that opens the drawer too, and the search sits at the right.
 
 ## Finding past chats
 
@@ -14,7 +14,8 @@ Every chat you had in a project is kept, and there are two ways back to one:
 ## Persönlich and Projekt: chats without a project
 
 The switch at the top of the rail, **„Persönlich | Projekt“**, chooses which side
-it shows. Under **Projekt** the project picker sits below it, then **„Neuer
+it shows. **Projekt** opens the chat of the project of this office you opened
+last, or the project overview when there is none. Under **Projekt** the project picker sits below it, then **„Neuer
 Chat“**, **„Ablage“** and the project's other sections. Under **Persönlich** it
 lists **„Neuer Chat“** and **„Meine Ablage“**; a new chat started there has no
 project, and it does not read any project's files (ADR-0193).
@@ -32,13 +33,16 @@ the other side reopens the chat you last had open there (a new one if there
 is none), never the one you left. A chat opens only on its own side: a link to a
 project's chat on the personal page, or to a personal chat in a project, takes you to
 where that chat lives (to a new chat, if it is not yours to see). A chat without a project has no `@`: to bring someone in, share it
-through **Teilen**.
+through **Teilen**. Opening a side's chat fresh shows the greeting at once when no
+chat will be picked up there, and the outline of a conversation only when one will:
+your browser keeps a `chat_resume.<side>` cookie (scoped to `/app`, the value `1`, no
+content) for each side that will pick one up, and it expires when that chat would.
 
 ## Starting a conversation
 
 Click **New chat** in the sidebar or in the chat-history panel (on a phone it is the first entry of the header's **…** menu) to start a fresh conversation. The sidebar's **Chat** entry also always opens an empty draft, never the last thread you left. On an empty thread the chat shows a time-of-day greeting (with your first name when available) and, under it, „Nur Sie sehen diesen Chat.“; mail waiting to be filed in the project is named under the composer. Type your message in the composer at the bottom of the screen and press Enter. The first user message sets the conversation title (truncated to 50 characters).
 
-The glasses in the composer's row switch the chat to **temporary**: ARCHOS keeps nothing from it. Switched on, the button fills with ink and says „Temporär“, the composer's edge becomes a dashed line, and on an empty chat the greeting gives way to „Temporärer Chat“ and what it means. Press it again to switch back. Only whoever owns the chat can switch it.
+The glasses in the composer's row switch the chat to **temporary**: ARCHOS keeps nothing from it. Switched on, the button fills with ink and says „Temporär“, the composer's edge becomes a dashed line, and on an empty chat the greeting gives way to „Temporärer Chat“ and what it means. Press it again to switch back; nothing else on the page moves. On a new chat the choice is kept until you send the first message, and only then does the chat appear under „Letzte Chats“. Only whoever owns the chat can switch it.
 
 You do not have to wait for an answer before asking something else. While ARCHOS answers in one chat, open another chat or start a new one: the first keeps working and its answer is complete when you come back. The chat-history panel and the sidebar's **Recent chats** show what each chat is doing: a spinner while ARCHOS works on it, a question mark while it waits for your answer, and a mark with the title in bold once the answer is ready, or a warning mark if the answer failed, until you open the chat. A chat that is still answering cannot be renamed or deleted. The marks belong to the open browser tab: after a reload the answer is still there, the mark is not.
 
@@ -48,7 +52,7 @@ While ARCHOS answers, the composer stays open, so you can write the next questio
 
 The header is two floating pills, split by what they are for.
 
-**Left — where you are.** **Chats** (the door to past chats, a button with its word), a hairline, then the session title. Click the session title to rename it inline — Enter or clicking away commits, Escape cancels; this uses the same rename action as the chat-history panel. The project is not repeated here, because the navigation rail already names it; on a phone, where there is no rail, **Mehr** in the tab bar names it, and the title may take two lines.
+**Left — where you are.** The session title (your past chats are in the rail, or on a phone in the drawer). Click the session title to rename it inline — Enter or clicking away commits, Escape cancels; this uses the same rename action as the chat-history panel. The project is not repeated here, because the navigation rail already names it; on a phone the title may take two lines, and the empty chat names the project in its place.
 
 **Right — what is true about this chat, then what you can do to it,** separated by a hairline.
 
@@ -88,7 +92,7 @@ The composer is a translucent card floating over the thread, with the message fi
 - **`#` for a document**: typing `#` opens a search over this project's documents (the office's, in a chat outside a project); ↑↓ choose, Enter inserts, Esc closes. Picking one writes its name into the message and makes it the subject of the turn, the same as **Mit ARCHOS besprechen** on that file.
 - **Attached files**: each file added to this chat shows as a chip above the field, with its reading status, a retry when the upload failed and **×** to remove it; a click opens it read-only and makes it the subject of the turn. The file count at the start of the control row (on a phone the „… Dateien verwalten“ link under the chips) opens **Dateien verwalten**, the full list. A message sent while a file is still being read waits for it — „Wird gesendet, sobald die Datei gelesen ist.“ — and „Jetzt ohne die Datei fragen“ sends it at once.
 - **„Aufwand“**: a chip beside the paperclip names how long ARCHOS thinks before it answers, for this chat (it starts at the organization's default). It opens a slider from „Schneller“ to „Intelligenter“ over five levels (Minimal, Niedrig, Mittel, Hoch, Maximal); at „Maximal“ it warns that ARCHOS rarely answers better and costs far more tokens. While ARCHOS is waiting for your reply to its own question the chip is hidden.
-- **Attach / dictation / send**: with a mouse the paperclip opens the file picker. On a touch screen it opens a menu: **Foto aufnehmen** (the camera, directly), **Aus Mediathek** and **Datei auswählen**, and it says that what you add stays in this chat; for the project's files, upload under **Ablage**, whose upload menu offers the same two photo entries. Photos are accepted where the office has image upload switched on and a vision model is configured; otherwise the two entries stay visible, disabled, with the reason. A photo is named after the moment it was taken (`Foto 2026-10-15 14-32-05.jpg`), because a file uploaded under a name the chat or folder already holds replaces that file. The microphone sits beside Send; on a touch screen a recording shows a full-width bar with the time against the 45-second limit, and a tap anywhere on it inserts the text. A microphone this browser cannot use says why when you press it.
+- **Attach / dictation / send**: with a mouse the paperclip opens the file picker. On a touch screen it opens a menu: **Foto aufnehmen** (the camera, directly), **Aus Mediathek** and **Datei auswählen**, and it says that what you add stays in this chat; for the project's files, upload under **Ablage**, whose upload menu offers the same two photo entries. Adding a file whose name the chat already holds is refused only while that file is on its way or ready; one that failed or was cancelled never reached ARCHOS, so adding it again replaces it. Photos are accepted where the office has image upload switched on and a vision model is configured; otherwise the two entries stay visible, disabled, with the reason. A photo is named after the moment it was taken (`Foto 2026-10-15 14-32-05.jpg`), because a file uploaded under a name the chat or folder already holds replaces that file. The microphone sits beside Send; on a touch screen a recording shows a full-width bar with the time against the 45-second limit, and a tap anywhere on it inserts the text. A microphone this browser cannot use says why when you press it.
 
 On a phone the control row stays one line. The `@` list keeps the keyboard open when you pick a name.
 
@@ -150,7 +154,7 @@ instructions loaded for this answer.
 
 When collaboration is enabled (ADR-0032…0036), a chat can have a named audience, and a message can address a person or the agent explicitly. Everything in this section is off unless an administrator switched collaboration on — without it the chat behaves exactly as described above.
 
-**Sharing.** The **Share** entry in the **…** menu opens the sharing dialog for every participant, not only owners. It shows the audience as a rule or a list: a visibility choice (*Only me / Everyone in this project / Everyone in this organization*), then the people with access grouped by role (*Owners / Can contribute / Can view*), each row stating why they are there (for example "invited by {name}"). Owners can change roles, remove people, or take ownership — with a confirmation step, because ownership changes are audited. Invite search covers the whole organization; a colleague who is not in the project yet is listed as blocked with the reason, because sharing a chat never grants access to the project itself. Anyone can **Leave** the conversation — owners too, as long as another owner remains; the last owner is protected server-side. If the sharing settings fail to load, the dialog opens with a retry rather than the Share entry silently disappearing.
+**Sharing.** The **Share** entry in the **…** menu opens the sharing dialog for every participant, not only owners. It shows the audience as a rule or a list: a visibility choice (*Only me / Everyone in this project / Everyone in this organization*), then the people with access grouped by role (*Owners / Can contribute / Can view*), each row stating why they are there (for example "invited by {name}"). Owners can change roles, remove people, or take ownership — with a confirmation step, because ownership changes are audited. Invite search covers the whole organization; a colleague who is not in the project yet is listed as blocked with the reason, because sharing a chat never grants access to the project itself. Anyone can **Leave** the conversation — owners too, as long as another owner remains; the last owner is protected server-side. If the sharing settings fail to load, the dialog opens with a retry rather than the Share entry silently disappearing. A chat without a project, such as one under Persönlich, reaches only the people it is shared with by name: nobody else in the office can read it, its messages or its attachments, and the database holds that even if the application asked otherwise.
 
 **Mentions.** In a project's chat, typing `@` in the composer opens the person picker (a chat without a project has none): ARCHOS (the agent) pinned first, then the people in this conversation, then colleagues elsewhere in the project who would need an invitation. Within each group, a name that starts with what you typed (any part of it: `@Le` finds Lena Fuchs and Anna Lehner) comes before a name that merely contains it, and someone found only by their e-mail address comes last; Enter takes the best match. ↑↓ choose, Enter inserts, Esc closes — and the picker works from the very first message of a chat. On its own line under the composer's controls, an addressee line states who the next message goes to whenever that is not simply ARCHOS — „Geht an {name}“ or „Geht an alle im Chat“ — and carries „Kollegin oder Kollegen erwähnen“, the discoverable way to mention someone (it types the `@` for you). When the message goes to ARCHOS, as it does by default, the line says nothing and only that offer stands.
 
@@ -162,7 +166,7 @@ When collaboration is enabled (ADR-0032…0036), a chat can have a named audienc
 
 **Read-only and revoked access.** Someone with view-only access reads along but cannot send; the composer says so instead of silently rejecting, and everything on the composer that would write to the shared chat goes with it — attachments, drag-and-drop, managing the attached files, the `/` and `#` pickers, the mention offer, the „Aufwand“ dial and dictation. Opening a file that is already attached still works: reading along is the point. If access to a shared chat is revoked while it is open, a notice explains that what remains is a local copy that no longer updates. While a colleague's turn is running, the composer is locked with a hint rather than letting two people write into one thread at once.
 
-**The inbox.** The inbox (Postfach) holds everything that needs a person: mention requests, answers, and shares. It also tells you when a document you follow has a newer Fassung (see below). It opens from the **bell beside your name** at the foot of the sidebar (on org-level pages the bell is in the header; on a phone it is in the tab bar); the bell carries the count of what waits. A click on the bell opens a small window with the four newest entries that wait on you, the number of news, and **Postfach öffnen**. An entry there, or **Postfach öffnen**, opens the page **Postfach**. The page has three tabs: **Wartet auf Sie** (requests still waiting on you), **Neuigkeiten** (everything else that is not archived) and **Archiviert**, where an archived entry can be restored. The list is on the left and the entry you opened on the right; on a narrow screen the opened entry stands under the list. Overdue entries stay on top, otherwise the newest comes first. With nothing picked, the first entry of the list stands on the right, still unread; picking an entry marks it read. Each entry shows what it is about in two lines at most, then who asks and why, then the project and the document with the age at its end. A tab with nothing in it says so across the whole page. An entry about an annotation opens on the place it marks: a cut of the plan around the mark, with the document's name and the page under it (a click opens it in the Prüfansicht), then the whole annotation as its title, its replies, and a field to answer it right there when you may answer it there. An annotation set on an older Fassung says so instead of showing the plan. Under the opened entry stand its actions: **Als erledigt markieren** for an annotation assigned to you, **In der Prüfansicht öffnen** (**In der Prüfansicht beantworten** where the answer belongs there, **Öffnen** for anything that is not an annotation), and **Archivieren** (key E). When you answer a question of ARCHOS or a mention, mark an annotation as done or archive an entry, it leaves the list and the next entry opens: first the next one on the same document, else the one that moves into its place; marking as done and archiving can be undone from the message that says so. **Noch 3 in diesem Dokument** steps to the next entry on the same document. J and K move through the list, R jumps into the answer field. **Alle archivieren** empties the Postfach: every entry, open requests included, is marked read and moves to **Archiviert**, and the bell drops to zero; the annotations, reviews and threads they point to stay as they are, and anything new on one of them brings its entry back. The message that confirms it offers to undo it. The button keeps its place on every tab, so the tabs do not move. An entry that belongs to no project carries „Persönlich“ where the others name their project. A resolved entry carries an *Answered* chip. The opened entry's menu marks it read or unread again and archives it (with Undo for a few seconds), and older entries load at the end of the list. An entry about an annotation opens it with *Go to annotation*, and an annotation assigned to you, or the agent's question, can be answered (and an assigned one resolved) right in the opened entry. Someone who never opens the inbox is offered device notifications once, the first time something waits on them. The page lives above projects: its back control, and the bell while you are on the page, return you to where you came from.
+**The inbox.** The inbox (Postfach) holds everything that needs a person: mention requests, answers, and shares. It also tells you when a document you follow has a newer Fassung (see below). It opens from the **bell beside your name** at the foot of the sidebar (on a phone it is in the tab bar); the bell carries the count of what waits. A click on the bell opens a small window with the four newest entries that wait on you, the number of news, and **Postfach öffnen**. An entry there, or **Postfach öffnen**, opens the page **Postfach**. The page has three tabs: **Wartet auf Sie** (requests still waiting on you), **Neuigkeiten** (everything else that is not archived) and **Archiviert**, where an archived entry can be restored. The list is on the left and the entry you opened on the right; on a narrow screen the opened entry stands under the list. Overdue entries stay on top, otherwise the newest comes first. With nothing picked, the first entry of the list stands on the right, still unread; picking an entry marks it read. Each entry shows what it is about in two lines at most, then who asks and why, then the project and the document with the age at its end. A tab with nothing in it says so across the whole page. An entry about an annotation opens on the place it marks: a cut of the plan around the mark, with the document's name and the page under it (a click opens it in the Prüfansicht), then the whole annotation as its title, its replies, and a field to answer it right there when you may answer it there. An annotation set on an older Fassung says so instead of showing the plan. Under the opened entry stand its actions: **Als erledigt markieren** for an annotation assigned to you, **In der Prüfansicht öffnen** (**In der Prüfansicht beantworten** where the answer belongs there, **Öffnen** for anything that is not an annotation), and **Archivieren** (key E). When you answer a question of ARCHOS or a mention, mark an annotation as done or archive an entry, it leaves the list and the next entry opens: first the next one on the same document, else the one that moves into its place; marking as done and archiving can be undone from the message that says so. **Noch 3 in diesem Dokument** steps to the next entry on the same document. J and K move through the list, R jumps into the answer field. **Alle archivieren** empties the Postfach: every entry, open requests included, is marked read and moves to **Archiviert**, and the bell drops to zero; the annotations, reviews and threads they point to stay as they are, and anything new on one of them brings its entry back. The message that confirms it offers to undo it. The button keeps its place on every tab, so the tabs do not move. An entry that belongs to no project carries „Persönlich“ where the others name their project. A resolved entry carries an *Answered* chip. The opened entry's menu marks it read or unread again and archives it (with Undo for a few seconds), and older entries load at the end of the list. An entry about an annotation opens it with *Go to annotation*, and an annotation assigned to you, or the agent's question, can be answered (and an assigned one resolved) right in the opened entry. Someone who never opens the inbox is offered device notifications once, the first time something waits on them. The page lives above projects: its back control, and the bell while you are on the page, return you to where you came from.
 
 **A new Fassung of a document you follow.** When a newer Fassung appears, the people assigned to the older document and the person who uploaded it get an inbox item that says who did it: „Sabine Gruber hat eine neue Fassung von „Grundriss EG Index B“ hochgeladen“, with the first line of what changed below it when ARCHOS has written it. The item opens the newer document. When the newer Fassung has another name, **Fassungen vergleichen** opens it with the visual comparison against the one you follow already open; **Besprechen** asks ARCHOS about it. It appears when someone confirms „Ja, neuere Fassung“, when an upload is linked to the document it replaces while it is read, and when a new upload or a published Fassung replaces a document under the same name; for an upload, once it has been read and has passed the content check, because until then only its uploader may see it. The person who made the change is not told about their own change. Nobody is told who may not open the newer document, whether through the project or through a restricted folder, and a document held back by the content check tells nobody anything. „Verknüpfung lösen“ tells nobody. Whoever already has the item for that Fassung is not told twice, so reading it once is enough.
 
@@ -243,12 +247,16 @@ stopping a run is done from its block.
 
 Above the answer sits the *Herleitung*. Folded, it is one line: how many steps
 the turn took, how many sources the answer cites, and at most one warning, the
-worst there is. What the answer check found about the answer itself comes first
-(„1 Aussage widerspricht der Quelle“, then „2 Aussagen ohne Beleg“), then
-„1 Abruf fehlgeschlagen“, then „1 Punkt offen“. The glyph turns into a warning
-triangle only when a finding sinks the answer: a statement its source
-contradicts, or a check that rated the answer low. A mostly backed answer, with
-a side statement unbacked, keeps its green check and lets the pill say so. An
+worst there is. A cited source that says something else than the answer comes
+first („1 Aussage widerspricht der Quelle“), then „1 Abruf fehlgeschlagen“,
+then „1 Punkt offen“; the glyph then turns into a warning triangle. Nothing
+else the check found reaches the header: a source that says nothing about a
+statement, or a statement of law without a citation, is named in the
+confidence chip under the answer, which also says what was checked („3 zitierte
+Quellen geprüft“, or „Keine Quelle zitiert. Die Stufe ist die Einschätzung des
+Assistenten.“). What the answer says about you, your office or the project,
+from memory or from earlier in the chat, is not checked against a source and
+never shows as a finding. An
 answer that cites nothing and ends by asking you something reads „Rückfrage“ on
 the right, with a question mark for its glyph; a cited answer that closes by
 inviting you to correct its assumption („Liegt das Projekt in einem anderen
@@ -259,11 +267,18 @@ the sources each step returned, and a last card, „Grundlagen · Entwurf“.
 **A step says what ARCHOS set out to do, then shows each call as a row.** The
 sentence under „Schritt 1 · Suchen“ is ARCHOS's own, when it wrote one. Under it
 stands one row per call: the verb muted, then what it was done to, then what came
-back on the right — „Sucht wörtlich „Brandabschnitt“ im Projekt · 14 Treffer in
-3 Dokumenten“, „Liest Einreichplan EG.pdf, S. 2–3 · 2 Stellen“. A search that
-found nothing says where it looked: „Sucht in OIB-RL 2: „Brandabschnitt
-Tiefgarage“ · kein Treffer“; a search of a corpus names it first („Sucht im
-RIS: „Wiener Garagengesetz““). A status is a shape and a word (a ring for no
+back on the right — „Sucht wörtlich im Projekt · 14 Treffer in 3 Dokumenten“,
+„Liest Einreichplan EG, S. 2–3 · 2 Stellen“. A document is named by its title and
+edition („Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S. 2“), never by its stored
+file, and with the pages actually read. What a search asked for stands whole on
+a muted line under its row, never as its heading: the row says where ARCHOS
+searched („Sucht im Basiswissen“, „Sucht im RIS: Arbeitsstättenverordnung“), the
+line under it „„Welche Bestimmungen …““. A search that found nothing says where
+it looked: „Sucht in OIB-RL 2 · kein Treffer“. A query of the building model or a
+call in the workspace says what it worked on („Fragt das Gebäudemodell ab“,
+„Arbeitet im Arbeitsbereich“), never the operation it ran. While the turn runs,
+the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
+OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
 hit, a triangle for a failed call with what that means for the answer on a line
 under it, a quiet dot for a call still running, a hollow one and „abgebrochen“
 for a call the turn ended under); colour is kept for where a source comes from.
@@ -328,13 +343,13 @@ documents with theirs, and „Offen“ every call that failed or found nothing:
 Tiefgarage“ keine Fundstelle ergab.“ It is the basis of a draft, never a proof.
 
 **Two turns need no graph.** A turn that looked nothing up says „Ohne Recherche
-beantwortet“ in one line, with the check's finding beside it when there is one
-(„Ohne Recherche beantwortet · 2 Aussagen ohne Beleg“); if it only asked you
+beantwortet“ in one line, with a contradicted source beside it when there is
+one („Ohne Recherche beantwortet · 1 Aussage widerspricht der Quelle“); if it only asked you
 something back, the line says „Rückfrage gestellt“ instead. A turn whose record
 names documents it read is never „Ohne Recherche“, even when its steps were not
 kept. A turn of a single call is that call, in the past: „Gelesen:
-Brandschutzkonzept · S. 7 · zitiert [1]“, but only while the check found
-nothing; with a finding or a Rückfrage it gets the full header, where the glyph
+Brandschutzkonzept · S. 7 · zitiert [1]“, but only while no cited source
+says something else; with such a finding or a Rückfrage it gets the full header, where the glyph
 and the pill have room. Neither one-liner opens.
 
 **Older turns fold by step.** A turn stored before the calls had rows draws its
@@ -442,11 +457,11 @@ against the Bodenfläche (OIB-RL 3 Pkt. 9.1.1 to 9.1.4). The card is headed
 
 Answers that already carry source data show a provenance block: structured citations from shallow/deep research (`origin` plus optional `file_name`/`page`/`number`, with `[KB]`/`[RIS]`/`[Web]` tokens and URL heuristics as fallback) and the laws named by `legal_basis` cards. Sources are tinted by origin (law / project / web) and always pair icon + label with the color; web and RIS sources link out. Answers without source data show no block — sources are never fabricated.
 
-**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
+**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. Hovering a marker shows its preview; clicking it opens the source at the cited passage, as „An dieser Stelle öffnen“ in the preview does (a web source opens in a new tab). A source with nothing to open keeps its preview pinned instead, and on a touch screen a tap opens the preview as a sheet. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
 
 ### Citing a source elsewhere
 
-A source's preview popover (or document dialog) carries a copy button that yields a **German Fachtext citation** — the form a Befund, Gutachten or Einreichung uses (e.g. `OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).`). The **Zitieren / Cite** menu at the end of the chip row copies *all* of the answer's sources in one of:
+A source's preview popover (or document dialog) carries a copy button that yields a **German Fachtext citation** — the form a Befund, Gutachten or Einreichung uses (e.g. `OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).`). The copy button under the answer (**Kopieren / Copy**) opens a menu: **Mit Quellen / With sources** copies the answer with its sources written out, **Nur Antwort / Answer only** copies the prose alone, and its last section copies *all* of the answer's sources in one of:
 
 | Format | For |
 |---|---|
@@ -469,6 +484,14 @@ that cite two or more project files — picking would be a guess. Dismissing
 the peek drops the retrieval focus; it does not come back on the next render
 of the same answer.
 
+**An open file is a hint, not a limit.** While you ask about a file, „dieses
+Dokument“ means that file and its passages come first, but ARCHOS still reads
+the project's other documents, the Bürobibliothek, the building law and the web:
+„Vergleiche das mit dem Brandschutzkonzept“ works over an open Baubeschreibung.
+Opening a file changes none of the chat's [data sources](#data-sources). To keep
+an answer to one document, say so in the question („nur in der
+Baubeschreibung“); to stop asking about it, close the *Asking about …* bar.
+
 **Sizing the peek.** The seam between the conversation and the file is a drag
 handle: pull it to give the document as much of the row as you want, between
 280px and 960px, and the chat column keeps its own floor (40% of the row), so on
@@ -478,7 +501,10 @@ file opens at the width you read the last one at. Double-click the seam to put
 it back at its default. The seam is also keyboard operable (Tab to it, then the
 arrow keys). Drag it all the way shut and the peek is dismissed exactly as the
 **×** dismisses it: the viewer goes away, the composer keeps *Asking about …*,
-and **Show file** brings it back.
+and **Show file** brings it back. **Show file** opens the file the composer is
+asking about whether or not a viewer held it before: after a page change, or
+when the chat chose the file for you, it opens it fresh, and says so if the
+file cannot be read.
 
 **Dismissing it, and getting it back.** The **×**, **Escape** (pressed with
 focus inside the pane — the peek sits beside the conversation rather than over

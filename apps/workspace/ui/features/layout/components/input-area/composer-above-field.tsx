@@ -1,13 +1,22 @@
 import { Chip } from '@/components/ui/chip'
-import { AnimatePresence } from '@/components/motion'
+import { AnimatePresence, motion } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
-import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { toast } from 'sonner'
+import { openSubjectFile } from '@/features/documents/chat-card-parts'
 import { dropFileSubject } from '@/features/documents/lib/open-file-peek'
 import type { InputAreaController } from './use-input-area-controller'
+
+function showSubjectFile(controller: InputAreaController): void {
+  const subject = controller.composerSubject
+  if (!subject) return
+  void openSubjectFile(subject, controller.projectId).then((opened) => {
+    if (!opened) toast.error(controller.t('inputArea.showFileFailed'))
+  })
+}
 
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
   return (
@@ -23,9 +32,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         }
         onShowFile={
           !controller.fileDockVisible && controller.composerSubject
-            ? () => {
-                useFilePreviewStore.getState().peek()
-              }
+            ? () => showSubjectFile(controller)
             : undefined
         }
         onResolved={controller.handleSubjectResolved}
@@ -63,8 +70,8 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
                       shelf: 'session',
                     })
                   }}
-                  onRemove={controller.deleteFile}
-                  onRetry={controller.retryFile}
+                  onRemove={(id) => void controller.deleteFile(id)}
+                  onRetry={(id) => void controller.retryFile(id)}
                   readOnly={controller.cannotContribute}
                 />
               ))}
@@ -109,18 +116,30 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         </span>
       )}
       {/* While the reader's own answer runs, Enter steers it: said once,
-                small, beside the field, so nobody mistakes the note for a question. */}
-      {controller.steering && (
-        <Chip
-          size="sm"
-          variant="outline"
-          className="mb-1 self-start"
-          title={controller.t('inputArea.steerHint')}
-          data-testid="composer-steer-chip"
-        >
-          {controller.t('inputArea.steerChip')}
-        </Chip>
-      )}
+                small, on the card's top edge, so nobody mistakes the note for a
+                question. Out of the flow: every turn starts and ends with it, and
+                in the flow it grew the composer by a row and shrank it back. */}
+      <AnimatePresence initial={false}>
+        {controller.steering && (
+          <motion.span
+            key="steer-chip"
+            className="pointer-events-none absolute top-0 left-3 z-10 -translate-y-1/2 sm:left-4"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1, transition: controller.holdEnter }}
+            exit={{ opacity: 0, scale: 0.96, transition: controller.holdExit }}
+          >
+            <Chip
+              size="sm"
+              variant="outline"
+              className="bg-card pointer-events-auto"
+              title={controller.t('inputArea.steerHint')}
+              data-testid="composer-steer-chip"
+            >
+              {controller.t('inputArea.steerChip')}
+            </Chip>
+          </motion.span>
+        )}
+      </AnimatePresence>
     </>
   )
 }

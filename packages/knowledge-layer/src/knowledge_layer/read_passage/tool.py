@@ -8,6 +8,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import Context
 from nat.plugin_api import FunctionBaseConfig
@@ -114,6 +120,8 @@ from .targets import _document_names  # noqa: F401
 from .targets import _documents_in  # noqa: F401
 from .targets import _matches  # noqa: F401
 from .targets import _resolve_targets  # noqa: F401
+from .targets import namesakes_refusal
+from .targets import reading_label
 
 logger = logging.getLogger(__name__)
 
@@ -123,9 +131,11 @@ _READ_PASSAGE_DESCRIPTION = (
     "Gliederung of its top-level Punkte, and `document=` with `clause=` or `page=` returns exactly that passage. "
     "A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\n"
     "Inputs: `document`, the exact name or display title as the inventory or a hit printed it "
-    "(e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'). `clause`, the number alone "
-    "('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document what a hit's `Punkt:` "
-    "line printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. "
+    "(e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'); when two documents share "
+    "a name, its folder path as a `Citation:` line prints it ('Bestand/Plan.pdf') or its `Document-ID:`. "
+    "`clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project "
+    "document what a hit's `Punkt:` line printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. "
+    "`page`, one page number. "
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
@@ -134,6 +144,26 @@ _READ_PASSAGE_DESCRIPTION = (
     "in a `knowledge_search` result lists, opens here by its number (`clause=`). An unknown document name is refused, "
     "with up to three labelled guesses from this turn's readable inventory when anything is close.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
+)
+
+
+declare(
+    ToolDeclaration(
+        name="read_passage",
+        nat_type="read_passage",
+        chat=False,
+        evidence=Source(source="knowledge_layer"),
+        corpus="knowledge",
+        status=None,
+        step="reading",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.REPORTS,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_read_passage_reports_a_restricted_passage_and_it_is_admitted",
+        ),
+    )
 )
 
 
@@ -171,9 +201,11 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
 
     async def _resolve_or_refuse(document: str) -> tuple[list[PassageTarget], str]:
         targets = await _resolve_targets(_entries(), document)
-        if targets:
-            return targets, ""
-        return [], await _unknown(document)
+        if not targets:
+            return [], await _unknown(document)
+        if refusal := namesakes_refusal(document, targets):
+            return [], refusal
+        return targets, ""
 
     async def _miss(document: str, targets: list[PassageTarget], message: str, outcome: ActionOutcome) -> str:
         if _nameable(targets) is not None:
@@ -225,10 +257,11 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         if refusal:
             return refusal
 
+        document = reading_label(document, targets)
         _note_target(outcome, targets)
         query = _fetch_query(document, clause, page)
         top_k = _MAX_PASSAGE_CHUNKS if page is None else _MAX_OUTLINE_CHUNKS
-        fetched = await _fetch_all(targets, lambda file_name: _passage_filters(file_name, clause, page), query, top_k)
+        fetched = await _fetch_all(targets, lambda target: _passage_filters(target, clause, page), query, top_k)
         chunks = [chunk for chunk in fetched.chunks if _addresses(chunk, clause, page)]
         if fetched.failures and not chunks:
             logger.warning("read_passage: every fetch failed for %r", query, exc_info=fetched.failures[0])
@@ -260,17 +293,12 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         targets, refusal_text = await _resolve_or_refuse(document)
         if refusal_text:
             return refusal_text
+        document = reading_label(document, targets)
 
         _note_target(outcome, targets)
         cursor = decode_cursor(cursor_token) if (cursor_token or "").strip() else None
         if (cursor_token or "").strip():
-            targets = [
-                target
-                for target in targets
-                if cursor is not None
-                and target.file_name == cursor.file_name
-                and (not cursor.collection or target.collection == cursor.collection)
-            ]
+            targets = [target for target in targets if cursor is not None and cursor.continues(target)]
             if not targets:
                 return _cursor_refusal(document, span)
         first = cursor.page if cursor is not None else span[0]
@@ -323,6 +351,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         if refusal:
             return refusal
 
+        document = reading_label(document, targets)
         query = _fetch_query(document, None, None)
         _note_target(outcome, targets)
         outline = await outline_for(targets, query)

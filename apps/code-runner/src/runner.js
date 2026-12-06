@@ -5,6 +5,7 @@ import { CodemodeBackend } from "@cloudflare/computer/backends/codemode";
 import { transform } from "sucrase";
 import { LIBRARY_MODULES, LIBRARY_SPECIFIERS, TYPST, WASM_MODULES } from "#libraries";
 import { browserHost } from "./browser/host.js";
+import { toolsHost } from "./tools/host.js";
 import TYPST_COMPILER from "./typst-compiler.wasm";
 import TYPST_FILES from "./typst-files.bin";
 import { LIMITS, WORKSPACE_ROOT } from "./limits.js";
@@ -13,6 +14,7 @@ import { BadRequest, parseRunRequest } from "./request.js";
 const MiB = 1024 * 1024;
 const SCRIPT_FILE = /\.(c|m)?(j|t)sx?$/;
 const BROWSER_MODULE = "cloudflare-puppeteer";
+const TOOLS_MODULE = "agent-tools";
 const decoder = new TextDecoder();
 
 const quoted = (text, name) => text.includes(`"${name}"`) || text.includes(`'${name}'`) || text.includes(`\`${name}\``);
@@ -71,12 +73,20 @@ function binariesFor(modules) {
   return binaries;
 }
 
-function backend(env, modules, browser) {
+function hostModules(modules, browser, tools) {
+  return {
+    ...modules,
+    ...(modules[BROWSER_MODULE] ? { "codemode:browser": browser.module } : {}),
+    ...(modules[TOOLS_MODULE] ? { "codemode:tools": tools.module } : {}),
+  };
+}
+
+function backend(env, modules, browser, tools) {
   const binaries = binariesFor(modules);
   return new CodemodeBackend({
     loader: withBinaryModules(env.LOADER, binaries),
     globalOutbound: null,
-    modules: modules[BROWSER_MODULE] ? { ...modules, "codemode:browser": browser.module } : modules,
+    modules: hostModules(modules, browser, tools),
     defaultTimeoutMs: LIMITS.defaultTimeoutMs,
     maxTimeoutMs: LIMITS.maxTimeoutMs,
     maxCpuMs: LIMITS.maxTimeoutMs,
@@ -88,6 +98,7 @@ function backend(env, modules, browser) {
     maxCapabilityRequestBytes: LIMITS.maxInputBytes + LIMITS.maxOutputBytes,
     maxCapabilityResponseBytes: LIMITS.maxInputBytes + LIMITS.maxOutputBytes,
     maxCapabilityCalls: 4096,
+    maxHostCallMs: LIMITS.maxTimeoutMs,
     keepAliveIntervalMs: 0,
   });
 }
@@ -148,7 +159,8 @@ export class Runner extends DurableObject {
     }
     const started = Date.now();
     const browser = browserHost(this.env);
-    const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser)] });
+    const tools = toolsHost(this.env, run.tools);
+    const ws = new Workspace({ storage: this.ctx.storage, backends: [backend(this.env, librariesFor(run.source, run.files), browser, tools)] });
     try {
       await ws.ready();
       const result = await runIn(ws.stub(), run);

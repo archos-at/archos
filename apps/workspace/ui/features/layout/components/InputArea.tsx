@@ -1,6 +1,7 @@
 'use client'
 
 import { type FC, memo } from 'react'
+import { useChatStarted } from '../hooks/use-chat-started'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 
@@ -20,13 +21,12 @@ import { ComposerAboveField } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
 
-import { useChatStore } from '@/features/chat/store'
 import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 export type { ConnectionMode } from './input-area/use-input-area-controller'
 
 export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const controller = useInputAreaController(props)
-  const chatStarted = useChatStore((s) => (s.currentConversation?.messages?.length ?? 0) > 0)
+  const chatStarted = useChatStarted()
   const arriving = useComposerArriving(props.isAuthenticated ?? false)
   const temporary = useTemporarySwitch(controller.currentConversationId).pressed
 
@@ -60,6 +60,8 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             data-temporary={temporary || undefined}
             className={cn(
               '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md sm:px-4',
+              // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
+              'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
               'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
               temporary ? 'outline-foreground shadow-none' : 'outline-transparent shadow-md',
               FIELD_FOCUS_WITHIN_RING,
@@ -106,6 +108,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           ) : controller.slash.open ? (
             <SlashCommandPicker
               ref={controller.slash.pickerRef}
+              instant
               query={controller.slash.query}
               skills={controller.slash.skills}
               loading={controller.slash.loading}
@@ -115,6 +118,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           ) : (
             <MentionPicker
               ref={controller.mentionPickerRef}
+              instant
               query={controller.mentionQuery?.query ?? ''}
               candidates={controller.mentionData?.candidates ?? []}
               canInvite={controller.mentionData?.canInvite ?? false}
@@ -126,11 +130,20 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         </PopoverContent>
       </Popover>
 
-      {chatStarted && (
-        <p className="text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug" data-testid="ai-disclosure">
-          {controller.t('inputArea.aiDisclosure')}
-        </p>
-      )}
+      {/* Its row stands on an empty chat too, unseen: mounted with the first
+          message, it grew the composer by a line in the frame the chat started. */}
+      <p
+        className={cn(
+          'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
+          'transition-opacity duration-quick ease-out motion-reduce:transition-none',
+          !chatStarted && 'opacity-0'
+        )}
+        aria-hidden={chatStarted ? undefined : true}
+        data-testid="ai-disclosure"
+        data-shown={chatStarted || undefined}
+      >
+        {controller.t('inputArea.aiDisclosure')}
+      </p>
 
       {/* Manage-files dialog — one controlled instance shared by the desktop
           button and the mobile text entry. Mobile: a bottom sheet that slides up

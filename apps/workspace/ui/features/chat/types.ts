@@ -111,6 +111,8 @@ export interface ChatMessage {
   enabledDataSources?: string[]
   messageFiles?: Array<{ id: string; fileName: string }>
   answerExcerpt?: AnswerExcerpt
+  /** The person's start of a plan check: the chat words it in the reader's language. */
+  planCheckRun?: { checkId: string; title: string }
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
   authorUserId?: string | null
@@ -138,6 +140,7 @@ export interface ChatMessage {
   quoteStamps?: QuoteStamp[]
   confidenceCheck?: ConfidenceCheck
   answerConfidenceVersion?: 1 | 2
+  confidencePending?: true
   lookupFoundNothing?: true
   runLedger?: RunLedger
   runTitle?: string
@@ -201,6 +204,7 @@ export interface CitationSource {
   kind?: SourceKind
   shelf?: Shelf
   documentId?: string
+  storedDocumentId?: string
   lane?: string
   laneLabel?: string
   bindingNote?: string

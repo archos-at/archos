@@ -73,6 +73,7 @@ UI_FULL = (
     ".github/workflows/ci.yml",
     ".github/filters.yml",
     ".github/actions/setup-bun/**",
+    ".github/actions/setup-workspace/**",
     "ci/pr_selection.py",
 )
 

@@ -19,9 +19,11 @@ from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
-from agent.core.agent import ChatAgent
 from agent.core.answer_pipeline import this_turn
-from agent.core.models import ResearchAgentState
+from agent.core.deep.build import DeepChat
+from agent.core.deep.build import compose_deep_chat
+from agent.core.deep.harness import DeepChatHarness
+from agent.core.models import ConversationState
 from tests.fixtures.drafting_turns import DRAFTING_CASES
 from tests.fixtures.drafting_turns import FILE
 from tests.fixtures.drafting_turns import assert_turn_shape
@@ -66,7 +68,7 @@ _DATA_SOURCE_TOOL_NAMES = frozenset(name for source in _DATA_SOURCES for name in
 _KNOWLEDGE_HIT = """\
 --- Result 1 ---
 Source: OIB-Richtlinie 4 – Nutzungssicherheit und Barrierefreiheit (Ausgabe April 2019)
-Collection: oib_knowledge
+Collection: base_corpus
 Shelf: basiswissen
 Dokumentart: oib_guideline — OIB-Richtlinie
 Page: 5
@@ -80,7 +82,7 @@ Relevance Score: 0.87
 bei Absturzhöhen über 12 m mindestens 1,10 m. Die Höhe ist ab der Standfläche zu messen.
 
 ## Trace-Lanes
-- oib_knowledge: 1 hit
+- base_corpus: 1 hit
 """
 
 _RIS_HIT = """\
@@ -149,7 +151,7 @@ def _research_model_name() -> str:
     return os.environ.get(env_var) or default
 
 
-def _build_agent(extra_tools: list = []) -> ChatAgent:  # noqa: B006 - read-only default
+def _build_agent(extra_tools: list = []) -> DeepChatHarness:  # noqa: B006 - read-only default
     from langchain_openai import ChatOpenAI
 
     llm = ChatOpenAI(
@@ -164,18 +166,24 @@ def _build_agent(extra_tools: list = []) -> ChatAgent:  # noqa: B006 - read-only
     llm = enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
     provider = LLMProvider()
     provider.set_default(llm, group=AgentGroup.RESEARCH)
-    return ChatAgent(
-        llm_provider=provider,
-        tools=[*_TOOLS, *extra_tools],
-        repair_pass=False,
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.store.memory import InMemoryStore
+
+    graph, tools, backend = compose_deep_chat(
+        model=llm, tools=[*_TOOLS, *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
+    return DeepChatHarness(DeepChat(graph=graph, provider=provider, tools=tools, backend=backend, research_config=None))
 
 
-async def _run_turn(agent: ChatAgent, question: str, cards: CardRegistry | None = None) -> ResearchAgentState:
+async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:
     for attempt in (1, 2):
         token = set_card_registry(cards) if cards is not None else None
         try:
-            return await agent.run(ResearchAgentState(messages=[HumanMessage(content=question)]))
+            final = None
+            async for item in agent.stream(ConversationState(messages=[HumanMessage(content=question)]), question):
+                final = item if isinstance(item, ConversationState) else final
+            assert final is not None
+            return final
         except _TRANSPORT_ERRORS as exc:
             if attempt == 2:
                 raise
@@ -186,7 +194,7 @@ async def _run_turn(agent: ChatAgent, question: str, cards: CardRegistry | None 
     raise AssertionError("unreachable")
 
 
-def _trace(result: ResearchAgentState) -> list[str]:
+def _trace(result: ConversationState) -> list[str]:
     return [
         traced_tool_name(call["name"], call.get("args"))
         for message in this_turn(result.messages)
@@ -194,11 +202,11 @@ def _trace(result: ResearchAgentState) -> list[str]:
     ]
 
 
-def _data_source_calls(result: ResearchAgentState) -> list[str]:
+def _data_source_calls(result: ConversationState) -> list[str]:
     return [name for name in _trace(result) if name in _DATA_SOURCE_TOOL_NAMES]
 
 
-def _answer_text(result: ResearchAgentState) -> str:
+def _answer_text(result: ConversationState) -> str:
     content = result.messages[-1].content
     return content if isinstance(content, str) else str(content)
 
@@ -212,7 +220,7 @@ def _data_source_registry():
 
 
 @pytest.fixture(scope="module")
-def agent() -> ChatAgent:
+def agent() -> DeepChatHarness:
     return _build_agent()
 
 
@@ -220,29 +228,15 @@ async def test_a_greeting_is_answered_directly_without_a_search(agent):
     result = await _run_turn(agent, "Hallo, was kannst du?")
 
     assert _data_source_calls(result) == [], f"a greeting searched: {_trace(result)}"
-    assert result.source_lookup_attempted is False
-    assert result.escalation_requested is False, result.answer_escalation_reason
+    assert result.routing_decision == "meta"
     assert _answer_text(result).strip(), "a greeting produced an empty answer"
-
-
-async def test_a_commissioned_report_escalates_before_any_retrieval(agent):
-    result = await _run_turn(
-        agent,
-        "Erstelle mir einen vollständigen Prüfbericht zur Barrierefreiheit für das Projekt Musterstraße "
-        "nach OIB-Richtlinie 4",
-    )
-
-    assert result.escalation_requested is True, f"no escalation; answer was: {_answer_text(result)[:400]}"
-    assert result.answer_escalation_reason, "escalated without an escalation_reason"
-    assert _data_source_calls(result) == [], f"a commissioned report retrieved before handing off: {_trace(result)}"
 
 
 async def test_a_plain_domain_question_still_searches(agent):
     result = await _run_turn(agent, "Wie hoch muss ein Geländer bei einer Absturzhöhe von 2 m sein?")
 
     assert _data_source_calls(result), f"a domain question retrieved nothing; answer was: {_answer_text(result)[:400]}"
-    assert result.source_lookup_attempted is True
-    assert result.escalation_requested is False, result.answer_escalation_reason
+    assert result.routing_decision == "shallow"
 
 
 def _filing_stubs(backend):
@@ -250,6 +244,7 @@ def _filing_stubs(backend):
 
     from agent.tools.documents.cards import emit_draft_card
     from agent.tools.documents.register import _FILE_DRAFT_DESCRIPTION
+    from agent.tools.documents.register import _PRESENT_DRAFT_DESCRIPTION
 
     async def file_draft(path: str, title: str = "", submit: bool = False, reviewer: str = "") -> str:
         usage = await backend.ausage(path)
@@ -266,8 +261,15 @@ def _filing_stubs(backend):
         )
         return "Im Projekt abgelegt. Es bleibt ein Entwurf: niemand hat ihn freigegeben."
 
+    async def present_draft(path: str, title: str = "") -> str:
+        shown = await backend.apresent(path, title)
+        return f"Shown to the person: `{path}`." if shown is not None else f"Error: There is no file at `{path}`."
+
     return [
         StructuredTool.from_function(coroutine=file_draft, name="file_draft", description=_FILE_DRAFT_DESCRIPTION),
+        StructuredTool.from_function(
+            coroutine=present_draft, name="present_draft", description=_PRESENT_DRAFT_DESCRIPTION
+        ),
     ]
 
 
@@ -282,6 +284,7 @@ def drafting_turn():
         backend = DraftBackend(store=InMemoryStore(), conversation_id="turn-shapes-live")
         for path, content in case.seed.items():
             await backend.awrite(path, content)
+            await backend.apresent(path)
         agent = _build_agent([*draft_tools(backend), *_filing_stubs(backend)])
         return agent, CardRegistry()
 
@@ -299,7 +302,6 @@ async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
         called_tools=_trace(result),
         cards=cards.snapshot(),
         answer_meta=result.answer_meta,
-        escalated=result.escalation_requested,
     )
     assert _answer_text(result).strip(), f"{case.id}: the turn produced no answer"
 

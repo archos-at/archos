@@ -25,7 +25,7 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
   sourceFoldersOf: vi.fn(async (_org: string, _project: unknown, collections: string[]) => collections.map((c) => `folder:${c}`)),
 }))
 vi.mock('@/lib/turns/feature-entitlement', () => ({
-  featureEntitlement: vi.fn(async () => ({ deepResearch: true, tasks: true })),
+  featureEntitlement: vi.fn(async () => ({ tasks: true })),
 }))
 vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
   buildCollectionScopeFromRequest: vi.fn(
@@ -33,7 +33,7 @@ vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
       const projectId = request.audience?.exists ? (request.audience.projectId ?? undefined) : request.projectId
       const restricted = request.interactiveChat && projectId ? [`proj_${projectId}_restricted`] : []
       const scopedCollections = [
-        { collection: 'oib_knowledge', shelf: 'base' as const },
+        { collection: 'base_corpus', shelf: 'base' as const },
         { collection: 'office_org_1', shelf: 'office_shelf' as const },
         ...(projectId ? [{ collection: `proj_${projectId}`, shelf: 'project' as const }] : []),
         ...restricted.map((collection) => ({ collection, shelf: 'project' as const })),
@@ -126,7 +126,7 @@ describe('resolveConversationContext', () => {
     const personal = 'personal_org_1__user_owner'
     expect(first.may.shelves).toContainEqual({ collection: personal, shelf: 'personal' })
     expect(first.may.restrictedCollections).toEqual([personal])
-    expect(first.may.features).toEqual({ deepResearch: true, tasks: true })
+    expect(first.may.features).toEqual({ deepResearch: false, tasks: true })
     expect(second.may.shelves.map((entry) => entry.collection)).not.toContain(personal)
     expect(second.may.restrictedCollections).toEqual([])
   })
@@ -192,7 +192,7 @@ describe('resolveConversationContext', () => {
 
   it('keeps deep research and tasks off once the chat read its owner’s shelf, though the next turn may still draw on it (ADR-0193)', async () => {
     const fresh = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
-    expect(fresh.may.features).toEqual({ deepResearch: true, tasks: true })
+    expect(fresh.may.features).toEqual({ deepResearch: false, tasks: true })
 
     state.record = { folders: [], otherProjects: [], personalShelf: true }
     const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
@@ -238,7 +238,7 @@ describe('resolveConversationContext', () => {
     state.rows = [row({ projectId: 'p1' })]
     const run = await resolveConversationContext(session, { kind: 'run', conversationId: 's_c' })
 
-    expect(run.may.shelves.map((entry) => entry.collection)).toEqual(['oib_knowledge', 'office_org_1', 'proj_p1', 's_s_c'])
+    expect(run.may.shelves.map((entry) => entry.collection)).toEqual(['base_corpus', 'office_org_1', 'proj_p1', 's_s_c'])
     expect(run.may.restrictedCollections).toEqual([])
   })
 

@@ -72,6 +72,12 @@ function mockChatState() {
 }
 
 const mockTemporary = vi.hoisted(() => ({ pressed: false }))
+let mockPathname: string | null = null
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => mockPathname,
+}))
+
 vi.mock('@/features/chat/conversation-privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/chat/conversation-privacy')>()),
   useTemporarySwitch: () => ({ pressed: mockTemporary.pressed, pending: false, statement: null, sendBlocked: false }),
@@ -121,8 +127,7 @@ const mockLayoutState = () => ({
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>
@@ -137,8 +142,9 @@ vi.mock('../store', () => ({
   ),
 }))
 
+const authState = { isLoading: false }
 vi.mock('@/adapters/auth', () => ({
-  useAuth: () => ({ idToken: 'test-token', authRequired: true }),
+  useAuth: () => ({ idToken: 'test-token', authRequired: true, isLoading: authState.isLoading }),
 }))
 
 vi.mock('@/shared/context', () => ({
@@ -321,6 +327,32 @@ describe('InputArea', () => {
     expect(screen.getByPlaceholderText('Sign in to start working')).toBeInTheDocument()
   })
 
+  test('keeps the signed-in placeholder while the sign-in is still loading, so the field does not change size when it settles', () => {
+    authState.isLoading = true
+    try {
+      render(<InputArea isAuthenticated={false} />)
+      expect(screen.queryByPlaceholderText('Sign in to start working')).not.toBeInTheDocument()
+    } finally {
+      authState.isLoading = false
+    }
+  })
+
+  test.each([
+    ['/app/projects/p-1/chat', `Ask ${PRODUCT_NAME} about this project …`],
+    ['/app/personal/chat', `Ask ${PRODUCT_NAME} anything …`],
+  ])('a new chat on %s words its placeholder for its side from the first paint, before the store knows the side', (path, wording) => {
+    const before = mockCurrentSessionId
+    mockCurrentSessionId = null
+    mockPathname = path
+    try {
+      render(<InputArea isAuthenticated={true} />)
+      expect(screen.getByPlaceholderText(wording)).toBeInTheDocument()
+    } finally {
+      mockCurrentSessionId = before
+      mockPathname = null
+    }
+  })
+
   test('disables input when not authenticated', () => {
     render(<InputArea isAuthenticated={false} />)
 
@@ -481,15 +513,20 @@ describe('InputArea', () => {
   })
 
 
-  test('the AI notice stands under the composer of a running chat, and not on an empty one', () => {
+  test('the AI notice shows under the composer of a running chat; an empty one keeps its row unseen, so the composer never grows', () => {
     const { unmount } = render(<InputArea isAuthenticated />)
-    expect(screen.queryByTestId('ai-disclosure')).not.toBeInTheDocument()
+    const reserved = screen.getByTestId('ai-disclosure')
+    expect(reserved).toHaveClass('opacity-0')
+    expect(reserved).toHaveAttribute('aria-hidden', 'true')
     unmount()
 
     mockConversationMessages = [{ id: 'm1', role: 'user', content: 'Wie viele Stellplätze?' }]
     render(<InputArea isAuthenticated />)
 
-    expect(screen.getByTestId('ai-disclosure')).toHaveTextContent(new RegExp(`^${PRODUCT_NAME} is an AI`))
-    expect(screen.getByTestId('ai-disclosure').className).not.toMatch(/bg-/)
+    const shown = screen.getByTestId('ai-disclosure')
+    expect(shown).toHaveTextContent(new RegExp(`^${PRODUCT_NAME} is an AI`))
+    expect(shown).not.toHaveClass('opacity-0')
+    expect(shown).not.toHaveAttribute('aria-hidden')
+    expect(shown.className).not.toMatch(/bg-/)
   })
 })

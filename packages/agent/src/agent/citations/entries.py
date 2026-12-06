@@ -24,6 +24,8 @@ class SourceEntry:
     tool_name: str = ""
     collection: str | None = None
     shelf: str | None = None
+    document_id: str | None = None
+    folder_path: str | None = None
     doc_class: str | None = None
     authored_by: str | None = None
     source_format: str | None = None
@@ -50,6 +52,9 @@ class CitationVerificationResult:
     verified_report: str
     removed_citations: list[dict] = field(default_factory=list)
     valid_citations: list[dict] = field(default_factory=list)
+    bound: dict[int, str] = field(default_factory=dict)
+    unknown_passage_ids: list[str] = field(default_factory=list)
+    cited_by_id: bool = False
 
 
 DUPLICATE_REASON_PREFIX = "duplicate_of_citation_"

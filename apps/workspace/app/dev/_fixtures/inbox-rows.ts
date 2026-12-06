@@ -1,5 +1,6 @@
 import type { InboxItemView } from '@/lib/inbox/types'
 import { annotationReplyViewSchema } from '@/lib/annotations/types'
+import { noRoundFactsView } from '@/lib/annotations/round-facts'
 
 export function withProjects(items: readonly InboxItemView[]): InboxItemView[] {
   return items.map((item) =>
@@ -40,6 +41,7 @@ export function markThread(documentId: string, markId: string, seed?: MarkSeed):
   const created = daysAgo(2)
   const number = Number(markId.replace(/\D/g, '')) || 1
   const mark: MarkView = {
+    ...noRoundFactsView(),
     id: markId, documentId, number, page: 1, shape: 'region',
     x: at(number, 0.137, 0.12, 0.6), y: at(number, 0.093, 0.18, 0.5), w: 0.14, h: 0.1,
     kind: 'question', body: seed?.body ?? 'Anmerkung', mentions: [], basis: null, authorKind: 'person',

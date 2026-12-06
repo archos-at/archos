@@ -22,6 +22,7 @@ const FORMAT_GLYPH: Record<DraftFileFormat, LucideIcon> = {
   image: FileImage,
   csv: Sheet,
   markdown: FileText,
+  html: FileCode,
   text: FileCode,
 }
 

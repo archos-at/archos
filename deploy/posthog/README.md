@@ -89,8 +89,10 @@ fails with `not_in_channel`.
 The plan allows five insight alerts, so each alert covers one area. Its
 insight computes one row per rule internally, then folds them into **one
 row**: `rule` lists every rule that fired, joined with ` | ` („Keine Regel
-verletzt" when none did), and `breach` counts them. An alert notifies when it
-starts firing, not on every check.
+verletzt" when none did), and `breach` counts them. An alert emails its
+subscribers on **every** check while it fires, not once: Infrastructure
+incidents fired on 113 hourly checks in the two weeks to 2026-11-26, and each
+one mailed. A rule must clear as soon as what it watches has recovered.
 
 Keep the result to one row. A scheduled check of an `any_row` alert over a
 multi-row result errored on every run with only „This alert encountered an
@@ -118,14 +120,14 @@ no `error`.
 | Platform health (prod) | `tqqimEor` (`01a17ea5-0076-0000-c725-3cd6187d926a`) | hourly | Its SQL is [`alerts/platform-health.sql`](alerts/platform-health.sql). Metrics only, production only. The five per-area health tables of `docs/observability/metrics.md`, merged, plus „production sends no metrics at all", which the old heartbeat could not see: it only noticed a service that sent and then stopped. Off from 2026-11-05 to 2026-11-17: it fired four hours on two failed kopia maintenance pods whose Job had succeeded on retry, and from 2026-11-14 its query no longer ran (it read past PostHog's 139.7 GiB per-query limit), so it did not see prod's SeaweedFS reach 95 %. Back on since 2026-11-17: a Job's pod counts only when Pending for a whole hour, and every label join reads a `metric_series` subquery cut to the rule's hours, which took a check from 75 GiB to 0.3 GiB |
 | Support: feedback ticket waiting 24h+ (prod) | `gsIfpLwh` (`01a17ea5-03eb-0000-0596-3dccfc406539`) | hourly | A prod ticket, contact allowed, where the reporter spoke last more than 24 h and less than 7 days ago. Read from `$conversation_message_*` events: PostHog emits no event when a ticket is resolved, so a ticket resolved without a reply stays listed until its 7 days pass |
 | Product incidents (prod) | `xWv00W5B` (no Slack destination: it emails its subscriber) | hourly | Its SQL is [`alerts/product-incidents.sql`](alerts/product-incidents.sql): edit the file, then paste it into the insight. **Not yet pasted:** the file's `[Antworten]` rule reads the chat host's `answer_finished`; paste it only once `SELECT count() FROM events WHERE event = 'answer_finished' AND properties.app_host IN ('app.piloti.at', 'app.archos.tech')` is above zero, or every question reads as unanswered. Events only. 402s from a provider, `MissingTenantContextError`, failed or hour-long ingests, blocked budgets, unanswered chat questions, and `[Projekt-E-Mail]` on **every** stack, dev included: three or more deliveries on one host in an hour refused for a reason of ours (not an unknown address, a switched-off office or an oversized mail), counted per host with every cause in the text, and a host whose first refusal is six or more hours old, that refused within the last hour and accepted none since. The rule names the `stage` and `error` the webhook records. Added 2026-11-14, after dev refused every delivery to one office for two days and nothing looked: the sending server retries a refused mail silently, so the sender never learns either. Two more `[Projekt-E-Mail]` rules added 2026-11-19, **not yet pasted** into the insight: a single refusal for `misconfigured`, `body_truncated`, `body_overlong`, `bad_digest` or `cap_reached`, per host and reason; and a host that took mail (`inbound_mail_received` or `_dropped`) on three of the last seven days and none for 24 h, the only rule that sees a Worker or route that never calls. Paste the whole file into `xWv00W5B` (the `[Antworten]` caveat above still holds) and read the alert back with `alert-get` |
-| Infrastructure incidents | `qBCjesPb` (no Slack destination: it emails its subscriber) | hourly | Its SQL is [`alerts/infrastructure-incidents.sql`](alerts/infrastructure-incidents.sql). Metrics only, on **every** stack. Its label joins read `metric_series` subqueries cut to the rule's hours and metric names: 0.01 GiB a check, against 16 GiB joined bare (2026-11-17). `[Objektspeicher]` from SeaweedFS's own metrics: a disk over 85 % full, or a collection whose volumes the volume server made read-only for low disk space (every write into it answers 500). `[Jobs]` a Kubernetes Job (a CronJob's run, its timestamp suffix stripped) that failed and has not succeeded within 26 h: `qdrant-snapshot` failed daily on dev and prod and its retries filled prod's object store. Added 2026-11-14; it took the slot of the retired „data stores degraded" alert, whose rules Platform health already holds |
+| Infrastructure incidents | `qBCjesPb` (no Slack destination: it emails its subscriber) | hourly | Its SQL is [`alerts/infrastructure-incidents.sql`](alerts/infrastructure-incidents.sql). Metrics only, on **every** stack. Its label joins read `metric_series` subqueries cut to the rule's hours and metric names: 0.01 GiB a check, against 16 GiB joined bare (2026-11-17). `[Objektspeicher]` from SeaweedFS's own metrics: a disk over 85 % full, or a collection whose volumes the volume server made read-only for low disk space (every write into it answers 500). `[Jobs]` a job whose latest finished run within 26 h failed: runs are grouped by name with the CronJob's minute suffix, a Pulumi Job's 8-hex suffix and `-deploy` stripped, so `housekeeping-base-corpus-deploy-<hash>` counts as a run of `housekeeping-base-corpus` and one deploy's `grid-app-migrate` is followed by the next. `qdrant-snapshot` failed daily on dev and prod and its retries filled prod's object store. Until 2026-11-26 one failed run fired for 26 h even when the next run succeeded: a single 500 from `housekeeping-ghost-jobs` during a dev rollout mailed every hour while 80 later runs passed. Added 2026-11-14; it took the slot of the retired „data stores degraded" alert, whose rules Platform health already holds |
 | Costs and budgets (prod) | `1GfF4oj1` (`01a17ea5-06b2-0000-a138-a2d2cd892bc5`) | hourly | An office at 90 %+ of its monthly budget or blocked by it; today's LLM cost above 25 USD and above twice the 14-day daily average; Claude chat reading under 20 % of its input from the prompt cache over 24 h (it read 0 % for a month until 2026-10-27, `packages/agent/src/agent/common/prompt_caching.py`). Cost equals price on the price list today, so a negative-margin rule would never fire |
 
 ## Destinations outside `support/`
 
 | File | Destination in PostHog | Trigger | What it does |
 |---|---|---|---|
-| none: PostHog's Slack template with its inputs set | „Piloti answers: thumbs-down with a reason → Slack (prod)" `01a17e99-0271-0000-4f5a-8c22030a5fd0` | `answer_feedback_submitted` with `verdict = down`, `reason` set and `$host` one of `app.archos.tech`, `app.piloti.at` | Posts to `#answer-quality`: the reason, the office, the page, the conversation and message ids, links to Platform → Answer quality and the person's replays. The vote's comment never reaches PostHog. A thumbs-down without a reason does not post: on its own it says too little to act on |
+| none: PostHog's Slack template with its inputs set | „Piloti answers: thumbs-down with a reason or a note → Slack (prod)" `01a17e99-0271-0000-4f5a-8c22030a5fd0` | `answer_feedback_submitted` with `verdict = down`, `$host` one of `app.archos.tech`, `app.piloti.at`, and `reason` set or `has_comment = true`; `answer_feedback_note_added` with `verdict = down` on the same hosts (a note written after a reason already sent the vote) | Posts to `#answer-quality`: the reason (or „ohne Grund"), „📝 mit Notiz" when there is one, the office, the page, the conversation, message and Langfuse trace ids, and buttons to the office's down-votes of the last 7 days in Platform → Answer quality (`?view=ratings&verdict=down&org=…`), the trace on `langfuse.archos.tech` and the person's replays. A later note posts its own „📝 Notiz zur abgelehnten Antwort". The note's words never reach PostHog: read them in Answer quality, or through the platform door's `platform-answer-feedback-get` (ADR-0160, amendment of 2026-12-02). A thumbs-down with neither reason nor note does not post: on its own it says too little to act on. Changed 2026-12-02 after a „Sonstiges" vote whose note said what broke reached Slack as a bare reason |
 | [`surveys/chat-message-count.hog`](surveys/chat-message-count.hog) | „Piloti: count chat messages per person (NPS audience)" `01a17ea6-7a0c-0000-b8fe-252e2147be8c` | `chat_message_sent` | Sets the person property `chat_messages_total`, which the NPS survey targets (≥ 15) |
 
 ## Surveys and reports
@@ -138,7 +140,7 @@ no `error`.
 
 ## Weekly report: `weekly-report/`
 
-Dashboard „Wochenbericht (prod)" (`/dashboard/1100370`), seven SQL insights
+Dashboard „Wochenbericht (prod)" (`/dashboard/1100370`), eight SQL insights
 tagged `weekly-report`. Subscription 65637 posts them to `#archos-metrics`
 every Monday: the summary and the first table in the message, the rest in its
 thread. Every number is the saved SQL of this directory; only the summary's
@@ -154,6 +156,7 @@ sentences are written by a model, from those tables
 | [`cost-by-day.sql`](weekly-report/cost-by-day.sql) | `5CuIFWDG` | LLM cost per day and office, four weeks (stacked bars) |
 | [`tickets.sql`](weekly-report/tickets.sql) | `kowfW0f0` | Feedback tickets opened last week and their state today |
 | [`errors.sql`](weekly-report/errors.sql) | `B5kRwMbF` | The ten error-tracking issues with the most events, new ones marked |
+| [`features.sql`](weekly-report/features.sql) | `OCzZQnM5` | Every feature a customer person used last week against the week before, `neu` and `nicht mehr` marked (from `feature_events`) |
 
 What every query shares, as the `WITH` block at its top:
 
@@ -201,8 +204,71 @@ in the view makes PostHog read every row.
 
 | File | View |
 |---|---|
-| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host` and `organization_id` |
-| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: `prod_events` without the platform's own offices |
+| [`prod_events.sql`](views/prod_events.sql) | `prod_events`: every production event, staging left out, with `deployment`, `app_host`, `organization_id` and `surface` (`app`, or `website` for `archos.tech` and the website's server event) |
+| [`customer_events.sql`](views/customer_events.sql) | `customer_events`: the product's events (`surface = app`) without the platform's own offices. Until 2026-12-01 it held the website too, so a people count over `$pageview` or `$autocapture` read before then is inflated by website visitors |
+| [`website_events.sql`](views/website_events.sql) | `website_events`: the marketing website's events (`surface = website`) |
+| [`feature_events.sql`](views/feature_events.sql) | `feature_events`: one row per use, labelled click or visit of a feature by a customer office, with `actor` and `place`. Generated |
+| [`feature_catalog.sql`](views/feature_catalog.sql) | `feature_catalog`: one row per feature, measured or not. Generated |
+| [`agent_tool_events.sql`](views/agent_tool_events.sql) | `agent_tool_events`: one row per tool the in-product agent called, with its feature. Generated |
+
+The three generated views come from [`configs/product-features.yaml`](../../configs/product-features.yaml)
+through `scripts/generate_feature_views.py` (`task generate`). Change the YAML, regenerate,
+then paste each changed view with `view-update`. `tests/test_feature_map.py` fails a product
+event, catalogue row, app route or click label the YAML does not place.
+
+## Feature usage: `feature-usage/`
+
+Dashboard „Funktionsnutzung (prod)" (`/dashboard/1169555`), SQL insights tagged
+`feature-usage`, all over the last 30 days of customer offices:
+
+| File | Insight | Shows |
+|---|---|---|
+| [`features.sql`](feature-usage/features.sql) | `C7HznzLO` | One row per feature, used or not, measured or not: people, offices, page visitors, uses, last use, the missing event |
+| [`feature-by-office.sql`](feature-usage/feature-by-office.sql) | `jpzHddVk` | Who uses what: office × feature |
+| [`areas-by-week.sql`](feature-usage/areas-by-week.sql) | `J11Vcg0e` | People per area and week, 12 weeks |
+| [`thin-features.sql`](feature-usage/thin-features.sql) | `xKN4fOot` | Features one or two offices used, each person's latest session to replay |
+| [`visited-not-used.sql`](feature-usage/visited-not-used.sql) | `G1rsF8v1` | People who opened a feature's page and did nothing there |
+| [`agent-tools.sql`](feature-usage/agent-tools.sql) | `VhjCGooO` | The in-product agent's tool calls by feature |
+| [`doors.sql`](feature-usage/doors.sql) | `hHy5J3Oc` | Who acted: a person, the agent, an office's own agent, the system |
+| [`unmapped.sql`](feature-usage/unmapped.sql) | `x8vsBLt3` | Events, pages and agent tools the feature map does not place: each row is a line to add. Generated |
+
+A count of people is `uniq(person)`: the person is the WorkOS user id, and an
+office-level event (a mail received, a norm recognised) has none, so it counts
+for the office only. Read counts, not shares: the base is a few dozen people.
+
+## Website analytics: `website/analytics/`
+
+Dashboard „Website (archos.tech)" (`/dashboard/1169572`), SQL insights tagged
+`website`, over `website_events`:
+
+| File | Insight | Shows |
+|---|---|---|
+| [`visitors-by-week.sql`](website/analytics/visitors-by-week.sql) | `XWs6r9ug` | Visitors, sessions and pageviews per week |
+| [`pages.sql`](website/analytics/pages.sql) | `41Fb4QP0` | Pages by visitors, with scroll depth on leaving |
+| [`sources.sql`](website/analytics/sources.sql) | `lfC8PAmF` | Referring domain or UTM source, with forms sent |
+| [`enquiry-steps.sql`](website/analytics/enquiry-steps.sql) | `0IBAKUag` | Demo and contact page visitors, forms sent, enquiries mailed: counts, not rates |
+| [`clicks.sql`](website/analytics/clicks.sql) | `8puFDWis` | Links followed, videos played |
+
+The conversion goals (demo form, contact form, a click to sign in) are in
+[`project/settings.json`](project/settings.json). `website_enquiry` is no goal: it
+has no person or session; it stays the true count on the dashboard.
+
+## Project settings: `project/`
+
+[`project/settings.json`](project/settings.json) is the reviewed copy of the
+project settings nothing else in the repo holds: the „internal and test" filter,
+path cleaning, cookieless mode, the replay triggers, conversion goals. Every
+production session of 10 s or more is recorded (from 2026-12-01; it was a 25 %
+sample), so a feature only one or two offices use has a recording to watch. Change the file, apply it
+with the PostHog MCP's `project-settings-update` (or Settings → Project), then
+read it back with `project-get` and set `read_back` to the date. The filter
+leaves out staging and local hosts, the internal cohort and the platform's own
+offices; it does not leave out the website (from 2026-12-01), so Web Analytics
+with the filter on shows `archos.tech`. An insight over `$pageview` that counts
+product users therefore names the app host itself (`$host` is `app.archos.tech`,
+or `app.piloti.at` for visits before 2026-11-15), as the tiles of „Product —
+Activation & usage" (dashboard 1013298) do. The office ids are also in
+`views/customer_events.sql` and `weekly-report/`: change all three together.
 
 ## Skills
 

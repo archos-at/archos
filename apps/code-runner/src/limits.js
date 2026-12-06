@@ -9,6 +9,10 @@ export const LIMITS = Object.freeze({
   defaultTimeoutMs: 60_000,
   maxTimeoutMs: 180_000,
   maxEntries: 10_000,
+  maxToolNames: 32,
+  maxToolCalls: 50,
+  maxToolArgsBytes: 1 * MiB,
+  maxToolResultBytes: 16 * MiB,
 });
 
 export const WORKSPACE_ROOT = "/workspace";

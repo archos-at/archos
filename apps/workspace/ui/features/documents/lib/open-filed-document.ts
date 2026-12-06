@@ -58,27 +58,41 @@ function statusRow(body: unknown): DocumentStatusRow | null {
   }
 }
 
-export async function openFiledDocument(target: FiledDocumentTarget): Promise<boolean> {
+export interface DocumentPeekTarget {
+  documentId: string
+  source: 'project' | 'office' | 'session'
+  projectId?: string | null
+  projectName?: string | null
+  canCollaborate?: boolean
+  stillWanted?: () => boolean
+}
+
+export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
   let body: unknown = null
   try {
     const response = await fetch(`/api/documents/${encodeURIComponent(target.documentId)}/status`)
     if (!response.ok) return false
     body = await response.json()
   } catch (error) {
-    console.debug('[documents] could not read the filed document', error)
+    console.debug('[documents] could not read the document to open', error)
     return false
   }
   const row = statusRow(body)
   if (!row) return false
+  if (target.stillWanted && !target.stillWanted()) return true
 
   const file = fileItemFromStatus(row)
   openFilePeek({
     file: row.authoredBy === 'agent' ? { ...file, authoredBy: 'agent' } : file,
-    source: 'project',
+    source: target.source,
     projectId: target.projectId,
     projectName: target.projectName,
     canCollaborate: target.canCollaborate,
     bindComposerSubject: false,
   })
   return true
+}
+
+export function openFiledDocument(target: FiledDocumentTarget): Promise<boolean> {
+  return openDocumentPeek({ ...target, source: 'project' })
 }

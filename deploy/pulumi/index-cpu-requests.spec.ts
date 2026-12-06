@@ -56,7 +56,6 @@ const allBlocks = (renders: Rendered[][]) => Object.assign({}, ...renders.map(bl
 const CPU_TRIGGER_MILLICORES: Record<string, number> = {
   frontend: 350,
   api: 350,
-  "aiq-api": 350,
   web: 70,
   "code-runner": 175,
   "browser-renderer": 350,

@@ -103,7 +103,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105) |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). The one exception is an operation marked `agentRecordsOwnWork`: it records the agent's own work on something the person asked for or confirmed, and runs; only the plan check's draft, outcomes, findings and finish carry it, and their routes refuse them outside a check the person started ([plan-checks.md](plan-checks.md#the-operations)) |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -427,7 +427,7 @@ exposure config (`withheld: { category, reason }`, [below](#the-exposure-config)
 | `model-compute` | Model work the caller can do itself, whose result is no office artifact (titles, citation formatting, skill review) |
 | `ui-state` | This person's own screen or device (push devices and preferences, the preference bag, read and unread marks) |
 | `evidence` | Bytes kept as proof, which no model reads (a held or filed mail's original `.eml`, ADR-0137) |
-| `tenant-content` | A console operation that reads what offices wrote, or changes their own state, across offices: conversations, feedback, ratings, lessons, spend per person, the kill switch, the vector reconcile. Staff use it in the console; no agent does (ADR-0160) |
+| `tenant-content` | A console operation that reads what offices wrote, or changes their own state, across offices: conversations, feedback, ratings, lessons, spend per person, the kill switch, the vector reconcile. Staff use it in the console; no agent does (ADR-0160). One exception: the reads of rated turns (`RATED_TURN`, `platform-answer-feedback-*`) are on the platform door, because a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02) |
 
 A withheld operation reads as an unknown name everywhere: `tools/list`,
 `search-operations` (and no hint that it exists), `describe-operation`,
@@ -616,12 +616,12 @@ ceiling.
 |---|---|
 | `remember` | `project-memory-create`, `organization-memory-create` |
 | `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create`, `task-run-commission` |
+| `create_task` | `task-create` |
 | `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
 | `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
-| `drawing_measure` | `drawing-measure` (`external: false` while the tool is behind the `drawing-measure` entitlement, ADR-0190) |
+| `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -754,6 +754,28 @@ SHOULD, and Claude's connector UI showed no icon for an SVG-only list. Without a
 pinned origin the server lists the SVG mark alone. They add about 4 KB to a `search` mode `tools/list`. `tools` mode lists
 none on its tools: per-operation or per-domain icons would repeat ~700 bytes on
 ~300 tools against a 1,000 character budget a tool.
+
+### Cache hints and trace context
+
+The 2026-07-28 revision puts `ttlMs` and `cacheScope` on the list and read
+results (`door/cache-hints.ts`): `server/discover`, `tools/list`,
+`prompts/list` and `resources/templates/list` for ten minutes, the catalog
+resource too (they follow the person's permissions), `resources/list` for one
+minute (the projects change; `list_changed` says when), and the guide, the
+glossary and the onboarding guide for an hour (they change with a deploy). All
+are `private`, never for a shared cache. A tool call has no cache field in the
+spec: a client still runs `project-list` each time it wants the list.
+
+A request whose `_meta` carries a W3C `traceparent` keeps its trace id as
+`client_trace_id` on the `agent-tool-call` trace, so the calls of one client
+turn are found together, and `trace_linked` says so on the PostHog event. The
+trace's own id stays ours: Langfuse upserts by id, so a caller-chosen one would
+let a caller rename or retag any trace whose id it knows.
+
+On the stream for `taskIds`, each ask is followed in 15-second waits, so a
+client that went away stops costing reads within 15 seconds; a read that fails
+ends the stream without its result, so the client listens again rather than
+taking the asks for ended.
 
 ### Listening
 
@@ -1144,6 +1166,27 @@ The key carries no vendor prefix: MCP reserves prefixes for itself and allows a 
 prefix of ours would put the product's name into a wire name (ADR-0149), and no standard key for
 this exists yet. `digitalSourceType` beside it is the standard's own word.
 
+### Operations behind a feature flag
+
+An operation that sits behind an organization's feature flag says so in its own
+entry: `feature: FEATURE_FLAGS.x` on a catalog operation (`catalog/*.ts`) or a
+backend one (`backend-operations.ts`). `canSee` (`policy.ts`) checks it for every
+caller, the chat agent included, against the flags of the session the call runs
+as (`isFeatureEnabled`), so listing (`tools/list` in tools mode,
+`search-operations`) and calling go through the one check. A caller whose
+organization does not hold the flag is not offered the operation; naming it in
+`describe-operation` or `call-operation` gets the refusal the route gives
+(`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
+(`withheldFeature`). The flag is no reason to shut a door: an operation behind
+one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
+drawing operations, `document-measure`, `document-rooms-keep` and
+`drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+
+A backend operation that needs the turn to state a file kind names it in
+`statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and
+`/v1/internal/tools/{name}` states it for that call (`turn_file_kinds.stating`),
+as the review view's tape route does. The door checked the entitlement first.
+
 ### Sensitive operations
 
 `sensitivity: 'access'` marks an operation that widens who may do what (sharing
@@ -1295,7 +1338,7 @@ What the agent knows before its first call, and how it reports
   question about filing or finding it closes with the office's conventions,
   counted from its projects and stated as "usually" (ADR-0129, behind
   the `office-conventions` flag).
-- **The prompt's `<workspace>` facts** (`chat_static.md`): queries in English,
+- **The prompt's `<workspace>` facts** (`chat_static_deep.md`): queries in English,
   in the catalog's words; search and describe in one round, call in the next;
   a record is named, never cited; files and memory have their own native doors.
 - **Native tools first.** What the agent does with a tool of its own (memory,
@@ -1332,7 +1375,11 @@ An agent can also ask the agent itself (ADR-0124,
 `agent-ask-create` (`catalog/consult.ts`) calls `POST /api/agent-asks`, which
 runs a headless turn (ADR-0106) as the person in their own private thread, with
 the trigger `agent_consult`, waits up to 40 seconds and otherwise answers
-`working` for `agent-ask-get` to poll. The organization's `piloti-ask` switch
+`working`. `agent-ask-get` then waits up to 40 seconds itself by default
+(`waitSeconds: 0` reads the ask as it is), so a model that calls it straight
+away makes one call per 40 seconds of answer rather than one per second; on
+prod in November 2026 a claude.ai chat made up to nine reads an ask when the
+read returned at once. The organization's `piloti-ask` switch
 gates it, and the turn's budget pays for it.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
@@ -1379,11 +1426,33 @@ how to wait, per call, in standard MCP:
   person, so the route's own rule (the asker only) decides; an id that names
   none of theirs is `-32602`, a request that does not declare the extension
   `-32021`. The task store is the `agent_asks` table, so any replica answers
-  and `Mcp-Name` routing is not needed. Task status notifications
-  (`subscriptions/listen` with `taskIds`) are not offered; clients poll.
+  and `Mcp-Name` routing is not needed. `tasks/get` reads the ask without
+  waiting (`waitSeconds: 0`): the client paces itself by `pollIntervalMs`.
+- *Task notifications* (`door/task-listen.ts`). A client that declares the
+  extension can open `subscriptions/listen` with `notifications.taskIds` (at
+  most 20) instead of polling. The door serves that stream itself, because the
+  SDK's listen filter drops `taskIds`: it acknowledges the ids that name the
+  person's own asks (others are left out of `notifications/subscriptions/acknowledged`),
+  pushes each ask's `notifications/tasks` (the full task, as `tasks/get` would
+  answer it, the result inline once completed) at once and again on every
+  change, and ends the stream with its result once every ask ended. It follows
+  each ask through `agent-ask-get` waits of 15 seconds; an end reaches the
+  client within the route's 750 ms poll, a start within 15 seconds. A request that does not declare the
+  extension is `-32021`. A listen that also names other filters is served for
+  its `taskIds` only; the client opens a second listen for the rest. Claude's
+  client polls `tasks/get` and does not listen (its docs list
+  `notifications/tasks` as not used), so this serves other clients.
 
 A client that asks for neither, and the 2025-era path, get the single call that
-waits up to 40 seconds.
+waits up to 40 seconds, then `agent-ask-get`'s 40-second waits.
+
+**What a call records about its path.** `agent_operation_called` and the
+`agent-tool-call` trace carry `protocol_era`, `client_tasks` (the call declared
+the tasks extension), `via` (`tool`, or `tasks/get`, `tasks/cancel`,
+`tasks/update`, `subscriptions/listen` for the reads the protocol made rather
+than the model) and, on `agent-ask-create`, `ask_path` (`task`, `progress`,
+`wait`). Without `via`, a client's `tasks/get` and a model's `agent-ask-get`
+were one event, and an ask's read count could not tell which polled.
 
 **The recursion lock.** In-product the agent only proposes writes, and
 `lib/proposals/operation-applier.ts` neither files nor applies an ask, so no

@@ -2,15 +2,19 @@ import { AGENT_KIND, isAgentKind } from '@/lib/agent-kind'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import type { AnnotationReplyView, AnnotationView } from '@/lib/annotations/types'
-import { AGENT_PROPOSALS, ANNOTATION_FIXTURES, INDEX_B_ANNOTATION_FIXTURES } from './annotation-fixtures'
+import { AGENT_PROPOSALS, ANNOTATION_FIXTURES, INDEX_B_ANNOTATION_FIXTURES, SITE_PHOTO_ID } from './annotation-fixtures'
+import { SITE_PHOTO_SVG } from '../file-preview/photo-fixtures'
 import { ANNA, CARRY_HERE, FILE, INDEX_B, JAKOB, LENA, ME, NAMES, agentPeer, agentReply, base, reply, region } from './fixtures'
 import { buildSheet, protocolPdf } from './pdf-fixtures'
+import { CHANGE_ITEMS, revisionRoute } from './revision-fixtures'
 import { broadcast } from './room-broadcast'
 import { BOX_ANSWER, CORRIDOR_ANSWER, FIXED_VERDICTS, OIB_RL_4, REVIEW_ANSWER, threadAnswer } from './scripted-replies'
 import type { ScriptedTurn } from './scripted-turns'
 import { emit, finish, play, streamAnswer, synthesis } from './scripted-turns'
 
-let annotations: AnnotationView[] = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : ANNOTATION_FIXTURES
+const REVISIONS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('revisions')
+let annotations: AnnotationView[] =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : REVISIONS ? [...ANNOTATION_FIXTURES, ...CHANGE_ITEMS] : ANNOTATION_FIXTURES
 let nextNumber = 7
 let unreadMarks = ['ann-1']
 let indexB: AnnotationView[] = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('blank') ? [] : INDEX_B_ANNOTATION_FIXTURES
@@ -274,6 +278,8 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
   const method = (init?.method ?? 'GET').toUpperCase()
   const body = () => JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
   if (url.endsWith('/api/realtime/send')) return new Response(null, { status: 204 })
+  const revised = REVISIONS ? revisionRoute(url, method) : null
+  if (revised) return revised
   if (url.includes('/api/inbox/unread-anchors')) return json({ anchorIds: unreadMarks })
   if (method === 'POST' && url.endsWith('/api/inbox/read')) {
     const anchor = body().anchorId
@@ -379,6 +385,41 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
     if (wake === 'queued') setTimeout(() => wakeReply(current.id), 4_000)
     return json({ annotation: next, replyId: added.id, wake }, 201)
   }
+  if (url.endsWith(`/api/documents/${SITE_PHOTO_ID}/thumbnail`)) return json({ url: SITE_PHOTO_SVG })
+  const photoDecision = new RegExp(`/api/documents/${SITE_PHOTO_ID}/site-photo-check/([^/?]+)$`).exec(url)
+  if (photoDecision && method === 'POST') {
+    const current = annotations.find((annotation) => annotation.id === photoDecision[1])
+    if (!current) return json({ error: 'Not found', code: 'NOT_FOUND' }, 404)
+    const now = new Date().toISOString()
+    const next: AnnotationView =
+      body().decision === 'close'
+        ? {
+            ...current,
+            status: 'resolved',
+            closedBy: ME.userId,
+            closedByName: ME.name,
+            closedAt: now,
+            replies: [...current.replies, reply(current.id, ME, 0, 'Closed: looks fixed on the site photo “Baustelle 2026-11-30 07-15-00.jpg” of Nov 30, 2026.')],
+          }
+        : { ...current, sitePhotos: (current.sitePhotos ?? []).map((photo) => ({ ...photo, dismissed: true })) }
+    annotations = annotations.map((annotation) => (annotation.id === next.id ? next : annotation))
+    return json({ annotation: next })
+  }
+  const reminded = method === 'POST' ? new RegExp(`/api/documents/${FILE.id}/annotations/([^/?]+)/remind$`).exec(url) : null
+  if (reminded) {
+    const held = annotations.find((one) => one.id === reminded[1])
+    if (!held) return json({ error: 'not found' }, 404)
+    return json({ reminded: (held.sentAt ? held.createdBy : held.assigneeUserId) ?? held.createdBy })
+  }
+  if (method === 'POST' && url.endsWith(`/api/documents/${FILE.id}/annotations/note`)) {
+    const { annotationIds, bulk } = body() as { annotationIds: string[]; bulk: boolean }
+    const picked = annotations.filter((one) => annotationIds.includes(one.id))
+    const needsALook = bulk ? picked.filter((one) => one.change?.guard).map((one) => one.id) : []
+    const noted = picked.filter((one) => !needsALook.includes(one.id)).map((one) => one.id)
+    const note = { personId: ME.userId, name: ME.name, notedAt: new Date().toISOString() }
+    annotations = annotations.map((one) => (noted.includes(one.id) ? { ...one, notedBy: [...(one.notedBy ?? []), note] } : one))
+    return json({ noted, needsALook, bulkNote: null })
+  }
   const one = new RegExp(`/api/documents/${FILE.id}/annotations/([^/?]+)$`).exec(url)
   if (one) {
     const current = annotations.find((annotation) => annotation.id === one[1])
@@ -452,7 +493,7 @@ export const fakeFetch = (real: typeof fetch) => async (input: RequestInfo | URL
       annotations = [...annotations, created]
       return json({ annotation: created }, 201)
     }
-    return json({ annotations, canAnnotate: true, pilotiWakes: WAKES })
+    return json({ annotations, canAnnotate: true, pilotiWakes: WAKES, ...(REVISIONS ? { canMeasure: true } : {}) })
   }
   if (method === 'POST' && url.endsWith(`/api/documents/${FILE.id}/thread`)) {
     return json({ conversationId: 's_dev_document_thread' })

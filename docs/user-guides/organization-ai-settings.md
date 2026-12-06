@@ -6,19 +6,17 @@ admin-only.
 
 ## AI model configuration
 
-Choose which OpenRouter model each *agent group* runs on:
+Choose which OpenRouter model each of the three slots runs on:
 
-| Group | What it does |
+| Slot | What it does |
 |---|---|
-| Clarifier | asks follow-up questions and drafts research plans |
-| Research | the default research agent, and the one that answers every chat turn |
-| Deep research | orchestrator/planner/researcher/writer for deep runs |
-| Deep-research source router | routes deep-research subtasks to sources |
-| Memory reflection | background pass that distills project memory |
+| Agent | answers every chat turn and reads a project at intake |
+| Small | the helpers around each answer: law look-up planning, search reranking, the answer check, follow-up questions, quote repair, memory and document summaries |
+| Vision | reads images and drawings: captions, OCR, the look tool, revision compare |
 
 - **Change** opens a search over the OpenRouter catalog. Only models that fit
-  the group are listed (e.g. research groups require tool calling and a large
-  context window) — an unsuitable model cannot be saved.
+  the slot are listed (the Agent needs tool calling and a large context window,
+  Vision needs image input) — an unsuitable model cannot be saved.
 - Saving creates a **new version** (with your optional change note). New
   conversations pick the change up immediately; running conversations keep
   their current models until reconnected.

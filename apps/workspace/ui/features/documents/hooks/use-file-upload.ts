@@ -12,7 +12,7 @@ import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
 import { isJoblessIngesting, trackedPatchFromStatus } from '../lib/document-status-reads'
 import { runWithConcurrency, UPLOAD_CONCURRENCY } from '../lib/upload-queue'
-import { validateFileUpload, type ValidationContext } from '../validation'
+import { uploadRefusal, validateFileUpload, type ValidationContext } from '../validation'
 import { summarizeValidation } from '../lib/validation-messages'
 import { UploadOrchestrator } from '../orchestrator'
 import { useUploadOrchestrator } from './use-upload-orchestrator'
@@ -23,7 +23,7 @@ import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-polic
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { screenFileNames, uploadAnywayOffer } from '../lib/name-screened-files'
 import { describeScreenedOut } from '@/lib/upload-screening/quarantine'
-import { exclusionsByTerm, openUploadBatch, sealUploadBatch } from '../lib/upload-batch'
+import { exclusionsByTerm, openUploadBatch, sealHeldUploadBatch } from '../lib/upload-batch'
 import { captureUploadBatch } from './upload-batch-event'
 import { failedWhileReading } from '../lib/ingest-failure'
 import { requestReingest } from '../lib/reingest-request'
@@ -37,8 +37,14 @@ import {
   type UploadOutcome,
   type UploadTrackedFileContext,
 } from '../lib/upload-tracked-file'
-import type { UploadFilesOptions, UseFileUploadOptions, UseFileUploadReturn } from './file-upload-types'
+import type {
+  NameConflictHandler,
+  UploadFilesOptions,
+  UseFileUploadOptions,
+  UseFileUploadReturn,
+} from './file-upload-types'
 import type { UploadShelf } from '../lib/upload-tracked-file'
+import { isPresentInSession, staleEntriesFor } from '../lib/tracked-presence'
 
 export type { UploadFilesOptions } from './file-upload-types'
 
@@ -62,6 +68,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       screeningUnavailable: t('errors.screeningPolicyUnavailable'),
       storageFull: t('errors.uploadStorageFull'),
       nameTaken: (name) => t('errors.nameTaken', { name }),
+      nameConflict: (name) => t('errors.nameConflict', { name }),
       heldReplace: (name) => t('errors.quarantinedReplace', { name }),
       tooLarge: (name, limitBytes) =>
         limitBytes === null
@@ -73,11 +80,21 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   )
   const { fileUpload: fileUploadConfig } = useAppConfig()
   const clientRef = useRef(createDocumentsClient({ authToken: idToken }))
+  const lastConflictHandler = useRef<NameConflictHandler | null>(null)
   const abortControllersRef = useRef(new Map<string, AbortController>())
 
   const trackedFiles = useDocumentsStore((s) => s.trackedFiles)
   const isUploading = useDocumentsStore((s) => s.isUploading)
   const isPolling = useDocumentsStore((s) => s.isPolling)
+  useEffect(() => {
+    if (!isUploading) return
+    const warn = (event: BeforeUnloadEvent): void => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isUploading])
   const error = useDocumentsStore((s) => s.error)
   const setCurrentCollection = useDocumentsStore((s) => s.setCurrentCollection)
   const setCollectionInfo = useDocumentsStore((s) => s.setCollectionInfo)
@@ -98,15 +115,19 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     [trackedFiles, collectionName]
   )
 
+  const presentFiles = useMemo(() => sessionFiles.filter(isPresentInSession), [sessionFiles])
+
   const validationContext: ValidationContext = useMemo(
     () => ({
-      existingTotalSize: sessionFiles.reduce((sum, f) => sum + f.fileSize, 0),
-      existingFileCount: sessionFiles.length,
-      existingFileNames: new Set(sessionFiles.map((f) => f.fileName)),
+      existingTotalSize: presentFiles.reduce((sum, f) => sum + f.fileSize, 0),
+      existingFileCount: presentFiles.length,
+      existingFileNames: new Set(presentFiles.map((f) => f.fileName)),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
     }),
-    [sessionFiles, projectId, officeShelf, personalShelf]
+    [presentFiles, projectId, officeShelf, personalShelf]
   )
+
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
 
   useEffect(() => {
     clientRef.current = createDocumentsClient({ authToken: idToken })
@@ -186,6 +207,9 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         return 0
       }
       setUploading(true)
+      const current = useDocumentsStore.getState().trackedFiles.filter((f) => f.collectionName === targetCollection)
+      const stale = staleEntriesFor(validFiles, current)
+      if (stale.length > 0) dismissTrackedFiles(stale)
 
       if (screenedMessage) {
         setError(screenedMessage)
@@ -210,6 +234,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       }
 
       const revisionOfFile = (file: File): string | null => options?.revisionOf?.(file) ?? null
+      const onConflictOf = (file: File) => options?.onConflict?.(file) ?? null
 
       const entries = validFiles.map((file) => ({
         file,
@@ -228,6 +253,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
             folderPath: options?.folderPathFor?.(file) ?? null,
             screeningReleased: options?.screeningReleased?.(file) === true,
             ...(revisionOfFile(file) ? { revisionOf: revisionOfFile(file) } : {}),
+            ...(onConflictOf(file) ? { onConflict: onConflictOf(file) } : {}),
           },
         } satisfies TrackedFile as TrackedFile,
       }))
@@ -238,7 +264,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       try {
         await ensureCollectionExists(targetCollection)
 
-        const batchId = await openUploadBatch({
+        const carried = options?.continueBatch
+        const batchId = carried ? carried.id : await openUploadBatch({
           id: uuidv4(),
           scope: shelf,
           projectId: shelf === 'project' ? (projectId ?? null) : null,
@@ -249,7 +276,13 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
             ...named.stopped.map(({ matches }) => matches),
           ]),
         })
-        const outcome: UploadOutcome = { unchangedCount: 0, uploadedTypes: [], serverStopped: [], heldReplaced: [] }
+        const outcome: UploadOutcome = {
+          unchangedCount: 0,
+          uploadedTypes: [],
+          serverStopped: [],
+          heldReplaced: [],
+          nameConflicts: [],
+        }
         const uploadUrl = shelf === 'session' ? '/api/session/documents/upload' : '/api/documents/upload'
         const uploadContext: UploadTrackedFileContext = {
           shelf,
@@ -260,6 +293,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           batchId,
           resolvedFolderId,
           revisionOfFile,
+          onConflictOf,
+          asksAboutConflicts: options?.onNameConflicts !== undefined,
           asNorm,
           screeningReleased: (file) => options?.screeningReleased?.(file),
           abortControllers: abortControllersRef.current,
@@ -273,7 +308,18 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         const results = await runWithConcurrency(entries, UPLOAD_CONCURRENCY, (entry) =>
           uploadTrackedFile(entry, uploadContext)
         )
-        const { unchangedCount, uploadedTypes, serverStopped, heldReplaced } = outcome
+        const { unchangedCount, uploadedTypes, serverStopped, heldReplaced, nameConflicts } = outcome
+        const failedHere = results.filter((result) => result.status === 'rejected').length
+        const held = batchId
+          ? {
+              id: batchId,
+              unchanged: unchangedCount + (carried?.unchanged ?? 0),
+              failed: failedHere + (carried?.failed ?? 0),
+              excluded: [...(carried?.excluded ?? []), ...serverStopped.map(({ matches }) => matches)],
+            }
+          : null
+        const handOver = nameConflicts.length > 0 ? options?.onNameConflicts : undefined
+        if (handOver) lastConflictHandler.current = handOver
 
         notifyDocumentsChanged()
 
@@ -281,16 +327,10 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           captureUploadBatch(uploadedTypes, shelf)
         }
 
-        if (batchId) {
-          const excluded = exclusionsByTerm(serverStopped.map(({ matches }) => matches))
-          await sealUploadBatch(batchId, {
-            unchanged: unchangedCount,
-            failed: results.filter((result) => result.status === 'rejected').length,
-            ...(excluded.length > 0 ? { excluded } : {}),
-          })
-        }
+        if (held && !handOver) await sealHeldUploadBatch(held, 0)
+        handOver?.(nameConflicts, held, options ?? {})
 
-        taken = results.filter((result) => result.status === 'fulfilled').length
+        taken = results.filter((result) => result.status === 'fulfilled').length - nameConflicts.length
         const firstFailure = results.find((result) => result.status === 'rejected')
         if (firstFailure && firstFailure.status === 'rejected') {
           const failedCount = results.filter((result) => result.status === 'rejected').length
@@ -504,6 +544,8 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
           folderPathFor: (each) => intentOf(each)?.folderPath,
           screeningReleased: (each) => intentOf(each)?.screeningReleased === true,
           revisionOf: (each) => intentOf(each)?.revisionOf,
+          onConflict: (each) => intentOf(each)?.onConflict,
+          onNameConflicts: lastConflictHandler.current ?? undefined,
         }
         try {
           if (shelf !== 'session') {
@@ -531,6 +573,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     trackedFiles,
     sessionFiles,
     validationContext,
+    refusalOf,
     isUploading,
     isPolling,
     error,

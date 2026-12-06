@@ -356,7 +356,7 @@ refuses, and every diagram already stored in a thread is one.
 ### Since 2026-09-24: the fence first
 
 The chat prompt now teaches the fence as THE way to draw
-(`chat_static.md` <formatting>), and the chat envelope no longer teaches the
+(`chat_static_deep.md` <formatting>), and the chat envelope no longer teaches the
 `diagram` card (it left the union later that month, `catalog.RETIRED_CARD_TYPES`). Each of the card's three
 arguments above was re-checked against the fence:
 
@@ -455,7 +455,7 @@ transition touches is still drawn.
    64). A model that depends on anything else is served stale.
 5. **A new grammar**, not only a new view, also needs `DiagramGrammar` in
    `packages/agent/src/agent/cards/models.py`, the grammar list in the prompt
-   (`chat_static.md` `<formatting>`), and a browser capture in
+   (`chat_static_deep.md` `<formatting>`), and a browser capture in
    `lib/diagrams/__fixtures__/` that prints through `svg-to-pdf.spec.tsx`
    (next section).
 
@@ -567,7 +567,7 @@ spatial or free-form; flows and hierarchies stay mermaid. The doctrine holds by
 subject: a sketch claims no dimension, and says so.
 
 - **Taught by a skill.** `excalidraw-sketch`
-  (`packages/agent/src/agent/skills/builtin/drawing/`) holds the format, the layout rules
+  (an `always` platform skill, edited in Platform → Skills) holds the format, the layout rules
   and the recurring shapes, read on demand (ADR-0135); the static prompt only
   points at it.
 - **Checked twice.** `common/sketch_fence.py` runs in the dialect pass and

@@ -43,12 +43,11 @@ class TestBuildResult:
 
     def test_every_state_field_reaches_the_result(self):
         ledger = [{"index": 0, "docs": [], "new_docs": []}]
-        read = [{"document_id": "doc:oib_knowledge:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
+        read = [{"document_id": "doc:base_corpus:oib-rl_2.pdf", "file_name": "oib-rl_2.pdf"}]
         result = _result(
             routing_decision="shallow",
-            answer_confidence="low",
             answer_confidence_reason="weil",
-            answer_confidence_capped_reason="ungrounded",
+            confidence_pending=True,
             verified_sources=[{"content": "[OIB] a.pdf", "number": 1, "file_name": "a.pdf"}],
             read_sources=read,
             escalation_reason="zu breit",
@@ -66,9 +65,8 @@ class TestBuildResult:
             == "high"
         )
         assert result.routing_decision == "shallow"
-        assert result.answer_confidence == "low"
+        assert result.answer_confidence is None and result.confidence_pending is True
         assert result.answer_confidence_reason == "weil"
-        assert result.answer_confidence_capped_reason == "ungrounded"
         assert result.sources[0].file_name == "a.pdf"
         assert result.read_sources == read
         assert result.escalation_reason == "zu breit"
@@ -103,6 +101,13 @@ class TestFinished:
         assert finished(_result()).outcome == "answered"
         assert finished(_result(run_id="r", run_message_id="m")).outcome == "handed_off"
         assert finished(_result(job_admission_rejected=True)).outcome == "refused"
+
+    def test_a_question_left_open_ends_the_turn_awaiting_input_with_the_question_as_its_text(self):
+        question = {"interaction_id": "i1", "input": "text", "text": "Welche Bauklasse?", "expires_at": 0}
+        result = _result(messages=[HumanMessage(content="Frage?")], pending_interaction=question)
+        assert finished(result).outcome == "awaiting_input"
+        assert result.text == "Welche Bauklasse?"
+        assert result.pending_interaction.interaction_id == "i1"
 
     def test_the_terminal_frame_carries_the_result(self):
         frame = to_frame(stamp(finished(_result()), conversation_id="c", turn_id="t", seq=1, ts=0))
@@ -162,10 +167,13 @@ class TestPostAnswerTurnFacts:
         facts = self._facts(_state(), cards=[{"type": "follow_ups"}, {"type": "checklist"}, {}, "junk"])
         assert facts.emitted_card_types == frozenset({"follow_ups", "checklist"})
 
-    def test_the_commissioned_run_and_confidence_cross(self):
-        facts = self._facts(_state(run_id="run_1", answer_confidence="high"))
+    def test_the_commissioned_run_crosses(self):
+        facts = self._facts(_state(run_id="run_1"))
         assert facts.run_id == "run_1"
-        assert facts.answer_confidence == "high"
+
+    def test_a_handed_off_turn_is_never_pending_a_level(self):
+        result = build_result(_state(run_id="run_1", run_message_id="rm1", confidence_pending=True), [], "m1")
+        assert result.confidence_pending is False
 
     def test_memory_writes_cross(self):
         assert self._facts(_state(), remembered_this_turn=("Firma: Grid",)).remembered_this_turn == ("Firma: Grid",)
@@ -177,7 +185,7 @@ class TestPostAnswerTurnFacts:
         assert self._facts(_state(), noted_this_turn=(note,)).noted_this_turn == (note,)
 
     def test_an_open_scope_crosses_as_no_restriction(self):
-        assert self._facts(_state(collection_scope=["oib_knowledge", "proj_1"])).restriction.restricted is False
+        assert self._facts(_state(collection_scope=["base_corpus", "proj_1"])).restriction.restricted is False
         assert self._facts(_state()).restriction.restricted is False
 
     def test_the_restriction_evidence_crosses(self):
@@ -185,8 +193,8 @@ class TestPostAnswerTurnFacts:
         restricted_b = "proj_1_rba9876543210"
         restricted_c = "proj_1_rcccccccccccc"
         state = _state(
-            collection_scope=["oib_knowledge", "proj_1", restricted_a, restricted_b, restricted_c],
-            verified_sources=[{"collection": restricted_a}, {"collection": "oib_knowledge"}],
+            collection_scope=["base_corpus", "proj_1", restricted_a, restricted_b, restricted_c],
+            verified_sources=[{"collection": restricted_a}, {"collection": "base_corpus"}],
             read_sources=[{"collection": "proj_1"}],
             available_documents=[
                 {"collection": restricted_c, "file_name": "prompt.pdf", "summary": "in the prompt"},

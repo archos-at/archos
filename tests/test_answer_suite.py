@@ -23,6 +23,11 @@ ENVELOPE = {
     "kind": "ruling",
     "cards": [{"type": "surface", "components": [{"id": "root", "component": "Tabs", "tabs": []}]}],
 }
+MARKDOWN = (
+    "---\nverdict: REI 60 | Treppenhauswände in GK 4\n---\nAntwort [1].\n\n```card\n"
+    + json.dumps(ENVELOPE["cards"][0])
+    + "\n```"
+)
 ANSWER = (
     "Treppenhauswände in GK 4: **REI 60**, Türen zu Wohnungen **EI₂ 30** [1].\n\n"
     "| Bauteil | Klasse |\n|---|---|\n| Wand | REI 60 |\n\n## Quellen\n- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.30"
@@ -45,7 +50,7 @@ def _call(t0: float, seconds: float, *, reasoning: int, output: list[dict]) -> d
 
 
 def _recorded_turn(tmp_path: Path, answer: str | None = None) -> tuple[Path, Path]:
-    message = {"type": "message", "content": [{"text": "```answer_json\n" + json.dumps(ENVELOPE) + "\n```"}]}
+    message = {"type": "message", "content": [{"text": MARKDOWN}]}
     rows = [
         {"url": "https://openrouter.ai/api/v1/responses", "t_start": 0.0, "t_end": 1.0, "req": {"input": "ping"}},
         _call(2.0, 6.0, reasoning=400, output=[{"type": "function_call", "name": "read_passage"}]),
@@ -145,13 +150,6 @@ def test_the_answer_is_the_last_envelope_not_the_repair_after_it(tmp_path):
     assert run.kind == "ruling" and run.checks["envelope"] is True
 
 
-def test_a_handoff_to_deep_research_is_not_a_crash(tmp_path):
-    record, log = _recorded_turn(tmp_path)
-    log.write_text("INFO Clarifier: Starting clarification\nERROR Workflow failed: \n")
-    run = turn_observation.observe(QUESTION, 1, record, log)
-    assert "escalated" in run.signals and run.error == "" and run.kind == "ruling"
-
-
 def test_a_second_kind_the_question_accepts_holds(tmp_path):
     run = turn_observation.observe(QUESTION, 1, *_recorded_turn(tmp_path))
     run.kind = "walkthrough"
@@ -176,16 +174,6 @@ def test_a_question_about_a_guideline_the_corpus_lacks_is_skipped_by_name(tmp_pa
     assert suite_preflight.lacking_family({"family": "OIB-RL 5"}, suite_preflight.corpus_families()) is None
     report = suite_report.render([], [], {"started": "t", "runs_per_question": 1}, None, ["schallschutz (OIB-RL 5)"])
     assert "the ingested corpus lacks the Richtlinie: schallschutz (OIB-RL 5)." in report
-
-
-def test_an_answer_without_its_fence_still_has_its_envelope(tmp_path):
-    record, log = _recorded_turn(tmp_path)
-    bare = {"type": "message", "content": [{"text": json.dumps({**ENVELOPE, "answer": "Antwort [1]."})}]}
-    rows = [json.loads(line) for line in record.read_text().splitlines()]
-    rows[-1]["resp"]["output"] = [bare]
-    record.write_text("\n".join(json.dumps(row) for row in rows))
-    run = turn_observation.observe(QUESTION, 1, record, log)
-    assert run.checks["envelope"] is True and run.kind == "ruling"
 
 
 def _streamed(tmp_path: Path, events: list[dict]) -> dict:
@@ -296,7 +284,7 @@ def test_an_empty_inventory_refuses_to_measure(tmp_path):
     filled = tmp_path / "filled.db"
     with sqlite3.connect(filled) as db:
         db.execute("CREATE TABLE document_metadata (collection TEXT, filename TEXT)")
-        db.execute("INSERT INTO document_metadata VALUES ('oib_knowledge', 'oib-rl_2_ausgabe_mai_2023.pdf')")
+        db.execute("INSERT INTO document_metadata VALUES ('base_corpus', 'oib-rl_2_ausgabe_mai_2023.pdf')")
     assert suite_preflight.inventory_ready(filled) is True
 
 
@@ -446,7 +434,7 @@ def test_an_inventory_under_a_path_with_uri_syntax_is_read(tmp_path):
     filled = folder / "filled.db"
     with sqlite3.connect(filled) as db:
         db.execute("CREATE TABLE document_metadata (collection TEXT, filename TEXT)")
-        db.execute("INSERT INTO document_metadata VALUES ('oib_knowledge', 'oib-rl_2_ausgabe_mai_2023.pdf')")
+        db.execute("INSERT INTO document_metadata VALUES ('base_corpus', 'oib-rl_2_ausgabe_mai_2023.pdf')")
     db.close()
     assert suite_preflight.inventory_ready(filled) is True
     assert not (tmp_path / "run ").exists()  # nothing opened beside it

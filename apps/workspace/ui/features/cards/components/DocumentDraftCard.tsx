@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, type FC } from 'react'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
+import { useState, type FC, type MouseEvent } from 'react'
+import { AnimatePresence, motion, motionInstant, motionQuick, motionSnapExit } from '@/components/motion'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StackedLabel } from '@/components/ui/stacked-label'
@@ -23,8 +23,10 @@ import {
   DraftMenu,
   DraftSaveDialog,
   ProjectChangeNotice,
+  openFiled,
   openFiledInPlace,
 } from './draft-filing-parts'
+import { ConfidentialReleaseNotice } from './confidential-release-notice'
 import { useDraftLife } from '../hooks/use-draft-life'
 
 interface DocumentDraftCardProps {
@@ -42,6 +44,8 @@ interface DocumentDraftCardProps {
   decisionsMustPersist?: boolean
 }
 
+const CARD_CONTROLS = 'a, button, input, textarea, [role="menu"], [role="menuitem"], [role="dialog"], [role="alertdialog"]'
+
 export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const { title, path, bytes, version } = props
   const t = useTranslations(chatCopy)
@@ -50,6 +54,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   const filing = useDraftFiling(props)
   const life = useDraftLife(props)
   const { conversationId, projectId, shownFiled, shownDocumentId, href, isFiling } = filing
+  const openLabel = filing.personal ? t('cards.documentDraft.personal.open') : t('cards.documentDraft.open')
   const [previewOpen, setPreviewOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [previewContent, setPreviewContent] = useState<string | null>(null)
@@ -76,6 +81,19 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
     void loadPreview()
   }
 
+  const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return
+    if (event.target.closest(CARD_CONTROLS)) return
+    if (window.getSelection()?.toString()) return
+    if (shownFiled && href && shownDocumentId && projectId) {
+      openFiled({ documentId: shownDocumentId, projectId, href, isMobile })
+    } else if (shownFiled && href) {
+      window.location.assign(href)
+    } else if (!filing.filedKnown && conversationId) {
+      openPreview()
+    }
+  }
+
   if (life.removed) {
     return (
       <Card data-testid="document-draft-card" data-removed="true" className={cn(CARD_SHELL, 'gap-1 p-5')}>
@@ -87,7 +105,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
         </p>
         {shownFiled && href && shownDocumentId && (
           <a href={href} className={DRAFT_ACTION} data-testid="document-draft-open">
-            {t('cards.documentDraft.open')}
+            {openLabel}
           </a>
         )}
       </Card>
@@ -95,7 +113,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
   }
 
   return (
-    <Card data-testid="document-draft-card" className={cn(CARD_SHELL, 'relative gap-2 p-5')}>
+    <Card data-testid="document-draft-card" onClick={openFromCard} className={cn(CARD_SHELL, 'relative cursor-pointer gap-2 p-5')}>
       <DraftMenu life={life} name={title} filed={shownFiled} onRemoved={() => {}} className="absolute right-2 top-2" />
       <SectionLabel>{t('cards.documentDraft.eyebrow')}</SectionLabel>
 
@@ -112,7 +130,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
             data-testid="document-draft-state"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: reduced ? motionInstant : motionQuick }}
-            exit={{ opacity: 0, transition: reduced ? motionInstant : motionQuickExit }}
+            exit={{ opacity: 0, transition: reduced ? motionInstant : motionSnapExit }}
           >
             {filing.stateLabel}
           </motion.span>
@@ -130,10 +148,13 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
             className={DRAFT_ACTION}
             aria-disabled={isFiling || undefined}
             aria-busy={isFiling || undefined}
-            onClick={() => (filing.projectId ? setSaveOpen(true) : void filing.file(false))}
+            onClick={() => setSaveOpen(true)}
             data-testid="document-draft-file"
           >
-            <StackedLabel busy={isFiling} idle={t('cards.documentDraft.file')} working={t('cards.documentDraft.filing')} />
+            <StackedLabel
+              busy={isFiling}
+              idle={filing.personal ? t('cards.documentDraft.personal.file') : t('cards.documentDraft.file')}
+              working={t('cards.documentDraft.filing')} />
           </button>
         )}
 
@@ -143,10 +164,10 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
             className={DRAFT_ACTION}
             data-testid="document-draft-open"
             onClick={(event) =>
-              openFiledInPlace(event, { documentId: shownDocumentId, projectId: projectId as string, href, isMobile })
+              projectId && openFiledInPlace(event, { documentId: shownDocumentId, projectId, href, isMobile })
             }
           >
-            {t('cards.documentDraft.open')}
+            {openLabel}
           </a>
         )}
 
@@ -161,7 +182,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
           >
             <StackedLabel
               busy={isFiling}
-              idle={t('cards.fileDraft.updateInProject')}
+              idle={filing.personal ? t('cards.documentDraft.personal.update') : t('cards.fileDraft.updateInProject')}
               working={t('cards.fileDraft.updating')}
             />
           </button>
@@ -175,6 +196,7 @@ export const DocumentDraftCard: FC<DocumentDraftCardProps> = (props) => {
       )}
 
       <DraftConflictNotice filing={filing} />
+      <ConfidentialReleaseNotice filing={filing} />
       <ProjectChangeNotice filing={filing} name={title} onFileAsOwn={() => setSaveOpen(true)} />
 
       {(filing.canFile || filing.projectChange) && (

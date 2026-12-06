@@ -7,6 +7,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, type InboxEmission } from '@/lib/inbox/service'
 import { listOrganizationMembersWithRoles } from '@/lib/organizations/service'
+import { plainExcerptText } from './feedback-images'
 
 export const FEEDBACK_INBOX_TYPE = 'feedback.submitted' as const
 
@@ -35,7 +36,7 @@ export function feedbackEmissions(
   recipients: readonly string[]
 ): InboxEmission[] {
   const groupKey = inboxGroupKey(FEEDBACK_INBOX_TYPE, 'product_feedback', report.id)
-  const message = report.message.trim()
+  const message = plainExcerptText(report.message).trim()
   return recipients.map((recipientUserId) => ({
     organizationId: platformOrganizationId,
     recipientUserId,

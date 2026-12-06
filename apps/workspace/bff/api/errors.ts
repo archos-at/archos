@@ -41,10 +41,22 @@ export class TemporaryConversationError extends ApiError {
 
 export class ConversationConfinedError extends ApiError {
   constructor(
-    readonly action: 'deepResearch' | 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'personalShelf',
+    readonly action: 'task' | 'profilePatch' | 'memory' | 'filing' | 'revision' | 'planDocument' | 'personalShelf',
     message: string
   ) {
     super(403, 'CONVERSATION_CONFINED', message, { action })
+  }
+}
+
+export interface ConfidentialSource {
+  kind: 'folder' | 'project'
+  name: string
+  project?: string
+}
+
+export class ConfidentialReleaseRequiredError extends ApiError {
+  constructor(message: string, readonly sources: ConfidentialSource[]) {
+    super(409, 'CONFIDENTIAL_RELEASE_REQUIRED', message, { reason: 'confidential-release', sources })
   }
 }
 

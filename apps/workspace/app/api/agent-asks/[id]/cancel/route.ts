@@ -1,8 +1,6 @@
 import { apiRoute } from '@/lib/api/handler'
 import { cancelAsk } from '@/lib/agent-asks/service'
 
-export const dynamic = 'force-dynamic'
-
 type Params = { id: string }
 
 export const POST = apiRoute<Params>(

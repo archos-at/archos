@@ -24,6 +24,7 @@ import {
   type SupportTicketStatus,
 } from '@/lib/product-feedback/types'
 import { cn } from '@/lib/utils'
+import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { claimable } from '@/features/product-feedback/lib/ticket-claimability'
 import { FEEDBACK_KIND_ICONS } from '../feedback-form'
 import { CaseLine } from './case-line'
@@ -139,14 +140,14 @@ export function ReportRow({
 
       {/* The list reads as a queue: a few lines say which report it is, and the
           linked report shows in full. */}
-      <p
+      <div
         className={cn(
-          'text-foreground whitespace-pre-wrap break-words text-sm leading-relaxed',
-          !focused && 'line-clamp-3'
+          'text-foreground break-words text-sm leading-relaxed',
+          !focused && 'max-h-28 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)] [&_img]:max-h-20'
         )}
       >
-        {report.message}
-      </p>
+        <MarkdownRenderer content={report.message} compact />
+      </div>
 
       {ticket ? (
         <CaseLine

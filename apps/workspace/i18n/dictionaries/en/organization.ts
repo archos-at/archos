@@ -531,7 +531,9 @@ export const organization = {
     workTitle: 'Day-to-day work',
     ingestTitle: 'Reading documents in',
     ingestNote:
-      'Reading uploaded documents in does not count against the daily and monthly limit. It has its own allowance per month, shared by the whole office: three times the monthly limit.',
+      'Reading uploaded documents in does not count against the daily and monthly limit. It has its own allowance per month, shared by the whole office.',
+    ingestNoteExplicit:
+      'Reading uploaded documents in does not count against the daily and monthly limit. It has its own allowance per month, shared by the whole office and set specifically for your office.',
     ingestOverLimit: 'Allowance exhausted — new documents are stored, and read once it is raised',
     legendTitle: 'Usage by model',
     legendEmpty: 'No LLM usage recorded in this window yet.',
@@ -587,6 +589,17 @@ export const organization = {
       'Every privileged change — budgets, model configuration, settings, legal holds — is recorded in your organization’s WorkOS audit trail. The viewer opens in a new tab and can export events.',
     open: 'View audit logs',
     error: 'Could not open the audit log viewer.',
+  },
+  confidentialRelease: {
+    title: 'Releasing confidential content',
+    description:
+      'A draft drawn from restricted folders or other projects can be filed where not everyone may read those sources: whoever files it sees the sources and confirms the draft holds nothing confidential. Every release is in the audit log.',
+    label: 'Forbid releasing confidential content',
+    hint: 'On, such a draft stays where its sources allow, and nobody can release it.',
+    saved: 'Saved.',
+    saveError: 'The setting could not be saved. Please try again.',
+    loadError: 'The setting could not be loaded.',
+    readOnly: 'Only organization admins can change this.',
   },
   deletedFolderContent: {
     title: 'Content from deleted folders',

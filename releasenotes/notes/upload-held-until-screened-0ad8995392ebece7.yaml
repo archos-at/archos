@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-08
 upgrade:
   - >
     An uploaded file now reaches colleagues only once its check for

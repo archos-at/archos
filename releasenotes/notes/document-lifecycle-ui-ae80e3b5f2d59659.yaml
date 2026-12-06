@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-10
 features:
   - >
     Dateien now shows each file's state: draft, in review, changes requested,

@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { DocumentActionsMenu, useMoveInSheet } from '@/features/documents/components/document-actions'
+import { DocumentActionsMenu } from '@/features/documents/components/document-actions'
 import { RenameDocumentDialog } from '@/features/documents/components/document-actions/rename-document-dialog'
 
 const DOCUMENT = {
@@ -100,7 +100,6 @@ function HeaderRow({
   onMoved?: (id: string, folderId: string | null) => void
   drawing?: boolean
 }): JSX.Element {
-  const moveInSheet = useMoveInSheet()
   const document = drawing ? DRAWING : DOCUMENT
   return (
     <div className="mx-auto flex w-full max-w-[720px] items-center gap-3 rounded-2xl border bg-card px-5 py-3.5 shadow-2xs">
@@ -127,7 +126,6 @@ function HeaderRow({
         scope="files"
         actions={drawing ? ['downloadPdf', 'rename', 'move', 'delete'] : ['rename', 'move', 'cancel', 'delete']}
         folders={FOLDERS}
-        moveInSheet={moveInSheet}
         onMoved={onMoved ?? (() => {})}
       />
     </div>
@@ -171,7 +169,7 @@ function DocumentActionsPreview(): JSX.Element {
           onOpenChange={() => {}}
           document={DOCUMENT}
           scope="files"
-          onRename={() => Promise.resolve(false)}
+          onRename={() => Promise.resolve(variant === 'rename-taken' ? 'nameTaken' : 'failed')}
         />
       )}
     </div>

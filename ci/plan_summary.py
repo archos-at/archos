@@ -22,7 +22,7 @@ def render(env: dict[str, str]) -> str:
     lines = ["## Plan", ""]
     if env.get("DEPTH") == "light":
         lines += [
-            f"**Light run** ({env.get('DEPTH_REASON')}). The test shards, suites, Hatchet tests and image "
+            f"**Light run** ({env.get('DEPTH_REASON')}). The test shards, suites and image "
             "builds run on the push to develop. Label the pull request `ci:full`, then push or use "
             "Re-run all jobs, to run them here.",
             "",

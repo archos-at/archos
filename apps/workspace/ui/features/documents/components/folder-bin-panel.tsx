@@ -14,6 +14,7 @@ import {
   type FolderBinListing,
 } from '@/adapters/api/folder-bin-client'
 import { ActionMenu } from '@/components/ui/action-menu'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { ROW_GLYPH_PRESS, ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -23,12 +24,14 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle }
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
-import type { SharedShelf } from '@/lib/documents/shelf'
+import type { DocumentShelf } from '@/lib/documents/shelf'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { binPathOf } from '@/lib/projects/folder-bin-wire'
+import { useBinEntryRuns } from '../hooks/use-bin-entry-runs'
+import { FolderBinToolbar, binShelfCopyKey, restorableIds } from './folder-bin-toolbar'
 
 export interface FolderBinPanelProps {
-  shelf: SharedShelf
+  shelf: DocumentShelf
   initial?: FolderBinListing | null
   inDialog?: boolean
 }
@@ -42,6 +45,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
   const frame = inDialog ? BIN_IN_DIALOG : BIN_PAGE
   const [busyId, setBusyId] = useState<string | null>(null)
   const [purging, setPurging] = useState<FolderBinEntry | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
 
   const date = (iso: string): string => formatCalendarDate(iso, locale)
 
@@ -59,6 +63,14 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
   useEffect(() => {
     if (loadsItself) void reload()
   }, [loadsItself, reload])
+  const runs = useBinEntryRuns(shelf, reload)
+  const pick = (folderId: string, on: boolean): void =>
+    setPicked((now) => {
+      const next = new Set(now)
+      if (on) next.add(folderId)
+      else next.delete(folderId)
+      return next
+    })
 
   const loadMore = async (): Promise<void> => {
     if (!listing?.nextCursor) return
@@ -81,7 +93,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
         : await restoreFolder(binPath, entry.folderId)
       toast.success(
         restored.restoredTo === 'root'
-          ? t(shelf.kind === 'office_shelf' ? 'bin.officeShelf.restoredToRoot' : 'bin.restoredToRoot', { name: entry.name })
+          ? t(binShelfCopyKey(shelf, 'restoredToRoot'), { name: entry.name })
           : t('bin.restored', { name: entry.name })
       )
       await reload()
@@ -143,6 +155,14 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
 
   return (
     <div className={frame} data-testid="folder-bin">
+      {listing.entries.length > 0 && (
+        <FolderBinToolbar
+          listing={listing}
+          picked={new Set(restorableIds(listing.entries).filter((id) => picked.has(id)))}
+          onPick={(ids) => setPicked(new Set(ids))}
+          runs={runs}
+        />
+      )}
       {listing.entries.length === 0 ? (
         <EmptyState variant="bare" icon={Trash2} title={t('bin.empty')} description={t('bin.emptyHint')} />
       ) : (
@@ -152,6 +172,16 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
             return (
               <Item key={entry.folderId} as="li" className={`group/row items-center gap-3 rounded-surface py-2.5 hover:bg-hover [--row-end:16px] [--row-text:60px] ${ROW_HAIRLINE}`} /* the line from the name (16px inset, 32px column, 12px gap) */ data-testid={`bin-entry-${entry.folderId}`}>
                 {/* The list's 32px column: a document's format in words, as the file list writes it, a folder's glyph. */}
+                {entry.canRestore && (
+                  <Checkbox
+                    className="self-start mt-0.5"
+                    checked={picked.has(entry.folderId)}
+                    onCheckedChange={(on) => pick(entry.folderId, on === true)}
+                    aria-label={t('bin.selectEntry', { name: entry.name })}
+                    data-testid={`bin-select-${entry.folderId}`}
+                    data-attr="bin-entry-select"
+                  />
+                )}
                 <ItemMedia className="h-5 w-8 justify-start self-start" /* on the edge and on the name's line */>
                   {entry.document ? (
                     <span className="text-muted-foreground text-[11px] font-medium uppercase" aria-hidden>
@@ -197,6 +227,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                           className={`text-muted-foreground size-8 pointer-coarse:size-11 ${ROW_REVEAL}`}
                           aria-label={t('bin.purge')}
                           data-testid={`bin-actions-${entry.folderId}`}
+                          data-attr="bin-folder-menu"
                         >
                           <MoreHorizontal className="size-4" aria-hidden />
                         </Button>
@@ -209,6 +240,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                           icon: Trash2,
                           variant: 'destructive',
                           testId: `bin-purge-${entry.folderId}`,
+                          attr: 'bin-folder-purge',
                           onSelect: () => setPurging(entry),
                         },
                       ]}
@@ -232,6 +264,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
                       disabled={busyId === entry.folderId}
                       onClick={() => void restore(entry)}
                       data-testid={`bin-restore-${entry.folderId}`}
+                      data-attr="bin-folder-restore"
                     >
                       <RotateCcw className="size-3.5" aria-hidden />
                       <span className="sr-only pointer-fine:group-hover/row:not-sr-only pointer-fine:group-focus-within/row:not-sr-only">{t('bin.restore')}</span>
@@ -253,7 +286,7 @@ export function FolderBinPanel({ shelf, initial, inDialog = false }: FolderBinPa
         open={purging !== null}
         onOpenChange={(open) => (open ? undefined : setPurging(null))}
         title={t('bin.purgeTitle', { name: purging?.name ?? '' })}
-        description={t(shelf.kind === 'office_shelf' ? 'bin.officeShelf.purgeDescription' : 'bin.purgeDescription', { documents: purging?.documents ?? 0 })}
+        description={t(binShelfCopyKey(shelf, 'purgeDescription'), { documents: purging?.documents ?? 0 })}
         confirmLabel={t('bin.purge')}
         cancelLabel={t('bin.cancel')}
         onConfirm={purge}

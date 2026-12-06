@@ -28,7 +28,6 @@ export const jobs: typeof en.jobs = {
     noSkill: 'Kein Skill',
     output: {
       chat: 'Chat',
-      'deep-research': 'Bericht',
     },
   },
 

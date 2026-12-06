@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-10
 fixes:
   - >
     The inbox's notice that e-mails to a project wait for filing now says how

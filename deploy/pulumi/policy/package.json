@@ -5,15 +5,16 @@
   "description": "CrossGuard policy pack: rollout-safety guardrails for the Grid OIB stack.",
   "main": "index.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit --fast"
   },
   "dependencies": {
-    "@pulumi/kubernetes": "^4.34.2",
+    "@pulumi/kubernetes": "^4.35.0",
     "@pulumi/policy": "^1.13.0",
-    "@pulumi/pulumi": "^3.270.0"
+    "@pulumi/pulumi": "^3.278.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
+    "tsrs": "7.1.0-beta.tsrs9",
     "typescript": "^6.0.3"
   }
 }

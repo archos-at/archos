@@ -39,6 +39,12 @@ LOCAL_STACK_MIN_FREE_MB="${LOCAL_STACK_MIN_FREE_MB:-2048}"
 # (`.next/dev/lock`), so a second stack beside a running one needs a copy:
 # `local-stack.sh copy-ui <dir>`.
 LOCAL_STACK_UI_DIR="${LOCAL_STACK_UI_DIR:-$REPO_ROOT/apps/workspace}"
+
+# `dev`: `next dev` behind the gateway, compiling each page on its first visit.
+# `production`: `bun run build` (about 2.5 min on four cores), then the gateway
+# serves the build itself, with no HMR to reload a page under a test.
+# `explore` refuses `dev`.
+LOCAL_STACK_UI_MODE="${LOCAL_STACK_UI_MODE:-dev}"
 LOCAL_STACK_BACKEND_CONFIG="${LOCAL_STACK_BACKEND_CONFIG:-configs/config_oib_openrouter.yml}"
 
 # PostgreSQL server binaries: the newest under /usr/lib/postgresql, as

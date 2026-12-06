@@ -7,8 +7,11 @@ import { Logo } from '@/components/brand/logo'
 import { useSidebar } from '@/components/ui/sidebar'
 import { useTranslations } from '@/i18n'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
 import { cn } from '@/lib/utils'
 import { BRAND_INSET_RAIL, BRAND_ROW } from './brand-slot'
+import { PROJECT_OVERVIEW_PATH } from './landing'
+import { overviewLinkClick } from './project-overview-entry'
 import { ShellSearchButton } from './shell-search-button'
 
 export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
@@ -17,8 +20,10 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
 
   const home = (
     <Link
-      href="/app"
+      href={PROJECT_OVERVIEW_PATH}
+      onClick={(event) => overviewLinkClick(PROJECT_OVERVIEW_PATH, event)}
       aria-label={t('allProjects')}
+      data-tour={TOUR_ANCHORS.projects}
       data-focus-inset=""
       className="text-foreground rounded-control"
     >
@@ -36,12 +41,10 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
   return (
     <div className={cn(BRAND_ROW, BRAND_INSET_RAIL)}>
       {home}
-      {!isMobile && (
-        <div className="ml-auto flex items-center gap-0.5">
-          <ShellSearchButton className="size-7" />
-          <RailFoldButton />
-        </div>
-      )}
+      <div className="ml-auto flex items-center gap-0.5">
+        <ShellSearchButton className="size-7" />
+        {!isMobile && <RailFoldButton />}
+      </div>
     </div>
   )
 }

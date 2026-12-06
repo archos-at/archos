@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { DocumentActionsMenu } from './document-actions-menu'
+import { NameConflictAskContext } from '../../hooks/use-name-conflict-prompt'
 
 const DOCUMENT = { id: 'doc-1', filename: 'Einreichplan_EG.pdf', displayName: null }
 
@@ -211,6 +212,48 @@ describe('DocumentActionsMenu — renaming', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Pläne/EG')
   })
 
+  it('says in the field, not in a toast, that a document in this folder already has the name', async () => {
+    server.use(
+      http.patch('/api/documents/:id', () =>
+        HttpResponse.json(
+          {
+            error: 'taken',
+            code: 'CONFLICT',
+            details: {
+              reason: 'name_conflict',
+              name: 'Grundriss.pdf',
+              folderId: null,
+              existingDocumentId: 'doc-2',
+              existingName: 'grundriss.pdf',
+              suggestedName: 'Grundriss 2.pdf',
+            },
+          },
+          { status: 409 }
+        )
+      )
+    )
+    const toastError = vi.spyOn((await import('sonner')).toast, 'error')
+    const onRenamed = vi.fn()
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onRenamed={onRenamed} />)
+
+    await openMenu(user)
+    await user.click(await screen.findByRole('menuitem', { name: /rename/i }))
+    const field = await screen.findByLabelText('Name')
+    await user.clear(field)
+    await user.type(field, 'Grundriss')
+    await user.click(screen.getByTestId('rename-submit'))
+
+    expect(await screen.findByTestId('rename-error')).toHaveTextContent(
+      'A document in this folder is already called “Grundriss.pdf”. Choose another name.'
+    )
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Name')).toHaveValue('Grundriss')
+    expect(onRenamed).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+    toastError.mockRestore()
+  })
+
   it('offers to restore the original name, and only once there is one to restore', async () => {
     const captured: Array<Record<string, unknown>> = []
     server.use(renameRoute(captured))
@@ -348,7 +391,19 @@ describe('DocumentActionsMenu — moving between folders', () => {
     render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
     await openMove(user)
 
-    expect(await screen.findByRole('menuitem', { name: /Brandschutz \/ Fluchtwege/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Brandschutz \/ Fluchtwege/ })).toBeInTheDocument()
+  })
+
+  it('opens the searchable picker, not a submenu, and narrows it to what is typed', async () => {
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
+    await openMove(user)
+
+    const picker = await screen.findByTestId('folder-picker')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.type(within(picker).getByRole('textbox', { name: 'Search folders' }), 'flucht')
+    expect(within(picker).getByTestId('folder-picker-f-flucht')).toBeInTheDocument()
+    expect(within(picker).queryByTestId('folder-picker-f-statik')).not.toBeInTheDocument()
   })
 
   it('offers the project root, and disables whichever folder it is already in', async () => {
@@ -363,11 +418,85 @@ describe('DocumentActionsMenu — moving between folders', () => {
     )
     await openMove(user)
 
-    expect(await screen.findByRole('menuitem', { name: /^Statik$/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-    expect(screen.getByTestId('document-move-root')).not.toHaveAttribute('aria-disabled', 'true')
+    expect(await screen.findByTestId('folder-picker-f-statik')).toBeDisabled()
+    expect(screen.getByTestId('folder-picker-root')).toBeEnabled()
   })
 
+  it('asks what to do with a name the target folder holds, and moves under the answer', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    server.use(
+      http.patch('/api/documents/:id/folder', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        bodies.push(body)
+        if (body.onConflict) return HttpResponse.json({ id: 'doc-1' })
+        return HttpResponse.json(
+          {
+            error: 'taken',
+            code: 'CONFLICT',
+            details: {
+              reason: 'name_conflict',
+              name: DOCUMENT.filename,
+              folderId: 'f-statik',
+              existingDocumentId: 'doc-2',
+              existingName: DOCUMENT.filename,
+              suggestedName: 'Einreichplan_EG 2.pdf',
+            },
+          },
+          { status: 409 }
+        )
+      })
+    )
+    const ask = vi.fn(async () => new Map([['doc-1', 'keep_both' as const]]))
+    const onMoved = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <NameConflictAskContext.Provider value={ask}>
+        <DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} onMoved={onMoved} />
+      </NameConflictAskContext.Provider>
+    )
+    await openMove(user)
+    const target = await screen.findByTestId('folder-picker-f-statik')
+    target.focus()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith('doc-1', 'f-statik'))
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'move', folderName: 'Statik', rows: [expect.objectContaining({ keepBothAs: 'Einreichplan_EG 2.pdf' })] })
+    )
+    expect(bodies).toEqual([{ folderId: 'f-statik' }, { folderId: 'f-statik', onConflict: 'keep_both' }])
+  })
+})
+
+describe('DocumentActionsMenu — copying a file', () => {
+  const folders = [{ id: 'f1', name: 'Pläne', parentId: null }]
+
+  it('duplicates into the folder the file lies in', async () => {
+    const onCopy = vi.fn()
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    await openMenu(user)
+    await user.click(await screen.findByTestId('document-action-duplicate'))
+    expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1')
+  })
+
+  it('opens the folder picker to copy elsewhere, the file’s own folder included', async () => {
+    const onCopy = vi.fn()
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    await openMenu(user)
+    await user.click(await screen.findByTestId('document-action-copy-to'))
+    const picker = await screen.findByTestId('folder-picker')
+    expect(picker).toHaveTextContent('Einreichplan_EG.pdf')
+    await user.click(screen.getByText('Pläne'))
+    expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1', 'Pläne', undefined)
+  })
+
+  it('offers no copy where the surface cannot copy', async () => {
+    const user = userEvent.setup()
+    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={folders} />)
+    await openMenu(user)
+    await screen.findByRole('menuitem', { name: /download/i })
+    expect(screen.queryByTestId('document-action-duplicate')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('document-action-copy-to')).not.toBeInTheDocument()
+  })
 })

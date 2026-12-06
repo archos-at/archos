@@ -47,7 +47,7 @@ export function mentionRefusalMessage(
   }
 }
 
-export const TEXTAREA_MAX_HEIGHT_PX = 208
+export const TEXTAREA_MAX_HEIGHT_PX = 320
 
 const SOFT_KEYBOARD_MIN_OCCLUSION_PX = 100
 

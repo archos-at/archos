@@ -7,6 +7,8 @@ import { openFeedbackTicket } from '@/lib/posthog-support/client'
 import type { PosthogSupportConfig } from '@/lib/posthog-support/types'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
+import { maskedTicketText, readFeedbackMarkdown } from './feedback-images'
+import { assertOwnImages } from './image-service'
 import { insertProductFeedback, setProductFeedbackTicket } from './repository'
 import { announceToSupport } from './support-analytics'
 import { supportConfig } from './support-config'
@@ -20,10 +22,14 @@ async function openTicketFor(
   config: PosthogSupportConfig
 ): Promise<void> {
   try {
-    const masked = (await maskChatText(session.organizationId, input.message)).text
+    const masked = await maskedTicketText(
+      input.message,
+      config,
+      async (text) => (await maskChatText(session.organizationId, text)).text
+    )
     const widgetSessionId = randomUUID()
     const ticketId = await openFeedbackTicket(config, {
-      message: supportTicketText(report.kind, report.id, report.pagePath, masked),
+      message: supportTicketText(report.kind, report.id, report.pagePath, masked.plainText),
       distinctId: session.userId,
       widgetSessionId,
       sessionId: input.posthog.sessionId,
@@ -40,6 +46,8 @@ export async function submitProductFeedback(
   session: AuthorizedSession,
   input: SubmitProductFeedbackInput
 ): Promise<SubmittedProductFeedbackView> {
+  const { imageIds } = readFeedbackMarkdown(input.message)
+  await assertOwnImages(session, imageIds, null)
   const report = await insertProductFeedback({
     organizationId: session.organizationId,
     userId: session.userId,
@@ -50,7 +58,7 @@ export async function submitProductFeedback(
     pagePath: input.pagePath ?? null,
     context: input.context,
     allowContact: input.allowContact,
-  })
+  }, [...new Set(imageIds)])
 
   await announceProductFeedback(report, await getOrganizationDisplayName(session.organizationId))
 

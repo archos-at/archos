@@ -47,7 +47,7 @@ SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
 REPO = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO / "apps" / "workspace" / "tests" / "fixtures" / "run-envelope.schema.json"
 IDENTITY = {"organization_id": "org-1", "user_id": "user-1", "project_id": "proj-1"}
-SCOPE = [{"collection": "oib_knowledge", "shelf": "base"}, {"collection": "proj_1", "shelf": "project"}]
+SCOPE = [{"collection": "base_corpus", "shelf": "base"}, {"collection": "proj_1", "shelf": "project"}]
 HOUR_MS = 60 * 60 * 1000
 
 
@@ -184,7 +184,7 @@ class TestCapture:
 def _skill_body(**overrides: Any) -> dict[str, Any]:
     body = {
         "input": "Prüfe die Fluchtwege.",
-        "output": "deep-research",
+        "output": "chat",
         "organization_id": "org-1",
         "user_id": "user-1",
         "project_id": "proj-1",
@@ -327,7 +327,7 @@ class TestThePublicSubmitRoute:
         sent = _sign(user_id=signed_for)
         with TestClient(app) as client:
             response = client.post(
-                "/v1/jobs/async/submit", json={"agent_type": "deep_researcher", "input": "q"}, headers=sent
+                "/v1/jobs/async/submit", json={"agent_type": "researcher", "input": "q"}, headers=sent
             )
 
         assert response.status_code == 200

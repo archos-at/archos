@@ -177,6 +177,13 @@ def memory_topic(raw: object) -> str:
     return topic if len(topic) <= MEMORY_TOPIC_MAX_LENGTH else ""
 
 
+@dataclass(frozen=True)
+class LiveMemory:
+    digest: str | None
+    recalled: str | None = None
+    recalled_sent: bool = False
+
+
 def fetch_memory_digest(
     *,
     project_id: str | None,
@@ -186,8 +193,27 @@ def fetch_memory_digest(
     restricted_collections: Sequence[str] = (),
     user_id: str | None = None,
 ) -> str | None:
+    return fetch_live_memory(
+        project_id=project_id,
+        organization_id=organization_id,
+        query=query,
+        conversation_id=conversation_id,
+        restricted_collections=restricted_collections,
+        user_id=user_id,
+    ).digest
+
+
+def fetch_live_memory(
+    *,
+    project_id: str | None,
+    organization_id: str | None,
+    query: str | None = None,
+    conversation_id: str | None = None,
+    restricted_collections: Sequence[str] = (),
+    user_id: str | None = None,
+) -> LiveMemory:
     if not project_id and not organization_id:
-        return None
+        return LiveMemory(None)
     if conversation_id is None:
         from agent.project_context import get_conversation_id_from_context
 
@@ -217,8 +243,12 @@ def fetch_memory_digest(
         use = current_restricted_use()
         if use is not None:
             use.note_recorded()
-    digest = body.get("digest")
-    return digest if isinstance(digest, str) and digest.strip() else None
+    digest, recalled = body.get("digest"), body.get("recalled")
+    return LiveMemory(
+        digest=digest if isinstance(digest, str) and digest.strip() else None,
+        recalled=recalled if isinstance(recalled, str) and recalled.strip() else None,
+        recalled_sent="recalled" in body,
+    )
 
 
 def looks_like_personal_data(content: str) -> bool:

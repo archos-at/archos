@@ -214,3 +214,70 @@ So this amendment **reintroduces the self-report, as a ceiling**: the surfaced l
 The wire value `open_point` is new to `answer_confidence_capped_reason`, and a new value of a known field is a break an older bundle's enum refuses (`docs/design/chat-wire-v2.md`, „Compatibility"); `law_unsettled` had the same gap. The field is now generated lenient on the client (`x-unknown-as-null`, `.catch(null)`), so a value added later reads as no reason there; a tab loaded before this release still refuses `open_point` once and asks to reload.
 
 Observable as `confidence-capped` `open_point` and `confidence-open-points` (numeric, the points in the comment) in `SCORE_DEFINITIONS`. Confirmation: `test_answer_check_pipeline.py` (the reason reaches the check; an open point holds a checked `high` at `medium`; a self-reported `medium` or `low` is a ceiling; no open point keeps `high`; the score), `test_markers.py`, `test_claim_judge.py` (the reason block, the open points parsed, bounded and coerced), `test_wire_v2_open_tabs.py` and `generate-wire-schemas.spec.mjs` (a later reason still settles the turn). Whether the grader lists the open point on the live case is the golden run's to show.
+
+## Amendment, 2026-11-25: the check judges citations and statements of law only
+
+The grading this record chose, „every statement the answer relies on" against
+evidence that never holds the person's memory, the earlier turns or most tool
+results, flagged correct answers by construction („2 Aussagen ohne Beleg" on an
+answer drawn from memory). [ADR-0197](0197-the-answer-check-judges-citations-and-statements-of-law-only.md)
+narrows it: the grader judges a statement with `[N]` against passage N and a
+statement of law without a citation, nothing else; code keeps only findings it
+can tie to the answer and derives the level from them; the header names only a
+source that says something else. The call, its input, the delimiting, „no check,
+no level" and the gates of the amendments above stand.
+
+## Amendment, 2026-12-01: the check runs after the answer, as one stage with one output
+
+The check ran in series: `finalize_answer` awaited the judge, bounded by
+`JUDGE_TIMEOUT_S` (12 s), before the terminal frame, so every graded turn kept the
+reader waiting for a level the answer did not need, and the chat's move onto one
+deep agent (`docs/design/chat-on-deep-agents.md`, slice S9) has no settle node to
+hold it in. The decision drivers „the prose streams first" and „a guessed level is
+worse than none" both stand; this amendment changes only when the level arrives.
+
+- **One snapshot, one stage, one output.** `finalize_answer` builds the `Evidence`
+  at settle time (`answer_check.pending_check`) and calls no model. The
+  post-answer stage `confidence` (`stages/confidence_check.py`) judges that
+  snapshot and returns one payload, `ConfidenceStagePayload` (`answer_confidence`,
+  `answer_confidence_capped_reason`, `answer_confidence_version`,
+  `confidence_check`), delivered as a `confidence` stage frame and stored on the
+  message as `stages.confidence`. The stage never reads live capture: licensed
+  passages are cleared at turn end.
+- **The terminal frame carries no level**, only `confidence_pending: true`; the
+  chip shows „Belegprüfung läuft …" until the stage lands. A failed stage, or a
+  stored answer still pending two minutes after it was written, reads as „no
+  check" (`unavailable`), never as a level.
+- **The gates are one list, applied by one function.** The ceilings settled with
+  the answer (the quote gate, the law gate: `markers.inline_gates`) travel with the
+  snapshot; the stage adds the open-point gate when the check lists one, and
+  `markers.held_to` applies them in order, the first that lowers the level naming
+  the reason. The five ceiling functions before it (`surface_checked_confidence`,
+  `checked_confidence_capped_reason`, `answer_ceiling`, `_quote_cap` and the
+  state properties that called them) are gone.
+- **The self-report sets nothing.** The amendment of 2026-11-12 made it a ceiling
+  because the check never saw the confidence reason; the check now reads that
+  reason and the prose for open points, which is the failure the ceiling was for
+  (`confident-despite-open-point`), and the answer on the deep harness writes no
+  self-report at all. So every answer that drew on the turn (it looked something
+  up, or registered a passage, a record, a measurement or a reading) is graded,
+  with or without a self-report, and the self-reported level no longer caps it.
+  Whether the open-point reading alone holds case `at-a6-building-class-from-ruleset`
+  at `medium` is the golden run's to show.
+- **A flag holds it in series for comparison.** `confidence_check_in_series` on the
+  chat workflow awaits the same function before the terminal frame and puts the
+  same output on it, so a golden run can compare like with like.
+
+Measured in a scripted turn through the chat workflow (`test_register.py`'s graded
+turn, a stub judge of 1.5 s, 15 turns each): time to the terminal frame p50 1,544 ms
+in series and 15 ms with the stage. The cut is the judge's whole latency, up to
+`JUDGE_TIMEOUT_S`; the live judge's latency is not measured here.
+
+Confirmation: `tests/stages/test_answer_check_pipeline.py` and
+`tests/stages/test_claim_judge.py` (moved from `core/` and `common/`),
+`tests/stages/test_confidence_stage.py` (the frame, the ceiling, no level on an
+unavailable judge, no stage on an ungraded or handed-off turn),
+`tests/core/conversation/test_register.py` (pending terminal, the series flag, the
+wait), `test_markers.py`; `turn-projection.spec.ts`, `confidence-stage.spec.ts`,
+`ConfidenceChip.spec.tsx`, `service-stages.spec.ts` and the internal stages
+route spec for the late badge and its storage.

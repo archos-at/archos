@@ -1,13 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  createDeepResearchClient,
-  type DeepResearchClient,
-} from '@/adapters/api/deep-research-client'
 import type { ChatMessage } from '@/features/chat/types'
 import { useChatStore } from '@/features/chat/store'
-import { sanitizeRunLedger } from '@/lib/runs/run-ledger'
 import { isTerminalRunStatus, type RunLedger } from '@/lib/runs/run-ledger-types'
 import { addRunDocument, cancelRun, fetchLiveRunView, fetchRunView, RunViewError, writeNowRun } from '@/lib/runs/run-view-client'
 import type { PlanDocument } from '@/lib/runs/plan-documents'
@@ -19,12 +14,8 @@ export interface UseRunLedgerInput {
   conversationId?: string | null
 }
 
-export type RunConnection = 'live' | 'reconnecting' | 'lost'
-
 export interface UseRunLedgerResult {
   ledger: RunLedger | null
-  live: boolean
-  connection: RunConnection | null
   cancel: (() => Promise<void>) | null
   writeNow: (() => Promise<void>) | null
   addDocument: ((doc: PlanDocument) => Promise<void>) | null
@@ -51,8 +42,6 @@ export function useRunLedger({
 }: UseRunLedgerInput): UseRunLedgerResult {
   const stored = message.runLedger ?? null
   const [ledger, setLedger] = useState<RunLedger | null>(stored)
-  const [live, setLive] = useState(false)
-  const [connection, setConnection] = useState<RunConnection | null>(null)
 
   useEffect(() => {
     if (stored) setLedger((current) => notOlder(current, stored))
@@ -75,51 +64,10 @@ export function useRunLedger({
     if (terminal || !runId || !projectId) return
 
     let cancelled = false
-    let client: DeepResearchClient | null = null
-
-    const close = (): void => {
-      client?.disconnect()
-      client = null
-      setLive(false)
-      setConnection(null)
-    }
-
     fetchLiveRunView(projectId, runId)
       .then((view) => {
-        if (cancelled) return
         const fetched = view.ledger
-        if (fetched) setLedger((current) => notOlder(current, fetched))
-        if (!view.backendJobId) return
-        if (fetched && isTerminalRunStatus(fetched.status)) return
-
-        client = createDeepResearchClient({
-          jobId: view.backendJobId,
-          projectId,
-          callbacks: {
-            onLedger: (payload) => {
-              const next = sanitizeRunLedger(payload)
-              if (!next) return
-              setLedger((current) => notOlder(current, next))
-              if (isTerminalRunStatus(next.status)) close()
-            },
-            onComplete: () => {
-              setLive(false)
-              setConnection(null)
-            },
-            onReconnecting: () => setConnection('reconnecting'),
-            onError: () => {
-              setLive(false)
-              setConnection('lost')
-            },
-            onDisconnect: () => {
-              setLive(false)
-              setConnection('lost')
-            },
-          },
-        })
-        client.connect()
-        setLive(true)
-        setConnection('live')
+        if (!cancelled && fetched) setLedger((current) => notOlder(current, fetched))
       })
       .catch(() => {
         // Fail-open: the stored ledger stays on screen.
@@ -127,7 +75,6 @@ export function useRunLedger({
 
     return () => {
       cancelled = true
-      close()
     }
   }, [runId, projectId, terminal])
 
@@ -173,8 +120,6 @@ export function useRunLedger({
 
   return {
     ledger,
-    live: live && !terminal,
-    connection: terminal ? null : connection,
     cancel: terminal || !runId || !projectId ? null : cancel,
     writeNow: terminal || !runId || !projectId ? null : writeNow,
     addDocument: terminal || !runId || !projectId ? null : addDocument,

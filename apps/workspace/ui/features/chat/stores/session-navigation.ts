@@ -5,7 +5,7 @@ import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
 import { isAwaitingServerMessages } from './chat-storage'
 import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
-import { conversationMatchesProject, isHiddenJobConversation } from '../lib/project-scope'
+import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
 import { withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
@@ -128,13 +128,7 @@ export const createSessionNavigationSlice: StateCreator<
 
   getUserConversations: () => {
     const { conversations, currentUserId, projectId } = get()
-    if (!currentUserId) return []
-    return conversations.filter(
-      (c) =>
-        c.userId === currentUserId &&
-        conversationMatchesProject(c, projectId) &&
-        !isHiddenJobConversation(c)
-    )
+    return conversationsOnSide(conversations, currentUserId, projectId)
   },
 
   createConversation: () => {
@@ -146,13 +140,14 @@ export const createSessionNavigationSlice: StateCreator<
     const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
     layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
     const newConversation: Conversation = {
-      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject),
+      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
       enabledDataSourceIds: defaultEnabledDataSourceIds,
     }
     set(
       (state) => ({
         conversations: [newConversation, ...state.conversations],
         currentConversation: newConversation,
+        composerTemporary: false,
         pendingInteraction: null,
       }),
       false,
@@ -177,6 +172,7 @@ export const createSessionNavigationSlice: StateCreator<
       {
         currentConversation: null,
         composerSubject: null,
+        composerTemporary: false,
         isStreaming: false,
         isLoading: false,
         currentUserMessageId: null,
@@ -202,13 +198,14 @@ export const createSessionNavigationSlice: StateCreator<
     const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
     layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
     const newConversation: Conversation = {
-      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject),
+      ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
       enabledDataSourceIds: defaultEnabledDataSourceIds,
     }
     set(
       (state) => ({
         conversations: [newConversation, ...state.conversations],
         currentConversation: newConversation,
+        composerTemporary: false,
         pendingInteraction: null,
       }),
       false,
@@ -238,6 +235,7 @@ export const createSessionNavigationSlice: StateCreator<
           currentConversation: conversation,
           unseenAnswers: withoutUnseenAnswer(get().unseenAnswers, conversation.id),
           pendingMessagesFor: null,
+          composerTemporary: false,
           composerSubject: conversation.subjectResourceId
             ? {
                 resourceType: 'document' as const,

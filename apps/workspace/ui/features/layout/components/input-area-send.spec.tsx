@@ -128,8 +128,7 @@ const mockLayoutState = () => ({
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>
@@ -397,11 +396,11 @@ describe('InputArea', () => {
         </ChatDropZone>
       )
       const { onDrop } = vi.mocked(useFileDragDrop).mock.calls.at(-1)![0]
-      await act(async () => {
-        await onDrop([new File(['x'], 'plan.pdf', { type: 'application/pdf' })], { truncated: false, unreadable: 0 })
+      act(() => {
+        onDrop([new File(['x'], 'plan.pdf', { type: 'application/pdf' })], { truncated: false, unreadable: 0 })
       })
 
-      expect(order).toEqual(['ensureConversation', 'upload'])
+      await waitFor(() => expect(order).toEqual(['ensureConversation', 'upload']))
       expect(mockUploadFiles).toHaveBeenCalledWith(expect.any(Array), { collectionOverride: 'session-1' })
       expect(vi.mocked(useFileUpload)).toHaveBeenCalledWith(
         expect.objectContaining({ collectionName: 'session-1', conversationProjectId: undefined })

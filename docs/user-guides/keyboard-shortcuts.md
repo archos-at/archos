@@ -69,13 +69,17 @@ unless you asked for it.
 | Shortcut | What it does |
 |---|---|
 | **Enter** or **⌘Enter** | Send the message |
-| **Shift+Enter** | New line |
+| **Shift+Enter** | New line; in a list item (`- `, `1. `) the next item, on an empty item the end of the list |
+| **Ctrl/⌘+Shift+Space** | Dictate: tap to start and stop, hold to talk |
 | **@** | Mention a colleague (where collaboration is enabled) |
 | **1**–**9** | Pick a numbered option when ARCHOS asks you to choose |
 
 While the mention picker is open it owns the navigation keys: ↑/↓ move the
 selection, Tab or Enter inserts the name, and Escape dismisses the picker without
 closing the chat around it. Enter never sends a message while the picker is open.
+
+On a phone or tablet without a keyboard, Enter starts a new line and the send
+button sends.
 
 ## In the inbox
 
@@ -116,6 +120,30 @@ With hits, the last row opens all of them on the search page with its filters,
 narrowed to the chosen kind (⌘↵ from any row, and from an empty field the page
 as it is); that page has no entry in the sidebar any more. The window no longer lists projects or the sections of the
 current project: projects are found by typing, sections by their `g` jumps.
+
+### What you can type
+
+Every word counts: a file is found by its name only when the name holds all of
+them, in any order, with `-`, `_` and `.` between them read as spaces
+(„FZK Haus“ finds `AC20-FZK-Haus.ifc`). The window, the search page and the
+agent also read a few marks, show what they read as chips under the field
+(„Gelesen als: Dateityp IFC ×“), and take a chip's mark out of the field when you
+click its ×:
+
+| Typed | Read as |
+|---|---|
+| `*.ifc`, `.ifc`, `typ:ifc`, `IFC-Dateien` | only files of that type; alone, every such file, newest first |
+| `EP-0*`, `AC20*` | names like it: `*` is any run of letters, `?` inside a word one letter |
+| `"Grundriss EG"` (also „…“) | exactly these words in this order, in the name, the summary or the passage shown |
+| `-Entwurf` | nothing whose name or summary says it, nor a passage that does |
+| `-*.pdf`, `-typ:pdf` | no files of that type |
+| `projekt:Holzbau` | only that project (part of its name is enough) |
+| `von Thomas` | uploaded by everyone in the office called Thomas; a name nobody has stays a word |
+
+When nothing matches only a file type, the window says so plainly („Im ganzen
+Büro liegt keine IFC-Datei.“). Hits that hold none of the words but say
+something similar come last, under „Nur sinngemäß ähnlich“, and the count
+names them apart („3 Treffer · 52 sinngemäß ähnlich“).
 
 ## For maintainers
 

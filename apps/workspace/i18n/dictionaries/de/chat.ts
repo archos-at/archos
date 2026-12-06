@@ -35,7 +35,8 @@ export const chat: typeof en.chat = {
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Im RIS öffnen',
+    openAtSite: 'Auf {host} öffnen',
+    openInSource: 'In {label} öffnen',
     renditionNote: 'PDF-Vorschau des Originals',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     downloadOriginal: 'Original herunterladen',
@@ -101,11 +102,12 @@ export const chat: typeof en.chat = {
   dictation: {
     start: 'Diktieren',
     startHint:
-      'Sprechen Sie, {productName} schreibt es in Ihre Nachricht. Stoppt nach {seconds} Sekunden.',
+      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen (auch Strg/⌘ + Umschalt + Leertaste im Nachrichtenfeld). Bis zu {minutes} Minuten.',
     starting: 'Wartet auf das Mikrofon. Erneut drücken bricht ab.',
     stop: 'Beenden und einfügen',
+    stopHint: 'Beenden und einfügen. Esc verwirft die Aufnahme.',
     recording: 'Aufnahme, {elapsed}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     unavailable: {
       unsupported: 'Dieser Browser kann nicht vom Mikrofon aufnehmen.',
       insecure: 'Spracheingabe braucht eine sichere (https-)Verbindung.',
@@ -196,9 +198,6 @@ export const chat: typeof en.chat = {
       not_applicable: 'nicht anwendbar',
     },
     grounding: { sourced: 'belegt', derived: 'abgeleitet', open: 'ohne Beleg' },
-    clarify: 'Klären',
-    clarifyClosed: 'Abgeschlossenes Projekt: keine neue Recherche zu offenen Befunden.',
-    commissioned: 'Aufgabe angelegt',
     change: {
       new: 'neu',
       changed: 'geändert',
@@ -216,6 +215,7 @@ export const chat: typeof en.chat = {
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'laufend', paused: 'ruhend', closed: 'abgeschlossen' },
     more: '+{count} weitere',
+    showAll: 'Alle {count} Quellen zeigen',
     less: 'Weniger anzeigen',
     clause: 'Pkt. {clause}',
     clausePage: 'Pkt. {clause} · S. {page}',
@@ -269,6 +269,9 @@ export const chat: typeof en.chat = {
   answerActions: {
     copy: 'Antwort kopieren',
     copyWithSources: 'Antwort mit ausgeschriebenen Quellenangaben kopieren',
+    copyMenu: 'Kopieren',
+    copyMenuWithSources: 'Mit Quellen',
+    copyMenuPlain: 'Nur Antwort',
     copied: 'Kopiert',
     copyFailed: 'Die Antwort konnte nicht kopiert werden.',
     sourcesHeading: 'Quellen',
@@ -310,6 +313,12 @@ export const chat: typeof en.chat = {
     olderRevision: 'Ältere Fassung – aktuell:',
     openCurrentRevisionAria: 'Aktuelle Fassung öffnen: {name}',
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
+  },
+  viewAsk: {
+    replaceTitle: 'Entwurf ersetzen?',
+    replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
+    replace: 'Entwurf ersetzen',
+    keep: 'Entwurf behalten',
   },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
@@ -525,6 +534,16 @@ export const chat: typeof en.chat = {
       },
     },
     documentDraft: {
+      release: {
+        title: 'Beruht auf vertraulichen Unterlagen',
+        body: 'Nicht alle, die den gewählten Ort sehen, dürfen diese Quellen lesen. Prüfen Sie den Entwurf, bevor Sie ihn dort ablegen:',
+        folder: 'Ordner „{name}“',
+        folderIn: 'Ordner „{name}“ in {project}',
+        project: 'Projekt „{name}“',
+        confirm: 'Ich habe den Entwurf geprüft. Er enthält nichts Vertrauliches aus diesen Quellen.',
+        file: 'Freigeben und ablegen',
+        keep: 'Nicht ablegen',
+      },
       eyebrow: 'Entwurf',
       version: 'v{version}',
       draftState: 'Entwurf',
@@ -540,6 +559,21 @@ export const chat: typeof en.chat = {
       previewRetry: 'Erneut versuchen',
       filed: 'Liegt im Projekt',
       open: 'Im Projekt öffnen',
+      personal: {
+        file: 'In Meine Ablage legen',
+        fileConflict: 'Eine Datei mit diesem Namen liegt bereits in Meine Ablage.',
+        fileAnyway: 'Unter neuem Namen ablegen',
+        filed: 'Liegt in Meine Ablage',
+        filedIn: 'Liegt in Meine Ablage, Ordner „{folder}“',
+        updated: 'Aktualisiert, liegt in Meine Ablage',
+        update: 'In Meine Ablage aktualisieren',
+        eyebrowFiled: 'In Meine Ablage',
+        open: 'In Meine Ablage öffnen',
+      },
+    },
+    viewDraft: {
+      revised: 'Diese Ansicht wurde weiter unten überarbeitet.',
+      removed: 'Ansicht gelöscht',
     },
     fileDraft: {
       revisedFiledNumbered: 'Liegt als Fassung {number} von „{name}“ im Projekt',
@@ -573,6 +607,7 @@ export const chat: typeof en.chat = {
         image: 'Bild',
         csv: 'CSV-Tabelle',
         markdown: 'Markdown-Text',
+        html: 'Ansicht',
         text: 'Textdatei',
       },
       open: 'Öffnen',
@@ -607,10 +642,15 @@ export const chat: typeof en.chat = {
     },
     revisionCompare: {
       eyebrow: 'Fassungen verglichen',
-      page: 'S. {page}',
+      title: '{sheet}, Seite {page}',
+      page: 'Seite {page}',
       older: 'Ältere Fassung',
       newer: 'Neuere Fassung',
-      open: '{side}, S. {page}: mit den Änderungen öffnen',
+      side: '{side}, Seite {page}',
+      open: '{side}, Seite {page}: mit den Änderungen öffnen',
+      minor: '{count, plural, one {und # kleinere Änderung} other {und # kleinere Änderungen}}',
+      openCompare: 'Im Vergleich öffnen',
+      openCompareLabel: '{title}: im Vergleich öffnen',
     },
     taskCreated: {
       eyebrow: 'Aufgabe',
@@ -772,6 +812,15 @@ export const chat: typeof en.chat = {
       showAll: 'Ganz anzeigen ({length} Zeichen)',
       showLess: 'Weniger anzeigen',
       readAllFirst: '{count, plural, one {Lies den gekürzten Wert ganz, bevor du übernimmst.} other {Lies die # gekürzten Werte ganz, bevor du übernimmst.}}',
+      group: {
+        title: '{count, plural, one {# Aktion vorgeschlagen} other {# Aktionen vorgeschlagen}}',
+        acceptAll: 'Alle übernehmen',
+        applying: 'Wird übernommen …',
+        nothingReady: 'Noch nichts übernehmbar: lies zuerst die gekürzten Werte unten.',
+        refused: '{count, plural, one {# Aktion konnte nicht übernommen werden:} other {# Aktionen konnten nicht übernommen werden:}}',
+        unknown: 'Die Anfrage kam nicht zurück; jede Aktion unten zeigt, was mit ihr geschehen ist.',
+        note: 'Jede Aktion wird einzeln übernommen; eine Aktion mit gekürztem Wert wartet, bis du ihn gelesen hast.',
+      },
       targetsLabel: 'Betrifft',
       target: {
         project: 'Projekt {name}',
@@ -996,7 +1045,7 @@ export const chat: typeof en.chat = {
     approvalInstructionThreeWay:
       'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
     durationHint:
-      'Die Deep-Research-Ausführung kann mehrere Minuten dauern und verbraucht Kontingent.',
+      'Eine Recherche dauert einige Minuten und kostet mehr als eine kurze Antwort.',
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
@@ -1164,10 +1213,10 @@ export const chat: typeof en.chat = {
         glob: 'Sucht',
         read: 'Liest',
         look: 'Betrachtet',
-        lookup: 'Sucht in anderen Projekten:',
+        lookup: 'Sucht in anderen Projekten',
         law: 'Sucht im RIS:',
-        web: 'Sucht im Web:',
-        model: 'Fragt das Gebäudemodell ab:',
+        web: 'Sucht im Web',
+        model: 'Fragt das Gebäudemodell ab',
         workspace: 'Arbeitsbereich:',
         measure: 'Misst',
         measurePrinted: 'Liest Maßzahl in',
@@ -1200,8 +1249,6 @@ export const chat: typeof en.chat = {
       },
       object: {
         query: '„{query}“',
-        queryShelf: '„{query}“ {shelf}',
-        queryIn: '{target}: „{query}“',
         grepExact: '{place} wörtlich nach „{query}“',
         grepRegex: '{place} nach dem Muster „{query}“',
         grepWords: '{place} nach {words}',
@@ -1286,10 +1333,11 @@ export const chat: typeof en.chat = {
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {
-          withQuery: 'Sucht {corpus}: „{query}“',
+          withQuery: 'Sucht {corpus} …',
           plain: 'Sucht {corpus} …',
           clause: 'Liest {document}, Pkt.\u00A0{clause} …',
-          page: 'Liest {document}, S.\u00A0{page} …',
+          page: 'Liest {document} …',
+          read: 'Liest ein Dokument …',
           requery: 'Sucht mit anderen Begriffen weiter …',
         },
         action: {
@@ -1301,6 +1349,8 @@ export const chat: typeof en.chat = {
           draftEdit: 'Entwurf wird überarbeitet …',
           fileProposal: 'Vorschlag für Ihre Ablage wird vorbereitet …',
           draftFiled: 'Entwurf wird im Projekt abgelegt …',
+          draftPresented: 'Entwurf wird bereitgestellt …',
+          viewShown: 'Ansicht wird aufgebaut …',
           codeRun: 'Bereitet die Arbeit vor …',
           fileMake: '{format} wird erstellt: {file} …',
           filesMake: '{count, plural, one {#\u00A0Datei wird} other {#\u00A0Dateien werden}} erstellt …',
@@ -1317,6 +1367,9 @@ export const chat: typeof en.chat = {
           annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
           look: 'Betrachtet das Dokument …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
+          resultsRead: 'Liest ein früheres Ergebnis in Teilen …',
+          historyRead: 'Liest im früheren Chatverlauf nach …',
         },
         synthesis: 'Antwort wird formuliert …',
         citations: 'Belege werden gegen die Quellen geprüft …',
@@ -1401,6 +1454,7 @@ export const chat: typeof en.chat = {
       reading: 'Lesen',
       draft: 'Entwurf',
       filing: 'Ablage',
+      view: 'Ansicht',
       task: 'Aufgabe',
       annotations: 'Anmerkungen',
       fileProposal: 'Ablagevorschlag',
@@ -1413,6 +1467,9 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      deepResearch: 'Tiefenrecherche',
+      results: 'Früheres Ergebnis',
+      history: 'Früherer Chatverlauf',
     },
     nodeName: {
       clarification: 'Rückfrage',
@@ -1436,9 +1493,8 @@ export const chat: typeof en.chat = {
       failed: '{count, plural, one {#\u00A0Abruf fehlgeschlagen} other {#\u00A0Abrufe fehlgeschlagen}}',
       files: '{count, plural, one {#\u00A0Datei nicht fertig} other {#\u00A0Dateien nicht fertig}}',
       open: '{count, plural, one {#\u00A0Punkt offen} other {#\u00A0Punkte offen}}',
-      unbacked: '{count, plural, one {#\u00A0Aussage ohne Beleg} other {#\u00A0Aussagen ohne Beleg}}',
       contradicted:
-        '{count, plural, one {#\u00A0Aussage widerspricht der Quelle} other {#\u00A0Aussagen widersprechen der Quelle}}',
+        '{count, plural, one {#\u00A0Aussage widerspricht ihrer Quelle} other {#\u00A0Aussagen widersprechen ihrer Quelle}}',
     },
     noResearch: 'Ohne Recherche beantwortet',
     noResearchNote: 'Allgemeines Fachwissen, keine Quelle zitiert',
@@ -1841,6 +1897,28 @@ export const chat: typeof en.chat = {
       citationFallback:
         'Mittlere Sicherheit: die angeführte Quelle wurde ergänzt, nicht von der Antwort selbst zitiert.',
     },
+    cited: {
+      ariaLabel: 'Quellenprüfung der Antwort: {level}',
+      tooltip:
+        'Ein Prüfmodell liest jede zitierte Stelle gegen ihre Quelle und sucht Rechtsaussagen ohne Fundstelle. Angaben über Sie, Ihr Büro oder das Projekt prüft es nicht. Es kann irren.',
+      sourcesChecked:
+        '{count, plural, one {#\u00A0zitierte Quelle geprüft.} other {#\u00A0zitierte Quellen geprüft.}}',
+      nothingCited: 'Keine Quelle zitiert.',
+      ownLevel: 'Die Antwort zitiert keine Quelle. Die Stufe ist die eigene Einschätzung des Assistenten.',
+      levelMeanings: {
+        high: 'Hoch: jede zitierte Stelle ist durch ihre Quelle gedeckt, und jede Rechtsaussage hat eine Fundstelle.',
+        medium:
+          'Mittel: eine Quelle sagt zu einer zitierten Stelle nichts, eine Rechtsaussage hat keine Fundstelle, oder die Antwort nennt selbst einen offenen Punkt.',
+        low: 'Niedrig: eine Quelle sagt etwas anderes als die Antwort.',
+      },
+      findingsLabel: 'Bitte prüfen',
+      problems: {
+        contradicted: 'Die Quelle sagt etwas anderes',
+        sourceSilent: 'Die Quelle sagt dazu nichts',
+        lawUncited: 'Rechtsaussage ohne Fundstelle',
+      },
+      checkedAgainst: 'Geprüft gegen {source}',
+    },
     checked: {
       ariaLabel: 'Belegprüfung der Antwort: {level}',
       tooltip:
@@ -1850,16 +1928,15 @@ export const chat: typeof en.chat = {
         medium: 'Mittel: die Kernaussage ist belegt, Nebenaussagen sind es nicht.',
         low: 'Niedrig: die Kernaussage ist nicht belegt, oder eine Quelle widerspricht der Antwort.',
       },
-      findingsLabel: 'Nicht belegt',
-      problems: { unbacked: 'nicht belegt', contradicted: 'widerspricht der Quelle' },
-      checkedAgainst: 'geprüft gegen {source}',
-      noSource: 'keine Quelle',
       quoteUnverified:
         'Ein Zitat konnte nicht wörtlich in der Quelle bestätigt werden; die Einschätzung ist deshalb begrenzt.',
       lawUnsettled:
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
       openPoint:
         'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',
@@ -1927,7 +2004,7 @@ export const chat: typeof en.chat = {
     chip: '{count, plural, one {Ein anderes Projekt} other {# andere Projekte}}',
     title: 'Dieser Chat stützt sich auf andere Projekte: {projects}.',
     gone: 'ein Projekt, das es nicht mehr gibt',
-    body: 'Er lässt sich nur mit Personen teilen, die diese Projekte öffnen dürfen. Aus ihm geht nichts ins Projektgedächtnis, in Aufgaben, in eine Tiefenrecherche oder in die Projektablage.',
+    body: 'Er lässt sich nur mit Personen teilen, die diese Projekte öffnen dürfen. Aus ihm geht nichts ins Projektgedächtnis, in Aufgaben oder in eine Tiefenrecherche. In die Projektablage kommt ein Entwurf nur, wenn Sie ihn geprüft und freigegeben haben, sofern Ihr Büro das nicht verbietet.',
   },
   screening: {
     title: 'Enthält {items} (Sensible Daten).',

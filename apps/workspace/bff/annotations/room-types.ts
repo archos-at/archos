@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { realtimePeerSchema, realtimeSelfSchema, upstreamBaseSchema } from '@/lib/realtime/types'
+import { AGENT_KINDS } from '@/lib/agent-kind'
 
 export const PRESENCE_TTL_MS = 25_000
 export const PRESENCE_REFRESH_MS = 10_000
@@ -107,3 +108,27 @@ export const roomFrameSchema = z.union([
   z.object({ kind: z.literal('revoked') }),
 ])
 export type RoomFrame = z.infer<typeof roomFrameSchema>
+
+export const internalRoomResponseSchema = z.object({
+  documentId: z.string(),
+  documentName: z.string(),
+  peers: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.enum(['person', ...AGENT_KINDS] as const),
+      page: z.number().int().nullable(),
+      viewport: z.object({ page: z.number().int(), y: z.number() }).nullable(),
+      selectedMarkNumber: z.number().int().nullable(),
+      draft: z
+        .object({ page: z.number().int(), x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+        .nullable(),
+    })
+  ),
+  marks: z.object({ open: z.number().int(), proposed: z.number().int() }),
+})
+
+export const internalRoomGestureResponseSchema = z.object({
+  documentId: z.string(),
+  documentName: z.string(),
+  ok: z.literal(true),
+})

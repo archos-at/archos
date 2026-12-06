@@ -39,6 +39,7 @@ vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:800
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
@@ -75,6 +76,7 @@ import { announceNewRevision } from './revision-notify'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import {
   compareAndSwapVersionState,
@@ -251,6 +253,62 @@ describe('transitionDocumentVersion — guards', () => {
       { kind: 'decide', outcome: 'approved', decidedBy: session.userId, comment: null },
     )
     expect(compareAndSwapVersionState).not.toHaveBeenCalled()
+  })
+
+  it('sends document_release_changed for a decision, with the document id and the state it reached, no names', async () => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version())
+    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'changes_requested' }))
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'request_changes', { comment: 'GK stimmt nicht' })
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'document_release_changed',
+      distinctId: session.userId,
+      organizationId: 'org_1',
+      properties: { document_id: 'doc_1', change: 'request_changes', state: 'changes_requested', by: 'person' },
+    })
+    expect(JSON.stringify(vi.mocked(captureServer).mock.calls)).not.toContain('GK stimmt')
+  })
+
+  it('sends an approval as one step to published, as a person', async () => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version())
+    approvedInOneStep()
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
+
+    expect(vi.mocked(captureServer).mock.calls[0][0].properties).toMatchObject({
+      change: 'approve',
+      state: 'published',
+      by: 'person',
+    })
+  })
+
+  it('sends it as the agent when a run moved the version', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...document, screeningOutcome: 'clean' })
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
+    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'in_review' }))
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', {
+      reviewerUserIds: ['user_a'],
+      actingHuman: false,
+    })
+
+    expect(vi.mocked(captureServer).mock.calls[0][0].properties).toMatchObject({
+      change: 'submit',
+      state: 'in_review',
+      by: 'agent',
+    })
+  })
+
+  it('sends nothing for a move that is not part of the release flow, or for a refused one', async () => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', contentHash: null }))
+    await replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', null)
+    vi.mocked(findDocumentVersion).mockResolvedValue(version())
+    vi.mocked(promoteVersionToPublished).mockResolvedValue(null)
+    await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')).rejects.toMatchObject({ status: 409 })
+
+    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('reports a lost race on approval as a conflict, with nothing promoted', async () => {

@@ -162,3 +162,21 @@ def title_block_label(facts: Mapping[str, Any] | None) -> str:
     if facts.get("revision_date"):
         parts.append(f"Stand {display_date(str(facts['revision_date']))}")
     return ", ".join(parts)
+
+
+def revision_index_in(text: str) -> str | None:
+    plain = " ".join(text.split())
+    found = _REVISION_PREFIX.match(plain)
+    value = plain[found.end() :].strip(" .:") if found else ""
+    return value if revision_rank(value) else None
+
+
+def is_revision_label(text: str) -> bool:
+    plain = " ".join(text.split())
+    found = _REVISION_PREFIX.match(plain)
+    return bool(found) and found.end() == len(plain)
+
+
+def reads_as_date(text: str) -> bool:
+    plain = _REVISION_PREFIX.sub("", " ".join(text.split()))
+    return bool(_ISO.fullmatch(plain) or _DOTTED.fullmatch(plain)) and normalise_date(plain) is not None

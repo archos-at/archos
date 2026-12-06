@@ -4,7 +4,7 @@ import { type Metadata } from 'next'
 
 import { ShellContent } from '@/components/shell/shell-content'
 import { PageHeader } from '@/components/ui/page-header'
-import { SearchWorkspace } from '@/features/search'
+import { SearchBackLink, SearchWorkspace } from '@/features/search'
 import { getTranslations } from '@/i18n/server'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { withPageSession } from '@/lib/auth/require-auth'
@@ -19,6 +19,9 @@ export default async function SearchPage(): Promise<JSX.Element> {
     const t = await getTranslations(searchCopy)
     return (
       <ShellContent width="tool">
+        <Suspense fallback={null}>
+          <SearchBackLink className="touch-target mb-4" />
+        </Suspense>
         <PageHeader className="mb-6" title={t('title')} />
         <Suspense fallback={null}>
           <SearchWorkspace surface={{ kind: 'office' }} currentUserId={session.userId} autoFocus />

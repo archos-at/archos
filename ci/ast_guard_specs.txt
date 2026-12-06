@@ -5,6 +5,7 @@ apps/workspace/bff/agent-api/agent-reachability.spec.ts
 apps/workspace/bff/agent-api/english-only.spec.ts
 apps/workspace/bff/backend-url.spec.ts
 apps/workspace/bff/db/rls-coverage.spec.ts
+apps/workspace/bff/db/schema/documents.spec.ts
 apps/workspace/bff/db/server-component-db-access.spec.ts
 apps/workspace/bff/documents/agent-namespace-producers.spec.ts
 apps/workspace/bff/documents/document-status.spec.ts
@@ -25,6 +26,7 @@ apps/workspace/app/api/authz-coverage.spec.ts
 apps/workspace/app/manifest.spec.ts
 apps/workspace/bff/base-knowledge/wire/vocab.spec.ts
 apps/workspace/bff/db/schema/document-annotations.spec.ts
+apps/workspace/bff/db/schema/document-page-map.spec.ts
 apps/workspace/tests/db/migrations-journal.test.ts
 apps/workspace/tests/one-edge.spec.ts
 apps/workspace/ui/components/ui/avatar-identity.spec.ts

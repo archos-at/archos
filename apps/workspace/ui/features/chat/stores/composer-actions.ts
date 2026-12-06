@@ -8,7 +8,9 @@ export const createComposerActions = (
 ): Pick<
   MessagesSlice,
   | 'setComposerPrefill'
+  | 'replaceComposerText'
   | 'setComposerSubject'
+  | 'setComposerTemporary'
   | 'setComposerExcerpt'
   | 'consumeComposerPrefill'
   | 'setChatSendFn'
@@ -30,8 +32,17 @@ export const createComposerActions = (
       )
     },
 
+    replaceComposerText: (text: string) => {
+      set({ composerPrefill: { text, replace: true } }, false, 'replaceComposerText')
+    },
+
     setComposerSubject: (subject: ComposerSubject | null) => {
       set({ composerSubject: subject }, false, 'setComposerSubject')
+    },
+
+    setComposerTemporary: (temporary: boolean) => {
+      if (get().composerTemporary === temporary) return
+      set({ composerTemporary: temporary }, false, 'setComposerTemporary')
     },
 
     setComposerExcerpt: (excerpt: ComposerExcerpt | null) => {

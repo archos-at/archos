@@ -6,6 +6,7 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun install --frozen-lockfile
+      - task: release:artifacts
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
@@ -19,6 +20,12 @@ tasks:
     cmds:
       - bun run a11y {{.CLI_ARGS}}
 
+  workspace:phone-audit:
+    desc: 'Every /dev preview route at 390 and 360 with a touch screen: fails on a page wider than the phone and on a control under 44x44 not in ci/phone-audit-baseline.json. Starts its own `next dev` (PHONE_AUDIT_BASE_URL uses a running one); `-- --shard 1/4` for a quarter; `-- --write-baseline` records. See scripts/phone-audit.mjs'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run phone-audit {{.CLI_ARGS}}
+
   workspace:lint:
     desc: 'Lint the UI (oxlint, the repo rules included as a JS plugin) and its module seams (dependency-cruiser). CI: task workspace:lint -- --format=github'
     dir: '{{.UI}}'
@@ -27,7 +34,7 @@ tasks:
       - bun run lint:seams
 
   workspace:types:
-    desc: Typecheck the UI, specs included (next build checks production code only)
+    desc: 'The one type check of the UI (tsrs, ADR-0209), specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'
     dir: '{{.UI}}'
     cmds:
       - bun run type-check {{.CLI_ARGS}}
@@ -75,20 +82,19 @@ tasks:
       - bash scripts/rls-test-db.sh --only bff/site-resolution/register-spike.integration.spec.ts
 
   workspace:test:shard:
-    desc: 'One shard of the UI suite, as a blob report (CI: SHARD=1/8 task workspace:test:shard)'
+    desc: 'One shard of the UI suite, as a blob report (CI: SHARD=1/4 task workspace:test:shard)'
     dir: '{{.UI}}'
     cmds:
       - bun run test:shard -- --shard={{.SHARD}} --reporter=default{{if .GITHUB_ACTIONS}} --reporter=github-actions{{end}} --outputFile=.vitest-reports/blob-{{.SHARD | replace "/" "-"}}.json{{if eq .COVERAGE "false"}} --coverage.enabled=false{{end}}
 
   workspace:test:durations:
-    desc: Re-record the per-file times the UI shards split by (tests/vitest-durations.json)
+    desc: Re-record the per-file times the UI shards split by, imports included (tests/vitest-durations.json)
     dir: '{{.UI}}'
     cmds:
-      - TZ=UTC bunx vitest run --reporter=json --outputFile=.vitest-reports/durations.json
-      - node scripts/record-vitest-durations.mjs .vitest-reports/durations.json
+      - TZ=UTC bunx vitest run --coverage.enabled=false --reporter=default --reporter=./config/vitest/duration-reporter.ts
 
   workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/8 FILES="...")'
+    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/4 FILES="...")'
     dir: '{{.UI}}'
     requires:
       vars: [SHARD, FILES]
@@ -109,6 +115,12 @@ tasks:
     dir: '{{.UI}}'
     cmds:
       - bun run build
+
+  workspace:analyze:
+    desc: 'Production build that also writes Turbopack bundle analysis to .next/diagnostics/analyze; `bunx next analyze` in apps/workspace opens the interactive view'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run build --analyze
 
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'

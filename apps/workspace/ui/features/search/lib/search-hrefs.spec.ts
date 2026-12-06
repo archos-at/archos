@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readDocumentLocus } from '@/features/documents/lib/document-locus'
 import { readDocumentBack, readReviewParams } from '@/features/documents/lib/open-review'
 import type { SearchPassage } from '@/lib/search/search-wire'
-import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, hitHref, searchReturnPath } from './search-hrefs'
+import { annotationHitHref, documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref, folderHitHref, hitHref, searchPageBack, searchReturnPath, withSearchOrigin } from './search-hrefs'
 
 describe('documentReviewHitHref', () => {
   const SEARCH = '/app/search?q=Brandschutz'
@@ -70,8 +70,9 @@ describe('back to the search', () => {
   const SEARCH = '/app/search?q=Brandschutz&view=register&type=plan&sort=planNumber&dir=desc'
   const read = (href: string): URL => new URL(href, 'https://piloti.test')
 
-  it('takes the search page as it stands, without a back handed to it', () => {
+  it('takes the search page as it stands, with its own way out but without a back handed to a shelf', () => {
     expect(searchReturnPath('/app/search', 'q=Brandschutz&view=register')).toBe('/app/search?q=Brandschutz&view=register')
+    expect(searchReturnPath('/app/search', 'q=REI&back=%2Fapp%2Fchat')).toBe('/app/search?q=REI&back=%2Fapp%2Fchat')
     expect(searchReturnPath('/app/projects/p1/files', 'mode=search&q=REI&back=%2Fapp%2Finbox')).toBe('/app/projects/p1/files?mode=search&q=REI')
     expect(searchReturnPath('/app/search', '')).toBe('/app/search')
   })
@@ -107,5 +108,35 @@ describe('back to the search', () => {
 
   it('carries no back outside a search surface', () => {
     expect(documentHitHref(projectHit())).toBe('/app/projects/p1/files?doc=d1')
+  })
+})
+
+describe('the way out of the search page', () => {
+  const at = (path: string): Pick<Location, 'pathname' | 'search'> => {
+    const [pathname, query = ''] = path.split('?')
+    return { pathname, search: query ? `?${query}` : '' }
+  }
+
+  it('remembers the page the search was opened from, with its query', () => {
+    expect(withSearchOrigin('/app/search?q=REI', at('/app/projects/p1/chat?session=s1'))).toBe(
+      '/app/search?q=REI&back=%2Fapp%2Fprojects%2Fp1%2Fchat%3Fsession%3Ds1'
+    )
+  })
+
+  it('keeps the first way out when the search is refined from the search page itself', () => {
+    const open = withSearchOrigin('/app/search?q=REI', at('/app/office-shelf'))
+    expect(withSearchOrigin('/app/search?q=Brandschutz', at(open))).toBe('/app/search?q=Brandschutz&back=%2Fapp%2Foffice-shelf')
+  })
+
+  it('leaves links that do not open the search page alone, and outside the app gives no way out', () => {
+    expect(withSearchOrigin('/app/office-shelf?q=REI', at('/app/chat'))).toBe('/app/office-shelf?q=REI')
+    expect(withSearchOrigin('/app/search?q=REI', at('/'))).toBe('/app/search?q=REI')
+  })
+
+  it('never points back at the search page itself or off the app', () => {
+    expect(searchPageBack(new URLSearchParams('back=%2Fapp%2Fchat'))).toBe('/app/chat')
+    expect(searchPageBack(new URLSearchParams('back=%2Fapp%2Fsearch%3Fq%3Dx'))).toBeNull()
+    expect(searchPageBack(new URLSearchParams('back=https%3A%2F%2Fevil.test'))).toBeNull()
+    expect(searchPageBack(new URLSearchParams(''))).toBeNull()
   })
 })
