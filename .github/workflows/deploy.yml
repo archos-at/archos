@@ -235,7 +235,7 @@ jobs:
         if: ${{ env.ALREADY_DEPLOYED != 'true' }}
         id: posthog-release
         continue-on-error: true
-        uses: PostHog/resolve-release@52d3bea6f86a713545874057b7d4bfebb6b5f367 # v1.0.0
+        uses: PostHog/resolve-release@8901b767fc6ff923b326c27ad4ed9d919a02c186 # v2.0.0
         with:
           api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
           project-id: ${{ vars.POSTHOG_PROJECT_ID }}
