@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-08
 fixes:
   - >
     Deleting a role now also asks about folders in the Papierkorb or in a

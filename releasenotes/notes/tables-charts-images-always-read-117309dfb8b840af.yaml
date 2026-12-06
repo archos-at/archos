@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-29
 fixes:
   - >
     Tables without a caption in an uploaded PDF are now found as tables,

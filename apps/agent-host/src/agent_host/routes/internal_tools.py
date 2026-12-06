@@ -17,6 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from agent.common.backend_tools import is_backend_read_tool
 from agent.common.grounding_block import strip_trace_lanes
+from agent.common.turn_file_kinds import stating
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
@@ -37,6 +38,7 @@ INTERNAL_TOOL_PATH = "/v1/internal/tools/{name}"
 
 class ToolCall(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
+    stated_kinds: list[str] = Field(default_factory=list, max_length=8)
 
 
 def _verified_context(request: Request) -> RequestContext:
@@ -98,6 +100,15 @@ def _metered_call() -> Iterator[None]:
         end_image_view_budget(token)
 
 
+@contextmanager
+def _stated(kinds: list[str]) -> Iterator[None]:
+    if not kinds:
+        yield
+        return
+    with stating(frozenset(kinds)):
+        yield
+
+
 def _wire(result: Any) -> Any:
     if isinstance(result, str):
         return strip_trace_lanes(result)
@@ -132,7 +143,7 @@ def add_internal_tool_routes(router: APIRouter) -> None:
                 detail={"error": "invalid_arguments", "tool": name, "issues": exc.errors(include_input=False)},
             ) from exc
 
-        with _turn_headers(request, context), _metered_call():
+        with _turn_headers(request, context), _stated(call.stated_kinds), _metered_call():
             try:
                 result = await function.ainvoke(arguments)
             except Exception as exc:

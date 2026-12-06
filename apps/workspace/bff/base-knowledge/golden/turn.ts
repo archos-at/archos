@@ -25,7 +25,7 @@ export async function goldenTurnFor(organizationId: string, conversationId: stri
   try {
     if (organizationId !== (await getPlatformOrganizationId())) return null
     const found = await goldenCaseOfConversation(conversationId)
-    if (!found || found.askedIn !== organizationId) return null
+    if (!found || found.askedIn !== organizationId || found.golden.context.projectName) return null
     const { territoryId, referenceDate } = found.golden.context
     return {
       knowledgeContext: await knowledgeContextForStatedSite(organizationId, { territoryId, filedOn: referenceDate }),

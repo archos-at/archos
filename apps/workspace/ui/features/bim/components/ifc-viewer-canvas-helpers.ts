@@ -1,5 +1,3 @@
-
-
 import type { Camera, Renderer, SceneContents } from '@ifc-lite/renderer'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 
@@ -41,7 +39,17 @@ export type CameraLike = Pick<
   | 'setSceneBounds'
   | 'projectToScreen'
   | 'getPosition'
+  | 'getTarget'
+  | 'getUp'
   | 'getFOV'
+  | 'getDistance'
+  | 'getProjectionMode'
+  | 'getOrthoSize'
+  | 'setPosition'
+  | 'setTarget'
+  | 'setUp'
+  | 'setFOV'
+  | 'setOrthoSize'
   | 'enableFirstPersonMode'
   | 'moveFirstPerson'
 >

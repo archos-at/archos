@@ -19,6 +19,7 @@ import { useBulkReingest } from './use-bulk-reingest'
 import { useDocumentFindings } from './use-document-findings'
 import { useMissingDocuments } from './use-missing-documents'
 import { usePhoneLayout } from './use-phone-layout'
+import { useSheetIndex } from './use-sheet-index'
 
 const NO_FILES: readonly FileItem[] = []
 
@@ -52,6 +53,8 @@ export function useFolderBriefSurface({
   const missing = useMissingDocuments(shelf.projectId)
   const findingsResponse = useDocumentFindings(shelf.projectId ?? undefined, { refreshKey: String(brief?.tally.readable ?? 0) })
   const findings = shelf.projectId && findingsResponse ? { projectId: shelf.projectId, response: findingsResponse } : null
+  const sheetResponse = useSheetIndex(shelf.projectId ?? undefined, { refreshKey: String(brief?.tally.readable ?? 0) })
+  const sheets = shelf.projectId && sheetResponse ? { projectId: shelf.projectId, response: sheetResponse } : null
   const folderName = selectedFolderId
     ? (folders.find((folder) => folder.id === selectedFolderId)?.name ?? null)
     : null
@@ -107,6 +110,7 @@ export function useFolderBriefSurface({
         onCollapsedChange={setCollapsed}
         missing={missing}
         findings={findings}
+        sheets={sheets}
         hasSubfolders={folders.some((folder) => folder.parentId === selectedFolderId)}
         onLoadDetails={partial ? onRequestDetails : undefined}
         detailsLoading={detailsLoading}

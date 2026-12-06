@@ -171,7 +171,7 @@ The workspace surfaces, each with its own doc:
 - **Files, Bürobibliothek and document roles:** [documents guide](../user-guides/documents.md), [the agent in the file system](filesystem-design.md), [document roles](document-roles.md)
 - **Building model (IFC):** [IFC models guide](../user-guides/bim-models.md)
 - **Tasks and jobs:** §5.12 below, and [projects guide, Jobs](../user-guides/projects.md#jobs-feature-flagged)
-- **Research and reports:** [reports the agent writes](../user-guides/agent-authored-reports.md), [deep research report](deep-research-report.md)
+- **Research and reports:** [reports the agent writes](../user-guides/agent-authored-reports.md)
 - **Team and access:** [collaboration lifecycle](collaboration-lifecycle.md), [sensitive data and access](../user-guides/sensitive-data-and-access.md)
 - **Office knowledge:** [project memory design](project-memory-design.md)
 - **Project mail:** [the E-Mail-Eingang and the E-Mail-Verläufe](inbound-mail.md), [Outlook archive import](mail-import.md)
@@ -473,5 +473,5 @@ What lives where in the checkout.
 | `docs/architecture/` | Architecture docs (see `backend-deep-dive.md`, `project-memory-design.md`, `docs/audit/citation-system-audit-2026-07.md` for the citation pipeline as built) |
 | `skills/` | API-consumer skill examples |
 | `scripts/` | Utility scripts, including `scripts/upload_oib_corpus.py` |
-| `releasenotes/` | reno release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
+| `releasenotes/` | Release notes — one YAML file per user-visible change, published to the app's What's new; the website's changelog shows the weekly summaries (ADR-0156) |
 | `data/oib/` | A local, gitignored copy of the OIB Richtlinien PDFs for the evals and tests. The platform does not read it: the base corpus is uploaded through the admin UI into object storage |

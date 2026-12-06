@@ -16,11 +16,14 @@ from agent.stages.spec import TurnFacts
 
 from agent.stages import memory_reflection as _memory_reflection  # noqa: E402  isort:skip
 from agent.stages import follow_ups as _follow_ups  # noqa: E402  isort:skip
+from agent.stages import confidence_check as _confidence_check  # noqa: E402  isort:skip
 
 MEMORY_REFLECTION = _memory_reflection.MEMORY_REFLECTION
 FOLLOW_UPS = _follow_ups.FOLLOW_UPS
+CONFIDENCE = _confidence_check.CONFIDENCE
 
 __all__ = [
+    "CONFIDENCE",
     "FOLLOW_UPS",
     "MEMORY_REFLECTION",
     "GateDecision",

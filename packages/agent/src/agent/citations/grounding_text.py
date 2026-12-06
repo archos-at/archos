@@ -50,7 +50,7 @@ _KL_FEDERAL_STATE_RE = re.compile(r"^Bundesland:\s*(.+?)\s*$", re.MULTILINE)
 _KL_SCORE_RE = re.compile(r"^Relevance Score:\s*(-?\d+(?:\.\d+)?)\s*$", re.MULTILINE)
 
 
-_KL_RESULT_BLOCK_RE = re.compile(r"^--- Result \d+ ---[^\S\n]*$", re.MULTILINE)
+_KL_RESULT_BLOCK_RE = re.compile(r"^--- (?:Result \d+|\[S\d+\]) ---[^\S\n]*$", re.MULTILINE)
 
 
 _KL_RELEVANCE_LINE_RE = re.compile(r"^Relevance Score:.*$", re.MULTILINE)

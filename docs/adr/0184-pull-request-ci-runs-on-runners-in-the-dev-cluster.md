@@ -87,7 +87,8 @@ neither a privileged pod nor a Kubernetes credential where a pull request's code
   and every job that needs a Docker daemon or root: the image builds, the Hatchet engine
   tests (`hatchet-lite` in a container) and the standalone packages (`browser:test` and
   `runner:test` build the browser renderer's image). `tests/test_ci_workflows.py` fails when one of
-  them could land on the cluster.
+  them could land on the cluster. Plan and CI OK, the run's first and last job, stay there too:
+  on the cluster each waited up to 1.6 minutes for a cold runner, for under a minute of work.
 
 ### Consequences
 

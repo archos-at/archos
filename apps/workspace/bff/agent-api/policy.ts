@@ -4,6 +4,7 @@ import { type AgentDoor, audienceOf, isExposedTo, isOnDoor } from './exposure'
 import { AGENT_DOMAINS, type AgentDomain, type AgentOperation, type Sensitivity, annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { LEGACY_SENSITIVE_SCOPE } from './legacy-names'
+import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
 
 export const SENSITIVE_SCOPE = 'documents:sensitive'
 
@@ -14,9 +15,29 @@ export { doorOfPrincipal, isOnDoor, nativeToolOf } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
 
-export function canSee(principal: AgentPrincipal, op: { readonly name: string; readonly sensitivity?: Sensitivity }): boolean {
+interface Gated {
+  readonly name: string
+  readonly sensitivity?: Sensitivity
+  readonly feature?: KnownFeatureFlag
+}
+
+export function canSee(principal: AgentPrincipal, op: Gated): boolean {
+  return offeredWithoutFeature(principal, op) && holdsFeature(principal, op)
+}
+
+function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
   if (!isExposedTo(audienceOf(principal), op.name)) return false
   return !op.sensitivity || maySeeSensitive(principal, op.sensitivity)
+}
+
+function holdsFeature(principal: AgentPrincipal, op: Gated): boolean {
+  return !op.feature || isFeatureEnabled(principal.session, op.feature)
+}
+
+export function withheldFeature(principal: AgentPrincipal, name: string): KnownFeatureFlag | undefined {
+  const op = findOperation(name) ?? findBackendOperation(name)
+  if (!op?.feature || !offeredWithoutFeature(principal, op) || holdsFeature(principal, op)) return undefined
+  return op.feature
 }
 
 export function maySeeSensitive(
@@ -62,5 +83,5 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
   if (principal.actor === 'external_agent') return 'run'
-  return annotationsOf(op).readOnlyHint ? 'run' : 'propose'
+  return annotationsOf(op).readOnlyHint || op.agentRecordsOwnWork ? 'run' : 'propose'
 }

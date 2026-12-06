@@ -11,6 +11,7 @@ import {
   documentLocation,
   documentLocationDetail,
   addressOf,
+  locusLabel,
   pageRanges,
 } from './derivation-basis'
 import { documentShortName } from './document-names'
@@ -50,6 +51,17 @@ describe('a route the platform has checked', () => {
     const [doc] = cardsOf(stairs)
     const checked = { ...doc, line: { ...doc.line, role_labels: [] } }
     expect(basisLines(t, [checked]).law[0].text).toContain('(verbindlich über StBTV 2020 seit 01.09.2020), ')
+  })
+})
+
+describe('a place the search reported is said in the reader’s words', () => {
+  test('the Punkt and the page, typeset; no bare 0 and no heading path', () => {
+    expect(locusLabel(t, 'Pkt. 12 p.23')).toBe('Pkt.\u00A012 · S.\u00A023')
+    expect(locusLabel(t, 'Pkt. 0 p.4')).toBe('S.\u00A04')
+    expect(locusLabel(t, 'p.2')).toBe('S.\u00A02')
+    expect(locusLabel(t, 'Pkt. Zu Punkt 3: Gebäude › Zu Punkt 3.1: Fluchtwege p.10')).toBe('S.\u00A010')
+    expect(locusLabel(translatorFor(chatCopy, 'en'), 'Pkt. 5.1.4 p.13')).toMatch(/^Sec\.\s5\.1\.4 · p\.\s13$/)
+    expect(locusLabel(t, '§ 17')).toBe('§ 17')
   })
 })
 

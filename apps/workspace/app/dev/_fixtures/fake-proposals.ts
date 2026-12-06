@@ -237,6 +237,17 @@ export function installFakeProposalClient(listed: readonly ListedProposal[] = []
       })
       return json({ proposals: open })
     }
+    if (url.pathname === '/api/proposals/apply-many' && init?.method === 'POST') {
+      const { proposalIds } = JSON.parse(String(init.body)) as { proposalIds: string[] }
+      const results = [...new Set(proposalIds)].map((proposalId) => {
+        const current = proposals.get(proposalId)
+        if (!current || current.status !== 'proposed') return { id: proposalId, error: 'Already decided', code: 'CONFLICT' }
+        const next = decide(current, 'applied')
+        proposals.set(next.id, next)
+        return { id: proposalId, proposal: next }
+      })
+      return json({ results })
+    }
     const match = url.pathname.match(/^\/api\/proposals\/([^/]+)(?:\/(apply|dismiss))?$/)
     if (match) {
       const current = proposals.get(match[1])

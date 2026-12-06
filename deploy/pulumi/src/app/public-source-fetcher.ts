@@ -7,7 +7,7 @@ import { type RolloutProfile, gracefulShutdown, surgeRollout } from "../platform
 import { installPdb, onNodeGroup } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
 import { UID } from "../constants";
-import { API_TIERS, CHAT_TIERS } from "./tier-names";
+import { API_TIER, CHAT_TIER } from "./tier-names";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -15,7 +15,7 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 export const PUBLIC_SOURCE_FETCHER = {
   name: "public-source-fetcher",
   port: 8095,
-  callers: [...CHAT_TIERS, ...API_TIERS, "agent-worker"] as const,
+  callers: [CHAT_TIER, API_TIER, "agent-worker"] as const,
   privateV4: [
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
     "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4",

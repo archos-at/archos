@@ -12,7 +12,7 @@ import { useAppConfig } from '@/shared/context'
 import { mayRetryUpload, type TrackedFile, type UploadIntent } from '../types'
 import { isJoblessIngesting, trackedPatchFromStatus } from '../lib/document-status-reads'
 import { runWithConcurrency, UPLOAD_CONCURRENCY } from '../lib/upload-queue'
-import { validateFileUpload, type ValidationContext } from '../validation'
+import { uploadRefusal, validateFileUpload, type ValidationContext } from '../validation'
 import { summarizeValidation } from '../lib/validation-messages'
 import { UploadOrchestrator } from '../orchestrator'
 import { useUploadOrchestrator } from './use-upload-orchestrator'
@@ -44,6 +44,7 @@ import type {
   UseFileUploadReturn,
 } from './file-upload-types'
 import type { UploadShelf } from '../lib/upload-tracked-file'
+import { isPresentInSession, staleEntriesFor } from '../lib/tracked-presence'
 
 export type { UploadFilesOptions } from './file-upload-types'
 
@@ -85,6 +86,15 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
   const trackedFiles = useDocumentsStore((s) => s.trackedFiles)
   const isUploading = useDocumentsStore((s) => s.isUploading)
   const isPolling = useDocumentsStore((s) => s.isPolling)
+  useEffect(() => {
+    if (!isUploading) return
+    const warn = (event: BeforeUnloadEvent): void => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isUploading])
   const error = useDocumentsStore((s) => s.error)
   const setCurrentCollection = useDocumentsStore((s) => s.setCurrentCollection)
   const setCollectionInfo = useDocumentsStore((s) => s.setCollectionInfo)
@@ -105,15 +115,19 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     [trackedFiles, collectionName]
   )
 
+  const presentFiles = useMemo(() => sessionFiles.filter(isPresentInSession), [sessionFiles])
+
   const validationContext: ValidationContext = useMemo(
     () => ({
-      existingTotalSize: sessionFiles.reduce((sum, f) => sum + f.fileSize, 0),
-      existingFileCount: sessionFiles.length,
-      existingFileNames: new Set(sessionFiles.map((f) => f.fileName)),
+      existingTotalSize: presentFiles.reduce((sum, f) => sum + f.fileSize, 0),
+      existingFileCount: presentFiles.length,
+      existingFileNames: new Set(presentFiles.map((f) => f.fileName)),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
     }),
-    [sessionFiles, projectId, officeShelf, personalShelf]
+    [presentFiles, projectId, officeShelf, personalShelf]
   )
+
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
 
   useEffect(() => {
     clientRef.current = createDocumentsClient({ authToken: idToken })
@@ -193,6 +207,9 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
         return 0
       }
       setUploading(true)
+      const current = useDocumentsStore.getState().trackedFiles.filter((f) => f.collectionName === targetCollection)
+      const stale = staleEntriesFor(validFiles, current)
+      if (stale.length > 0) dismissTrackedFiles(stale)
 
       if (screenedMessage) {
         setError(screenedMessage)
@@ -556,6 +573,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     trackedFiles,
     sessionFiles,
     validationContext,
+    refusalOf,
     isUploading,
     isPolling,
     error,

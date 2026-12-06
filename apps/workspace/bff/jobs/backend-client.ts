@@ -16,7 +16,7 @@ function serviceHeaders(toError: (message: string, status: number) => Error): Re
 export interface JobSubmitPayload {
   input: string
   skills: string[]
-  output: 'chat' | 'deep-research'
+  output: 'chat'
   agent_type?: BackgroundAgentType
   job_id?: string
   conversation_id?: string

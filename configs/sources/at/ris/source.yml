@@ -202,6 +202,8 @@ lookup:
     conjunctions: [und, sowie, u.]
     range_words: [bis]
     see_also: [siehe, vgl., s.]
+    gazettes: [LGBl., BGBl.]
+    as_amended: [idF, i.d.F.]
   collections:
     - id: BrKons
       kind: statute

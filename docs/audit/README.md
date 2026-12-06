@@ -33,6 +33,7 @@ The one live backlog is the
 | [`repair-pass-alternatives-2026-09.md`](repair-pass-alternatives-2026-09.md) | Alternatives to the answer repair pass after ADR-0066 |
 | [`prompt-audit-2026-09.md`](prompt-audit-2026-09.md) | Whether the answering prompt defines a good answer |
 | [`prompt-value-audit-2026-10.md`](prompt-value-audit-2026-10.md) | Piloti's system prompt, line by line |
+| [`prompt-value-audit-2026-12.md`](prompt-value-audit-2026-12.md) | The chat agent's system prompt after its rewrite, line by line, and why `/examples/` was not built |
 | [`qdrant-gates-2026-10.md`](qdrant-gates-2026-10.md) | The Qdrant migration gates, measured once before the flip |
 | [`chat-scope-and-sharing-2026-11.md`](chat-scope-and-sharing-2026-11.md) | What a chat reads and who reads the chat: retrieval scope, memory, sharing, and what is flaky; the evidence behind ADR-0193 |
 | [`shared-ai-context-elsewhere-2026-11.md`](shared-ai-context-elsewhere-2026-11.md) | How eight AI products handle personal and shared context when several people use the assistant, and four ideas not yet decided |
@@ -48,6 +49,7 @@ The one live backlog is the
 | [`upload-governance-traceability-2026-10-06.md`](upload-governance-traceability-2026-10-06.md) | Every sentence of the upload-governance request and every checkbox of tickets 4, 5, 6 traced to code and tests, the leak matrix, the gap list | 2026-10-06 |
 | [`project-lifecycle-2026-10.md`](project-lifecycle-2026-10.md) | The project lifecycle and the experience of closing: thirteen findings, the state machine of ADR-0098, what was deferred | 2026-10-10 |
 | [`blast-radius-2026-10.md`](blast-radius-2026-10.md) | What a one-file change costs CI: selection sizes, fan-in hubs, import and setup cost, CI wall time; the quick wins taken, the ratchets added, and the structural fixes ranked | 2026-10-27 |
+| [`deploy-resources-2026-12.md`](deploy-resources-2026-12.md) | Every resource the dev deploy touches: what it does, whether it still earns its place, what it costs the deploy; the legacy tiers and the folder-grants Job removed, and the cluster slowdown of 2026-11-29 traced as far as the history goes | 2026-12-01 |
 | [`ux-system-audit.md`](ux-system-audit.md) | UX system audit, rounds 0–8 | from 2026-07-10 |
 | [`overnight-run-log.md`](overnight-run-log.md) | Overnight run cycles, one entry per cycle | from 2026-07-05 |
 | [`overnight-run-backlog.md`](overnight-run-backlog.md) | The overnight loop's tier queue (`T*`, `PF-*`, `DEL-*` ids), the repo root's `backlog.md` until 2026-10 | 2026-07-05 to 2026-10-08 |

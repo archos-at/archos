@@ -6,7 +6,7 @@ import type { WireEvent } from '@/adapters/api/wire-v2'
 import { eventOf, frameOf } from '@/test-utils/wire-v2-fixtures'
 import type { ChatMessage } from '../types'
 import { foldTurnEvent, type TurnView } from '@/lib/turns/turn-fold'
-import { projectTurn, provisionalRunMessage } from './turn-projection'
+import { projectTurn, provisionalRunMessage, stagesExpected } from './turn-projection'
 
 const body = (seq: number, raw: Record<string, unknown>): WireEvent => eventOf(frameOf(seq, raw))
 const RUN = { run_id: 'run-1', run_message_id: 'run-msg-1' }
@@ -213,5 +213,79 @@ describe('the level the answer ran at', () => {
     expect(playAsked('low', preamble)[1]!.reasoningEffort).toBe('low')
     expect(playAsked('low', [...preamble, finishedAt()])[1]!.reasoningEffort).toBe('low')
     expect(playAsked('low', [...preamble, finishedAt('none')])[1]!.reasoningEffort).toBe('low')
+  })
+})
+
+describe('the answer check lands after the terminal', () => {
+  const answered = (seq: number) =>
+    body(seq, {
+      type: 'RUN_FINISHED',
+      outcome: 'answered',
+      result: { message_id: 'answer-1', text: 'Mindestens 2,50 m [1].', confidence_pending: true },
+    })
+  const confidence = (seq: number, value: Record<string, unknown>) =>
+    body(seq, { type: 'CUSTOM', name: 'stage', value: { stage: 'confidence', ...value } })
+  const graded = (seq: number) =>
+    confidence(seq, {
+      status: 'ready',
+      payload: {
+        answer_confidence: 'medium',
+        answer_confidence_capped_reason: 'law_unsettled',
+        answer_confidence_version: 2,
+        confidence_check: { status: 'judged', level: 'high', findings: [], sources_checked: 1 },
+      },
+    })
+
+  it('settles with no level and says the check is pending', () => {
+    const answer = play([...preamble, answered(5)]).find((m) => m.id === 'answer-1')!
+    expect(answer.confidencePending).toBe(true)
+    expect(answer.answerConfidence).toBeUndefined()
+    expect(answer.confidenceCheck).toBeUndefined()
+  })
+
+  it('takes the level, the cap and the check from the stage and stops pending', () => {
+    let messages: ChatMessage[] = [question]
+    let view: TurnView | undefined
+    const writes: unknown[] = []
+    for (const event of [...preamble, answered(5), graded(6)]) {
+      const previous = view
+      view = foldTurnEvent(view, event)
+      const projection = projectTurn(messages, view, previous, { draft: '' })
+      messages = projection.messages
+      writes.push(...projection.stageWrites)
+    }
+    const answer = messages.find((m) => m.id === 'answer-1')!
+    expect(answer.confidencePending).toBeUndefined()
+    expect(answer).toMatchObject({
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'law_unsettled',
+      answerConfidenceVersion: 2,
+      confidenceCheck: { status: 'judged', level: 'high', sourcesChecked: 1 },
+    })
+    expect(writes).toEqual([
+      { confidence: expect.objectContaining({ answerConfidence: 'medium' }) },
+    ])
+  })
+
+  it('keeps the turn waiting for the confidence frame only when the terminal said it is pending', () => {
+    const viewOf = (events: readonly WireEvent[]) =>
+      events.reduce<TurnView | undefined>((view, event) => foldTurnEvent(view, event), undefined)!
+    const ungraded = body(5, {
+      type: 'RUN_FINISHED',
+      outcome: 'answered',
+      result: { message_id: 'answer-1', text: 'Hallo.' },
+    })
+    expect(stagesExpected(viewOf([...preamble, answered(5)]))).toBe(
+      stagesExpected(viewOf([...preamble, ungraded])) + 1
+    )
+  })
+
+  it('reads a failed stage as no check, never a guessed level', () => {
+    const answer = play([...preamble, answered(5), confidence(6, { status: 'failed' })]).find(
+      (m) => m.id === 'answer-1'
+    )!
+    expect(answer.confidencePending).toBeUndefined()
+    expect(answer.answerConfidence).toBeUndefined()
+    expect(answer.confidenceCheck).toEqual({ status: 'unavailable', findings: [] })
   })
 })

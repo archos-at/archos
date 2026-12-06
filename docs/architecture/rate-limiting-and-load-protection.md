@@ -444,6 +444,16 @@ is 429 (outcome `cap_reached` in the log line) and the managers are told at 80% 
 senders after a backlog. `mail-original-download` (60/h, 10/min per person)
 bounds the ClamAV scan every original download runs.
 
+**A guest link is charged before its token is looked at** (ADR-0214). The door
+`GET /api/guest/enter/[token]` has no member to charge, so it charges, narrowest
+first: `guest-link-client` per client address (20 per 10 minutes, at most 5 in 10
+seconds), so one client guessing tokens is held after five tries, and
+`guest-link` for the whole deployment (600 per 10 minutes, at most 60 in 5
+seconds), a bound on many clients guessing at once. Each guest request
+then charges `guest-request` per guest (600 per 10 minutes, at most 60 in 10
+seconds), and a write also `api-mutation`, by `guestApiRoute`
+(`apps/workspace/bff/api/guest-route.ts`).
+
 ### L2b — WebSocket frames (`apps/workspace/server.js`)
 
 The blind spot of §1.2, closed. `src/lib/limits/ws-frames.js` is a passive
@@ -657,10 +667,10 @@ table stays, unread, until a migration drops it.
 - **A run is given back, not lost.** Hatchet reassigns what a lost worker held,
   up to the task's retries; when they are spent the on-failure task writes
   FAILURE unless a verdict stands.
-- **Elastic.** The `agent-worker` tier scales through KEDA on the `research-run`
-  backlog in Hatchet, not on CPU, which a job that waits on a model never moves
-  (`deploy/pulumi/src/app/agent-worker.ts`). The backlog is in Hatchet's
-  dashboard (`hatchet_tenant_queue_size`).
+- **Elastic.** The `agent-worker` tier that scaled on the `research-run` backlog
+  is gone with deep research (ADR-0202); the `ingest-worker` and `bff-jobs`
+  tiers scale the same way, on their Hatchet backlog and not on CPU. The backlog
+  is in Hatchet's dashboard (`hatchet_tenant_queue_size`).
 
 ### L4 — cost
 

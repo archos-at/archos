@@ -15,11 +15,12 @@ product's internals for anyone reading it closely, and told a visitor nothing
 about what the week meant. Security and severe fixes are written down the same
 way and kept in the repository: the notes are product news, not a bug register.
 
-- **Tool:** [reno](https://docs.openstack.org/reno/latest/), OpenStack's release-note
-  manager. One YAML file per change, under `releasenotes/notes/`. It runs through
-  `uv run --no-project`, outside the project environment: in `[dependency-groups]`
-  it would add a resolver constraint and `uv.lock` churn to every backend install
-  for tooling the product never uses.
+- **Tool:** [`scripts/release_notes.py`](../../scripts/release_notes.py), which
+  writes, lints and publishes them. One YAML file per change, under
+  `releasenotes/notes/`, read as plain files: no git history, so it runs in any
+  checkout. (It replaced reno on 2026-12-03, whose loader read the notes through
+  git history and so needed a full clone everywhere it ran.) It runs through
+  `uv run --no-project --with pyyaml`, outside the project environment.
 - **Rule:** [AGENTS.md](../../AGENTS.md), the "Change what a customer can notice"
   row. Enforced on every PR by the release-note step of the **Repo checks** job
   in [`ci.yml`](../../.github/workflows/ci.yml), which goes by file, not by what
@@ -31,13 +32,18 @@ way and kept in the repository: the notes are product news, not a bug register.
   `no-release-note` label instead. The job reads the label when it runs, so
   a label added after the push needs only a re-run of the **Repo checks**
   job, not a new commit.
-- **Destinations:** the pipeline writes two artifacts.
+- **Destinations:** the pipeline writes two artifacts, neither in git.
   `apps/workspace/bff/release-notes/release-notes.generated.json` (every customer
   note with its section and area, both languages) is read by the app's
   `/app/whats-new` and by `GET /api/release-notes`, which is also the agent door's
   `release-note-list`. `apps/website/src/data/changelog.json` (the weekly
   summaries, both languages) is rendered by `apps/website/src/views/ChangelogView.astro`.
-  Both images are built from the repo (`ci/image_inputs.py`).
+  `task workspace:install` and `task website:install` build both
+  (`task release:artifacts`, without translating), and so does CI before it
+  builds the `frontend` and `web` images (`ci/image_inputs.py` counts the notes
+  among their inputs). A checkout that skipped the install fails to compile
+  with `Cannot find module './release-notes.generated.json'`: run
+  `task release:artifacts`.
 - **Reader:** the architect using the product. Not the reviewer of your diff, and not
   the people who run the platform.
 
@@ -49,7 +55,7 @@ $EDITOR releasenotes/notes/re-index-projects-*.yaml
 task release:lint                           # the same check CI runs
 ```
 
-reno picks the filename, a slug plus a random suffix, which is why two
+`task release:note` picks the filename, a slug plus a random suffix, which is why two
 branches never collide on the same note file even when they both add one.
 
 Set the area line the template starts with, then keep exactly the sections you
@@ -99,7 +105,7 @@ keeps `security`, `incident` and `operators` out of both artifacts.
 
 Every note names the one area of the product where the reader meets the change,
 in a comment line at the top: `# area: documents`. The app's list filters by it.
-A comment and not a key, because reno lints every top-level key as a section.
+A comment and not a key, so the top-level keys stay the sections alone.
 
 | Area | Where the reader meets it |
 |---|---|
@@ -255,15 +261,16 @@ rewritten in September 2026 kept their authors' wording.
 
 ## Weekly groups and summaries
 
-Nothing is tagged yet, so both artifacts group notes by the **ISO week** they
-shipped in (`2026-W39`, Monday to Sunday). Once `git tag` produces versions,
-notes group under their version instead, with no configuration change.
+Both artifacts group notes by the **ISO week** they shipped in (`2026-W39`,
+Monday to Sunday).
 
-A note's week is the day of the **commit that first added the file** (renames
-keep it). reno itself hands back the sha of a note's latest revision, so before
-this, correcting a typo in an August note moved it to the week of the fix. Now
-an old note can be edited freely: reno publishes the new text, and the note
-stays where it shipped.
+A note's week is its **`# date:` line**, under the area line, which
+`task release:note` writes as the day the note was started; the lint fails a
+note without one, and `task release:stamp` dates every note that has none with
+today. Editing an old note's text leaves it in the week it shipped. The notes
+written before 2026-12-03 were dated from the commit that first added each file,
+which is what the week was until then. A pull request that stays open past a
+week ships its note in the week it was written; move the date if that matters.
 
 Each week's summary, in
 [`releasenotes/summaries.yaml`](../../releasenotes/summaries.yaml) keyed by the
@@ -296,22 +303,23 @@ under Profil. The rules: ADR-0156, "Amendment".
 
 ## What happens on merge
 
-1. The PR merges to `develop`.
-2. [`release-notes.yml`](../../.github/workflows/release-notes.yml) runs
-   `scripts/release_notes.py publish`: reno reads the notes **through git
-   history**; each new English sentence is translated into German once and
-   cached in `releasenotes/translations/de.json`.
-3. Both regenerated artifacts, `apps/workspace/bff/release-notes/release-notes.generated.json`
-   and `apps/website/src/data/changelog.json`, are committed back to
-   `develop`. Publishing runs on pushes to `develop` only, and the push is
-   authenticated as the `RELEASE_PAT` owner when that secret is set (falling
-   back to `GITHUB_TOKEN`), because the branch ruleset requires changes to
-   arrive via pull request.
-4. That commit changes `apps/workspace` and `apps/website`, so CI rebuilds both
-   images, the staging deploy rolls them out, and the note is in the app (and
-   the summary on the site). (Until 2026-10-29
-   the file lived in the retired public site, which no image built: the bot's
-   commits from before then changed a file nothing served.)
+1. The PR merges to `develop`, and CI runs on the push.
+2. Its `release-notes-publish` job runs `scripts/release_notes.py publish`,
+   which reads the notes as files; each new English sentence is translated into
+   German once and cached in `releasenotes/translations/de.json`. The two
+   artifacts go to the same run's `image-push` job, which builds them into the
+   `frontend` and `web` images, so the note reaches staging with the commit
+   that added it.
+3. When a sentence was new, [`ci/commit_release_note_translations.sh`](../../ci/commit_release_note_translations.sh)
+   commits only `de.json` to `develop`, with `[skip ci]`: the images already
+   carry that German, so the commit has nothing to test. A `develop` that moved
+   on meanwhile is merged entry by entry, and a German sentence `develop`
+   already holds wins, so a hand correction is never overwritten. The push is
+   authenticated as the `RELEASE_PAT` owner, because the branch ruleset
+   requires changes to arrive via pull request.
+
+A pull request that only adds a note builds no image: the image hash of a pull
+request leaves the notes out (`plan_pull_request`), the push run counts them.
 
 ### Translation
 
@@ -329,23 +337,16 @@ publishes the English text on the German page, with a warning in the log.
 
 German on the page follows German typography: „…“ quotes and the spaced
 Gedankenstrich (–), never the English em dash. To fix a machine translation,
-edit the German side of the entry in `de.json` and run `task release:changelog`.
+edit the German side of the entry in `de.json` and run `task release:artifacts`.
 The cache is the source of truth and the translator never overwrites an entry
 that exists.
 
 ### The generated files
 
-Both artifacts are generated. Do not edit them; if two branches conflict in
-one, regenerate rather than hand-merge:
-
-```bash
-task release:changelog
-```
-
-They are committed rather than built on demand because reno needs git history
-and the images are built from a bare working tree. It needs a full clone: in a
-shallow one reno fails with a `KeyError` on a missing commit
-(`git fetch --unshallow`).
+Both artifacts are built, never committed (`.gitignore`), so two branches
+cannot conflict in them. `task release:artifacts` rebuilds them from the notes
+and the cached German; `task release:changelog` also translates what is new,
+with `OPENROUTER_API_KEY` set.
 
 ## Setup checklist (once, per repository)
 
@@ -361,8 +362,9 @@ shallow one reno fails with a `KeyError` on a missing commit
 
 | Command | What it does |
 |---|---|
-| `task release:note -- <slug>` | Start a note |
-| `task release:lint` | House rules + `reno lint` (CI runs both); also checks the area line and `summaries.yaml` |
-| `task release:preview` | reno's own report, grouped by release, `operators` included |
+| `task release:note -- <slug>` | Start a note, dated today |
+| `task release:stamp` | Date every note that has no `# date:` line with today |
+| `task release:lint` | The house rules (CI runs them); also checks the area and date lines and `summaries.yaml` |
 | `task release:week -- <week>` | One week's customer notes by area, to write its summary from |
-| `task release:changelog` | Regenerate both artifacts (app and website) |
+| `task release:artifacts` | Build both artifacts (app and website) from the cached German |
+| `task release:changelog` | The same, translating new sentences first (needs `OPENROUTER_API_KEY`) |

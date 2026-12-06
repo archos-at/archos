@@ -12,7 +12,7 @@ from agent.stages.spec import StageEmpty
 from agent.stages.spec import StageSpec
 from agent.stages.spec import TurnFacts
 
-_GROUP = AgentGroup.MEMORY_REFLECTION
+_GROUP = AgentGroup.SMALL
 
 
 @pytest.fixture(autouse=True)
@@ -62,8 +62,12 @@ def _spec(handler, *, stage_id="probe", gate=None, **overrides) -> StageSpec:
     return registry.register_stage(StageSpec(**kwargs))
 
 
+def _a_model_per_stage() -> dict[str, object]:
+    return {stage_id: object() for stage_id in registry._STAGES}
+
+
 async def _run_all(facts, *, llms=None):
-    tasks = runner.schedule_post_answer_stages(facts, llms=llms if llms is not None else {_GROUP: object()})
+    tasks = runner.schedule_post_answer_stages(facts, llms=llms if llms is not None else _a_model_per_stage())
     outcomes = await asyncio.gather(*tasks)
     return {outcome.stage_id: outcome for outcome in outcomes}
 
@@ -168,7 +172,7 @@ class TestGatingAndFlags:
             raise RuntimeError("gate bug")
 
         _spec(lambda ctx: _returns({"a": 1}), gate=_explode)
-        assert runner.schedule_post_answer_stages(_facts(), llms={_GROUP: object()}) == []
+        assert runner.schedule_post_answer_stages(_facts(), llms=_a_model_per_stage()) == []
 
 
 class TestObservability:
@@ -259,7 +263,7 @@ class TestBackpressureAndIdempotency:
         _spec(_wait, stage_id="first")
         _spec(_wait, stage_id="second")
         facts = _facts(enabled_stages=frozenset({"first", "second"}))
-        tasks = runner.schedule_post_answer_stages(facts, llms={_GROUP: object()})
+        tasks = runner.schedule_post_answer_stages(facts, llms=_a_model_per_stage())
         release.set()
         outcomes = {o.stage_id: o for o in await asyncio.gather(*tasks)}
         assert outcomes["second"].status == "skipped"

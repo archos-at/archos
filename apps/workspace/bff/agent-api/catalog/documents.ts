@@ -10,8 +10,20 @@ import {
   updateTagsSchema,
 } from '@/lib/documents/document-wire'
 import { nameProbeRequestSchema } from '@/lib/documents/name-probe-types'
+import { documentBinRunParamsSchema, startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
+import {
+  documentMoveRunParamsSchema,
+  resolveDocumentMoveRunSchema,
+  startDocumentMoveRunSchema,
+} from '@/lib/projects/document-move-runs/types'
+import {
+  documentCopyRunParamsSchema,
+  resolveDocumentCopyRunSchema,
+  startDocumentCopyRunSchema,
+} from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
+import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
 import {
   searchBodyInputSchema,
   searchBodySchema,
@@ -39,6 +51,10 @@ const uploadBody = uploadBodySchemaWith({
   projectId: z.string().optional(),
   folderId: z.string().optional().describe('From project-folder-list or office-shelf-folder-list; omit for the root.'),
   revisionOf: revisionOfField,
+  olderRevision: z
+    .enum(OLDER_REVISION_CHOICES)
+    .optional()
+    .describe('Default accept; warn answers 409 older_title_block for an older title block.'),
   originConversationId: z.string().max(128).optional().describe('Set by the server to your conversation; a value you send is replaced.'),
   ...documentUploadFields,
   ...uploadConflictField,
@@ -103,11 +119,11 @@ export const documentsOperations = [
   {
     name: 'document-bin',
     domain: 'documents',
-    summary: 'Move a project or office shelf document to the bin',
+    summary: 'Move a document to its shelf’s bin',
     description:
-      'Deletes a project or office shelf document restorably: out of every listing and every answer, in its shelf’s bin until ' +
-      '`purgeAfter`. Undo with document-restore. A person’s own shelf has no bin, a norm leaves through the base knowledge, ' +
-      'and a legal hold refuses it (each 409).',
+      'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
+      'in its shelf’s bin until `purgeAfter`. Undo with document-restore. A norm leaves through the base knowledge, and a legal hold ' +
+      'refuses it (each 409).',
     method: 'POST',
     path: '/api/documents/[id]/bin',
     params: documentParams,
@@ -124,6 +140,169 @@ export const documentsOperations = [
     path: '/api/documents/[id]/restore',
     params: documentParams,
     load: () => import('@/app/api/documents/[id]/restore/route'),
+  },
+  {
+    name: 'document-bin-terms-get',
+    domain: 'documents',
+    summary: 'Read until when files deleted now stay restorable',
+    description:
+      'The date (`restorableUntil`) a file deleted now stays in the bin of its shelf; after it, the bin deletes it for good.',
+    method: 'GET',
+    path: '/api/documents/bin-runs',
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-start',
+    domain: 'documents',
+    summary: 'Delete several documents and folders of one shelf at once',
+    description:
+      'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
+      'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
+      '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
+      'never skipped silently. Undo with document-bin-run-restore.',
+    method: 'POST',
+    path: '/api/documents/bin-runs',
+    body: startDocumentBinRunSchema,
+    destructive: true,
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-document delete run',
+    description:
+      'The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those ' +
+      '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/bin-runs/[runId]',
+    params: documentBinRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/bin-runs/[runId]/route'),
+  },
+  {
+    name: 'document-bin-run-restore',
+    domain: 'documents',
+    summary: 'Undo a multi-document delete',
+    description:
+      'Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in ' +
+      '`restoring`, follow it with document-bin-run-get.',
+    method: 'POST',
+    path: '/api/documents/bin-runs/[runId]/restore',
+    params: documentBinRunParamsSchema,
+    load: () => import('@/app/api/documents/bin-runs/[runId]/restore/route'),
+  },
+  {
+    name: 'document-move-run-start',
+    domain: 'documents',
+    summary: 'Move several documents and folders of one shelf at once',
+    description:
+      'Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder ' +
+      '`folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as ' +
+      'document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or ' +
+      'its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the ' +
+      'target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.',
+    method: 'POST',
+    path: '/api/documents/move-runs',
+    body: startDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/route'),
+  },
+  {
+    name: 'document-move-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-item move run',
+    description:
+      'The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the ' +
+      'name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/move-runs/[runId]',
+    params: documentMoveRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/move-runs/[runId]/route'),
+  },
+  {
+    name: 'document-move-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a multi-item move',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), ' +
+      '`keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in ' +
+      '`moving` while answered documents move; follow it with document-move-run-get.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/resolve',
+    params: documentMoveRunParamsSchema,
+    body: resolveDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-move-run-undo',
+    domain: 'documents',
+    summary: 'Undo a multi-item move',
+    description:
+      'Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. ' +
+      'Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/undo',
+    params: documentMoveRunParamsSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/undo/route'),
+  },
+  {
+    name: 'document-copy-run-start',
+    domain: 'documents',
+    summary: 'Copy one or several documents of one shelf into a folder of the same or another shelf',
+    description:
+      'Starts a run that copies the given documents (`documentIds`) and folders (`folderIds`), all of one shelf, into the folder ' +
+      '`folderId` (null: the top level) of the shelf `target`: another project of the organization, the office shelf, or the ' +
+      'caller’s own shelf; without `target`, the shelf they lie on. The caller must be allowed to read every item and to write the ' +
+      'target folder; a licensed standard never leaves the office shelf. Each copy is a new document with its own file, read again ' +
+      'so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document ' +
+      'already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it ' +
+      'with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A ' +
+      'document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with ' +
+      'document-copy-run-undo, which deletes the copies from the target shelf.',
+    method: 'POST',
+    path: '/api/documents/copy-runs',
+    body: startDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/route'),
+  },
+  {
+    name: 'document-copy-run-get',
+    domain: 'documents',
+    summary: 'Read one copy run',
+    description:
+      'The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), ' +
+      'those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the ' +
+      'copies `removed`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/copy-runs/[runId]',
+    params: documentCopyRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/copy-runs/[runId]/route'),
+  },
+  {
+    name: 'document-copy-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a copy run',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), ' +
+      '`keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run ' +
+      'in `copying` while the answered documents are copied; follow it with document-copy-run-get.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/resolve',
+    params: documentCopyRunParamsSchema,
+    body: resolveDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-copy-run-undo',
+    domain: 'documents',
+    summary: 'Undo a copy run',
+    description:
+      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/undo',
+    params: documentCopyRunParamsSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
   },
   {
     name: 'document-move',

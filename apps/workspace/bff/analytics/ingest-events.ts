@@ -194,12 +194,24 @@ export function announceIngestsFinished(
   }
 }
 
-export type UploadSource = 'web' | 'mail' | 'chat'
+export type UploadSource = 'web' | 'mail' | 'chat' | 'agent'
+
+export type UploadShelf = 'project' | 'office_shelf' | 'personal_shelf'
+
+export const uploadShelfOf = (kind: 'project' | 'office_shelf' | 'personal'): UploadShelf =>
+  kind === 'personal' ? 'personal_shelf' : kind
 
 export function announceDocumentUploaded(
   organizationId: string,
   userId: string,
-  upload: { source: UploadSource; filename: string; documentId: string; uploadId?: string | null; replaced?: boolean }
+  upload: {
+    source: UploadSource
+    filename: string
+    documentId: string
+    uploadId?: string | null
+    replaced?: boolean
+    shelf?: UploadShelf
+  }
 ): void {
   captureServer({
     event: 'document_uploaded',
@@ -212,6 +224,7 @@ export function announceDocumentUploaded(
       upload_id: upload.uploadId ?? undefined,
       file_type: fileTypeOf(upload.filename),
       replaced: upload.replaced ?? false,
+      shelf: upload.shelf,
     },
   })
 }

@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-02
+operators:
+  - >
+    An operator's agent on the platform door can now read answer feedback:
+    each rated question and answer, its reason, the voter's note and expected
+    answer, and the trace link, in every office. A vote opens only the turn it
+    rates; the rest of a conversation stays out of reach (ADR-0160, amendment
+    of 2026-12-02).

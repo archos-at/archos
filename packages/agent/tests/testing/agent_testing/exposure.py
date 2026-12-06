@@ -29,7 +29,9 @@ def chat_tool_names() -> set[str]:
         from agent.tools.documents.tools import ESTATE_TOOL_NAMES
 
         names.update(ESTATE_TOOL_NAMES)
-    for tool in agent["tools"]:
+    from agent.common.tool_declaration import chat_tool_refs
+
+    for tool in agent.get("tools") or chat_tool_refs():
         group = groups.get(tool)
         if group is None:
             names.add(tool)

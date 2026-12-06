@@ -61,6 +61,25 @@ describe("summarize-plan", () => {
     expect(summary).toContain("infra:destroys-state");
   });
 
+  const statefulSetDelete = (oldState?: object) => ({
+    steps: [...plan.steps, { op: "delete", urn: urn("kubernetes:apps/v1:StatefulSet", "aiq-agent"), ...(oldState ? { oldState } : {}) }],
+  });
+
+  it("passes the deletion of a StatefulSet that claims no volume, warning about it", () => {
+    const { status, stdout } = run(statefulSetDelete({ inputs: { spec: { serviceName: "aiq-agent-headless" } } }));
+    expect(status).toBe(0);
+    expect(stdout).toContain("::warning title=Pulumi plan::urn:pulumi:dev::grid-oib::kubernetes:apps/v1:StatefulSet::aiq-agent is deleted");
+  });
+
+  it("fails the deletion of a StatefulSet with volume claim templates", () => {
+    const old = { inputs: { spec: { volumeClaimTemplates: [{ metadata: { name: "data" } }] } } };
+    expect(run(statefulSetDelete(old)).status).toBe(1);
+  });
+
+  it("fails the deletion of a StatefulSet whose old state the plan does not show", () => {
+    expect(run(statefulSetDelete()).status).toBe(1);
+  });
+
   it("lets the infra:destroys-state label accept the loss", () => {
     expect(run(losingData, { ALLOW_STATE_LOSS: "1" }).status).toBe(0);
   });

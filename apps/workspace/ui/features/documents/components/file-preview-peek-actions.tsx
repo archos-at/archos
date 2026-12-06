@@ -45,6 +45,7 @@ export function PeekActions({
       <ToolbarIconButton
         onClick={() => void actions.download()}
         disabled={actions.isDownloading}
+        data-attr="document-download"
         aria-label={t('preview.download')}
         title={t('preview.download')}
       >

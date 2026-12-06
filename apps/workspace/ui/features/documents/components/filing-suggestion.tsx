@@ -166,9 +166,11 @@ export function useFilingDecision(suggestion: FilingSuggestionView, onSettled: (
 export function FilingSuggestionSlot({
   documentId,
   className,
+  tabIndex,
 }: {
   documentId: string | null | undefined
   className?: string
+  tabIndex?: number
 }): JSX.Element | null {
   const context = useContext(FilingSuggestionsContext)
   const suggestion = documentId ? context?.suggestionFor(documentId) : undefined
@@ -182,6 +184,7 @@ export function FilingSuggestionSlot({
       folderPath={context.folderPathOf(documentId)}
       defaultOpen={context.openOnArrival === documentId}
       className={className}
+      tabIndex={tabIndex}
     />
   )
 }
@@ -195,6 +198,7 @@ function FilingSuggestionChip({
   folderPath,
   defaultOpen,
   className,
+  tabIndex,
 }: {
   documentId: string
   suggestion: FilingSuggestionView
@@ -202,6 +206,7 @@ function FilingSuggestionChip({
   folderPath: string | undefined
   defaultOpen: boolean
   className?: string
+  tabIndex?: number
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [open, setOpen] = useState(defaultOpen)
@@ -221,6 +226,7 @@ function FilingSuggestionChip({
           newLabel={suggestion.isNew ? t('filing.new') : undefined}
           aria-label={t('filing.chip', { folder: suggestion.folder })}
           className={className}
+          tabIndex={tabIndex}
           data-testid="filing-chip"
           onClick={stop}
           onPointerDown={stop}

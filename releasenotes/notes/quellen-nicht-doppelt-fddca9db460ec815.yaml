@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-09-11
 fixes:
   - >
     Under „Belegt durch“, each source now appears exactly once, with its

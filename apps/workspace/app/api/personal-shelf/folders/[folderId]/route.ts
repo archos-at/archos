@@ -1,6 +1,7 @@
 import { apiRoute } from '@/lib/api/handler'
 import { deleteFolderHandler, updateFolderHandler } from '@/lib/documents/folder-route-handlers'
 import { deletePersonalShelfFolder, updatePersonalShelfFolder } from '@/lib/personal-shelf/folder-service'
+import type { BinFolderResult } from '@/lib/projects/folder-bin'
 
 type Params = { folderId: string }
 
@@ -12,6 +13,11 @@ export const PATCH = apiRoute<Params>(
 )
 
 export const DELETE = apiRoute<Params>(
-  deleteFolderHandler<Params>((params, session) => deletePersonalShelfFolder(session, params.folderId)),
-  { authz: { enforcedBy: 'deletePersonalShelfFolder (requireShelfWrite: the caller’s own shelf, personalShelf(session.userId))' } }
+  deleteFolderHandler<Params, BinFolderResult>((params, session, request) => deletePersonalShelfFolder(session, params.folderId, request)),
+  {
+    authz: {
+      enforcedBy:
+        'deletePersonalShelfFolder -> moveFolderToBin (requireShelfWrite: the caller’s own shelf through the personal shelf door; refused under a legal hold)',
+    },
+  }
 )

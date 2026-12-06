@@ -231,10 +231,13 @@ async def test_a_call_the_turn_stated_no_pdf_for_is_refused_and_reads_nothing(st
     assert store.reads == 0 and store.looked_up == []  # type: ignore[attr-defined]
 
 
-def test_the_tool_is_listed_for_the_chat_agent_alone() -> None:
+def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
     from pathlib import Path
 
     import yaml
+
+    from agent.common.tool_declaration import Scripts
+    from agent.common.tool_declaration import declared
 
     config = yaml.safe_load((Path(__file__).parents[5] / "configs" / "config_oib_openrouter.yml").read_text())
     holders = [
@@ -242,8 +245,10 @@ def test_the_tool_is_listed_for_the_chat_agent_alone() -> None:
         for name, block in config["functions"].items()
         if isinstance(block, dict) and "drawing_measure" in (block.get("tools") or [])
     ]
+    declaration = declared("drawing_measure")
 
-    assert holders == ["shallow_research_agent"]
+    assert holders == []
+    assert declaration is not None and declaration.chat and declaration.scripts is Scripts.IN_THE_RUN
 
 
 async def test_a_region_name_from_the_file_cannot_break_out_of_its_sentence(store: _Store) -> None:
@@ -626,3 +631,35 @@ async def test_a_name_the_bff_finds_twice_asks_which_one_and_reads_nothing(
     text = await _run(operation="sheet")
 
     assert "Ambiguous: more than one document here is called" in text and store.reads == 0
+
+
+async def test_a_room_is_its_area_from_one_point_inside_with_its_stamp(store: _Store) -> None:
+    text = await _run(operation="room", **{"from": FLOOR.share(2.0, 1.0)})
+
+    assert "area: 12.000 m²" in text and "Provenance: vector_estimated" in text
+    assert "Room stamp inside the outline, as printed: Wohnen." in text
+    assert "Printed area in the room stamp: 12,00 m2 (agrees)." in text
+
+
+async def test_a_room_and_a_count_without_their_place_say_what_to_pass(store: _Store) -> None:
+    assert "pass `from` as [x, y] inside the room" in await _run(operation="room")
+    assert "Point at one symbol (`from`) or say what to count (`what`)." in await _run(operation="count")
+
+
+async def test_a_count_names_how_often_the_symbol_in_the_box_recurs(store: _Store) -> None:
+    (x0, y0), (x1, y1) = FLOOR.share(5.9, 0.7), FLOOR.share(7.4, 1.9)
+
+    text = await _run(operation="count", region=[min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)])
+
+    assert "count: 0 found, 0 more to check (the symbol pointed at, page 1" in text
+    assert "The symbol pointed at is one more: 1 with it." in text
+    assert "  pointed at: [" in text and "  1: [" not in text
+
+
+async def test_rooms_detected_lists_every_room_with_its_area_its_stamp_and_the_total(store: _Store) -> None:
+    text = await _run(operation="rooms_detected")
+
+    assert "rooms_detected: 4 room(s) on page 1, 4 with an area." in text
+    assert "Wohnen: 12.000 m² (interval" in text and "its stamp prints 12,00 m2 (agrees)" in text
+    assert "Total of the 4 measured room(s): 58.200 m²" in text and "ESTIMATED scale" in text
+    assert text.count("Point inside: [") == 4

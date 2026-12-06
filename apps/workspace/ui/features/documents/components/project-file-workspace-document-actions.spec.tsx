@@ -130,6 +130,20 @@ describe('ProjectFileWorkspace — saved tags survive reselect', () => {
     )
   })
 
+  it('opens the file menu on the first press right after „Fertig“ in the reading editor', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)
+
+    fireEvent.click(await findFileButton(/alpha\.txt/i))
+    await user.click(await screen.findByRole('button', { name: 'Correct' }))
+    await user.type(await screen.findByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeDefined())
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    await user.click(within(screen.getByRole('dialog')).getByTestId('document-actions-trigger'))
+    expect(await screen.findByRole('menuitem', { name: /rename/i })).toBeInTheDocument()
+  })
+
   it('shows the newly saved tag after switching away and back to the file', async () => {
     const user = userEvent.setup()
     renderWorkspace(<ProjectFileWorkspace projectId="proj-1" projectName="Test" collectionName="test-coll" />)

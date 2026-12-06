@@ -60,6 +60,19 @@ def apply_diversity_cap(ordered, top_k: int, max_per_document: int) -> list:
     return [ordered[index] for index in sorted(selected)]
 
 
+def open_file_first(ordered, max_per_document: int, reserve=()) -> list:
+    focus = turn_focus()
+    if focus is None:
+        return list(ordered)
+    lead = max_per_document if max_per_document > 0 else _MAX_CHUNKS_PER_DOC
+    leading = [chunk for chunk in ordered if focus.holds(chunk)][:lead]
+    leading = leading or [chunk for chunk in reserve if focus.holds(chunk)][:lead]
+    if not leading:
+        return list(ordered)
+    led = {id(chunk) for chunk in leading}
+    return leading + [chunk for chunk in ordered if id(chunk) not in led]
+
+
 def _noise_key(chunk) -> str:
     return getattr(chunk, "chunk_id", None) or str(getattr(chunk, "content", ""))
 
@@ -111,11 +124,7 @@ def merge_results(results, query: str, top_k: int, backend_name: str, max_per_do
             chunk.fusion_score = fused_score
         merged_chunks.append(chunk)
 
-    focus = turn_focus()
-    if focus:
-        matching = [chunk for chunk in merged_chunks if focus.holds(chunk)]
-        merged_chunks = matching if matching else merged_chunks
-
+    merged_chunks = open_file_first(merged_chunks, max_per_document)
     merged_top_k = apply_diversity_cap(merged_chunks, top_k, max_per_document)
 
     if mismatch_errors:

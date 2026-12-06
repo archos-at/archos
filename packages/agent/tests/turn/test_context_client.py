@@ -58,7 +58,7 @@ def opener(monkeypatch):
 def test_posts_only_query_and_echoes_signed_requester_bytes(request_context, opener, monkeypatch):
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
     blocks = client.fetch_turn_context(request_context, query="  Wie hoch?  ")
-    assert blocks == ContextBlocks("PROFILE", "MEMORY", "POLICY")
+    assert blocks == ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY")
     request = opener.open.call_args.args[0]
     assert request.full_url == "http://bff:3000/api/internal/turn-context"
     assert request.method == "POST"
@@ -94,7 +94,7 @@ def test_nullable_and_empty_context_is_valid(request_context, opener, values):
 
 def test_normalizes_each_block_using_existing_prompt_limits(request_context, opener):
     profile = "ö" * 3900 + "\n" + "x" * 500
-    memory = "m" * 2900 + "\n" + "x" * 500
+    memory = "m" * 2300 + "\n" + "x" * 500
     instructions = "i" * 1600
     opener.open.return_value.read.return_value = json.dumps(
         {
@@ -107,7 +107,7 @@ def test_normalizes_each_block_using_existing_prompt_limits(request_context, ope
     ).encode("utf-8")
     blocks = client.fetch_turn_context(request_context)
     assert blocks.project_context == "ö" * 3900
-    assert blocks.project_memory == "m" * 2900
+    assert blocks.project_memory == "m" * 2300
     assert blocks.org_instructions == "i" * 1500 + "\n" + ORG_INSTRUCTIONS_TRUNCATED_MARKER
 
 
@@ -267,7 +267,7 @@ def test_server_timing_is_recorded_as_phase_facts(request_context, opener):
         "bff_cross_project_ms": 2.0,
         "bff_total_ms": 830.1,
     }
-    assert replace(blocks, timing={}) == ContextBlocks("PROFILE", "MEMORY", "POLICY")
+    assert replace(blocks, timing={}) == ContextBlocks("PROFILE", "MEMORY", "POLICY", recalled_memory="MEMORY")
 
 
 @pytest.mark.parametrize(
@@ -295,12 +295,52 @@ def test_an_older_bff_without_base_knowledge_reads_as_none(request_context, open
     assert client.fetch_turn_context(request_context).base_knowledge is None
 
 
-def test_base_knowledge_rides_after_the_memory_tagged():
-    assert client.with_base_knowledge("MEMORY", None) == "MEMORY"
-    assert client.with_base_knowledge(None, "- a") == "<office_base_knowledge>\n- a\n</office_base_knowledge>"
-    assert client.with_base_knowledge("MEMORY", "- a") == (
-        "MEMORY\n\n<office_base_knowledge>\n- a\n</office_base_knowledge>"
+def test_each_memory_category_arrives_on_its_own_and_is_bounded_on_its_own(request_context, opener):
+    folders = "FOLDER_DESCRIPTIONS v1\n" + "\n".join(f'- [Projekt | 0{i}] "{"Ordner " * 30}"' for i in range(12))
+    opener.open.return_value.read.return_value = json.dumps(
+        {
+            "data": {
+                "projectContext": None,
+                "projectMemory": 'PROJECT_MEMORY v1\n- [fact] "GK 4"',
+                "standingProjectMemory": 'PROJECT_MEMORY v1\n- [fact] "Tiefgarage"',
+                "proposalDecisions": 'PROPOSAL_DECISIONS v1\n- [accepted] "Ordner angelegt"',
+                "reviewDecisions": None,
+                "folderDescriptions": folders,
+                "officeFolderDescriptions": 'OFFICE_FOLDER_DESCRIPTIONS v1\n- [Bürobibliothek | Vorlagen] "Vorlagen"',
+                "officeMemory": 'OFFICE_MEMORY v1\n- [org-wide | decision] "Schleuse"',
+                "recalledMemory": None,
+                "unavailable": ["reviewDecisions"],
+                "orgInstructions": None,
+            }
+        }
+    ).encode("utf-8")
+    blocks = client.fetch_turn_context(request_context)
+    assert blocks.project_memory == 'PROJECT_MEMORY v1\n- [fact] "GK 4"'
+    assert blocks.standing_memory == 'PROJECT_MEMORY v1\n- [fact] "Tiefgarage"'
+    assert blocks.office_memory.startswith("OFFICE_MEMORY v1")
+    assert blocks.office_folder_descriptions.startswith("OFFICE_FOLDER_DESCRIPTIONS v1")
+    assert blocks.recalled_memory is None, "a BFF that sends standing notes says what it recalled beyond them"
+    assert blocks.unavailable == frozenset({"reviewDecisions"})
+    assert blocks.proposal_decisions.startswith("PROPOSAL_DECISIONS v1")
+    assert blocks.review_decisions is None
+    assert blocks.folder_descriptions.startswith("FOLDER_DESCRIPTIONS v1")
+    assert len(folders) > 2400 >= len(blocks.folder_descriptions) > 2000
+
+
+def test_an_older_bff_that_sends_one_composite_is_read_by_its_headers(request_context, opener):
+    composite = (
+        'PROJECT_MEMORY v1\n- [fact] "GK 4"\n\nPROPOSAL_DECISIONS v1\n- [declined] "GK 5"\n\n'
+        'FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"'
     )
+    opener.open.return_value.read.return_value = json.dumps(
+        {"data": {"projectContext": None, "projectMemory": composite, "orgInstructions": None}}
+    ).encode("utf-8")
+    blocks = client.fetch_turn_context(request_context)
+    assert blocks.project_memory == 'PROJECT_MEMORY v1\n- [fact] "GK 4"'
+    assert blocks.proposal_decisions == 'PROPOSAL_DECISIONS v1\n- [declined] "GK 5"'
+    assert blocks.folder_descriptions == 'FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"'
+    assert (blocks.standing_memory, blocks.review_decisions) == (None, None)
+    assert blocks.recalled_memory == blocks.project_memory, "an older BFF's ranked notes all go to the turn note"
 
 
 def test_base_knowledge_labels_are_read_as_records_and_bounded(request_context, opener):

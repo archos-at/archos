@@ -391,7 +391,7 @@ class UploadOrchestratorImpl {
       abortController,
     }
 
-    this.pollJobStatus()
+    void this.pollJobStatus()
   }
 
   askNow(): void {
@@ -477,7 +477,7 @@ class UploadOrchestratorImpl {
         }
 
         this.lastLoadedSessionId = null
-        this.loadFilesForSession(collectionName)
+        void this.loadFilesForSession(collectionName)
         return
       }
 

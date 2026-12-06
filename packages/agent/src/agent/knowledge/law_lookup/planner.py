@@ -59,7 +59,7 @@ def apply_org_llm_policy(llm):
     from agent.common.model_overrides import AgentGroup
 
     try:
-        return apply_model_override(apply_org_credential(llm), AgentGroup.DEEP_RESEARCH_ROUTER)
+        return apply_model_override(apply_org_credential(llm), AgentGroup.SMALL)
     except Exception:  # noqa: BLE001
         logger.warning("law_lookup: could not apply org LLM policy to an auxiliary model", exc_info=True)
         return apply_zdr_routing(llm)

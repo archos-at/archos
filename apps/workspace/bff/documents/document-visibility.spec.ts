@@ -86,12 +86,22 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/annotations/set-aside-repository.ts#listSetAsideFindings|documentAnnotations':
+    'The findings set aside on a document the creation read through `getAccessibleDocument` (write) and on its earlier revisions the revision links resolved for the same reader; each earlier one is read again through `getAccessibleDocument` before its places are used.',
   'lib/inbound-mail/review-read-repository.ts#findThreadDocuments|documentVersions':
     'A correlated count beside the thread document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/review-read-repository.ts#findCandidateDocuments|documentVersions':
     'A correlated count beside the document the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A number, no fact.',
   'lib/inbound-mail/receive-repository.ts#findScreenedRevisionCandidates|documentVersions':
     'The newest version time orders the documents the same query lets through `documentVisibleTo(SCREENED_ONLY)`. A timestamp, no fact.',
+  'lib/annotation-photos/repository.ts#findPhotoWithItem|documentAnnotations':
+    "Who an item's photo is shown to, on a sheet the reader passed first: `getAccessibleDocument` for the office, the guest link's one sheet for a guest.",
+  'lib/review-meetings/repository.ts#versionNumberOf|documentVersions':
+    'The number of the published version of a sheet the minutes draft read through `getAccessibleDocument` first. A number, no fact.',
+  'lib/documents/sheet-revisions-repository.ts#listIssuedRevisions|documentVersions':
+    "A sheet's revisions, after `getAccessibleDocument` read the sheet: the revisions list and one revision, and the older-file check before an upload replaces it.",
+  'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
+    "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
@@ -138,11 +148,15 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'One Anmerkung of a document the service read through `getAccessibleDocument` first.',
   'lib/annotations/repository.ts#findDocumentAnnotation|documentVersions':
     'The Fassung number it was set on, of that same document.',
+  'lib/annotations/repository.ts#listFindingSiblings|documentAnnotations':
+    "The other marks of a finding's group (migration 0286), by id, number and page only; the service names one to a reader who may open its document (`linkedDocuments`, through `getAccessibleDocument`), and drops the rest.",
   'lib/annotations/repository.ts#insertDocumentAnnotations|documentAnnotations':
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
     "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
-  'lib/annotations/repository.ts#listReplies|documentAnnotationReplies':
+  'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
+    "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
+  'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
     "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
@@ -150,6 +164,16 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The estate tree's Fassung count, a subquery correlated to the outer row's `documents.id`; the outer query, and its join to the published version, read `documents` under the search reach (`reachWhere`) or `documentVisibleTo` itself.",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
+  'lib/annotations/sheet-number-floor.ts#sheetNumberFloor|documentAnnotations':
+    "The revision-changes job's number floor: the highest item number on the earlier revisions of a sheet the job read through `findDocumentInOrg(SCREENED_ONLY)` and resolved through its revision links. A number, no fact.",
+  'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
+    'Which findings of a comparison already stand as items, keyed by the comparison of a document the revision-changes job read first. Indexes, no fact.',
+  'lib/drawing-reviews/repository.ts#findReview|documentVersions':
+    "The revision number of a review's round, of a document the service read through `getAccessibleDocument` / `requireWritableDocument`, or the annotation service read first.",
+  'lib/drawing-reviews/repository.ts#listReviews|documentVersions':
+    "Each round's revision number, of a document read the same way as for `findReview`.",
+  'lib/drawing-reviews/repository.ts#insertNotes|documentAnnotations':
+    "The change items among the ids a person notes, of a document `noteChanges` read through `getAccessibleDocument` first.",
   'lib/drawing-calibrations/repository.ts#setDrawingCalibration|drawingCalibrations':
     "The page's active calibrations, under the insert's lock, to supersede the same region or refuse an overlap, for a document `setCalibration` read through `getAccessibleDocument(…, 'write')` first.",
 
@@ -182,6 +206,22 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
   },
+  'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `getAccessibleDocument` just read for this reader, to name its IfcProject in the BCF file.',
+  },
+  'lib/annotations/bcf-import.ts#importAnnotationsBcf': {
+    makes: ['internal:reloaded'],
+    why: 'The model of the document `requireWritableDocument` just read for this writer, to match the file to its elements.',
+  },
+  'lib/annotations/viewpoint-carry.ts#readyModelOf': {
+    makes: ['internal:reloaded'],
+    why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
+  },
+  'lib/annotations/view-place.ts#requireMarkPlaces': {
+    makes: ['internal:reloaded'],
+    why: 'Whether a document this request already read for the writer is a building model, and which of its elements a new mark names.',
+  },
   'lib/bim/model-service.ts#getModelForDocument': {
     makes: ['internal:reloaded'],
     why: 'The model of a document this request just loaded through `findDocumentForSession`.',
@@ -189,6 +229,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/drawing-calibrations/page-read.ts#activeCalibrationsOfPage': {
     makes: ['internal:reloaded'],
     why: "The measuring tool's read of a page's active calibrations: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
+  },
+  'lib/drawing-symbol-sorting/page-read.ts#symbolSortingOfPage': {
+    makes: ['internal:reloaded'],
+    why: "The counting tool's read of a page's stored symbol sorting: `GET /api/internal/document-file` resolved the document under the turn's signed scope a moment ago and passes its id and version.",
   },
   'lib/bim/query.ts#runBimQuery': {
     makes: ['internal:reloaded'],
@@ -238,6 +282,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: "The permit writer resolves the document the ingest just read (service token, no person); the search serves its record only through SCREENED_ONLY.",
   },
+  'lib/sheets/repository.ts#findMappableDocument': {
+    makes: ['internal:ingest'],
+    why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
+  },
   'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
   'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
   'lib/documents/extraction-jobs.ts#jobStillOwnsRow': { makes: ['internal:ingest'], why: 'A background job asks whether the row is still its own.' },
@@ -253,10 +301,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/agent-document.ts#recordGeneratedDraft': {
     makes: ['internal:just-written'],
     why: "Reads back the agent's own document or file it just filed, to record its draft version.",
-  },
-  'lib/documents/research-report.ts#openReviewRound': {
-    makes: ['internal:just-written'],
-    why: "Reads back the agent's report it just filed, to open its review.",
   },
   'lib/tasks/service.ts#fileResultFor': {
     makes: ['internal:just-written'],
@@ -322,6 +366,10 @@ const GUARDED_TABLES: Record<string, string> = {
   pilotiChanges: 'agent_changes',
   // The scale a person set for a region of a page of one version (migration 0236): a document fact.
   drawingCalibrations: 'drawing_calibrations',
+  // The agent's sorting of a page's symbols into the kinds it names, per version (migration 0296): document facts.
+  drawingSymbolKinds: 'drawing_symbol_kinds',
+  drawingSymbolGroups: 'drawing_symbol_groups',
+  drawingSymbolGroupKinds: 'drawing_symbol_group_kinds',
 }
 
 function documentRelations(): Set<string> {

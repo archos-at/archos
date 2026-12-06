@@ -10,7 +10,6 @@ import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
 import { LEVEL_SEARCH_DEBOUNCE_MS, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
-import { DEFAULT_FILE_SORT, type FileSort } from '../lib/file-sort'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
 import { mergeById } from '../lib/merge-by-id'
 import { useFileSearch } from './use-file-search'
@@ -20,7 +19,9 @@ import { useFolderTree } from './use-folder-tree'
 import { useLevelListing } from './use-level-listing'
 import { useLinkedDocuments } from './use-linked-documents'
 import { useFolderParam } from './use-folder-param'
+import { useSortPreference } from './use-sort-preference'
 import { useViewPreference } from './use-view-preference'
+import { useSearchWithin } from './use-search-within'
 
 export function useFileWorkspaceListing({
   shelf,
@@ -41,8 +42,9 @@ export function useFileWorkspaceListing({
   const [chosenView, selectView] = useViewPreference()
   const [selectedFolderId, selectFolder] = useFolderParam()
   const [filters, setFilters] = useState<FileFilters>(NO_FILE_FILTERS)
-  const [sort, setSort] = useState<FileSort>(DEFAULT_FILE_SORT)
-  const search = useFileSearch(shelf.endpoints)
+  const [sort, setSort] = useSortPreference()
+  const within = useSearchWithin()
+  const search = useFileSearch(shelf.endpoints, within.folderId)
   const serverQuery = useDebouncedValue(search.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
 
   const wholeShelf = readsWholeShelf(filters, sort, canCollaborate)
@@ -81,13 +83,15 @@ export function useFileWorkspaceListing({
 
   const levelSort = levelSortOf(sort)
   const searchingServer = serverQuery !== ''
-  const levelFolderId = searchingServer || tree.error ? undefined : selectedFolderId
+  const searchFolderId = tree.error ? null : within.folderId
+  const levelFolderId = tree.error ? undefined : searchingServer ? (searchFolderId ?? undefined) : selectedFolderId
   const levelRequest = useMemo((): Omit<LevelPageRequest, 'limit'> | null => {
     if (!pagedView || levelSort === null) return null
     return {
       list: shelf.endpoints.list,
       listParams: shelf.endpoints.listParams,
       folderId: levelFolderId,
+      subtree: searchingServer && searchFolderId !== null,
       sort: levelSort,
       dir: sort.direction,
       q: searchingServer ? serverQuery : undefined,
@@ -102,6 +106,7 @@ export function useFileWorkspaceListing({
     shelf.endpoints.list,
     shelf.endpoints.listParams,
     levelFolderId,
+    searchFolderId,
     searchingServer,
     serverQuery,
     filters.statuses,
@@ -115,7 +120,7 @@ export function useFileWorkspaceListing({
   )
   const level = useLevelListing({
     request: levelRequest,
-    resetKey: searchingServer ? 'search' : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
+    resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
   })
 
@@ -177,6 +182,8 @@ export function useFileWorkspaceListing({
     sort,
     setSort,
     search,
+    within,
+    searchFolderId,
     wholeShelf,
     detailsWanted,
     setDetailsWanted,

@@ -16,8 +16,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
-  requireSkillsEnabled: vi.fn().mockReturnValue(null),
-  requireTaskAutomationEnabled: vi.fn().mockReturnValue(null),
+  requireAutomationEnabled: vi.fn().mockReturnValue(null),
   requireFeature: vi.fn().mockReturnValue(null),
 }))
 
@@ -25,8 +24,9 @@ vi.mock('@/lib/tasks/service', () => ({
   listTaskRunViews: vi.fn(),
 }))
 
-import { FEATURE_FLAGS, requireFeature, requireTaskAutomationEnabled } from '@/lib/authz/feature-flags'
+import { FEATURE_FLAGS, requireAutomationEnabled, requireFeature } from '@/lib/authz/feature-flags'
 import { listTaskRunViews } from '@/lib/tasks/service'
+import * as route from './route'
 import { GET } from './route'
 
 const PROJECT = '11111111-1111-4111-8111-111111111111'
@@ -70,17 +70,17 @@ describe('GET /api/projects/[id]/runs', () => {
     expect(listTaskRunViews).not.toHaveBeenCalled()
   })
 
-  it('reads one task’s history without the task-automation gate, as the schedule drawer always did', async () => {
-    vi.mocked(requireTaskAutomationEnabled).mockReturnValue(
+  it('reads no task history while task automation is off, a single task’s included', async () => {
+    vi.mocked(requireAutomationEnabled).mockReturnValue(
       Response.json({ error: 'feature-disabled' }, { status: 403 }),
     )
 
-    expect((await get(`?taskId=${TASK}`)).status).toBe(200)
+    expect((await get(`?taskId=${TASK}`)).status).toBe(403)
     expect((await get()).status).toBe(403)
   })
 
   it('lists the deep-research runs under the deep-research entitlement, not the task gates', async () => {
-    vi.mocked(requireTaskAutomationEnabled).mockReturnValue(
+    vi.mocked(requireAutomationEnabled).mockReturnValue(
       Response.json({ error: 'feature-disabled' }, { status: 403 }),
     )
 
@@ -94,6 +94,10 @@ describe('GET /api/projects/[id]/runs', () => {
 
     expect((await get('?kind=deep-research')).status).toBe(403)
     expect(listTaskRunViews).not.toHaveBeenCalled()
+  })
+
+  it('no longer starts a run: the route has no POST', () => {
+    expect('POST' in route).toBe(false)
   })
 
   it('refuses a kind outside the task vocabulary', async () => {

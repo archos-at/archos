@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { filesCopy } from '@/i18n/namespaces/files'
 
@@ -142,16 +142,18 @@ import { useFileUpload } from './use-file-upload'
 import { installFakeXhr, type FakeXhrHandle } from '@/test-utils/xhr-mock'
 import { CHAT, makeFile } from './use-file-upload.fixtures'
 
+type SessionFetch = (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; json?: () => Promise<unknown> }>
+
 describe('useFileUpload — chat attachments', () => {
   let xhr: FakeXhrHandle
-  let fetchMock: ReturnType<typeof vi.fn>
+  let fetchMock: Mock<SessionFetch>
 
   beforeEach(() => {
     vi.clearAllMocks()
     uuidState.count = 0
     mockDocumentsStoreState.trackedFiles = []
     xhr = installFakeXhr()
-    fetchMock = vi.fn()
+    fetchMock = vi.fn<SessionFetch>()
     vi.stubGlobal('fetch', fetchMock)
   })
 

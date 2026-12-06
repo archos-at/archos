@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { identityInk } from '@/components/ui/avatar-identity'
+import { paperInk } from '@/components/ui/avatar-identity'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { AnnotationView } from '@/lib/annotations/types'
@@ -24,7 +24,7 @@ export function PeerSelection({
   const t = useTranslations(filesCopy)
   const first = selectors[0]
   if (!first) return null
-  const ink = identityInk(first.peer.userId)
+  const ink = paperInk(first.peer.userId)
   const names = tagged.map((state) => firstName(state.peer.name))
   const tag = names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0]
   const region = annotation.shape === 'region' && annotation.w && annotation.h ? annotation : null
@@ -49,7 +49,7 @@ export function PeerSelection({
       {tag && (
         <span
           className={cn(
-            'pointer-events-none absolute z-20 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-background shadow-sm',
+            'pointer-events-none absolute z-20 rounded-full px-1.5 py-px text-[10px] leading-4 font-medium whitespace-nowrap text-paper-ink-foreground shadow-sm',
             region
               ? above
                 ? '-translate-x-full -translate-y-[calc(100%+4px)]'

@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-11
 fixes:
   - >
     When you stop a document that is being read, it now stays stopped: it no

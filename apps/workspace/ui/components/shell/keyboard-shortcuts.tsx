@@ -28,7 +28,7 @@ export interface KeyboardShortcutsProps {
   canViewOrganization: boolean
   showKnowledge?: boolean
   showModels?: boolean
-  showSkills?: boolean
+  showAutomation?: boolean
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
   canCollaborate?: boolean
@@ -41,7 +41,7 @@ export function KeyboardShortcuts({
   canViewOrganization,
   showKnowledge = false,
   showModels = false,
-  showSkills = false,
+  showAutomation = false,
   canAccessOfficeShelf = false,
   canAccessOfficeStandards = false,
   canCollaborate = false,
@@ -62,7 +62,7 @@ export function KeyboardShortcuts({
     () => ({
       canViewOrganization,
       showKnowledge,
-      showSkills,
+      showAutomation,
       showModels,
       canAccessOfficeShelf,
       canAccessOfficeStandards,
@@ -73,7 +73,7 @@ export function KeyboardShortcuts({
     [
       canViewOrganization,
       showKnowledge,
-      showSkills,
+      showAutomation,
       showModels,
       canAccessOfficeShelf,
       canAccessOfficeStandards,
@@ -150,7 +150,7 @@ export function KeyboardShortcuts({
         canViewOrganization={canViewOrganization}
         showKnowledge={showKnowledge}
         showModels={showModels}
-        showSkills={showSkills}
+        showAutomation={showAutomation}
         canAccessOfficeShelf={canAccessOfficeShelf}
         canAccessOfficeStandards={canAccessOfficeStandards}
         canCollaborate={canCollaborate}

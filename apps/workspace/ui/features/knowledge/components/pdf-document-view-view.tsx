@@ -24,7 +24,7 @@ import { PdfPageCanvas } from './pdf-page-canvas'
 import type { PdfDocumentViewController } from './use-pdf-document-view-controller'
 
 export function PdfDocumentViewView({ controller }: { controller: PdfDocumentViewController }) {
-  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, title, toolbarLead, viewSignal, zoom, zoomRef, zoomTo } = controller
+  const { Ground, activeHit, announced, bleed, className, closeSearch, copied, copyQuote, currentPage, defaultAspect, doc, fit, fitAgain, goToPage, handleMiss, handlePassage, highlight, highlightColor, hit, hits, loadState, maxZoom, maxZoomRef, onFindSimilar, onKeyDown, onLoadError, openSearch, page, pageOverlay, pages, passageMissing, ping, query, quote, quoteFormat, radius, railOpen, regionsOnPage, registerPage, registerWidth, revealCited, scrollRef, searchFocus, searchMarks, searchOpen, setAttempt, setContentNode, setFit, setPassword, setQuery, setRailOpen, setZoom, src, stackTransform, stepHit, t, targetWidth, stageHead, stageCorner, title, toolbarLead, toolbarLeadFirst, controls, toolbarZoomLead, toolbarTrail, viewSignal, zoom, zoomRef, zoomTo } = controller
   if (loadState === 'failed' && onLoadError) return null
   if (loadState === 'failed' || loadState === 'locked' || loadState === 'wrong-password') {
     return (
@@ -56,7 +56,7 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
     >
       <Ground className={cn('flex min-h-0 flex-1 flex-row', bleed && 'phone:rounded-none phone:border-0')}>
         {/* A rail of one thumbnail is a 150px column that says „1". */}
-        {doc && railOpen && doc.numPages > 1 && (
+        {doc && railOpen && doc.numPages > 1 && controls === 'full' && (
           <PdfThumbnailRail
             doc={doc}
             pages={pages}
@@ -155,8 +155,9 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               thing worth saying about a citation — that its passage could not
               be found. Over the document rather than in a row above it, so the
               row never steals the document's height. */}
-          {(searchOpen || passageMissing) && (
+          {(searchOpen || passageMissing || stageHead) && (
             <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex flex-col items-center gap-2 px-3">
+              {!searchOpen && !passageMissing && stageHead}
               {searchOpen && (
                 <PdfSearchBar
                   key={searchFocus}
@@ -177,6 +178,8 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               )}
             </div>
           )}
+
+          {stageCorner && <div className="absolute top-3 left-3 z-30">{stageCorner}</div>}
 
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
             <PdfControls
@@ -201,6 +204,10 @@ export function PdfDocumentViewView({ controller }: { controller: PdfDocumentVie
               hasRail={doc ? doc.numPages > 1 : false}
               onToggleRail={() => setRailOpen((open) => !open)}
               lead={toolbarLead}
+              leadFirst={toolbarLeadFirst}
+              compact={controls === 'compact'}
+              zoomLead={toolbarZoomLead}
+              trail={toolbarTrail}
             />
           </div>
         </div>

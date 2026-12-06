@@ -7,12 +7,13 @@ export const GET = apiRoute(
   async ({ session, request }) => {
     const gated = requireSkillsEnabled(session)
     if (gated) return gated
-    const { query, limit } = parseQuery(request, skillSearchQuerySchema)
-    return searchSkills(session, query, limit)
+    const { query, limit, projectId } = parseQuery(request, skillSearchQuerySchema)
+    return searchSkills(session, query, limit, projectId)
   },
   {
     authz: {
-      enforcedBy: 'searchSkills (org member: reading a procedure is use, not administration)',
+      enforcedBy:
+        'searchSkills (org member: reading a procedure is use, not administration; with projectId, authorize project:view)',
     },
   }
 )

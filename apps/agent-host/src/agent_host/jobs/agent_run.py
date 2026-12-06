@@ -83,15 +83,4 @@ def _dict_state(input_text: str, data_sources, available_documents, fields: dict
 
 
 async def _run_with_reader_controls(agent, state: Any, monitor: CancellationMonitor, event_store) -> Any:
-    from agent.agents.deep_researcher.control import bind_added_documents
-    from agent.agents.deep_researcher.control import bind_write_now
-    from agent.agents.deep_researcher.control import reset_added_documents
-    from agent.agents.deep_researcher.control import reset_write_now
-
-    token = bind_write_now(monitor.write_now)
-    added_token = bind_added_documents(monitor.added_documents)
-    try:
-        return await run_with_cancellation(agent.run(state), monitor, event_store=event_store)
-    finally:
-        reset_added_documents(added_token)
-        reset_write_now(token)
+    return await run_with_cancellation(agent.run(state), monitor, event_store=event_store)

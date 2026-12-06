@@ -3,20 +3,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Callable
 from typing import Any
-
-from agent.common.plan_documents import PlanDocument
-from agent.common.plan_documents import sanitize_plan_documents
 
 from .event_store import BatchingEventStore
 from .event_store import EventStore
 
 logger = logging.getLogger(__name__)
-
-WRITE_NOW_EVENT_TYPE = "job.write_now_requested"
-DOCUMENT_ADDED_EVENT_TYPE = "job.document_added"
-CONTROL_EVENT_TYPES = (WRITE_NOW_EVENT_TYPE, DOCUMENT_ADDED_EVENT_TYPE)
 
 
 class CancellationMonitor:
@@ -30,10 +22,6 @@ class CancellationMonitor:
         self.job_id = job_id
         self.poll_interval = poll_interval
         self._cancelled = asyncio.Event()
-        self.write_now = asyncio.Event()
-        self.added_documents: list[PlanDocument] = []
-        self.on_document_added: Callable[[PlanDocument], None] | None = None
-        self._last_event_id = 0
         self._monitor_task: asyncio.Task | None = None
 
     @property
@@ -67,34 +55,7 @@ class CancellationMonitor:
             logger.info("Cancellation detected for job %s (status: %s)", self.job_id, job.status)
             self._cancelled.set()
             return True
-        events = await EventStore.get_events_async(
-            self.db_url, self.job_id, after_id=self._last_event_id, event_types=CONTROL_EVENT_TYPES
-        )
-        self._note_control_events(events)
         return False
-
-    def _note_control_events(self, events: list[dict]) -> None:
-        for event in events:
-            event_id = event.get("_id")
-            if isinstance(event_id, int) and event_id > self._last_event_id:
-                self._last_event_id = event_id
-            if event.get("type") == WRITE_NOW_EVENT_TYPE:
-                logger.info("Write-now requested for job %s", self.job_id)
-                self.write_now.set()
-            elif event.get("type") == DOCUMENT_ADDED_EVENT_TYPE:
-                self._note_added_document(event.get("data"))
-
-    def _note_added_document(self, data: Any) -> None:
-        docs = sanitize_plan_documents({"basis": [data]}) if isinstance(data, dict) else None
-        if docs is None:
-            return
-        doc = docs.basis[0]
-        if any(d.name.casefold() == doc.name.casefold() for d in self.added_documents):
-            return
-        logger.info("Document added to the Grundlage of job %s: %s", self.job_id, doc.name)
-        self.added_documents.append(doc)
-        if self.on_document_added is not None:
-            self.on_document_added(doc)
 
     def start(self) -> None:
         if self._monitor_task is None:

@@ -101,7 +101,7 @@ export function PersonalMemoryPanel(): JSX.Element {
 
   const topics = useMemo(() => summarizeTopics(notes ?? []), [notes])
   const topicNames = useMemo(() => topics.map((topic) => topic.name), [topics])
-  const reload = useCallback((): Promise<void> => load({ cancelled: false }), [load])
+  const reload = useCallback((): void => void load({ cancelled: false }), [load])
 
   const saveFailure = (error: unknown): string => {
     const kind = refusedKind(error)
@@ -248,6 +248,7 @@ export function PersonalMemoryPanel(): JSX.Element {
               label={note.pinned ? t('unpin') : t('pin')}
               title={note.pinned ? t('unpinTitle') : t('pinTitle')}
               onClick={() => void togglePin(note)}
+              attr="memory-personal-pin"
               disabled={busy}
             />
             <MemoryNoteAction
@@ -255,6 +256,7 @@ export function PersonalMemoryPanel(): JSX.Element {
               label={t('edit')}
               title={t('edit')}
               onClick={() => startEdit(note)}
+              attr="memory-personal-edit"
               disabled={busy}
             />
             <MemoryNoteAction
@@ -262,6 +264,7 @@ export function PersonalMemoryPanel(): JSX.Element {
               label={t('remove')}
               title={t('removeTitle')}
               onClick={() => setRemovingId(note.id)}
+              attr="memory-personal-delete"
               disabled={busy}
               destructive
             />
@@ -287,6 +290,7 @@ export function PersonalMemoryPanel(): JSX.Element {
           variant="secondary"
           size="sm"
           onClick={() => setAdding(true)}
+          data-attr="memory-personal-add"
           className={adding ? 'pointer-events-none invisible' : undefined}
           tabIndex={adding ? -1 : undefined}
           aria-hidden={adding || undefined}
@@ -346,7 +350,7 @@ export function PersonalMemoryPanel(): JSX.Element {
               <Button variant="ghost" size="sm" onClick={closeAdd} disabled={addBusy}>
                 {t('cancel')}
               </Button>
-              <Button size="sm" onClick={() => void submitAdd()} disabled={addBusy || addContent.trim().length === 0}>
+              <Button size="sm" onClick={() => void submitAdd()} disabled={addBusy || addContent.trim().length === 0} data-attr="memory-personal-add-save">
                 {t('addSubmit')}
               </Button>
             </div>
@@ -377,7 +381,7 @@ export function PersonalMemoryPanel(): JSX.Element {
           number of notes and that it cannot be undone. */}
       {!loadFailed && notes !== null && notes.length > 0 && (
         <div className="flex justify-end">
-          <Button variant="secondary" size="sm" onClick={() => setConfirmingClear(true)} disabled={clearing}>
+          <Button variant="secondary" size="sm" onClick={() => setConfirmingClear(true)} disabled={clearing} data-attr="memory-personal-clear">
             <Trash2 className="text-destructive size-4" aria-hidden />
             {t('removeAll')}
           </Button>

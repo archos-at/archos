@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-27
 fixes:
   - >
     If processing a new version stops halfway, search finds only the

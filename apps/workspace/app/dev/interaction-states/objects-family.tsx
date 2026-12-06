@@ -88,7 +88,7 @@ function FolderSheet({ state }: { state?: ForcedState }): JSX.Element {
   return (
     <Forced state={state} className="w-full">
       <div className="group w-full">
-        <FolderCardFrame editing={false} onOpen={() => undefined} openLabel="Brandschutz 2 Elemente öffnen">
+        <FolderCardFrame folderId="fire-safety" editing={false} onOpen={() => undefined} openLabel="Brandschutz 2 Elemente öffnen">
           <span className="flex h-14 min-w-0 flex-1 items-center gap-3 px-3">
             <Folder className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.6} aria-hidden />
             <span className="grid min-w-0 flex-1">

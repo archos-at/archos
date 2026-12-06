@@ -110,7 +110,7 @@ went through an ADR rather than a weekend:
 | A blob store | SeaweedFS ([ADR-0005](../adr/0005-object-storage-for-documents-minio.md), [ADR-0043](../adr/0043-seaweedfs-split-topology-and-per-tenant-buckets.md)) |
 | An LLM trace viewer | Langfuse ([ADR-0044](../adr/0044-langfuse-durable-llm-observability.md)) |
 | A log pane, error tracking | PostHog ([ADR-0100](../adr/0100-posthog-is-the-product-platform-and-langfuse-feeds-it.md)); the Aspire dashboard of [ADR-0029](../adr/0029-aspire-dashboard-telemetry.md) is retired |
-| A changelog pipeline | reno |
+| A changelog pipeline | `scripts/release_notes.py` ([release-notes.md](release-notes.md)) |
 | A skill installer | apm |
 
 The move, before the second hundred lines of anything general: search for the

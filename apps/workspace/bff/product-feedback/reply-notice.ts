@@ -7,6 +7,7 @@ import { emitInboxItems, type InboxEmission } from '@/lib/inbox/service'
 import { listCustomerVisibleMessages } from '@/lib/posthog-support/client'
 import { posthogSupportConfigFromEnv } from '@/lib/posthog-support/config'
 import { PosthogSupportUnavailableError, type SupportMessage } from '@/lib/posthog-support/types'
+import { plainExcerptText } from './feedback-images'
 import {
   advanceReporterNotifiedAt,
   findProductFeedbackByTicketId,
@@ -59,8 +60,8 @@ export function replyEmission(
     groupKey: inboxGroupKey(FEEDBACK_REPLY_INBOX_TYPE, 'product_feedback', report.id),
     occurrences: replies.length,
     payload: {
-      subject: clip(report.message, SUBJECT_MAX),
-      excerpt: latest ? clip(latest.content, EXCERPT_MAX) : undefined,
+      subject: clip(plainExcerptText(report.message), SUBJECT_MAX),
+      excerpt: latest ? clip(plainExcerptText(latest.content), EXCERPT_MAX) : undefined,
       related: latest?.authorName ?? undefined,
       kind: report.kind,
     },

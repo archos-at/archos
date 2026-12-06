@@ -114,8 +114,7 @@ const mockLayoutState = () => ({
   toggleDataSource: mockToggleDataSource,
   setEnabledDataSources: mockSetEnabledDataSources,
   fetchDataSources: mockFetchDataSources,
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
 })
 
 type MockLayoutState = ReturnType<typeof mockLayoutState>
@@ -335,6 +334,17 @@ describe('InputArea', () => {
       expect(screen.getByRole('textbox')).toHaveValue('my own in-progress text')
       expect(mockDrafts['session-1']).toBe('my own in-progress text')
       expect(mockComposerPrefill).toBeNull()
+    })
+
+    test('a replacing prefill, which the person confirmed, takes the place of the draft and is not sent', () => {
+      mockDrafts = { 'session-1': 'my own in-progress text' }
+      mockComposerPrefill = { text: 'Was bedeutet das für das 1. OG?', replace: true }
+
+      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
+
+      expect(screen.getByRole('textbox')).toHaveValue('Was bedeutet das für das 1. OG?')
+      expect(mockDrafts['session-1']).toBe('Was bedeutet das für das 1. OG?')
+      expect(mockSendMessage).not.toHaveBeenCalled()
     })
   })
 

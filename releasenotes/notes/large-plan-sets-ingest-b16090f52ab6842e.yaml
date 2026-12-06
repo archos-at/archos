@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-18
 fixes:
   - >
     Large plan sets with many drawings now upload and become searchable instead

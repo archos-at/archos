@@ -88,6 +88,23 @@ export function isValidMimeType(
   return config.acceptedMimeTypes.some((m) => m.toLowerCase() === normalized)
 }
 
+export type UploadRefusal =
+  | { code: 'INVALID_TYPE'; reason?: 'image-vlm-unavailable' }
+  | { code: 'FILE_TOO_LARGE'; limit: number }
+
+export function uploadRefusal(
+  file: Pick<File, 'name' | 'size'>,
+  config: FileUploadConfig = DEFAULT_CONFIG
+): UploadRefusal | null {
+  if (!isValidFileExtension(file.name, config)) {
+    return config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
+      ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
+      : { code: 'INVALID_TYPE' }
+  }
+  const limit = isIfcFilename(file.name) && config.maxIfcFileSize > 0 ? config.maxIfcFileSize : config.maxFileSize
+  return file.size > limit ? { code: 'FILE_TOO_LARGE', limit } : null
+}
+
 export function createEmptyValidationContext(): ValidationContext {
   return {
     existingTotalSize: 0,
@@ -132,34 +149,30 @@ export function validateFileUpload(
       continue
     }
 
-    if (!isValidFileExtension(file.name, config)) {
-      const isImageBlockedByVlm =
-        config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
+    const refusal = uploadRefusal(file, config)
+    if (refusal?.code === 'INVALID_TYPE') {
+      const isImageBlockedByVlm = refusal.reason === 'image-vlm-unavailable'
       fileErrors.push({
         file,
         code: 'INVALID_TYPE',
         message: isImageBlockedByVlm
           ? `"${file.name}" needs a configured vision model (VLM) to upload.`
           : `"${file.name}" is not a supported file type. Accepted: ${config.acceptedTypes}`,
-        ...(isImageBlockedByVlm ? { reason: 'image-vlm-unavailable' as const } : {}),
+        ...(refusal.reason ? { reason: refusal.reason } : {}),
         params: { name: file.name, accepted: config.acceptedTypes },
       })
       continue
     }
 
-    const sizeCeiling =
-      isIfcFilename(file.name) && config.maxIfcFileSize > 0
-        ? config.maxIfcFileSize
-        : config.maxFileSize
-    if (file.size > sizeCeiling) {
+    if (refusal?.code === 'FILE_TOO_LARGE') {
       fileErrors.push({
         file,
         code: 'FILE_TOO_LARGE',
-        message: `"${file.name}" is ${formatBytes(file.size, locale)}, exceeds ${formatBytes(sizeCeiling, locale)} limit`,
+        message: `"${file.name}" is ${formatBytes(file.size, locale)}, exceeds ${formatBytes(refusal.limit, locale)} limit`,
         params: {
           name: file.name,
           size: formatBytes(file.size, locale),
-          limit: formatBytes(sizeCeiling, locale),
+          limit: formatBytes(refusal.limit, locale),
         },
       })
       continue

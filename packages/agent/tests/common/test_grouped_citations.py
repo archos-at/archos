@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from agent.citations.references import expand_grouped_citations
-from agent.common.answer_prose_stream import AnswerProseStream
+from agent.common.answer_markdown_stream import MarkdownAnswerStream
 
 
 @pytest.mark.parametrize(
@@ -35,19 +33,21 @@ def test_a_group_becomes_one_marker_per_source(text, expanded):
     assert expand_grouped_citations(text) == expanded
 
 
-def test_the_stream_shows_a_range_as_its_single_markers():
-    reply = json.dumps({"answer": "Die Ausgabe gliedert sich in vier Teile [2–5]."})
-    reader = AnswerProseStream()
-    for i in range(0, len(reply), 3):
-        reader.feed(reply[i : i + 3])
-    assert reader.emitted == "Die Ausgabe gliedert sich in vier Teile [2][3][4][5]."
-
-
 @pytest.mark.parametrize("size", [1, 3, 10_000])
 def test_the_stream_leaves_an_index_in_code_as_written(size):
     prose = "Text [2, 3].\n\n```python\nw = grid[1, 2]\n```\n\nInline `m[2, 3]` und [4–5]."
-    reply = json.dumps({"answer": prose})
-    reader = AnswerProseStream()
-    for i in range(0, len(reply), size):
-        reader.feed(reply[i : i + size])
+    reader = MarkdownAnswerStream()
+    for i in range(0, len(prose), size):
+        reader.feed(prose[i : i + size])
+    reader.finish()
     assert reader.emitted == "Text [2][3].\n\n```python\nw = grid[1, 2]\n```\n\nInline `m[2, 3]` und [4][5]."
+
+
+@pytest.mark.parametrize("size", [1, 3, 10_000])
+def test_the_stream_shows_a_range_as_its_single_markers(size):
+    prose = "Die Ausgabe gliedert sich in vier Teile [2–5]."
+    reader = MarkdownAnswerStream()
+    for i in range(0, len(prose), size):
+        reader.feed(prose[i : i + size])
+    reader.finish()
+    assert reader.emitted == "Die Ausgabe gliedert sich in vier Teile [2][3][4][5]."

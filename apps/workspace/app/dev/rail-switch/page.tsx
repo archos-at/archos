@@ -63,7 +63,7 @@ function RailSwitchPreview(): JSX.Element {
           canViewOrganization
           canAccessOfficeShelf
           canAccessInbox
-          showSkills
+          showAutomation
         />
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <p key={path} className="text-muted-foreground p-6 font-mono text-xs" data-testid="rail-switch-path">

@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn(), commissionResearchRun: vi.fn() }))
+vi.mock('@/lib/tasks/delegation', () => ({ delegateTask: vi.fn() }))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({
   isDeepResearchEnabledForOrg: vi.fn(),
@@ -23,8 +23,8 @@ import {
   REQUEST_CONTEXT_MAX_AGE_MS,
 } from '@/lib/request-context'
 import { DELEGATABLE_TASK_KINDS } from '@/lib/db/schema/task-model'
-import { commissionResearchRun, delegateTask } from '@/lib/tasks/delegation'
-import { isDeepResearchEnabledForOrg, isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
+import { delegateTask } from '@/lib/tasks/delegation'
+import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
 import { internalTaskRequestSchema, parseTaskDue } from '@/lib/tasks/wire'
 import { POST } from './route'
 
@@ -105,15 +105,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
-  vi.mocked(isDeepResearchEnabledForOrg).mockResolvedValue(true)
   vi.mocked(isTaskAutomationEnabledForOrg).mockResolvedValue(true)
   vi.mocked(delegateTask).mockResolvedValue({ definition: oneOffDefinition, run: task } as never)
-  vi.mocked(commissionResearchRun).mockResolvedValue({
-    runId: 'run-1',
-    runMessageId: 'msg-run-1',
-    conversationId: 's_conv_1',
-    status: 'running',
-  })
 })
 
 describe('identity', () => {
@@ -164,16 +157,17 @@ describe('tenancy', () => {
 })
 
 describe('the op set', () => {
-  it('is the two asking verbs and nothing else', () => {
-    expect(internalTaskRequestSchema.options.map((option) => option.shape.op.value)).toEqual([
-      'create',
-      'research',
-    ])
+  it('is the one asking verb and nothing else', () => {
+    expect(internalTaskRequestSchema.options.map((option) => option.shape.op.value)).toEqual(['create'])
+  })
+
+  it('no longer takes a research op', async () => {
+    expect((await call({ op: 'research', projectId: PROJECT, question: 'Gilt OIB 2?' })).status).toBe(400)
+    expect(delegateTask).not.toHaveBeenCalled()
   })
 
   it('refuses an unknown op and an unknown kind', async () => {
     expect((await call({ ...CREATE, op: 'review' })).status).toBe(400)
-    expect(commissionResearchRun).not.toHaveBeenCalled()
     expect((await call({ ...CREATE, kind: 'kostenschaetzung' })).status).toBe(400)
     expect(delegateTask).not.toHaveBeenCalled()
   })
@@ -276,105 +270,25 @@ describe('the project the body names must be the project the envelope names', ()
 })
 
 
-describe('the research op — an escalated question becomes a run', () => {
-  const RESEARCH = {
-    op: 'research',
-    projectId: PROJECT,
-    question: 'Gilt für das Atrium OIB 2 oder OIB 2.3?',
-  }
-
-  it('commissions the run in the thread the ENVELOPE names, and answers with where it narrates', async () => {
-    const response = await call(RESEARCH)
-
-    expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({
-      runId: 'run-1',
-      runMessageId: 'msg-run-1',
-      conversationId: 's_conv_1',
-      status: 'running',
-    })
-    expect(vi.mocked(commissionResearchRun).mock.calls[0][1]).toEqual({
-      projectId: PROJECT,
-      conversationId: 's_conv_1',
-      question: RESEARCH.question,
-      context: null,
-      dataSources: null,
-      documents: null,
-    })
-    expect(delegateTask).not.toHaveBeenCalled()
-  })
-
-  it('hands the Rahmen and the Unterlagen on to the commission', async () => {
-    await call({
-      ...RESEARCH,
-      dataSources: ['knowledge_base'],
-      documents: { basis: [{ name: 'Einreichplan.pdf', shelf: 'project' }], excluded: [] },
-    })
-    expect(vi.mocked(commissionResearchRun).mock.calls[0][1]).toMatchObject({
-      dataSources: ['knowledge_base'],
-      documents: { basis: [{ name: 'Einreichplan.pdf', shelf: 'project' }], excluded: [] },
-    })
-  })
-
-  it('refuses a body that names its own thread or a second project', async () => {
-    expect((await call({ ...RESEARCH, conversationId: 's_somewhere_else' })).status).toBe(400)
-    expect(
-      (await call({ ...RESEARCH, projectId: '44444444-4444-4444-8444-444444444444' })).status,
-    ).toBe(400)
-    expect(commissionResearchRun).not.toHaveBeenCalled()
-  })
-
-  it('carries what the turn already settled with the person, when it has some', async () => {
-    await call({ ...RESEARCH, context: 'Frage: Welches Geschoss? Antwort: Erdgeschoss.' })
-
-    expect(vi.mocked(commissionResearchRun).mock.calls[0][1]).toMatchObject({
-      context: 'Frage: Welches Geschoss? Antwort: Erdgeschoss.',
-    })
-  })
-
-  it('refuses a question that says nothing', async () => {
-    expect((await call({ ...RESEARCH, question: '   ' })).status).toBe(400)
-    expect(commissionResearchRun).not.toHaveBeenCalled()
-  })
-
-  it('answers 409 when the envelope carries no thread: there is nowhere to narrate', async () => {
-    const { header, signature } = buildRequestContextEnvelope(
-      { organizationId: 'org_1', userId: 'user_requester', projectId: PROJECT, issuedAt: Date.now() },
-      SECRET,
-    )
-    const response = await call(RESEARCH, {
-      [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
-      [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
-    })
-
-    expect(response.status).toBe(409)
-    expect(commissionResearchRun).not.toHaveBeenCalled()
-  })
-})
-
 describe('a turn whose scope could draw on a restricted folder (ADR-0087, ADR-0088)', () => {
   const RESTRICTED = 'proj_3333_r0123456789ab'
   const restrictedTurn = () => envelopeHeaders({ collectionScope: ['base_corpus', 'proj_3333', RESTRICTED] })
-  const RESEARCH = { op: 'research', projectId: PROJECT, question: 'Welches Honorar gilt für LP 5?' }
-
-  it('hands the commission and the delegation the conversation, never the scope: only what was USED confines', async () => {
-    await call(RESEARCH, restrictedTurn())
-    expect(vi.mocked(commissionResearchRun).mock.calls[0][1]).toMatchObject({ conversationId: 's_conv_1' })
-    expect(vi.mocked(commissionResearchRun).mock.calls[0][1]).not.toHaveProperty('signedRestrictedCollections')
+  it('hands the delegation the conversation, never the scope: only what was USED confines', async () => {
     await call(CREATE, restrictedTurn())
+    expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({ conversationId: 's_conv_1' })
     expect(vi.mocked(delegateTask).mock.calls[0][1]).not.toHaveProperty('signedRestrictedCollections')
   })
 
   it('relays the service’s refusal as a typed 403 with its sentence', async () => {
     const { ConversationConfinedError } = await import('@/lib/api/errors')
-    vi.mocked(commissionResearchRun).mockRejectedValueOnce(
-      new ConversationConfinedError('deepResearch', 'Aus dieser Unterhaltung lässt sich keine Tiefenrecherche starten.'),
+    vi.mocked(delegateTask).mockRejectedValueOnce(
+      new ConversationConfinedError('task', 'Aus dieser Unterhaltung lässt sich keine Aufgabe anlegen.'),
     )
-    const response = await call(RESEARCH, restrictedTurn())
+    const response = await call(CREATE, restrictedTurn())
     expect(response.status).toBe(403)
     expect(await response.json()).toMatchObject({
       code: 'CONVERSATION_CONFINED',
-      error: 'Aus dieser Unterhaltung lässt sich keine Tiefenrecherche starten.',
+      error: 'Aus dieser Unterhaltung lässt sich keine Aufgabe anlegen.',
     })
   })
 })

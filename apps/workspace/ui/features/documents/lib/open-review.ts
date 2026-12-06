@@ -2,23 +2,46 @@
 
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { useFilePreviewStore } from '../stores/file-preview-store'
-import { openFiledDocument } from './open-filed-document'
+import { openDocumentPeek, type DocumentPeekTarget } from './open-filed-document'
 import { documentFilesHref } from './document-question'
+import { isPlanCheckPath } from './peek-room'
 
 export const REVIEW_PARAM = 'review'
 export const MARK_PARAM = 'mark'
 export const DOC_PARAM = 'doc'
 export const TOOL_PARAM = 'tool'
 export const BACK_PARAM = 'back'
+export const SPOT_PARAM = 'spot'
 
-export type ReviewLinkTool = 'point' | 'region' | 'measure'
+/** A place on a sheet a link points at: "Copy link to this spot". */
+export interface ReviewSpot {
+  page: number
+  x: number
+  y: number
+}
+
+const share = (value: string | undefined): number | null => {
+  const number = Number(value)
+  return value !== undefined && value !== '' && Number.isFinite(number) && number >= 0 && number <= 1 ? number : null
+}
+
+export function parseSpot(value: string | null | undefined): ReviewSpot | null {
+  const [page, x, y] = (value ?? '').split(':')
+  const at = { page: Number(page), x: share(x), y: share(y) }
+  return Number.isSafeInteger(at.page) && at.page >= 1 && at.x !== null && at.y !== null ? { page: at.page, x: at.x, y: at.y } : null
+}
+
+const spotParam = (spot: ReviewSpot): string => `${spot.page}:${spot.x.toFixed(4)}:${spot.y.toFixed(4)}`
+
+export type ReviewLinkTool = 'point' | 'region' | 'measure' | 'count'
 const isReviewLinkTool = (value: string | null | undefined): value is ReviewLinkTool =>
-  value === 'point' || value === 'region' || value === 'measure'
+  value === 'point' || value === 'region' || value === 'measure' || value === 'count'
 
 export interface ReviewTarget {
   documentId: string
   annotationId?: string | null
   tool?: ReviewLinkTool | null
+  spot?: ReviewSpot | null
 }
 
 export interface ReviewParams {
@@ -26,6 +49,7 @@ export interface ReviewParams {
   open: boolean
   annotationId: string | null
   tool: ReviewLinkTool | null
+  spot: ReviewSpot | null
   back: string | null
 }
 
@@ -37,6 +61,7 @@ export function readReviewParams(params: Pick<URLSearchParams, 'get'> | null | u
     open,
     annotationId: open ? params?.get(MARK_PARAM) || null : null,
     tool: open && isReviewLinkTool(tool) ? tool : null,
+    spot: open ? parseSpot(params?.get(SPOT_PARAM)) : null,
     back: open ? appReturnPath(params?.get(BACK_PARAM)) : null,
   }
 }
@@ -45,6 +70,7 @@ export function clearReviewParams(params: URLSearchParams): URLSearchParams {
   params.delete(REVIEW_PARAM)
   params.delete(MARK_PARAM)
   params.delete(TOOL_PARAM)
+  params.delete(SPOT_PARAM)
   params.delete(BACK_PARAM)
   return params
 }
@@ -67,6 +93,8 @@ export function setReviewParams(
   else params.delete(MARK_PARAM)
   if (target.tool) params.set(TOOL_PARAM, target.tool)
   else params.delete(TOOL_PARAM)
+  if (target.spot) params.set(SPOT_PARAM, spotParam(target.spot))
+  else params.delete(SPOT_PARAM)
   return params
 }
 
@@ -111,8 +139,14 @@ export function readDocumentBack(params: Pick<URLSearchParams, 'get'> | null | u
 
 export const isProjectChatPath = (pathname: string): boolean => /^\/app\/projects\/[^/]+\/chat\/?$/.test(pathname)
 
+export const isPersonalChatPath = (pathname: string): boolean => /^\/app\/personal\/chat\/?$/.test(pathname)
+
+const hostsDocumentBeside = (pathname: string): boolean =>
+  isProjectChatPath(pathname) || isPersonalChatPath(pathname) || isPlanCheckPath(pathname)
+
 export interface DocumentBesideOptions {
-  projectId: string
+  projectId: string | null
+  source?: DocumentPeekTarget['source']
   projectName?: string | null
   canCollaborate?: boolean
 }
@@ -123,8 +157,9 @@ export async function showDocumentBeside(documentId: string, options: DocumentBe
     if (preview.hidden || preview.mode === 'modal') preview.peek()
     return true
   }
-  return openFiledDocument({
+  return openDocumentPeek({
     documentId,
+    source: options.source ?? 'project',
     projectId: options.projectId,
     projectName: options.projectName,
     canCollaborate: options.canCollaborate,
@@ -140,7 +175,8 @@ export type OpenReviewResult = 'beside' | 'files' | 'unavailable'
 
 export async function openReviewAt(target: ReviewTarget, options: OpenReviewOptions): Promise<OpenReviewResult> {
   const location = options.location ?? window.location
-  if (!isProjectChatPath(location.pathname)) {
+  if (!hostsDocumentBeside(location.pathname)) {
+    if (!options.projectId) return 'unavailable'
     options.navigate(reviewFilesHref(options.projectId, target), 'push')
     return 'files'
   }

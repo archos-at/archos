@@ -14,8 +14,7 @@ vars:
   LINT_IMPORTS: '{{.VENV_BIN}}/lint-imports{{.EXE}}'
   XDIST: -n logical
   VERIFY_SKIP: ruff-check,ruff-format,english-names
-  RENO: uv run --no-project --with reno==4.1.0 reno --rel-notes-dir releasenotes
-  RELNOTES: uv run --no-project --with reno==4.1.0 python scripts/release_notes.py
+  RELNOTES: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py
 
 env:
   PYTHONPATH: packages/agent/src

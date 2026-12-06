@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-18
 operators:
   - >
     A pull request that switches writers to a new stored shape now fails CI

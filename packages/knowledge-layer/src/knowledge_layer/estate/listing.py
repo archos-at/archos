@@ -139,11 +139,27 @@ def render_root(files: Sequence[EstateFile], *, drafts: bool) -> Listing:
     return Listing(text="\n".join(lines), files=len(files), folders=shown)
 
 
+DESCRIPTION_MAX_CHARS = 200
+
+
+def _described(described: Mapping[str, str] | None, path: str) -> str | None:
+    by_fold = {fold(key): text for key, text in (described or {}).items()}
+    text = " ".join((by_fold.get(fold(path)) or "").split())
+    if not text:
+        return None
+    return text if len(text) <= DESCRIPTION_MAX_CHARS else f"{text[: DESCRIPTION_MAX_CHARS - 1]}…"
+
+
+def described_line(text: str) -> str:
+    return f"What the office wrote it is for: „{text}“"
+
+
 def render_folder(
     files: Sequence[EstateFile],
     parsed: EstatePath,
     *,
     abstracts: Mapping[str, Sequence[str]] | None = None,
+    described: Mapping[str, str] | None = None,
     in_flight: Sequence[str] = (),
     depth: int = 1,
 ) -> Listing:
@@ -157,7 +173,7 @@ def render_folder(
     selected = in_folder(files, mount, folder)
     root = MOUNT_ROOTS[mount] + (f"{folder}/" if folder else "")
     if depth > 1:
-        return _render_tree(selected, root, folder, depth, abstracts or {}, in_flight)
+        return _render_tree(selected, root, folder, depth, _with_described(abstracts, described), in_flight)
     subfolders = _subfolders(selected, folder)
     here = sorted(
         (file for file in selected if fold(_relative_folder(file)) == fold(folder)), key=lambda f: fold(f.leaf)
@@ -166,12 +182,16 @@ def render_folder(
     if subfolders:
         head += f" in {_count(len(subfolders) + (1 if here else 0), 'folder')}"
     lines = [head]
+    if own := _described(described, folder):
+        lines.append(f"  {described_line(own)}")
     for about in (abstracts or {}).get(folder, ()):
         lines.append(f"  {about} (folder card; an index, not a source)")
     if not has_real_readme(files, mount, folder):
         lines.append(f"{README:<34} the folder card")
     for name, count in subfolders:
-        lines.append(f"{name + '/':<34} {_count(count, 'document')}")
+        text = _described(described, f"{folder}/{name}" if folder else name)
+        purpose = f" — {described_line(text)}" if text else ""
+        lines.append(f"{name + '/':<34} {_count(count, 'document')}{purpose}")
     for file in here[:MAX_LS_FILES]:
         lines.append(_file_line(file))
     left = len(here) - MAX_LS_FILES
@@ -182,6 +202,16 @@ def render_folder(
     lines.append("Restricted folders are not listed.")
     lines.append("Next: `ls` a folder, `glob` by name, `grep` for wording, `read_file` to read.")
     return Listing(text="\n".join(lines), files=len(selected), folders=len(subfolders))
+
+
+def _with_described(
+    abstracts: Mapping[str, Sequence[str]] | None, described: Mapping[str, str] | None
+) -> dict[str, list[str]]:
+    merged = {path: list(lines) for path, lines in (abstracts or {}).items()}
+    for path in described or {}:
+        if text := _described(described, path):
+            merged[path] = [described_line(text), *merged.get(path, [])]
+    return merged
 
 
 def _render_tree(

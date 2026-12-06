@@ -176,7 +176,7 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || [])
       if (files.length > 0) {
-        handleUpload(files)
+        void handleUpload(files)
       }
       e.target.value = ''
     },
@@ -284,7 +284,7 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
             collectionName={targetCollectionName}
             acceptedTypes={fileUploadConfig.acceptedTypes}
             maxFileSize={fileUploadConfig.maxFileSize}
-            onUpload={handleUpload}
+            onUpload={(files) => void handleUpload(files)}
             isUploading={uploadDisabled}
           />
         )}
@@ -359,7 +359,7 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
       <DeleteFileConfirmationModal
         open={isDeleteModalOpen}
         onOpenChange={handleModalOpenChange}
-        onConfirm={handleConfirmDelete}
+        onConfirm={() => void handleConfirmDelete()}
         fileName={targetFiles.find((f) => f.id === fileIdToDelete)?.fileName}
       />
 

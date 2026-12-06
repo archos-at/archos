@@ -102,6 +102,14 @@ async function build(values: Record<string, string>): Promise<void> {
       .filter((v): v is pulumi.Output<unknown> => pulumi.Output.isInstance(v))
       .map((output) => new Promise((resolve) => output.apply(resolve))),
   );
+  await untilRegistrationsSettle();
+}
+
+async function untilRegistrationsSettle(): Promise<void> {
+  for (let seen = -1; seen !== RESOURCES.length; ) {
+    seen = RESOURCES.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 function find<T>(type: string, name: string): T {

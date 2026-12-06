@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-27
 operators:
   - |
     The backend no longer serves the debug console at /debug, and the

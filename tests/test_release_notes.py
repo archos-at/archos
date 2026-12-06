@@ -41,7 +41,7 @@ GOOD = "Projects can now be renamed from the settings page, without contacting s
 
 
 def as_note(body: dict) -> str:
-    return "---\n# area: general\n" + yaml.safe_dump(body)
+    return "---\n# area: general\n# date: 2026-09-01\n" + yaml.safe_dump(body)
 
 
 def lint_entry(text: str) -> list[str]:
@@ -356,21 +356,59 @@ def test_ordinary_fixes_reach_customers():
     assert {"features", "improvements", "fixes"} <= set(CUSTOMER)
 
 
-def test_an_edited_note_keeps_the_day_it_first_shipped():
-    log = "\n".join(
-        [
-            "@2026-08-19T10:00:00+00:00",
-            "A\treleasenotes/notes/old-1234567890abcdef.yaml",
-            "@2026-09-01T10:00:00+00:00",
-            "R100\treleasenotes/notes/old-1234567890abcdef.yaml\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "@2026-09-26T10:00:00+00:00",
-            "M\treleasenotes/notes/new-1234567890abcdef.yaml",
-            "A\treleasenotes/notes/fresh-fedcba0987654321.yaml",
-        ]
+def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "b-1234567890abcdef.yaml").write_text("---\n# area: search\n# date: 2026-09-26\nfixes:\n  - A fix.\n")
+    (notes / "a-fedcba0987654321.yaml").write_text(
+        "---\n# area: answers\n# date: 2026-08-19\nfeatures:\n  - A feature.\n"
     )
-    added = build.parse_added_dates(log)
-    assert added["new-1234567890abcdef.yaml"] == "2026-08-19"
-    assert added["fresh-fedcba0987654321.yaml"] == "2026-09-26"
+
+    loaded = build.load_notes(notes)
+
+    assert [(n.filename, n.date, n.area) for n in loaded] == [
+        ("releasenotes/notes/a-fedcba0987654321.yaml", "2026-08-19", "answers"),
+        ("releasenotes/notes/b-1234567890abcdef.yaml", "2026-09-26", "search"),
+    ]
+
+
+def test_a_note_without_a_date_is_not_published_under_a_guess(tmp_path):
+    notes = tmp_path / "releasenotes" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "a-fedcba0987654321.yaml").write_text("---\n# area: answers\nfeatures:\n  - A feature.\n")
+    with pytest.raises(ValueError, match="# date:"):
+        build.load_notes(notes)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("---\n# area: answers\nfixes:\n  - A.\n", "no `# date:` line"),
+        ("---\n# area: answers\n# date: 2026-9-1\nfixes:\n  - A.\n", "is not a day"),
+        ("---\n# area: answers\n# date: 2026-09-01\n# date: 2026-09-02\nfixes:\n  - A.\n", "2 `# date:` lines"),
+    ],
+)
+def test_the_lint_names_a_missing_or_malformed_date(raw, expected):
+    problems = areas.lint_date("n.yaml", raw)
+    assert len(problems) == 1 and expected in problems[0] and "Fix:" in problems[0]
+
+
+def test_stamping_writes_the_day_under_the_area_line_once():
+    raw = "---\n# area: answers\nfixes:\n  - A.\n"
+    dated = areas.stamp(raw, "2026-12-03")
+    assert dated == "---\n# area: answers\n# date: 2026-12-03\nfixes:\n  - A.\n"
+    assert areas.stamp(dated, "2026-12-04") == dated
+
+
+def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    assert rn.main(["new", "faster-search", "--notes-dir", str(notes)]) == 0
+    (written,) = notes.glob("faster-search-*.yaml")
+    raw = written.read_text()
+    assert re.fullmatch(r"faster-search-[0-9a-f]{16}\.yaml", written.name)
+    assert f"# date: {date.today().isoformat()}" in raw
+    assert "# area: choose one" in raw
 
 
 def test_a_summary_file_entry_becomes_the_week_summary():
@@ -598,16 +636,27 @@ def test_the_artifacts_are_serialised_deterministically():
     assert rn.dump_json(data).endswith("\n")
 
 
-def test_the_committed_public_artifact_is_summaries_only():
-    data = json.loads(rn.CHANGELOG_FILE.read_text("utf-8"))
+@pytest.fixture(scope="module")
+def artifacts(tmp_path_factory) -> dict[str, dict]:
+    out = tmp_path_factory.mktemp("artifacts")
+    translations = out / "de.json"
+    translations.write_bytes((REPO_ROOT / "releasenotes" / "translations" / "de.json").read_bytes())
+    site, app = out / "changelog.json", out / "release-notes.json"
+    argv = ["publish", "--no-translate", "--output", str(site), "--customer-output", str(app)]
+    assert rn.main([*argv, "--translations", str(translations)]) == 0
+    return {"site": json.loads(site.read_text("utf-8")), "app": json.loads(app.read_text("utf-8"))}
+
+
+def test_the_built_public_artifact_is_summaries_only(artifacts):
+    data = artifacts["site"]
     assert data["releases"], "the public changelog lists no week"
     for release in data["releases"]:
         assert set(release) == {"id", "kind", "version", "date", "dateEnd", "summary"}
         assert release["summary"]["en"] and release["summary"]["de"]
 
 
-def test_the_committed_customer_artifact_is_well_formed():
-    data = json.loads(rn.CUSTOMER_FILE.read_text("utf-8"))
+def test_the_built_customer_artifact_is_well_formed(artifacts):
+    data = artifacts["app"]
     assert data["sections"] == CUSTOMER
     assert data["areas"] == list(areas.AREAS)
     for release in data["releases"]:
@@ -621,25 +670,19 @@ def test_the_committed_customer_artifact_is_well_formed():
 TRANSLATIONS_JSON = REPO_ROOT / "releasenotes" / "translations" / "de.json"
 
 
-def public_changelog_strings() -> list[str]:
-    data = json.loads(rn.CHANGELOG_FILE.read_text(encoding="utf-8"))
-    return list(dict.fromkeys(release["summary"]["en"] for release in data["releases"]))
+@pytest.fixture
+def public_changelog_strings(artifacts) -> list[str]:
+    return list(dict.fromkeys(release["summary"]["en"] for release in artifacts["site"]["releases"]))
 
 
-def test_every_public_changelog_string_has_a_german_entry():
+def test_the_german_of_a_public_changelog_string_is_not_its_english(public_changelog_strings):
     translations = tr.load_translations(TRANSLATIONS_JSON)
-    missing = [text for text in public_changelog_strings() if not translations.get(tr.text_key(text), {}).get("de")]
-    assert not missing, f"{len(missing)} public string(s) have no German entry in de.json, e.g. {missing[:3]}"
-
-
-def test_the_german_of_a_public_changelog_string_is_not_its_english():
-    translations = tr.load_translations(TRANSLATIONS_JSON)
-    same = [text for text in public_changelog_strings() if translations.get(tr.text_key(text), {}).get("de") == text]
+    same = [text for text in public_changelog_strings if translations.get(tr.text_key(text), {}).get("de") == text]
     assert not same, f"{len(same)} public string(s) are untranslated in de.json, e.g. {same[:3]}"
 
 
-def test_no_public_changelog_string_reads_as_german():
-    german = [text for text in public_changelog_strings() if rules.looks_german(text)]
+def test_no_public_changelog_string_reads_as_german(public_changelog_strings):
+    german = [text for text in public_changelog_strings if rules.looks_german(text)]
     assert not german, f"{len(german)} public English string(s) read as German, e.g. {german[:3]}"
 
 
@@ -738,3 +781,21 @@ def test_a_pr_without_product_files_needs_no_note(pr_repo):
     (pr_repo / "docs").mkdir()
 
     assert _pr(pr_repo, {"docs/readme.md": "Hello\n"}) == 0
+
+
+def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
+    translate = sys.modules["release_notes_translate"]
+    develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
+    translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
+    translate.save_translations(
+        ours,
+        {
+            translate.text_key("Old."): {"en": "Old.", "de": "Maschinell."},
+            translate.text_key("New."): {"en": "New.", "de": "Neu."},
+        },
+    )
+
+    assert rn.main(["keep-translations", str(ours), "--translations", str(develop)]) == 0
+
+    kept = translate.load_translations(develop)
+    assert {entry["en"]: entry["de"] for entry in kept.values()} == {"Old.": "Korrigiert.", "New.": "Neu."}

@@ -1,0 +1,16 @@
+---
+# area: documents
+# date: 2026-12-04
+fixes:
+  - |
+    A click into a room on a plan reads the room from its walls: a wide
+    opening such as an open kitchen no longer runs into the next room,
+    furniture and equipment drawn as heavily as the walls no longer cut it,
+    and a WC or shower cabin that opens only into the room is counted in.
+  - |
+    Rooms with curved walls (a round room, a bay, an apse) are measured
+    along their curves instead of across them.
+  - |
+    Where the drawing does not settle a room's area, the answer says so as a
+    judgement: a cabin counted in or a pier left out, each with the area
+    had it gone the other way, and an open passage read as the room's edge.

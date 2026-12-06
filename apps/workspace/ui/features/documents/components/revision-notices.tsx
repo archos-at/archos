@@ -23,7 +23,7 @@ export function SuggestionNotice({
       <p className="text-foreground text-[13px] leading-snug">{t('preview.revision.suggestion', { name: suggestion.of.filename })}</p>
       <p className="text-muted-foreground text-xs leading-relaxed">
         {t(BASIS_KEY[suggestion.basis])}
-        {suggestion.reason ? ` ${suggestion.reason}` : ''}
+        {suggestion.reason && suggestion.basis !== 'sheet' ? ` ${suggestion.reason}` : ''}
       </p>
       {canManage ? (
         <div className="flex flex-wrap gap-3">
@@ -45,4 +45,5 @@ const BASIS_KEY: Record<NonNullable<RevisionLinks['suggestion']>['basis'], strin
   title_block: 'preview.revision.basisTitleBlock',
   name: 'preview.revision.basisName',
   content: 'preview.revision.basisContent',
+  sheet: 'preview.revision.basisSheet',
 }

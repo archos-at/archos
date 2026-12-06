@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-01
+operators:
+  - >
+    Platform → Skills edits each skill as a folder on its own page: a file tree
+    with SKILL.md, references, scripts and assets, delivery as Offer or Always,
+    and import or export as a zip.

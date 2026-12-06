@@ -97,9 +97,22 @@
     "typescript/no-wrapper-object-types": "error",
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
-    "typescript/triple-slash-reference": "error"
+    "typescript/triple-slash-reference": "error",
+
+    // Type-aware, on tsrs (`--type-aware`): a promise nobody awaits loses its rejection.
+    "typescript/await-thenable": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      { "allowForKnownSafeCalls": [{ "from": "package", "name": "act", "package": "@testing-library/react" }] }
+    ],
+    "typescript/no-misused-promises": "error"
   },
   "overrides": [
+    {
+      // The Node entry points (server, workers, purger, telemetry) are CommonJS.
+      "files": ["**/*.{js,cjs}"],
+      "rules": { "typescript/no-require-imports": "off" }
+    },
     {
       // What typescript-eslint's `eslint-recommended` switched on for TS files.
       "files": ["**/*.{ts,tsx,mts,cts}"],
@@ -155,6 +168,11 @@
         // A control a finger presses is 44px on a touch screen.
         // See eslint-rules/touch-target.mjs.
         "grid/touch-target": "error",
+
+        // A control a person clicks carries a data-attr label, so the feature map
+        // (configs/product-features.yaml) can count its use. Per-file ratchet:
+        // eslint-rules/click-label-baseline.json. See eslint-rules/click-label.mjs.
+        "grid/click-label": "error",
 
         // useIsMobile() is false on the server, so a tree it picks paints the
         // desktop layout on a phone and swaps after hydration (the search

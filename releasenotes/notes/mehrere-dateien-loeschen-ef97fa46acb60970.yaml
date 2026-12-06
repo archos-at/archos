@@ -1,0 +1,12 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    Several selected files can now be deleted in one step with "Löschen" beside
+    "Verschieben", or from the selection's right-click menu. They go to the
+    Papierkorb together, and one "Rückgängig" brings them all back.
+  - >
+    Files you may not delete are named in a message and stay where they were. In
+    Meine Ablage, which has no Papierkorb, the question says the files are deleted
+    for good.

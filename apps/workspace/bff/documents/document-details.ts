@@ -14,6 +14,8 @@ import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-re
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
 import { findOpenVersion, listDocumentVersionSummaries } from './version-repository'
 import { BACKEND_FETCH_TIMEOUT_MS } from './ingest-dispatch'
+import { withMappedDrawings } from './dossier'
+import { countDrawingPages } from '@/lib/sheets/service'
 
 export interface DocumentVisualDetail {
   page: number
@@ -67,12 +69,14 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
 
   const [reconciled] = await reconcileDocumentStatuses([doc], session.organizationId, 'read')
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
-  const [openVersion, [versionSummary]] = await Promise.all([
+  const reader = await shelfReaderFor(session, reconciled)
+  const [openVersion, [versionSummary], mappedDrawings, links] = await Promise.all([
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
+    countDrawingPages(session.organizationId, reconciled.id, reader),
+    loadRevisionLinks(session, [reconciled], reader),
   ])
-  const revision =
-    (await loadRevisionLinks(session, [reconciled], await shelfReaderFor(session, reconciled))).get(reconciled.id) ?? null
+  const revision = links.get(reconciled.id) ?? null
 
   return {
     id: reconciled.id,
@@ -97,7 +101,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     revisionFacts: reconciled.revisionFacts,
     dossier: reconciled.dossier,
     docReferences: reconciled.docReferences,
-    coverage: reconciled.coverage,
+    coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),
     revision,
     queueAhead: reconciled.queueAhead ?? null,
     authoredBy: reconciled.authoredBy,

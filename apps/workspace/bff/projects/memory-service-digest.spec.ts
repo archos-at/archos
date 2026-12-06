@@ -67,7 +67,7 @@ vi.mock('@/lib/upload-screening/service', async () => {
 })
 
 import { getDb } from '@/lib/db'
-import { buildProjectMemoryDigest, formatDigestLines, memoryVisibleTo } from './memory-service'
+import { buildMemoryDigests, buildProjectMemoryDigest, formatDigestLines, memoryVisibleTo } from './memory-service'
 import { mockSelectChain } from './memory-service-db.fixtures'
 import { and, digestItem, eq, isNull, openOnly, or } from './memory-service.fixtures'
 
@@ -144,6 +144,66 @@ describe('buildProjectMemoryDigest', () => {
 
     expect(digest).toContain('Dach in Holz')
     expect(digest).not.toContain('Honorar')
+  })
+
+  it('ranks the standing notes without the question or their use, so a recall leaves them byte for byte', async () => {
+    const row = (content: string, recallCount: number, lastReferencedAt: Date | null) => ({
+      ...digestItem({ content }),
+      id: content,
+      pinned: false,
+      salience: 0.5,
+      recallCount,
+      lastReferencedAt,
+      relevance: null,
+      embeddingModel: null,
+      hasEmbedding: false,
+    })
+    const unused = [row('Dach in Holz', 0, null), row('Tiefgarage zweigeschoßig', 0, null), row('Keller dicht', 0, null)]
+    const recalled = [unused[0], row('Tiefgarage zweigeschoßig', 10, new Date()), unused[2]]
+
+    mockSelectChain(unused)
+    const before = await buildMemoryDigests('proj-1', undefined, { query: 'Tiefgarage' })
+    mockSelectChain(recalled)
+    const after = await buildMemoryDigests('proj-1', undefined, { query: 'Keller' })
+
+    expect(after.standingProject).toBe(before.standingProject)
+    expect(after.ranked).not.toBe(before.ranked)
+    expect(before.recalled).toBeNull()
+  })
+
+  it('keeps office-wide and restricted notes out of the project standing notes, and recalls by id what none shows', async () => {
+    const FOLDER = 'aaaaaaaa-0000-4000-8000-000000000001'
+    const row = (content: string, extra: Record<string, unknown> = {}) => ({
+      ...digestItem({ content }),
+      id: content,
+      pinned: false,
+      salience: 0.5,
+      recallCount: 0,
+      lastReferencedAt: null,
+      relevance: null,
+      embeddingModel: null,
+      hasEmbedding: false,
+      ...extra,
+    })
+    mockSelectChain([
+      row('Dach in Holz'),
+      row('Tiefgaragen immer mit Schleuse', { scope: 'organization' }),
+      row('Honorar pauschal', { restrictedFolderIds: [FOLDER] }),
+    ])
+
+    const digests = await buildMemoryDigests('proj-1', undefined, {
+      readableFolderIds: [FOLDER],
+      admitRestricted: async (ids) => new Set(ids),
+    })
+
+    expect(digests.standingProject).toContain('Dach in Holz')
+    expect(digests.standingProject).not.toMatch(/Schleuse|Honorar/)
+    expect(digests.standingOffice).toMatch(/^OFFICE_MEMORY v1/)
+    expect(digests.standingOffice).toContain('Tiefgaragen immer mit Schleuse')
+    expect(digests.recalled?.split('\n')).toEqual([
+      expect.stringMatching(/^RECALLED_MEMORY v1/),
+      expect.stringContaining('Honorar pauschal'),
+    ])
   })
 })
 

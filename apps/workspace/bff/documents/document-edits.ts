@@ -165,7 +165,7 @@ async function refuseNameTaken(
 
 export async function eraseShelfDocument(doc: Document, organizationId: string): Promise<boolean | null> {
   const shelf = documentShelf(doc)
-  if (!shelf || shelf.kind === 'personal') throw new NotFoundError()
+  if (!shelf) throw new NotFoundError()
   const purgeRef = collectionFileRef(doc)
   const chunksPurged = purgeRef
     ? // Permanent: the document is gone, and its Fassung links with it (ADR-0099).
@@ -192,7 +192,7 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
 export async function deleteDocument(
   session: AuthorizedSession,
   documentId: string,
-  request: Request
+  request?: Request
 ): Promise<void> {
   const doc = await findDocumentForSession(session, documentId)
   if (doc?.scope === 'office_shelf') {

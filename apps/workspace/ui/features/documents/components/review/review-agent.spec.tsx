@@ -389,7 +389,7 @@ describe('The agent checks what is fixed in the current Fassung', () => {
     agent.deliver(1, { type: 'RUN_STARTED', message_id: 'a-1' })
     agent.deliver(2, { type: 'RUN_FINISHED', outcome: 'answered', result: { message_id: 'a-1', text: 'Erledigt.' } })
     await waitFor(() => expect(within(bar).getByTestId('review-check-fixed-earlier')).toBeEnabled())
-    expect(within(bar).getByTestId('review-check-fixed-earlier')).toHaveTextContent(`Have ${PRODUCT_NAME} check what is fixed`)
+    expect(within(bar).getByTestId('review-check-fixed-earlier')).toHaveTextContent(`Have ${PRODUCT_NAME} check`)
     expect(patched).toEqual([])
   })
 
@@ -421,6 +421,7 @@ describe('The agent checks what is fixed in the current Fassung', () => {
     )
 
     const group = await screen.findByTestId('review-carried-group')
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
     await userEvent.click(within(group).getByTestId('review-check-fixed-from'))
     await waitFor(() => expect(agent.questions()).toHaveLength(1))
     expect(agent.questions()[0].text).toContain(

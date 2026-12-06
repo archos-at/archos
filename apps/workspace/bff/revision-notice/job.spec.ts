@@ -20,6 +20,7 @@ vi.mock('@/lib/documents/revision-compare-service', () => ({
 }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
 vi.mock('@/lib/langfuse/revision-notice-score', () => ({ recordRevisionNoticeScore: vi.fn() }))
+vi.mock('@/lib/user-preferences/person-locale', () => ({ personLocale: vi.fn() }))
 
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import { runAgentAnnotationRequest } from '@/lib/annotations/agent'
@@ -31,15 +32,21 @@ import { findDocumentInOrg } from '@/lib/documents/repository'
 import { changedRevisionPages, compareRevisionPage } from '@/lib/documents/revision-compare-service'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { recordRevisionNoticeScore } from '@/lib/langfuse/revision-notice-score'
+import { personLocale } from '@/lib/user-preferences/person-locale'
 import { noticeRevision, runRevisionNotice } from './job'
-import { revisionNoticeId, revisionNoticeMessageId } from './notice'
+import { revisionNoticeId, revisionNoticeMessageId } from './settings'
 
 const ORG = 'org-1'
 const NEWER_ID = '00000000-0000-4000-8000-00000000000b'
 const OLDER_ID = '00000000-0000-4000-8000-00000000000a'
 const NOTICE_ID = revisionNoticeId(NEWER_ID, OLDER_ID)
 const TRACE = 'c'.repeat(32)
-const payload = { noticeId: NOTICE_ID, newerId: NEWER_ID, olderId: OLDER_ID, actor: { userId: 'editor', email: 'e@x.test' } }
+const payload = {
+  noticeId: NOTICE_ID,
+  newerId: NEWER_ID,
+  olderId: OLDER_ID,
+  actor: { userId: 'editor', email: 'e@x.test' },
+}
 
 const session = {
   userId: 'editor',
@@ -49,7 +56,14 @@ const session = {
 } as unknown as AuthorizedSession
 
 const doc = (id: string, filename: string): Document =>
-  ({ id, filename, displayName: null, projectId: 'p1', collectionName: 'proj_abc', scope: 'project' }) as Document
+  ({
+    id,
+    filename,
+    displayName: null,
+    projectId: 'p1',
+    collectionName: 'proj_abc',
+    scope: 'project',
+  }) as Document
 const NEWER = doc(NEWER_ID, 'Grundriss_EG_Index_C.pdf')
 const OLDER = doc(OLDER_ID, 'Grundriss_EG_Index_B.pdf')
 
@@ -59,13 +73,21 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.stubEnv('REQUIRE_AUTH', 'true')
   vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
-  vi.mocked(findDocumentInOrg).mockImplementation(async (id) => [NEWER, OLDER].find((d) => d.id === id) ?? null)
-  vi.mocked(getBudgetStatus).mockResolvedValue({ blocked: false } as Awaited<ReturnType<typeof getBudgetStatus>>)
-  vi.mocked(changedRevisionPages).mockResolvedValue({ pages: [2, 4, 5, 6], newerPageCount: 6, comparable: true })
+  vi.mocked(findDocumentInOrg).mockImplementation(
+    async (id) => [NEWER, OLDER].find((d) => d.id === id) ?? null
+  )
+  vi.mocked(getBudgetStatus).mockResolvedValue({ blocked: false } as Awaited<
+    ReturnType<typeof getBudgetStatus>
+  >)
+  vi.mocked(changedRevisionPages).mockResolvedValue({
+    pages: [2, 4, 5, 6],
+    newerPageCount: 6,
+    comparable: true,
+  })
   vi.mocked(compareRevisionPage).mockImplementation(async (_s, _n, _o, page) =>
     page === 2
       ? { changes: { regions: [REGION], summary: ['Die Wand ist gerückt.'] }, traceId: TRACE }
-      : { changes: { regions: [], summary: ['keine sichtbare Änderung'] }, traceId: null },
+      : { changes: { regions: [], summary: ['keine sichtbare Änderung'] }, traceId: null }
   )
   vi.mocked(listDocumentAnnotations).mockResolvedValue([])
   vi.mocked(ensureDocumentThread).mockResolvedValue('s_thread')
@@ -73,18 +95,38 @@ beforeEach(() => {
   vi.mocked(runAgentAnnotationRequest).mockResolvedValue({
     documentId: NEWER_ID,
     documentName: NEWER.filename,
-    proposed: [{ id: 'mark-1', number: 7, page: 2, shape: 'region', x: 0.2, y: 0.3, w: 0.1, h: 0.25, kind: 'hint', body: 'b' }],
+    proposed: [
+      {
+        id: 'mark-1',
+        number: 7,
+        page: 2,
+        shape: 'region',
+        x: 0.2,
+        y: 0.3,
+        w: 0.1,
+        h: 0.25,
+        kind: 'hint',
+        body: 'b',
+      },
+    ],
   } as Awaited<ReturnType<typeof runAgentAnnotationRequest>>)
   vi.mocked(emitInboxItems).mockResolvedValue(1)
   vi.mocked(recordRevisionNoticeScore).mockResolvedValue(undefined)
+  vi.mocked(personLocale).mockResolvedValue('de')
 })
 
 describe('noticeRevision', () => {
   it('compares the changed pages up to the cap, as a notice, as the person who made the Fassung', async () => {
     const outcome = await noticeRevision(ORG, payload)
 
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'editor', email: 'e@x.test', organizationId: ORG })
-    expect(vi.mocked(compareRevisionPage).mock.calls.map((call) => [call[0], call[3], call[4]])).toEqual([
+    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
+      userId: 'editor',
+      email: 'e@x.test',
+      organizationId: ORG,
+    })
+    expect(
+      vi.mocked(compareRevisionPage).mock.calls.map((call) => [call[0], call[3], call[4]])
+    ).toEqual([
       [session, 2, 'notice'],
       [session, 4, 'notice'],
       [session, 5, 'notice'],
@@ -98,7 +140,10 @@ describe('noticeRevision', () => {
     const [asSession, document, request, agent] = vi.mocked(runAgentAnnotationRequest).mock.calls[0]
     expect(asSession).toBe(session)
     expect(document).toEqual({ id: NEWER_ID, name: NEWER.filename, projectId: 'p1' })
-    expect(request).toMatchObject({ op: 'propose', answerMessageId: revisionNoticeMessageId(NOTICE_ID) })
+    expect(request).toMatchObject({
+      op: 'propose',
+      answerMessageId: revisionNoticeMessageId(NOTICE_ID),
+    })
     expect(request.op === 'propose' && request.proposals).toEqual([
       expect.objectContaining({ page: 2, kind: 'hint', shape: 'region', x: 0.2, y: 0.3 }),
     ])
@@ -119,6 +164,18 @@ describe('noticeRevision', () => {
     expect(message.content).toContain('keine Prüfung gegen Vorschriften')
   })
 
+  it('writes the marks and the message in the person’s language', async () => {
+    vi.mocked(personLocale).mockResolvedValue('en')
+
+    await noticeRevision(ORG, payload)
+
+    expect(personLocale).toHaveBeenCalledWith(session)
+    const [, , request] = vi.mocked(runAgentAnnotationRequest).mock.calls[0]
+    expect(request.op === 'propose' && request.proposals[0].body).toMatch(/^Changed from /)
+    const [[[message]]] = vi.mocked(insertMessages).mock.calls
+    expect(message.content).toContain('I did not look at the other changed page 6')
+  })
+
   it('tells the person once in the inbox, anchored on the first mark, and scores the count', async () => {
     await noticeRevision(ORG, payload)
 
@@ -130,7 +187,12 @@ describe('noticeRevision', () => {
         resourceId: NEWER_ID,
         anchorId: 'mark-1',
         actorUserId: null,
-        payload: expect.objectContaining({ subject: NEWER.filename, related: OLDER.filename, openMarks: 1, variant: 'one' }),
+        payload: expect.objectContaining({
+          subject: NEWER.filename,
+          related: OLDER.filename,
+          openMarks: 1,
+          variant: 'one',
+        }),
       }),
     ])
     expect(recordRevisionNoticeScore).toHaveBeenCalledWith({
@@ -143,7 +205,10 @@ describe('noticeRevision', () => {
   })
 
   it('is silent when nothing visible moved: no mark, no message, no row, only the score', async () => {
-    vi.mocked(compareRevisionPage).mockResolvedValue({ changes: { regions: [], summary: ['keine sichtbare Änderung'] }, traceId: TRACE })
+    vi.mocked(compareRevisionPage).mockResolvedValue({
+      changes: { regions: [], summary: ['keine sichtbare Änderung'] },
+      traceId: TRACE,
+    })
 
     expect(await noticeRevision(ORG, payload)).toEqual({ status: 'silent', compared: [2, 4, 5] })
     expect(runAgentAnnotationRequest).not.toHaveBeenCalled()
@@ -153,7 +218,11 @@ describe('noticeRevision', () => {
   })
 
   it('asks no model when the read content shows no page changed', async () => {
-    vi.mocked(changedRevisionPages).mockResolvedValue({ pages: [], newerPageCount: 3, comparable: true })
+    vi.mocked(changedRevisionPages).mockResolvedValue({
+      pages: [],
+      newerPageCount: 3,
+      comparable: true,
+    })
 
     expect(await noticeRevision(ORG, payload)).toEqual({ status: 'silent', compared: [] })
     expect(compareRevisionPage).not.toHaveBeenCalled()
@@ -165,29 +234,50 @@ describe('noticeRevision', () => {
       return { changes: { regions: page === 2 ? [REGION] : [], summary: [] }, traceId: null }
     })
 
-    expect(await noticeRevision(ORG, payload)).toMatchObject({ status: 'proposed', compared: [2, 5] })
+    expect(await noticeRevision(ORG, payload)).toMatchObject({
+      status: 'proposed',
+      compared: [2, 5],
+    })
   })
 
   it.each([
-    ['a person who left', () => vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null), 'no longer a member'],
+    [
+      'a person who left',
+      () => vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null),
+      'no longer a member',
+    ],
     [
       'the switch off',
-      () => vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ ...session, featureFlags: [] }),
+      () =>
+        vi
+          .mocked(resolvePinnedRequesterSession)
+          .mockResolvedValue({ ...session, featureFlags: [] }),
       'revision-suggestions is off',
     ],
     ['a held document', () => vi.mocked(findDocumentInOrg).mockResolvedValue(null), 'gone or held'],
     [
       'a spent budget',
-      () => vi.mocked(getBudgetStatus).mockResolvedValue({ blocked: true } as Awaited<ReturnType<typeof getBudgetStatus>>),
+      () =>
+        vi
+          .mocked(getBudgetStatus)
+          .mockResolvedValue({ blocked: true } as Awaited<ReturnType<typeof getBudgetStatus>>),
       'budget',
     ],
-    ['an unreadable budget', () => vi.mocked(getBudgetStatus).mockRejectedValue(new Error('db')), 'budget'],
+    [
+      'an unreadable budget',
+      () => vi.mocked(getBudgetStatus).mockRejectedValue(new Error('db')),
+      'budget',
+    ],
     [
       'a restricted folder',
       () =>
-        vi.mocked(changedRevisionPages).mockRejectedValue(
-          new UnprocessableError('Documents in a restricted folder cannot be compared by the agent'),
-        ),
+        vi
+          .mocked(changedRevisionPages)
+          .mockRejectedValue(
+            new UnprocessableError(
+              'Documents in a restricted folder cannot be compared by the agent'
+            )
+          ),
       'restricted folder',
     ],
   ])('ends quietly for %s, before any model is asked', async (_name, arrange, reason) => {
@@ -218,9 +308,12 @@ describe('noticeRevision', () => {
     vi.mocked(runAgentAnnotationRequest).mockClear()
     vi.mocked(insertMessages).mockClear()
     vi.mocked(listDocumentAnnotations).mockResolvedValue(
-      written.map((mark) => ({ ...mark, w: mark.w ?? null, h: mark.h ?? null, authorKind: 'piloti' })) as unknown as Awaited<
-        ReturnType<typeof listDocumentAnnotations>
-      >,
+      written.map((mark) => ({
+        ...mark,
+        w: mark.w ?? null,
+        h: mark.h ?? null,
+        authorKind: 'piloti',
+      })) as unknown as Awaited<ReturnType<typeof listDocumentAnnotations>>
     )
 
     await noticeRevision(ORG, payload)
@@ -243,7 +336,7 @@ describe('noticeRevision', () => {
         w: mark.w ?? null,
         h: mark.h ?? null,
         authorKind: 'piloti',
-      })) as unknown as Awaited<ReturnType<typeof listDocumentAnnotations>>,
+      })) as unknown as Awaited<ReturnType<typeof listDocumentAnnotations>>
     )
 
     const outcome = await noticeRevision(ORG, payload)
@@ -258,9 +351,13 @@ describe('noticeRevision', () => {
 describe('runRevisionNotice', () => {
   it('throws what a retry may fix, and gives up quietly on the last attempt', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    vi.mocked(compareRevisionPage).mockRejectedValue(new UpstreamError('The comparison could not be made'))
+    vi.mocked(compareRevisionPage).mockRejectedValue(
+      new UpstreamError('The comparison could not be made')
+    )
 
-    await expect(runRevisionNotice(ORG, payload, { last: false })).rejects.toThrow('could not be made')
+    await expect(runRevisionNotice(ORG, payload, { last: false })).rejects.toThrow(
+      'could not be made'
+    )
     await expect(runRevisionNotice(ORG, payload, { last: true })).resolves.toBeUndefined()
   })
 })

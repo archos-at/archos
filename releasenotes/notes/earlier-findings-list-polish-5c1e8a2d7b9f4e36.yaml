@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - >
+    In a plan check, the list of findings set aside earlier now says "Hide"
+    while it is open, and each of its lines reads like a finding: number,
+    file, page, then why and by whom.

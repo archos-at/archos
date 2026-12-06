@@ -120,3 +120,10 @@ def test_prose_bare_names_and_wildcards_are_not_dead_tasks(checker, tmp_path):
     declared = checker.task_names()
     doc = "A task is done when `workspace:touch-audit` (deleted) is gone; run `task pkg:test:*`.\n"
     assert checker.dead_tasks(doc, declared) == []
+
+
+def test_a_file_the_build_writes_is_no_dead_path(checker, tmp_path):
+    doc = tmp_path / "guide.md"
+    doc.write_text("Rendered from `apps/website/src/data/changelog.json`, or `src/data/changelog.json`.\n")
+
+    assert checker.dead_claims(doc, set()) == []

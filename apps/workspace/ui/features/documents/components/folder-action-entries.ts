@@ -1,6 +1,6 @@
-import { Check, Folder, FolderInput, FolderPlus, Lock, Pencil, Trash2, Eye, Text } from 'lucide-react'
+import { Copy, CopyPlus, Download, ExternalLink, FolderInput, FolderPlus, Link2, Lock, Pencil, Trash2, Eye, Text, Upload } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import { sortedFolderDestinations, type PathFolder } from '../lib/folder-path-label'
+import type { PathFolder } from '../lib/folder-path-label'
 
 export interface FolderActionLabels {
   open: string
@@ -8,17 +8,21 @@ export interface FolderActionLabels {
   rename: string
   move: string
   delete: string
-  allFiles: string
   access?: string
   describe?: string
   readOnly?: string
+  downloadZip?: string
+  uploadInto?: string
+  duplicate?: string
+  copyTo?: string
+  copyLink?: string
+  openNewTab?: string
 }
 
 export interface FolderActionEntriesInput {
   folder: PathFolder
   labels: FolderActionLabels
   folders?: readonly PathFolder[]
-  canAcceptMove?: (targetFolderId: string | null) => boolean
   isMoving?: boolean
   onOpen: () => void
   onNewInside?: () => void
@@ -28,6 +32,12 @@ export interface FolderActionEntriesInput {
   onPickMoveTarget?: () => void
   onAccess?: () => void
   onDelete: () => void
+  onDownloadZip?: () => void
+  onUploadInto?: () => void
+  onDuplicate?: () => void
+  onPickCopyTarget?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
   readOnly?: boolean
 }
 
@@ -35,7 +45,6 @@ export function folderActionEntries({
   folder,
   labels,
   folders,
-  canAcceptMove,
   isMoving = false,
   onOpen,
   onNewInside,
@@ -45,6 +54,12 @@ export function folderActionEntries({
   onPickMoveTarget,
   onAccess,
   onDelete,
+  onDownloadZip,
+  onUploadInto,
+  onDuplicate,
+  onPickCopyTarget,
+  onCopyLink,
+  onOpenNewTab,
   readOnly = false,
 }: FolderActionEntriesInput): ActionMenuEntry[] {
   const entries: ActionMenuEntry[] = [
@@ -58,6 +73,52 @@ export function folderActionEntries({
     },
   ]
 
+  if (onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'open-new-tab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: `folder-action-open-new-tab-${folder.id}`,
+    })
+  }
+
+  if (onDownloadZip && labels.downloadZip) {
+    entries.push({
+      type: 'item',
+      id: 'download-zip',
+      label: labels.downloadZip,
+      icon: Download,
+      onSelect: onDownloadZip,
+      testId: `folder-action-download-zip-${folder.id}`,
+      attr: 'folder-zip-download',
+    })
+  }
+
+  if (onPickCopyTarget && labels.copyTo) {
+    entries.push({
+      type: 'item',
+      id: 'copy-to',
+      label: labels.copyTo,
+      icon: Copy,
+      onSelect: onPickCopyTarget,
+      testId: `folder-action-copy-to-${folder.id}`,
+      attr: 'folder-copy-to',
+    })
+  }
+
+  if (onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: `folder-action-copy-link-${folder.id}`,
+    })
+  }
+
   if (readOnly) {
     entries.push({
       type: 'item',
@@ -69,6 +130,17 @@ export function folderActionEntries({
       testId: `folder-action-read-only-${folder.id}`,
     })
     return entries
+  }
+
+  if (onUploadInto && labels.uploadInto) {
+    entries.push({
+      type: 'item',
+      id: 'upload-into',
+      label: labels.uploadInto,
+      icon: Upload,
+      onSelect: onUploadInto,
+      testId: `folder-action-upload-into-${folder.id}`,
+    })
   }
 
   if (onNewInside) {
@@ -92,6 +164,18 @@ export function folderActionEntries({
     testId: `folder-action-rename-${folder.id}`,
   })
 
+  if (onDuplicate && labels.duplicate) {
+    entries.push({
+      type: 'item',
+      id: 'duplicate',
+      label: labels.duplicate,
+      icon: CopyPlus,
+      onSelect: onDuplicate,
+      testId: `folder-action-duplicate-${folder.id}`,
+      attr: 'folder-duplicate',
+    })
+  }
+
   if (onDescribe && labels.describe) {
     entries.push({
       type: 'item',
@@ -112,42 +196,6 @@ export function folderActionEntries({
       disabled: isMoving,
       onSelect: onPickMoveTarget,
       testId: `folder-action-move-${folder.id}`,
-    })
-  } else if (onMove && folders && folders.length > 0) {
-    const destinations = sortedFolderDestinations(folders).filter(
-      ({ folder: dest }) => dest.id !== folder.id,
-    )
-    const current = folder.parentId ?? null
-    const rootOk = canAcceptMove ? canAcceptMove(null) : current !== null
-    entries.push({
-      type: 'sub',
-      id: 'move',
-      label: labels.move,
-      icon: FolderInput,
-      testId: `folder-action-move-${folder.id}`,
-      items: [
-        {
-          type: 'item',
-          id: 'move-root',
-          label: labels.allFiles,
-          icon: current === null ? Check : Folder,
-          disabled: isMoving || !rootOk || current === null,
-          onSelect: () => onMove(null, labels.allFiles),
-          testId: `folder-move-root-${folder.id}`,
-        },
-        ...destinations.map(({ folder: dest, label }) => {
-          const here = current === dest.id
-          const allowed = canAcceptMove ? canAcceptMove(dest.id) : !here
-          return {
-            type: 'item' as const,
-            id: `move-${dest.id}`,
-            label,
-            icon: here ? Check : Folder,
-            disabled: isMoving || here || !allowed,
-            onSelect: () => onMove(dest.id, label),
-          }
-        }),
-      ],
     })
   }
 

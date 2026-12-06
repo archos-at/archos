@@ -7,6 +7,7 @@ export const SILENCE_RMS = 0.01
 export const MIN_RECORDING_MS = 400
 export const MICROPHONE_ANSWER_LIMIT_MS = 120_000
 export const STOP_LIMIT_MS = 2_000
+export const HOLD_TO_TALK_MS = 400
 export const WAVE_BARS = 14
 const WAVE_FULL_RMS = 0.25
 
@@ -55,7 +56,11 @@ export type CaptureEvent =
   | { type: 'level.sampled'; level: number; elapsedSeconds: number }
   | { type: 'recording.finished'; audio: Blob; durationMs: number; meterTrusted: boolean }
 
-export type DictationEvent = { type: 'toggle' } | CaptureEvent
+export type DictationEvent =
+  | { type: 'toggle' }
+  | { type: 'release'; heldMs: number }
+  | { type: 'cancel' }
+  | CaptureEvent
 
 export interface CaptureCommand {
   type: 'stop' | 'finish'
@@ -63,6 +68,7 @@ export interface CaptureCommand {
 
 export interface CaptureInput {
   mimeType: string
+  format: DictationAudioFormat
 }
 
 export interface TranscriptionInput {
@@ -89,6 +95,7 @@ export const dictationMachine = setup({
   actions: {
     notifyTranscript: (_, _params: { text: string }) => {},
     notifyError: (_, _params: { key: DictationErrorKey }) => {},
+    discardParts: () => {},
   },
   delays: {
     recordingLimit: MAX_DICTATION_SECONDS * 1000,
@@ -128,8 +135,9 @@ export const dictationMachine = setup({
       invoke: {
         id: 'capture',
         src: 'capture',
-        input: ({ context }) => ({ mimeType: supportOf(context).mimeType }),
+        input: ({ context }) => ({ mimeType: supportOf(context).mimeType, format: supportOf(context).format }),
       },
+      on: { cancel: { target: '#dictation.idle', actions: 'discardParts' } },
       initial: 'starting',
       states: {
         starting: {
@@ -173,13 +181,16 @@ export const dictationMachine = setup({
                   event.audio.size > 0 && heldSpeech(event.durationMs, context.peak, event.meterTrusted),
                 target: '#dictation.transcribing',
               },
-              { target: '#dictation.idle' },
+              { target: '#dictation.idle', actions: 'discardParts' },
             ],
           },
           initial: 'live',
           states: {
             live: {
-              on: { toggle: 'stopping' },
+              on: {
+                toggle: 'stopping',
+                release: { guard: ({ event }) => event.heldMs >= HOLD_TO_TALK_MS, target: 'stopping' },
+              },
               after: { recordingLimit: 'stopping' },
             },
             stopping: {
@@ -198,9 +209,9 @@ export const dictationMachine = setup({
                   {
                     guard: ({ context, event }) => event.audio.size === 0 && heardSpeech(event.durationMs, context.peak),
                     target: '#dictation.idle',
-                    actions: { type: 'notifyError', params: { key: 'notSaved' } },
+                    actions: ['discardParts', { type: 'notifyError', params: { key: 'notSaved' } }],
                   },
-                  { target: '#dictation.idle' },
+                  { target: '#dictation.idle', actions: 'discardParts' },
                 ],
               },
             },

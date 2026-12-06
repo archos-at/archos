@@ -34,6 +34,18 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
   if (ask.status === 'answered' && ask.annotationId && ask.view?.text) {
     const annotationId = ask.annotationId
     const body = answerAsBody(ask.view.text)
+    const adopt = async (): Promise<void> => {
+      setAdopting(true)
+      setAdoptFailed(false)
+      try {
+        await review.reply(annotationId, body)
+        review.piloti.dismiss(ask.id)
+      } catch {
+        setAdoptFailed(true)
+      } finally {
+        setAdopting(false)
+      }
+    }
     return (
       <div className="flex gap-2.5" data-testid="thread-agent-unposted" role="status">
         <AgentGlyph />
@@ -46,18 +58,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
             variant="secondary"
             className="h-7 text-xs"
             disabled={adopting}
-            onClick={async () => {
-              setAdopting(true)
-              setAdoptFailed(false)
-              try {
-                await review.reply(annotationId, body)
-                review.piloti.dismiss(ask.id)
-              } catch {
-                setAdoptFailed(true)
-              } finally {
-                setAdopting(false)
-              }
-            }}
+            onClick={() => void adopt()}
           >
             {t('review.piloti.adoptReply')}
           </Button>

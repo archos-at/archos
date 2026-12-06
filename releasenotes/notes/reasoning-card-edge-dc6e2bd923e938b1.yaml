@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-25
 fixes:
   - >
     The cards in an answer's reasoning view (the question, each step, the

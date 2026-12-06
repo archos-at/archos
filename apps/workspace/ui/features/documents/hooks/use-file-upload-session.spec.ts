@@ -255,6 +255,23 @@ describe('useFileUpload', () => {
       })
     })
 
+    test('a failed or cancelled chat file never reached the agent, so it neither blocks its name nor counts', () => {
+      mockDocumentsStoreState.trackedFiles = [
+        { id: '1', fileName: 'Bescheid.pdf', collectionName: 'session-1', fileSize: 1000, status: 'failed' },
+        { id: '2', fileName: 'Plan.pdf', collectionName: 'session-1', fileSize: 2000, status: 'canceled' },
+        { id: '3', fileName: 'Brief.pdf', collectionName: 'session-1', fileSize: 500, status: 'ingesting' },
+      ] as unknown[]
+
+      const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))
+
+      expect(result.current.validationContext).toEqual({
+        existingTotalSize: 500,
+        existingFileCount: 1,
+        existingFileNames: new Set(['Brief.pdf']),
+        durableCorpus: false,
+      })
+    })
+
     test('marks a project or Archiv upload as a durable corpus', () => {
       const project = renderHook(() =>
         useFileUpload({ collectionName: 'proj-1', projectId: 'proj-1' })

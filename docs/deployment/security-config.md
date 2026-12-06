@@ -176,8 +176,6 @@ for the path from a caller through the NetworkPolicy.
 | Key | Production Format | Purpose |
 |-----|------------------|---------|
 | `SERPER_API_KEY` | Standard API key | Google search fallback |
-| `MODAL_TOKEN_ID` | Standard token ID | Modal sandbox integration |
-| `MODAL_TOKEN_SECRET` | Standard secret | Modal sandbox integration |
 | `LANGCHAIN_API_KEY` | `ls_...` | LangSmith tracing |
 | `WANDB_API_KEY` | Standard API key | Experiment tracking |
 | `JINA_API_KEY` | Standard API key | Evaluation |

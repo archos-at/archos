@@ -15,6 +15,8 @@ from agent.knowledge.document_revisions import RevisionDocument
 from agent.knowledge.document_revisions import judge_revision
 from agent.knowledge.document_revisions import summarize_change
 from agent.knowledge.document_revisions import title_block_reason
+from agent.knowledge.document_sheets import SheetFacts
+from agent.knowledge.document_sheets import read_document_sheets
 from agent.knowledge.title_block import compare_revisions
 from agent.knowledge.title_block import document_key
 from agent.knowledge.title_block import identifies_document
@@ -291,6 +293,18 @@ def _with_older_id(suggestion: dict[str, Any], candidates: Sequence[Any]) -> dic
     return {**suggestion, "of_id": older_id} if older_id else suggestion
 
 
+def _looked(collection: str, sheet: Any, revision_facts: dict[str, Any] | None, candidates: Sequence[Any]) -> Any:
+    if sheet is None or identifies_document(revision_facts):
+        return None
+    from knowledge_layer.ingest.sheet_match import match_sheet
+
+    try:
+        return match_sheet(sheet, candidates, collection)
+    except Exception:  # noqa: BLE001 - the look is a suggestion; without it the judge reads as before
+        logger.warning("Sheet match failed for %s", collection, exc_info=True)
+        return None
+
+
 def suggest_revision(
     collection: str,
     file_name: str,
@@ -302,6 +316,7 @@ def suggest_revision(
     llm: Any,
     revision_facts: dict[str, Any] | None = None,
     document_id: str | None = None,
+    sheet: Any = None,
 ) -> dict[str, Any] | None:
     held = held_documents(collection)
     if held is None:
@@ -309,7 +324,7 @@ def suggest_revision(
     candidates = _candidate_rows(file_name, rows, held, document_id)
     if not candidates:
         return None
-    verdict = judge_revision(
+    verdict = _looked(collection, sheet, revision_facts, candidates) or judge_revision(
         revision_document(file_name, summary=summary, doc_class=doc_class, tags=tags, revision_facts=revision_facts),
         _revision_documents(candidates),
         llm,
@@ -366,6 +381,9 @@ def confirm_revision(
     llm: Any,
     document_id: str | None = None,
     older_id: str | None = None,
+    revision_facts: dict[str, Any] | None = None,
+    sheets: Sequence[SheetFacts] = (),
+    organization_id: str | None = None,
 ) -> bool:
     if _is_own_row(SimpleNamespace(file_name=older, document_id=older_id), file_name, document_id):
         return False
@@ -388,8 +406,17 @@ def confirm_revision(
             summary=older_row.summary or "",
             doc_class=older_row.doc_class,
             tags=tuple(older_row.tags or ()),
+            revision_facts=getattr(older_row, "revision_facts", None),
+            sheets=read_document_sheets(organization_id, getattr(older_row, "document_id", None) or older_id),
         ),
-        RevisionDocument(file_name=file_name, summary=summary, doc_class=doc_class, tags=tuple(tags or ())),
+        RevisionDocument(
+            file_name=file_name,
+            summary=summary,
+            doc_class=doc_class,
+            tags=tuple(tags or ()),
+            revision_facts=revision_facts,
+            sheets=tuple(sheets),
+        ),
         llm,
     )
     if change:
@@ -412,6 +439,9 @@ def record_revisions(
     revision_facts: dict[str, Any] | None = None,
     document_id: str | None = None,
     confirmed_older_id: str | None = None,
+    sheet: Any = None,
+    sheets: Sequence[SheetFacts] = (),
+    organization_id: str | None = None,
 ) -> None:
     if (confirmed_older or confirmed_older_id) and confirm_revision(
         collection,
@@ -423,6 +453,9 @@ def record_revisions(
         llm=llm,
         document_id=document_id,
         older_id=confirmed_older_id,
+        revision_facts=revision_facts,
+        sheets=sheets,
+        organization_id=organization_id,
     ):
         return
     if replaced:
@@ -438,4 +471,5 @@ def record_revisions(
         llm=llm,
         revision_facts=revision_facts,
         document_id=document_id,
+        sheet=sheet,
     )

@@ -20,7 +20,6 @@ class LLMRole(StrEnum):
     SUMMARIZER = "summarizer"
     ORCHESTRATOR = "orchestrator"
     REFLECTION = "reflection"
-    CLARIFIER = "clarifier"
     META_CHATTER = "meta_chatter"
     REPORT_WRITER = "report_writer"
 

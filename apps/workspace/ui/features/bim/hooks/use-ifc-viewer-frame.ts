@@ -2,8 +2,16 @@ import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
 import type { RenderOptions } from '@ifc-lite/renderer'
 import { rendererSectionPlane } from '../lib/viewer-camera'
+import { notifyFrame } from '../lib/viewpoint-pins'
+import type { Vec3 } from '../lib/viewpoint'
 import { interactiveFrameOptions } from '../lib/viewer-performance'
-import { observeViewerTheme, VIEWER_CLEAR_COLOR, viewerEnhancement, viewerEnhancementCompact, viewerEnvironment } from '../lib/viewer-scene'
+import {
+  observeViewerTheme,
+  VIEWER_CLEAR_COLOR,
+  viewerEnhancement,
+  viewerEnhancementCompact,
+  viewerEnvironment,
+} from '../lib/viewer-scene'
 import { type RendererLike, modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 
@@ -25,7 +33,8 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
   const hiddenCopyRef = useRef<{ source: ReadonlySet<number>; copy: Set<number> } | null>(null)
   const hiddenCopy = useCallback((): Set<number> => {
     const source = hiddenRef.current as ReadonlySet<number>
-    if (hiddenCopyRef.current?.source !== source) hiddenCopyRef.current = { source, copy: new Set(source) }
+    if (hiddenCopyRef.current?.source !== source)
+      hiddenCopyRef.current = { source, copy: new Set(source) }
     return hiddenCopyRef.current.copy
   }, [])
   const hiddenPickOption = useCallback(
@@ -36,15 +45,16 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
 
   const renderFailedRef = useRef(false)
   const drawOverlay = useCallback((renderer: RendererLike) => {
-    const overlay = overlayRef.current
     const canvas = canvasRef.current
-    if (!overlay || !canvas) return
+    if (!canvas) return
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (width === 0 || height === 0) return
     try {
       const camera = renderer.getCamera()
-      overlay.update((point) => camera.projectToScreen(point, width, height))
+      const project = (point: Vec3) => camera.projectToScreen(point, width, height)
+      overlayRef.current?.update(project)
+      notifyFrame(canvas, project, { width, height })
     } catch {
       // A camera mid-teardown is a frame without an overlay, not a crash.
     }
@@ -58,9 +68,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       ...(hiddenRef.current && hiddenRef.current.size > 0 ? { hiddenIds: hiddenCopy() } : {}),
       selectedId: selectedRef.current,
       ghostExceptIds: xrayRef.current && xrayRef.current.size > 0 ? xrayRef.current : null,
-      ...(xrayRef.current && xrayRef.current.size > 0
-        ? { selectedIds: xrayRef.current }
-        : {}),
+      ...(xrayRef.current && xrayRef.current.size > 0 ? { selectedIds: xrayRef.current } : {}),
       ghostAlpha: 0.1,
       clearColor: VIEWER_CLEAR_COLOR[theme],
       environment: viewerEnvironment(theme),

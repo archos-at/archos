@@ -8,6 +8,7 @@ import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { OpenPointsPanel } from '@/features/documents/components/open-points/open-points-panel'
 import { AGENT_KIND } from '@/lib/agent-kind'
+import { noRoundFactsView } from '@/lib/annotations/round-facts'
 
 const PROJECT = 'dev-project'
 const ME = 'user_anna'
@@ -37,6 +38,7 @@ let serial = 0
 const mark = (document: (typeof DOCUMENTS)[number], overrides: Partial<ProjectMarkView>): ProjectMarkView => {
   serial += 1
   return {
+    ...noRoundFactsView(),
     id: `dev-mark-${serial}`,
     documentId: document.id,
     documentName: document.name,

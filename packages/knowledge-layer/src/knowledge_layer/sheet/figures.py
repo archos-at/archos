@@ -172,3 +172,40 @@ def group_figures(characters: list[tuple]) -> list[dict[str, Any]]:
     figures = [_figure(run) for run in _attach_raised(runs)]
     figures.sort(key=lambda figure: (round(figure["centre"][1] / 4.0), figure["centre"][0]))
     return figures
+
+
+_OVERSTRUCK_SHARE = 0.5
+
+
+def _covered(a: tuple, b: tuple) -> float:
+    across_x = min(a[_X1], b[_X1]) - max(a[_X0], b[_X0])
+    across_y = min(a[_Y1], b[_Y1]) - max(a[_Y0], b[_Y0])
+    smaller = min((a[_X1] - a[_X0]) * (a[_Y1] - a[_Y0]), (b[_X1] - b[_X0]) * (b[_Y1] - b[_Y0]))
+    if across_x <= 0 or across_y <= 0 or smaller <= 0:
+        return 0.0
+    return across_x * across_y / smaller
+
+
+def _struck(first: tuple, second: tuple) -> tuple[float, float, float, float] | None:
+    if first[_TEXT] == second[_TEXT] or _covered(first, second) < _OVERSTRUCK_SHARE:
+        return None
+    return (
+        min(first[_X0], second[_X0]),
+        min(first[_Y0], second[_Y0]),
+        max(first[_X1], second[_X1]),
+        max(first[_Y1], second[_Y1]),
+    )
+
+
+def _struck_by_later(glyphs: list[tuple], index: int) -> list[tuple[float, float, float, float]]:
+    first, found = glyphs[index], []
+    for second in glyphs[index + 1 :]:
+        if second[_X0] >= first[_X1]:
+            break
+        found.append(_struck(first, second))
+    return [box for box in found if box is not None]
+
+
+def overstruck_glyphs(characters: list[tuple]) -> list[tuple[float, float, float, float]]:
+    glyphs = sorted((char for char in characters if char[_TEXT].isalnum()), key=lambda char: char[_X0])
+    return [box for index in range(len(glyphs)) for box in _struck_by_later(glyphs, index)]

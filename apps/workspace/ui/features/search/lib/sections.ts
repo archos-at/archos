@@ -5,6 +5,7 @@ export interface SectionView<T extends SearchHit = SearchHit> {
   total: number
   totalIsLowerBound: boolean
   nextCursor: string | null
+  similar?: number
   loadingMore: boolean
   loadMoreFailed: boolean
 }

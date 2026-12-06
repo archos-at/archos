@@ -3,21 +3,18 @@ from __future__ import annotations
 from agent.auth.errors import AuthError
 from agent.auth.request_identity import get_current_user
 from agent.auth.request_identity import headless_turn_requested
-from agent.auth.request_identity import skip_clarifier_requested
 from agent.auth.request_identity import user_context
 
 
-def test_outside_a_request_nobody_asked_to_skip_the_clarifier_or_run_headless():
-    assert skip_clarifier_requested() is False
+def test_outside_a_request_nobody_asked_to_run_headless():
     assert headless_turn_requested() is False
     assert get_current_user()["type"] == "internal"
 
 
 def test_a_bound_caller_is_read_back_and_unbound_after():
-    with user_context({"type": "internal", "skip_clarifier": True, "headless": True}):
-        assert skip_clarifier_requested() is True
+    with user_context({"type": "internal", "headless": True}):
         assert headless_turn_requested() is True
-    assert skip_clarifier_requested() is False
+    assert headless_turn_requested() is False
 
 
 def test_the_api_tier_reads_the_same_context_the_agent_tier_does():

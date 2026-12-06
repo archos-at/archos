@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 improvements:
   - >
     A file opened beside the chat now shows its format, page count and size

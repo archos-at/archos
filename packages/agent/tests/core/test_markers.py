@@ -1,75 +1,7 @@
-import sys
 from urllib.parse import urlparse
 
-from agent.core.markers import ESCALATION_MARKER
 from agent.core.markers import detect_and_strip_confidence_marker
-from agent.core.markers import detect_and_strip_escalation_marker
 from agent.core.markers import surface_answer_confidence
-
-
-class TestDetectAndStripEscalationMarker:
-    def test_marker_on_own_final_line(self):
-        content = "Here is my best partial answer.\n\n" + ESCALATION_MARKER
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-        assert stripped == "Here is my best partial answer."
-        assert not stripped.endswith("\n")
-
-    def test_marker_mid_text(self):
-        content = f"Partial answer {ESCALATION_MARKER} continues here."
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-
-    def test_marker_absent(self):
-        content = "A perfectly adequate answer with references."
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert stripped == content
-
-    def test_marker_only(self):
-        content = ESCALATION_MARKER
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert stripped == ""
-
-    def test_multiple_occurrences_removed(self):
-        content = f"{ESCALATION_MARKER} answer body {ESCALATION_MARKER}\n{ESCALATION_MARKER}"
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-
-    def test_non_str_content_unchanged(self):
-        content = [{"type": "text", "text": "structured content"}]
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert stripped is content
-
-    def test_marker_quoted_above_tail_region_is_untouched(self):
-        content = (
-            f"When I lack enough evidence I append {ESCALATION_MARKER} to my reply.\n"
-            "Here, however, I found what you asked for.\n"
-            "The OIB-Richtlinie 2 governs fire safety.\n"
-            "It applies to buildings above 22 metres.\n"
-            "See the reference below [1]."
-        )
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is False
-        assert ESCALATION_MARKER in stripped
-        assert stripped == content
-
-    def test_marker_in_tail_after_references_detected(self):
-        content = (
-            "Partial answer grounded in one source [1].\n\n"
-            "**References:**\n"
-            "- [1] Example - https://example.com\n"
-            f"{ESCALATION_MARKER}"
-        )
-        stripped, present = detect_and_strip_escalation_marker(content)
-        assert present is True
-        assert ESCALATION_MARKER not in stripped
-        assert urlparse(stripped.split()[-1]).hostname == "example.com"
 
 
 class TestDetectAndStripConfidenceMarker:
@@ -115,24 +47,6 @@ class TestDetectAndStripConfidenceMarker:
         stripped, level, _reason = detect_and_strip_confidence_marker(content)
         assert level == "high"
         assert "[CONFIDENCE" not in stripped
-
-    def test_combined_with_escalation_marker_any_order(self):
-        content = f"Partial answer.\n[CONFIDENCE:low]\n{ESCALATION_MARKER}"
-        without_esc, esc_present = detect_and_strip_escalation_marker(content)
-        assert esc_present is True
-        stripped, level, _reason = detect_and_strip_confidence_marker(without_esc)
-        assert level == "low"
-        assert "[CONFIDENCE" not in stripped
-        assert ESCALATION_MARKER not in stripped
-        assert stripped == "Partial answer."
-
-        reversed_content = f"Partial answer.\n{ESCALATION_MARKER}\n[CONFIDENCE:high]"
-        stripped2, level2, _reason2 = detect_and_strip_confidence_marker(reversed_content)
-        without_esc2, esc_present2 = detect_and_strip_escalation_marker(stripped2)
-        assert esc_present2 is True
-        assert level2 == "high"
-        assert "[CONFIDENCE" not in without_esc2
-        assert ESCALATION_MARKER not in without_esc2
 
     def test_marker_quoted_above_tail_region_is_untouched(self):
         content = (
@@ -229,41 +143,40 @@ class TestSurfaceAnswerConfidence:
         assert surface_answer_confidence("low", False) == "low"
 
 
-_markers = sys.modules[surface_answer_confidence.__module__]
-checked_confidence_capped_reason = _markers.checked_confidence_capped_reason
-surface_checked_confidence = _markers.surface_checked_confidence
+from agent.core.markers import OPEN_POINT_GATE  # noqa: E402
+from agent.core.markers import held_to  # noqa: E402
+from agent.core.markers import inline_gates  # noqa: E402
+
+
+def _gates(*, quotes_verified=True, citation_grounded=False, law_unsettled=False):
+    return inline_gates(
+        quotes_verified=quotes_verified, citation_grounded=citation_grounded, law_unsettled=law_unsettled
+    )
 
 
 def test_the_law_gate_holds_a_checked_high_to_medium_and_names_itself():
-    assert surface_checked_confidence("high", law_unsettled=True) == "medium"
-    assert checked_confidence_capped_reason("high", law_unsettled=True) == "law_unsettled"
-    assert surface_checked_confidence("low", law_unsettled=True) == "low"
-    assert checked_confidence_capped_reason("low", law_unsettled=True) is None
-    assert checked_confidence_capped_reason("high", quotes_verified=False, law_unsettled=True) == "quote_unverified"
+    assert held_to("high", _gates(law_unsettled=True)) == ("medium", "law_unsettled")
+    assert held_to("low", _gates(law_unsettled=True)) == ("low", None)
+    assert held_to("high", _gates(quotes_verified=False, law_unsettled=True)) == ("low", "quote_unverified")
 
 
-answer_ceiling = _markers.answer_ceiling
+def test_a_quote_no_passage_holds_caps_at_medium_under_a_verified_citation_and_low_without():
+    assert held_to("high", _gates(quotes_verified=False, citation_grounded=True)) == ("medium", "quote_unverified")
+    assert held_to("high", _gates(quotes_verified=False)) == ("low", "quote_unverified")
 
 
-def test_the_answers_own_ceiling_holds_a_checked_high_and_names_itself():
-    assert surface_checked_confidence("high", ceiling="medium") == "medium"
-    assert checked_confidence_capped_reason("high", ceiling="medium") == "open_point"
-    assert surface_checked_confidence("high", ceiling="low") == "low"
-    assert checked_confidence_capped_reason("high", ceiling="low") == "open_point"
-    assert surface_checked_confidence("low", ceiling="medium") == "low"
-    assert checked_confidence_capped_reason("low", ceiling="medium") is None
+def test_an_open_point_holds_a_checked_high_at_medium_and_names_itself():
+    assert held_to("high", (OPEN_POINT_GATE,)) == ("medium", "open_point")
+    assert held_to("low", (OPEN_POINT_GATE,)) == ("low", None)
 
 
 def test_the_gates_speak_first():
-    assert checked_confidence_capped_reason("high", law_unsettled=True, ceiling="medium") == "law_unsettled"
-    assert checked_confidence_capped_reason("high", quotes_verified=False, ceiling="medium") == "quote_unverified"
-    assert surface_checked_confidence("high", law_unsettled=True, ceiling="low") == "low"
+    assert held_to("high", (*_gates(law_unsettled=True), OPEN_POINT_GATE)) == ("medium", "law_unsettled")
+    assert held_to("high", (*_gates(quotes_verified=False, citation_grounded=True), OPEN_POINT_GATE)) == (
+        "medium",
+        "quote_unverified",
+    )
 
 
-def test_an_open_point_caps_at_medium_and_a_self_report_at_its_own_level():
-    assert answer_ceiling(["Bindung nicht geprüft"], "high") == "medium"
-    assert answer_ceiling(["Bindung nicht geprüft"], "low") == "low"
-    assert answer_ceiling([], "medium") == "medium"
-    assert answer_ceiling([], "low") == "low"
-    assert answer_ceiling([], "high") == "high"
-    assert answer_ceiling([], None) == "high"
+def test_no_gate_keeps_the_checked_level():
+    assert held_to("high", _gates()) == ("high", None)

@@ -40,8 +40,63 @@ team answers in PostHog ──▶ PostHog workflow ──▶ POST /api/webhooks/
 | Taking a ticket from Slack | `app/api/platform/feedback/claim/route.ts`, `claimProductFeedbackTicket` in `apps/workspace/bff/product-feedback/platform-triage.ts` |
 
 The page, the browser and the screen size are captured when the form is sent
-and shown to the reporter before sending. The reporter's email reaches the
+and shown to the reporter before sending. The message is rich text with images
+(see below). The reporter's email reaches the
 platform page only when they ticked "you may contact me".
+
+## Rich text and images
+
+The form's message and the reply box in „Mein Feedback" are one editor,
+`RichTextEditor` (`apps/workspace/ui/components/ui/rich-text-editor.tsx`, Tiptap):
+bold, italic, strikethrough, inline code, links, lists, quotes, code blocks,
+and images pasted, dropped or picked into the text where they belong. Its value
+is Markdown, which the stored report and the agent operations carry.
+⌘/Ctrl+Enter sends; Enter starts a new line. Sending waits while an image is
+still uploading, and an upload that lands after the text was sent or cleared
+is dropped. Images in pasted HTML (a copied web page) are left out.
+
+- **Images stay in the office.** A screenshot shows what the office works on
+  and cannot be masked the way text is, and PostHog serves every image it
+  stores to anyone holding the link, with no private option (checked in its
+  source: [PostHog's media API](https://github.com/PostHog/posthog/blob/master/posthog/api/uploaded_media.py)
+  and the ticket `attachments` action). So
+  each image is uploaded on insert through `POST /api/feedback/images` (any
+  member, `FEEDBACK_IMAGE_LIMIT`, 60 an hour) into the office's bucket, at
+  `org/<org id>/product-feedback/<image id>.<ext>`, with a row in
+  `product_feedback_images` (migration `0275`). PNG, JPEG, GIF, WebP, AVIF or
+  BMP, at most 10 MB, at most 10 images a message
+  (`PRODUCT_FEEDBACK_IMAGES_MAX`). The editor refuses other types and sizes
+  before uploading; the BFF decides the type by the bytes.
+- **In the Markdown** an image is `![alt](/api/feedback/images/<image id>)`.
+  The BFF reads the message as a Markdown tree (`readFeedbackMarkdown` in
+  `apps/workspace/bff/product-feedback/feedback-images.ts`): an image with any
+  other source, an image reference, HTML holding `<img>`, or an image the
+  sender did not upload (or already sent with another report) is refused (400)
+  before anything is stored. Sending claims the images for the report
+  (`report_id`).
+- **Who may open an image** (`GET /api/feedback/images/<id>`,
+  `FEEDBACK_IMAGE_READ_LIMIT`): its uploader; an office admin
+  (`org:settings:manage`) once it was sent; platform staff
+  (`platform:settings:view`) once it was sent, from any office, under the
+  platform bypass. Everybody else gets a 404. Served sandboxed (`nosniff`,
+  `sandbox` CSP).
+- **Towards PostHog** the ticket gets plain text, not Markdown: the tree's
+  words as typed (escapes and emphasis gone), masked piece by piece between the
+  images, and each image as a link, `[Bild n](<app origin>/api/feedback/images/<id>)`.
+  The alt text never leaves. PostHog shows the link as a link and fetches
+  nothing; the team opens it in the app, signed in. Slack gets the same link.
+  Without a pinned app origin the ticket says `[Bild n]` with no link, and the
+  team finds the image on Platform → Feedback.
+- **Back from PostHog** the thread turns those links into images again, so the
+  member sees the images of their own replies. An image the team pastes in
+  PostHog's editor is PostHog-hosted and public by PostHog's design; it lives in
+  a reply's `rich_content`, is appended to its text, and reaches the member
+  through `GET /api/feedback/team-images/<id>`, which reads it from PostHog, so
+  the member's browser never talks to PostHog.
+- **Not built yet:** an image uploaded and never sent (`report_id` NULL) is
+  never cleaned up, and images do not count toward the office's storage quota.
+- **Excerpts** (the case list, the inbox rows) read the same tree as plain
+  words and leave images out.
 
 ## Who is told
 

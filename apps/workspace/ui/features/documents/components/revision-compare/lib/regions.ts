@@ -1,4 +1,5 @@
-import type { CompareRegion, PageSize } from '../types'
+import { byImportance, type CompareFacts, type CompareMove, type CompareOpening } from '@/lib/documents/revision-compare-types'
+import type { CompareAlignment, CompareRegion, PageSize } from '../types'
 
 export interface PixelBox {
   left: number
@@ -28,10 +29,18 @@ export function regionToPixels(
 export interface NumberedRegion {
   number: number
   region: CompareRegion
+  index: number
 }
 
+/** Numbers page by page, and on a page what matters most first, so the markers on the plan and the list agree. */
 export function numberRegions(regions: readonly CompareRegion[]): NumberedRegion[] {
-  return regions.map((region, index) => ({ number: index + 1, region }))
+  const given = regions.map((region, index) => ({ region, index }))
+  const pages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b)
+  return pages
+    .flatMap((page) =>
+      byImportance(given.filter((entry) => entry.region.page === page).map((entry) => ({ ...entry, triage: entry.region.triage }))),
+    )
+    .map(({ region, index }, position) => ({ number: position + 1, region, index }))
 }
 
 export function regionsOnPage(regions: readonly NumberedRegion[], page: number): NumberedRegion[] {
@@ -41,6 +50,10 @@ export function regionsOnPage(regions: readonly NumberedRegion[], page: number):
 export interface PageAnswer {
   regions: readonly CompareRegion[]
   summary: readonly string[]
+  alignment?: CompareAlignment | null
+  facts?: CompareFacts | null
+  openings?: readonly CompareOpening[]
+  moves?: readonly CompareMove[]
 }
 
 export function mergeAnswers(answers: ReadonlyMap<number, PageAnswer>): CompareRegion[] {
@@ -71,10 +84,12 @@ export function groupByPage(
       const lines = [...(sentences.get(page) ?? [])]
       const repeats = (line: string): boolean => onPage.some((entry) => sameText(entry.region.label, line))
       if (onPage.length > 0 && lines.length === onPage.length) {
+        const answered = [...onPage].sort((a, b) => a.index - b.index)
+        const sentenceOf = new Map(answered.map((entry, index) => [entry.number, lines[index] ?? '']))
         return {
           page,
-          rows: onPage.map((entry, index) => {
-            const line = lines[index] ?? ''
+          rows: onPage.map((entry) => {
+            const line = sentenceOf.get(entry.number) ?? ''
             return sameText(line, entry.region.label) ? { ...entry } : { ...entry, sentence: line }
           }),
           notes: [],

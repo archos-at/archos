@@ -11,7 +11,6 @@ import { sweepStaleMailImports } from '@/lib/mail-import/job'
 import { runScheduledLessonSweep } from '@/lib/platform-lessons/service'
 import { sweepCollectionPlacement } from '@/lib/projects/placement-sweep'
 import { reconcileStaleRuns } from '@/lib/runs/reconcile'
-import { recoverStuckFilings } from '@/lib/tasks/filing-sweep'
 import { sweepUploadBatches } from '@/lib/upload-batches/sweep'
 import { createSql } from '../../workers/app-database.js'
 import {
@@ -42,17 +41,13 @@ const maintenanceSql = (): ReturnType<typeof createSql> => (sql ??= createSql())
 export async function reconcileBackgroundWork(): Promise<void> {
   const parts = await Promise.allSettled([
     recoverStuckProcessing(),
-    recoverStuckFilings(),
     sweepStaleMailImports(),
     reconcileStalePending(),
   ])
   const failed = parts.find((part) => part.status === 'rejected')
-  const [documents, filings] = parts
+  const [documents] = parts
   if (documents.status === 'fulfilled' && (documents.value.requeued > 0 || documents.value.failed > 0)) {
     report(`background work, documents: ${JSON.stringify(documents.value)}`)
-  }
-  if (filings.status === 'fulfilled' && (filings.value.filed > 0 || filings.value.failed > 0)) {
-    report(`background work, report filings: ${JSON.stringify(filings.value)}`)
   }
   if (failed) throw failed.reason
 }

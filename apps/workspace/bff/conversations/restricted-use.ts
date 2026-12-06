@@ -182,7 +182,7 @@ async function clearancesOf(
   for (let start = 0; start < people.length; start += CLEARANCE_CONCURRENCY) {
     const chunk = people.slice(start, start + CLEARANCE_CONCURRENCY)
     const found = await Promise.all(
-      chunk.map((person) => known.get(person) ?? (projectId ? clearanceOfMember(organizationId, person, projectId) : ANY_MEMBER))
+      chunk.map((person) => Promise.resolve(known.get(person) ?? (projectId ? clearanceOfMember(organizationId, person, projectId) : ANY_MEMBER)))
     )
     chunk.forEach((person, index) => clearances.set(person, found[index]))
   }

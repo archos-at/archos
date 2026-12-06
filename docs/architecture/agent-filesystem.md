@@ -145,7 +145,7 @@ the evidence tool surface went from 5,560 to 3,111 tokens per call (o200k).
 | The descriptions, bare schema fields, `conclusion` on `grep` and `read_file` | `packages/agent/src/agent/tools/documents/tools.py` (`_ESTATE_DESCRIPTIONS`), `filesystem.py` |
 | `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | `packages/knowledge-layer/src/knowledge_layer/chat_binding.py`, applied in `core/register._chat_bound` only when `filesystem` is set (`estate_paths.reads_the_estate`) |
 | A retired argument is an error that names it and its replacement | the chat schemas forbid unknown arguments; `packages/agent/src/agent/common/retired_calls.py` adds the replacement in `tool_errors.render_tool_error` |
-| Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `already_read.py`, `revision_diff.py` |
+| Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `revision_diff.py` |
 | A citation written as a path resolves to its key | `citations/citation_keys.py::citation_key_of_path` |
 | The coverage line and the `Herkunft:` line say what they mean | `common/grounding_block.COVERAGE_GAP_NOTE`, `AGENT_DOCUMENT_NOTE` |
 | The literal prefetch of a quoted term or a code | `core/decisions._corpus_prefetch`: a `grep` with `output_mode="content"` on the shelf's mount, narrowed to the open document by `glob` |
@@ -522,6 +522,12 @@ so `ls` renders each as the same "No file".
   UI maps `read_file` and `ls` to the draft chip (`executed-steps.ts`). The step gains a
   typed, optional `mount: "drafts" | "project" | "office" | "chat" | "law"`; missing
   means `drafts`, which every stored turn is.
+  `results` names a tool result the agent set aside under `/large_tool_results/` and reads
+  back in parts, `history` the earlier conversation summarization moved to
+  `/conversation_history/`. Both are the agent's own files, like a draft: no retrieval
+  round, no data source and no repeat guard (`estate_paths.AGENT_FILE_ROOTS`). The field
+  reads an unknown value as none (`x-unknown-as-null`), so the next mount needs no client
+  release first.
 - **Repeat-fetch guard.** Estate `read_file` (path, pages, clause) and `grep` are signed;
   `/drafts/` never is, since a draft read after `edit_file` is not a repeat.
 - **Per-mount source toggles.** `ls` and `read_file` serve both drafts and the estate, so

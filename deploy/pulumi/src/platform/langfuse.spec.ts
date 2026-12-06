@@ -468,8 +468,6 @@ describe("with the Langfuse tier enabled", () => {
 
   describe("the backend as a score writer", () => {
     const BACKEND_TIERS: Array<[string, string]> = [
-      ["aiq-agent", "kubernetes:apps/v1:StatefulSet"],
-      ["aiq-api", "kubernetes:apps/v1:Deployment"],
       ["chat", "kubernetes:apps/v1:StatefulSet"],
       ["api", "kubernetes:apps/v1:Deployment"],
       ["agent-worker", "kubernetes:apps/v1:Deployment"],
@@ -490,13 +488,13 @@ describe("with the Langfuse tier enabled", () => {
       expect(Object.keys(env).filter((k) => k.startsWith("LANGFUSE_"))).toEqual([]);
     });
 
-    it("lets exactly the three key-holding backend roles reach the web tier, chat and api under both names", async () => {
+    it("lets exactly the three key-holding backend roles reach the web tier", async () => {
       const spec = (await resolve(
         find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-backend-to-langfuse").inputs.spec,
       )) as any;
 
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
-      expect(callers(spec)).toEqual(["agent-worker", "aiq-agent", "aiq-api", "api", "chat"]);
+      expect(callers(spec)).toEqual(["agent-worker", "api", "chat"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
 
@@ -522,7 +520,7 @@ describe("with the Langfuse tier enabled", () => {
 
   it("turns on backend identity attributes, which is what makes traces attributable", async () => {
     const spec = (await resolve(
-      find("kubernetes:apps/v1:StatefulSet", "aiq-agent").inputs.spec,
+      find("kubernetes:apps/v1:StatefulSet", "chat").inputs.spec,
     )) as any;
     const env = Object.fromEntries(
       spec.template.spec.containers[0].env.map((e: any) => [e.name, e.value ?? e.valueFrom]),

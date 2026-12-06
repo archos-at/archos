@@ -4,7 +4,10 @@ import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import { fixtureClient } from '../_fixtures/drawing-calibrate'
 import type { AnnotationView } from '@/lib/annotations/types'
 import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
+import { DOORS, doorLines } from '../annotations/doors'
 import { FILE, SHEET_HEIGHT, SHEET_WIDTH } from '../annotations/fixtures'
+import { counted } from './fake-count'
+import { SCHEDULE_FILES, detectedRooms, roomNameAt, scheduleComparison } from './fake-rooms'
 
 const RATIO = 100
 const METRES_PER_PT = (25.4 / 72 / 1000) * RATIO
@@ -28,6 +31,7 @@ const LINES: Line[] = [
   ...rect(470, 110, 80, 140),
   ...Array.from({ length: 10 }, (_, step): Line => [470, 110 + step * 14, 550, 110 + step * 14]),
   ...rect(600, 40, 220, 70),
+  ...DOORS.flatMap(doorLines),
 ]
 const share = (x: number, y: number): PagePoint => [+(x / SHEET_WIDTH).toFixed(5), +(1 - y / SHEET_HEIGHT).toFixed(5)]
 
@@ -97,6 +101,24 @@ export function measured(operation: string, points: PagePoint[]): TapeMeasuremen
   }
 }
 
+const WALLS_X = [50, 190, 330, 450, 570]
+const BANDS_Y: [number, number][] = [
+  [80, 270],
+  [270, 320],
+  [320, 500],
+]
+
+function roomAt([sx, sy]: PagePoint): PagePoint[] | null {
+  const x = sx * SHEET_WIDTH
+  const y = (1 - sy) * SHEET_HEIGHT
+  const band = BANDS_Y.find(([low, high]) => y > low && y < high)
+  if (!band || x <= WALLS_X[0] || x >= WALLS_X[WALLS_X.length - 1]) return null
+  const corridor = band[0] === 270
+  const left = corridor ? WALLS_X[0] : (WALLS_X.findLast((wall) => wall < x) ?? WALLS_X[0])
+  const right = corridor ? WALLS_X[WALLS_X.length - 1] : (WALLS_X.find((wall) => wall > x) ?? WALLS_X[0])
+  return [share(left, band[0]), share(right, band[0]), share(right, band[1]), share(left, band[1])]
+}
+
 const reading = ({ value, unit, low, high, provenance, scaleState, scaleRatio }: TapeMeasurement) => ({
   value,
   unit,
@@ -148,6 +170,8 @@ let calibrated = 0
 const unscaled = () =>
   calibrated === 0 && typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scale') === 'none'
 const CALIBRATED_SCALE = { ...TAPE_TARGETS.scales[0], state: 'verified' as const, source: 'calibration' as const }
+const slowRead = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('slowRead') === '1'
+const scanned = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scan') === '1'
 const NO_SCALE = {
   code: 'uncalibrated',
   reason: 'No scale is known for this part of the sheet.',
@@ -180,13 +204,44 @@ export const tapeFetch = (inner: typeof fetch) => {
     if (url.startsWith(`${root}/snap-targets`)) {
       await new Promise((resolve) => setTimeout(resolve, 250))
       const scales = unscaled() ? [] : calibrated > 0 ? [CALIBRATED_SCALE] : TAPE_TARGETS.scales
-      return json({ targets: { ...TAPE_TARGETS, scales } })
+      return json({ targets: { ...TAPE_TARGETS, scales, scan: scanned() } })
     }
     if (url.endsWith(`${root}/measure`) && method === 'POST') {
-      const { operation, points } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[] }
-      await new Promise((resolve) => setTimeout(resolve, 450))
+      const { operation, points, what } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[]; what?: string }
+      const readsPage = operation === 'count' && points.length === 0 && !what
+      await new Promise((resolve) => setTimeout(resolve, readsPage && slowRead() ? 4000 : 450))
+      if (operation === 'count') return json({ count: counted(points, what ?? null) })
+      if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled() && !scanned()) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
+      if (operation === 'room') {
+        const outline = roomAt(points[0])
+        if (!outline) return json({ noNumber: { ...NO_SCALE, code: 'no_room', reason: 'no closed room was found' } })
+        const area = measured('area', outline)
+        const judgements = [
+          { kind: 'annexes', count: 1, otherwise: area.value - 1.6, widestM: null },
+          { kind: 'wide_openings', count: 1, otherwise: null, widestM: 1.45 },
+        ]
+        return json({ measurement: { ...area, room: roomNameAt(points[0]), judgements } })
+      }
       return json({ measurement: measured(operation, points) })
+    }
+    if (url.endsWith(`${root}/rooms`) && method === 'POST') {
+      await seedOnce()
+      const { rooms } = JSON.parse(String(init?.body)) as { rooms: { index: number; body: string }[] }
+      const outlines = detectedRooms(measured).rooms
+      const created = await Promise.all(
+        rooms.flatMap(({ index, body }) => {
+          const points = outlines[index]?.points
+          return points ? [inner(`${root}/annotations`, { method: 'POST', body: JSON.stringify(seed('polygon', body, points)) })] : []
+        })
+      )
+      const ids = await Promise.all(created.map(async (response) => ((await response.json()) as { annotation: AnnotationView }).annotation.id))
+      return json({ kept: ids.length, annotationIds: ids, skipped: [] })
+    }
+    if (url.startsWith('/api/documents?projectId=')) return json({ documents: SCHEDULE_FILES, nextCursor: null })
+    if (url.includes('/room-schedule-compare') && method === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return json(scheduleComparison())
     }
     if (!url.includes(`${root}/annotations`)) return inner(input, init)
     await seedOnce()

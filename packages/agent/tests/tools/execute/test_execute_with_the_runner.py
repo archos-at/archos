@@ -6,6 +6,7 @@ import hmac
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -35,11 +36,11 @@ pytestmark = pytest.mark.code_runner
 
 REPO = Path(__file__).resolve().parents[5]
 RUNNER_DIR = REPO / "apps" / "code-runner"
-OFFICE = REPO / "packages" / "agent" / "src" / "agent" / "skills" / "builtin" / "office"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
-MEMO = OFFICE / "office-word" / "examples" / "1-memo.mjs"
-AREA_SCHEDULE = OFFICE / "office-excel" / "examples" / "1-area-schedule.mjs"
-CHART = OFFICE / "office-pdf-charts" / "examples" / "4-chart.mjs"
+MEMO = FIXTURES / "memo.mjs"
+AREA_SCHEDULE = FIXTURES / "area-schedule.mjs"
+CHART = FIXTURES / "chart.mjs"
 
 DOCX = f"{DRAFT_ROOT}Aktenvermerk.docx"
 XLSX = f"{DRAFT_ROOT}Flaechenaufstellung.xlsx"
@@ -67,11 +68,12 @@ THROWS = 'export default async function () { throw new Error("Raum fehlt: Zimmer
 LOOPS = "export default async function () { for (;;) {} }"
 
 RAUMBUCH = """
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import ExcelJS from "exceljs";
 
 export default async function () {
-  const data = JSON.parse(await readFile("/workspace/in/ifc_query-r1.json", "utf8"));
+  const [handed] = (await readdir("/workspace/in")).filter((name) => name.startsWith("ifc_query-"));
+  const data = JSON.parse(await readFile(`/workspace/in/${handed}`, "utf8"));
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Raumbuch");
   sheet.addRow(["Geschoss", "Raum", "GlobalId", "Fläche"]);
@@ -241,18 +243,45 @@ def _bff(posted: list[tuple[dict[str, Any], dict[str, str]]]) -> Any:
     return post_json
 
 
-async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_the_project(
+def _presenting(script: Path) -> str:
+    code = script.read_text(encoding="utf-8").replace("export default async function ()", "async function make()", 1)
+    return (
+        'import tools from "agent-tools";\n'
+        f"{code}\n"
+        "export default async function () {\n"
+        "  const made = await make();\n"
+        "  await tools.present_draft({ path: made.file });\n"
+        "  return made;\n"
+        "}\n"
+    )
+
+
+def _present_tool() -> dict[str, Any]:
+    from langchain_core.tools import StructuredTool
+
+    tool = StructuredTool.from_function(
+        coroutine=filing_tools.run_present_draft, name="present_draft", description="present_draft"
+    )
+    return {"present_draft": tool}
+
+
+def _draft_cards(registry: CardRegistry) -> list[dict[str, Any]]:
+    return [card for card in registry.snapshot() if card["type"] == "document_draft"]
+
+
+async def test_office_files_made_in_a_run_land_in_the_drafts_and_file_into_the_project(
     runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     timings: dict[str, float] = {}
     reports: dict[str, str] = {}
     for name, script in (("memo", MEMO), ("area schedule", AREA_SCHEDULE), ("chart", CHART)):
         started = time.monotonic()
-        reports[name] = await execute(runner_url, script.read_text(encoding="utf-8"))
+        reports[name] = await execute(runner_url, _presenting(script), tools=_present_tool())
         timings[name] = time.monotonic() - started
 
     for name, report in reports.items():
         assert report.startswith("status: ok"), f"{name}: {report}"
+        assert "present_draft: Shown to the person" in report, f"{name}: {report}"
     assert DOCX in reports["memo"]
     assert '"total": 58.45' in reports["memo"]
     assert XLSX in reports["area schedule"]
@@ -282,8 +311,7 @@ async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_
     assert chart["content"].lstrip().startswith("<svg")
     assert "Kostenberechnung" in chart["content"]
 
-    cards = [card for card in conversation.snapshot() if card["type"] == "document_draft"]
-    assert {card["path"] for card in cards} == {DOCX, XLSX, SVG}
+    assert {card["path"] for card in _draft_cards(conversation)} == {DOCX, XLSX, SVG}
 
     started = time.monotonic()
     rewrite = await execute(runner_url, RENAME_A_ROOM)
@@ -296,6 +324,7 @@ async def test_office_files_made_by_the_skills_land_in_the_drafts_and_file_into_
     assert rewritten["created_at"] == schedule["created_at"]
     assert _sheet(_bytes(rewritten))[3] == ("OG", "Zimmer 2", 14.85)
     assert (await _stored(DOCX))[draft_store.VERSION_KEY] == 1
+    assert {card["path"]: card["version"] for card in _draft_cards(conversation)} == {DOCX: 1, XLSX: 2, SVG: 1}
 
     posted: list[tuple[dict[str, Any], dict[str, str]]] = []
     monkeypatch.setattr(bff_http, "post_json", _bff(posted))
@@ -374,12 +403,16 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
     monkeypatch.setattr(ifc_query, "run_bim_query", lambda **_: result)
     answer = await ifc_query._query(ifc_query.IfcQueryInput(operation="schedule"), 25)
-    assert "Data for execute: r1 (300 rooms, " in answer
+    kept = re.search(
+        r"Full result \(300 rooms, [^)]*\) at (/large_tool_results/ifc_query-schedule-[0-9a-f]+\.json)", answer
+    )
+    assert kept is not None, answer
+    path = kept.group(1)
 
-    report = await execute(runner_url, RAUMBUCH, data=["r1"])
+    report = await execute(runner_url, RAUMBUCH, data=[path])
 
     assert report.startswith("status: ok"), report
-    assert "data read: r1 at /workspace/in/ifc_query-r1.json" in report
+    assert f"data read: {path} at /workspace/in/{path.rsplit('/', 1)[1]}" in report
     rooms = [(storey["storeyName"], room) for storey in result["schedule"]["storeys"] for room in storey["rooms"]]
     total = sum(Decimal(str(room["netFloorArea"])) for _, room in rooms)
     per_storey = {
@@ -397,3 +430,153 @@ async def test_a_raumbuch_of_300_rooms_is_built_from_a_handed_over_model_result(
     ]
     assert sheet[301][1:] == ("Summe", "", "=SUM(D2:D301)")
     assert sum(Decimal(str(row[3])) for row in sheet[1:301]) == total
+    assert _draft_cards(conversation) == [], "a file the run kept but never presented showed a card"
+
+
+PER_STOREY = """
+import tools from "agent-tools";
+
+export default async function () {
+  const overview = await tools.ifc_query({ operation: "schedule" });
+  const storeys = overview.data.result.schedule.storeys.map((storey) => storey.storeyName);
+  const again = await Promise.all(storeys.map(() => tools.ifc_query({ operation: "schedule" })));
+  const small = overview.data.result.schedule.storeys
+    .flatMap((storey) => storey.rooms.map((room) => ({ storey: storey.storeyName, room })))
+    .filter(({ room }) => room.netFloorArea < 10).length;
+  const perAnswer = again.map((answer) => answer.data.result.schedule.storeys.length).sort();
+  return { storeys, calls: 1 + again.length, small, perAnswer, noRef: !overview.text.includes("Data for execute") };
+}
+"""
+
+
+async def test_a_script_calls_ifc_query_itself_and_computes_on_each_answer(
+    runner_url: str, conversation: CardRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from langchain_core.tools import StructuredTool
+
+    result = _three_hundred_rooms()
+    monkeypatch.setattr(ifc_query, "get_organization_id_from_context", lambda: "org_e2e")
+    monkeypatch.setattr(ifc_query, "get_project_id_from_context", lambda: PROJECT)
+    answered = iter(range(4))
+
+    def run_bim_query(**_: Any) -> dict[str, Any]:
+        keep = 3 - next(answered)
+        schedule = {**result["schedule"], "storeys": result["schedule"]["storeys"][: max(keep, 1)]}
+        return {**result, "schedule": schedule}
+
+    monkeypatch.setattr(ifc_query, "run_bim_query", run_bim_query)
+
+    async def query(**kwargs: Any) -> str:
+        return await ifc_query._query(ifc_query.IfcQueryInput(**kwargs), 25)
+
+    tool = StructuredTool.from_function(
+        coroutine=query, name="ifc_query", description="ifc_query", args_schema=ifc_query.IfcQueryInput
+    )
+
+    report = await execute(runner_url, PER_STOREY, tools={"ifc_query": tool})
+
+    assert report.startswith("status: ok"), report
+    assert "tools called: 4 (ifc_query ×4)" in report
+    value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
+    small = sum(1 for storey in result["schedule"]["storeys"] for room in storey["rooms"] if room["netFloorArea"] < 10)
+    assert value == {
+        "storeys": ["EG", "OG1", "OG2"],
+        "calls": 4,
+        "small": small,
+        "perAnswer": [1, 1, 2],
+        "noRef": True,
+    }
+
+
+TWO_STATES = """
+import tools from "agent-tools";
+
+export default async function () {
+  const states = ["Wien", "Steiermark"];
+  const answers = await Promise.all(
+    states.map((jurisdiction) => tools.law_lookup({ question: "Fluchtweglänge", jurisdiction })),
+  );
+  let failed = null;
+  try {
+    await tools.law_lookup({ question: "Fluchtweglänge", jurisdiction: "Atlantis" });
+  } catch (error) {
+    failed = String(error.message);
+  }
+  console.log(`looked up ${states.length} states`);
+  const metres = answers.map((answer) => Number(answer.text.match(/höchstens (\\d+) m/)[1]));
+  return { states, metres, stricter: states[metres.indexOf(Math.min(...metres))], failed };
+}
+"""
+
+STATE_LAWS = {
+    "Wien": ("Bauordnung für Wien, § 106", "§ 106. Die Fluchtweglänge darf höchstens 40 m betragen."),
+    "Steiermark": ("Steiermärkisches Baugesetz, § 30", "§ 30. Die Fluchtweglänge darf höchstens 35 m betragen."),
+}
+
+
+async def test_a_script_compares_two_states_and_both_passages_are_registered_to_cite(
+    runner_url: str, conversation: CardRegistry
+) -> None:
+    from langchain_core.tools import tool
+
+    from agent.citations.registry import SourceRegistry
+    from agent.citations.session import reset_session_registry
+    from agent.citations.session import set_session_registry
+    from agent.common import nested_calls
+    from agent.common.data_source_registry import populate_from_config
+    from agent.common.data_source_registry import reset_registry
+    from agent.common.grounding_block import GroundingBlock
+    from agent.common.grounding_block import GroundingHit
+    from agent.common.grounding_block import render_grounding_block
+    from agent.core.deep.middleware.grounding import GroundingMiddleware
+    from agent.core.deep.middleware.grounding import _Nested
+
+    @tool(description="Look up a provision of building law.")
+    def law_lookup(question: str, jurisdiction: str = "") -> str:
+        if jurisdiction not in STATE_LAWS:
+            raise ValueError(f"no building law for {jurisdiction}")
+        key, body = STATE_LAWS[jurisdiction]
+        work, locus = key.split(", ")
+        hit = GroundingHit(
+            citation_key=key,
+            file_name=f"{work}.pdf",
+            page=1,
+            shelf="base",
+            collection="ris/LrKons",
+            doc_class=None,
+            display_title=work,
+            folder_path=None,
+            clause=locus,
+            score=1.0,
+            content_type="text",
+            provenance=None,
+            stored_image_index=None,
+            status_note=None,
+            body=body,
+        )
+        return render_grounding_block(
+            GroundingBlock(preamble="Found 1 result.", degraded_banner="", hits=(hit,), lanes=(), tool="law_lookup")
+        )
+
+    reset_registry()
+    populate_from_config([{"id": "law", "name": "Recht", "description": "Law.", "tools": ["law_lookup"]}])
+    registry = SourceRegistry()
+    token = set_session_registry(registry)
+    try:
+        with nested_calls.grounding(_Nested(GroundingMiddleware(), None, "call-1").ground):
+            report = await execute(runner_url, TWO_STATES, tools={"law_lookup": law_lookup})
+    finally:
+        reset_session_registry(token)
+        reset_registry()
+
+    assert report.startswith("status: ok"), report
+    value = json.loads(report.split("value: ", 1)[1].splitlines()[0])
+    assert value["metres"] == [40, 35] and value["stricter"] == "Steiermark"
+    assert "no building law for Atlantis" in value["failed"]
+    assert "stdout:\nlooked up 2 states" in report
+    assert "- law_lookup: the tool failed: no building law for Atlantis" in report
+    assert "sources this run registered: 2." in report
+    assert sorted(source.citation_key for source in registry.all_sources()) == [
+        "Bauordnung für Wien, § 106",
+        "Steiermärkisches Baugesetz, § 30",
+    ]

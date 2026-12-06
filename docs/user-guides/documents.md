@@ -13,15 +13,15 @@ mail, confirmed by their domain, is filed directly), and its text becomes an
 
 A file goes to one of two places, and the place decides who can use it:
 
-- **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Protokoll exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
-- **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file here deletes it at once: Meine Ablage has no Papierkorb (ADR-0193), and the dialog says so („Meine Ablage hat keinen Papierkorb …“, **„Endgültig löschen“**) before you confirm.
+- **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Offene Punkte exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
+- **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file or a folder here moves it to Meine Ablage's own **Papierkorb**, as in a project: the toast says until when it can be restored and offers **„Rückgängig“**, and the bin glyph in the head opens the bin, which only you see. For 14 days you can restore what you deleted, to the folder it came from (or the top of Meine Ablage when that folder is gone), or delete it for good at once; a legal hold stops the final deletion.
 - **A chat** — drop files anywhere over the conversation („Dateien zum Hochladen ablegen“), paste them, or pick them with the paperclip. They stay in that conversation (`s_{conversationId}` collection), and the line under their chips says so: „Hier hochgeladene Dateien gelangen in die private Sitzung, sofern nicht entfernt.“ The chips, **Dateien verwalten** and the touch menu are described in [the chat guide](chat.md#the-composer).
 
 In a project chat that already has a file attached, **Dateien verwalten** also offers **„Hochladen nach“** with **„Projektwissen“** and **„Private Sitzung“**. It starts on „Projektwissen“, so a file added there with **„+ Datei hinzufügen“** goes into the project's Ablage, not into the chat; pick „Private Sitzung“ to keep it in the conversation. A project file listed there is deleted in the Ablage („Projektdateien löschen Sie in den Projektdateien.“), not in the dialog.
 
 Every way of uploading takes several files at once.
 
-In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen.
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
@@ -91,6 +91,23 @@ Being read is not the same as being known to be a particular document. A file
 you uploaded but have not yet linked to its role still appears here, because
 ARCHOS cannot tell that it is the Energieausweis until you link it.
 
+Also at the top level, the sheet index („Planliste“) lists the drawing sheets of the project's
+PDFs, one line per sheet, however the files are named: „EP-03 · Grundriss EG ·
+Index C · 1:100“, then the file and its page. ARCHOS looks at every page of an
+uploaded PDF once to tell what it shows (Grundriss, Schnitt, Ansicht, Lageplan,
+Detail) and where its Plankopf is, and reads the Plannummer, Index and Maßstab
+from the text printed in that Plankopf. What is not printed there stays empty
+(„Ohne Plannummer“); ARCHOS never fills it in. When another file prints the
+same Plannummer with a later Index, the line says so („Index D liegt in …
+vor“), and that file is offered as the newer Fassung („Ist das eine neuere
+Fassung von …?“, below), even when the two file names have nothing in common.
+When ARCHOS read no Plannummer at all, it compares the new plan with the
+project's existing plans by eye and offers the one that shows the same drawing
+(„Die beiden Blätter zeigen dieselbe Zeichnung“); you confirm or refuse it as
+any other suggestion. A scanned plan without a text layer has no Plannummer in
+the Planliste. You can ask
+ARCHOS for the Planliste in the chat too („Welche Grundrisse liegen vor?“).
+
 In the list view, folder rows carry the same state in short form: „2
 fehlgeschlagen“, „3 werden gelesen“, or „Alles gelesen“ when everything ARCHOS is
 meant to read is ready. A folder with nothing ARCHOS reads shows no state. In
@@ -151,9 +168,9 @@ so („Kein offener Punkt passt zu „statik““) with **Suche leeren**; Escap
 the field clears it too. The Protokoll follows the filters, not the search. On
 a phone there is no search on this page.
 
-**Protokoll exportieren** downloads what the list shows, with the filters you
+**Offene Punkte exportieren** downloads what the list shows, with the filters you
 set, as one PDF, Word or Markdown file: each document under its own heading,
-each mark written as the document's own Protokoll writes it. A Protokoll holds
+each mark written as the document's own export writes it. An export holds
 at most 1000 marks; past that, narrow it with a filter.
 
 **Im Projekt ablegen** in the same menu files that Protokoll in the project's
@@ -193,7 +210,7 @@ The accepted file types are configured via `FILE_UPLOAD_ACCEPTED_TYPES` (default
 | `.json` | `application/json` |
 | `.dxf` | stored as `application/dxf`, whatever the browser sends ([DXF files](#dxf-files-katasterauszüge-and-other-cad-drawings)) |
 
-Spreadsheets index one chunk per worksheet (labelled by sheet name), so a citation points at the sheet. Word files and presentations are indexed from their PDF preview, page by page and with their pictures, so a citation points at the page or slide (see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files)). Image uploads (`.png`, `.jpg`, `.jpeg`, `.webp`) are governed by the image-upload flag plus VLM availability, not by this list (see below).
+Spreadsheets index one chunk per worksheet (labelled by sheet name), so a citation points at the sheet. Word files and presentations are indexed from their PDF preview, page by page and with their pictures, so a citation points at the page or slide (see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files)). Image uploads (`.png`, `.jpg`, `.jpeg`, `.webp`) are governed by the image-upload flag plus VLM availability, not by this list (see below). Building models (`.ifc`, `.ifczip`) and BCF files (`.bcfzip`, `.bcf`) come with the IFC models flag, not with this list; a BCF file is stored and never read as a document ([A BCF file in the project's files](bim-models.md#annotations-as-bcf)).
 
 ### File Size Limits
 
@@ -624,6 +641,20 @@ vergleichen** (what changed line by line), **Vergleichen** (beside the current
 Fassung: side by side, overlaid or swiped) and **Verknüpfung lösen** (for people
 who may edit the folder; only for the document this one replaces directly).
 
+**Vergleichen** opens both Fassungen at once, in the view that shows the drawing
+largest for its format: a landscape plan on a wide screen opens **Überlagert**,
+a portrait sheet **Nebeneinander**, and on a phone the two sheets stand one
+above the other. Once you choose a view yourself, the comparison opens in it
+from then on. The list beside them can be folded away with the button at its
+top or the key **L**; the numbered markers stay on the plan, a slim strip with
+the count opens the list again, and the comparison remembers whether you
+folded it. The list starts with the changes that matter, numbered as on
+the sheet; title-block changes and the like sit under „Vermutlich keine
+Planänderung“. Open marks of the older Fassung follow the changes. When ARCHOS
+shows a comparison in the chat, the card names the plan and the page, lists the
+changes that matter first and counts the minor ones in one line; a click on the
+card opens the same comparison at that page.
+
 Above the timeline, **ARCHOS's suggestion.** When ARCHOS thinks a document is a
 newer Fassung of another, it asks „Ist das eine neuere Fassung von …?“ and says
 why: the drawing number and index in the title block (Plankopf), the index and
@@ -664,14 +695,49 @@ where ARCHOS's answer is shown too. ARCHOS checks only when you ask, never on it
 own when a new Fassung arrives. The question and ARCHOS's summary stay in your
 conversation about the document (**Gespräch** in the header).
 
-**Protokoll exportieren** in the header downloads the Anmerkungen as PDF, Word
+**Anmerkungen exportieren** in the ⋯ menu downloads the Anmerkungen as PDF, Word
 or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
 files to the document's folder, files it as a document of the project instead, with the choices you made (open only, or resolved ones
-too), named „Protokoll – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
+too), named „Anmerkungen – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
 the document it is about, so it is as restricted as that document. The notice
 that says so has **Öffnen**. Filing it again on the same day makes a new Fassung
 of that Protokoll rather than a second file. A Protokoll too long for a PDF is
 filed as Word.
+
+### Revisions in the drawing view
+
+The header of a drawing names the revision you are looking at: **Revision 4 ▾**.
+It opens **Revisions**, newest first. Each row says when that revision was issued
+(the date its title block prints, else the day it was uploaded) and the code its
+title block carries, who uploaded it, its review („review until 22 Dec“, „review
+closed 20 Nov“ or „no review“) and what it brought: the note it was uploaded
+with, the changes found in it and the corrections marked done while it was
+current („8 changes · 4 corrections done“); the oldest says „First issue“. A
+check marks the revision on screen. Pointing at an older row offers **Show
+changes since Revision N**; **Upload new revision** at the bottom picks a file
+that lands as the next revision of this drawing, whatever its name.
+
+**An older revision opens read-only.** A bar at the top says so („You are
+viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
+Revision 4**. Annotate is off („Annotate only on the current revision“);
+measuring still works. The list shows the review of that time and nothing to act
+on: the items raised on that revision, and those still open from before, as
+they stood once the next revision had dealt with them. A closed one shows a
+check and says in which revision it closed („No. 1 · closed in Revision 3“).
+Under them, everyone who was in that review and what each answered.
+
+**An older file waits for a yes.** When the file you upload as the next revision
+prints an older title block than the current one, a lower code or, with the
+same code, an earlier date, nothing is stored yet: „This file’s title block reads
+B, issued 6 Nov: older than Revision 3 (C, 27 Nov).“ **Upload anyway** stores
+it, **Cancel** keeps the drawing as it is. When either title block cannot be
+read, there is no warning.
+
+**The receipt.** Right after the upload the top of the drawing says „Revision 4
+uploaded · 15 Dec. Review runs until 22 Dec.“, or without an open review only
+„Revision 4 uploaded · 15 Dec.“ The same file again says so and stores nothing.
+
+How it works underneath: [Revisions in the drawing review](../architecture/revisions.md#revisions-in-the-drawing-review).
 
 ### The approval process
 
@@ -855,7 +921,11 @@ rows. What is specific to the office:
   it can be restored to where it was, and read again, then it is deleted for good.
   Every member sees the bin; restoring and „Endgültig löschen“ need
   `org:office_shelf:manage`. A folder or document under a legal hold cannot be
-  deleted. Normen & Richtlinien keep their own way out: deleting a topic moves its
+  deleted. In every Papierkorb (a project's, the Bürobibliothek's and Meine
+  Ablage's) you can tick several entries and **„Wiederherstellen“** them together,
+  and whoever may delete for good there finds **„Papierkorb leeren“**, which first
+  asks how many entries go for good; both run on the server and report in one toast,
+  naming what stays (a legal hold, a missing right, a folder name already taken). Normen & Richtlinien keep their own way out: deleting a topic moves its
   norms up a level as before, and a norm is removed with its own „Entfernen“ there,
   not through the bin (a deleted norm's project reference reads „entfernt“ while it
   lies in the bin).

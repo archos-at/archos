@@ -7,7 +7,7 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import { splitDocumentName } from '@/lib/documents/display-name'
 import type { RevisionRef } from '@/lib/documents/revision-links'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import type { CheckFixed } from './review-panel'
+import type { CheckFixed } from './review-carry-groups'
 
 export function checkFixedQuestion(
   t: (key: string, values?: Record<string, string | number>) => string,

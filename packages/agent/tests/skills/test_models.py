@@ -39,7 +39,6 @@ def test_parse_valid_skill_md() -> None:
     assert skill.description.startswith("Prognose der baurechtlichen Entwicklung")
     assert len(skill.description) > 10
     assert skill.origin == "platform"
-    assert skill.collection is None
     assert skill.metadata == {"grid-agents": "researcher"}
     assert skill.compatibility == "R1 line and B2 zone"
     assert skill.license == "Proprietary"
@@ -157,7 +156,6 @@ def test_build_skill_from_payload_roundtrip() -> None:
             "license": "MIT",
         },
         origin="org",
-        collection=None,
     )
     assert skill.origin == "org"
     assert skill.metadata == {"grid-agents": "researcher"}

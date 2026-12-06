@@ -347,7 +347,7 @@ class TestSearchKeepsNamesakesApart:
 
         assert [chunk.chunk_id for chunk in capped] == ["doc-eg-1", "doc-eg-2", "doc-og-1", "doc-og-2"]
 
-    def test_focusing_one_namesake_keeps_it_and_its_chunks_from_before_documents_had_ids(self, monkeypatch):
+    def test_focusing_one_namesake_leads_with_it_and_its_chunks_from_before_documents_had_ids(self, monkeypatch):
         from knowledge_layer.search import merge_results
 
         from agent.common.focus_file import set_turn_intent
@@ -367,7 +367,7 @@ class TestSearchKeepsNamesakesApart:
         finally:
             set_turn_intent()
 
-        assert [chunk.content for chunk in merged.chunks] == ["OG", "vor den Ids"]
+        assert [chunk.content for chunk in merged.chunks] == ["OG", "vor den Ids", "EG"]
 
 
 def _document(document_id: str, folder_path: str, **fields) -> SimpleNamespace:

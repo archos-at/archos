@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 operators:
   - >
     The agent reads what a turn may draw on only from a signed decision or

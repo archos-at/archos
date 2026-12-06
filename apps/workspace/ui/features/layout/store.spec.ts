@@ -22,8 +22,7 @@ describe('useLayoutStore', () => {
       theme: 'system',
       availableDataSources: null,
       knowledgeLayerAvailable: false,
-      dataSourcesLoading: false,
-      dataSourcesError: null,
+      sourceCatalog: { phase: 'unknown' },
       activeSourcePreset: null,
     })
   })
@@ -157,6 +156,23 @@ describe('useLayoutStore', () => {
   })
 
   describe('fetchDataSources', () => {
+    test('walks the source catalog from unknown through loading to ready', async () => {
+      expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'unknown' })
+      let resolve: (value: unknown) => void = () => undefined
+      mockGetDataSources.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+      const fetching = useLayoutStore.getState().fetchDataSources('token-1')
+      expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'loading' })
+      resolve({ data_sources: [], knowledge_layer: false, vlm_available: false })
+      await fetching
+      expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'ready' })
+    })
+
+    test('ends the source catalog in failed with the reason', async () => {
+      mockGetDataSources.mockRejectedValueOnce(new Error('backend down'))
+      await useLayoutStore.getState().fetchDataSources('token-1')
+      expect(useLayoutStore.getState().sourceCatalog).toEqual({ phase: 'failed', error: 'backend down' })
+    })
+
     test('enables all returned sources by default', async () => {
       mockGetDataSources.mockResolvedValueOnce({
         data_sources: [

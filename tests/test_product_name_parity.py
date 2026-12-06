@@ -100,7 +100,7 @@ def test_what_an_outside_agent_reads_at_connect_time_spells_no_name() -> None:
 
 
 def test_a_prompt_names_the_agent_with_the_product_name() -> None:
-    rendered = render_prompt_template("You are {{ product_name }}.", document_inventory="", answer_envelope_schema="")
+    rendered = render_prompt_template("You are {{ product_name }}.", document_inventory="")
     assert rendered == f"You are {PRODUCT_NAME}."
 
 

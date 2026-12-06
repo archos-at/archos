@@ -15,6 +15,11 @@ interface OpenPeek {
 let currentPeek: OpenPeek | null = null
 let lastClosedAt = Number.NEGATIVE_INFINITY
 
+export const resetHoverPopovers = (): void => {
+  currentPeek = null
+  lastClosedAt = Number.NEGATIVE_INFINITY
+}
+
 const onSameLine = (a: HTMLElement | null, b: HTMLElement | null): boolean => {
   if (!a || !b) return false
   const ra = a.getBoundingClientRect()

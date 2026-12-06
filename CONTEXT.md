@@ -184,6 +184,23 @@ Index and Rev read off a title block, a different thing. The routes are
 `/api/documents/{id}/revision`, `…/revision-compare` and `…/revision-candidates`
 (the `fassung` paths redirect for one release), and the listing property is `revision`.
 
+**Title block** (Plankopf):
+The framed field on a drawing sheet that names it: project, drawing number
+(„Plannummer“), index, date, scale. ARCHOS finds it on each page and reads what
+is printed in it from the PDF's text; a value not printed there stays empty.
+_From_: the title block of a technical drawing (ISO 7200).
+_Code_: `title_block`; what it says about a document is `revision_facts`.
+
+**Sheet index** (Planliste):
+The project's list of its drawing sheets: one row per page the page map
+recognised, with its drawing number, index, view (plan, section, elevation,
+site plan, detail), storey and scale. A row is a sheet, not a file: one PDF can
+hold many sheets, and the same drawing number at a higher index in another file
+is its later revision, offered for a person to confirm.
+_From_: the drawing register of a drawing set.
+_Code_: `sheet` (`project-sheet-list`, `apps/workspace/bff/sheets/`); the page
+map is `document_page_map` and `knowledge_layer/ingest/page_map.py`.
+
 **Approval** (Freigabe):
 The office approving one Fassung, and only that. Its status (*Freigabestatus*)
 has eight words: Entwurf, In Prüfung, Änderungen angefordert, Freigegeben,
@@ -202,7 +219,11 @@ assignee is reminded when it is near and when it has passed, a status, and a
 thread of comments. Its status is *triage*, *open*, *resolved* or *dismissed*.
 Today every issue is anchored to one page of one revision, at a point or a
 drawn region, and is set and discussed in the review view, the document opened
-full screen, together and live. An issue anchored to a model element, to a
+full screen, together and live. On a building model an issue is set on a view
+instead of a page (*Diese Ansicht anmerken*): it keeps the camera, the cut, what
+was hidden or isolated and what was selected, by IFC GlobalId, with a picture of
+the view (a BCF viewpoint), and *Zur Ansicht* puts that view back, saying how
+many of its elements the model lacks. An issue anchored to a model element, to a
 mail, or to nothing is the direction ([`VISION.md`](VISION.md#the-issue)).
 An open issue that still holds on a new revision is carried over to it, at its
 place, with its number and its thread; when another document replaces its own,
@@ -258,6 +279,57 @@ part of the record or gone, which is why it is not an issue.
 _From_: the suggested change of a GitHub review and the suggestion of a shared
 document: an edit someone else prepared that the owner applies or dismisses.
 _Code_: `proposal` (`apps/workspace/bff/proposals/`, `proposed_changes`).
+
+**Site photo** (Baustellenfoto):
+A photo taken on the building site and filed in the project. Checked against
+the project's open issues, it names the issues it shows, each with a verdict a
+person reads without numbers: "Looks fixed", "Still there" or "Check it". The
+photo stays on the issue as its evidence; a person resolves the issue.
+_From_: the site photo of construction documentation (Procore, PlanRadar),
+attached to the issue it shows.
+_Avoid_: "finding" for the open issue a photo shows (a finding is a check's
+result, see **Check finding**); "proof" for the photo, which is evidence a
+person weighs.
+
+**Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
+The project's list of rooms: number, name, area, often the floor finish, kept
+as a spreadsheet or printed as a table. The *room schedule check* compares it
+with the room stamps of the plans and names every room that matches, deviates,
+stands on one side only or cannot be decided.
+_From_: the room schedule (room data sheet) of architectural practice.
+_Avoid_: room book, room list for the file itself.
+
+**Check finding** (Befund):
+An issue that is the result of a check or a comparison (two plans, a plan
+and the room schedule, a plan and a clause), in one of four states:
+`deviation` (the plan says something other than it should), `undecidable`
+(the check could not decide), `met` (checked and in order; hidden unless asked
+for) or `not_read` (a region the check could not read). Its evidence is what a
+person checks against the sheet (measured 1.18 m +/- 0.02 m, required
+1.20 m). The same finding marked on several documents (a balcony in the floor
+plan and the elevation) is linked, and each mark says "also in ...".
+Everything else is the issue's: a number, a thread, an assignee, the
+project's open points, the minutes, the carry to the next revision, and
+the agent's findings wait in triage until a person accepts them. Each state reads
+without colour: its own line and its own glyph.
+_From_: the finding of an audit or a code check, raised as an issue.
+_Avoid_: "error" or "hit" for a finding; "result" for one mark (the result is
+the check's, a finding is one place).
+
+**Set aside** (Beiseitegelegt):
+A finding a person closed on purpose, with a reason: intended, agreed with the
+client, or not relevant here, and an optional line. Who and when are the close.
+A later check (a recheck on the next index, a plan check, a count, the room
+schedule) does not raise the same finding again: same state, same subject (a
+room number, a schedule row), at the same place mapped onto the newer sheet.
+It says quietly how many it held back, with their reasons. Undoing it brings
+the finding back where it was.
+The English screen says "Dismiss" with a reason, and the group "Dismissed";
+it is never a plain discard, which keeps no reason and raises it again.
+_From_: a dismissed code-scanning alert (GitHub), closed with a reason and not
+raised again.
+_Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
+_Avoid_: "ignored" or "deleted" for it; it is a decision kept.
 
 **Held back** (Zurückgehalten):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
@@ -536,13 +608,15 @@ switching it off keeps nothing from the turns before.
 The ordinary answer to a chat question, researched and cited within the turn.
 
 **Deep research** (Tiefenrecherche):
-A commissioned research run that works through many documents in the background
-and delivers a report with findings, not a chat answer. ARCHOS proposes it, with
-a reason, when a question needs it.
+Retired (ADR-0202). It was a commissioned research run that worked through many
+documents in the background and delivered a report with findings. Its reports
+stay readable in the chats they were asked in, and a report filed into a project
+is an ordinary document. Long work will be the normal chat agent with a larger
+budget.
 
 **Research plan** (Rechercheplan):
-What a deep research run will do and which documents it will read, shown for
-approval before it starts.
+What a deep research run was to do and which documents it was to read. It shows
+in old conversations only.
 
 **Basis / excluded / frame** (Grundlage / Ausgeschlossen / Rahmen):
 How a research plan treats documents: a Grundlage is read in full, an
@@ -577,8 +651,20 @@ _Avoid_: „Auftrag“, for this or for a run (the word stays only for a client'
 commission to the office); job, which is a queue item in the code and nothing a
 person or an agent reads.
 
+**Skill**:
+A way of working the agent follows: the steps of a job, what to check, what to
+ask, what to deliver. Never a country's rules or thresholds, which the agent
+reads from the knowledge of the site. Personal (`user`), office
+(`organization`) or project says who holds it; of two with one name the
+project's wins, then the person's, then the office's, then the platform's
+(ADR-0203). A skill is not a task: it says how, a task says what and when.
+_From_: Agent Skills (Anthropic): a folder of instructions an agent loads when
+the job needs it.
+_Avoid_: a skill named after a subject or a regulation (fire safety), which is
+knowledge, not a way of working; „Automatisierung“ for skills.
+
 **Task run** (Lauf):
-One attempt at an Aufgabe, or one commissioned deep research: a single message
+One attempt at a task (in an old conversation also one retired deep research): a single message
 in the thread that asked for it. Agents read "task run".
 _Avoid_: Auftrag; "Aufgabe" for one attempt; job.
 
@@ -600,6 +686,18 @@ The one person an issue or a document is assigned to, who answers it and closes
 it: someone who may change the document.
 _From_: the assignee of Linear and GitHub.
 _Avoid_: „Verantwortlich“; a second assignee.
+
+**Plan check** (Abgleich):
+A check of plans against each other or against a list: the files compared, each
+at its revision, a focus, the check points, and what came of each. A person
+confirms the plan before anything runs; the agent then works it in a project
+conversation and sets its findings on the plans. What was not checked, and why,
+is part of the result.
+_From_: the drawing review of a design check, planned before it runs like a
+deep-research plan.
+_Avoid_: „Prüfung“ or check alone, which name a single verdict; comparison,
+which is the comparison of two revisions of one document.
+_Code_: `plan_checks`; the states are `planned`, `running`, `done`, `cancelled`.
 
 **Ask** (Anfrage eines Agenten):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts

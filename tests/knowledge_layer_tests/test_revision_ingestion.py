@@ -331,6 +331,39 @@ class TestConfirmRevision:
         prompt = llm.invoke.call_args.args[0]
         assert "Alt." in prompt and "Neu." in prompt
 
+    def test_the_scale_each_sheet_prints_reaches_the_model_from_both_sides(self, real_store, monkeypatch):
+        from agent.knowledge.document_sheets import SheetFacts
+
+        real_store.register("coll", "B.pdf", "Alt, M 1:100.", document_id="doc-b")
+        real_store.register("coll", "C.pdf", "Neu, Tür versetzt.", document_id="doc-c")
+        asked = []
+
+        def older_sheets(organization_id, document_id):
+            asked.append((organization_id, document_id))
+            return (SheetFacts(page=1, revision_index="B", scale="1:100"),)
+
+        monkeypatch.setattr(revisions, "read_document_sheets", older_sheets)
+        llm = self._llm()
+
+        revisions.confirm_revision(
+            "coll",
+            "C.pdf",
+            "B.pdf",
+            summary="Neu, Tür versetzt.",
+            doc_class=None,
+            tags=None,
+            llm=llm,
+            document_id="doc-c",
+            older_id="doc-b",
+            sheets=(SheetFacts(page=1, revision_index="C", scale="1:100"),),
+            organization_id="org_1",
+        )
+
+        older_line, newer_line = llm.invoke.call_args.args[0].split("Older Fassung:\n", 1)[1].split("Newer Fassung:")
+        assert '"index": "B", "scale": "1:100"' in older_line
+        assert '"index": "C", "scale": "1:100"' in newer_line
+        assert asked == [("org_1", "doc-b")]
+
     def test_a_suggestion_that_pointed_at_the_older_file_is_cleared(self, real_store):
         real_store.register("coll", "B.pdf", "Alt.")
         real_store.register("coll", "C.pdf", "Neu.")

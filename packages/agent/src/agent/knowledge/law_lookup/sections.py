@@ -21,6 +21,7 @@ __all__ = [
     "Section",
     "cut_on_subsection",
     "headings_index",
+    "is_listing",
     "split_sections",
     "subsection_body",
 ]
@@ -49,8 +50,13 @@ def split_sections(text: str, grammar: Grammar) -> list[Section]:
             body="\n".join(lines[index : _end_of(starts, position, len(lines))]).strip(),
         )
         for position, (index, match) in enumerate(starts)
+        if not _front_matter(match)
     ]
     return _one_section_per_label([s for s in sections if _has_text(s, grammar)], grammar)
+
+
+def _front_matter(marker: re.Match[str]) -> bool:
+    return marker.group("number").lstrip("0") == ""
 
 
 def _one_section_per_label(sections: list[Section], grammar: Grammar) -> list[Section]:
@@ -85,6 +91,17 @@ def _heading_below(lines: list[str], index: int, marker: re.Match[str], grammar:
 
 def _has_text(section: Section, grammar: Grammar) -> bool:
     return bool(grammar.section_line.sub("", section.body, count=1).strip())
+
+
+def is_listing(sections: list[Section], grammar: Grammar) -> bool:
+    labelled = [section for section in sections if section.label]
+    return bool(labelled) and not any(_states_text(section, grammar) for section in labelled)
+
+
+def _states_text(section: Section, grammar: Grammar) -> bool:
+    marker, *rest = section.body.splitlines()
+    lines = [line.strip() for line in (grammar.section_line.sub("", marker, count=1), *rest) if line.strip()]
+    return any(line.startswith("(") or not _is_heading(line, grammar) for line in lines)
 
 
 def _is_heading(line: str, grammar: Grammar) -> bool:

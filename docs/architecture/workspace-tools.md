@@ -33,7 +33,19 @@ tier holds no second path to that API: the BFF is the single writer of `app`
 (ADR-0003). The design of record:
 [`agent-writes-artifacts-and-approval.md`](../roadmap/agent-writes-artifacts-and-approval.md).
 
-The card the working directory emits (`document_draft`) reports a file. Once
+The card the working directory emits (`document_draft`) reports a file the
+person was meant to see. Writing a draft shows nothing: `write_file`,
+`edit_file` and the files an `execute` run writes stay private, because the
+agent also keeps working files there. `present_draft` (`documents/register.py`)
+shows one, and marks it (`presented` in the draft's stored value, re-stamped
+like the filing keys), so every later change to it, in this turn or a later
+one, updates its card. A filed draft counts as presented. A run may call
+`present_draft` for a file it writes; `CodeTools` holds that call until the
+run's files are kept, so "write it and show it" is one run. `show_view`
+(`documents/views.py`) writes an HTML page to `/drafts/<slug>.html` and presents it,
+and its card carries `view: true` (from the stored `made_by: view`), so the chat renders the page
+itself, live in a sandboxed frame, with no file chrome; an HTML file written with `write_file` keeps the file card
+([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Once
 `file_draft` has run it also names the project document, and its two controls,
 „Im Projekt öffnen“ and „Zur Freigabe einreichen“, go through the routes the
 Files pane already uses, in the reader's own session. A tool here that wrote a
@@ -111,7 +123,7 @@ exactly one creator, and the card carries the returned `proposal_id`:
 |---|---|---|---|
 | `file_operation` | `propose_file_change` (`files/register.py`, `files/cards.py`) | `file_operation_proposal` | `operation`, `operations`, `note` |
 | `memory` | `remember` (`agent/memory/register.py`), only when an organization-scoped write is refused and the turn is not restricted | `memory_proposal` | `scope`, `kind`, `content`, `confidence`, `supersedes` |
-| `project_profile` | `register_envelope_card` (`cards/envelope.py`), called by `_register_envelope_cards` in the chat agent's `envelope_cards.py`, for the model's own `project_profile_patch` card in a turn that is not confined | `project_profile_patch` | `title`, `rationale`, `patch` (the model's `preview` is neither rendered nor recorded) |
+| `project_profile` | `register_envelope_card` (`cards/model_cards.py`), called by `_register_envelope_cards` in the chat agent's `envelope_cards.py`, for the model's own `project_profile_patch` card in a turn that is not confined | `project_profile_patch` | `title`, `rationale`, `patch` (the model's `preview` is neither rendered nor recorded) |
 | `operation` | The BFF's MCP server, when `workspace__call` runs a write (`apps/workspace/bff/agent-api/operation-proposals.ts`) | `operation_proposal` | the catalog operation and its input |
 
 The profile card is the odd one: the model composes it in the answer envelope
@@ -180,9 +192,9 @@ Adding a file operation touches: its branch in `propose_file_change` and its
 line in `_DESCRIPTION` (`files/register.py`); `FileOperationKind`
 (`cards/file_operation_card.py`); `FILE_OPERATIONS`
 (`apps/workspace/bff/proposals/types.ts`); its applier
-(`apps/workspace/bff/proposals/executors.ts`). A new write-side tool also needs
-its action key in `common/status_keys.py`, its mapping in `common/tool_calls.py`
-and its `TOOL_CONTEXT_REQUIREMENTS` row (`project_context.py`). Adding a
+(`apps/workspace/bff/proposals/executors.ts`). A new write-side tool says on its
+`ToolDeclaration` that it writes project state, its action key and the turn
+context it needs ([how to add a tool](agent-tool-surface.md#how-to-add-a-tool)). Adding a
 proposal kind starts on the BFF (`PROPOSED_CHANGE_KINDS`, its payload in
 `internalProposalRequestSchema`, its applier), then `ProposalKind` in
 `proposals_client.py`, one creator calling `add_card`, and `proposal_id` on the
@@ -285,13 +297,12 @@ architect changes in their CAD (`missing.remedy`), kept apart from a call that
 could not be made (`failures.py`).
 
 **The vocabulary is also taught to the model.** `VALID_OPERATIONS`, `MEASURES`,
-`KINDS`, `RELATIONS` and their siblings are pinned by the
-`ifc-spatial-reasoning` skill
-(`packages/agent/src/agent/skills/builtin/bim/ifc-spatial-reasoning/SKILL.md`),
-which routes between the two tools by operation name. A skill naming a call that
-cannot be made costs the reader a whole turn.
-`packages/agent/tests/skills/test_ifc_spatial_skill.py` fails an operation or
-enum value the skill names on the wrong side of its routing table.
+`KINDS`, `RELATIONS` and their siblings are taught by the
+`ifc-spatial-reasoning` platform skill, which routes between the two tools by
+operation name. A skill naming a call that cannot be made costs the reader a
+whole turn. The skill lives in the database (ADR-0206) and no test reads it: a
+change to an operation or enum value updates it in Platform → Skills in the same
+release.
 
 **Field and enum descriptions reach outside agents.** The MCP door serves the
 descriptions in `measure_input.py` and `measure_vocab.py` to outside agents with

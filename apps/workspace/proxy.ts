@@ -22,6 +22,9 @@ const middleware = authkitMiddleware({
       '/api/webhooks/posthog-support',
       '/.well-known/(.*)',
       '/api/documents/(.*)/image',
+      '/g',
+      '/g/(.*)',
+      '/api/guest/(.*)',
     ],
   },
 })
@@ -162,6 +165,6 @@ function signedInCookieFor(request: NextRequest, response: Response): string | n
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|manifest\\.webmanifest$|robots\\.txt$|sw\\.js$|icons/|art/|public|api/healthz|ingest/|api/internal/signed/).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|manifest\\.webmanifest$|robots\\.txt$|sw\\.js$|icons/|art/|view-libs/|public|api/healthz|ingest/|api/internal/signed/).*)',
   ],
 }

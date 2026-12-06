@@ -60,10 +60,14 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     groups:
-      # Every minor and patch bump in one weekly PR; a major stays its own
-      # PR, the one kind that needs reading. First matching group wins.
-      ui-minor-patch:
+      # Minor and patch in two weekly PRs, runtime and dev; a major is its own PR.
+      ui-runtime-minor-patch:
         applies-to: version-updates
+        dependency-type: production
+        update-types: ["minor", "patch"]
+      ui-dev-minor-patch:
+        applies-to: version-updates
+        dependency-type: development
         update-types: ["minor", "patch"]
       ui-security:
         applies-to: security-updates
@@ -81,6 +85,10 @@ updates:
         patterns:
           - "@opentelemetry/*"
     ignore:
+      # ext-apps 2.0.4 adds ~124 KiB to proposal-card.html and crosses the 2 MiB
+      # budget in view-build.spec.ts. A later release may arrive; that test gates it.
+      - dependency-name: "@modelcontextprotocol/ext-apps"
+        versions: ["2.0.4"]
       # A2UI is pinned exactly (ADR-0065): nearly every 0.x minor has broken its
       # API (0.13 moved every component into a custom element and changed the
       # catalog), so an upgrade is its own change gated by the `features/a2ui`
@@ -230,7 +238,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # `pulumi preview`/`up` run ts-node on TypeScript's JS API (@pulumi/pulumi cmd/run/run.js),
-      # which 7 drops: `typecheck` (`bun check`, TS 7) stays green while every deploy breaks.
+      # which 7 drops: `typecheck` (tsrs, TS 7) stays green while every deploy breaks.
       - dependency-name: "typescript"
         versions: [">=7"]
 
@@ -248,10 +256,12 @@ updates:
       chromium:
         patterns: ["ghcr.io/puppeteer/puppeteer"]
       browser-renderer-build:
-        patterns: ["node", "oven/bun"]
+        patterns: ["node"]
     ignore:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # Bun is pinned in setup-bun and seven Dockerfiles (tests/test_bun_version_pin.py); a bump moves them all at once.
+      - dependency-name: "oven/bun"
 
   - package-ecosystem: docker
     directory: "/deploy/ci-runner"

@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AvatarStack, PersonAvatar, type AvatarStackPerson } from './avatar-stack'
-import { avatarHue } from './avatar-identity'
 
 const person = (
   userId: string,
   name: string,
   profilePictureUrl: string | null = null,
 ): AvatarStackPerson => ({ userId, name, profilePictureUrl })
+
+const discStyle = (who: AvatarStackPerson, size?: 'sm' | 'md'): string =>
+  /data-slot="avatar-fallback"[^>]*style="([^"]*)"/.exec(renderToStaticMarkup(<PersonAvatar person={who} size={size} />))?.[1] ?? ''
 
 const PEOPLE = [
   person('u-matthias', 'Matthias Bigl'),
@@ -91,28 +94,13 @@ describe('AvatarStack', () => {
 
 describe('PersonAvatar', () => {
   test('uses the same colour for the same person, at every size and surface', () => {
-    render(
-      <>
-        <PersonAvatar person={PEOPLE[3]} />
-        <PersonAvatar person={PEOPLE[3]} size="sm" />
-      </>,
-    )
-
-    const [first, second] = screen.getAllByTestId('person-avatar')
-    expect(first.getAttribute('data-avatar-hue')).toBe(second.getAttribute('data-avatar-hue'))
-    expect(first).toHaveAttribute('data-avatar-hue', String(avatarHue('u-zoe')))
+    expect(discStyle(PEOPLE[3])).toContain('--tint-of-u-zoe')
+    expect(discStyle(PEOPLE[3])).toBe(discStyle(PEOPLE[3], 'sm'))
   })
 
   test('different people are drawn in different colours', () => {
-    render(
-      <>
-        <PersonAvatar person={PEOPLE[3]} />
-        <PersonAvatar person={PEOPLE[2]} />
-      </>,
-    )
-
-    const [first, second] = screen.getAllByTestId('person-avatar')
-    expect(first.getAttribute('data-avatar-hue')).not.toBe(second.getAttribute('data-avatar-hue'))
+    expect(discStyle(PEOPLE[2])).toContain('--tint-of-u-markus')
+    expect(discStyle(PEOPLE[3])).not.toBe(discStyle(PEOPLE[2]))
   })
 
   test('prefers a real profile picture when there is one', () => {

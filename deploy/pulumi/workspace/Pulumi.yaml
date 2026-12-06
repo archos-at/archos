@@ -1,9 +1,0 @@
-name: workspace
-main: ..
-runtime:
-  name: nodejs
-  options:
-    packagemanager: bun
-description: >-
-  Kubernetes deployment of the architects' workspace: app tiers, Postgres,
-  SeaweedFS, Qdrant, Dragonfly and the edge, in the namespace `workspace`.

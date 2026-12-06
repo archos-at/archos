@@ -6,6 +6,7 @@ tasks:
     dir: '{{.WEBSITE}}'
     cmds:
       - bun install --frozen-lockfile
+      - task: release:artifacts
 
   website:check:
     desc: Astro typecheck, the brand copies and the brand rules (scripts/check_brand_rules.mjs) for the website

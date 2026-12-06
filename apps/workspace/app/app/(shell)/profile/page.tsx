@@ -16,6 +16,8 @@ import { ProfileControls } from './profile-controls'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { ConnectAgentCard } from '@/features/agent-connect/components'
+import { SkillsSection } from '@/features/skills/components/skills-section'
+import { isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { loadAgentConnectState } from '@/features/agent-connect/lib/connect-state'
 import { CONNECT_AGENT_GUIDE_URL } from '@/features/agent-connect/lib/guide'
 import { getReleaseNoticePreference } from '@/lib/release-notes/summary-notice'
@@ -159,6 +161,8 @@ export default async function ProfilePage(): Promise<JSX.Element> {
               </Button>
             </CardHeader>
           </Card>
+
+          {session.organizationId && isSkillsEnabled(session) && <SkillsSection holder="user" canWrite />}
 
           {/* Only a person with an organization can connect an agent to it. */}
           {session.organizationId && (

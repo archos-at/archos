@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-09-25
 operators:
   - >
     New installations answer with GPT-6 Luna by default: more thorough, a little

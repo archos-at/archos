@@ -71,30 +71,6 @@ def test_tool_and_parameter_descriptions_are_english(texts: list[tuple[str, str]
     assert german == [], f"German in what the model reads (translate it; quoted examples may stay): {german}"
 
 
-def _builtin_skill_bodies() -> list[tuple[str, str]]:
-    rows: list[tuple[str, str]] = []
-    for path in sorted((ROOT / "packages" / "agent" / "src" / "agent" / "skills" / "builtin").rglob("SKILL.md")):
-        rel = path.relative_to(ROOT).as_posix()
-        in_fence = False
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if line.startswith("```"):
-                in_fence = not in_fence
-            if not in_fence:
-                rows.append((f"{rel}:{number}", line))
-    return rows
-
-
-def test_builtin_skills_are_scanned() -> None:
-    files = {where.split(":")[0] for where, _ in _builtin_skill_bodies()}
-    assert any(f.endswith("bim/ifc-spatial-reasoning/SKILL.md") for f in files)
-    assert any(f.endswith("oib/fire-safety/SKILL.md") for f in files)
-
-
-def test_builtin_skill_instructions_are_english() -> None:
-    german = [(where, line.strip()[:80]) for where, line in _builtin_skill_bodies() if is_german(line)]
-    assert german == [], f"German instruction prose in a builtin skill (translate it): {german[:10]}"
-
-
 FORMER_GERMAN_PROSE = ("Fluchtweglängen", "Geländerhöhen", "Brandabschnittsgrößen", "Nutzbare Laufbreite")
 
 
@@ -137,7 +113,7 @@ def _german_prompt_lines(text: str, name: str) -> list[tuple[str, str]]:
 
 def test_prompt_files_are_scanned() -> None:
     names = {path.name for path in _prompt_files()}
-    assert {"chat_static.md", "system.j2"} <= names
+    assert "chat_static_deep.md" in names
 
 
 def test_prompt_instructions_are_english() -> None:

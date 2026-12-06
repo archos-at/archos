@@ -63,6 +63,7 @@ function fakeMessage(to = PROJECT_ADDRESS, options: { from?: string; raw?: Uint8
     raw,
     rawSize: bytes.byteLength,
     headers: new Headers(),
+    canBeForwarded: false,
     setReject,
     forward: () => Promise.reject(new Error("the Worker must not forward")),
     reply: () => Promise.reject(new Error("the Worker must not reply")),

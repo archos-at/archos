@@ -1,0 +1,684 @@
+[
+  {
+    "name": "ask_user",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "not_a_source": "asks the reader a question"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "not_callable",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "asks the reader; reads nothing"
+    },
+    "members": []
+  },
+  {
+    "name": "canvas",
+    "nat_type": "document_canvas",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "the review canvas: reads and proposes marks, points; a mark is a person's note, never a passage a reader cites"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [
+      "person"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection"
+    },
+    "members": [
+      {
+        "name": "room",
+        "status": null,
+        "step": "annotations",
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "point",
+        "status": null,
+        "step": "annotations",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "highlight",
+        "status": null,
+        "step": "annotations",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "marks",
+        "status": "status.action.annotationsRead",
+        "step": "annotations",
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "mark",
+        "status": "status.action.annotationsPropose",
+        "step": "annotations",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "update",
+        "status": "status.action.annotationsUpdate",
+        "step": null,
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "delete",
+        "status": "status.action.annotationsDelete",
+        "step": null,
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "reply",
+        "status": "status.action.annotationsReply",
+        "step": "annotations",
+        "writes_project_state": true,
+        "scripts": "in_the_run"
+      }
+    ]
+  },
+  {
+    "name": "create_task",
+    "nat_type": "create_task",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "hands work over; the confirmation is not evidence"
+    },
+    "corpus": null,
+    "status": "status.action.taskCreated",
+    "step": "task",
+    "writes_project_state": false,
+    "needs": [
+      "person",
+      "project"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "queues work; returns the task it created"
+    },
+    "members": []
+  },
+  {
+    "name": "drawing_measure",
+    "nat_type": "drawing_measure",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "reads and measures a page of a PDF drawing from the file; its answers are records the answer check reads, not passages"
+    },
+    "corpus": "documents",
+    "status": null,
+    "step": "measure",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
+    },
+    "members": []
+  },
+  {
+    "name": "dxf_measure",
+    "nat_type": "dxf_measure",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "measures a DXF drawing's geometry; its answers are records the answer check reads, not passages"
+    },
+    "corpus": "documents",
+    "status": null,
+    "step": "measure",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted"
+    },
+    "members": []
+  },
+  {
+    "name": "edit_file",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "not_a_source": "writes the conversation's own working directory, which only the agent reads"
+    },
+    "corpus": null,
+    "status": "status.action.draftEdit",
+    "step": "draft",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "edits the conversation's own working directory"
+    },
+    "members": []
+  },
+  {
+    "name": "execute",
+    "nat_type": "execute",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "runs code the answer wrote; its values and files are the answer's own work, never evidence. A passage a tool the program calls returns is registered as that tool's, in the grounding middleware, not as execute's"
+    },
+    "corpus": null,
+    "status": "status.action.codeRun",
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "not_callable",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/tools/execute/test_execute.py::test_a_named_document_reports_its_collection"
+    },
+    "members": []
+  },
+  {
+    "name": "file_draft",
+    "nat_type": "file_draft",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "files a draft from the working directory"
+    },
+    "corpus": null,
+    "status": "status.action.draftFiled",
+    "step": "filing",
+    "writes_project_state": true,
+    "needs": [
+      "person",
+      "project"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "files the conversation's own draft; returns the filing outcome"
+    },
+    "members": []
+  },
+  {
+    "name": "glob",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too"
+    },
+    "members": []
+  },
+  {
+    "name": "grep",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist"
+    },
+    "members": []
+  },
+  {
+    "name": "ifc_measure",
+    "nat_type": "ifc_measure",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "measures in the building model; its numbers arrive through cards"
+    },
+    "corpus": "ifc",
+    "status": null,
+    "step": "measure",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "same model data as ifc_query"
+    },
+    "members": []
+  },
+  {
+    "name": "ifc_query",
+    "nat_type": "ifc_query",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "answers from the building model through cards, not passages"
+    },
+    "corpus": "ifc",
+    "status": null,
+    "step": "model",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "BIM data is keyed by project, and IFC models are refused in restricted folders (lib/projects/ifc-folder-guard.ts, ADR-0087)"
+    },
+    "members": []
+  },
+  {
+    "name": "knowledge_search",
+    "nat_type": "knowledge_retrieval",
+    "chat": true,
+    "evidence": {
+      "source": "knowledge_layer",
+      "records": false
+    },
+    "corpus": "knowledge",
+    "status": null,
+    "step": "corpus",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names"
+    },
+    "members": []
+  },
+  {
+    "name": "law_lookup",
+    "nat_type": "law_lookup",
+    "chat": true,
+    "evidence": {
+      "source": "ris",
+      "records": false
+    },
+    "corpus": "ris",
+    "status": null,
+    "step": "ris",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "external",
+      "proof": "a public law source, read through its source record"
+    },
+    "members": []
+  },
+  {
+    "name": "list_files",
+    "nat_type": "list_files",
+    "chat": true,
+    "evidence": {
+      "source": "knowledge_layer",
+      "records": false
+    },
+    "corpus": "documents",
+    "status": null,
+    "step": "documents",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed"
+    },
+    "members": []
+  },
+  {
+    "name": "look",
+    "nat_type": "look",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "shows a page, a region of it or an image of a document already searchable; an image is no passage"
+    },
+    "corpus": null,
+    "status": "status.action.look",
+    "step": "drawing",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read"
+    },
+    "members": []
+  },
+  {
+    "name": "ls",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+    },
+    "corpus": null,
+    "status": "status.action.draftList",
+    "step": "draft",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist"
+    },
+    "members": []
+  },
+  {
+    "name": "present_draft",
+    "nat_type": "present_draft",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "shows a draft from the working directory as a card"
+    },
+    "corpus": null,
+    "status": "status.action.draftPresented",
+    "step": "draft",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "after_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "shows the conversation's own draft as a card; reads no collection"
+    },
+    "members": []
+  },
+  {
+    "name": "project_lookup",
+    "nat_type": "project_lookup",
+    "chat": true,
+    "evidence": {
+      "source": "knowledge_layer",
+      "records": true
+    },
+    "corpus": "otherProjects",
+    "status": null,
+    "step": "otherProjects",
+    "writes_project_state": false,
+    "needs": [
+      "person"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "packages/agent/tests/tools/cross_project/test_project_lookup.py::test_project_lookup_admits_what_the_bff_handed_out_and_shuts_the_turns_doors"
+    },
+    "members": []
+  },
+  {
+    "name": "propose_file_change",
+    "nat_type": "propose_file_change",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "proposes an edit for a person to accept"
+    },
+    "corpus": null,
+    "status": "status.action.fileProposal",
+    "step": "fileProposal",
+    "writes_project_state": true,
+    "needs": [
+      "person",
+      "project"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "resolves names only against the turn's inventory rows, which conversation_register loads from without_restricted(scope)"
+    },
+    "members": []
+  },
+  {
+    "name": "read_file",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+    },
+    "corpus": null,
+    "status": "status.action.draftRead",
+    "step": "draft",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss"
+    },
+    "members": []
+  },
+  {
+    "name": "read_passage",
+    "nat_type": "read_passage",
+    "chat": false,
+    "evidence": {
+      "source": "knowledge_layer",
+      "records": false
+    },
+    "corpus": "knowledge",
+    "status": null,
+    "step": "reading",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "reports",
+      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_read_passage_reports_a_restricted_passage_and_it_is_admitted"
+    },
+    "members": []
+  },
+  {
+    "name": "remember",
+    "nat_type": "project_memory_remember",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "writes project memory; its confirmation is not evidence"
+    },
+    "corpus": null,
+    "status": "status.action.remember",
+    "step": "note",
+    "writes_project_state": false,
+    "needs": [
+      "organization",
+      "project"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "writes a note; restricted memory is served into a prompt only after the BFF admits its folders"
+    },
+    "members": []
+  },
+  {
+    "name": "show_in_viewer",
+    "nat_type": "show_in_viewer",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "proposes to open a place in the asker's viewer (ADR-0144); its confirmation is not evidence"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [
+      "person"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "packages/agent/tests/tools/viewer/test_register.py::TestADocumentThePersonMayNotSee"
+    },
+    "members": []
+  },
+  {
+    "name": "show_view",
+    "nat_type": "show_view",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "shows an HTML page the agent wrote as a live view"
+    },
+    "corpus": null,
+    "status": "status.action.viewShown",
+    "step": "view",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "writes and shows the conversation's own HTML draft; reads no collection"
+    },
+    "members": []
+  },
+  {
+    "name": "surface_documents",
+    "nat_type": "surface_documents",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "shows documents as a card; the documents are read through knowledge_search"
+    },
+    "corpus": "documents",
+    "status": null,
+    "step": "documents",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "packages/agent/tests/cards/test_surface_documents.py::test_a_restricted_folders_collection_is_never_listed"
+    },
+    "members": []
+  },
+  {
+    "name": "view_guide",
+    "nat_type": "view_guide",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "returns the fixed guide to drawing a view"
+    },
+    "corpus": null,
+    "status": "status.action.viewShown",
+    "step": "view",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns a fixed text; reads no collection"
+    },
+    "members": []
+  },
+  {
+    "name": "web_search_tool",
+    "nat_type": "tavily_web_search",
+    "chat": true,
+    "evidence": {
+      "source": "web_search",
+      "records": false
+    },
+    "corpus": "web",
+    "status": null,
+    "step": "webSearch",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "external",
+      "proof": "the web"
+    },
+    "members": []
+  },
+  {
+    "name": "workspace",
+    "nat_type": "workspace_tools",
+    "chat": true,
+    "evidence": {
+      "not_a_source": "the agent's own MCP server: finds and runs workspace operations as the asker, a write comes back as a proposal; its results are records of the office's own state, not passages a reader cites. They ground sentences through their own channel (common/workspace_records, ADR-0125), never the registry"
+    },
+    "corpus": null,
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [
+      "person"
+    ],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "returns workspace records and proposals, not passages; the BFF catalog owns the restricted-folder gate"
+    },
+    "members": [
+      {
+        "name": "search",
+        "status": null,
+        "step": null,
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "describe",
+        "status": null,
+        "step": null,
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "call",
+        "status": "status.action.workspaceCall",
+        "step": "workspace",
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "report_missing",
+        "status": null,
+        "step": null,
+        "writes_project_state": false,
+        "scripts": "not_callable"
+      }
+    ]
+  },
+  {
+    "name": "write_file",
+    "nat_type": null,
+    "chat": true,
+    "evidence": {
+      "not_a_source": "writes the conversation's own working directory, which only the agent reads"
+    },
+    "corpus": null,
+    "status": "status.action.draftWrite",
+    "step": "draft",
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "no_collection_content",
+      "proof": "writes the conversation's own working directory"
+    },
+    "members": []
+  }
+]

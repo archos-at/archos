@@ -30,7 +30,7 @@ export function TileShell({ interactive = true, className, children, ...rest }: 
 
   if (!interactive) return shell
   return (
-    <motion.div className="h-full min-w-0 will-change-transform" whileTap={{ scale: 0.99, transition: springPress }}>
+    <motion.div className="h-full min-w-0 will-change-transform" tabIndex={-1} whileTap={{ scale: 0.99, transition: springPress }}>
       {shell}
     </motion.div>
   )

@@ -1,10 +1,10 @@
 from typing import Any
 
 RETIRED_CARD_REPLACEMENTS: dict[str, str] = {
-    "summary": "the answer's first sentence, or the `summary` field of your ```answer_json envelope",
-    "verdict_header": "the `verdict` field of your ```answer_json envelope",
-    "key_takeaways": "the `takeaways` field of your ```answer_json envelope",
-    "callout": "the `callout` field of your ```answer_json envelope",
+    "summary": "the answer's first sentence",
+    "verdict_header": "the `verdict:` line of your answer's header",
+    "key_takeaways": "a short list in the answer",
+    "callout": "a sentence in the answer, where it matters",
     "follow_ups": "nothing: follow-up questions are computed after the answer",
     "typed_table": "a Markdown table in the answer",
     "comparison_table": "a Markdown table with a column per variant",

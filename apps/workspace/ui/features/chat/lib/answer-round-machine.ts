@@ -53,6 +53,4 @@ export type AnswerRoundSnapshot = SnapshotFrom<typeof answerRoundMachine>
 
 export const roundIsQuiet = (snapshot: AnswerRoundSnapshot): boolean => snapshot.matches({ retracting: 'quiet' })
 
-export const roundIsReturning = (snapshot: AnswerRoundSnapshot): boolean => snapshot.matches('returning')
-
 export const roundReopened = (snapshot: AnswerRoundSnapshot): boolean => snapshot.context.reopened

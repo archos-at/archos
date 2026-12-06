@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 fixes:
   - >
     On a phone turned on its side, the project overview now slides up and can

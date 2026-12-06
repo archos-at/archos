@@ -31,6 +31,7 @@ from agent.common.wire_v2 import TurnResult
 from agent.common.write_fence import TurnFenced
 from agent.common.write_fence import WriteFence
 from agent.common.write_fence import check_write
+from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.observability.turn_outcome import turn_tagged
 from agent.tools.documents.filing import SignedEnvelope
@@ -83,7 +84,7 @@ async def persist_turn_result(
         message_id=finished.result.message_id,
         role="assistant",
         text=finished.result.text,
-        message_type="agent_response",
+        message_type="prompt" if finished.outcome == "awaiting_input" else "agent_response",
         metadata=metadata,
     )
     if written and turn_id and step_frames:  # the Herleitung, on the question; nothing waits on it (`turn_record`)
@@ -198,6 +199,7 @@ class RunningTurn:
     envelope_user_id: str | None = None
     persisting: asyncio.Task[Any] | None = None
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
+    reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
     _followed: bool = field(default=False, init=False, repr=False)
 

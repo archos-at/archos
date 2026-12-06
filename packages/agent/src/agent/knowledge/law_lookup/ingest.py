@@ -20,10 +20,12 @@ logger = logging.getLogger(__name__)
 _NAME_TITLE_CHARS = 60
 
 
-async def ingest_documents(documents: list[FetchedDocument], enabled: bool, law: LawSource, ttl: int) -> str | None:
+async def ingest_documents(
+    documents: list[FetchedDocument], enabled: bool, law: LawSource, ttl: int, listings=()
+) -> str | None:
     if not enabled:
         return None
-    names = [await ingest_one(fetched, law, ttl) for fetched in documents]
+    names = [await ingest_one(fetched, law, ttl) for fetched in documents if fetched.document.url not in listings]
     return next((name for name in names if name), None)
 
 

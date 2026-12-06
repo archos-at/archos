@@ -32,8 +32,11 @@ from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import revision_compare as compare
 from agent.knowledge import revision_diff
+from agent.knowledge import revision_geometry
+from agent.knowledge import revision_triage
 from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
+from agent.observability.direct_trace import observed_surface
 
 from ._llm_json import extract_json_object
 from ._llm_json import message_content
@@ -43,6 +46,7 @@ logger = logging.getLogger(__name__)
 TRACE_NAME = "revision-visual-compare"
 
 _REQUEST_TIMEOUT_SECONDS = 90.0
+_GEOMETRY_TIMEOUT_SECONDS = 45.0
 
 _LIMITER_CLASS = {"person": provider_limiter.INTERACTIVE, "notice": provider_limiter.BULK}
 
@@ -90,6 +94,30 @@ class RevisionPagesResponse(BaseModel):
     )
 
 
+class CompareFigureModel(BaseModel):
+    kind: Literal["changed", "added", "removed"]
+    before: str | None
+    after: str | None
+
+
+class CompareChangeModel(BaseModel):
+    figures: list[CompareFigureModel]
+    more_figures: int = 0
+    lines: Literal["changed", "added", "removed"] | None = None
+    markup: str | None = Field(None, description="The kind of a markup drawn over the PDF (ink, stamp, ...)")
+    title_block: bool = Field(
+        False, description="The place is the title block: its index, date and change line, folded into one place."
+    )
+
+
+class CompareTriageModel(BaseModel):
+    kind: revision_triage.Kind
+    sure: float = Field(..., ge=0, le=1, description="How sure the decision model is of the kind.")
+    matters: float = Field(
+        ..., ge=0, le=1, description="How likely an architect checking the revision needs to look here."
+    )
+
+
 class CompareRegionModel(BaseModel):
     page: int
     x: float
@@ -97,12 +125,90 @@ class CompareRegionModel(BaseModel):
     w: float
     h: float
     label: str
+    change: CompareChangeModel | None = Field(None, description="With geometry: what changed there, as data.")
+    triage: CompareTriageModel | None = Field(
+        None, description="What the decision model saw in the two crops; absent when it did not answer."
+    )
+
+
+class CompareOpeningModel(BaseModel):
+    page: int
+    x: float
+    y: float
+    w: float
+    h: float
+    tag: str = Field(..., description="The opening's tag as its plan prints it beside the crossed box, e.g. WD 05.")
+    size: str | None = Field(None, description="The size printed with the tag (width/height in cm), when there is one.")
+    side: Literal["older", "newer"] = Field(..., description="Which of the two plans draws and tags the opening.")
+    counterpart: Literal["opening", "wall"] = Field(
+        ..., description="What the other plan draws at its place: an opening too, or the wall drawn through."
+    )
+
+
+class CompareBoxModel(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class CompareShiftModel(BaseModel):
+    x: float = Field(..., description="To the right when positive.")
+    y: float = Field(..., description="Down the sheet when positive.")
+
+
+class CompareMoveModel(BaseModel):
+    page: int
+    before: CompareBoxModel = Field(..., description="Where the moved piece stood, on the newer page.")
+    after: CompareBoxModel = Field(..., description="Where it is drawn now, on the newer page.")
+    shift_mm: CompareShiftModel = Field(..., description="The measured shift in millimetres on the sheet.")
+    shift_m: CompareShiftModel | None = Field(
+        None, description="The same shift in metres of the building, where the sheet's scale holds at the place."
+    )
+    scale: int | None = Field(None, description="The scale the metres were read at, e.g. 100 for 1:100.")
+
+
+class CompareFactsModel(BaseModel):
+    places: int
+    unmarked: int
+    shifted: bool
+    anchors: int
+    markups: int
+
+
+class CompareAlignmentModel(BaseModel):
+    matrix: list[float] = Field(
+        ...,
+        description="[a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at "
+        "(a·x + c·y + e, b·x + d·y + f) on the newer page.",
+    )
+    anchors: int = Field(..., description="Printed texts both pages carry once and that agree on the placement.")
 
 
 class RevisionCompareResponse(BaseModel):
     regions: list[CompareRegionModel]
     summary: list[str] = Field(
         ..., description="Short German sentences; „keine sichtbare Änderung“ when there is none."
+    )
+    method: Literal["geometry", "vision"] = Field(
+        "vision",
+        description="geometry: read from both files' linework and text, exact; "
+        "vision: a model compared the two pictures.",
+    )
+    facts: CompareFactsModel | None = Field(None, description="With geometry: the counts the summary words.")
+    alignment: CompareAlignmentModel | None = Field(
+        None, description="With geometry: how the older page lies on the newer one."
+    )
+    openings: list[CompareOpeningModel] = Field(
+        default_factory=list,
+        description="With geometry: each tagged opening (a crossed box with its tag, as on a consultant's opening "
+        "plan) of either plan, its box on the newer page, and whether the other plan has an opening there; "
+        "those without come first.",
+    )
+    moves: list[CompareMoveModel] = Field(
+        default_factory=list,
+        description="With geometry: linework taken away at one place and drawn again, the same, elsewhere (a door "
+        "moved along its wall), with its measured shift.",
     )
     model: str
     cached: bool = Field(..., description="True when the result came from the cache and no model was called.")
@@ -121,7 +227,7 @@ def _vision_settings(organization_id: str | None) -> ResolvedCredential:
         from agent.common.model_overrides import AgentGroup
         from agent.common.model_overrides import resolve_org_model_overrides
 
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.INGEST_VLM.value)
+        override = resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
     except Exception:  # noqa: BLE001 - model selection must never take the comparison down
         logger.warning("Vision model override could not be read for a Fassung comparison", exc_info=True)
         override = None
@@ -291,6 +397,74 @@ async def _changed_pages(collection: str, pair: Revisions, office: str | None) -
     )
 
 
+async def _load_pdf(collection: str, file_name: str, organization_id: str | None, document_id: str | None) -> bytes:
+    from knowledge_layer.page_image import load_stored_bytes
+
+    return await load_stored_bytes(collection, file_name, organization_id=organization_id, document_id=document_id)
+
+
+async def _geometric(
+    collection: str, pair: Revisions, page: int, organization_id: str | None
+) -> RevisionCompareResponse | None:
+    from knowledge_layer.page_image import PageImageUnavailable
+
+    if not all(row.file_name.lower().endswith(".pdf") for row in (pair.older, pair.newer)):
+        return None
+    try:
+        older_pdf, newer_pdf = await asyncio.gather(
+            *(
+                _load_pdf(collection, row.file_name, organization_id, row.document_id)
+                for row in (pair.older, pair.newer)
+            )
+        )
+    except PageImageUnavailable:
+        return None
+    try:
+        found = await asyncio.wait_for(
+            asyncio.to_thread(revision_geometry.compare_pages, older_pdf, newer_pdf, page), _GEOMETRY_TIMEOUT_SECONDS
+        )
+    except Exception:  # noqa: BLE001 - the picture comparison is the fallback for any reader fault
+        logger.info("Fassung comparison by geometry fell back to the picture", exc_info=True)
+        return None
+    if found is None:
+        return None
+    regions = await _triaged(collection, pair, older_pdf, newer_pdf, page, found)
+    return RevisionCompareResponse(
+        regions=[CompareRegionModel(**region) for region in regions],
+        summary=list(found.summary),
+        method="geometry",
+        alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
+        facts=CompareFactsModel(**found.facts),
+        openings=[CompareOpeningModel(**row) for row in found.openings],
+        moves=[CompareMoveModel(**revision_geometry.move_row(page, move)) for move in found.moves],
+        model="geometry",
+        cached=False,
+    )
+
+
+async def _triaged(
+    collection: str,
+    pair: Revisions,
+    older_pdf: bytes,
+    newer_pdf: bytes,
+    page: int,
+    found: revision_geometry.GeometricChanges,
+) -> list[dict[str, Any]]:
+    regions = list(found.regions)
+    unasked = revision_triage.ranked(regions, [revision_triage.known(region) for region in regions])
+    try:
+        licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
+    except HTTPException:
+        return unasked
+    try:
+        with licensed_document_scope(licence):
+            verdicts = await revision_triage.triage(older_pdf, newer_pdf, page, regions, found.matrix)
+    except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
+        logger.info("Revision triage did not run", exc_info=True)
+        return unasked
+    return revision_triage.ranked(regions, verdicts)
+
+
 def add_revision_compare_routes(router: APIRouter) -> None:
 
     @router.post(
@@ -310,9 +484,14 @@ def add_revision_compare_routes(router: APIRouter) -> None:
         x_grid_organization_id: str | None = Header(default=None),
         x_grid_user_id: str | None = Header(default=None),
     ) -> RevisionCompareResponse:
+        office = x_grid_organization_id
         pair = await _ingested_or_409(collection_name, request)
+        with observed_surface("revision-compare", organization_id=office, metadata={"page": request.page}):
+            exact = await _geometric(collection_name, pair, request.page, office)
+        if exact is not None:
+            return exact
         licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
-        cred = await asyncio.to_thread(_vision_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_vision_settings, office)
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 

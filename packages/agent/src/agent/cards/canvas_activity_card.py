@@ -19,6 +19,12 @@ class CanvasDocument(CardModel):
         description="The document's id, as the BFF returned it",
     )
     name: str = Field(min_length=1, description="The file name, as the BFF returned it")
+    shelf: Literal["project", "office", "session"] | None = Field(
+        default=None,
+        description="Where the document is filed: a project, the office's Archiv, or the chat it was attached to. "
+        "Absent on a card stored before the BFF named it",
+    )
+    project_id: str | None = Field(default=None, description="The document's project, on the project shelf")
 
 
 class _CanvasSetMark(CardModel):

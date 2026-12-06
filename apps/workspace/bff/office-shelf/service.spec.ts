@@ -91,6 +91,7 @@ vi.mock('@/lib/documents/shelf-folders', async (importOriginal) => ({
 }))
 
 vi.mock('@/lib/documents/revision-candidates-repository', () => ({ findRevisionSeriesRows: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/lib/documents/revision-title-block', () => ({ keepCurrentTitleBlock: vi.fn(async () => undefined), olderTitleBlockOf: vi.fn(async () => null) }))
 
 vi.mock('./repository', () => ({
   listOfficeShelfDocumentLevel: vi.fn(),
@@ -629,7 +630,9 @@ describe('deleteOfficeShelfDocument', () => {
   })
 
   it('answers 409 and dispatches nothing when the document is deleted before its version is recorded', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValueOnce(null)
+    vi.mocked(findDocumentInOrg)
+      .mockResolvedValueOnce(makeDocument({ id: 'archiv-doc-1', projectId: null, scope: 'office_shelf' }))
+      .mockResolvedValueOnce(null)
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
 
     await expect(uploadOfficeShelfDocument(session, makeFile('norm.pdf'), request, { onConflict: 'replace' })).rejects.toMatchObject({

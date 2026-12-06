@@ -14,6 +14,7 @@ import { nameContains, readFamilyWhere } from '@/lib/documents/repository'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 import { likeContains } from '@/lib/text/like-pattern'
 import { factToken } from './facets'
+import { isNameStopWord, nameKey, namePatternLike } from './query-syntax'
 import { reachHiddenFolderIds, reachReader, type SearchReach } from './reach'
 import type { DocumentFilters, SearchSort } from './search-wire'
 
@@ -32,11 +33,23 @@ export interface TextMatch {
   text: string
   contentKeys: readonly string[]
   contentIds?: readonly string[]
+  query?: string
+  nameTerms?: readonly string[]
+  phrases?: readonly string[]
+  patterns?: readonly string[]
+  similarIds?: readonly string[]
+  similarKeys?: readonly string[]
+}
+
+export interface LeaveOut {
+  words: readonly string[]
+  fileTypes: readonly string[]
 }
 
 export interface DocumentQuery {
   filters: DocumentFilters
   text: TextMatch | null
+  leaveOut?: LeaveOut
   citedBy: ReferenceTargets | null
   citing: ReferenceTargets | null
 }
@@ -60,9 +73,73 @@ function nameSharedInCollection(): SQL {
   )`
 }
 
+function keysMatch(keys: readonly string[]): SQL | undefined {
+  const wanted = keys.filter((key) => key !== '')
+  if (wanted.length === 0) return undefined
+  return sql`(${documents.authoredBy} = 'user' AND ${contentKeyOf} = ANY(${pgTextArray(wanted)}) AND NOT ${nameSharedInCollection()})`
+}
+
 function contentKeyMatch(text: TextMatch): SQL | undefined {
-  if (text.contentKeys.length === 0) return undefined
-  return sql`(${documents.authoredBy} = 'user' AND ${contentKeyOf} = ANY(${pgTextArray(text.contentKeys)}) AND NOT ${nameSharedInCollection()})`
+  return keysMatch(text.contentKeys)
+}
+
+const NAME_HAYSTACK = sql`regexp_replace(fold_german(${documents.filename} || ' ' || coalesce(${documents.displayName}, '')), '[[:space:]_.-]+', ' ', 'g')`
+
+const nameHolds = (term: string): SQL => sql`strpos(${NAME_HAYSTACK}, ${nameKey(term)}) > 0`
+
+function nameTermsOf(text: TextMatch): string[] {
+  const terms = text.nameTerms ?? text.text.split(/\s+/).filter((word) => word !== '' && !isNameStopWord(word))
+  return terms.filter((term) => nameKey(term) !== '')
+}
+
+export function nameMatchesAll(text: TextMatch): SQL {
+  const terms = nameTermsOf(text)
+  const patterns = text.patterns ?? []
+  if (terms.length === 0 && patterns.length === 0) return nameContains(text.text) ?? sql`false`
+  return and(...terms.map(nameHolds), ...patterns.map((pattern) => sql`${NAME_HAYSTACK} LIKE ${namePatternLike(pattern)}`)) as SQL
+}
+
+const wordQuery = (word: string): SQL =>
+  sql`(plainto_tsquery('german', ${word}) || plainto_tsquery('german', fold_german(${word})))`
+
+const phraseQuery = (phrase: string): SQL =>
+  sql`(phraseto_tsquery('german', ${phrase}) || phraseto_tsquery('german', fold_german(${phrase})))`
+
+function requiredWhere(text: TextMatch): SQL[] {
+  const contentIds = contentIdsOf(text)
+  const inContent = or(
+    contentKeyMatch(text),
+    contentIds.length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIds)})` : undefined
+  )
+  return [
+    ...(text.phrases ?? []).map(
+      (phrase) => or(nameHolds(phrase), sql`coalesce(${SEARCH_VECTOR} @@ ${phraseQuery(phrase)}, false)`, inContent) as SQL
+    ),
+    ...(text.patterns ?? []).map((pattern) => sql`${NAME_HAYSTACK} LIKE ${namePatternLike(pattern)}`),
+  ]
+}
+
+function leaveOutWhere(leaveOut: LeaveOut | undefined): SQL[] {
+  if (!leaveOut) return []
+  return [
+    ...leaveOut.words.map((word) => sql`NOT (${nameHolds(word)} OR coalesce(${SEARCH_VECTOR} @@ ${wordQuery(word)}, false))`),
+    ...leaveOut.fileTypes.map((type) => sql`lower(${documents.filename}) NOT LIKE ${`%.${type}`}`),
+  ]
+}
+
+function planNumberMatch(text: TextMatch): SQL | undefined {
+  const squashed = squashDrawingNumber(text.text)
+  return squashed.length >= 2 ? sql`${f.planNumberKey} LIKE ${`${squashed.replace(/[\\%_]/g, '\\$&')}%`}` : undefined
+}
+
+export function similarOnly(text: TextMatch): SQL {
+  const ids = (text.similarIds ?? []).filter((id) => id !== '')
+  const similar = or(
+    ids.length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(ids)})` : undefined,
+    keysMatch(text.similarKeys ?? [])
+  )
+  if (!similar) return sql`false`
+  return sql`(${similar} AND NOT ${nameMatchesAll(text)} AND NOT coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}, false) AND NOT coalesce(${planNumberMatch(text) ?? sql`false`}, false))`
 }
 
 export function reachWhere(reach: SearchReach, includeArchived: boolean): SQL | undefined {
@@ -162,13 +239,15 @@ const tsQuery = (text: string): SQL =>
   sql`(websearch_to_tsquery('german', ${text}) || websearch_to_tsquery('german', fold_german(${text})))`
 
 function textWhere(text: TextMatch): SQL {
-  const squashed = squashDrawingNumber(text.text)
-  return or(
-    nameContains(text.text),
-    sql`${SEARCH_VECTOR} @@ ${tsQuery(text.text)}`,
-    squashed.length >= 2 ? sql`${f.planNumberKey} LIKE ${`${squashed.replace(/[\\%_]/g, '\\$&')}%`}` : undefined,
-    contentKeyMatch(text),
-    contentIdsOf(text).length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIdsOf(text))})` : undefined
+  return and(
+    or(
+      nameMatchesAll(text),
+      sql`${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}`,
+      planNumberMatch(text),
+      contentKeyMatch(text),
+      contentIdsOf(text).length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIdsOf(text))})` : undefined
+    ),
+    ...requiredWhere(text)
   ) as SQL
 }
 
@@ -178,6 +257,7 @@ export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): S
     ne(documents.scope, 'session'),
     ...filtersWhere(query.filters, reach.timeZone),
     query.text ? textWhere(query.text) : undefined,
+    ...leaveOutWhere(query.leaveOut),
     query.citedBy ? targetsWhere(query.citedBy) : undefined,
     query.citing ? sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE
       (token LIKE 'plan:%' AND regexp_replace(substr(token, 6), '[\\s\\-_]+', '', 'g') = ANY(${pgTextArray(query.citing.planKeys)}))
@@ -201,10 +281,11 @@ function contentPosition(text: TextMatch): SQL<number | null> {
 }
 
 function relevance(text: TextMatch): SQL<number> {
-  return sql<number>`(
-    coalesce(ts_rank(${SEARCH_VECTOR}, ${tsQuery(text.text)}), 0)
-    + CASE WHEN ${nameContains(text.text) ?? sql`false`} THEN 0.3 ELSE 0 END
-  )`
+  return sql<number>`coalesce(ts_rank(${SEARCH_VECTOR}, ${tsQuery(text.query ?? text.text)}), 0)`
+}
+
+function tierOf(text: TextMatch): SQL<number> {
+  return sql<number>`CASE WHEN ${nameMatchesAll(text)} THEN 0 WHEN ${similarOnly(text)} THEN 2 ELSE 1 END`
 }
 
 const SORT_COLUMNS: Record<Exclude<SearchSort, 'relevance'>, SQL> = {
@@ -228,7 +309,7 @@ const SORT_COLUMNS: Record<Exclude<SearchSort, 'relevance'>, SQL> = {
 
 function orderOf(sort: SearchSort, dir: 'asc' | 'desc', text: TextMatch | null): SQL[] {
   if (sort === 'relevance' && text) {
-    return [sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
+    return [sql`${tierOf(text)} ASC`, sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
   }
   const column = SORT_COLUMNS[sort === 'relevance' ? 'added' : sort]
   return [dir === 'asc' ? sql`${column} ASC NULLS LAST` : sql`${column} DESC NULLS LAST`, asc(documents.id)]
@@ -266,16 +347,17 @@ export interface DocumentSearchRow {
   matchedName: boolean
   matchedReading: boolean
   matchedContentKey: boolean
+  similarOnly: boolean
 }
 
 export async function searchDocumentPage(
   reach: SearchReach,
   query: DocumentQuery,
   page: { sort: SearchSort; dir: 'asc' | 'desc'; limit: number; offset: number }
-): Promise<{ rows: DocumentSearchRow[]; total: number }> {
+): Promise<{ rows: DocumentSearchRow[]; total: number; similar: number }> {
   const where = documentSearchWhere(reach, query)
   const text = query.text
-  const [rows, [{ total }]] = await withTenant({ organizationId: reach.organizationId }, () =>
+  const [rows, [{ total, similar }]] = await withTenant({ organizationId: reach.organizationId }, () =>
     Promise.all([
       getDb()
         .select({
@@ -310,9 +392,10 @@ export async function searchDocumentPage(
           (SELECT party->>'name' FROM jsonb_array_elements(${f.parties}) AS party WHERE party->>'role' = 'architect' LIMIT 1),
           (SELECT party->>'name' FROM jsonb_array_elements(${f.parties}) AS party WHERE party->>'role' = 'author' LIMIT 1)
         )`,
-        matchedName: text ? sql<boolean>`coalesce(${nameContains(text.text) ?? sql`false`}, false)` : sql<boolean>`false`,
-        matchedReading: text ? sql<boolean>`coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.text)}, false)` : sql<boolean>`false`,
+        matchedName: text ? sql<boolean>`coalesce(${nameMatchesAll(text)}, false)` : sql<boolean>`false`,
+        matchedReading: text ? sql<boolean>`coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}, false)` : sql<boolean>`false`,
         matchedContentKey: sql<boolean>`coalesce(${(text && contentKeyMatch(text)) ?? sql`false`}, false)`,
+        similarOnly: text ? sql<boolean>`coalesce(${similarOnly(text)}, false)` : sql<boolean>`false`,
       })
         .from(documents)
         .leftJoin(f, eq(f.documentId, documents.id))
@@ -323,7 +406,10 @@ export async function searchDocumentPage(
         .limit(page.limit)
         .offset(page.offset),
       getDb()
-        .select({ total: sql<number>`count(*)` })
+        .select({
+          total: sql<number>`count(*)`,
+          similar: text ? sql<number>`count(*) FILTER (WHERE ${similarOnly(text)})` : sql<number>`0`,
+        })
         .from(documents)
         .leftJoin(f, eq(f.documentId, documents.id))
         .leftJoin(projects, eq(projects.id, documents.projectId))
@@ -343,8 +429,10 @@ export async function searchDocumentPage(
       matchedName: Boolean(row.matchedName),
       matchedReading: Boolean(row.matchedReading),
       matchedContentKey: Boolean(row.matchedContentKey),
+      similarOnly: Boolean(row.similarOnly),
     })) as DocumentSearchRow[],
     total: Number(total),
+    similar: Number(similar ?? 0),
   }
 }
 

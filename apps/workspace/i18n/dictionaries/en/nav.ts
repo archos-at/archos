@@ -51,7 +51,7 @@ export const nav = {
   },
   sectionSubtitles: {
     automation:
-      'What {productName} did while you were away, what it will do next, and the skills it does it with.',
+      'What {productName} did while you were away, and what it will do next.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake: 'Guided briefing for this project.',

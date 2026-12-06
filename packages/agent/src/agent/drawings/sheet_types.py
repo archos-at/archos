@@ -90,6 +90,7 @@ class Sheet:
     figures: tuple[Figure, ...]
     regions: tuple[StoredRegion, ...]
     scan: bool
+    overstruck: tuple[Box, ...] = ()
     memo: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def point(self, share: Sequence[float]) -> Point:
@@ -142,7 +143,9 @@ def _region(plain: Mapping[str, Any]) -> StoredRegion:
     )
 
 
-def sheet_from_plain(plain: Mapping[str, Any], figures: Sequence[Mapping[str, Any]]) -> Sheet:
+def sheet_from_plain(
+    plain: Mapping[str, Any], figures: Sequence[Mapping[str, Any]], overstruck: Sequence[Box] = ()
+) -> Sheet:
     page, segments = plain["page"], plain["segments"]
     return Sheet(
         width_pt=page["width_pt"],
@@ -156,4 +159,5 @@ def sheet_from_plain(plain: Mapping[str, Any], figures: Sequence[Mapping[str, An
         figures=tuple(_figure(figure) for figure in figures),
         regions=tuple(_region(region) for region in plain["regions"]),
         scan=bool(plain["scan"]),
+        overstruck=tuple(tuple(box) for box in overstruck),
     )

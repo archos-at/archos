@@ -5,8 +5,6 @@ import { asProblem } from '@/lib/base-knowledge/http/problem'
 import { advanceGoldenRun } from '@/lib/base-knowledge/golden/run'
 import { goldenRunAdvanceBodySchema } from '@/lib/base-knowledge/wire/golden-case'
 
-export const dynamic = 'force-dynamic'
-
 type Params = { runId: string }
 
 export const POST = platformApiRoute<Params>(

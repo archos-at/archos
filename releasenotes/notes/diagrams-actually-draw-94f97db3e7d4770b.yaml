@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-08-26
 fixes:
   - >
     Diagrams in an answer are drawn again instead of appearing as a block of

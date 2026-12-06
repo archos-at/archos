@@ -15,15 +15,22 @@ function renderDialog(scope: DocumentScope, erases: boolean) {
 }
 
 describe('DeleteDocumentDialog', () => {
-  it('tells a Meine Ablage reader that the file is gone for good, because that shelf has no bin', () => {
+  it('tells a Meine Ablage reader that the file goes to the bin of Meine Ablage, not a project’s', () => {
+    renderDialog('personal', false)
+    expect(screen.getByText(/in den Papierkorb von Meine Ablage/)).toBeInTheDocument()
+    expect(screen.queryByText(/Papierkorb des Projekts/)).toBeNull()
+    expect(screen.queryByText(/keinen Papierkorb/)).toBeNull()
+  })
+
+  it('keeps the held-file sentence for a held file in Meine Ablage, which skips the bin', () => {
     renderDialog('personal', true)
-    expect(screen.getByText(/Meine Ablage hat keinen Papierkorb/)).toBeInTheDocument()
+    expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Endgültig löschen' })).toBeInTheDocument()
   })
 
   it('keeps the held-file sentence for a held project file', () => {
     renderDialog('files', true)
     expect(screen.getByText(/zurückgehaltene Datei/)).toBeInTheDocument()
-    expect(screen.queryByText(/Meine Ablage hat keinen Papierkorb/)).toBeNull()
+    expect(screen.queryByText(/Meine Ablage/)).toBeNull()
   })
 })

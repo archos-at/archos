@@ -41,7 +41,6 @@ import { docProvenance } from '../lib/doc-provenance'
 import { completedBeforeLabel, statusLine } from '../lib/run-status-lines'
 import { RunStatusGlyph } from './RunStatusGlyph'
 import { isZdrPolicyRefusal } from '@/lib/model-config/zdr-refusal'
-import { useCurrentProject } from '@/features/projects/lib/current-project'
 import { PhaseActs } from './run-block/run-phase-acts'
 import { RoundRow } from './run-block/run-round-row'
 import { RunElapsed } from './run-block/run-elapsed'
@@ -78,11 +77,8 @@ export function RunBlock({
   onAddDocument,
   addDocumentFailure,
   onOpenDocument,
-  onContinue,
-  connection,
   reviewHref,
   reportHref,
-  live: streaming,
   className,
 }: RunBlockProps): JSX.Element {
   const t = useTranslations(runsCopy)
@@ -216,24 +212,6 @@ export function RunBlock({
 
   const receipt = basisReceipt(ledger)
 
-  const closedProject = useCurrentProject()?.status === 'closed'
-  const carryForward: ReactNode =
-    closedProject && (status === 'done' || status === 'interrupted') ? (
-      <span className="text-muted-foreground text-xs" data-testid="run-action-continue-closed">
-        {t('action.continueClosed')}
-      </span>
-    ) : onContinue && (status === 'done' || status === 'interrupted') ? (
-      <Button
-        size="sm"
-        variant="ghost"
-        className="text-muted-foreground h-7 px-2 text-xs"
-        onClick={() => void onContinue()}
-        data-testid="run-action-continue"
-      >
-        {t('action.continue')}
-      </Button>
-    ) : null
-
   const [confirmingCancel, setConfirmingCancel] = useState(false)
   const stop: ReactNode =
     onCancel && live ? (
@@ -247,11 +225,6 @@ export function RunBlock({
         {t('action.cancel')}
       </Button>
     ) : null
-
-  const connectionLine =
-    streaming && (connection === 'reconnecting' || connection === 'lost')
-      ? t(`connection.${connection}`)
-      : null
 
   const line = statusLine(t, ledger, status, tallies, filesToProject ?? false)
   const before =
@@ -271,7 +244,7 @@ export function RunBlock({
   const rounds = stepsInPhase(ledger, 'researching')
   const reached = RUN_PHASES.filter((phase) => phaseState(ledger, phase) === 'done').length
   const halted = !live && status !== 'done' && reached < RUN_PHASES.length
-  const closing = before !== null || reviewLine !== null || connectionLine !== null
+  const closing = before !== null || reviewLine !== null
 
   return (
     <section
@@ -316,7 +289,6 @@ export function RunBlock({
               {writeNow}
               {addDocument}
               {stop}
-              {carryForward}
               {action}
             </span>
           </div>
@@ -529,16 +501,6 @@ export function RunBlock({
                 )}
                 <span>{reviewLine}</span>
               </Quote>
-            )}
-            {connectionLine && (
-              <p
-                className="text-muted-foreground text-xs leading-relaxed"
-                role="status"
-                data-testid="run-connection"
-                data-connection={connection}
-              >
-                {connectionLine}
-              </p>
             )}
           </motion.div>
         )}

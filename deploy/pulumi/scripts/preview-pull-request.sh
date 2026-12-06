@@ -26,7 +26,9 @@ if [ -z "$backend" ]; then
 fi
 
 set_if() { [ -z "$2" ] || pulumi config set "$1" "$2"; }
-pulumi config set grid-oib:imageTag "${backend##*:}"
+tag="$(pulumi stack output deployedTag 2>/dev/null || true)"
+pulumi config set grid-oib:imageTag "${tag:-${backend##*:}}"
+pulumi config set grid-oib:imageCommits "$(pulumi stack output deployedCommits --json 2>/dev/null || echo '{}')"
 pulumi config set grid-oib:backendImage "$backend"
 set_if grid-oib:frontendImage "$(ref frontend)"
 set_if grid-oib:webImage "$(ref web)"

@@ -1,6 +1,7 @@
 import 'server-only'
 import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import type { PosthogSupportConfig, SupportTicket } from '@/lib/posthog-support/types'
+import { plainExcerptText } from './feedback-images'
 import type { OwnProductFeedbackSummary } from './types'
 
 const EXCERPT_LENGTH = 140
@@ -8,7 +9,7 @@ const EXCERPT_LENGTH = 140
 const TICKET_SETUP_GRACE_MS = 60_000
 
 function excerptOf(message: string): string {
-  const flat = message.replace(/\s+/g, ' ').trim()
+  const flat = plainExcerptText(message).replace(/\s+/g, ' ').trim()
   return flat.length > EXCERPT_LENGTH ? `${flat.slice(0, EXCERPT_LENGTH - 1)}…` : flat
 }
 

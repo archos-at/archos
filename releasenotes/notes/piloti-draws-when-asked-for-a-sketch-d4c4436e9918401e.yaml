@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-27
 fixes:
   - >
     Asked for an Excalidraw diagram or a sketch, Piloti now draws it, and you

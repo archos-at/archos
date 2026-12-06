@@ -164,7 +164,6 @@ class JWTValidator(TokenValidator):
                 "email": claims.get("email"),
                 "name": claims.get("name"),
                 "token": token,
-                "skip_clarifier": False,
             }
             return (user, None)
 

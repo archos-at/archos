@@ -91,7 +91,7 @@ export function IfcComplianceCard({
         model && projectId ? (
           <div className="flex flex-wrap items-center gap-1">
             {bcfHref && (
-              <Button asChild size="sm" variant="ghost">
+              <Button asChild size="sm" variant="ghost" data-attr="model-check-export-bcf">
                 <a href={bcfHref} download>
                   <Download className="size-3.5" aria-hidden="true" />
                   {t('compliance.card.export')}

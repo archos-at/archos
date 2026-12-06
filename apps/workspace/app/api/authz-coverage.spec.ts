@@ -22,9 +22,10 @@ function findRouteFiles(dir: string): string[] {
 }
 
 const HTTP_METHODS: readonly string[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
-const FACTORIES: readonly string[] = ['apiRoute', 'platformApiRoute', 'internalApiRoute', 'publicApiRoute']
+const FACTORIES: readonly string[] = ['apiRoute', 'platformApiRoute', 'internalApiRoute', 'publicApiRoute', 'guestApiRoute']
 const POSTURE_KEY = new Map<string, string>([
   ['apiRoute', 'authz'],
+  ['guestApiRoute', 'authz'],
   ['publicApiRoute', 'why'],
 ])
 
@@ -178,15 +179,14 @@ describe('API authorization coverage', () => {
     expect(
       undeclared,
       'Route handlers must be declared through apiRoute / platformApiRoute / ' +
-        'internalApiRoute / publicApiRoute. If one genuinely cannot be, add it to ' +
+        'internalApiRoute / publicApiRoute / guestApiRoute. If one genuinely cannot be, add it to ' +
         'HAND_ROLLED in this file with the gate it applies.'
     ).toEqual([])
   })
 
-  it('every apiRoute and publicApiRoute states its authorization posture', () => {
+  it('every apiRoute, guestApiRoute and publicApiRoute states its authorization posture', () => {
     const silent = ROUTES.filter(
-      (route) =>
-        (route.factory === 'apiRoute' || route.factory === 'publicApiRoute') && !route.declaresAuthz
+      (route) => route.factory !== null && POSTURE_KEY.has(route.factory) && !route.declaresAuthz
     ).map((route) => `${route.file} [${route.method}]`)
 
     expect(silent).toEqual([])

@@ -79,7 +79,7 @@ _OPTIONAL_COLUMN_TYPES: dict[str, str] = {"page_count": "INTEGER"}
 TAGS_SET_BY_PERSON = "person"
 
 
-SUGGESTION_BASES = ("title_block", "name", "content")
+SUGGESTION_BASES = ("title_block", "name", "content", "sheet")
 
 
 _DOCUMENT_COLUMNS = (

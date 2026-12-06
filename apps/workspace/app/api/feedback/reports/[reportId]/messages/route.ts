@@ -16,7 +16,10 @@ function parseReportId(params: Params): string {
 export const GET = apiRoute<Params>(
   async ({ session, params }) => getOwnProductFeedbackThread(session, parseReportId(params)),
   {
-    authz: { enforcedBy: 'getOwnProductFeedbackThread (the reporter only; rows keyed to session.userId)' },
+    authz: {
+      enforcedBy:
+        'getOwnProductFeedbackThread (the reporter, or org:settings:manage within the session organization for the office view)',
+    },
   }
 )
 

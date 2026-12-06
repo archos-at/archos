@@ -258,7 +258,7 @@ def _project_line(project: SourceProject) -> str:
 
 MAX_SOURCE_TITLE_CHARS = 200
 
-_MARKER_IN_VALUE_RE = re.compile(r"-{3,}(?=\s*Result\s+\d)", re.IGNORECASE)
+_MARKER_IN_VALUE_RE = re.compile(r"-{3,}(?=\s*(?:Result\s+\d|\[S\d))", re.IGNORECASE)
 
 
 def _capped(title: str) -> str:

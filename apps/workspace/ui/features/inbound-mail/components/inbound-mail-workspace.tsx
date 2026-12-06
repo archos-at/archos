@@ -445,6 +445,24 @@ export function InboundMailWorkspace({
       />
     ) : null
 
+  const loadMore = async (): Promise<void> => {
+    if (list.kind !== 'ready' || !list.nextCursor) return
+    setLoadingMore(true)
+    try {
+      const page = await client.list(projectId, { status, outcome: outcome ?? undefined, cursor: list.nextCursor })
+      const known = new Set(list.threadGroups.map((group) => group.threadId))
+      setList({
+        kind: 'ready',
+        items: [...list.items, ...page.items],
+        threadGroups: [...list.threadGroups, ...page.threadGroups.filter((group) => !known.has(group.threadId))],
+        nextCursor: page.nextCursor,
+      })
+    } catch {
+      toast.error(t('loadError'))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
   const back = (
     <Button asChild variant="ghost" size="sm" className={cn('-ml-3.5 w-fit @3xl:hidden', backInHeader && 'phone:hidden')} /* its 14px padding given back */>
       <Link href={paths.list(filter)} data-testid="inbound-mail-back">
@@ -520,25 +538,8 @@ export function InboundMailWorkspace({
             quietOpen={quietOpen}
             onQuietOpenChange={setQuietToggled}
             onFileReady={(ids) => void askFile(ids, null, 'ready_section')}
-            onRetry={() => reload()}
-            onLoadMore={async () => {
-              if (list.kind !== 'ready' || !list.nextCursor) return
-              setLoadingMore(true)
-              try {
-                const page = await client.list(projectId, { status, outcome: outcome ?? undefined, cursor: list.nextCursor })
-                const known = new Set(list.threadGroups.map((group) => group.threadId))
-                setList({
-                  kind: 'ready',
-                  items: [...list.items, ...page.items],
-                  threadGroups: [...list.threadGroups, ...page.threadGroups.filter((group) => !known.has(group.threadId))],
-                  nextCursor: page.nextCursor,
-                })
-              } catch {
-                toast.error(t('loadError'))
-              } finally {
-                setLoadingMore(false)
-              }
-            }}
+            onRetry={() => void reload()}
+            onLoadMore={() => void loadMore()}
             loadingMore={loadingMore}
             everReceived={everReceived}
             addressBlock={

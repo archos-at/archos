@@ -232,13 +232,33 @@ describe('ProjectFileWorkspace — on a phone', () => {
     expect(await screen.findByTestId('file-list-view')).toBeInTheDocument()
   })
 
-  it('files several photos into a folder in one gesture, with one message', async () => {
+  it('files several photos into a folder in one gesture, as one server run, with one message', async () => {
     const user = userEvent.setup()
-    const patched: Array<{ id: string; folderId: unknown }> = []
+    const started: Array<{ items: Array<{ kind: string; id: string }>; folderId: unknown }> = []
+    const patched: string[] = []
     server.use(
-      http.patch('/api/documents/:id/folder', async ({ request, params }) => {
-        patched.push({ id: String(params.id), folderId: ((await request.json()) as { folderId: unknown }).folderId })
+      http.patch('/api/documents/:id/folder', ({ params }) => {
+        patched.push(String(params.id))
         return HttpResponse.json({ ok: true })
+      }),
+      http.post('/api/documents/move-runs', async ({ request }) => {
+        const body = (await request.json()) as (typeof started)[number]
+        started.push(body)
+        return HttpResponse.json(
+          {
+            id: 'run_1',
+            status: 'moved',
+            folderId: body.folderId,
+            total: body.items.length,
+            moved: body.items,
+            refused: [],
+            conflicts: [],
+            skipped: [],
+            returned: [],
+            returnFailed: [],
+          },
+          { status: 202 }
+        )
       })
     )
     renderWorkspace(phoneWorkspace())
@@ -256,18 +276,19 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await user.click(screen.getByTestId('selection-move'))
     await user.click(await screen.findByTestId('folder-picker-f-site'))
 
-    await waitFor(() => expect(patched).toHaveLength(2))
-    expect(patched.every((call) => call.folderId === 'f-site')).toBe(true)
+    await waitFor(() => expect(started).toHaveLength(1))
+    expect(started[0]).toMatchObject({ folderId: 'f-site', items: [{ kind: 'document' }, { kind: 'document' }] })
+    expect(patched).toEqual([])
     expect(toastSuccess).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByTestId('selection-bar')).toBeNull())
   })
 
-  it('selects every document of the level with „Alle"', async () => {
+  it('selects every document and folder of the level with „Alle"', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace())
     await startPicking(user)
     await user.click(screen.getByTestId('selection-all'))
-    expect(screen.getByTestId('selection-count')).toHaveTextContent('3 selected')
+    expect(screen.getByTestId('selection-count')).toHaveTextContent('4 selected')
   })
 
   it('ends the selection with „Fertig" and opens files again', async () => {
@@ -280,11 +301,11 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBeDefined())
   })
 
-  it('offers no selection where the reader may only read', async () => {
+  it('lets a reader who may only read select (to download a ZIP), but offers no new folder', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))
     await user.click(await screen.findByTestId('files-more'))
-    expect(screen.queryByTestId('selection-start')).toBeNull()
+    expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
     expect(screen.queryByTestId('files-new-folder')).toBeNull()
   })
 

@@ -39,7 +39,7 @@ export function useConnectionRecovery(onRecovered: () => void): void {
       delayRef.current * BACKOFF_FACTOR,
       MAX_DELAY_MS
     )
-    timerRef.current = setTimeout(checkHealth, applyJitter(delayRef.current))
+    timerRef.current = setTimeout(() => void checkHealth(), applyJitter(delayRef.current))
   }, [dismissConnectionErrors, onRecovered])
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function useConnectionRecovery(onRecovered: () => void): void {
 
     activeRef.current = true
     delayRef.current = INITIAL_DELAY_MS
-    timerRef.current = setTimeout(checkHealth, applyJitter(delayRef.current))
+    timerRef.current = setTimeout(() => void checkHealth(), applyJitter(delayRef.current))
 
     return () => {
       activeRef.current = false
@@ -65,12 +65,12 @@ export function useConnectionRecovery(onRecovered: () => void): void {
 
     const onOnline = () => {
       delayRef.current = INITIAL_DELAY_MS
-      checkHealth()
+      void checkHealth()
     }
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        checkHealth()
+        void checkHealth()
       }
     }
 

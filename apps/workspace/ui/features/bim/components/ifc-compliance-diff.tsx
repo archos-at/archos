@@ -54,7 +54,7 @@ export function IfcComplianceDiff({
         {t('complianceDiff.description', { previous: baseModel.filename })}
       </p>
 
-      <Button type="button" size="sm" variant="secondary" onClick={onRun} disabled={isLoading}>
+      <Button type="button" size="sm" variant="secondary" onClick={onRun} disabled={isLoading} data-attr="model-check-run">
         {isLoading ? <Spinner className="size-3" /> : null}
         {isLoading ? t('complianceDiff.running') : t('complianceDiff.run')}
       </Button>

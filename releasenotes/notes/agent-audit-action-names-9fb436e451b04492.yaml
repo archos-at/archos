@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-18
 upgrade:
   - >
     New audit log entries for the agent's actions start with „agent.“, while

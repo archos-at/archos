@@ -5,6 +5,8 @@ import type {
   FileValidationError,
 } from '../validation'
 
+const NAMED_FILE_ERRORS = 3
+
 function describeFileError(error: FileValidationError, t: Translator): string {
   switch (error.code) {
     case 'DUPLICATE_FILE':
@@ -40,11 +42,10 @@ function describeBatchError(error: BatchValidationError, t: Translator): string 
 export function summarizeValidation(result: BatchValidationResult, t: Translator): string | null {
   const parts: string[] = []
 
-  if (result.fileErrors.length === 1) {
-    parts.push(describeFileError(result.fileErrors[0], t))
-  } else if (result.fileErrors.length > 1) {
-    parts.push(t('errors.validation.several', { count: String(result.fileErrors.length) }))
-  }
+  const named = result.fileErrors.slice(0, NAMED_FILE_ERRORS).map((error) => describeFileError(error, t))
+  const unnamed = result.fileErrors.length - named.length
+  if (unnamed > 0) named.push(t('errors.validation.more', { count: String(unnamed) }))
+  if (named.length > 0) parts.push(named.join('; '))
 
   parts.push(...result.batchErrors.map((error) => describeBatchError(error, t)))
 

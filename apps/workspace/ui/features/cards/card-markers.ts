@@ -227,3 +227,21 @@ export const unplacedCardIndices = (markdown: string, count: number): number[] =
   }
   return rest
 }
+
+export const onceEachCardMarker = (markdown: string): string => {
+  if (!markdown.includes('[[card:')) return markdown
+  const seen = new Set<number>()
+  let fenced = false
+  const kept: string[] = []
+  for (const line of markdown.split('\n')) {
+    if (FENCE.test(line)) fenced = !fenced
+    const match = fenced ? null : LINE_MARKER.exec(line)
+    if (match) {
+      const number = Number(match[1])
+      if (seen.has(number)) continue
+      seen.add(number)
+    }
+    kept.push(line)
+  }
+  return kept.length === markdown.split('\n').length ? markdown : kept.join('\n')
+}

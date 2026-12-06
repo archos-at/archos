@@ -107,8 +107,21 @@ describe('moveDocumentToBin', () => {
     expect(policy.createHolder).not.toHaveBeenCalled()
   })
 
-  it('refuses a document of a person’s own shelf, which has no bin (ADR-0193)', async () => {
+  it('bins a document of a person’s own shelf into that shelf’s bin, through its owner’s policy (ADR-0193)', async () => {
     vi.mocked(findDocumentForSession).mockResolvedValue({ ...doc, scope: 'personal', projectId: null, ownerUserId: 'u1' } as never)
+    vi.mocked(findFolderInOrg).mockResolvedValue({ id: 'f-plans', deletedAt: null } as never)
+    vi.mocked(moveFolderToBin).mockResolvedValue({ documentsBinned: 1, foldersBinned: 1, purgeAfter: new Date('2026-11-05T00:00:00Z') })
+    const own = { kind: 'personal', userId: 'u1' } as const
+
+    await moveDocumentToBin(session, 'd1')
+
+    expect(binPolicyOf).toHaveBeenCalledWith(own)
+    expect(policy.assertMayBinDocument).toHaveBeenCalled()
+    expect(moveFolderToBin).toHaveBeenCalledWith(session, { shelf: own, folderId: 'h1' }, undefined, expect.anything())
+  })
+
+  it('refuses a document on no shelf, which has no bin', async () => {
+    vi.mocked(findDocumentForSession).mockResolvedValue({ ...doc, scope: 'session', projectId: null, ownerUserId: null } as never)
     await expect(moveDocumentToBin(session, 'd1')).rejects.toMatchObject({ status: 409, details: { reason: 'document-has-no-bin' } })
     expect(policy.createHolder).not.toHaveBeenCalled()
   })

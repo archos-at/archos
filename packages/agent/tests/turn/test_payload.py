@@ -83,10 +83,10 @@ class TestExtractTurnInputs:
         assert inputs.data_sources is None
         assert unavailable_source_ids(inputs.data_sources, disabled_sources=set()) == frozenset()
 
-    def test_the_intent_is_set_for_retrieval_by_the_lift(self):
+    def test_the_lift_sets_the_open_file_as_a_hint_and_only_the_preset_narrows(self):
         extract_turn_inputs(_message(focus_file_name="Protokoll.pdf", focus_shelf="session"))
         assert get_focused_file_name() == "Protokoll.pdf"
-        assert get_turn_shelves() == frozenset({"session", "base"})
+        assert get_turn_shelves() is None
 
         extract_turn_inputs(_message(source_preset="law"))
         assert get_turn_shelves() == frozenset({"base"})

@@ -162,7 +162,7 @@ export const OrgSettingsForm: FC<OrgSettingsFormProps> = ({
 
       <div>
         <SaveButton
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           busy={saving}
           saved={savedHere && !isDirty}
           disabled={!isDirty}

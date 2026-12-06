@@ -82,7 +82,8 @@ digest), and adds the front (`src/`), `ws`, the assets and `tini`. The build lin
 `chrome-headless-shell` the base holds to `/app/chrome-headless-shell` and fails if it finds none or
 two, so a new base needs no path change. The `node` and `oven/bun` build stages are pinned by digest
 too. It runs as `pptruser` (10042). About 3.0 GB, nearly all of it the base. Dependabot proposes new
-digests for all three weekly (`.github/dependabot.yml`, `docker` for this directory).
+digests for the base and `node` weekly (`.github/dependabot.yml`, `docker` for this directory); Bun
+moves by hand with setup-bun and every other Dockerfile in one change (`tests/test_bun_version_pin.py`).
 
 | Environment variable | Default | Meaning |
 |---|---|---|

@@ -1,29 +1,43 @@
 'use client'
 
 import type { JSX } from 'react'
-import { FolderInput, X } from 'lucide-react'
+import { Copy, Download, FolderInput, GitCompareArrows, MoreHorizontal, Trash2, X } from 'lucide-react'
+import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
 
 export interface SelectionBarProps {
   count: number
   total: number
+  more?: boolean
   onSelectAll: () => void
   onMove: () => void
+  onCopy?: () => void
+  onDelete?: () => void
   onDone: () => void
   canMove: boolean
+  onDownloadZip?: () => void
+  /** Set when two or more plans of a project are selected: check them against each other. */
+  onCompare?: () => void
 }
 
 export function SelectionBar({
   count,
   total,
+  more = false,
   onSelectAll,
   onMove,
+  onCopy,
+  onDelete,
   onDone,
   canMove,
+  onDownloadZip,
+  onCompare,
 }: SelectionBarProps): JSX.Element {
   const t = useTranslations(filesCopy)
+  const tChecks = useTranslations(planChecksCopy)
   return (
     <div
       className="bg-sheet shadow-md rounded-overlay animate-in fade-in-0 slide-in-from-bottom-2 duration-base mx-4 mb-[max(1rem,var(--shell-inset-bottom,env(safe-area-inset-bottom)))] shrink-0 py-2 ease-out motion-reduce:animate-none md:mx-8 md:max-w-[1216px] @min-[90rem]/section:mx-auto!"
@@ -57,7 +71,7 @@ export function SelectionBar({
           size="sm"
           className="text-muted-foreground hover:text-foreground h-auto px-0 py-0 font-normal phone:text-xs"
           onClick={onSelectAll}
-          disabled={count >= total}
+          disabled={count >= total && !more}
           data-testid="selection-all"
         >
           {t('selection.all')}
@@ -75,6 +89,124 @@ export function SelectionBar({
           <FolderInput className="size-4" aria-hidden />
           {t('selection.move')}
         </Button>
+      )}
+      {onCompare && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2"
+          onClick={onCompare}
+          title={tChecks('action.compareHint')}
+          data-testid="selection-compare"
+          data-attr="files-selection-compare"
+        >
+          <GitCompareArrows className="size-4" aria-hidden />
+          {tChecks('action.compare')}
+        </Button>
+      )}
+      {onCopy && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2 max-md:hidden"
+          onClick={onCopy}
+          disabled={count === 0}
+          data-testid="selection-copy"
+          data-attr="files-selection-copy"
+        >
+          <Copy className="size-4" aria-hidden />
+          {t('selection.copy')}
+        </Button>
+      )}
+      {onDownloadZip && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="gap-2 max-md:hidden"
+          onClick={onDownloadZip}
+          disabled={count === 0}
+          data-testid="selection-download-zip"
+          data-attr="document-zip-download"
+        >
+          <Download className="size-4" aria-hidden />
+          {t('zipDownload.action')}
+        </Button>
+      )}
+      {onDelete && (
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          className="gap-2 max-md:hidden"
+          onClick={onDelete}
+          disabled={count === 0}
+          data-testid="selection-delete"
+          data-attr="files-selection-delete"
+        >
+          <Trash2 className="size-4" aria-hidden />
+          {t('bulkDelete.action')}
+        </Button>
+      )}
+      {(onCopy || onDownloadZip || onDelete) && (
+        <div className="md:hidden">
+          <ActionMenu
+            mode="dropdown"
+            side="top"
+            entries={[
+              ...(onCopy
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-copy',
+                      label: t('selection.copy'),
+                      icon: Copy,
+                      disabled: count === 0,
+                      onSelect: onCopy,
+                      testId: 'selection-more-copy',
+                      attr: 'files-selection-copy',
+                    },
+                  ]
+                : []),
+              ...(onDownloadZip
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-download-zip',
+                      label: t('zipDownload.action'),
+                      icon: Download,
+                      disabled: count === 0,
+                      onSelect: onDownloadZip,
+                      testId: 'selection-more-download-zip',
+                      attr: 'document-zip-download',
+                    },
+                  ]
+                : []),
+              ...(onDelete
+                ? [
+                    {
+                      type: 'item' as const,
+                      id: 'selection-delete',
+                      label: t('bulkDelete.action'),
+                      icon: Trash2,
+                      variant: 'destructive' as const,
+                      disabled: count === 0,
+                      onSelect: onDelete,
+                      testId: 'selection-more-delete',
+                      attr: 'files-selection-delete',
+                    },
+                  ]
+                : []),
+            ]}
+            trigger={
+              <Button type="button" variant="ghost" size="icon" aria-label={t('zipDownload.more')} data-testid="selection-more">
+                <MoreHorizontal aria-hidden />
+              </Button>
+            }
+          />
+        </div>
       )}
       </div>
     </div>

@@ -11,7 +11,6 @@
   "docs/architecture/cards.md": 3,
   "docs/architecture/collaboration-lifecycle.md": 4,
   "docs/architecture/country-extensibility.md": 8,
-  "docs/architecture/deep-research-report.md": 1,
   "docs/architecture/deletion-pipeline.md": 8,
   "docs/architecture/diagrams.md": 7,
   "docs/architecture/document-dossier.md": 1,
@@ -30,7 +29,7 @@
   "docs/architecture/platform-failure-learning.md": 2,
   "docs/architecture/post-answer-stages.md": 15,
   "docs/architecture/project-memory-design.md": 1,
-  "docs/architecture/proposed-changes.md": 20,
+  "docs/architecture/proposed-changes.md": 18,
   "docs/architecture/python-packages.md": 1,
   "docs/architecture/qdrant-retrieval-design.md": 13,
   "docs/architecture/rate-limiting-and-load-protection.md": 4,
@@ -45,6 +44,6 @@
   "docs/contributing/local-stack.md": 2,
   "docs/contributing/module-seams.md": 1,
   "docs/contributing/naming.md": 6,
-  "docs/contributing/testing-and-verification.md": 13,
+  "docs/contributing/testing-and-verification.md": 12,
   "docs/contributing/working-style.md": 3
 }

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/features/layout/store', () => ({
   useLayoutStore: { getState: () => ({ enabledDataSourceIds: [], availableDataSources: [], setEnabledDataSources: vi.fn() }) },
 }))
-vi.mock('@/adapters/api/deep-research-client', () => ({ getJobStatus: vi.fn(), cancelJob: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/features/documents/discard-session-resources', () => ({ discardSessionDocumentsResources: vi.fn() }))
 
 const list = vi.hoisted(() => vi.fn())

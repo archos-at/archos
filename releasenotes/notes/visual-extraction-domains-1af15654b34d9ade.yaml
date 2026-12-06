@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-08-28
 improvements:
   - >
     Images inside PDFs are now read as thoroughly as whole drawing pages, so

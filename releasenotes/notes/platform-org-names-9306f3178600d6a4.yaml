@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-15
 operators:
   - >
     The platform view names every organization. The storage table and the

@@ -240,8 +240,20 @@ def _expand_content(
     return content
 
 
+_expansion_off: ContextVar[bool] = ContextVar("licensed_expansion_off", default=False)
+
+
+@contextmanager
+def licensed_expansion_off() -> Iterator[None]:
+    token = _expansion_off.set(True)
+    try:
+        yield
+    finally:
+        _expansion_off.reset(token)
+
+
 def expand_messages(messages: Any, *, zero_retention: bool) -> tuple[Any, QuoteCap | None]:
-    if not isinstance(messages, list):
+    if not isinstance(messages, list) or _expansion_off.get():
         return messages, None
     capture = _capture.get()
     passages = capture.passages if capture is not None else {}

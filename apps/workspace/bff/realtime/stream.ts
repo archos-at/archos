@@ -2,6 +2,7 @@ import 'server-only'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { forgetSendGrant, isAccessRefusal, type AnyChannel } from './channel'
+import { personInk } from '@/lib/person-inks/repository'
 import { subscribe } from './hub'
 import { CHANNELS, resolveChannel, type ResolvedChannel } from './registry'
 import { channelKeySchema, MAX_CHANNELS_PER_CONNECTION, type RealtimeFrame, type RealtimeSelf } from './types'
@@ -67,6 +68,7 @@ export async function openRealtimeStream(
   { heartbeatMs = HEARTBEAT_MS, maxAgeMs = MAX_STREAM_AGE_MS, channels = CHANNELS }: StreamOptions = {}
 ): Promise<Response> {
   const { allowed, refused } = await authorizeAll(session, keys, channels)
+  const ink = await personInk(session.organizationId, session.userId)
 
   const encoder = new TextEncoder()
   const open = new Map<string, Opened>()
@@ -138,7 +140,7 @@ export async function openRealtimeStream(
     start(controller) {
       controllerRef = controller
       write(`retry: ${RETRY_MS}\n\n`)
-      send({ kind: 'welcome', self: selfOf(session) })
+      send({ kind: 'welcome', self: { ...selfOf(session), ...(ink === null ? {} : { ink }) } })
       for (const frame of refused) send(frame)
       if (allowed.length === 0) {
         teardown()

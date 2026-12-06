@@ -14,7 +14,7 @@ export const PATCH = apiRoute<Params>(
   },
   {
     authz: {
-      enforcedBy: 'updateSkill (org:skills:manage)',
+      enforcedBy: 'updateSkill (by the row’s scope: org:skills:manage, project:skills:manage on its project, or its owner)',
     },
   }
 )
@@ -27,7 +27,7 @@ export const DELETE = apiRoute<Params>(
   },
   {
     authz: {
-      enforcedBy: 'deleteSkill (org:skills:manage)',
+      enforcedBy: 'deleteSkill (by the row’s scope: org:skills:manage, project:skills:manage on its project, or its owner)',
     },
   }
 )

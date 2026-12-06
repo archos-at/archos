@@ -13,7 +13,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      if (url === '/api/skills') return Response.json({ skills: [] })
       if (url.includes('/runs')) return Response.json({ runs: [], nextCursor: null })
       if (url.includes('/tasks') && !url.includes('/run')) {
         return Response.json({ tasks: [], nextCursor: null })
@@ -33,9 +32,8 @@ export default function AutomationDevPage(): JSX.Element {
         data-testid="automation-preview"
         className="bg-background text-foreground flex h-dvh flex-col"
       >
-        {/* Inside the real section frame: the panel's tabs stand in its header (`ProjectSectionTabs`). */}
         <ProjectSectionFrame projectId="p1" projectName="Holzbau Wien" pathname="/app/projects/p1/automation">
-          <AutomationPanel projectId="p1" canManageOrgSkills canManageJobs initialTab="tasks" />
+          <AutomationPanel projectId="p1" canManageJobs />
         </ProjectSectionFrame>
       </main>
     </I18nProvider>

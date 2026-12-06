@@ -47,6 +47,8 @@ vi.mock('@/lib/jobs/backend-client', async (original) => ({
   ...(await original<typeof import('@/lib/jobs/backend-client')>()),
   fetchBackendJobOutcome: vi.fn(),
 }))
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
 vi.mock('@/lib/langfuse/decision-score', () => ({ recordDecisionScore: vi.fn(async () => undefined) }))
 vi.mock('./attention', () => ({
   onIntakeReady: vi.fn(async () => undefined),
@@ -981,6 +983,28 @@ describe('completeIntake', () => {
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'completed', completedAt: new Date(NOW), completedBy: 'u' }))
     await completeIntake(SESSION, PROJECT)
     expect(completeProjectIntake).not.toHaveBeenCalled()
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it('sends project_setup_completed once, with counts and no text', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready' }))
+
+    const view = await completeIntake(SESSION, PROJECT)
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'project_setup_completed',
+      distinctId: 'user_1',
+      organizationId: ORG,
+      properties: {
+        mode: 'active',
+        documents_read: view.counts.documentsRead,
+        suggested: view.counts.suggested,
+        contradictions: view.counts.contradictions,
+        decisive_open: view.counts.decisiveOpen,
+        open_questions: view.openQuestions.length,
+      },
+    })
   })
 })
 

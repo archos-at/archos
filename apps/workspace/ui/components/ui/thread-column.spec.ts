@@ -83,8 +83,7 @@ const layoutState = () => ({
   toggleDataSource: vi.fn(),
   setEnabledDataSources: vi.fn(),
   fetchDataSources: vi.fn(),
-  dataSourcesLoading: false,
-  dataSourcesError: null as string | null,
+  sourceCatalog: { phase: 'ready' as const },
   ...mockLayoutOverrides,
 })
 

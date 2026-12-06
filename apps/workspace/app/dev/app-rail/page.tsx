@@ -98,7 +98,7 @@ export default function AppRailPreview(): JSX.Element {
           canAccessOfficeStandards={!viewer}
           canAccessInbox
           showModels
-          showSkills={!viewer}
+          showAutomation={!viewer}
         />
       </div>
 

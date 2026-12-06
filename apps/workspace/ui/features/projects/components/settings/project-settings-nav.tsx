@@ -7,6 +7,7 @@ import {
   Gauge,
   GitCompareArrows,
   LayoutDashboard,
+  Sparkles,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ const ICONS: Record<ProjectSettingsSectionKey, LucideIcon> = {
   overview: LayoutDashboard,
   members: Users,
   memory: Brain,
+  skills: Sparkles,
   usage: Gauge,
   documents: FileStack,
   references: GitCompareArrows,

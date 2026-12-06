@@ -40,6 +40,9 @@ describe('AuthKit v4 proxy', () => {
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
+            '/g',
+            '/g/(.*)',
+            '/api/guest/(.*)',
           ],
         }),
       })
@@ -62,6 +65,15 @@ describe('AuthKit v4 proxy', () => {
 
     for (const path of publicFiles) expect(matcher.test(path), path).toBe(false)
     expect(matcher.test('/app/projects')).toBe(true)
+  })
+
+  test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {
+    const { config } = await import('./proxy')
+    const { viewLibraryUrl } = await import('@/lib/html-views/libraries')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    expect(matcher.test(viewLibraryUrl('three', 'three.module.js'))).toBe(false)
+    expect(matcher.test('/view-libsx/a.js')).toBe(true)
   })
 
   test('lets only the exact public file names past, not paths that start like them', async () => {

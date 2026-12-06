@@ -123,6 +123,16 @@ def observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> None
     emit_step_span(f"canvas.{step}", request, outcome)
 
 
+_SHELVES = frozenset({"project", "office", "session"})
+
+
 def document_of(body: dict[str, Any], target: Target) -> dict[str, str]:
     name = body.get("documentName") or target.file_name or "Dokument"
-    return {"id": str(body.get("documentId") or target.document_id or ""), "name": str(name)}
+    document = {"id": str(body.get("documentId") or target.document_id or ""), "name": str(name)}
+    shelf = body.get("documentShelf")
+    if shelf in _SHELVES:
+        document["shelf"] = shelf
+    project_id = body.get("documentProjectId")
+    if shelf == "project" and isinstance(project_id, str) and project_id:
+        document["project_id"] = project_id
+    return document

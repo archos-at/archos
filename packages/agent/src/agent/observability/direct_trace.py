@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+import time
 from collections.abc import Iterator
 from collections.abc import Mapping
 from contextlib import contextmanager
@@ -19,6 +20,8 @@ from agent.common.licensed_text import trace_payload
 from agent.observability.langfuse_trace_attributes import METADATA_PREFIX
 from agent.observability.langfuse_trace_attributes import SESSION_ID_ATTRIBUTE
 from agent.observability.langfuse_trace_attributes import TAGS_ATTRIBUTE
+from agent.observability.langfuse_trace_attributes import identity_attributes_enabled
+from agent.observability.langfuse_trace_attributes import langfuse_attributes_for
 from agent.observability.otlp_resource import ENDPOINT_ENV
 from agent.observability.otlp_resource import resource_attributes
 from agent.observability.otlp_resource import signal_endpoint
@@ -28,6 +31,7 @@ from agent.observability.trace_context import OBSERVATION_TYPE_ATTRIBUTE
 from agent.observability.trace_context import TRACE_NAME_ATTRIBUTE
 from agent.observability.trace_context import process_trace_attributes
 from agent.observability.usage_details import GEN_AI_REQUEST_MODEL
+from agent.observability.usage_details import OBSERVATION_GENERATION_ID
 from agent.observability.usage_details import OBSERVATION_MODEL_NAME
 from agent.observability.usage_details import usage_observation_attributes
 
@@ -48,6 +52,8 @@ _SCOPE = "agent.observability.direct_trace"
 _parent_span: ContextVar[Any | None] = ContextVar("direct_trace_parent_span", default=None)
 
 _parent_context: ContextVar[Any | None] = ContextVar("direct_trace_parent_context", default=None)
+
+_surface: ContextVar[_Surface | None] = ContextVar("direct_trace_surface", default=None)
 
 _lock = threading.Lock()
 _resolved = False
@@ -185,6 +191,9 @@ def generation_result_attributes(response: Any) -> dict[str, Any]:
     if not isinstance(response, Mapping):
         return {}
     attributes = _usage_attributes(response.get("usage"))
+    generation_id = response.get("id")
+    if isinstance(generation_id, str) and generation_id:
+        attributes[OBSERVATION_GENERATION_ID] = generation_id
     served = response.get("model")
     if isinstance(served, str) and served:
         attributes[GEN_AI_RESPONSE_MODEL] = served
@@ -479,3 +488,140 @@ def observed_retrieval(
     metadata: Mapping[str, Any] | None = None,
 ) -> _ObservedRetrieval:
     return _ObservedRetrieval(step, retrieval_attributes(feature, query=query, metadata=metadata))
+
+
+def _identity_attributes(organization_id: str | None, project_id: str | None) -> dict[str, Any]:
+    if not identity_attributes_enabled():
+        return {}
+    if not (organization_id and project_id):
+        try:
+            from agent.project_context import RequestContext
+
+            context = RequestContext.from_context()
+            organization_id = organization_id or context.organization_id
+            project_id = project_id or context.project_id
+        except Exception:
+            logger.debug("direct_trace: could not read the request's identity", exc_info=True)
+    return langfuse_attributes_for(organization_id=organization_id, project_id=project_id, conversation_id=None)
+
+
+def _root_attributes(feature: str, metadata: Mapping[str, Any] | None, identity: Mapping[str, Any]) -> dict[str, Any]:
+    tags = [f"feature:{feature}", AUXILIARY_SURFACE_TAG, *(identity.get(TAGS_ATTRIBUTE) or ())]
+    return {
+        **{key: value for key, value in identity.items() if key != TAGS_ATTRIBUTE},
+        TRACE_NAME_ATTRIBUTE: feature,
+        TAGS_ATTRIBUTE: list(dict.fromkeys(tags)),
+        **_scalars({**(metadata or {}), "feature": feature}),
+    }
+
+
+def _open_parent() -> tuple[Any, bool]:
+    from opentelemetry.context import Context
+    from opentelemetry.trace import set_span_in_context
+
+    parent = _parent_span.get()
+    if parent is not None:
+        return set_span_in_context(parent, Context()), True
+    continued = _parent_context.get()
+    if continued is not None:
+        return continued, True
+    return Context(), False
+
+
+class _Surface:
+    __slots__ = ("_attributes", "_feature", "_lock", "_started_ns", "span")
+
+    def __init__(self, feature: str, attributes: dict[str, Any]) -> None:
+        self._feature = feature
+        self._attributes = attributes
+        self._started_ns = time.time_ns()
+        self._lock = threading.Lock()
+        self.span: Any | None = None
+
+    def root(self, tracer: Any) -> Any | None:
+        with self._lock:
+            if self.span is None:
+                self.span = self._start(tracer)
+            return self.span
+
+    def _start(self, tracer: Any) -> Any:
+        from opentelemetry.trace import SpanKind
+
+        context, nested = _open_parent()
+        attributes = {OBSERVATION_TYPE_ATTRIBUTE: "span", **self._attributes}
+        if nested:
+            attributes = {
+                _on_observation(key): value
+                for key, value in attributes.items()
+                if key not in (TRACE_NAME_ATTRIBUTE, TAGS_ATTRIBUTE)
+            }
+        return tracer.start_span(
+            self._feature, context=context, kind=SpanKind.INTERNAL, attributes=attributes, start_time=self._started_ns
+        )
+
+
+@contextmanager
+def observed_surface(
+    feature: str,
+    *,
+    organization_id: str | None = None,
+    project_id: str | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> Iterator[None]:
+    surface = _Surface(feature, _root_attributes(feature, metadata, _identity_attributes(organization_id, project_id)))
+    token = _surface.set(surface)
+    failure: BaseException | None = None
+    try:
+        yield
+    except BaseException as exc:
+        failure = exc
+        raise
+    finally:
+        _surface.reset(token)
+        _end_span(surface.span, failure)
+
+
+def _ns(seconds: float | None) -> int | None:
+    return int(seconds * 1_000_000_000) if isinstance(seconds, int | float) and seconds > 0 else None
+
+
+def record_generation(
+    name: str,
+    body_in: Mapping[str, Any],
+    body_out: Mapping[str, Any],
+    *,
+    feature: str,
+    attributes: Mapping[str, Any] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+    started_at: float | None = None,
+    ended_at: float | None = None,
+) -> None:
+    tracer = _current_tracer()
+    if tracer is None:
+        return
+    try:
+        from opentelemetry.context import Context
+        from opentelemetry.trace import SpanKind
+        from opentelemetry.trace import set_span_in_context
+
+        surface = _surface.get()
+        root = surface.root(tracer) if surface is not None else None
+        if root is not None:
+            context, nested = set_span_in_context(root, Context()), True
+        else:
+            context, nested = _open_parent()
+        observation = {
+            OBSERVATION_TYPE_ATTRIBUTE: "generation",
+            INPUT_ATTRIBUTE: _clip(json.dumps(dict(body_in), ensure_ascii=False, default=str)),
+            OUTPUT_ATTRIBUTE: _clip(json.dumps(dict(body_out), ensure_ascii=False, default=str)),
+            **{_on_observation(key): value for key, value in _scalars(metadata).items()},
+            **(attributes or {}),
+        }
+        if not nested:
+            observation.update(_root_attributes(feature, None, _identity_attributes(None, None)))
+        span = tracer.start_span(
+            name, context=context, kind=SpanKind.CLIENT, attributes=observation, start_time=_ns(started_at)
+        )
+        span.end(end_time=_ns(ended_at))
+    except Exception:
+        logger.debug("direct_trace: could not record %s", name, exc_info=True)

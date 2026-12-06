@@ -21,6 +21,8 @@ from agent.stages.spec import StageEmpty
 from agent.stages.spec import StageSpec
 from agent.stages.spec import TurnFacts
 
+FOLLOW_UPS_STAGE_ID = "follow_ups"
+
 logger = logging.getLogger(__name__)
 
 
@@ -368,8 +370,8 @@ async def _handler(ctx: StageContext) -> dict[str, Any] | StageEmpty | None:
 
 FOLLOW_UPS = register_stage(
     StageSpec(
-        id="follow_ups",
-        agent_group=AgentGroup.FOLLOW_UPS,
+        id=FOLLOW_UPS_STAGE_ID,
+        agent_group=AgentGroup.SMALL,
         flag_slug="post-answer-follow-ups",
         timeout_s=FOLLOW_UPS_TIMEOUT_S,
         gate=_gate,

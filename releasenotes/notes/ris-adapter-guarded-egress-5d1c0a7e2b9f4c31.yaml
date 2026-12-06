@@ -1,5 +1,6 @@
 ---
 # area: building-law
+# date: 2026-11-10
 security:
   - >
     The RIS adapter's own client, used while the source-routing flag is off,

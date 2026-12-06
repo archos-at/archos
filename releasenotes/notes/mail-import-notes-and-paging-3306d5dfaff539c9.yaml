@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-05
 fixes:
   - >
     In an Outlook archive import, a line of a mail that looks like a heading,

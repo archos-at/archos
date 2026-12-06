@@ -2,7 +2,6 @@ import type { UserSession } from '@/lib/auth/types'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { NextResponse } from 'next/server'
 import { featureDisabledProblem } from './feature-disabled'
-import { LEGACY_FLAG_KEYS } from './legacy-feature-flags'
 
 export const FEATURE_FLAGS = {
   modelConfiguration: 'runtime-model-config',
@@ -37,6 +36,8 @@ export const FEATURE_FLAGS = {
   siteResolution: 'site-resolution',
   sourceMonitors: 'source-monitors',
   officeStandards: 'office-standards',
+  reviewInvites: 'review-invites',
+  reviewMeetings: 'review-meetings',
 } as const
 
 export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS]
@@ -66,6 +67,8 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'site-resolution': 'rollout',
   'source-monitors': 'entitlement',
   'office-standards': 'entitlement',
+  'review-invites': 'entitlement',
+  'review-meetings': 'entitlement',
   'web-search': 'rollout',
   'project-knowledge-page': 'rollout',
   'image-upload': 'rollout',
@@ -86,11 +89,6 @@ export function unauthenticatedDefault(flag: KnownFeatureFlag): boolean {
   return FLAG_KINDS[flag] === 'rollout'
 }
 
-export function acceptedFlagKeysOf(flag: KnownFeatureFlag): readonly string[] {
-  const legacy = LEGACY_FLAG_KEYS[flag]
-  return legacy === undefined ? [flag] : [flag, legacy]
-}
-
 export function isFeatureEnabled(
   session: Pick<UserSession, 'featureFlags'>,
   flag: KnownFeatureFlag
@@ -98,7 +96,7 @@ export function isFeatureEnabled(
   if (!flagsFromWorkOS()) return unauthenticatedDefault(flag)
   const held = session.featureFlags
   if (held === null) return false // stale token — re-auth picks flags up
-  return acceptedFlagKeysOf(flag).some((key) => held.includes(key))
+  return held.includes(flag)
 }
 
 export function isProjectKnowledgePageEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
@@ -115,6 +113,14 @@ export function isInboundMailEnabled(session: Pick<UserSession, 'featureFlags'>)
 
 export function isOfficeStandardsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.officeStandards)
+}
+
+export function isReviewInvitesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.reviewInvites)
+}
+
+export function isReviewMeetingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.reviewMeetings)
 }
 
 export function isAgentWakesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
@@ -165,6 +171,14 @@ export function isSkillsEnabled(session: Pick<UserSession, 'featureFlags'>): boo
 
 export function requireSkillsEnabled(session: Pick<UserSession, 'featureFlags'>): Response | null {
   return requireFeature(session, FEATURE_FLAGS.skills)
+}
+
+export function isAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isSkillsEnabled(session) && isTaskAutomationEnabled(session)
+}
+
+export function requireAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): Response | null {
+  return requireSkillsEnabled(session) ?? requireTaskAutomationEnabled(session)
 }
 
 export function isTaskAutomationEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

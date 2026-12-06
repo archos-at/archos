@@ -23,6 +23,12 @@ export type { ProductFeedbackContext, ProductFeedbackKind, SupportTicketStatus }
 
 export const PRODUCT_FEEDBACK_MESSAGE_MIN = 10
 
+export const PRODUCT_FEEDBACK_IMAGES_MAX = 10
+
+export const PRODUCT_FEEDBACK_IMAGE_BYTES_MAX = 10_000_000
+
+export const PRODUCT_FEEDBACK_IMAGE_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp'
+
 const contextString = (max: number) => z.string().trim().max(max).optional()
 
 const pagePathSchema = z
@@ -61,6 +67,11 @@ export const submitProductFeedbackSchema = z.object({
 })
 
 export type SubmitProductFeedbackInput = z.infer<typeof submitProductFeedbackSchema>
+
+export interface UploadedFeedbackImageView {
+  id: string
+  src: string
+}
 
 export interface SubmittedProductFeedbackView {
   id: string

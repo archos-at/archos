@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-27
 fixes:
   - >
     When Piloti may not show you something, you now see that access was refused
