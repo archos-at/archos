@@ -331,7 +331,12 @@ export async function parseJsonBody<TSchema extends ZodType>(
   }
 }
 
+const FORM_CONTENT_TYPE = /^\s*(multipart\/form-data|application\/x-www-form-urlencoded)\s*(;|$)/i
+
 export async function parseFormData(request: Request): Promise<FormData> {
+  if (!FORM_CONTENT_TYPE.test(request.headers.get('content-type') ?? '')) {
+    throw new BadRequestError('Request body is not multipart form data')
+  }
   try {
     return await request.formData()
   } catch (error) {
