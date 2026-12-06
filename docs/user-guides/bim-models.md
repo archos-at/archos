@@ -304,6 +304,77 @@ something you send, not something you talk someone through. **Ansicht kopieren**
 copies the current one. That is what makes "the third wall on the left in the
 ground floor" unnecessary: you send the wall.
 
+### Annotations on the model
+
+The 3D view has **Annotations**. On a phone it is in **More**. Turn and cut the
+model to what you want to point out, select the elements it is about, and
+choose **Annotate this view**. ARCHOS keeps the camera, the section, what is
+selected and what is hidden, and a picture of the view. You then write the
+annotation as on a drawing: kind, text, Zuständige and Frist.
+
+It is the same Anmerkung as on a plan. It has the same inbox row, Frist
+reminder, mentions, thread and Protokoll, and it appears in the project's
+Offene Punkte. Its number pin sits in the model. **Go to view** brings back
+the camera, the cut and the selection. If the model no longer has some of the
+elements, ARCHOS says how many are missing instead of hiding it. A link to
+one annotation (`?mark=`) opens the model at that view.
+
+When the model gets a new Fassung, an open annotation can go on with it, the
+same way as on a drawing. Its view keeps the camera and the cut, but only the
+elements the new model still has. The earlier view stays in the annotation's
+history.
+
+### Annotations as BCF
+
+**BCF** in the annotation list exchanges the annotations with Revit, ArchiCAD,
+Solibri, BIMcollab and any other tool that reads BCF.
+
+- **Download** writes the open annotations, or all of them, as a `.bcfzip`.
+  Choose BCF 2.1, which most tools read, or 3.0. Each annotation becomes a
+  topic with its replies as comments, its views with their pictures, its
+  Zuständige by email and its Frist. Annotations the agent only proposed stay in
+  the office.
+- **Import a BCF file …** brings a file back. A topic ARCHOS already has, one
+  it exported or one imported before, gets only the comments and views it
+  lacks. It also closes the annotation if the file closed the topic after the
+  last change here. A file never reopens an annotation: if the other tool still
+  says open, ARCHOS keeps its own status and says so. A new topic
+  becomes a new annotation. Nothing is imported twice, so importing the same
+  file again changes nothing. The summary says how many topics are new,
+  updated, unchanged or skipped, and names the annotations worth a look: a
+  status kept here, an assignee or due date not taken, elements the model
+  lacks, something shortened or a picture left out. It also warns when the
+  file was made for another IFC model.
+- The scope shows how many annotations it holds. When none is open, choose
+  all annotations to download the closed ones.
+
+**A BCF file in the project's files.** BCF files usually arrive by mail or get
+dropped into **Files**. A `.bcfzip` (or `.bcf`) is kept there like any file,
+under the same flag as IFC models, but ARCHOS does not read it as a document:
+it is stored, not indexed. Opened, it shows as a BCF file with
+**Bring onto _model_**. With one model in the project, that button brings the
+topics straight onto it; with several, you choose the model; with none, ARCHOS
+says to upload the model first. It is the same import as **Import a BCF file …**
+in the annotation list, with the same summary, and **Open annotations** in the
+summary opens the model at the first annotation the file made or added to.
+The agent can do the same: it proposes the import, and it runs when you accept.
+
+**What does not come across:**
+
+- A topic without a view is skipped, because an annotation on the model needs
+  a place.
+- Someone who is not in the office, or who may not open the model, is not made
+  the Zuständige. Their name is shown under the annotation's first message,
+  with any type, status or due date ARCHOS could not take as the file had it.
+  Topics and comments come in under the name of whoever imported them, with
+  the original author and date shown as „Name (BCF)“.
+- A file brings at most 500 topics, and each topic its newest 10 views.
+- BCF 2.1 allows a field of view only from 45 to 60 degrees. A wider view goes
+  out narrower, and 3.0 keeps it.
+- ARCHOS has not yet opened its own files in ArchiCAD, Revit or Solibri. The
+  files follow the buildingSMART schemas, and every export is checked against
+  them.
+
 ## Asking questions in chat
 
 Once a model is readable, an empty chat in that project offers two questions

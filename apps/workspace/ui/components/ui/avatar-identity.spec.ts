@@ -1,25 +1,31 @@
-// @disk-inputs: ui/styles/tokens.css, ../../packages/brand/dist/tokens.vars.css
+// @disk-inputs: ui/styles/tokens.css
 /**
  * @vitest-environment node
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import postcss, { type Container, type Root, type Rule } from 'postcss'
+import postcss from 'postcss'
 import { describe, expect, test } from 'vitest'
 
-import {
-  AVATAR_HUES,
-  avatarColorStyle,
-  avatarHue,
-  avatarPaletteIndex,
-  identityInk,
-  personInitials,
-} from './avatar-identity'
+import { PERSON_INK_HUES } from '@/lib/person-inks/wire'
+import { avatarColorStyle, avatarHue, identityInk, paperInk, personInitials } from './avatar-identity'
 
-function luminanceOf(oklch: string): number {
-  const [L, C, h] = (/oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(oklch) ?? []).slice(1).map(Number)
-  const a = C * Math.cos((h * Math.PI) / 180)
-  const b = C * Math.sin((h * Math.PI) / 180)
+type Oklch = [number, number, number]
+
+const parseOklch = (value: string): Oklch => {
+  const match = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/.exec(value)
+  if (!match) throw new Error(`not an oklch colour: ${value}`)
+  return [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+const oklab = ([L, C, h]: Oklch): [number, number, number] => [
+  L,
+  C * Math.cos((h * Math.PI) / 180),
+  C * Math.sin((h * Math.PI) / 180),
+]
+
+function luminanceOf(colour: Oklch): number {
+  const [L, a, b] = oklab(colour)
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
@@ -37,130 +43,127 @@ function luminanceOfHex(hex: string): number {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 }
 
-const luminance = (colour: string): number => (colour.startsWith('#') ? luminanceOfHex(colour) : luminanceOf(colour))
+const luminance = (colour: string): number => (colour.startsWith('#') ? luminanceOfHex(colour) : luminanceOf(parseOklch(colour)))
 
 const contrast = (a: string, b: string): number => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
   return (hi + 0.05) / (lo + 0.05)
 }
-const whiteOn = (oklch: string): number => contrast('oklch(1 0 0)', oklch)
 
-const read = (path: string): Root => postcss.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'))
+const TOKENS = postcss.parse(readFileSync(fileURLToPath(new URL('../../styles/tokens.css', import.meta.url)), 'utf8'))
 
-const valuesOf = (scope: Container, prop: string): string[] => {
-  const values: string[] = []
-  scope.walkDecls(prop, (declaration) => {
-    values.push(declaration.value)
+function declared(selector: ':root' | '.dark'): Map<string, string> {
+  const values = new Map<string, string>()
+  TOKENS.walkRules((rule) => {
+    if (rule.parent?.type !== 'root' || !rule.selectors.includes(selector)) return
+    rule.walkDecls((declaration) => {
+      values.set(declaration.prop, declaration.value)
+    })
   })
   return values
 }
 
-const rulesSelecting = (css: Root, selector: string): Rule[] => {
-  const rules: Rule[] = []
-  css.walkRules((rule) => {
-    if (rule.selectors.includes(selector)) rules.push(rule)
-  })
-  return rules
+const LIGHT = declared(':root')
+const DARK = new Map([...LIGHT, ...declared('.dark')])
+
+function token(theme: Map<string, string>, name: string): string {
+  const value = theme.get(name)
+  if (!value) throw new Error(`no ${name} in tokens.css`)
+  const reference = /^var\((--[a-z0-9-]+)\)$/.exec(value)?.[1]
+  return reference ? token(theme, reference) : value.replace(/\s*\/\*.*$/, '')
 }
 
-const themeScope = (css: Root, theme: 'light' | 'dark'): Container =>
-  theme === 'dark' ? rulesSelecting(css, '.dark')[0] : css
+const INKS = PERSON_INK_HUES.map((_, ink) => ink)
+const PLANES = ['--paper', '--desk', '--selected', '--sheet', '--pressed']
+const PAGE = '#ffffff'
+const VERDICTS = ['--signal-error', '--source-office-text', '--source-project-text']
 
-function backgroundToken(theme: 'light' | 'dark'): string {
-  const scopes = rulesSelecting(read('../../styles/tokens.css'), theme === 'dark' ? '.dark' : ':root')
-  const last = (name: string): string | undefined => scopes.flatMap((scope) => valuesOf(scope, name)).at(-1)
-  const value = last('--background')
-  const reference = value && /^var\(--([a-z-]+)\)$/.exec(value)?.[1]
-  const resolved = !reference
-    ? value
-    : reference.startsWith('ds-')
-      ? valuesOf(themeScope(read('../../../../../packages/brand/dist/tokens.vars.css'), theme), `--${reference}`)[0]
-      : last(`--${reference}`)
-  if (!resolved) throw new Error(`no --background for ${theme} in tokens.css`)
-  return resolved
+const distance = (a: string, b: string): number => {
+  const [x, y] = [oklab(parseOklch(a)), oklab(parseOklch(b))]
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
 }
 
-const idOnHue = (hue: number): string =>
-  [...Array(500).keys()].map((index) => `user-${index}`).find((candidate) => avatarHue(candidate) === hue) ?? ''
-
-describe('identityInk', () => {
-  test('carries white text at 4.5:1 or more on every hue of the ring', () => {
-    for (const hue of AVATAR_HUES) {
-      const id = idOnHue(hue)
-      expect(id, `a user id on hue ${hue}`).not.toBe('')
-      expect(whiteOn(identityInk(id)), `hue ${hue}`).toBeGreaterThanOrEqual(4.5)
+describe('the eight inks (tokens.css)', () => {
+  test('are the frame’s hues, in the order an office hands them out, in every family and theme', () => {
+    for (const ink of INKS) {
+      for (const [theme, name] of [
+        [LIGHT, `--person-paper-ink-${ink}`],
+        [LIGHT, `--person-ink-${ink}`],
+        [DARK, `--person-ink-${ink}`],
+        [LIGHT, `--person-tint-${ink}`],
+      ] as const) {
+        expect(parseOklch(token(theme, name))[2], name).toBe(PERSON_INK_HUES[ink])
+      }
     }
   })
 
-  test('as the ring round a followed colleague, stands out 3:1 from the page ground in both themes (WCAG 1.4.11)', () => {
-    for (const theme of ['light', 'dark'] as const) {
-      const ground = backgroundToken(theme)
-      for (const hue of AVATAR_HUES) {
-        expect(contrast(identityInk(idOnHue(hue)), ground), `${theme}, hue ${hue}`).toBeGreaterThanOrEqual(3)
+  test('on a document’s page carry white words at 4.5:1 and stand 3:1 off the white page, in both themes', () => {
+    for (const ink of INKS) {
+      const onPage = token(LIGHT, `--person-paper-ink-${ink}`)
+      expect(token(DARK, `--person-paper-ink-${ink}`)).toBe(onPage)
+      expect(contrast('oklch(1 0 0)', onPage), `ink ${ink}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(onPage, PAGE), `ink ${ink}`).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast('oklch(1 0 0)', token(LIGHT, '--person-paper-ink-none'))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  test('as a ring or chip on the app’s planes, stand 3:1 off every plane in both themes (WCAG 1.4.11)', () => {
+    for (const [name, theme] of [
+      ['light', LIGHT],
+      ['dark', DARK],
+    ] as const) {
+      for (const plane of PLANES) {
+        for (const ink of INKS) {
+          expect(contrast(token(theme, `--person-ink-${ink}`), token(theme, plane)), `${name}, ${plane}, ink ${ink}`).toBeGreaterThanOrEqual(3)
+        }
+      }
+    }
+  })
+
+  test('stay told apart from one another in both themes', () => {
+    for (const theme of [LIGHT, DARK]) {
+      for (const a of INKS) {
+        for (const b of INKS.slice(a + 1)) {
+          expect(distance(token(theme, `--person-ink-${a}`), token(theme, `--person-ink-${b}`)), `${a} and ${b}`).toBeGreaterThan(0.09)
+        }
+      }
+    }
+  })
+
+  test('sit clear of the verdict colours: ochre, red and green', () => {
+    for (const verdict of VERDICTS) {
+      const hue = parseOklch(token(LIGHT, verdict))[2]
+      for (const ink of PERSON_INK_HUES) {
+        const apart = Math.abs(((ink - hue + 540) % 360) - 180)
+        expect(apart, `${ink} beside ${verdict}`).toBeGreaterThanOrEqual(20)
       }
     }
   })
 })
 
-describe('avatarHue', () => {
-  test('is deterministic — the same id is always the same colour', () => {
-    const id = 'user_01HZX8Q4M2'
-    expect(avatarHue(id)).toBe(avatarHue(id))
-    expect(avatarColorStyle(id)).toEqual(avatarColorStyle(id))
+describe('a person’s colour, by their id', () => {
+  test('names the person’s own variable, falling back to neutral until their ink arrives', () => {
+    expect(identityInk('user_01Anna')).toBe('var(--ink-of-user_5f_01Anna, var(--person-ink-none))')
+    expect(paperInk('user_01Anna')).toBe('var(--paper-ink-of-user_5f_01Anna, var(--person-paper-ink-none))')
+    expect(avatarColorStyle('user_01Anna').backgroundColor).toContain('var(--tint-of-user_5f_01Anna, var(--person-tint-none))')
   })
 
-  test('always lands on a hue from the curated ring', () => {
-    for (let index = 0; index < 200; index += 1) {
-      expect(AVATAR_HUES).toContain(avatarHue(`user-${index}`))
-    }
+  test('is the same for the same person and differs between people', () => {
+    expect(identityInk(' u-anna ')).toBe(identityInk('u-anna'))
+    expect(avatarColorStyle('u-anna')).toEqual(avatarColorStyle('u-anna'))
+    expect(avatarColorStyle('u-anna')).not.toEqual(avatarColorStyle('u-markus'))
+    expect(paperInk('a_b')).not.toBe(paperInk('a.b'))
   })
 
-  test('different people generally get different colours', () => {
-    const hues = new Set(
-      ['u-anna', 'u-markus', 'u-sabine', 'u-klaus', 'u-matthias', 'u-eva'].map(avatarHue),
-    )
-    expect(hues.size).toBeGreaterThanOrEqual(4)
-  })
-
-  test('anagrams and single-character differences do not collide by construction', () => {
-    expect(avatarHue('ab')).not.toBe(avatarHue('ba'))
-  })
-
-  test('spreads reasonably across the whole ring', () => {
-    const seen = new Set<number>()
-    for (let index = 0; index < 500; index += 1) seen.add(avatarPaletteIndex(`user_${index}`))
-    expect(seen.size).toBe(AVATAR_HUES.length)
-  })
-
-  test('an empty or whitespace id still resolves, deterministically', () => {
-    expect(avatarPaletteIndex('')).toBe(0)
-    expect(avatarPaletteIndex('   ')).toBe(0)
-    expect(avatarHue('')).toBe(AVATAR_HUES[0])
-  })
-
-  test('ignores surrounding whitespace so a padded id is the same person', () => {
-    expect(avatarHue(' u-anna ')).toBe(avatarHue('u-anna'))
-  })
-})
-
-describe('avatarColorStyle', () => {
-  test('mixes the identity hue against theme tokens, so dark mode needs no second palette', () => {
+  test('mixes the avatar against theme tokens, so dark mode needs no second avatar palette, and hardcodes no colour', () => {
     const style = avatarColorStyle('u-anna')
-    expect(style.backgroundColor).toContain('color-mix(in oklch')
     expect(style.backgroundColor).toContain('var(--card)')
     expect(style.color).toContain('var(--foreground)')
+    expect(`${style.backgroundColor} ${style.color}`).not.toMatch(/#|rgb\(|oklch\(/)
   })
 
-  test('carries the person’s hue in both the surface and the ink', () => {
-    const hue = avatarHue('u-markus')
-    const style = avatarColorStyle('u-markus')
-    expect(style.backgroundColor).toContain(`${hue})`)
-    expect(style.color).toContain(`${hue})`)
-  })
-
-  test('hardcodes no hex or rgb colour', () => {
-    const style = avatarColorStyle('u-sabine')
-    expect(`${style.backgroundColor} ${style.color}`).not.toMatch(/#|rgb\(/)
+  test('has no hue on the server, which holds no office’s inks', () => {
+    expect(avatarHue('u-anna')).toBeNull()
   })
 })
 

@@ -38,12 +38,11 @@ describe('a kept measurement is a fact on the sheet, not an open item', () => {
     render(<Harness transport={scriptedRoom().transport} />)
 
     const group = await screen.findByTestId('review-measurements')
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent(/1$/)
+    expect(screen.getByRole('button', { name: 'Not assigned · 1' })).toBeInTheDocument()
     expect(screen.getAllByTestId('review-row')).toHaveLength(3)
     const rows = within(group).getAllByTestId('review-row')
     expect(rows).toHaveLength(2)
-    expect(within(rows[1]).getByTestId('mark-row-kind')).toHaveTextContent('Measurement')
-    expect(within(rows[1]).getByTestId('review-row-meta')).toHaveTextContent('Page 2')
+    expect(within(rows[1]).getByTestId('review-row-meta')).toHaveTextContent(/^Measurement · .* · Page 2$/)
   })
 
   it('offers neither Zuständige nor Frist nor Erledigt on its thread, and keeps reply and delete', async () => {
@@ -59,5 +58,13 @@ describe('a kept measurement is a fact on the sheet, not an open item', () => {
     expect(within(card).getByTestId('thread-reply')).toBeInTheDocument()
     await userEvent.click(within(card).getByRole('button', { name: /more/i }))
     expect(await screen.findByRole('menuitem', { name: /delete/i })).toBeInTheDocument()
+  })
+
+  it('sums each kind apart and names it, so the total never counts a row it left out', async () => {
+    const area = view({ id: 'ann_a', number: 4, page: 1, shape: 'polygon', kind: 'hint', body: 'Zimmer 1', reading: { ...READING, unit: 'm2', value: 12, low: 11.9, high: 12.1 } })
+    serve([measurement('ann_m1', 2, 1), measurement('ann_m2', 3, 1), area])
+    render(<Harness transport={scriptedRoom().transport} />)
+
+    expect(await screen.findByTestId('measurements-total')).toHaveTextContent(/^Total of 2 lengths6\.00 m$/)
   })
 })

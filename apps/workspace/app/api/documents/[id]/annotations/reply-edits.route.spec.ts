@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -86,6 +87,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { POST as reply } from './[annotationId]/replies/route'
 import { DELETE as remove, PATCH as patch } from './[annotationId]/replies/[replyId]/route'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -135,6 +137,7 @@ const AGENT: MarkMention = { targetId: 'agent:piloti', display: PRODUCT_NAME }
 const POSTED = new Date('2026-10-01T09:00:00Z')
 
 const replyRow = (patch: Partial<DocumentAnnotationReplyRow> = {}): DocumentAnnotationReplyRow => ({
+  ...writtenHere(),
   id: 'rep_1',
   organizationId: 'org_1',
   annotationId: 'ann_1',
@@ -149,6 +152,8 @@ const replyRow = (patch: Partial<DocumentAnnotationReplyRow> = {}): DocumentAnno
 })
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',

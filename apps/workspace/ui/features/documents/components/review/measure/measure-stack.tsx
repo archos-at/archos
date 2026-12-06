@@ -79,14 +79,14 @@ export function MeasureStack({
         unscaled={tape.unscaled(shownPage)}
         tape={tape}
         onExit={() => {
-          rooms?.clear()
+          rooms?.hide()
           review.setTool('select')
         }}
-        onDetectRooms={rooms?.available ? () => rooms.detect(page) : undefined}
-        detecting={rooms?.phase === 'detecting'}
+        onDetectRooms={rooms?.available ? rooms.request : undefined}
+        detecting={Boolean(rooms?.listed) && rooms?.phase === 'detecting'}
         scale={scale}
       />
-      {rooms && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} />}
+      {rooms?.listed && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} onClose={rooms.hide} />}
       {note && !settingScale && (
         <FloatingNote
           role={

@@ -1,3 +1,4 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -16,6 +17,7 @@ const session = {
   featureFlags: ['agent-thread-replies'] as string[] | null,
 }
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => session) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/authz/project-membership', () => ({ PERMISSION_CHECKS_AT_ONCE: 8, userHoldsProjectPermission: vi.fn(), resolveSubjectMembership: vi.fn() }))
@@ -113,6 +115,7 @@ import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { GET as list } from './route'
 import { DELETE as remove, PATCH as patch } from './[annotationId]/route'
 import { POST as reply } from './[annotationId]/replies/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -145,6 +148,8 @@ const REPLY_ID = '33333333-3333-4333-8333-333333333333'
 const DOC = { id: DOC_ID, organizationId: 'org_1', scope: 'project', projectId: 'proj_1', publishedVersionId: null } as Partial<Document> as Document
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,
@@ -206,6 +211,7 @@ beforeEach(() => {
   vi.mocked(settleWake).mockResolvedValue(true)
   vi.mocked(insertAnnotationReply).mockImplementation(async (input, afterInsert) => {
     const row: DocumentAnnotationReplyRow = {
+      ...writtenHere(),
       id: REPLY_ID,
       createdAt: new Date(),
       ...input,

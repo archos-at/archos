@@ -8,8 +8,8 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon
 
+from agent.drawings import sheet_lines
 from agent.drawings import sheet_probe
-from agent.drawings import sheet_room
 from agent.drawings.sheet_types import Sheet
 
 MIN_HATCH_LINES = 6
@@ -24,7 +24,7 @@ def _angle(ends: tuple[float, float, float, float]) -> float:
 
 def _lines_at(sheet: Sheet, face: Polygon) -> tuple[np.ndarray, np.ndarray]:
     near = sorted(
-        index for index in sheet_probe.index_of(sheet).near_box(*face.bounds) if not sheet_room.faint(sheet, index)
+        index for index in sheet_probe.index_of(sheet).near_box(*face.bounds) if not sheet_lines.faint(sheet, index)
     )
     if not near:
         return np.empty((0, 4)), np.empty(0, dtype=bool)

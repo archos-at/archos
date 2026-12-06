@@ -33,7 +33,8 @@ const sizeCanvas = (canvas: HTMLCanvasElement, raster: Raster): void => {
 
 async function openPdf(file: CompareFile, isRendition: boolean): Promise<PageSource> {
   const pdfjs = await loadPdfjs()
-  const task = pdfjs.getDocument(documentParameters(documentFileUrl(file.id)))
+  const url = file.versionId ? `${documentFileUrl(file.id)}?versionId=${encodeURIComponent(file.versionId)}` : documentFileUrl(file.id)
+  const task = pdfjs.getDocument(documentParameters(url))
   let doc: PDFDocumentProxy
   try {
     doc = await task.promise

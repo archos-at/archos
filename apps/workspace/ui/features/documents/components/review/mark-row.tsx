@@ -14,6 +14,7 @@ import { useAgentByline } from './agent-attribution'
 import { markInk, pinLabel } from './review-page-layer'
 import { isAgentKind } from '@/lib/agent-kind'
 import { FindingGlyph } from './finding-look'
+import { foundByAgent, waitsOn } from '../../lib/review-balls'
 
 export const markRowClassName = (selected = false): string =>
   cn(
@@ -34,6 +35,7 @@ export function MarkRowContent({
   unread = false,
   marker = 'author',
   columns = false,
+  canDecide = false,
 }: {
   annotation: AnnotationView
   viewerId: string | null
@@ -41,14 +43,19 @@ export function MarkRowContent({
   unread?: boolean
   marker?: 'author' | 'verdict'
   columns?: boolean
+  /** May decide the agent's proposals, whose pins then fill as waiting on the reader. */
+  canDecide?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const byline = useAgentByline()
   const overdue = isOverdue(annotation, localCalendarDay())
   const needsReader = isLive(annotation) && (overdue || isForReader(annotation, viewerId))
-  const author =
-    isAgentKind(annotation.authorKind) ? byline(annotation.createdByName) : (annotation.createdByName ?? t('review.someone'))
+  const author = annotation.imported
+    ? t('review.importedAuthor', { name: annotation.imported.author ?? t('review.someone') })
+    : isAgentKind(annotation.authorKind)
+      ? byline(annotation.createdByName)
+      : (annotation.createdByName ?? t('review.someone'))
   const who = annotation.assigneeName ? (
     <span className="inline-flex min-w-0 items-center gap-0.5 whitespace-nowrap" data-testid="mark-row-assignee">
       <UserRound className="size-3 shrink-0" aria-hidden />
@@ -108,6 +115,8 @@ export function MarkRowContent({
           color={marker === 'author' ? markInk(annotation) : needsReader ? VERDICT_RING.needsYou : VERDICT_RING.ink}
           className={cn(marker === 'verdict' && 'bg-sheet text-foreground shadow-none', marker === 'verdict' && !needsReader && 'border-[1.5px]')}
           proposed={annotation.status === 'proposed'}
+          found={foundByAgent(annotation)}
+          forYou={marker === 'author' && waitsOn(annotation, { me: viewerId, canDecide })}
           done={!isLive(annotation)}
           unread={unread}
         />

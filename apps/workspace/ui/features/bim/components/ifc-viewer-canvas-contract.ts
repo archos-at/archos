@@ -2,6 +2,7 @@ import type { BimCameraView, BimSection } from '../lib/viewer-camera'
 import type { BimViewerElement, Rgba } from '../lib/model-index'
 import type { Measurement } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
 
 export interface IfcViewerCanvasProps {
   sourceUrl: string
@@ -27,6 +28,7 @@ export interface IfcViewerCanvasProps {
   onMeasurePending?: (pending: boolean) => void
   captureNonce?: number
   onCapture?: (dataUrl: string | null) => void
+  bridge?: ViewerBridge
   className?: string
 }
 

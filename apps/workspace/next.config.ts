@@ -63,7 +63,10 @@ export const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    return [{ source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' }]
+    return [
+      { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
+      { source: '/g/:token', destination: '/api/guest/enter/:token' },
+    ]
   },
 
   async headers() {
@@ -103,6 +106,10 @@ export const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
         ],
+      },
+      {
+        source: '/g/:path*',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
       {
         source: '/api/documents/:id/file',

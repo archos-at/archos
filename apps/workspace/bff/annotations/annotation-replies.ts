@@ -46,6 +46,7 @@ import {
 } from './annotation-notifications'
 import { conflict } from './annotation-errors'
 import { auditHeldWake } from './annotation-delegation'
+import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
 
 export async function replyToAnnotation(
   session: AuthorizedSession,
@@ -86,11 +87,12 @@ export async function postReply(
   wake: WakeOutcome
   mentioned: string[]
 }> {
-  const { body, addressesPiloti, mentions: picked } = createReplyRequestSchema.parse(input)
+  const { body, addressesPiloti, mentions: picked, photoIds: picturing } = createReplyRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()
-  const mentions = actor.kind === 'person' ? await keepMentions(session, doc, body, picked ?? [], { piloti: true }) : []
+  const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, picturing)
+  const mentions = actor.kind === 'person' ? await keepMentions(session, doc, body, picked ?? [], { agent: true, sharedWith: existing.sharedWith }) : []
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), mentionsAgent(mentions))
   const addresses = actor.kind === 'person' && (Boolean(addressesPiloti) || mentionsAgent(mentions))
   const trigger = replyTrigger(existing, { authorKind: actor.kind, addressesPiloti: addresses })
@@ -106,8 +108,17 @@ export async function postReply(
       addressesAgent: addresses,
       mentions,
     },
-    enabled && trigger
+    (enabled && trigger) || photoIds.length > 0
       ? async (tx, row) => {
+          await attachOwnDraftPhotos(tx, {
+            organizationId: session.organizationId,
+            documentId: doc.id,
+            addedBy: session.userId,
+            photoIds,
+            annotationId,
+            replyId: row.id,
+          })
+          if (!enabled || !trigger) return
           enqueued.wake = await enqueueWake(tx, {
             organizationId: session.organizationId,
             documentId: doc.id,
@@ -167,6 +178,8 @@ async function removeReply(
   bestEffortInBackground('clear the deleted reply’s rows', () =>
     onReplyDeleted({ organizationId: session.organizationId, annotationId: existing.id, replyId: reply.id, withdrawn })
   )
+  const photos = (existing.photos ?? []).filter((photo) => photo.replyId === reply.id)
+  if (photos.length > 0) bestEffortInBackground('discard the deleted reply’s photos', () => discardPhotoObjects(photos))
 }
 
 const TAKEN_UP_WAKES: ReadonlySet<AgentWakeRow['status']> = new Set(['queued', 'started', 'answered', 'stopped'])
@@ -219,7 +232,8 @@ export async function editReply(
   const { body, mentions: picked } = updateReplyRequestSchema.parse(input)
   const { doc, existing, reply } = await ownReplyOf(session, documentId, annotationId, replyId)
   const mentions = await keepMentions(session, doc, body, picked ?? reply.mentions, {
-    piloti: mentionsAgent(reply.mentions),
+    agent: mentionsAgent(reply.mentions),
+    sharedWith: existing.sharedWith,
   })
   const mentioned = await spendMentions(session, newlyMentioned(mentions, reply.mentions, session.userId), false)
   const others = existing.replies.filter((candidate) => candidate.id !== reply.id)

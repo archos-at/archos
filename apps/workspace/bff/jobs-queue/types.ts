@@ -28,6 +28,7 @@ export const BFF_JOB_KINDS = [
   'inbox_push',
   'annotation_due_reminders',
   'revision_notice',
+  'revision_changes',
   'document_check',
   'inbound_mail_receive',
   'inbound_mail_suggest',
@@ -265,6 +266,16 @@ export const revisionNoticePayloadSchema = z.object({
   actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
 })
 export type RevisionNoticePayload = z.infer<typeof revisionNoticePayloadSchema>
+
+export const revisionChangesPayloadSchema = z.object({
+  documentId: z.guid(),
+  versionId: z.guid().nullable(),
+  olderDocumentId: z.guid(),
+  olderVersionId: z.guid().nullable(),
+  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+  pages: z.array(z.number().int().positive()).min(1).optional(),
+})
+export type RevisionChangesPayload = z.infer<typeof revisionChangesPayloadSchema>
 
 export const documentCheckPayloadSchema = z.object({
   checkId: z.guid(),

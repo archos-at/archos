@@ -1,3 +1,4 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -48,6 +49,7 @@ import { PROJECT_PROTOCOL_MAX_MARKS, projectProtocolHref } from '@/lib/annotatio
 import { expectRegistered } from '@/test-utils/audit'
 import { GET as list } from './route'
 import { GET as exportProtocol } from './export/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -81,6 +83,8 @@ const doc = (id: string, filename: string): Document =>
 const DOCS: Record<string, Document> = { [DOC_A]: doc(DOC_A, 'Grundriss EG.pdf'), [DOC_B]: doc(DOC_B, 'Schnitt A-A.pdf') }
 
 const record = (documentId: string, number: number, extra: Partial<ProjectAnnotationRecord> = {}): ProjectAnnotationRecord => ({
+  ...noRoundFacts(),
+  ...onAPage(),
   id: `ann_${documentId.slice(-1)}_${number}`,
   organizationId: 'org_1',
   documentId,

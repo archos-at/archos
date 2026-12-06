@@ -1,9 +1,9 @@
 import type { AnnotationShape, AnnotationView } from '@/lib/annotations/types'
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
 import type { RevisionRef } from '@/lib/documents/revision-links'
+import type { ViewpointInput } from '@/lib/annotations/viewpoint-wire'
 
 export type ReviewTool = 'select' | 'point' | 'region' | 'ask' | 'measure'
-export type ReviewFilter = 'open' | 'closed'
 
 export interface ReviewRevision {
   replacedBy: RevisionRef | null
@@ -24,4 +24,6 @@ export interface ReviewDraft {
   w: number | null
   h: number | null
   points?: PagePoint[] | null
+  /** A mark on a model: the view it is set on; the point is where its pin sits on the view's snapshot. */
+  viewpoint?: ViewpointInput
 }

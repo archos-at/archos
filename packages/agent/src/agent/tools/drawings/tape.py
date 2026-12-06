@@ -91,6 +91,10 @@ def _measurement(answer: Measurement) -> dict[str, Any]:
         "reasons": list(outcome.reasons) if outcome is not None else [],
         "points": _pairs(answer.points),
         "room": list(answer.room),
+        "judgements": [
+            {"kind": j.kind, "count": j.count, "otherwise": j.otherwise, "widestM": j.widest_m}
+            for j in answer.judgements
+        ],
     }
 
 

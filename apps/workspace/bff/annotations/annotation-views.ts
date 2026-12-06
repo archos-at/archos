@@ -7,7 +7,10 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { canWriteDocument } from '@/lib/documents/can-write'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
+import { assignInks } from '@/lib/person-inks/repository'
+import type { PersonInks } from '@/lib/person-inks/wire'
 import { replacingDocumentOf } from './carry'
+import { findReview } from '@/lib/drawing-reviews/repository'
 import {
   findDocumentAnnotation,
   listFindingSiblings,
@@ -29,20 +32,63 @@ import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access
 import { isMeasureShape } from './measure-shapes'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
+import { messagePhotos } from '@/lib/annotation-photos/attach'
+import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
+import { viewpointSummaryOf } from './viewpoint-view'
 
-type Names = ReadonlyMap<string, { name: string }>
+type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
 export async function directoryNames(organizationId: string): Promise<Names> {
   return loadOrganizationDirectory(organizationId).catch(() => new Map())
 }
 
+/** The directory knows the office; a review's guests are named by the review. */
+async function namesFor(organizationId: string, documentId: string, directory?: Names): Promise<Names> {
+  const [known, review] = await Promise.all([
+    directory ?? directoryNames(organizationId),
+    findReview(organizationId, documentId).catch(() => null),
+  ])
+  const guests = (review?.people ?? []).filter((person) => person.external)
+  if (guests.length === 0) return known
+  const inks = await assignInks(
+    organizationId,
+    guests.map((person) => person.personId)
+  ).catch(() => new Map<string, number>())
+  return new Map([
+    ...known,
+    ...guests.map((person) => [person.personId, { name: person.name, ink: inks.get(person.personId) ?? null }] as const),
+  ])
+}
+
 const nameOf = (names: Names, userId: string | null) => (userId ? (names.get(userId)?.name ?? null) : null)
+
+function inksOf(names: Names, record: AnnotationRecord, wake: AgentWakeRow | undefined): PersonInks {
+  const named = [
+    record.createdBy,
+    record.assigneeUserId,
+    record.acceptedBy,
+    record.closedBy,
+    record.delegatedBy,
+    record.doneBy,
+    wake?.actorUserId,
+    ...(record.notes ?? []).map((note) => note.personId),
+    ...record.replies.map((reply) => reply.createdBy),
+  ]
+  const inks: PersonInks = {}
+  for (const personId of named) {
+    const ink = personId ? names.get(personId)?.ink : null
+    if (personId && ink !== null && ink !== undefined) inks[personId] = ink
+  }
+  return inks
+}
 
 function toReplyView(
   reply: DocumentAnnotationReplyRow,
   names: Names,
-  wakes: readonly WakeSpan[]
+  wakes: readonly WakeSpan[],
+  photoRows: readonly AnnotationPhotoRow[] | undefined
 ): AnnotationReplyView {
+  const photos = messagePhotos(photoRows, reply.id)
   return {
     id: reply.id,
     annotationId: reply.annotationId,
@@ -55,13 +101,17 @@ function toReplyView(
     wokenBy: wakeOfReply(reply, wakes),
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
+    ...(photos.length > 0 ? { photos } : {}),
+    ...(reply.importedBy
+      ? { imported: { author: reply.sourceAuthor ?? null, date: reply.sourceDate ? reply.sourceDate.toISOString() : null } }
+      : {}),
   }
 }
 
 export function toView(
   record: AnnotationRecord,
   doc: Document,
-  session: AuthorizedSession,
+  viewer: Pick<AuthorizedSession, 'userId'>,
   writable: boolean,
   names: Names,
   wakes: readonly WakeSpan[] = [],
@@ -70,7 +120,8 @@ export function toView(
   carryWay: CarryWay | null = null
 ): AnnotationView {
   const wake = work.get(record.id)
-  const own = writable && mayDeleteMark(record, session.userId)
+  const photos = messagePhotos(record.photos, null)
+  const own = writable && mayDeleteMark(record, viewer.userId)
   const deleteRefused = own ? deleteRefusalOf(record) : null
   return {
     id: record.id,
@@ -85,9 +136,19 @@ export function toView(
     points: record.points ?? null,
     reading: record.reading ?? null,
     kind: record.kind,
+    title: record.title ?? null,
     body: record.body,
     mentions: record.mentions,
     basis: record.basis,
+    sharedWith: record.sharedWith ?? [],
+    doneBy: record.doneBy ?? null,
+    doneByName: nameOf(names, record.doneBy ?? null),
+    doneAt: record.doneAt ? record.doneAt.toISOString() : null,
+    doneHow: record.doneHow ?? null,
+    doneIn: record.doneIn ?? null,
+    sentAt: record.sentAt ? record.sentAt.toISOString() : null,
+    change: record.change ?? null,
+    notedBy: (record.notes ?? []).map((note) => ({ personId: note.personId, name: nameOf(names, note.personId), notedAt: note.notedAt.toISOString() })),
     finding: record.finding ?? null,
     findingGroupId: record.findingGroupId ?? null,
     subject: record.findingSubject ?? null,
@@ -112,7 +173,8 @@ export function toView(
     delegatedBy: record.delegatedBy,
     delegatedByName: nameOf(names, record.delegatedBy),
     delegatedAt: record.delegatedAt ? record.delegatedAt.toISOString() : null,
-    replies: record.replies.map((reply) => toReplyView(reply, names, wakes)),
+    replies: record.replies.map((reply) => toReplyView(reply, names, wakes, record.photos)),
+    ...(photos.length > 0 ? { photos } : {}),
     pilotiWork: wake ? agentWorkOf(wake, nameOf(names, wake.actorUserId)) : null,
     carriedFrom: linkView(record.carriedFrom, linked),
     carriedTo: linkView(record.carriedTo, linked),
@@ -120,6 +182,19 @@ export function toView(
     canEdit: writable,
     canDelete: own && deleteRefused === null,
     deleteRefused,
+    inks: inksOf(names, record, wake),
+    anchor: record.anchor,
+    viewpoint: record.viewpoint ? viewpointSummaryOf(record.viewpoint) : null,
+    sourceTopicGuid: record.sourceTopicGuid ?? null,
+    ...(record.sourceAuthor || record.sourceDate || record.sourceWords
+      ? {
+          imported: {
+            author: record.sourceAuthor ?? null,
+            date: record.sourceDate ? record.sourceDate.toISOString() : null,
+            words: record.sourceWords ?? [],
+          },
+        }
+      : {}),
   }
 }
 
@@ -195,7 +270,7 @@ export async function viewOf(session: AuthorizedSession, doc: Document, annotati
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!record) throw new NotFoundError()
   const [names, wakes, work, linked, carryWay, photos] = await Promise.all([
-    directoryNames(session.organizationId),
+    namesFor(session.organizationId, doc.id),
     wakeSpansFor(session.organizationId, doc.id, [record]),
     latestWakesFor(session.organizationId, doc.id, record.id),
     linkedDocuments(session, [record]),
@@ -212,7 +287,7 @@ export async function documentAnnotationViews(
   { writable, names }: { writable: boolean; names?: Names }
 ): Promise<AnnotationView[]> {
   const [directory, wakes, work, linked, carryWay, photos] = await Promise.all([
-    names ?? directoryNames(session.organizationId),
+    namesFor(session.organizationId, doc.id, names),
     wakeSpansFor(session.organizationId, doc.id, records),
     latestWakesFor(session.organizationId, doc.id),
     linkedDocuments(session, records),

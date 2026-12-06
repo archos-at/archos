@@ -7,8 +7,8 @@ from collections.abc import Sequence
 import numpy as np
 from shapely.strtree import STRtree
 
+from agent.drawings import sheet_lines
 from agent.drawings import sheet_probe
-from agent.drawings import sheet_room
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
@@ -57,7 +57,7 @@ def _drawn(sheet: Sheet, index: int) -> bool:
         sheet_probe.MERGE_PT < length <= MAX_SYMBOL_LINE_PT
         and not table.flags[index] & 2
         and table.widths[index] <= _thin(sheet) + 1e-6
-        and not sheet_room.faint(sheet, index)
+        and not sheet_lines.faint(sheet, index)
     )
 
 

@@ -146,3 +146,10 @@ export function isIfcFilename(filename: string): boolean {
   const lower = filename.trim().toLowerCase()
   return IFC_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }
+
+export const BCF_EXTENSIONS = ['.bcfzip', '.bcf'] as const
+
+export function isBcfFilename(filename: string): boolean {
+  const lower = filename.trim().toLowerCase()
+  return BCF_EXTENSIONS.some((ext) => lower.endsWith(ext))
+}

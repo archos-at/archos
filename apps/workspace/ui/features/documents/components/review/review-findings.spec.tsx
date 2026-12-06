@@ -27,7 +27,7 @@ const finding = (id: string, number: number, state: 'deviation' | 'undecidable' 
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
 
 describe('a finding in the review', () => {
-  it('says its state in words and a glyph, its evidence, and where else the same finding is marked', async () => {
+  it('says its state in words and a glyph and the first line of its evidence on the row, the rest in the card', async () => {
     serve([
       finding('f1', 1, 'deviation', {
         body: 'Balcony narrower than in the elevation.',
@@ -40,9 +40,13 @@ describe('a finding in the review', () => {
     const row = await screen.findByTestId('review-row')
     expect(within(row).getByTestId('mark-row-finding')).toHaveTextContent('Deviation')
     expect(within(row).getByTestId('mark-row-finding').querySelector('[data-finding-glyph="deviation"]')).not.toBeNull()
-    expect(within(row).getByTestId('mark-row-evidence')).toHaveTextContent('measured 1.18 m +/- 0.02 m')
-    expect(within(row).getByTestId('mark-row-also-in')).toHaveTextContent('Also in: “Elevation East.pdf”, no. 3, page 2')
+    expect(within(row).getByTestId('mark-row-evidence')).toHaveTextContent(/^· measured 1.18 m \+\/- 0.02 m$/)
     expect(row).toHaveAccessibleName(/Deviation/)
+
+    await userEvent.click(row)
+    const thread = await screen.findByTestId('review-thread')
+    expect(within(thread).getByTestId('thread-basis')).toHaveTextContent('required 1.20 m')
+    expect(thread).toHaveTextContent('Also in: “Elevation East.pdf”, no. 3, page 2')
   })
 
   it('draws each state with its own stroke and glyph on the page, so it survives a black-and-white print', async () => {
@@ -69,7 +73,8 @@ describe('a finding in the review', () => {
     render(<Harness transport={scriptedRoom().transport} onReady={(next) => (review = next)} />)
 
     await screen.findAllByTestId('review-row')
-    expect(screen.getAllByTestId('review-row')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Waiting on you · 1' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByTestId('review-row')).toHaveLength(1)
     expect(screen.getAllByTestId('review-finding-tag')).toHaveLength(1)
     const hidden = screen.getByTestId('review-finding-met-hidden')
     expect(hidden).toHaveTextContent('1 met finding hidden')

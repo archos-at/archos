@@ -210,6 +210,10 @@ the office's. A mark the person asked ARCHOS to set is open at once, in that
 person's name, and when asked ARCHOS changes or deletes marks as the person
 could, leaving a short note in the mark's thread. Marks are set and discussed
 in the *Prüfansicht*, the document opened full screen, together and live.
+On a building model a mark is set on a view instead of a page (*Diese Ansicht
+anmerken*): it keeps the camera, the cut, what was hidden or isolated and what
+was selected, by IFC GlobalId, with a picture of the view (a BCF viewpoint), and
+*Zur Ansicht* puts that view back, saying how many of its elements the model lacks.
 A person can hand an open mark to ARCHOS (*an {productName} delegieren*): the mark
 keeps its *Zuständige*, and ARCHOS works it on behalf of the person who
 delegated („{productName} arbeitet daran · für Miriam“) and hands it back when that

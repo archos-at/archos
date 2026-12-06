@@ -6,6 +6,11 @@ import {
   type RevisionNoticeJob,
 } from '@/lib/revision-notice/queue'
 import { documentCheckMaxBatch } from '@/lib/document-check/settings'
+import {
+  insertRevisionChanges,
+  planRevisionChanges,
+  type RevisionChangesJob,
+} from '@/lib/drawing-reviews/changes-queue'
 import { queueDocumentCheck } from '@/lib/document-check/queue'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
 import { listDocumentAnnotations, type AnnotationRecord } from '@/lib/annotations/repository'
@@ -152,7 +157,14 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
         newerId: newer.id,
         olderId: follow.id,
       })
-  if (!(await claimWithNotice(claim, notice))) return 0
+  const changes = planRevisionChanges({
+    organizationId,
+    actorUserId: announcement.actorUserId,
+    documentId: newer.id,
+    versionId: sameDocument ? (announcement.versionId ?? newer.publishedVersionId) : newer.publishedVersionId,
+    olderDocumentId: follow.id,
+  })
+  if (!(await claimWithNotice(claim, notice, changes))) return 0
   try {
     return await writeRevisionItems(announcement, newer, follow, claim.anchorId)
   } catch (error) {
@@ -163,12 +175,14 @@ export async function notifyNewRevision(announcement: NewRevisionAnnouncement): 
 
 function claimWithNotice(
   claim: RevisionAnnouncementKey,
-  notice: RevisionNoticeJob | null
+  notice: RevisionNoticeJob | null,
+  changes: RevisionChangesJob | null = null
 ): Promise<boolean> {
   return withTenant({ organizationId: claim.organizationId }, () =>
     getDb().transaction(async (tx) => {
       if (!(await claimRevisionAnnouncement(claim, tx))) return false
       if (notice) await insertRevisionNotice(notice, tx)
+      if (changes) await insertRevisionChanges(changes, tx)
       return true
     })
   )

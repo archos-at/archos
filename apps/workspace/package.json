@@ -55,7 +55,7 @@
     "@hatchet-dev/typescript-sdk": "1.47.4",
     "@ifc-lite/data": "^6.2.0",
     "@ifc-lite/geometry": "^7.7.0",
-    "@ifc-lite/parser": "^9.5.1",
+    "@ifc-lite/parser": "^10.0.0",
     "@ifc-lite/renderer": "^6.0.1",
     "@langfuse/client": "5.14.0",
     "@modelcontextprotocol/client": "2.4.0",
@@ -156,6 +156,7 @@
     "remark-math": "^6.0.0",
     "roughjs": "^4.6.6",
     "safe-regex2": "5.1.2",
+    "saxes": "5.0.1",
     "server-only": "^0.0.1",
     "sonner": "^2.0.7",
     "structured-headers": "2.1.1",
@@ -173,11 +174,11 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@babel/parser": "7.29.8",
+    "@babel/parser": "8.1.3",
     "@faker-js/faker": "^10.2.0",
     "@mswjs/data": "^0.16.2",
     "@posthog/cli": "0.20.1",
-    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.13",
     "@types/fontkit": "2.0.9",
@@ -197,7 +198,7 @@
     "dependency-cruiser": "18.9.0",
     "dockerfile-ast": "0.7.1",
     "fast-check": "4.11.0",
-    "fontkit": "2.0.4",
+    "fontkit": "3.0.0",
     "happy-dom": "^20.11.15",
     "husky": "^9.1.7",
     "json-logic-js": "2.0.5",
@@ -213,7 +214,8 @@
     "tailwindcss": "^4.3.5",
     "tsrs": "7.1.0-beta.tsrs9",
     "typescript-api": "npm:typescript@6.0.3",
-    "unified": "^11.0.5"
+    "unified": "^11.0.5",
+    "xmllint-wasm": "5.3.0"
   },
   "overrides": {
     "esbuild": "^0.25.12",

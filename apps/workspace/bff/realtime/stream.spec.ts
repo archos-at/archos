@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('@/lib/person-inks/repository', () => ({ personInk: vi.fn(async () => 3) }))
 vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(
     async () => new Map([['user_1', { userId: 'user_1', email: null, name: 'Anna Berger', profilePictureUrl: null }]])
@@ -103,7 +104,7 @@ describe('openRealtimeStream', () => {
     await settle()
 
     expect(read.frames).toEqual([
-      { kind: 'welcome', self: { userId: 'user_1', name: 'Anna Berger', kind: 'person' } },
+      { kind: 'welcome', self: { userId: 'user_1', name: 'Anna Berger', kind: 'person', ink: 3 } },
       { kind: 'event', ch: 'doc:doc_1', event: { kind: 'viewport', peer: ANNA, viewport: { page: 2, y: 0.5 } } },
     ])
     await read.cancel()

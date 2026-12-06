@@ -10,11 +10,13 @@ export function MarkBody({
   mentions,
   viewerId,
   clamped = false,
+  oneLine = false,
 }: {
   text: string
   mentions?: readonly MarkMention[]
   viewerId: string | null
   clamped?: boolean
+  oneLine?: boolean
 }): JSX.Element {
   return (
     <MentionText
@@ -22,7 +24,7 @@ export function MarkBody({
       mentions={mentions}
       currentUserId={viewerId}
       meTone="ink"
-      className={cn(clamped && 'whitespace-normal')}
+      className={cn(clamped && 'whitespace-normal', oneLine && 'whitespace-nowrap')}
     />
   )
 }

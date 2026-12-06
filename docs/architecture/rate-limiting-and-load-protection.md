@@ -444,6 +444,16 @@ is 429 (outcome `cap_reached` in the log line) and the managers are told at 80% 
 senders after a backlog. `mail-original-download` (60/h, 10/min per person)
 bounds the ClamAV scan every original download runs.
 
+**A guest link is charged before its token is looked at** (ADR-0214). The door
+`GET /api/guest/enter/[token]` has no member to charge, so it charges, narrowest
+first: `guest-link-client` per client address (20 per 10 minutes, at most 5 in 10
+seconds), so one client guessing tokens is held after five tries, and
+`guest-link` for the whole deployment (600 per 10 minutes, at most 60 in 5
+seconds), a bound on many clients guessing at once. Each guest request
+then charges `guest-request` per guest (600 per 10 minutes, at most 60 in 10
+seconds), and a write also `api-mutation`, by `guestApiRoute`
+(`apps/workspace/bff/api/guest-route.ts`).
+
 ### L2b — WebSocket frames (`apps/workspace/server.js`)
 
 The blind spot of §1.2, closed. `src/lib/limits/ws-frames.js` is a passive

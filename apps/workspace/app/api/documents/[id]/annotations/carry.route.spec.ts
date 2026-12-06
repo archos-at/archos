@@ -1,3 +1,4 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -38,6 +39,12 @@ vi.mock('@/lib/inbox/service', () => ({
   markInboxItemsInertAnchoredOn: vi.fn().mockResolvedValue(1),
 }))
 vi.mock('@/lib/annotations/carry-place', () => ({ placeOnReplacement: vi.fn(async () => null) }))
+vi.mock('@/lib/annotations/viewpoint-carry', () => ({
+  readyModelOf: vi.fn(async () => ({ id: 'model_1' })),
+  prepareViewCarry: vi.fn(async () => ({ source: { id: 'view_old' }, view: {}, kept: 2, of: 3 })),
+  insertCarriedView: vi.fn(async () => ({ id: 'view_new' })),
+  carryPicture: vi.fn(async () => undefined),
+}))
 vi.mock('@/lib/annotations/repository', () => ({
   AnnotationLimitReachedError: class AnnotationLimitReachedError extends Error {},
   ReplyLimitReachedError: class ReplyLimitReachedError extends Error {},
@@ -63,6 +70,8 @@ import {
 } from '@/lib/annotations/repository'
 import { NotFoundError } from '@/lib/api/errors'
 import { placeOnReplacement } from '@/lib/annotations/carry-place'
+import { carryPicture, insertCarriedView, prepareViewCarry, readyModelOf } from '@/lib/annotations/viewpoint-carry'
+import { UnprocessableError } from '@/lib/api/errors'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
@@ -77,6 +86,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { GET as list } from './route'
 import { PATCH as patch } from './[annotationId]/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 
@@ -119,6 +129,8 @@ const C = doc('doc_c', { filename: 'Grundriss EG Index C.pdf' })
 const DOCS = new Map([SAME, B, C].map((entry) => [entry.id, entry]))
 
 const MARK: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_a',
@@ -355,6 +367,68 @@ describe('carrying a mark of a document another one replaced', () => {
 
     await expect(carry('doc_b', 'ann_b')).rejects.toMatchObject({ status: 404 })
     expect(carryAnnotationToDocument).not.toHaveBeenCalled()
+  })
+})
+
+describe('carrying a mark on a building model', () => {
+  const ON_VIEW: AnnotationRecord = { ...MARK, anchor: 'view', page: 1, shape: 'point', w: null, h: null }
+  const tx = {} as never
+
+  it('writes its new view in the transaction that moves it to the current Fassung, then copies the picture', async () => {
+    vi.mocked(updateDocumentAnnotation).mockImplementation(async (...args) => {
+      const row = { ...ON_VIEW, versionId: 'doc_a_ver_2' } as DocumentAnnotationRow
+      await args[5]?.(tx, row)
+      return row
+    })
+    vi.mocked(findDocumentAnnotation)
+      .mockResolvedValueOnce(ON_VIEW)
+      .mockResolvedValueOnce({ ...ON_VIEW, versionId: 'doc_a_ver_2', revisionNumber: 2 })
+
+    await carry('doc_a', 'ann_1')
+
+    expect(readyModelOf).toHaveBeenCalledWith(expect.anything(), SAME)
+    expect(prepareViewCarry).toHaveBeenCalledWith(expect.anything(), 'ann_1', 'model_1')
+    expect(insertCarriedView).toHaveBeenCalledWith(tx, expect.anything(), expect.objectContaining({ kept: 2, of: 3 }), { doc: SAME, annotationId: 'ann_1' })
+    expect(carryPicture).toHaveBeenCalledWith(expect.objectContaining({ kept: 2 }), SAME, { id: 'view_new' })
+  })
+
+  it('leaves a mark on a page without a view', async () => {
+    vi.mocked(updateDocumentAnnotation).mockResolvedValue({ ...MARK, versionId: 'doc_a_ver_2' } as DocumentAnnotationRow)
+    vi.mocked(findDocumentAnnotation).mockResolvedValueOnce(MARK).mockResolvedValueOnce({ ...MARK, versionId: 'doc_a_ver_2' })
+
+    await carry('doc_a', 'ann_1')
+
+    expect(readyModelOf).not.toHaveBeenCalled()
+    expect(vi.mocked(updateDocumentAnnotation).mock.calls[0]?.[5]).toBeUndefined()
+    expect(insertCarriedView).not.toHaveBeenCalled()
+  })
+
+  it('moves nothing while the new Fassung of the model is still being read', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(ON_VIEW)
+    vi.mocked(readyModelOf).mockRejectedValueOnce(new UnprocessableError('still being read', { reason: 'model-not-ready' }))
+
+    await expect(carry('doc_a', 'ann_1')).rejects.toMatchObject({ status: 422, reason: 'model-not-ready' })
+    expect(updateDocumentAnnotation).not.toHaveBeenCalled()
+    expect(insertCarriedView).not.toHaveBeenCalled()
+  })
+
+  it('carries it to the model that replaced its own, its view in the same transaction, with no place read from a drawing', async () => {
+    const VIEW_ON_B: AnnotationRecord = { ...ON_B, anchor: 'view', page: 1, shape: 'point', w: null, h: null }
+    vi.mocked(findDocumentAnnotation).mockResolvedValue(VIEW_ON_B)
+    vi.mocked(loadRevisionLinks).mockResolvedValue(replacedBy(B, C))
+    vi.mocked(carryAnnotationToDocument).mockImplementation(async (input) => {
+      const row = { ...ON_C, anchor: 'view' } as DocumentAnnotationRow
+      await input.afterInsert?.(tx, row)
+      return row
+    })
+
+    await carry('doc_b', 'ann_b')
+
+    expect(placeOnReplacement).not.toHaveBeenCalled()
+    expect(vi.mocked(carryAnnotationToDocument).mock.calls[0][0]).toMatchObject({ place: null, source: VIEW_ON_B })
+    expect(readyModelOf).toHaveBeenCalledWith(expect.anything(), C)
+    expect(insertCarriedView).toHaveBeenCalledWith(tx, expect.anything(), expect.anything(), { doc: C, annotationId: 'ann_c' })
+    expect(carryPicture).toHaveBeenCalledWith(expect.anything(), C, { id: 'view_new' })
   })
 })
 

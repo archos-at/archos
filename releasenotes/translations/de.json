@@ -40,6 +40,10 @@
     "de": "„Wie vorgeschlagen ablegen“ meldet jetzt in einer Zeile, ob und wo die Mail abgelegt wurde oder was fehlgeschlagen ist. Auf dem Smartphone erscheint die Meldung nur in der geöffneten Mail."
   },
   {
+    "en": "A BCF file that came by mail or that you drop into a project's files is kept there, and opened it brings its topics onto the project's model with one click, or onto the model you pick when there are several.",
+    "de": "Eine BCF-Datei, die Sie per E-Mail erhalten oder in die Dateien eines Projekts ziehen, bleibt dort gespeichert. Beim Öffnen übernehmen Sie ihre Themen mit einem Klick in das Projektmodell oder – falls mehrere Modelle vorhanden sind – in das von Ihnen ausgewählte Modell."
+  },
+  {
     "en": "A CSV file from the agent says why it cannot be filed into the project and offers to ask for an Excel workbook instead.",
     "de": "Die CSV-Datei des Agenten erklärt, warum sie nicht im Projekt abgelegt werden kann, und bietet an, stattdessen eine Excel-Arbeitsmappe anzufordern."
   },
@@ -190,6 +194,10 @@
   {
     "en": "A citation Piloti could not verify is now marked „Beleg nicht verifiziert\" where it stood, instead of disappearing unnoticed. Piloti no longer attaches a source the answer did not cite.",
     "de": "Eine Quellenangabe, die Piloti nicht verifizieren konnte, wird nun an ihrer Stelle als „Beleg nicht verifiziert“ markiert, statt unbemerkt zu verschwinden. Piloti fügt einer Antwort keine Quelle mehr hinzu, die in der Antwort nicht zitiert wurde."
+  },
+  {
+    "en": "A click into a room on a plan reads the room from its walls: a wide opening such as an open kitchen no longer runs into the next room, furniture and equipment drawn as heavily as the walls no longer cut it, and a WC or shower cabin that opens only into the room is counted in.",
+    "de": "Ein Klick in einen Raum im Plan ermittelt ihn anhand seiner Wände: Eine breite Öffnung, etwa zu einer offenen Küche, führt nicht mehr bis in den nächsten Raum; Möbel und Ausstattung, die genauso stark wie die Wände gezeichnet sind, grenzen ihn nicht mehr ab; und eine WC- oder Duschkabine, die sich nur zum Raum hin öffnet, wird mitgezählt."
   },
   {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
@@ -762,6 +770,10 @@
   {
     "en": "A mark carried over to the next revision of a plan now lands where it belongs on the new sheet, even when the sheet was cut or shifted, instead of at its old position.",
     "de": "Eine in die nächste Planrevision übernommene Markierung landet nun an der richtigen Stelle auf dem neuen Planblatt – auch wenn das Blatt zugeschnitten oder verschoben wurde – statt an ihrer alten Position."
+  },
+  {
+    "en": "A mark on a model can be a view of its elements without a fixed camera; such views go out in BCF 2.1 exports and come in from BCF files.",
+    "de": "Eine Markierung im Modell kann eine Ansicht seiner Elemente ohne feste Kamera sein; solche Ansichten werden in BCF-2.1-Exporten mit ausgegeben und aus BCF-Dateien übernommen."
   },
   {
     "en": "A mark that cites a room schedule or another spreadsheet names the row you see in the spreadsheet, for a spreadsheet uploaded from now on. Before, a title line above the table could shift the row by one.",
@@ -1564,6 +1576,14 @@
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
   {
+    "en": "An annotation on a drawing, and every answer in its thread, can now carry photos: pick them with the image button, or paste or drop them onto what you are writing, and the thread shows them small and opens each one large. Exactly who sees the annotation sees its photos, so an office-only one stays in the office and a guest sees only what is shared with them.",
+    "de": "Eine Anmerkung auf einer Zeichnung und jede Antwort in ihrem Thread können jetzt Fotos enthalten: Wählen Sie sie über den Bild-Button aus oder fügen Sie sie beim Schreiben ein bzw. ziehen Sie sie auf den Text, den Sie gerade verfassen. Im Thread werden sie klein angezeigt und lassen sich einzeln groß öffnen. Dieselben Personen, die die Anmerkung sehen, sehen auch ihre Fotos: Eine nur fürs Büro bestimmte Anmerkung bleibt im Büro, und Gäste sehen nur, was mit ihnen geteilt wird."
+  },
+  {
+    "en": "An annotation on a model goes on to the model's next Fassung with its view, keeping only the elements the new model still has.",
+    "de": "Eine Annotation zu einem Modell wird samt Ansicht in die nächste Fassung übernommen; dabei bleiben nur die Elemente erhalten, die im neuen Modell noch vorhanden sind."
+  },
+  {
     "en": "An answer being written no longer stalls while someone in the office loads the document list, deletes files or starts a research with a follow-up question.",
     "de": "Eine entstehende Antwort stockt nicht mehr, während im Büro jemand die Dokumentliste lädt, Dateien löscht oder eine Recherche mit Rückfrage beginnt."
   },
@@ -1818,6 +1838,10 @@
   {
     "en": "An uploaded folder is now matched against the project: Piloti recognises existing folders, even when spelled differently or coming from a Mac, creates only the missing ones and files every document where it stood in the folder tree.",
     "de": "Ein hochgeladener Ordner wird jetzt mit dem Projekt abgeglichen: Piloti erkennt vorhandene Ordner, auch anders geschrieben oder vom Mac, legt nur die fehlenden an und legt jede Datei dorthin, wo sie im Ordnerbaum stand."
+  },
+  {
+    "en": "Annotations on a model go out as a BCF file for Revit, ArchiCAD or Solibri and come back from one: a known topic gains only the comments it lacks and a later closing, a file never reopens an annotation, and new topics become annotations that show who wrote them in the other tool and when.",
+    "de": "Anmerkungen zu einem Modell werden als BCF-Datei für Revit, ArchiCAD oder Solibri exportiert und können von dort wieder importiert werden: Bei einem bekannten Thema werden nur fehlende Kommentare und ein späterer Abschluss ergänzt; eine Datei öffnet eine Anmerkung niemals erneut, und neue Themen werden zu Anmerkungen, die anzeigen, wer sie im anderen Tool verfasst hat und wann."
   },
   {
     "en": "Answer details now show what the whole answer cost, where they used to show about 0.1 credits for every answer. Your budget now counts the answer itself too, not only the suggestions that follow it.",
@@ -4696,6 +4720,10 @@
     "de": "Räume, deren Fenster wie in einem Tragwerksplan als einfache Wandöffnungen dargestellt sind, werden jetzt ebenfalls mitgemessen statt ausgelassen."
   },
   {
+    "en": "Rooms with curved walls (a round room, a bay, an apse) are measured along their curves instead of across them.",
+    "de": "Räume mit gekrümmten Wänden (ein Rundraum, ein Erker, eine Apsis) werden entlang der Wandkurve statt quer dazu gemessen."
+  },
+  {
     "en": "Rows, buttons and menu entries now darken by the same single step when you point at them, everywhere in the app. The entry under the pointer no longer looks like the one that is open, and the three-dot button of a file shows when you point at it.",
     "de": "Zeilen, Schaltflächen und Menüeinträge werden jetzt überall in der App beim Darüberfahren um genau eine Stufe dunkler. Der Eintrag unter dem Mauszeiger sieht nicht mehr wie der geöffnete Eintrag aus, und die Drei-Punkte-Schaltfläche einer Datei wird beim Darüberfahren angezeigt."
   },
@@ -5256,6 +5284,14 @@
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
   },
   {
+    "en": "The agent can bring a BCF file from the project's files onto a model too; it proposes the import, and it runs when you accept.",
+    "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
+  },
+  {
+    "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
+    "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
+  },
+  {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
     "de": "Die Arbeitsweisen des Agenten für Word-, Excel-, PowerPoint- und PDF-Dateien, Berechnungen, Skizzen und das Gebäudemodell sind neu formuliert: kürzer und mit funktionierendem Beispielcode, den der Agent direkt ausführen kann."
   },
@@ -5482,6 +5518,10 @@
   {
     "en": "The end of an answer no longer shows a hard cut and stray marks just above the input box.",
     "de": "Das Ende einer Antwort zeigt keinen harten Abbruch und keine störenden Striche mehr direkt über dem Eingabefeld."
+  },
+  {
+    "en": "The export on a sheet is now called „Export annotations“ and the one on Open points „Export open points“, instead of „Export minutes“ for both, and a filed export is named „Annotations – <sheet> – <date>“.",
+    "de": "Der Export bei einem Blatt heißt jetzt „Anmerkungen exportieren“ und der unter „Offene Punkte“ „Offene Punkte exportieren“ statt bei beiden „Protokoll exportieren“; ein abgelegter Export heißt „Anmerkungen – <Blatt> – <Datum>“."
   },
   {
     "en": "The exported annotation minutes can be filed straight into the project, next to the document they are about, and filing them again the same day adds a new revision.",
@@ -6988,6 +7028,10 @@
     "de": "Wenn die Unterlagen eines Landes noch niemand geprüft hat, weist der Chat darauf hin, dass er das betreffende Gesetz aus einer nicht kuratierten offiziellen Quelle bezieht, und nennt, falls bekannt, eine neuere Fassung."
   },
   {
+    "en": "Where the drawing does not settle a room's area, the answer says so as a judgement: a cabin counted in or a pier left out, each with the area had it gone the other way, and an open passage read as the room's edge.",
+    "de": "Wenn die Zeichnung die Fläche eines Raums nicht eindeutig festlegt, kennzeichnet die Antwort dies als Einschätzung: etwa ob eine Kabine mitgerechnet oder ein Pfeiler nicht berücksichtigt wird, jeweils mit der Fläche bei gegenteiliger Entscheidung, und ob ein offener Durchgang als Raumgrenze interpretiert wird."
+  },
+  {
     "en": "Where the law of a project's site cannot be named (the office is not entitled to its country, or it cannot be read), no building class is named either: not in the evaluation, the setup or the project profile.",
     "de": "Kann das am Projektstandort geltende Baurecht nicht bestimmt werden (weil das Büro für das betreffende Bundesland nicht berechtigt ist oder die Bauordnung nicht ausgelesen werden kann), wird auch keine Gebäudeklasse angegeben – weder in der Auswertung noch in der Konfiguration oder im Projektprofil."
   },
@@ -7086,6 +7130,10 @@
   {
     "en": "Writing in an annotation's thread or answering it from your inbox no longer zooms the page in on an iPhone or iPad. Sending, saving or cancelling puts the keyboard focus back on the button you started from.",
     "de": "Wenn Sie in einem Anmerkungs-Thread schreiben oder aus Ihrem Posteingang darauf antworten, wird die Seite auf iPhone oder iPad nicht mehr vergrößert. Nach dem Senden, Speichern oder Abbrechen springt der Tastaturfokus zurück zum Button, von dem Sie gestartet sind."
+  },
+  {
+    "en": "You can annotate a building model on the view you are looking at: the camera, the section and the selected elements stay with the annotation, which works like one on a drawing, with its inbox row, Frist and thread. \"Go to view\" brings that view back.",
+    "de": "Sie können ein Gebäudemodell in der aktuellen Ansicht annotieren: Kamera, Schnitt und ausgewählte Elemente bleiben mit der Annotation verknüpft. Diese funktioniert wie eine Annotation auf einer Zeichnung – mit Eintrag im Posteingang, Frist und Thread. „Zur Ansicht wechseln“ öffnet die Ansicht erneut."
   },
   {
     "en": "You can cancel a running task from its block. The research so far stays; only the report is not written.",

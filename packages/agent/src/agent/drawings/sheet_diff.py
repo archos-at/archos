@@ -28,6 +28,7 @@ MAX_CHANGED_SHARE = 0.35
 MAX_CHANGES = 40
 ANCHOR_TOLERANCE_SHARE = 0.003
 MIN_ANCHORS = 3
+MIN_POINTS_APART_SHARE = 0.05
 RANSAC_ROUNDS = 400
 SAME_PAGE_SHARE = 0.01
 FIGURE_CELL_PT = 24.0
@@ -37,7 +38,7 @@ MEASURED = ("dimension", "level_mark", "opening_size")
 _PT_PER_MM = 72 / 25.4
 _SAMPLE_CHUNK = 200_000
 
-AlignmentSource = Literal["figures", "same_page"]
+AlignmentSource = Literal["figures", "same_page", "points"]
 FigureChangeKind = Literal["changed", "added", "removed"]
 ChangeKind = Literal["added", "removed", "changed"]
 Pair = tuple[complex, complex]
@@ -176,7 +177,7 @@ def align(older: Sheet, newer: Sheet, seed: int = 7) -> Alignment | NotAligned:
             anchors=len(pairs),
             agreeing=len(best),
             residual_pt=max(abs(factor * pairs[k][0] + shift - pairs[k][1]) for k in best),
-            agreeing_texts=tuple(shared[k] for k in best[:12]),
+            agreeing_texts=tuple(shared[k] for k in best),
         )
     if _same_size(older, newer):
         return Alignment(1.0, 0.0, (0.0, 0.0), "same_page", len(pairs), len(best), 0.0)
@@ -187,6 +188,50 @@ def align(older: Sheet, newer: Sheet, seed: int = 7) -> Alignment | NotAligned:
         ),
         remedy="compare a region the two sheets have in common, or name points that are the same on both",
         anchors=len(pairs),
+    )
+
+
+def align_by_points(
+    older: Sheet, newer: Sheet, older_points: tuple[Point, Point], newer_points: tuple[Point, Point]
+) -> Alignment | NotAligned:
+    """Lay the older sheet on the newer through two points a person named on each, given as shares of the page.
+    The texts both sheets print once that land within the anchor tolerance are counted as agreeing; the largest
+    of their deviations is the residual."""
+    a1, a2 = (complex(*older.point(point)) for point in older_points)
+    b1, b2 = (complex(*newer.point(point)) for point in newer_points)
+    if (
+        min(
+            abs(a2 - a1) / math.hypot(older.width_pt, older.height_pt),
+            abs(b2 - b1) / math.hypot(newer.width_pt, newer.height_pt),
+        )
+        < MIN_POINTS_APART_SHARE
+    ):
+        return NotAligned(
+            reason="the two points lie too close together to fix a placement",
+            remedy="pick two grid intersections far apart, the same two on both sheets",
+            anchors=0,
+        )
+    factor = (b2 - b1) / (a2 - a1)
+    if not 0.1 <= abs(factor) <= 10:
+        return NotAligned(
+            reason="the two pairs of points differ in scale by more than ten times",
+            remedy="pick the same two grid intersections on both sheets",
+            anchors=0,
+        )
+    shift = b1 - factor * a1
+    shared, pairs = _shared_anchors(older, newer)
+    tolerance = ANCHOR_TOLERANCE_SHARE * math.hypot(newer.width_pt, newer.height_pt)
+    deviations = [(index, abs(factor * a + shift - b)) for index, (a, b) in enumerate(pairs)]
+    agreeing = [(index, off) for index, off in deviations if off <= tolerance]
+    return Alignment(
+        scale=abs(factor),
+        rotation_deg=math.degrees(cmath.phase(factor)),
+        shift=(shift.real, shift.imag),
+        source="points",
+        anchors=len(pairs),
+        agreeing=len(agreeing),
+        residual_pt=max((off for _, off in agreeing), default=0.0),
+        agreeing_texts=tuple(shared[index] for index, _ in agreeing),
     )
 
 

@@ -7,9 +7,11 @@ import type { DocumentReview } from '../../hooks/use-document-review'
 import type { RoomPeerState } from '../../hooks/use-document-room'
 import { agentForShort, ReviewPageLayer } from './review-page-layer'
 import { ReviewPanel } from './review-panel'
+import { ballGroups, restingFocus } from '../../lib/review-balls'
 import { ThreadCard } from './thread-card'
 import { fixedStore } from '@/features/realtime/use-channel'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { roundOf } from '../../hooks/review-round.fixtures'
 
 const AGENT: RoomPeer = {
   peerId: 'agent-conv_42',
@@ -49,13 +51,15 @@ function reviewWith(peers: RoomPeerState[]): DocumentReview {
     draft: null,
     selectedId: null,
     hoveredId: null,
-    filter: 'open',
+    focus: null,
     room: room as DocumentReview['room'],
     piloti: agent as DocumentReview['piloti'],
     select: () => {},
     setDraft: () => {},
     hover: () => {},
     unread: new Set(),
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { lensOn: false, changes: null } as unknown as DocumentReview['revisionChanges'],
   }
   return review as DocumentReview
 }
@@ -182,21 +186,26 @@ const reply = (overrides: Partial<AnnotationView['replies'][number]> = {}): Anno
 })
 
 function reviewOf(annotations: AnnotationView[]): DocumentReview {
+  const balls = ballGroups(annotations, { me: null, canDecide: false })
   const review: Partial<DocumentReview> = {
     ...(reviewWith([]) as DocumentReview),
     annotations,
     listed: annotations,
-    counts: { open: annotations.length, proposed: 0, closed: 0 },
+    balls,
+    round: roundOf(),
+    meeting: { lineOf: () => null, lastMinutes: null } as unknown as DocumentReview['meeting'],
+    revisions: { isCurrent: true } as unknown as DocumentReview['revisions'],
+    revisionChanges: { changes: null, state: 'none', lensOn: false } as unknown as DocumentReview['revisionChanges'],
+    focus: restingFocus(balls),
+    counts: { open: annotations.length, proposed: 0, closed: 0, forYou: 0 },
     load: 'ready',
     documentId: 'doc_1',
-    mine: false,
-    pilotiWakes: false,
+    agentWakes: false,
     piloti: { asks: [], dismiss: () => {}, available: false } as unknown as DocumentReview['piloti'],
     select: () => {},
-    setFilter: () => {},
-    setMine: () => {},
     revision: null,
     carried: [],
+    tape: { available: false } as unknown as DocumentReview['tape'],
   }
   return review as DocumentReview
 }
@@ -259,9 +268,9 @@ describe('the agent’s marks name the person they were set for', () => {
     expect(screen.getByTestId('review-pin')).toHaveAttribute('title', PRODUCT_NAME)
   })
 
-  it('in the list row', () => {
+  it('in the list row, as the one who took it over: its ink and its „from" are theirs', () => {
     render(<ReviewPanel review={reviewOf([mark()])} onOpen={() => {}} />)
-    expect(screen.getByTestId('review-row')).toHaveTextContent(`${PRODUCT_NAME} · for Anna Berger`)
+    expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Correction from Anna Berger/)
   })
 
   it('in the thread: the finding’s byline, and a proposal’s', () => {
