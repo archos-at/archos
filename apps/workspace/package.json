@@ -198,7 +198,7 @@
     "dependency-cruiser": "18.9.0",
     "dockerfile-ast": "0.7.1",
     "fast-check": "4.11.0",
-    "fontkit": "2.0.4",
+    "fontkit": "3.0.0",
     "happy-dom": "^20.11.15",
     "husky": "^9.1.7",
     "json-logic-js": "2.0.5",
