@@ -3,7 +3,7 @@
   "stems": [
     "absatz",
     "aenderung",
-    "archiv(?!e)",
+    "archiv(?!e|ing|al)",
     "aufenthaltsraum",
     "bauweise",
     "bauwerk",

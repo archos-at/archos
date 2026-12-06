@@ -21,7 +21,7 @@ Nothing here installs `task` (go-task), `uv`, `bun` or Node ([`CONTRIBUTING.md`]
 | Question | Go to |
 |---|---|
 | Where does X live in the code | [`where-is-what.md`](docs/architecture/where-is-what.md) |
-| What does this word mean, how do I name X | [`CONTEXT.md`](CONTEXT.md), [`glossary.md`](docs/glossary.md), [`naming.md`](docs/contributing/naming.md) |
+| What does this word mean, how do I name X, which existing concept is X | [`CONTEXT.md`](CONTEXT.md), [`glossary.md`](docs/glossary.md), [`naming.md`](docs/contributing/naming.md) |
 | How we work: the rules and their cases | [`working-style.md`](docs/contributing/working-style.md) |
 | What every change must do, and what checks it | [`obligations.md`](docs/contributing/obligations.md) |
 | Code conventions and the rules that span services | [`code-conventions.md`](docs/contributing/code-conventions.md) |

@@ -17,9 +17,13 @@ Take the first name on this list that fits:
    thing: MCP tool and resource, OAuth audience (RFC 8707), actor and subject
    (RFC 8693), A2A `Task`, OpenAPI operation, W3C Web Annotation, a WorkOS
    organization, a PostHog `$pageview`, a Qdrant collection.
-2. **The domain's word**, for architecture and building law: German in copy and
-   domain data, its English code name from the
-   [glossary](../glossary.md#german-domain-term-english-code-name).
+2. **The domain's word**, for architecture and building law, in English and
+   true in any country: `revision`, `buildingClass`, `clause`. The German word
+   an office reads is copy and domain data, never the name; its English code
+   name is in the
+   [glossary](../glossary.md#german-domain-term-english-code-name). A country's
+   institution or law is a record, never a name
+   ([`country-extensibility.md`](../architecture/country-extensibility.md)).
 3. **A plain name for the job**, in ordinary English: `retry_delay_seconds`,
    `revision-diff.ts`, `MAX_ACTIVE_JOBS_PER_ORG`.
 
@@ -31,7 +35,51 @@ that has to say what a term is *not* is the usual sign.
 
 A pull request that adds a name says which rung it stands on: the standard it
 cites, or "plain English". Choosing otherwise needs an ADR
-([`AGENTS.md`](../../AGENTS.md), "Industry standard first").
+([industry standard first](working-style.md#industry-standard-first)).
+
+## The concept before the name
+
+The owner's rule (2026-11-28): the product reinvents nothing. The explain test
+governs a word; this governs the thing the word names. Before a table, a
+status, a list, a page or an entry in [`CONTEXT.md`](../../CONTEXT.md) is
+designed, find the product or the standard that already settled the same
+problem, and take its shape and its word. What we design ourselves is what
+nobody has built ([`VISION.md`](../../VISION.md), principle 8).
+
+The move, in order:
+
+1. **Say what the new thing is for in one sentence without its name.** "One
+   matter someone has to settle" is an issue. If the sentence fits a word the
+   office knows from its other tools, that is the concept.
+2. **Ask whether it is a new thing, or a state or a view of one we have.** A
+   finding nobody has accepted yet is an issue in triage, a status. The
+   project's open issues are a filtered list, a view. Neither earns a name, a
+   table or rules of its own.
+3. **Read how the established product models it** (its objects, its statuses,
+   who may do what) before modelling ours, and write the differences down. A
+   difference needs a reason from an office, never from our code.
+4. **Record the source**: the `_From_:` line of the concept's `CONTEXT.md`
+   entry, or `_Ours_:` with why nothing fits.
+
+The case. One matter someone has to settle had four names with their own rules:
+the annotation on a page, the list „Offene Punkte“, the agent's „Vorschlag“,
+and the task handed to the agent. Two of them were one concept and two were
+different things under a shared word:
+
+| What it is | Concept | Taken from | Was |
+|---|---|---|---|
+| One matter to settle, with one assignee, a status, a due date, a thread, a place it points at | issue | Linear and GitHub (issue); BCF (topic), the format CAD programs exchange them in | annotation, mark, open point |
+| The place on a page an issue points at | annotation | W3C Web Annotation (target and selector) | the issue itself |
+| An issue the office has not accepted yet | triage, a status of the issue | Linear (Triage) | the agent's proposal |
+| The list of a project's open issues | a view of issues | every issue tracker | a place with its own name |
+| A change to the record prepared for a person to accept | proposal | GitHub (suggested change), a shared document's suggestion | shared its German word with triage |
+| A procedure the agent runs, once or on a schedule | task, task run | A2A (Task); a scheduled workflow | sometimes read as an issue for the agent |
+| The agent working an issue for a person | delegate; its work is a session on the issue | Linear (delegate, agent session), ADR-0106 | a wake |
+| Where notifications wait | inbox | Linear and GitHub (inbox) | |
+
+[`working-style.md`](working-style.md#ask-which-object-already-owns-the-work-before-giving-it-a-record)
+has the neighbouring rule for a record: find the object the work is about
+before giving it a second one.
 
 Which rules govern which text:
 
@@ -164,7 +212,8 @@ glossary defines each word; this table settles the ones the repo used two ways.
 |---|---|---|---|
 | One state of a document in its timeline (Fassung) | `revision` | `version` | |
 | A revision's approval record (Freigabestatus) | `version`, in the existing names only (`document_versions`, `document-version-*`) | `version` for anything else | "Version" for an approval record inverts the usual meaning; the rename to `approval` is [under review](#terms-under-review) |
-| A note on one page of a revision, with its thread (Anmerkung) | `annotation` (W3C Web Annotation) | `mark` | The agent's canvas tools still say `marks`/`mark`, under review |
+| One matter someone has to settle, with its thread | `issue` in docs and new names; `annotation` in the existing names (`apps/workspace/bff/annotations/`, `document_annotations`) | `mark`, open point, ticket | The rename is [under review](#terms-under-review). `annotation` (W3C Web Annotation) stays for the place on a page an issue points at |
+| An issue nobody in the office has accepted | `triage`; `proposed` in the existing status | proposal, suggestion | A proposal is a change to the record (`apps/workspace/bff/proposals/`) |
 | The customer's account in WorkOS (Büro) | `organization` in identifiers (`organization_id`) | `office` | "Büro"/"office" stays in copy. Existing `office*` names that are established domain glosses stay: `officeShelf` (Bürobibliothek) |
 | A thread with the agent and people in it | `conversation` (A2A `contextId`) | `chat`, `thread` | "Chat" names only the UI surface and the chat socket, never a package or an agent |
 | The source family that drives rendering | `SourceKind` | "provenance signal" | |
@@ -224,13 +273,17 @@ brand-word renames are in ADR-0149's map, not here.
 | Term today | Where | Proposed name | Priority |
 |---|---|---|---|
 | "agent door" in tool descriptions | `catalog/platform-base-corpus.ts`, `catalog/documents.ts:26` (`SIZE_NOTE`) | "the MCP server", or drop the phrase | High |
-| canvas tools `marks`, `mark` | `packages/agent/src/agent/tools/canvas/register.py` | `annotations`, `annotation` | High |
+| `annotation` for the whole matter (`apps/workspace/bff/annotations/`, `document_annotations`, `document_annotation_replies`, the `annotation-*` operations) | BFF, catalog, UI | `issue` (`issues`, `issue_comments`, `issue-*`), with `annotation` kept for the anchor on a page; a stored name and an operation move by expand, switch, contract | High (the owner asked for this model on 2026-11-28) |
+| annotation status `proposed` | `ANNOTATION_STATUSES`, `document_annotations.status` | `triage` | High |
+| canvas tools `marks`, `mark` | `packages/agent/src/agent/tools/canvas/register.py` | `issues`, `issue` | High |
+| „Anmerkung“ in German copy, beside the place „Offene Punkte“ | i18n dictionaries | one German word for the issue in both, chosen by the product owner with an office | High |
+| German words used as concept names in the bodies of `CONTEXT.md` | `CONTEXT.md` | the entry's English name; the count is `prose` in `ci/domain_language_baseline.json` | Medium (rewrite on touch) |
 | `document-bin` operation, `/dev/bin` | `catalog/documents.ts:98` | `document-trash`, `/dev/trash`, old name aliased one release | High |
 | `## Trace-Lanes` heading in tool results | the grounding block (`common/grounding_block.py`), parsed in `citations/grounding_text.py` | `## Collections searched` | High |
 | `document-version-*` operations, `document_versions` | `catalog/`, `bff/db/schema/documents.ts` | `document-approval-*`, `revision_approvals` | High |
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |
-| wake (`lib/annotations/wake*.ts`) | annotations | thread reply, matching the flag `agent-thread-replies` in ADR-0149 | Medium |
+| wake (`lib/annotations/wake*.ts`) | annotations | agent session on the issue (Linear's word, ADR-0106); the flag stays `agent-thread-replies` (ADR-0149) | Medium |
 | acts, notices, ask (flag words) | WorkOS flags, constants | `agent-direct-edits`, `revision-suggestions`, `agent-requests` (ADR-0149) | Medium |
 | lane (retrieval group, queue partition) | `norm_registry`, `claim.lane`, `PLATFORM_LANE` | collection (Qdrant) for retrieval; queue for the partition | Medium |
 | exposure (`exposure.config.ts`, `tests/fixtures/exposure.json`) | `bff/agent-api/` | visibility, the glossary's own gloss | Medium |
@@ -265,6 +318,7 @@ CONTEXT.md), `room` (Liveblocks' word), `intake`, `inbox`, `skill`, `proposal`,
 | i18n keys present everywhere | `key-coverage.spec.ts` | Key shape is review only |
 | ADR file names | `scripts/check_adrs.py` | |
 | Commit type in the PR title | **Conventional PR title** job | Scope is review only |
-| The explain test, standard first, one word per concept | | Review only |
+| A `CONTEXT.md` entry is named in English and says where its concept comes from; `VISION.md`, `CONTEXT.md` and the root `AGENTS.md` gain no German concept word and no country's name | `scripts/check_domain_language.py` (`domain-language` hook) against `ci/domain_language_baseline.json` | Whether the cited source really settled the same problem is review only |
+| The explain test, standard first, one word per concept, the concept before the name | | Review only, outside `CONTEXT.md` |
 | Casing of files, identifiers, routes, env vars, headers, tables, flags, test ids, branches | | Review only |
 | Expand, switch, contract for stored and external names | Each legacy module's own spec | The decision to alias is review only |
