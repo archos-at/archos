@@ -257,7 +257,7 @@ deploy exactly as before.
 
 | Name | Kind | Value |
 |---|---|---|
-| `POSTHOG_CLI_API_KEY` | secret | A personal API key with scopes `error_tracking:write`, `organization:read` and `annotation:write`, created at PostHog → Settings → User API keys. Repository-level; the Source maps workflow and the deploy jobs read it. The image build never does |
+| `POSTHOG_CLI_API_KEY` | secret | A personal API key with scopes `error_tracking:write`, `organization:read` and `annotation:write`, created at PostHog → Settings → User API keys. Repository-level; the Source maps workflow and the deploy marker read it; the backend release does not. The image build never does |
 | `POSTHOG_PROJECT_ID` | variable | The numeric project id (269895 for the EU staging project). Not secret |
 | `POSTHOG_CLI_HOST` | variable, optional | The PostHog **app** host. Default `https://eu.posthog.com`. Not the ingestion host `eu.i.posthog.com` |
 
@@ -336,8 +336,12 @@ the stack key `grid-oib:posthogReleaseId`; the program injects it as
 `POSTHOG_RELEASE_ID` on every Python tier, beside `POSTHOG_HOST` and the token
 and never without them. The image's commit rather than the deployed one, so a
 re-deploy of the same image resolves the same release and the pods do not roll.
-Without the secret the action outputs an empty id and the key is not set; the
-step is `continue-on-error`, so PostHog never blocks a deploy. Prod is not
+The action (v2) holds no key: it installs `hog` at the version and checksum
+pinned in the step and exchanges the job's OIDC token (`id-token: write`) for a
+short-lived PostHog token, which PostHog grants because an organization admin
+approved the trust `hog ci setup` asked for. Without that trust the action
+outputs an empty id and the key is not set; the step is `continue-on-error`, so
+PostHog never blocks a deploy. Prod is not
 wired: its stack has no PostHog configured, so it would have nowhere to send
 the id.
 

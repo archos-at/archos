@@ -69,6 +69,7 @@ jobs:
       contents: read
       packages: read
       statuses: write
+      id-token: write # PostHog/resolve-release exchanges the job's OIDC token
     env:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       IMAGE_TAG: ${{ inputs.imageTag || format('sha-{0}', github.event.workflow_run.head_sha || github.sha) }}
@@ -237,7 +238,8 @@ jobs:
         continue-on-error: true
         uses: PostHog/resolve-release@8901b767fc6ff923b326c27ad4ed9d919a02c186 # v2.0.0
         with:
-          api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          hog-version: 1.1.1
+          hog-sha256: 8cc4a8549f30bf38650a8c721e0c33562f50610450e482a9b0525cf16a9e3bac # hog-linux-x64.tar.gz
           project-id: ${{ vars.POSTHOG_PROJECT_ID }}
           host: ${{ vars.POSTHOG_CLI_HOST || 'https://eu.posthog.com' }}
           release-name: grid-agent
