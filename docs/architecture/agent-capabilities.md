@@ -89,7 +89,15 @@ named.
 
 | Rung | Kinds of action today | Held by |
 |---|---|---|
-| Propose, then confirm | Moving, renaming and foldering files; a fact of the project record; a memory note; a document type; linking a revision; a write through the MCP server | Proposals (ADR-0105) |
+| Propose, then confirm | Moving, renaming and foldering files; a fact of the project record; a memory note; a document type; linking a revision; a write the agent attempts through the MCP server | Proposals (ADR-0105) |
 | Propose, as an issue in triage | An issue the agent raises unasked, from a check or a new revision | ADR-0130 |
-| Do, then show, undoable | A change to an issue the person asked for (ADR-0109); a member's own signed mail filed into the project, and replies in a thread a person chose to follow (ADR-0137) | The change record; the inbox notice |
+| Do, then show, undoable | A change to an issue the person asked for (ADR-0109) | The change record |
+| Do, then show, not undoable | A member's own signed mail filed into the project; the replies in a thread a person follows, which starts without a separate yes when they file a mail's text into it in the app (ADR-0137, follow by default). Nothing unfiles a message: a thread filed by mistake is binned like any document | The inbox notice; ending the follow |
 | A person, always | Approving a revision (ADR-0054); deleting; anything that leaves the office | The approval lifecycle |
+
+An outside agent the person connected is not on this ladder: it acts as that
+person, so its writes run (`callDecision` in `apps/workspace/bff/agent-api/policy.ts`) and
+make no proposal. The door asks the person to confirm a destructive write, or
+one marked for the person's confirmation, when the client can show a form
+(MCP elicitation); without one, a write marked for the person is refused with
+a link to decide it in the app (`apps/workspace/bff/agent-api/confirmation.ts`).

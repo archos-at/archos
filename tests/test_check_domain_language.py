@@ -106,3 +106,25 @@ def test_the_tree_matches_its_baseline(checker, monkeypatch):
 
     assert checker.main([]) == 0
     assert json.loads((ROOT / "ci" / "domain_language_baseline.json").read_text(encoding="utf-8"))["german_names"] == []
+
+
+def production_german(checker):
+    return checker.German(json.loads((ROOT / "ci" / "german_stems.json").read_text(encoding="utf-8")))
+
+
+def test_english_words_that_share_a_german_stem_are_english(checker):
+    german = production_german(checker)
+
+    assert german.found("Archiving and archival keep the archive.") == []
+    assert german.found("Das Archivierung im Archivordner.") == ["Archivierung", "Archivordner"]
+
+
+def test_an_entry_named_in_german_fails_in_every_prose_file(checker, tmp_path):
+    current = measured(
+        checker, tmp_path, "", vision="**Prüfbuch**:\nThe log of checks.\n\n**Revision** (Fassung):\nA state.\n"
+    )
+
+    findings = checker.check_names(current, EMPTY)
+
+    assert current["german_names"] == ["VISION.md: Prüfbuch"]
+    assert len(findings) == 1 and "VISION.md" in findings[0] and "„Prüfbuch“" in findings[0]

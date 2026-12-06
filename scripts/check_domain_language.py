@@ -70,30 +70,40 @@ def entries(text: str) -> list[tuple[str, str]]:
     return found
 
 
+def qualified(file: str, name: str) -> str:
+    return name if file == DOMAIN_FILE else f"{file}: {name}"
+
+
 def measure(root: Path, german: German, countries) -> dict:
-    domain = (root / DOMAIN_FILE).read_text(encoding="utf-8")
-    listed = entries(domain)
+    texts = {name: (root / name).read_text(encoding="utf-8") for name in PROSE_FILES}
+    listed = {file: entries(text) for file, text in texts.items()}
+    named = [(file, name) for file, found in listed.items() for name, _ in found]
     prose = {}
-    for name in PROSE_FILES:
-        text = (root / name).read_text(encoding="utf-8")
+    for name, text in texts.items():
         body = COPY.sub(" ", ENTRY.sub(lambda head: " " * len(head.group(0)), text))
         counts = {"german": len(german.found(body)), "country": countries(body)}
         if any(counts.values()):
             prose[name] = counts
     return {
-        "german_names": sorted(name for name, _ in listed if german.found(name)),
-        "country_names": sorted(name for name, _ in listed if countries(name)),
-        "without_origin": sorted(name for name, body in listed if not ORIGIN.search(body)),
+        "german_names": sorted(qualified(file, name) for file, name in named if german.found(name)),
+        "country_names": sorted(qualified(file, name) for file, name in named if countries(name)),
+        "without_origin": sorted(name for name, body in listed[DOMAIN_FILE] if not ORIGIN.search(body)),
         "prose": prose,
     }
 
 
+def located(name: str) -> tuple[str, str]:
+    file, _, rest = name.partition(": ")
+    return (file, rest) if file in PROSE_FILES and rest else (DOMAIN_FILE, name)
+
+
 def check_names(current: dict, baseline: dict) -> list[str]:
     findings = []
-    for name in current["german_names"]:
-        if name not in baseline.get("german_names", []):
+    for listed in current["german_names"]:
+        if listed not in baseline.get("german_names", []):
+            file, name = located(listed)
             findings.append(
-                f"{DOMAIN_FILE}: the entry „{name}“ is named in German. A concept's name is English and holds "
+                f"{file}: the entry „{name}“ is named in German. A concept's name is English and holds "
                 f"in any country; the German word is copy and follows in parentheses: **English name** (German copy):"
             )
     for name in current["without_origin"]:
@@ -103,10 +113,11 @@ def check_names(current: dict, baseline: dict) -> list[str]:
                 f"`_From_: <the standard or product whose concept and word this is>`, or `_Ours_: <why nothing "
                 f"that exists fits>` (docs/contributing/naming.md, The concept before the name)."
             )
-    for name in current["country_names"]:
-        if name not in baseline.get("country_names", []):
+    for listed in current["country_names"]:
+        if listed not in baseline.get("country_names", []):
+            file, name = located(listed)
             findings.append(
-                f"{DOMAIN_FILE}: the entry „{name}“ is named after one country. Name the concept that holds in "
+                f"{file}: the entry „{name}“ is named after one country. Name the concept that holds in "
                 f"any country; the country is a record under it."
             )
     for key in ("german_names", "country_names", "without_origin"):

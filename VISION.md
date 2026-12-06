@@ -57,7 +57,7 @@ about today is where we start, never a boundary of the product.
 | Staff spend the day in CAD and mail | A person designs, decides and signs |
 | Mail is the main way in | Every claim is a place a person can open, and what was not checked is listed |
 | Files are uploaded | A person's own questions are private from the office's management |
-| Every change waits for a yes | The office's data stays the office's |
+| Almost every change waits for a yes; the exceptions are on the [trust ladder](docs/architecture/agent-capabilities.md#the-trust-ladder) | The office's data stays the office's |
 | The conversation is the centre | The agent does not design |
 | Our own team keeps its record elsewhere | A quiet voice that promises only what the product does |
 | One country's building law is released | The office's finances and client relations stay in the tools built for them |
@@ -202,7 +202,7 @@ These are directions with a document behind them, not promises:
    of a ladder, and each kind of action climbs it on a measured error rate; the
    few kinds already on the second rung are named where the ladder is kept:
    - *propose, then confirm*: where every kind of action starts;
-   - *do, then show*: a reversible action, done, shown and undoable;
+   - *do, then show*: an action done and shown, undoable where the ladder says so;
    - *a person, always*: a one-way door for the office, such as approving a
      revision, sending anything outside the office, or deleting.
 

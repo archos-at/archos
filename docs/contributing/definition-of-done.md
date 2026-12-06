@@ -114,8 +114,11 @@ person can observe by using it:
   included. A capture shows it rendered; only use shows it works.
 - **It kept its time.** Moving through the workspace does not wait. Work the
   agent does is acknowledged at once, shows its first step within seconds, and
-  says how long the rest takes. The seconds are in the golden run
-  ([which run](testing-and-verification.md#which-run-gates-a-change)).
+  says how long the rest takes. No run records the seconds to the first step
+  yet: the person who used it times them and puts them in the PR. The golden
+  run's `medianSeconds` ([which run](testing-and-verification.md#which-run-gates-a-change))
+  is the time to the whole answer, and the stream-socket harness replays a
+  scripted turn, so neither measures it.
 - **It speaks one language.** No word of another language in what the product
   itself writes: a screen, a system message, the prose of a file it produces.
   A quotation from a source stays in the source's language.
