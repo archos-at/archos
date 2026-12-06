@@ -40,6 +40,10 @@
     "de": "„Wie vorgeschlagen ablegen“ meldet jetzt in einer Zeile, ob und wo die Mail abgelegt wurde oder was fehlgeschlagen ist. Auf dem Smartphone erscheint die Meldung nur in der geöffneten Mail."
   },
   {
+    "en": "A BCF file that came by mail or that you drop into a project's files is kept there, and opened it brings its topics onto the project's model with one click, or onto the model you pick when there are several.",
+    "de": "Eine BCF-Datei, die Sie per E-Mail erhalten oder in die Dateien eines Projekts ziehen, bleibt dort gespeichert. Beim Öffnen übernehmen Sie ihre Themen mit einem Klick in das Projektmodell oder – falls mehrere Modelle vorhanden sind – in das von Ihnen ausgewählte Modell."
+  },
+  {
     "en": "A CSV file from the agent says why it cannot be filed into the project and offers to ask for an Excel workbook instead.",
     "de": "Die CSV-Datei des Agenten erklärt, warum sie nicht im Projekt abgelegt werden kann, und bietet an, stattdessen eine Excel-Arbeitsmappe anzufordern."
   },
@@ -5274,6 +5278,10 @@
   {
     "en": "The address in the new-project dialog keeps what you type. Before, it turned into a Bundesland list after three letters and dropped the text.",
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
+  },
+  {
+    "en": "The agent can bring a BCF file from the project's files onto a model too; it proposes the import, and it runs when you accept.",
+    "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
   },
   {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",
