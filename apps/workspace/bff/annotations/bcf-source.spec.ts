@@ -7,7 +7,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { makeDocument } from '@/test-utils/db-fixtures'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/stored-copy', () => ({ storedFileOf: vi.fn() }))
 
