@@ -5,7 +5,7 @@ import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { bimElements, bimModels } from '@/lib/db/schema/bim'
 import { buildSearchKeys, buildStoredRuleInputs } from './rule-inputs'
-import { BIM_MODEL_LIFECYCLE, type BimElement, type BimModelSummary } from './types'
+import { BIM_MODEL_LIFECYCLE, type BimElement, type BimModelSummary, type ElementBounds } from './types'
 
 const ELEMENT_INSERT_BATCH = 500
 
@@ -75,6 +75,7 @@ export async function completeBimModel(input: {
   organizationId: string
   summary: BimModelSummary
   elements: readonly BimElement[]
+  bounds?: ReadonlyMap<number, ElementBounds> | null
   indexStorageKey: string | null
   indexStorageBucket: string | null
 }): Promise<boolean> {
@@ -91,6 +92,7 @@ export async function completeBimModel(input: {
           elementCount: input.elements.length,
           ruleInputs: buildStoredRuleInputs(input.elements, input.summary.truncatedAt !== null),
           searchKeysIndexed: true,
+          boundsRead: input.bounds != null,
           indexStorageKey: input.indexStorageKey,
           indexStorageBucket: input.indexStorageBucket,
           errorMessage: null,
@@ -125,6 +127,7 @@ export async function completeBimModel(input: {
             classifications: element.classifications,
             properties: element.properties,
             quantities: element.quantities,
+            bounds: input.bounds?.get(element.expressId) ?? null,
           }))
         )
       }

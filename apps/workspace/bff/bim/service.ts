@@ -4,7 +4,7 @@ import { s3Client } from '@/lib/s3'
 import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { completeBimModel, failBimModel, startBimModel } from './extraction-repository'
 import { IfcArchiveError, unwrapIfcArchive } from './ifc-archive'
-import { isIfcFilename, maxIfcBytesFrom } from './types'
+import { isIfcFilename, maxIfcBytesFrom, type ElementBounds } from './types'
 
 export const MAX_IFC_BYTES = maxIfcBytesFrom(process.env)
 
@@ -100,6 +100,17 @@ class IfcTooLargeError extends Error {
   }
 }
 
+/** A model whose shapes the kernel cannot read is still a model; its boxes are read again when a view on it is framed. */
+async function readBoundsOrNone(source: ArrayBuffer): Promise<Map<number, ElementBounds> | null> {
+  try {
+    const { readElementBounds } = await import('./element-bounds')
+    return await readElementBounds(new Uint8Array(source))
+  } catch (error) {
+    console.warn('[bim extraction] the element boxes were not read:', error)
+    return null
+  }
+}
+
 export async function runBimExtraction(input: BimExtractionInput): Promise<BimExtractionOutcome> {
   const bucket = resolveDocumentBucket(input.storageBucket)
   const run = await startBimModel({
@@ -154,11 +165,13 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
       digestKey = keys.digestKey
     }
 
+    const bounds = await readBoundsOrNone(source)
     const landed = await completeBimModel({
       run,
       organizationId: input.organizationId,
       summary,
       elements,
+      bounds,
       indexStorageKey: indexKey,
       indexStorageBucket: input.storageBucket,
     })
@@ -182,6 +195,23 @@ export async function runBimExtraction(input: BimExtractionInput): Promise<BimEx
     if (landed === false) return { modelId, status: 'superseded', elementCount: 0 }
     return { modelId, status: 'failed', elementCount: 0, error: reason }
   }
+}
+
+/** The model's IFC as its extraction read it: the stored copy beside it, or the upload unwrapped again. */
+export async function readModelSource(storageKey: string, storageBucket: string | null): Promise<ArrayBuffer> {
+  const bucket = resolveDocumentBucket(storageBucket)
+  const keys = buildBimDerivedKeys(storageKey)
+  if (keys) {
+    const stored = await fetchObject(bucket, keys.sourceKey).catch(() => null)
+    if (stored) {
+      const { gunzip } = await import('node:zlib')
+      const { promisify } = await import('node:util')
+      const bytes = await promisify(gunzip)(new Uint8Array(stored))
+      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+    }
+  }
+  const { bytes } = await unwrapIfcArchive(await fetchObject(bucket, storageKey), MAX_IFC_BYTES)
+  return bytes
 }
 
 export async function deleteBimDerivedObjects(

@@ -13,6 +13,7 @@ import {
   type ViewpointComponents,
   type ViewpointInput,
 } from '@/lib/annotations/viewpoint-wire'
+import { frameBox, unionBox } from '@/lib/annotations/view-frame'
 import type { BimViewerElement, ViewerVisibility } from './model-index'
 import type { BimSection } from './viewer-camera'
 
@@ -64,6 +65,8 @@ export interface ViewpointCameraTarget {
 export interface RestoreContext {
   frame: RenderFrameInfo | null
   expressIdByGlobalId: ReadonlyMap<string, number>
+  boxOf?: (expressId: number) => RenderBounds | null
+  aspect?: number
 }
 
 export interface RestoredViewpoint {
@@ -199,30 +202,48 @@ export function captureViewpoint(state: CaptureState): CapturedViewpoint {
 
 const HORIZONTAL = 0.999
 
+function serverFramedCamera(selected: ReadonlySet<number>, context: RestoreContext): { camera: ViewpointCamera; center: Vec3 } | null {
+  const { boxOf, frame } = context
+  if (!boxOf) return null
+  const box = unionBox(
+    [...selected].map((id) => {
+      const render = boxOf(id)
+      if (!render) return null
+      const a = worldPoint(render.min, frame)
+      const b = worldPoint(render.max, frame)
+      return {
+        min: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), z: Math.min(a.z, b.z) },
+        max: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), z: Math.max(a.z, b.z) },
+      }
+    })
+  )
+  if (!box) return null
+  const center = { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2 }
+  return { camera: frameBox(box, context.aspect), center }
+}
+
+function applyCamera(view: ViewpointCamera, camera: ViewpointCameraTarget, frame: RenderFrameInfo | null, reach: number): void {
+  camera.setProjectionMode(view.type)
+  const position = renderPoint(view.position, frame)
+  const forward = ifcToViewerAxes(normalize(view.direction, { x: 0, y: 1, z: 0 }))
+  const up = ifcToViewerAxes(normalize(view.up, { x: 0, y: 0, z: 1 }))
+  camera.setPosition(position.x, position.y, position.z)
+  camera.setTarget(
+    clean(position.x + forward.x * reach),
+    clean(position.y + forward.y * reach),
+    clean(position.z + forward.z * reach)
+  )
+  camera.setUp(up.x, up.y, up.z)
+  if (view.type === 'perspective') camera.setFOV((view.fieldOfView * Math.PI) / 180)
+  else camera.setOrthoSize(view.viewToWorldScale / 2)
+}
+
 export function restoreViewpoint(
   viewpoint: ViewpointInput,
   camera: ViewpointCameraTarget,
   context: RestoreContext
 ): RestoredViewpoint {
   const { frame, expressIdByGlobalId } = context
-  const view = viewpoint.camera ?? null
-  if (view) {
-    const distance = camera.getDistance()
-    const reach = Number.isFinite(distance) && distance > 0 ? distance : 10
-    camera.setProjectionMode(view.type)
-    const position = renderPoint(view.position, frame)
-    const forward = ifcToViewerAxes(normalize(view.direction, { x: 0, y: 1, z: 0 }))
-    const up = ifcToViewerAxes(normalize(view.up, { x: 0, y: 0, z: 1 }))
-    camera.setPosition(position.x, position.y, position.z)
-    camera.setTarget(
-      clean(position.x + forward.x * reach),
-      clean(position.y + forward.y * reach),
-      clean(position.z + forward.z * reach)
-    )
-    camera.setUp(up.x, up.y, up.z)
-    if (view.type === 'perspective') camera.setFOV((view.fieldOfView * Math.PI) / 180)
-    else camera.setOrthoSize(view.viewToWorldScale / 2)
-  }
 
   const unresolved = new Set<string>()
   const resolve = (globalIds: readonly string[]): Set<number> => {
@@ -243,6 +264,17 @@ export function restoreViewpoint(
   const selected = resolve(components.selection)
   const exceptions = resolve(components.exceptions)
 
+  const stored = viewpoint.camera ?? null
+  const framed = stored ? null : serverFramedCamera(selected, context)
+  if (stored) {
+    const distance = camera.getDistance()
+    applyCamera(stored, camera, frame, Number.isFinite(distance) && distance > 0 ? distance : 10)
+  } else if (framed) {
+    const { position } = framed.camera
+    const reach = Math.hypot(framed.center.x - position.x, framed.center.y - position.y, framed.center.z - position.z)
+    applyCamera(framed.camera, camera, frame, reach)
+  }
+
   const zOffset = renderFrameWorldOffset(frame).z
   let section: BimSection | null = null
   let ignoredPlanes = 0
@@ -262,6 +294,6 @@ export function restoreViewpoint(
         : { hidden: new Set(), isolated: exceptions },
     selected,
     ignoredPlanes,
-    framed: view === null,
+    framed: framed !== null,
   }
 }

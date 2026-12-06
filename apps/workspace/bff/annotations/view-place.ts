@@ -6,26 +6,32 @@ import type { DbTransaction } from '@/lib/db/executor'
 import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import type { Document } from '@/lib/db/schema/documents'
 import { internalRead } from '@/lib/documents/document-reader'
+import { selectionBox, type ModelSourceRef } from '@/lib/bim/model-bounds'
+import { frameBox } from './view-frame'
 import { presentGlobalIds, viewGlobalIds } from './viewpoint-carry'
 import { insertViewpoint } from './viewpoint-repository'
 import { viewpointValues } from './viewpoint-values'
-import type { ParsedViewpoint, ViewpointOrigin } from './viewpoint-wire'
+import type { ParsedViewpoint, ViewpointCamera, ViewpointOrigin } from './viewpoint-wire'
+
+export type PlacedViewpoint = ParsedViewpoint & { camera: ViewpointCamera }
 
 const NAMED_UNKNOWN = 5
 
-/** A model takes marks only on a view of it; a view without a camera names elements the ready model has. */
-export async function requireMarkPlaces(
+const hasCamera = (view: ParsedViewpoint): view is PlacedViewpoint => Boolean(view.camera)
+
+/** A model takes marks only on a view of it; a view without a camera names elements the ready model has and gets the camera that frames them. */
+export async function placeMarkViews(
   session: AuthorizedSession,
   doc: Document,
   views: readonly (ParsedViewpoint | undefined)[]
-): Promise<void> {
+): Promise<(PlacedViewpoint | undefined)[]> {
   const model = await findBimModelByDocument(doc.id, session.organizationId, internalRead('reloaded'))
   const onView = views.filter((view): view is ParsedViewpoint => view !== undefined)
   if (!model) {
     if (onView.length > 0) {
       throw new UnprocessableError('Only a building model takes an annotation on a view.', { field: 'viewpoint', reason: 'not-a-model' })
     }
-    return
+    return views.map(() => undefined)
   }
   if (onView.length < views.length) {
     throw new UnprocessableError(
@@ -34,7 +40,7 @@ export async function requireMarkPlaces(
     )
   }
   const framed = onView.filter((view) => !view.camera)
-  if (framed.length === 0) return
+  if (framed.length === 0) return views.map((view) => (view && hasCamera(view) ? view : undefined))
   if (model.status !== 'ready') {
     throw new UnprocessableError('The model is still being read. Set the mark once it is ready.', { field: 'viewpoint', reason: 'model-not-ready' })
   }
@@ -48,12 +54,40 @@ export async function requireMarkPlaces(
       { field: 'viewpoint', reason: 'unknown-elements' }
     )
   }
+  const source = modelSourceOf(session, doc, model.id)
+  return Promise.all(
+    views.map(async (view) => {
+      if (!view) return view
+      const placed = await framedView(source, view)
+      if (!placed) {
+        throw new UnprocessableError('The model has no shape to frame these elements on. Give the view a `camera`.', {
+          field: 'viewpoint',
+          reason: 'nothing-to-frame',
+        })
+      }
+      return placed
+    })
+  )
+}
+
+export const modelSourceOf = (session: AuthorizedSession, doc: Document, modelId: string): ModelSourceRef => ({
+  modelId,
+  organizationId: session.organizationId,
+  storageKey: doc.storageKey,
+  storageBucket: doc.storageBucket,
+})
+
+/** Null when the model has no shape to frame the view on. */
+export async function framedView(source: ModelSourceRef, view: ParsedViewpoint): Promise<PlacedViewpoint | null> {
+  if (hasCamera(view)) return view
+  const box = await selectionBox(source, view.components.selection)
+  return box ? { ...view, camera: frameBox(box) } : null
 }
 
 export async function insertMarkViews(
   tx: DbTransaction,
   rows: readonly DocumentAnnotationRow[],
-  views: readonly (ParsedViewpoint | undefined)[],
+  views: readonly (PlacedViewpoint | undefined)[],
   owner: { organizationId: string; documentId: string; versionId: string | null; createdBy: string; origin: ViewpointOrigin }
 ): Promise<void> {
   const inOrder = [...rows].sort((a, b) => a.number - b.number)

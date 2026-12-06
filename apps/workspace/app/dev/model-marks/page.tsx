@@ -10,6 +10,7 @@ import { ModelStage } from '@/features/bim/components/model-stage'
 import type { BimModelHeaderView } from '@/features/bim/hooks/use-bim-model'
 import type { BimViewerElement } from '@/features/bim/lib/model-index'
 import type { AnnotationReplyView, AnnotationView } from '@/lib/annotations/types'
+import { frameBox } from '@/lib/annotations/view-frame'
 import type { ViewpointInput, ViewpointView } from '@/lib/annotations/viewpoint-wire'
 import {
   ANNA,
@@ -50,6 +51,7 @@ const wallTagged = (tag: string): string => {
 const UPPER_SOUTH_WALL = wallTagged('W-07')
 const EAST_WALL = wallTagged('W-03')
 const NORTH_WALL = wallTagged('W-01')
+const NORTH_WALL_BOX = { min: { x: -4, y: 2.7, z: 0 }, max: { x: 4, y: 3, z: 3 } }
 const GONE = ['0MissingElement0000001', '0MissingElement0000002']
 
 const params =
@@ -237,7 +239,7 @@ const VIEWS: Record<string, Omit<ViewpointView, 'annotationId'>> = {
     id: 'vp-mark-5',
     versionId: null,
     origin: 'captured',
-    camera: null,
+    camera: frameBox(NORTH_WALL_BOX),
     clippingPlanes: [],
     components: { selection: [NORTH_WALL], defaultVisibility: true, exceptions: [], coloring: [] },
     pin: null,
