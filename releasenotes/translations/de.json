@@ -5420,6 +5420,10 @@
     "de": "Die zitierte Stelle ist im Dokument wieder markiert und bleibt auch nach einem Neuladen markiert. „Zitat kopieren“ kopiert jetzt das Zitat selbst und nicht nur die Quellenangabe."
   },
   {
+    "en": "The clear height of a room with a floor finish laid on its floor is now measured to the ceiling. A hall with floor tiles was reported as 0.01 m high instead of 2.62 m.",
+    "de": "Die lichte Höhe eines Raums mit verlegtem Bodenbelag wird jetzt bis zur Decke gemessen. Eine Halle mit Bodenfliesen wurde mit 0,01 m statt 2,62 m angegeben."
+  },
+  {
     "en": "The clear height of a room with a stair, a ramp or a railing in it is now measured to the ceiling, and a floor build-up the room starts inside no longer counts as a ceiling. A living room with a stair was reported as 1.53 m high instead of 2.50 m.",
     "de": "Die lichte Höhe eines Raums mit einer Treppe, Rampe oder einem Geländer wird jetzt bis zur Decke gemessen. Ein Bodenaufbau, in den der Raum hineinreicht, gilt nicht mehr als Decke. Ein Wohnzimmer mit Treppe wurde mit 1,53 m statt 2,50 m Höhe angegeben."
   },
