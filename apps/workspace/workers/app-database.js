@@ -9,8 +9,7 @@
  * processes off the frontend image, with no build step.
  */
 
-const postgresModule = /** @type {typeof import('postgres') & { default?: typeof import('postgres') }} */ (require('postgres'))
-const postgres = postgresModule.default ?? postgresModule
+const postgres = require('postgres').default
 
 /**
  * @param {NodeJS.ProcessEnv} [env]

@@ -1,6 +1,9 @@
 /**
  * @vitest-environment node
  */
+import { spawnSync } from 'node:child_process'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createSql } from './app-database.js'
 
@@ -14,5 +17,13 @@ describe('createSql', () => {
 
     expect(sql.options.prepare).toBe(false)
     await sql.end()
+  })
+
+  it('loads under plain node, as the purger does, though postgres ships as an ES module only', () => {
+    const probe = "process.stdout.write(typeof require('./app-database.js').createSql)"
+    const node = spawnSync('node', ['-e', probe], { cwd: dirname(fileURLToPath(import.meta.url)), encoding: 'utf8' })
+
+    expect(node.stderr).toBe('')
+    expect(node.stdout).toBe('function')
   })
 })
