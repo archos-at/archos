@@ -31,7 +31,6 @@ const mocks = vi.hoisted(() => ({
   selectionBox: vi.fn(),
 }))
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/bcf/read', () => ({ readBcf: mocks.readBcf }))

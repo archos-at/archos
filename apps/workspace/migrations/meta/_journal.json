@@ -2148,7 +2148,14 @@
       "idx": 306,
       "version": "7",
       "when": 1795606500000,
-      "tag": "0306_bim_element_bounds",
+      "tag": "0306_ifc_spatial_skill_clear_height",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1795606600000,
+      "tag": "0307_bim_element_bounds",
       "breakpoints": true
     }
   ]

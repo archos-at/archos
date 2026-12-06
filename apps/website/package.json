@@ -36,7 +36,7 @@
     "axe-core": "4",
     "fontkit": "3.0.0",
     "playwright": "1.65.1",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "overrides": {
     "@astrojs/astro2tsx": "0.1.4"

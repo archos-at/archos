@@ -2,7 +2,7 @@
 /**
  * @vitest-environment node
  *
- * The server frames a view that names elements without a camera (migration 0306), against a REAL
+ * The server frames a view that names elements without a camera (migration 0307), against a REAL
  * Postgres through the restricted runtime role:
  *
  *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
@@ -22,7 +22,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const SOURCE = readFileSync(join(process.cwd(), 'tests', 'fixtures', 'ifc', 'sample-building-geometry.ifc'))
 const readModelSource = vi.fn(async () => SOURCE.buffer.slice(SOURCE.byteOffset, SOURCE.byteOffset + SOURCE.byteLength) as ArrayBuffer)

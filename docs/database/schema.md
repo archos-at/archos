@@ -2510,7 +2510,7 @@ Two columns exist purely so a large model can be answered quickly:
 |---|---|---|
 | `rule_inputs` | 0037 | The slice of the element set the OIB rule catalogue reads — six fields and thirteen property keys, pruned (`lib/bim/rule-inputs.ts`) and written in the same transaction as the elements. A compliance run reads one column of one row instead of 50 000 wide rows: measured 1 409 → 219 bytes per element, and ~580 ms → ~55 ms of driver JSON parsing on the event loop. Versioned; a projection written before a key was added is a miss, not a wrong verdict. |
 | `search_keys_indexed` | 0038 | Whether every element of this model has `bim_elements.search_keys` written, and the GIN pre-filter may therefore be used against it. `DEFAULT false` so a model extracted by an older image during a rolling deploy is answered by the unnest alone — slow, and right. |
-| `bounds_read` | 0306 | Whether this model's element boxes (`bim_elements.bounds`) have been read. `DEFAULT false`: a model read before 0306, or by an older image, gets them from its stored source the first time a view on it is framed (`lib/bim/model-bounds.ts`). |
+| `bounds_read` | 0307 | Whether this model's element boxes (`bim_elements.bounds`) have been read. `DEFAULT false`: a model read before 0307, or by an older image, gets them from its stored source the first time a view on it is framed (`lib/bim/model-bounds.ts`). |
 
 ### `bim_elements`
 
@@ -2522,7 +2522,7 @@ application exported the model and cannot be columns. Indexed on
 `(model_id, storey_name)`, `(model_id, global_id)`, and
 `gin (search_keys jsonb_ops)`.
 
-`bounds` (0306) is the element's box in IFC world metres, `[min x, min y, min z,
+`bounds` (0307) is the element's box in IFC world metres, `[min x, min y, min z,
 max x, max y, max z]`, read from the geometry kernel the viewer draws with
 (`lib/bim/element-bounds.ts`). `NULL` for an element without a shape, and for
 every element while the model's `bounds_read` is false. The server frames a

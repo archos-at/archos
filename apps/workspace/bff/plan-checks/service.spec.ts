@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ getHiddenFolderIds: vi.fn(async () => []) }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({

@@ -8,7 +8,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 import type { Document } from '@/lib/db/schema/documents'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/s3', () => ({ s3Client: { send: vi.fn() } }))
 vi.mock('@/lib/storage/bucket', () => ({ resolveDocumentBucket: (bucket: string | null) => bucket ?? 'grid-documents' }))
 vi.mock('@/lib/storage/discard', () => ({ discardObject: vi.fn(async () => undefined) }))

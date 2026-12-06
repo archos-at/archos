@@ -1892,7 +1892,7 @@ gives it the camera at create time: `frameBox` (`view-frame.ts`) looks from the
 south-west and above, in perspective with the viewer's 45° field, at the
 standoff that keeps every corner of the selection's box on screen with the
 viewer's Frame Selection slack (1.2). The box is the union of the elements'
-boxes in `bim_elements.bounds` (migration 0306), which the model's reading
+boxes in `bim_elements.bounds` (migration 0307), which the model's reading
 takes from the same geometry kernel the viewer draws with
 (`bim/element-bounds.ts`). A model read before those boxes were stored
 (`bim_models.bounds_read` false) gets them from its stored source the first

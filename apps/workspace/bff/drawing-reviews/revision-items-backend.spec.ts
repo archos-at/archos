@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend.test' }))
 vi.mock('@/lib/internal-auth', () => ({ internalServiceHeaders: () => ({ 'x-internal-service-token': 'token' }) }))
 
