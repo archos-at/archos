@@ -2,7 +2,7 @@
 
 ## Root Layout
 
-**File:** `frontends/ui/src/app/layout.tsx`
+**File:** `apps/workspace/app/layout.tsx`
 
 The root layout is an async server component that:
 
@@ -19,13 +19,13 @@ The root layout is an async server component that:
 </AppConfigProvider>
 ```
 
-Metadata: title template `%s — Piloti`, `robots: noindex, nofollow` (the app is behind sign-in; `app/robots.ts` explains why crawling stays allowed). Icons and the manifest come from the `app/` file conventions (`favicon.ico`, `icon.svg`, `apple-icon.png`, `manifest.ts`), all rendered from `shared/brand/piloti-mark.svg`.
+Metadata: title template `%s — ${PRODUCT_NAME}`, `robots: noindex, nofollow` (the app is behind sign-in; `app/robots.ts` explains why crawling stays allowed). Icons and the manifest come from the `app/` file conventions (`favicon.ico`, `icon.svg`, `apple-icon.png`, `manifest.ts`), all rendered from `packages/brand/mark.svg`.
 
 ---
 
 ## Providers Tree
 
-**File:** `frontends/ui/src/app/providers.tsx`
+**File:** `apps/workspace/app/providers.tsx`
 
 Nesting order (outermost to innermost):
 
@@ -55,7 +55,7 @@ AppConfigProvider
 
 ## MainLayout Component
 
-**File:** `frontends/ui/src/features/layout/components/MainLayout.tsx`
+**File:** `apps/workspace/ui/features/layout/components/MainLayout.tsx`
 
 Orchestrates all visible panels and areas. Accepts `isAuthenticated` and `onSignIn` props.
 
@@ -93,7 +93,7 @@ MainLayout reads from `useChatStore` via `useShallow`:
 
 Derives session list for the SessionsPanel, annotating each with:
 - `hasActiveDeepResearch` — a run message in the thread whose stored ledger is still live (`hasLiveRun`, `chat/lib/session-activity`).
-- `hasCompletedReport` — a run message whose ledger says `fertig` (`hasFinishedRun`).
+- `hasCompletedReport` — a run message whose ledger says `done` (`hasFinishedRun`).
 
 ### URL Sync
 
@@ -106,13 +106,13 @@ Uses `useSessionUrl` hook to sync the current conversation ID with URL query par
 - `handleDeleteSession` — deletes conversation + clears URL if it was the current.
 - `handleDeleteAllSessions` — deletes all + clears URL.
 
-Navigation is blocked (`isNavigationBlocked`) when streaming or waiting for a human interaction.
+Navigation is never blocked: the reader can open another chat or start a new one while a turn runs or waits for them, and that turn carries on in its own conversation ([chat flow](chat-flow.md)).
 
 ---
 
 ## Layout Store
 
-**File:** `frontends/ui/src/features/layout/store.ts`
+**File:** `apps/workspace/ui/features/layout/store.ts`
 
 Zustand store with `devtools` middleware, named `LayoutStore`.
 
@@ -126,8 +126,7 @@ Zustand store with `devtools` middleware, named `LayoutStore`.
 | `theme` | `ThemeMode` | `'system'` | UI theme |
 | `availableDataSources` | `DataSourceFromAPI[] \| null` | `null` | Data sources fetched from API (`null` = not loaded) |
 | `knowledgeLayerAvailable` | `boolean` | `false` | Whether file upload (knowledge layer) is available |
-| `dataSourcesLoading` | `boolean` | `false` | Loading state for data sources fetch |
-| `dataSourcesError` | `string \| null` | `null` | Error message from data sources fetch |
+| `sourceCatalog` | `SourceCatalog` | `{ phase: 'unknown' }` | Where the data-source fetch stands: `unknown` → `loading` → `ready` or `failed` (with `error`). Nothing that says "no sources" speaks before `ready` |
 
 ### Actions
 
@@ -155,7 +154,7 @@ Zustand store with `devtools` middleware, named `LayoutStore`.
 
 ### Types
 
-**File:** `frontends/ui/src/features/layout/types.ts`
+**File:** `apps/workspace/ui/features/layout/types.ts`
 
 ```typescript
 type ThemeMode = 'light' | 'dark' | 'system'

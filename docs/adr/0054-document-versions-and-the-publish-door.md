@@ -31,7 +31,7 @@ and "the office stands behind what this file says" are different sentences, and
 the second one had nowhere to live.
 
 The second gap became urgent because of what is about to be able to write.
-`docs/roadmap/piloti-writes-artifacts-and-approval.md` puts a chat turn's
+`docs/roadmap/agent-writes-artifacts-and-approval.md` puts a chat turn's
 Markdown into the project as a document. Two failure modes follow immediately if
 there is no editorial state: a machine-written document is indistinguishable
 from a checked one in the Files pane, and — the one that cannot be walked back —
@@ -165,6 +165,11 @@ AND namespaced, which keeps "indexed" and "purgeable" the same set. The OBJECT
 key stays flat and unchanged; the row's name and the key's basename are allowed
 to differ because the ingest dispatch now STATES the name (`file_name` on
 `POST /v1/ingest`) instead of letting the backend read it off the presigned URL.
+
+**Amended by [ADR-0200](0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md) (2026-11-26):** a user document is addressed by `documents.id`
+everywhere, the index included, so `filename` is a label and no longer the join
+key; a name is unique within its folder, and a same-name upload is a new version
+only in the same folder. The namespace for the agent's documents stands.
 
 **Provenance is metadata, never a `doc_class`.** Four keys —
 `authored_by`, `approved_by` (the approver's display name), `approved_at`,
@@ -344,6 +349,11 @@ itself teaches nobody what it cost to find them.
     path, charged in full for the object it keeps. The session shelf does not
     retry; there the mapped error is a `409`, object discarded.
 
+    *Amended by [ADR-0200](0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md) (2026-11-26):* the index's key is the folder and the
+    name's match key, so two first uploads race only within one folder; the
+    loser of a race is retried as the person chose (`onConflict`), never
+    replaced without that choice.
+
     That retry exposed a second hole. A re-upload's key used the version-1
     shortcut whenever `nextVersionNumber` read 1, and it reads 1 for a row
     with no version yet — the winner, between its insert and its version — so
@@ -483,7 +493,7 @@ itself teaches nobody what it cost to find them.
     ingest whose check lands between those two steps still saw the row. Every
     immediate delete now purges once more after the row is gone, which closes
     it: the project and Archiv deletes (`deleteDocument`,
-    `deleteArchivDocument`), the single chat-attachment delete
+    `deleteOfficeShelfDocument`), the single chat-attachment delete
     (`deleteSessionDocument`) and a whole chat's attachment purge
     (`purgeSessionDocuments`, `lib/session-documents/cleanup.ts`, for the rows
     that pass erased). An ingest that asked before the row went has indexed by
@@ -575,9 +585,56 @@ wire.
   `frontends/ui/src/lib/documents/version-content.ts`; who may review, in
   `frontends/ui/src/lib/documents/reviewers.ts`.
 - The design of record:
-  [`../roadmap/piloti-writes-artifacts-and-approval.md`](../roadmap/piloti-writes-artifacts-and-approval.md).
+  [`../roadmap/agent-writes-artifacts-and-approval.md`](../roadmap/agent-writes-artifacts-and-approval.md).
 - What it amends: [ADR-0047](0059-assignment-is-not-access.md).
 - The API-first doctrine this ships under: [ADR-0055](0055-api-first-workspace-primitives.md).
 - **Revisit when** a tenant asks for retention on superseded versions, or when
   the first non-Markdown deliverable needs a review round — the first is a
   policy table, the second is a renderer, and neither should reopen this record.
+
+## Update (2026-11-18): filing is the sign-off
+
+The product owner decided: **„Wer ablegt, segnet ab.“** When a person files a
+file or draft the agent made into the project, from the card („Ins Projekt
+ablegen“, „Im Projekt aktualisieren“) or through the agent's `file_draft`, which
+the agent calls only when the person asks, that person signs it off, exactly as
+their own upload does. The filing writes a version born `published`, with
+`origin = 'filing'` (migration 0249 widens `document_versions_published_is_approved`
+to `origin IN ('upload', 'filing')`) and the filer as `published_by`, and no
+approval nobody gave. The version list says „Abgelegt“.
+It no longer starts as `draft` and walks the review states.
+
+Why. The review round asked the person who had just said „leg das ins Projekt“
+to say it a second time, to themselves, on a separate button. A person who files
+a file is the assertion this record looks for, just as a person who uploads one
+is; the rule that the agent never publishes on its own stays true, because
+`file_draft` runs only at the person's request and the card is the person's
+gesture.
+
+What changed:
+
+- The transition table has an op `file`: `null → published` for a first filing,
+  `draft → published` for a filing again (the bytes are written into a draft
+  Fassung first, then published). Both run `ingestPublished`, so a filed agent
+  file is indexed and citable at once, with its provenance: `authored_by:
+  agent` and, as `approved_by` / `approved_at`, the person who filed it. The
+  grounding block reads „ARCHOS-Dokument · freigegeben von {Name} am {Datum}“,
+  and a citation of it carries the lane „ARCHOS-Dokument“. This is the
+  labelled-citation condition of 2026-08-20, met.
+- A new Fassung of a person's document from an agent file (`revise_file`, the
+  card's „Als neue Fassung ablegen“) is a person's filing too and lands the same
+  way.
+- No review notification is opened for a filing; `openReviewInbox` belongs to
+  `submit` alone. `file_draft` lost `submit` and `reviewer`, and the cards lost
+  „Zur Freigabe einreichen“ and every review-state line.
+- Provenance stays: the AI marking in the bytes, `authored_by = 'agent'`, the
+  `generated/` filename namespace, „Von ARCHOS erstellt“ on the card. A filed
+  Markdown document's footer says „Von ARCHOS erstellt“ and that the person who
+  filed it signed it off; only a draft's says „Entwurf, nicht freigegeben“
+  (`filedFooter` / `filedProse` in `branding.ts`).
+
+What did not change: the review states, the review round and its inbox stay for
+any document a person chooses to send for review. A background run that files
+its result without a person at hand (a task's report, a deep-research report)
+still files a `draft` and submits it to the person who asked, because nobody
+has signed it off.

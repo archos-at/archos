@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-08-25
 improvements:
   - >
     Piloti is built for a phone now, not merely resized for one. The numbers and

@@ -1,0 +1,790 @@
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+
+const mockLayoutState = vi.hoisted(() => ({
+  enabledDataSourceIds: ['web_search'],
+  availableDataSources: [{ id: 'web_search' }],
+  setEnabledDataSources: vi.fn(),
+}))
+vi.mock('@/features/layout/store', () => ({
+  useLayoutStore: { getState: () => mockLayoutState },
+}))
+
+vi.mock('@/features/documents/discard-session-resources', () => ({
+  discardSessionDocumentsResources: vi.fn(),
+}))
+
+const mockConversationsClient = vi.hoisted(() => ({
+  list: vi.fn(),
+  get: vi.fn(),
+  create: vi.fn(),
+  updateTitle: vi.fn(),
+  delete: vi.fn(),
+  deleteOwn: vi.fn(),
+  listMessages: vi.fn(),
+  listReadableMessages: vi.fn(async function (this: { listMessages: (id: string) => Promise<unknown[]> }, id: string) {
+    return { messages: await this.listMessages(id) }
+  }),
+  createMessage: vi.fn(),
+  createMessages: vi.fn(),
+  newestFrameAge: vi.fn().mockResolvedValue(null),
+}))
+vi.mock('@/adapters/api/conversations-client', () => ({
+  conversationsClient: mockConversationsClient,
+}))
+
+import { useChatStore } from '../store'
+import { forgetSideLoads } from './session-server-sync'
+import { isAwaitingServerMessages, markAwaitingServerMessages } from './chat-storage'
+import { isConversationOnServer, markConversationMinted, markConversationOnServer } from '../lib/conversation-on-server'
+import type { ChatMessage, Conversation } from '../types'
+import { readThreadPosition, rememberThreadPosition } from '@/features/layout/lib/thread-positions'
+
+let uniqueCounter = 0
+const uniqueId = (prefix: string) => `${prefix}_${++uniqueCounter}`
+
+const makeConversation = (overrides: Partial<Conversation> = {}): Conversation => ({
+  id: uniqueId('s_test'),
+  userId: 'user-1',
+  projectId: null,
+  title: 'Past chat',
+  messages: [],
+  createdAt: new Date('2026-07-01T09:00:00.000Z'),
+  updatedAt: new Date('2026-07-01T09:00:00.000Z'),
+  ...overrides,
+})
+
+const serverRow = (conversationId: string, id: string, role: 'user' | 'assistant', content: string) => ({
+  id,
+  conversationId,
+  role,
+  content,
+  metadata: { messageType: role === 'user' ? 'user' : 'agent_response' },
+  createdAt: '2026-07-01T10:00:00.000Z',
+})
+
+const resetStore = () => {
+  useChatStore.setState({
+    currentUserId: 'user-1',
+    currentConversation: null,
+    conversations: [],
+    projectId: null,
+    isStreaming: false,
+    isLoading: false,
+    pendingInteraction: null,
+    composerDrafts: {},
+  })
+}
+
+beforeEach(() => {
+  forgetSideLoads()
+  localStorage.clear()
+  vi.clearAllMocks()
+  mockConversationsClient.list.mockResolvedValue([])
+  mockConversationsClient.listMessages.mockResolvedValue([])
+  mockConversationsClient.create.mockResolvedValue(undefined)
+  mockConversationsClient.delete.mockResolvedValue(undefined)
+  mockConversationsClient.updateTitle.mockResolvedValue(undefined)
+  mockConversationsClient.createMessage.mockResolvedValue(undefined)
+  resetStore()
+})
+
+describe('selectConversation message repopulation', () => {
+  it('repopulates an empty past chat from the server history', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv] })
+    mockConversationsClient.listMessages.mockResolvedValue([
+      serverRow(conv.id, 'm1', 'user', 'What does OIB 2 require?'),
+      serverRow(conv.id, 'm2', 'assistant', 'OIB 2 covers fire safety.'),
+    ])
+
+    useChatStore.getState().selectConversation(conv.id)
+
+    await vi.waitFor(() => {
+      expect(useChatStore.getState().currentConversation?.messages).toHaveLength(2)
+    })
+
+    const messages = useChatStore.getState().currentConversation!.messages
+    expect(messages[0]).toMatchObject({ role: 'user', content: 'What does OIB 2 require?', messageType: 'user' })
+    expect(messages[1]).toMatchObject({ role: 'assistant', messageType: 'agent_response' })
+    expect(
+      useChatStore.getState().conversations.find((c) => c.id === conv.id)?.messages
+    ).toHaveLength(2)
+  })
+
+  it('does not fetch history for a chat that still has local messages', async () => {
+    const localMessage: ChatMessage = {
+      id: 'local-1',
+      role: 'user',
+      content: 'kept locally',
+      timestamp: new Date(),
+      messageType: 'user',
+    }
+    const conv = makeConversation({ messages: [localMessage] })
+    useChatStore.setState({ conversations: [conv] })
+
+    useChatStore.getState().selectConversation(conv.id)
+    await Promise.resolve()
+
+    expect(mockConversationsClient.listMessages).not.toHaveBeenCalled()
+    expect(useChatStore.getState().currentConversation?.messages).toEqual([localMessage])
+  })
+
+  it('keeps messages that arrived while the fetch was in flight, with the history under them', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv] })
+
+    let resolveFetch: (rows: unknown[]) => void = () => {}
+    mockConversationsClient.listMessages.mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve
+      })
+    )
+
+    useChatStore.getState().selectConversation(conv.id)
+
+    useChatStore.getState().addUserMessage('typed while fetching')
+
+    resolveFetch([
+      serverRow(conv.id, 'm1', 'user', 'earlier question'),
+      serverRow(conv.id, 'm2', 'assistant', 'earlier answer'),
+    ])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const messages = useChatStore.getState().currentConversation!.messages
+    expect(messages.map((m) => m.content)).toEqual([
+      'earlier question',
+      'earlier answer',
+      'typed while fetching',
+    ])
+    expect(
+      useChatStore.getState().conversations.find((c) => c.id === conv.id)?.messages
+    ).toHaveLength(3)
+    expect(isAwaitingServerMessages(conv.id)).toBe(false)
+  })
+
+  it('fetches the history of an awaiting chat that already holds a follow-up', async () => {
+    const followUp: ChatMessage = {
+      id: 'local-follow-up',
+      role: 'user',
+      content: 'follow-up',
+      timestamp: new Date('2026-07-02T09:00:00.000Z'),
+      messageType: 'user',
+    }
+    const conv = makeConversation({ messages: [followUp] })
+    useChatStore.setState({ conversations: [conv] })
+    markAwaitingServerMessages(conv.id)
+    mockConversationsClient.listMessages.mockResolvedValue([
+      serverRow(conv.id, 'm1', 'user', 'earlier question'),
+    ])
+
+    useChatStore.getState().selectConversation(conv.id)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(mockConversationsClient.listMessages).toHaveBeenCalledWith(conv.id)
+    expect(useChatStore.getState().currentConversation!.messages.map((m) => m.content)).toEqual([
+      'earlier question',
+      'follow-up',
+    ])
+    expect(isAwaitingServerMessages(conv.id)).toBe(false)
+  })
+
+  it('names the opening thread as pending until its history lands, in the same set as the messages', async () => {
+    const conv = makeConversation({ messages: [] })
+    useChatStore.setState({ conversations: [conv] })
+    markAwaitingServerMessages(conv.id)
+    let resolveFetch: (rows: unknown[]) => void = () => {}
+    mockConversationsClient.listMessages.mockReturnValue(new Promise((resolve) => (resolveFetch = resolve)))
+    const seen: Array<{ pending: string | null; count: number }> = []
+    const unsubscribe = useChatStore.subscribe((state) =>
+      seen.push({ pending: state.pendingMessagesFor, count: state.currentConversation?.messages.length ?? 0 })
+    )
+
+    useChatStore.getState().selectConversation(conv.id)
+    expect(useChatStore.getState().pendingMessagesFor).toBe(conv.id)
+
+    resolveFetch([serverRow(conv.id, 'm1', 'user', 'earlier question')])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    unsubscribe()
+
+    expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+    expect(seen.some((s) => s.pending === conv.id && s.count > 0)).toBe(false)
+  })
+
+  it('a thread reopened while its history is still on its way shows it loading, not the greeting', async () => {
+    const a = makeConversation({ messages: [] })
+    const b = makeConversation({ messages: [{ id: 'b1', role: 'user', content: 'b', timestamp: new Date(), messageType: 'user' }] })
+    useChatStore.setState({ conversations: [a, b] })
+    markAwaitingServerMessages(a.id)
+    let resolveFetch: (rows: unknown[]) => void = () => {}
+    mockConversationsClient.listMessages.mockReturnValue(new Promise((resolve) => (resolveFetch = resolve)))
+
+    useChatStore.getState().selectConversation(a.id)
+    useChatStore.getState().selectConversation(b.id)
+    expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+    useChatStore.getState().selectConversation(a.id)
+
+    expect(useChatStore.getState().pendingMessagesFor).toBe(a.id)
+    await vi.waitFor(() => expect(mockConversationsClient.listMessages).toHaveBeenCalled())
+    expect(mockConversationsClient.listMessages).toHaveBeenCalledTimes(1)
+
+    resolveFetch([serverRow(a.id, 'm1', 'user', 'earlier question')])
+    await vi.waitFor(() => expect(useChatStore.getState().currentConversation?.messages).toHaveLength(1))
+    expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+  })
+
+  it('a failed fetch stops naming the thread as pending', async () => {
+    const conv = makeConversation({ messages: [] })
+    useChatStore.setState({ conversations: [conv] })
+    markAwaitingServerMessages(conv.id)
+    mockConversationsClient.listMessages.mockRejectedValue(new Error('offline'))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    useChatStore.getState().selectConversation(conv.id)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(useChatStore.getState().pendingMessagesFor).toBeNull()
+  })
+})
+
+describe('server row lifecycle sync', () => {
+  it('removes the row only once the server confirmed the delete', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv] })
+    let confirm: () => void = () => {}
+    mockConversationsClient.delete.mockReturnValueOnce(new Promise<void>((resolve) => (confirm = resolve)))
+
+    const deleting = useChatStore.getState().deleteConversation(conv.id)
+    await vi.waitFor(() => expect(mockConversationsClient.delete).toHaveBeenCalledWith(conv.id))
+    expect(useChatStore.getState().conversations).toHaveLength(1)
+
+    confirm()
+    await deleting
+    expect(useChatStore.getState().conversations).toHaveLength(0)
+  })
+
+  it('keeps the row and rejects with the reason when the server refuses the delete', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    const refusal = Object.assign(new Error('This item is under a legal hold and cannot be deleted.'), {
+      status: 409,
+      reason: 'legal_hold',
+    })
+    mockConversationsClient.delete.mockRejectedValueOnce(refusal)
+
+    await expect(useChatStore.getState().deleteConversation(conv.id)).rejects.toBe(refusal)
+
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual([conv.id])
+    expect(useChatStore.getState().currentConversation?.id).toBe(conv.id)
+  })
+
+  it('forgets where the reader was in a deleted thread', async () => {
+    const conv = makeConversation()
+    const other = makeConversation()
+    useChatStore.setState({ conversations: [conv, other] })
+    rememberThreadPosition(conv.id, { atEnd: false, messageId: 'm1', offsetTop: 40 })
+    rememberThreadPosition(other.id, { atEnd: true })
+
+    await useChatStore.getState().deleteConversation(conv.id)
+    expect(readThreadPosition(conv.id)).toBeUndefined()
+    expect(readThreadPosition(other.id)).toEqual({ atEnd: true })
+
+    mockConversationsClient.deleteOwn.mockResolvedValueOnce({ deleted: [other.id], held: [] })
+    await useChatStore.getState().deleteAllConversations({ projectId: null })
+    expect(readThreadPosition(other.id)).toBeUndefined()
+  })
+
+  it('a listing that was already on its way does not bring a deleted chat back', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv] })
+    await useChatStore.getState().deleteConversation(conv.id)
+
+    mockConversationsClient.list.mockResolvedValueOnce([
+      { id: conv.id, title: 'Past chat', createdAt: '2026-07-01T09:00:00.000Z', updatedAt: '2026-07-01T09:00:00.000Z' },
+    ])
+    await useChatStore.getState().loadServerConversations(undefined, 'personal')
+
+    expect(useChatStore.getState().conversations).toHaveLength(0)
+  })
+
+  it('a reload drops a persisted chat the server no longer lists on that side, and keeps the other side', async () => {
+    const gone = makeConversation({ title: 'Deleted elsewhere' })
+    const kept = makeConversation({ title: 'Still there' })
+    const inProject = makeConversation({ projectId: '3f2504e0-4f89-11d3-9a0c-0305e82c3301' })
+    useChatStore.setState({ conversations: [gone, kept, inProject] })
+    mockConversationsClient.list.mockResolvedValueOnce([
+      { id: kept.id, title: 'Still there', createdAt: '2026-07-01T09:00:00.000Z', updatedAt: '2026-07-01T09:00:00.000Z' },
+    ])
+
+    await useChatStore.getState().loadServerConversations(undefined, 'personal')
+
+    expect(useChatStore.getState().conversations.map((c) => c.id).sort()).toEqual([kept.id, inProject.id].sort())
+  })
+
+  it('keeps the open chat even when the listing does not name it; only an explicit delete closes it', async () => {
+    const open = makeConversation({ title: 'Open draft' })
+    useChatStore.setState({ conversations: [open], currentConversation: open })
+    mockConversationsClient.list.mockResolvedValueOnce([])
+
+    await useChatStore.getState().loadServerConversations(undefined, 'personal')
+
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual([open.id])
+    expect(useChatStore.getState().currentConversation?.id).toBe(open.id)
+  })
+
+  it('an unscoped listing drops nothing: it does not name colleagues’ project chats the project listing brought', async () => {
+    const colleagues = makeConversation({ projectId: '3f2504e0-4f89-11d3-9a0c-0305e82c3301' })
+    const personal = makeConversation()
+    useChatStore.setState({ conversations: [colleagues, personal] })
+    mockConversationsClient.list.mockResolvedValueOnce([])
+
+    await useChatStore.getState().loadServerConversations()
+
+    expect(useChatStore.getState().conversations.map((c) => c.id).sort()).toEqual([colleagues.id, personal.id].sort())
+  })
+
+  it('keeps a chat the server confirmed only after the listing had started', async () => {
+    const fresh = makeConversation({ createdAt: new Date('2026-07-01T08:00:00.000Z') })
+    useChatStore.setState({ conversations: [fresh] })
+    markConversationMinted(fresh.id)
+    let answer: (rows: unknown[]) => void = () => {}
+    mockConversationsClient.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+
+    const loading = useChatStore.getState().loadServerConversations(undefined, 'personal')
+    await vi.waitFor(() => expect(mockConversationsClient.list).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 2))
+    markConversationOnServer(fresh.id)
+    answer([])
+    await loading
+
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual([fresh.id])
+  })
+
+  it('an empty listing still drops the persisted chats of that side', async () => {
+    useChatStore.setState({ conversations: [makeConversation(), makeConversation()] })
+    mockConversationsClient.list.mockResolvedValueOnce([])
+
+    await useChatStore.getState().loadServerConversations(undefined, 'personal')
+
+    expect(useChatStore.getState().conversations).toHaveLength(0)
+  })
+
+  it('syncs a rename to the server row', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv] })
+
+    useChatStore.getState().updateConversationTitle(conv.id, 'Renamed chat')
+
+    await vi.waitFor(() => {
+      expect(mockConversationsClient.updateTitle).toHaveBeenCalledWith(conv.id, 'Renamed chat')
+    })
+  })
+})
+
+describe('loadServerConversations merge', () => {
+  it('keeps the local title when the server row has none, and normalizes dates', async () => {
+    const conv = makeConversation({ title: 'Locally generated title' })
+    useChatStore.setState({ conversations: [conv] })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: conv.id,
+        title: null,
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    const merged = useChatStore.getState().conversations.find((c) => c.id === conv.id)!
+    expect(merged.title).toBe('Locally generated title')
+    expect(merged.createdAt).toBeInstanceOf(Date)
+    expect(merged.updatedAt).toBeInstanceOf(Date)
+  })
+
+  it('marks a conversation the server lists without its messages until they are fetched', async () => {
+    const id = uniqueId('s_server_only')
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id,
+        title: 'Vom anderen Gerät',
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+    expect(isAwaitingServerMessages(id)).toBe(true)
+
+    mockConversationsClient.listMessages.mockResolvedValue([serverRow(id, 'm1', 'user', 'Frage')])
+    await useChatStore.getState().hydrateConversationMessages(id)
+    expect(isAwaitingServerMessages(id)).toBe(false)
+  })
+
+  it('carries jobId through the merge, so job threads stay out of the chat list', async () => {
+    useChatStore.setState({ conversations: [] })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: 's_from_a_job',
+        title: 'Weekly OIB scan',
+        createdBy: 'user-1',
+        projectId: 'proj-1',
+        jobId: 'job-1',
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+      {
+        id: 's_from_a_person',
+        title: 'A real chat',
+        createdBy: 'user-1',
+        projectId: 'proj-1',
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    const stored = useChatStore.getState().conversations
+    expect(stored.find((c) => c.id === 's_from_a_job')?.jobId).toBe('job-1')
+    expect(stored.find((c) => c.id === 's_from_a_person')?.jobId).toBeNull()
+  })
+
+  it('hides job threads from the chat list without making them unreachable', async () => {
+    useChatStore.setState({ conversations: [], currentUserId: 'user-1', projectId: 'proj-1' })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: 's_from_a_job',
+        title: 'Weekly OIB scan',
+        createdBy: 'user-1',
+        projectId: 'proj-1',
+        jobId: 'job-1',
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+      {
+        id: 's_from_a_person',
+        title: 'A real chat',
+        createdBy: 'user-1',
+        projectId: 'proj-1',
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    const listed = useChatStore.getState().getUserConversations().map((c) => c.id)
+    expect(listed).toContain('s_from_a_person')
+    expect(listed).not.toContain('s_from_a_job')
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toContain('s_from_a_job')
+  })
+
+  it('preserves the local per-session data-source selection across the merge', async () => {
+    const conv = makeConversation({ enabledDataSourceIds: [] })
+    useChatStore.setState({ conversations: [conv] })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: conv.id,
+        title: 'Past chat',
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    const merged = useChatStore.getState().conversations.find((c) => c.id === conv.id)!
+    expect(merged.enabledDataSourceIds).toEqual([])
+  })
+
+  it('claims a conversation shared by a colleague for the current user', async () => {
+    useChatStore.setState({ currentUserId: 'user-anna', conversations: [] })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: 's_shared_1',
+        title: 'Brandschutz Halle 3',
+        createdBy: 'user-matthias',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-02T09:00:00.000Z',
+      },
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    const merged = useChatStore.getState().conversations.find((c) => c.id === 's_shared_1')!
+    expect(merged.userId).toBe('user-anna')
+    expect(useChatStore.getState().getUserConversations().map((c) => c.id)).toContain('s_shared_1')
+
+    useChatStore.getState().selectConversation('s_shared_1')
+    expect(useChatStore.getState().currentConversation?.id).toBe('s_shared_1')
+  })
+
+  it('repopulates the restored current conversation when its messages were pruned', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.list.mockResolvedValue([
+      {
+        id: conv.id,
+        title: 'Past chat',
+        createdBy: 'user-1',
+        projectId: null,
+        createdAt: '2026-07-01T09:00:00.000Z',
+        updatedAt: '2026-07-01T09:00:00.000Z',
+      },
+    ])
+    mockConversationsClient.listMessages.mockResolvedValue([
+      serverRow(conv.id, 'm1', 'user', 'pruned locally, kept on server'),
+    ])
+
+    await useChatStore.getState().loadServerConversations()
+
+    await vi.waitFor(() => {
+      expect(useChatStore.getState().currentConversation?.messages).toHaveLength(1)
+    })
+    expect(useChatStore.getState().currentConversation!.messages[0].content).toBe(
+      'pruned locally, kept on server'
+    )
+  })
+})
+
+const message = (id: string): ChatMessage => ({
+  id,
+  role: 'user',
+  content: `msg ${id}`,
+  timestamp: new Date(),
+  messageType: 'user',
+})
+
+describe('_appendMessage conversation ensure', () => {
+  it('creates the server conversation only once for concurrent appends', async () => {
+    const conv = makeConversation({ title: 'Race chat' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+
+    await Promise.all([
+      useChatStore.getState()._appendMessage(message('m1')),
+      useChatStore.getState()._appendMessage(message('m2')),
+    ])
+
+    expect(mockConversationsClient.create).toHaveBeenCalledTimes(1)
+    expect(mockConversationsClient.createMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('creates without listing first: the create is the idempotent check', async () => {
+    mockConversationsClient.list.mockRejectedValue(new Error('429'))
+    const conv = makeConversation({ title: 'Direct chat', projectId: 'p1' })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+
+    await useChatStore.getState()._appendMessage(message('m1'))
+
+    expect(mockConversationsClient.list).not.toHaveBeenCalled()
+    expect(mockConversationsClient.create).toHaveBeenCalledWith(conv.id, 'Direct chat', 'p1', null, undefined)
+    expect(mockConversationsClient.createMessage).toHaveBeenCalledWith(
+      conv.id,
+      expect.objectContaining({ id: 'm1' })
+    )
+  })
+
+  it('creates a chat switched to temporary before its first message as temporary (ADR-0180)', async () => {
+    const conv = makeConversation({ title: 'Vertraulich', projectId: 'p1', temporary: true })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+
+    await useChatStore.getState()._appendMessage(message('m1'))
+
+    expect(mockConversationsClient.create).toHaveBeenCalledWith(conv.id, 'Vertraulich', 'p1', null, true)
+  })
+
+  it('retries the create on the next append when it failed', async () => {
+    const conv = makeConversation()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.create.mockRejectedValueOnce(new Error('503'))
+
+    await useChatStore.getState()._appendMessage(message('m1'))
+    expect(mockConversationsClient.createMessage).not.toHaveBeenCalled()
+
+    await useChatStore.getState()._appendMessage(message('m2'))
+    expect(mockConversationsClient.create).toHaveBeenCalledTimes(2)
+    expect(mockConversationsClient.createMessage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a chat minted in this page', () => {
+  it('is not on the server until its create succeeds, and is afterwards', async () => {
+    const id = useChatStore.getState().ensureSession()!
+    expect(isConversationOnServer(id)).toBe(false)
+
+    mockConversationsClient.create.mockRejectedValueOnce(new Error('429'))
+    await useChatStore.getState()._appendMessage(message('m1'))
+    expect(isConversationOnServer(id)).toBe(false)
+
+    await useChatStore.getState()._appendMessage(message('m2'))
+    expect(isConversationOnServer(id)).toBe(true)
+  })
+
+  it('a conversation the server listed was never minted here, so it is on the server', async () => {
+    mockConversationsClient.list.mockResolvedValue([
+      { id: 's_listed', createdBy: 'user-1', title: 'Alt', createdAt: '2026-07-01', updatedAt: '2026-07-01' },
+    ])
+    await useChatStore.getState().loadServerConversations()
+    expect(isConversationOnServer('s_listed')).toBe(true)
+  })
+})
+
+describe('a turn a reload cut off', () => {
+  const question = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({
+    id: 'u1',
+    role: 'user',
+    content: 'What is the height limit?',
+    timestamp: new Date('2026-07-01T10:00:00.000Z'),
+    messageType: 'user',
+    ...overrides,
+  })
+
+  it('is left for the socket to attach from its first event, the question being the turn', () => {
+    const conv = makeConversation({ messages: [question()] })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+
+    useChatStore.getState().restoreSessionState(conv)
+
+    expect(useChatStore.getState().resumableTurn).toEqual({ conversationId: conv.id, turnId: 'u1' })
+    expect(mockConversationsClient.listMessages).not.toHaveBeenCalled()
+    expect(useChatStore.getState().isStreaming).toBe(false)
+  })
+
+  it('resumes the turn of an open prompt by the turn the prompt belongs to', () => {
+    const prompt: ChatMessage = {
+      id: 'p1',
+      role: 'assistant',
+      content: 'Welcher Kern?',
+      timestamp: new Date('2026-07-01T10:01:00.000Z'),
+      messageType: 'prompt',
+      promptId: 'i1',
+      promptParentId: 'u1',
+    }
+    const conv = makeConversation({ messages: [question(), prompt] })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+
+    useChatStore.getState().restoreSessionState(conv)
+
+    expect(useChatStore.getState().resumableTurn).toEqual({ conversationId: conv.id, turnId: 'u1' })
+  })
+
+  it("leaves a colleague's open question to its asker", () => {
+    const conv = makeConversation({ messages: [question({ authorUserId: 'user-2' })] })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+
+    useChatStore.getState().restoreSessionState(conv)
+
+    expect(useChatStore.getState().resumableTurn).toBeNull()
+  })
+
+  it('carries on a turn still running here instead of resuming it', () => {
+    const conv = makeConversation({ messages: [question()] })
+    useChatStore.setState({ conversations: [conv], currentConversation: conv, resumableTurn: null, turns: {} })
+    useChatStore.getState().beginTurn(conv.id, 'u1')
+    useChatStore.setState({ isStreaming: false })
+
+    useChatStore.getState().restoreSessionState(conv)
+
+    expect(useChatStore.getState().isStreaming).toBe(true)
+    expect(useChatStore.getState().resumableTurn).toBeNull()
+  })
+})
+
+describe('waiting for the server’s answer to a turn this page lost', () => {
+  const lostTurn = () =>
+    makeConversation({
+      messages: [
+        {
+          id: 'u1',
+          role: 'user',
+          content: 'What is the height limit?',
+          timestamp: new Date('2026-07-01T10:00:00.000Z'),
+          messageType: 'user',
+        } as ChatMessage,
+      ],
+    })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    mockConversationsClient.newestFrameAge.mockResolvedValue(null)
+  })
+
+  it('keeps waiting while the turn still beats, and takes the answer when it lands', async () => {
+    vi.useFakeTimers()
+    const conv = lostTurn()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.newestFrameAge.mockResolvedValue(5_000)
+    mockConversationsClient.listMessages
+      .mockResolvedValueOnce([serverRow(conv.id, 'u1', 'user', 'q')])
+      .mockResolvedValueOnce([serverRow(conv.id, 'u1', 'user', 'q')])
+      .mockResolvedValue([
+        serverRow(conv.id, 'u1', 'user', 'q'),
+        serverRow(conv.id, 'a1', 'assistant', 'The limit is 12 m.'),
+      ])
+
+    const outcome = useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')
+    expect(useChatStore.getState().isRecoveryPending).toBe(true)
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(await outcome).toBe('recovered')
+    expect(useChatStore.getState().isRecoveryPending).toBe(false)
+    const messages = useChatStore.getState().currentConversation!.messages
+    expect(messages.some((m) => m.id === 'a1')).toBe(true)
+  })
+
+  it('says nothing is coming once the turn has gone quiet', async () => {
+    const conv = lostTurn()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.newestFrameAge.mockResolvedValue(5 * 60_000)
+    mockConversationsClient.listMessages.mockResolvedValue([serverRow(conv.id, 'u1', 'user', 'q')])
+
+    expect(await useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')).toBe('nothing')
+    expect(useChatStore.getState().isRecoveryPending).toBe(false)
+  })
+
+  it('runs one wait per conversation: a second caller is told it is superseded', async () => {
+    const conv = lostTurn()
+    useChatStore.setState({ conversations: [conv], currentConversation: conv })
+    mockConversationsClient.newestFrameAge.mockResolvedValue(5 * 60_000)
+    mockConversationsClient.listMessages.mockResolvedValue([serverRow(conv.id, 'u1', 'user', 'q')])
+
+    const first = useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')
+    const second = useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')
+
+    expect(await second).toBe('superseded')
+    expect(await first).toBe('nothing')
+    expect(await useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')).toBe('nothing')
+  })
+
+  it('keeps the checking line up until the last of two waits ends', async () => {
+    vi.useFakeTimers()
+    const conv = lostTurn()
+    const other = makeConversation({ id: 'conv-other', messages: lostTurn().messages })
+    useChatStore.setState({ conversations: [conv, other], currentConversation: conv })
+    mockConversationsClient.listMessages.mockResolvedValue([serverRow(conv.id, 'u1', 'user', 'q')])
+    mockConversationsClient.newestFrameAge.mockImplementation(async (id: string) =>
+      id === conv.id ? 5 * 60_000 : 5_000
+    )
+
+    const quiet = useChatStore.getState()._awaitServerAnswer(conv.id, 'u1')
+    const beating = useChatStore.getState()._awaitServerAnswer(other.id, 'u1')
+    expect(await quiet).toBe('nothing')
+    expect(useChatStore.getState().isRecoveryPending).toBe(true)
+
+    mockConversationsClient.newestFrameAge.mockResolvedValue(5 * 60_000)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await beating).toBe('nothing')
+    expect(useChatStore.getState().isRecoveryPending).toBe(false)
+  })
+})

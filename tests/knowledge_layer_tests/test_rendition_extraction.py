@@ -1,15 +1,3 @@
-"""A Word or presentation file is indexed from its PDF rendition, only (ADR-0071).
-
-``POST /v1/ingest`` hands the job ``config["extraction_paths"]`` when the BFF
-sent ``extraction_ref``: a deferred download (or, from other callers, a local
-path) of ``_render.pdf``. The pipeline reads every byte from the rendition
-through its PDF path, identity (``file_name``) stays the original's, and a pptx
-original adds its speaker notes. Without a rendition such a file fails with
-``office_rendition_required``: there is no second way to read it. Layers: the
-notes companion; ``knowledge_layer.renditions``; ``_run_ingestion`` end to end
-with the heavy collaborators (embedder, vector index, VLM, pdfplumber) mocked.
-"""
-
 from __future__ import annotations
 
 import threading
@@ -19,20 +7,24 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.llamaindex import adapter
-from knowledge_layer.llamaindex import office_extractors
-from knowledge_layer.llamaindex.adapter import LlamaIndexIngestor
-from knowledge_layer.renditions import OFFICE_RENDITION_REQUIRED
-from knowledge_layer.renditions import align_extraction_paths
-from knowledge_layer.renditions import requires_rendition
+from knowledge_layer.ingest import OFFICE_RENDITION_REQUIRED
+from knowledge_layer.ingest import LlamaIndexIngestor
+from knowledge_layer.ingest import align_extraction_paths
+from knowledge_layer.ingest import office_extractors
+from knowledge_layer.ingest import pdf_rasters
+from knowledge_layer.ingest import pdf_text
+from knowledge_layer.ingest import requires_rendition
+from knowledge_layer.ingest import vision_credentials
+from knowledge_layer.ingest import vision_reads
+from knowledge_layer_testing.vector_store import FakeEmbedder
+from knowledge_layer_testing.vector_store import capture_indexed_documents
 
-from aiq_agent.common.credential_resolution import ResolvedCredential
+from agent.common.credential_resolution import ResolvedCredential
 
 pptx = pytest.importorskip("pptx")
 
 
 def _deck(path, *, hide_second: bool = False) -> None:
-    """Three slides with notes; slide 2 optionally hidden (``show="0"``)."""
     presentation = pptx.Presentation()
     for number, note in enumerate(["Fluchtwege zeigen", "Interne Notiz", "Stiegenhaus 2 betonen"], start=1):
         slide = presentation.slides.add_slide(presentation.slide_layouts[1])
@@ -55,11 +47,6 @@ def _minimal_docx(path) -> None:
         )
 
 
-# =============================================================================
-# The notes companion
-# =============================================================================
-
-
 class TestSpeakerNotesCompanion:
     def test_notes_only_one_unit_per_slide_labelled_by_page(self, tmp_path):
         path = tmp_path / "tmp123.pptx"
@@ -69,15 +56,12 @@ class TestSpeakerNotesCompanion:
 
         assert [d.metadata["page_label"] for d in docs] == ["1", "2", "3"]
         assert "Fluchtwege zeigen" in docs[0].text
-        # The rendition already indexed the slide text; the notes unit must not repeat it.
         assert all("Folientitel" not in d.text for d in docs)
         assert {d.metadata["file_name"] for d in docs} == {"Vortrag.pptx"}
         assert {d.metadata["file_size"] for d in docs} == {42}
         assert {d.metadata["content_type"] for d in docs} == {"text"}
 
     def test_a_hidden_slide_is_skipped_and_does_not_shift_the_pages(self, tmp_path):
-        """LibreOffice leaves hidden slides out of the PDF, so the deck's slide 3
-        is the rendition's page 2, and that is where a citation must land."""
         path = tmp_path / "deck.pptx"
         _deck(path, hide_second=True)
 
@@ -112,11 +96,6 @@ class TestRequiresRendition:
         assert requires_rendition("Bericht", "/tmp/tmpabc.docx")
 
 
-# =============================================================================
-# submit_job's lockstep alignment
-# =============================================================================
-
-
 class TestAlignExtractionPaths:
     def test_a_skipped_original_takes_its_rendition_with_it(self, tmp_path):
         orphan = tmp_path / "orphan.pdf"
@@ -147,15 +126,10 @@ class TestAlignExtractionPaths:
         assert config["extraction_paths"] == ["/tmp/a.pdf", None]
 
 
-# =============================================================================
-# Through _run_ingestion
-# =============================================================================
-
-
 @pytest.fixture
 def summary_db(tmp_path):
-    from aiq_agent.knowledge import configure_summary_db
-    from aiq_agent.knowledge import factory
+    from agent.knowledge import configure_summary_db
+    from agent.knowledge import factory
 
     factory._document_metadata_store = None
     configure_summary_db(f"sqlite:///{tmp_path / 'summaries.db'}")
@@ -164,18 +138,15 @@ def summary_db(tmp_path):
 
 
 @pytest.fixture
-def ingestor(tmp_path, monkeypatch):
+def ingestor(tmp_path, monkeypatch, qdrant_store):
     llm = MagicMock()
     llm.invoke.side_effect = lambda prompt: MagicMock(
         content='["Bericht"]' if "klassifizierst" in prompt else "Ein Bericht zur Baubesprechung."
     )
-    ing = LlamaIndexIngestor(
-        {"persist_dir": str(tmp_path / "chroma"), "generate_summary": True, "summary_llm": llm, "extract_images": True}
-    )
-    ing._embed_model = MagicMock()
+    ing = LlamaIndexIngestor({"generate_summary": True, "summary_llm": llm, "extract_images": True})
+    ing._embed_model = FakeEmbedder()
     ing._initialized = True
-    monkeypatch.setattr("llama_index.core.VectorStoreIndex", MagicMock())
-    monkeypatch.setattr("llama_index.core.Settings", MagicMock())
+    capture_indexed_documents(monkeypatch, into=_INDEXED)
     return ing
 
 
@@ -190,33 +161,24 @@ def _wait_terminal(ing, job_id, timeout=30):
 
 
 def _gone(path, timeout=5) -> bool:
-    """Whether ``path`` is deleted within ``timeout``.
-
-    The job reports its terminal status before its ``finally`` deletes the temp
-    files, so an assertion made the instant the status turns terminal races the
-    cleanup; it failed intermittently in the full suite and never alone.
-    """
     deadline = time.time() + timeout
     while path.exists() and time.time() < deadline:
         time.sleep(0.02)
     return not path.exists()
 
 
-def _indexed_documents():
-    import llama_index.core
+_INDEXED: list[list] = []
 
-    documents = []
-    for call in llama_index.core.VectorStoreIndex.from_documents.call_args_list:
-        documents.extend(call.args[0])
-    return documents
+
+def _indexed_documents():
+    return [document for documents in _INDEXED for document in documents]
 
 
 @pytest.fixture
 def pdf_pipeline(monkeypatch):
-    """Stub the PDF stages, recording which path each one was handed."""
     read: dict[str, list[str]] = {"text": [], "images": [], "pages": []}
     cred = ResolvedCredential(api_key="vlm-key", base_url="https://vlm.test/v1", model="test-vlm", source="env")
-    monkeypatch.setattr(adapter, "resolve_vlm_credential", lambda organization_id=None: cred)
+    monkeypatch.setattr(vision_credentials, "resolve_vlm_credential", lambda organization_id=None: cred)
 
     def _text(path):
         read["text"].append(path)
@@ -227,25 +189,29 @@ def pdf_pipeline(monkeypatch):
 
     def _images(path, *args, **kwargs):
         read["images"].append(path)
-        return [
-            {
-                "image_bytes": b"\xff\xd8raster",
-                "page_number": 2,
-                "image_index": 0,
-                "format": "jpeg",
-                "width": 800,
-                "height": 600,
-            }
-        ]
+        return (
+            [
+                {
+                    "image_bytes": b"\xff\xd8raster",
+                    "page_number": 2,
+                    "image_index": 0,
+                    "format": "jpeg",
+                    "width": 800,
+                    "height": 600,
+                }
+            ],
+            0,
+            0,
+        )
 
     def _pages(path, *args, **kwargs):
         read["pages"].append(path)
         return []
 
-    monkeypatch.setattr(adapter, "_extract_text_from_pdf", _text)
-    monkeypatch.setattr(adapter, "_extract_images_from_pdf", _images)
-    monkeypatch.setattr(adapter, "analyze_visual", lambda *a, **k: ("image", "Ein Schnitt A-A.", {}))
-    import knowledge_layer.llamaindex.processing as processing_module
+    monkeypatch.setattr(pdf_text, "_extract_text_from_pdf", _text)
+    monkeypatch.setattr(pdf_rasters, "_extract_image_records", _images)
+    monkeypatch.setattr(vision_reads, "analyze_visual", lambda *a, **k: ("image", "Ein Schnitt A-A.", {}))
+    import knowledge_layer.ingest.processing as processing_module
 
     monkeypatch.setattr(processing_module, "render_visual_pages_no_vlm", _pages)
     return read
@@ -288,7 +254,6 @@ class TestRunIngestionFromRendition:
         assert "Originaltext" not in " ".join(d.text for d in documents)
         [image] = [d for d in documents if d.metadata["content_type"] == "image"]
         assert image.metadata["page_label"] == "2"
-        # The job owns both temp files and deletes both.
         assert _gone(original)
         assert _gone(rendition)
 
@@ -308,14 +273,11 @@ class TestRunIngestionFromRendition:
         assert {d.metadata["file_name"] for d in documents} == {"Vortrag.pptx"}
         notes = [d for d in documents if "Notizen des Vortragenden" in d.text]
         assert [d.metadata["page_label"] for d in notes] == ["1", "2", "3"]
-        # The slide text came from the rendition (stubbed), never from python-pptx.
         assert all("Folientitel" not in d.text for d in documents)
 
     def test_without_a_rendition_the_file_fails_with_a_stable_reason(
         self, tmp_path, ingestor, summary_db, pdf_pipeline
     ):
-        """No second way to read a Word file: no rendition, no index, and a
-        reason the failed-document UX can key on."""
         original = tmp_path / "tmp_upload.docx"
         _minimal_docx(original)
 
@@ -357,13 +319,7 @@ class TestRunIngestionFromRendition:
         assert document.metadata["content_type"] == "table"
 
 
-# =============================================================================
-# Downloads the route deferred to the job
-# =============================================================================
-
-
 def _deferred(path):
-    """A stand-in for aiq_api's DeferredObjectDownload: writes a PDF and returns its path."""
 
     def _download():
         path.write_bytes(b"%PDF-1.4\n% downloaded rendition\n")
@@ -396,10 +352,8 @@ class TestDeferredDownloads:
         assert _wait_terminal(ingestor, job_id).is_success
 
         assert pdf_pipeline["text"] == [str(downloaded)]
-        # One download serves the thumbnail as well.
         assert drawn == [str(downloaded)]
         assert {d.metadata["file_name"] for d in _indexed_documents()} == {"Bericht.docx"}
-        # The job made the file, so the job deletes it, cleanup_files or not.
         assert _gone(downloaded)
         assert original.exists()
 
@@ -423,20 +377,15 @@ class TestDeferredDownloads:
         assert all("X-Amz-Signature" not in record.getMessage() for record in caplog.records)
 
 
-# =============================================================================
-# The original, downloaded by the job (knowledge_layer.deferred_files)
-# =============================================================================
-
 _SIGNED_ORIGINAL = "http://seaweed/bucket/doc/object?X-Amz-Signature=secret-original"
 
 
 def _object_store_get(content: bytes, content_type: str, *, gate: threading.Event | None = None):
-    """An ``httpx.get`` stand-in for the object store, optionally held until ``gate`` is set."""
     import httpx
 
     calls: list[str] = []
 
-    def _get(url, **kwargs):
+    def _get(_client, url, **kwargs):
         calls.append(url)
         assert kwargs["follow_redirects"] is False
         if gate is not None:
@@ -450,15 +399,18 @@ def _object_store_get(content: bytes, content_type: str, *, gate: threading.Even
 
 
 class TestDeferredOriginal:
-    """What ``POST /v1/ingest`` hands the job: the original as a download, not a path."""
+    @pytest.fixture(autouse=True)
+    def _object_store_configured(self, monkeypatch):
+        monkeypatch.setenv("SEAWEED_ENDPOINT", "http://seaweed")
+        monkeypatch.delenv("SEAWEED_PUBLIC_ENDPOINT", raising=False)
 
     def test_the_job_downloads_the_original_ingests_it_and_deletes_it(
         self, tmp_path, monkeypatch, ingestor, summary_db, pdf_pipeline, caplog
     ):
-        from aiq_api.routes.ingest import DeferredObjectDownload
+        from agent_host.routes.ingest import DeferredObjectDownload
 
         get, calls = _object_store_get(b"%PDF-1.4\n% original\n", "application/pdf")
-        monkeypatch.setattr("httpx.get", get)
+        monkeypatch.setattr("httpx.Client.get", get)
         drawn: list[str] = []
         monkeypatch.setattr(
             LlamaIndexIngestor, "_generate_and_upload_thumbnail", staticmethod(lambda path, url: drawn.append(path))
@@ -476,10 +428,8 @@ class TestDeferredOriginal:
         assert _wait_terminal(ingestor, job_id).is_success
 
         assert calls == [_SIGNED_ORIGINAL]
-        # The suffix came from the response's content type: the object path has none.
         [read] = pdf_pipeline["text"]
         assert read.endswith(".pdf")
-        # The thumbnail is drawn from the same download, before extraction.
         assert drawn == [read]
         assert {d.metadata["file_name"] for d in _indexed_documents()} == {"Plan.pdf"}
         assert _gone(Path(read))
@@ -488,7 +438,7 @@ class TestDeferredOriginal:
     def test_a_failed_download_fails_the_file_with_a_stable_reason(
         self, tmp_path, ingestor, summary_db, pdf_pipeline, caplog
     ):
-        from knowledge_layer.deferred_files import ORIGINAL_DOWNLOAD_FAILED
+        from knowledge_layer.ingest import ORIGINAL_DOWNLOAD_FAILED
 
         rendition_calls: list[str] = []
 
@@ -509,19 +459,16 @@ class TestDeferredOriginal:
         assert status.file_details[0].file_name == "Bericht.docx"
         assert status.file_details[0].error_message == ORIGINAL_DOWNLOAD_FAILED
         assert status.file_details[0].error_message.startswith("original_download_failed:")
-        # No original, no use for its rendition: it is never fetched.
         assert rendition_calls == []
         assert pdf_pipeline["text"] == []
         assert all("secret-original" not in record.getMessage() for record in caplog.records)
 
     def test_the_job_is_live_while_it_downloads(self, tmp_path, monkeypatch, ingestor, summary_db, pdf_pipeline):
-        """A retried dispatch that lands while the job is still downloading
-        (on this replica or another) finds the job and joins it."""
-        from aiq_api.routes.ingest import DeferredObjectDownload
+        from agent_host.routes.ingest import DeferredObjectDownload
 
         gate = threading.Event()
         get, calls = _object_store_get(b"%PDF-1.4\n", "application/pdf", gate=gate)
-        monkeypatch.setattr("httpx.get", get)
+        monkeypatch.setattr("httpx.Client.get", get)
 
         job_id = ingestor.submit_job(
             [DeferredObjectDownload(_SIGNED_ORIGINAL)],
@@ -540,12 +487,10 @@ class TestDeferredOriginal:
         assert ingestor.find_live_job("k-plan") is None
 
     def test_local_paths_are_untouched(self, tmp_path, ingestor, summary_db, pdf_pipeline):
-        """Every other caller (the multipart upload, the OIB sync) hands paths."""
         original = _rendition(tmp_path)
 
         job_id = ingestor.submit_job([str(original)], "proj_1", config={"original_filenames": ["Plan.pdf"]})
         assert _wait_terminal(ingestor, job_id).is_success
 
         assert pdf_pipeline["text"] == [str(original)]
-        # Not the job's file without cleanup_files.
         assert original.exists()

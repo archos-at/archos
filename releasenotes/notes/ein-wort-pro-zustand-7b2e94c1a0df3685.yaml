@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-17
 fixes:
   - >
     Each document state now has one name everywhere: Zitierbar, and Wird

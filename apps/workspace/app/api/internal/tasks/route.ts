@@ -1,0 +1,61 @@
+import { ForbiddenError } from '@/lib/api/errors'
+import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
+import {
+  requireEnvelopeProject,
+  requirePinnedSession,
+  requireVerifiedContext,
+} from '@/lib/api/internal-envelope'
+import { withTenant } from '@/lib/db/tenant-context'
+import { delegateTask } from '@/lib/tasks/delegation'
+import { internalTaskRequestSchema, parseTaskDue } from '@/lib/tasks/wire'
+
+export const POST = internalApiRoute(
+  'tasks',
+  async ({ request }) => {
+    const context = requireVerifiedContext(request)
+    const body = await parseJsonBody(request, internalTaskRequestSchema)
+    const session = await requirePinnedSession(context)
+    requireEnvelopeProject(context, body.projectId)
+
+    if (!(await isTaskAutomationEnabledForOrg(context.organizationId))) {
+      throw new ForbiddenError(
+        'Tasks and schedules are not available in this workspace. ' +
+          'Answer the question directly in the conversation instead.',
+      )
+    }
+
+    const dueAt = parseTaskDue(body.due)
+
+    return withTenant({ organizationId: context.organizationId, userId: context.userId }, async () => {
+      const result = await delegateTask(session, {
+        projectId: body.projectId,
+        kind: body.kind,
+        goal: body.goal,
+        dueAt,
+        cadence: body.cadence
+          ? { cron: body.cadence, timezone: body.cadenceTimezone }
+          : null,
+        conversationId: context.conversationId,
+      })
+      const { definition, run } = result
+      return {
+        taskId: definition.id,
+        kind: body.kind,
+        title: definition.title,
+        status: run ? run.status : 'scheduled',
+        conversationId: run?.conversationId ?? null,
+        dueAt: definition.dueAt ? definition.dueAt.toISOString() : null,
+        scheduled: run === null,
+        nextRunAt: definition.nextRunAt ? definition.nextRunAt.toISOString() : null,
+      }
+    })
+  },
+  {
+    tenancy: {
+      fromPayload:
+        'the verified X-Grid-Request-Context envelope (organizationId), never the request body',
+    },
+    status: 201,
+  },
+)

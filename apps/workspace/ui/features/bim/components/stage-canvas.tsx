@@ -1,0 +1,117 @@
+import type { JSX } from 'react'
+
+import { Boxes, MonitorX } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+import { useTranslations } from '@/i18n'
+import { bimCopy } from '@/i18n/namespaces/bim'
+
+import { useModelViewport } from '../hooks/use-model-viewport'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
+import type { IfcViewerCanvasProps } from './ifc-viewer-canvas-contract'
+
+import {
+  IfcViewerCanvasLazy,
+  ModelViewportProgress,
+  ViewerRetry,
+  viewportNotice,
+} from './ifc-model-viewer'
+
+import { ViewerNotice } from './viewer'
+
+export function StageCanvas({
+  isLoading,
+  error,
+  onRetry,
+  onClose,
+  hasModels,
+  model,
+  source,
+  viewport,
+  bridge,
+  canvasOverride = null,
+}: {
+  isLoading: boolean
+  error: string | null
+  onRetry: () => void
+  onClose: () => void
+  hasModels: boolean
+  model: { status: string; errorMessage: string | null } | null
+  source: { data: string | null; error: string | null; reload: () => void }
+  viewport: ReturnType<typeof useModelViewport>
+  bridge?: ViewerBridge
+  canvasOverride?: Partial<IfcViewerCanvasProps> | null
+}): JSX.Element {
+  const t = useTranslations(bimCopy)
+
+  if (isLoading && !hasModels) {
+    return <ModelViewportProgress phase="downloading" percent={null} />
+  }
+  if (error) {
+    return (
+      <ViewerNotice
+        icon={Boxes}
+        title={t('loadFailed.title')}
+        description={t('loadFailed.description')}
+        action={<ViewerRetry onClick={onRetry} />}
+      />
+    )
+  }
+  if (!hasModels || !model) {
+    return (
+      <ViewerNotice
+        icon={Boxes}
+        title={t('empty.title')}
+        description={t('empty.description')}
+        action={
+          <Button type="button" size="sm" variant="secondary" onClick={onClose}>
+            {t('empty.action')}
+          </Button>
+        }
+      />
+    )
+  }
+  if (model.status !== 'ready') {
+    return (
+      <ViewerNotice
+        icon={Boxes}
+        title={t(`status.${model.status}`)}
+        description={
+          model.errorMessage ??
+          (model.status === 'failed' ? t('stage.readFailed') : t('stage.notReady'))
+        }
+      />
+    )
+  }
+  const notice = viewportNotice(viewport, t)
+  if (notice) return notice
+  if (source.error) {
+    return (
+      <ViewerNotice
+        icon={MonitorX}
+        title={t('viewer.unavailable.title')}
+        description={t('viewer.unavailable.description')}
+        action={<ViewerRetry onClick={source.reload} />}
+      />
+    )
+  }
+  if (!viewport.canvasProps) {
+    return <ModelViewportProgress phase="downloading" percent={null} />
+  }
+  return (
+    <>
+      <IfcViewerCanvasLazy
+        {...viewport.canvasProps}
+        {...canvasOverride}
+        bridge={bridge}
+        className="size-full"
+      />
+      <ModelViewportProgress
+        phase={viewport.status.phase}
+        percent={viewport.status.percent}
+        bytes={viewport.status.bytes}
+        onCancel={viewport.download.cancel}
+      />
+    </>
+  )
+}

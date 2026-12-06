@@ -16,14 +16,16 @@ assignment (who is professionally on the hook — ADR-0047).
 - **All are gated**, in one of two ways. The collaboration-only routes (sharing,
   mentions, inbox, assignments, `/api/stream`, `/api/conversations/{id}/{awaiting,
   mention-candidates,live}`) call `requireCollaborationEnabled(session)` as their
-  first statement and return
-  `403 { error: 'feature-disabled', feature: 'collaboration' }` when off. The
+  first statement and answer `403` with the one RFC 9457 problem of a
+  switched-off feature (`application/problem+json`, `code: 'feature_disabled'`,
+  `feature: 'collaboration'`, `featureDisabledProblem` in
+  `bff/authz/feature-disabled.ts`) when off. The
   routes that **pre-date** the feature and were extended by it —
   `…/messages`, `…/read`, `…/typing` — cannot answer `403` without breaking chat
   for orgs that never had collaboration, so the gate sits in the service and only
   the collaboration *behaviour* switches off: a message with no mentions persists
   exactly as it always did while one carrying `mentions` is refused
-  `403 details.reason = 'feature-disabled'`, `…/read` still moves the high-water
+  with the same problem (`FeatureDisabledError`, thrown by the service), `…/read` still moves the high-water
   mark but skips the ambient inbox clear, and `publishTypingPresence` returns
   without publishing (`204` either way). Both forms read the same
   **default-deny** flag (the per-org `collaboration` WorkOS flag, an entitlement:
@@ -66,13 +68,13 @@ Returns `ResourceSharingState` (`lib/sharing/types.ts`):
 | `allowedVisibilities` | What this type permits — drives the UI's options. Conversations expose only `private`/`project` in phase 1 (see ADR-0032 follow-ups). Documents expose only `project`: `private` on a document is refused, because no read path enforces it (per-document access comes separately). A document that already says `private` reads as before and can be set back to `project` |
 | `myRole` | The caller's effective role, or `null` |
 | `canManage` | Whether the caller may change sharing (`owner`) |
-| `canEscalate` | Project admin who may take ownership of a resource they were not party to |
+| `canEscalate` | Project admin who can already read the resource and does not own it, so may take ownership (ADR-0032, amendment 2026-11-11). `false` without a role: a private resource the admin is not party to cannot be taken over |
 | `entries[]` | `{ person, role, reason, grantedBy, lostAccess? }` — `reason` is why they have access (`creator`, `grant`, `visibility-project`, `visibility-organization`) so the roster is never mysterious. `lostAccess` is `true` for a person still shared with who may no longer read a folder the conversation drew on (ADR-0088); it never says which. Present for a conversation, absent for a document |
 | `shared` | True when the server is authoritative for this resource (ADR-0033) |
 
 ### `PATCH /api/sharing/{resourceType}/{resourceId}`
 
-Body `{ visibility }`. Requires `owner`. Rejects a visibility the registry does
+Body `{ visibility, confirmPersonalShelf? }`. Requires `owner`. Rejects a visibility the registry does
 not permit for the type (`400`, `details.allowed`), which includes `private` on a
 document. A no-op save is a no-op: no
 audit event, no events published. Widening a conversation whose answers drew on
@@ -86,11 +88,14 @@ as the new one, so losing sight of a thread is never silent.
 
 Two shapes on one route:
 
-- `{ subjectUserId, role? }` — grant or re-grant (`role` defaults to
-  `collaborator`). Requires `owner`. `201`.
-- `{ escalate: true }` — a project admin taking ownership. Audited distinctly as
-  `resource.ownership.escalated`, because it is the one path by which someone
-  reaches a **private** resource without being invited.
+- `{ subjectUserId, role?, confirmPersonalShelf? }` — grant or re-grant (`role`
+  defaults to `collaborator`). Requires `owner`. `201`.
+- `{ escalate: true }` — a project admin taking ownership of a resource they
+  can already read and do not own. Audited distinctly as
+  `resource.ownership.escalated`, and each owner the resource had before gets a
+  `resource.ownership_taken` inbox row naming the admin. A caller with no role on
+  the resource (a private chat they are not party to) gets `404`, as for every
+  other denial (ADR-0032, amendment 2026-11-11).
 
 Refusals worth handling in the UI:
 
@@ -99,6 +104,7 @@ Refusals worth handling in the UI:
 | `400` | `container-access-required` | The invitee is not a member of the container project. Sharing never grants project access (spec SH-5) |
 | `409` | `roster-full` | The roster cap (`SHARE_ROSTER_LIMIT`) is reached |
 | `409` | `restricted-content` | The conversation recorded a folder the invitee may not read now (ADR-0087, ADR-0088). Applies to a grant, to a mention that would invite, and to `escalate`; the share dialog does not offer such a person, and this refusal stays the authority |
+| `409` | `personal-shelf-content` | The conversation read from its creator's own shelf (ADR-0193 rule 5, `conversations.personal_shelf_used_at`). `details.confirmable` is `true` for the creator, who repeats the call with `confirmPersonalShelf: true`; the others see its answers, never the files. Anyone else gets `confirmable: false`. A restricted folder or another project is refused first, since a confirmation cannot cover them. Applies to a grant and to a visibility change |
 | `403` | `folder-read-only` | A **document** in a folder the caller may only read (ADR-0088): sharing it, changing its visibility or a role, removing someone, taking ownership and assigning it each change the document and need „Bearbeiten“ in its folder |
 | `403` | `rate-limited` | Sharing rate limit for this actor |
 
@@ -137,7 +143,7 @@ folder role on it and are not an organization admin (ADR-0097). The UI shows
 them disabled with „Hat keinen Zugriff auf einen Ordner, aus dem dieser Chat
 stammt“ and never names the folder. At most 200 people are evaluated, a bounded
 number at a time, each against their folder roles (cached for
-`GRID_AUTHZ_CACHE_TTL_MS`) and the membership roles behind the admin bypass
+`AUTHZ_CACHE_TTL_MS`) and the membership roles behind the admin bypass
 (cached for 60 s); anyone beyond that, or whose lookup fails, is reported as
 lacking access. Absent for a document.
 
@@ -180,6 +186,12 @@ org members who already reach the container (or the whole org when there is no
 project). The caller is omitted (`Assign to me` is a separate control). People
 who still need project access are absent: assigning them would be refused, and
 a collaborator cannot add them to the project.
+
+`?access=write` (a document only; 400 for anything else) lists who may change
+the document instead of who may open it (`mayWriteDocument`): the people an
+Anmerkung may be handed to, since its Zuständige answers and closes it. The
+annotations service checks the pick again. Without it, the list is also whom a
+mark may mention.
 
 This is **not** the share-invite list. `/api/organization/members` is also
 wrong here — that route is org-admin only.
@@ -257,7 +269,7 @@ MUST obey it**: it opens an agent turn only when `addressees.agent` is true
 |---|---|---|
 | none | `{ agent: true, users: [] }` | answers, exactly as before |
 | one or more humans | `{ agent: false, users: [...] }` | **stays silent**; thread awaits them |
-| `@Piloti` + humans | `{ agent: true, users: [...] }` | answers, and the humans are asked too |
+| The agent's `@`-mention + humans | `{ agent: true, users: [...] }` | answers, and the humans are asked too |
 
 The set is computed once, server-side, and stored on the message — never
 re-derived from the text later, and never trusted from the client (spec MN-2).
@@ -279,27 +291,72 @@ asked in it (spec IB-9).
 
 ## Inbox
 
-### `GET /api/inbox?pendingOnly=true|false`
+Every route below has one typed client, `apps/workspace/bff/inbox/client.ts`
+(ADR-0055): the inbox list and badge, the review (which marks have unread
+news, and opening a mark reads it) and the shell's notification offer call it, and `app/api/inbox/routes.spec.ts`
+drives the real handlers through it. The service worker posts a tapped
+notification's item to `POST /api/inbox/read` itself (`public/sw.js` cannot
+import), and the same spec holds its path to the client's.
 
-Returns `InboxListResponse` = `{ items: InboxItemView[], pending: number }`,
-bounded by `INBOX_LIST_LIMIT`. `pendingOnly` is an explicit `'true' | 'false'`
-enum, not a coerced boolean (`z.coerce.boolean()` reads `"false"` as `true`).
+### `GET /api/inbox?filter=…&cursor=…`
+
+Returns `InboxListResponse` = `{ items: InboxItemView[], pending, counts:
+{ requests, unread }, hasMore, nextCursor }`, one page of `INBOX_LIST_LIMIT`
+rows, newest first (by `updated_at` as stored, to the microsecond, then by
+id, on the bare column the list index covers). `filter` picks the slice
+(`InboxListFilter` in `lib/inbox/types.ts`):
+
+| `filter` | Rows | The list's filter |
+|---|---|---|
+| `requests` | actionable, not resolved, not redacted, not archived | „Für mich“ |
+| `unread` | not opened, not redacted, not archived | „Ungelesen“ |
+| `all` (default) | everything not archived | „Alle“ |
+| `archived` | only archived rows | „Archiviert“ |
+| `pending` | the badge's own set: unread, or a request still open | — |
+
+The Postfach keeps the tab it shows and the entry it has open in its page's address
+(`/app/inbox?tab=news|archived&item=<id>`; „Wartet auf Sie“, the default, is not written;
+`InboxWorkspace`), replaced with `router.replace` on a change. „Wartet auf Sie“ reads `requests`,
+„Neuigkeiten“ reads `all` and leaves out the open requests, „Archiviert“ reads `archived`.
+An opened entry about a mark reads that mark with `GET /api/documents/{documentId}/annotations/{anchorId}`
+(`useInboxMark`) for its place, its whole text and its replies, answers it with the replies route and marks it done
+with `PATCH` on the same path; the list reads nothing more per row.
+
+`counts` are the numbers beside the first two
+filters. `hasMore` says a further page exists; pass `nextCursor` back as
+`?cursor=` to read it. A cursor is opaque and written by the server; one it did
+not write is a `400`.
 
 **Access is re-checked at read time** (spec IB-13). An item never grants access.
 For every distinct target on the page — resolved **once per resource**, not once
 per item — access is re-derived; anything unreachable, or already marked inert,
-comes back with `href: null`, `subject: null`, `related: null` and `excerpt: null`. Such rows are **redacted, not
+comes back with `href: null`, `subject: null`, `related: null`, `excerpt: null` and `variant: null`. Such rows are **redacted, not
 dropped**: a redacted row explains itself, a vanished one looks like a bug.
-A run's row (`job.completed`, `job.failed`, `job.waiting`) targets its project,
+A run's row (`task_run.completed`, `task_run.failed`, `task_run.waiting`; `job.*` before migration 0177) targets its project,
 and is also judged by the run it names: a revision task whose document now sits
 in a folder the reader may not read is redacted like a revoked target
 (`unreadableRunIds`, `lib/tasks/subject-access.ts`, ADR-0093), as the task list
 and the run view withhold it.
 
 `InboxItemView` carries `type`, `state` (`unread`/`read`/`resolved`/`archived`/
-`inert`), `actionable`, `count`, `actorName`, `actorUserId`, `subject`,
+`inert`), `archived` (the reader archived it; its own fact, because an archived
+row whose target went away reads `state: 'inert'` and is still restored, never
+archived again), `actionable`, `count`, `actorName`, `actorUserId`, `subject`,
 `related` (the second name a type shows, e.g. the newer document of a
-`document.new_fassung`), `excerpt`, `href`, `resourceType`/`resourceId`/`anchorId`, and timestamps.
+`document.new_revision`), `excerpt`, `variant` (which wording of its type the
+row reads, a key segment: why the agent could not work a mark, what a proposal
+changes), `dueOn` (the date of the mark a Zuständige is asked about, so the row
+says by when), `openMarks` and `marksRevision` (for a new Fassung, how many open
+marks it leaves to check and the Fassung they sit on), `answerIn` (where an open request on a mark may be answered: `row`,
+`review` for the agent's Rückfrage while events do not wake the agent, or null when
+the reader may not write the document; see
+[`document-annotations.md`](../architecture/document-annotations.md#what-the-person-hears)),
+`pilotiWakes` (an answer from the row may address the agent with an @-mention: events
+wake the agent in the organization; only where `answerIn` is `row`, absent is
+false), `href`, `resourceType`/`resourceId`/`anchorId`, and timestamps. A row a
+reply in a mark's thread wrote (`annotation.activity`, `annotation.mentioned`)
+names that reply in its payload (`replyId`), and goes inert when its author
+deletes the reply (`DELETE /api/documents/{id}/annotations/{annotationId}/replies/{replyId}`).
 Rendering is driven entirely by `INBOX_TYPE_PRESENTATION` in
 `lib/inbox/types.ts`, so a new item type needs a registry entry and its
 translations — no new component (spec IB-6).
@@ -308,7 +365,7 @@ translations — no new component (spec IB-6).
 "since the row was created."** Every mark-read path resets it to zero alongside
 `readAt` — `POST /api/inbox/read` in both its shapes, and the ambient clear
 performed by `POST /api/conversations/{id}/read` (`markReadValues()` in
-`lib/inbox/repository.ts` is the single mutation all three share). So:
+`lib/inbox/inbox-item-state-changes.ts` is the single mutation all three share). So:
 
 - `count: 0` is the **ordinary** state of a read row, not a missing value.
   Anything treating the field as `≥ 1` is wrong for every read row.
@@ -326,20 +383,48 @@ index `idx_inbox_items_pending`.
 
 ### `POST /api/inbox/read`
 
-Body `{ itemIds: string[] }` or `{ all: true }` — at least one of them; `{}` is a
-`400`. `itemIds` must be uuids and is capped at `INBOX_LIST_LIMIT`, because a
-mark-read request can only ever be about rows the client was shown. If both are
-sent, `all` wins. Scoped to the caller, so ids belonging to someone else cannot be
-poked (they simply match nothing — telling you an item is not yours would confirm
-it exists).
+Exactly one of four bodies; anything else (`{}`, two shapes at once) is a `400`:
 
-Returns `{ affected, pending }`: rows actually touched (`0` is a legitimate
-no-op) and the recomputed badge, so no follow-up read is needed.
+- `{ itemIds: string[] }` — the rows the reader opened. Uuids, capped at
+  `INBOX_LIST_LIMIT`, because a mark-read request can only ever be about rows
+  the client was shown.
+- `{ all: true }` — „Alle als gelesen markieren“, in the types the caller may see.
+- `{ resourceType: 'document', resourceId, anchorId }` — the reader opened one
+  mark in the review: their informational items anchored on it are read
+  (`markAnchorItemsRead`); requests stay open, as for a whole resource. A row
+  anchored there only for its link („15 Anmerkungen gesetzt“, folded on
+  `MARKS_SET_GROUP_ANCHOR`) is not the mark's news and is left alone.
+- `{ resourceType: 'document', resourceId, marksSet: true }` — the reader
+  opened the document's review: their rows about new marks on it are read
+  (`markMarksSetReadFor`, `markResourceItemsRead` narrowed to rows folded on
+  `MARKS_SET_GROUP_ANCHOR`, in the types they may see).
 
-### `POST /api/inbox/{id}/archive`
+Scoped to the caller, so ids belonging to someone else cannot be poked (they
+simply match nothing — telling you an item is not yours would confirm it
+exists). Returns `{ affected, pending }`: rows actually touched (`0` is a
+legitimate no-op) and the recomputed badge, so no follow-up read is needed.
 
-Archive one item. `404` on a miss — indistinguishable from "not yours". Returns
-the same `{ affected, pending }`.
+### `GET /api/inbox/unread-anchors?resourceType=document&resourceId=…`
+
+`{ anchorIds: string[] }`: the marks of one document whose news the caller has
+not read, the review's dots. The same rows `POST /api/inbox/read`'s anchor form
+reads (the caller's own, informational, unread, in the types they may see),
+less what they archived or what was redacted, and less the rows about new
+marks, which anchor on the newest mark only for their link. One query on
+`idx_inbox_items_target`, at most `UNREAD_ANCHORS_LIMIT` (500, a document's
+most marks). Only `document` is an anchored resource; anything else is a `400`.
+
+### `POST /api/inbox/unread`
+
+`{ itemIds: string[] }` — „Als ungelesen markieren“: the caller's own live rows
+lose their `readAt`. `count` stays as reading left it. Same bounds and the
+same `{ affected, pending }`.
+
+### `POST /api/inbox/{id}/archive`, `DELETE /api/inbox/{id}/archive`
+
+`POST` archives one item; `DELETE` takes it out of the archive again
+(„Wiederherstellen“ under „Archiviert“). `404` on a miss — indistinguishable
+from "not yours". Both return `{ affected, pending }`.
 
 ---
 
@@ -414,8 +499,8 @@ the answer being written, with the asker's masthead, verified sources and cards
 (ADR-0066), rather than a spinner followed by a finished block of text. The view
 is read-only: no feedback row, and a card cannot apply anything. Requires `viewer`.
 
-- Frames are `data: {"kind":"frame","seq":N,"payload":<NAT frame>}`. The payload is
-  the raw NAT WebSocket frame (`system_response_message`,
+- Frames are `data: {"kind":"frame","seq":N,"payload":<agent runtime frame>}`. The payload is
+  the raw agent runtime WebSocket frame (`system_response_message`,
   `system_intermediate_message`, `system_interaction_message`, `error_message`) —
   the same bytes the asker's own socket carries, documented in
   [`websocket-protocol.md`](websocket-protocol.md).
@@ -446,25 +531,28 @@ Three things to know before consuming it:
    socket does resume (`/frames`, below), because it knows where it stopped: the
    entry id of the last frame it applied, or the id its question went out under.
 
-### `GET /api/conversations/{id}/frames?after=<entry id>`
+### `GET /api/conversations/{id}/frames?peek=1`
 
-What a dropped socket missed. Every frame the agent sends over the asker's
+Is a turn still producing frames? Every event the agent sends over the asker's
 WebSocket is also appended to the conversation's replay stream (`conv:<id>:stream`,
-ADR-0028) and reaches the socket tagged `grid_frame_id`, the stream entry id. A
-client that lost its socket asks for every frame after the last id it applied and
-feeds them to its live frame handler. Requires `viewer`.
+ADR-0028). This route reads only the newest entry of it, so a client whose socket is
+gone can tell a turn still working (a heartbeat every 20 s) from one that has ended.
+Requires `viewer`.
 
-- `{"frames": [<NAT frame>, ...]}`, oldest first, each with `grid_frame_id` set.
-  Without `after`, every frame the stream still holds (a reload, which lost its
-  cursor; the client applies them from its question's first frame on).
-- `{"frames": null}`: nothing to read (no `REDIS_URL`, or the read failed). The
-  client falls back to fetching the finished answer.
-- `400` when `after` is not an entry id (`<ms>-<n>`). `Cache-Control: no-store`.
+- `{"available": true, "newest": "<ms>-<n>", "now": <epoch ms>}`; `available: false`
+  and `newest: null` when there is no stream to ask (no `REDIS_URL`, or the read
+  failed). `Cache-Control: no-store`.
+- `400` for any other query. Resume is not served here: a client that lost its socket
+  sends `attach{turn_id, after_seq}` on the new one and the agent tier replays that
+  turn (chat wire v2 §d).
 
-### `POST /api/internal/collaboration/prune`
+### Inbox retention (no route)
 
-Token-guarded (`internalApiRoute`) retention prune for inbox items (spec IB-15).
-Housekeeping invoked by a scheduler, not a person. Idempotent and bounded — each
-call deletes at most one batch, so a backlog is worked off over several ticks
-rather than taking a long lock on a table that serves every page render. Returns
-`{ pruned, cutoff }`.
+The retention prune for inbox items (spec IB-15) and the sweep for collaboration
+rows whose target is gone are the `collaboration-retention` Hatchet cron task of
+the `bff-jobs` worker, hourly (`sweepCollaborationRetention`,
+`apps/workspace/bff/scheduling/sweeps.ts`, ADR-0150). Bounded: a round deletes
+at most one batch per table, and a run takes at most 20 rounds, so a backlog
+never takes a long lock on a table that serves every page render. The route
+`POST /api/internal/collaboration/prune` that used to expose it had no caller
+and is removed.

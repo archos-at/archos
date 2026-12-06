@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import pytest
+
+from agent.citations.entries import DROPPED_CITATION_MARKER
+from agent.citations.entries import LOCUS_MISMATCH_REASON
+from agent.citations.entries import SourceEntry
+from agent.citations.quote_matching import QUOTE_MATCH_THRESHOLD
+from agent.citations.quote_matching import quote_coverage
+from agent.citations.registry import SourceRegistry
+from agent.citations.verification import verify_citations
+from agent.common.citation_locus import Locus
+from agent.common.citation_locus import locus_before
+from agent.common.citation_locus import locus_in_entry
+from agent.common.quote_polarity import polarity_agrees
+
+PASSAGE = (
+    "3.5.2 Für Wohngebäude ist keine Genehmigung erforderlich, wenn die Fläche unzulässig groß ist. "
+    "Bauteile müssen nicht brennbar sein. Die lichte Raumhöhe muss mindestens 2,50 m betragen."
+)
+
+
+def _registry(*entries: SourceEntry) -> SourceRegistry:
+    registry = SourceRegistry()
+    for entry in entries:
+        registry.add(entry)
+    return registry
+
+
+def _oib(page: int = 12, *, clause: str | None = "3.5.2", text: str = PASSAGE) -> SourceEntry:
+    return SourceEntry(
+        citation_key=f"oib-rl_2.pdf, p.{page}",
+        source_type="knowledge_layer",
+        tool_name="knowledge_search",
+        chunk_text=text,
+        clause=clause,
+    )
+
+
+class TestPolarity:
+    @pytest.mark.parametrize(
+        "quote",
+        [
+            "Für Wohngebäude ist eine Genehmigung erforderlich",  # keine → eine
+            "wenn die Fläche zulässig groß ist",  # unzulässig → zulässig
+        ],
+    )
+    def test_an_edit_inside_a_word_that_flips_the_sentence_is_not_verbatim(self, quote):
+        assert quote_coverage(quote, PASSAGE) < QUOTE_MATCH_THRESHOLD
+
+    @pytest.mark.parametrize(
+        "quote",
+        [
+            "Für Wohngebäude ist keine Genehmigung erforderlich",
+            "wenn die Fläche unzulässig groß ist",
+            "Die lichte Raumhöhe muß mindestens 2,50 m betragen",  # ß/ss noise stays verbatim
+        ],
+    )
+    def test_the_verbatim_quote_still_passes(self, quote):
+        assert quote_coverage(quote, PASSAGE) >= QUOTE_MATCH_THRESHOLD
+
+    def test_the_tokens_are_a_multiset(self):
+        assert polarity_agrees("nicht nur das", "nur nicht das")
+        assert not polarity_agrees("nicht das", "nicht nicht das")
+        assert not polarity_agrees("außer Garagen", "Garagen")
+        assert polarity_agrees("Unterlagen und uns", "Unterlagen und uns")
+
+
+class TestLocus:
+    def test_the_closest_locus_in_the_markers_clause_is_read(self):
+        text = "Nach § 3 gilt das. Die Höhe regelt § 5 Abs. 2 [1]"
+        assert locus_before(text, text.index("[1]")) == Locus("paragraph", "5")
+        text = "Siehe Pkt. 3.5.2 [1]"
+        assert locus_before(text, text.index("[1]")) == Locus("clause", "3.5.2")
+        text = "Die Höhe beträgt 2,50 m [1]"
+        assert locus_before(text, text.index("[1]")) is None
+
+    def test_a_clause_agrees_on_a_dot_boundary(self):
+        assert locus_in_entry(Locus("clause", "3.5.2"), _oib(clause="3.5"))
+        assert locus_in_entry(Locus("clause", "3.5"), _oib(clause="3.5.2"))
+        assert not locus_in_entry(Locus("clause", "3.5.20"), _oib(clause="3.5.2", text="nichts"))
+
+    def test_an_entry_with_nothing_to_check_against_passes(self):
+        assert locus_in_entry(Locus("paragraph", "5"), SourceEntry(url="https://example.com/a")) is None
+
+
+class TestVerifyCitationsDropsWithoutAMarker:
+    SECTION = "\n\n## Quellen\n- [1] oib-rl_2.pdf, p.12\n- [2] erfunden.pdf, p.1"
+
+    def test_an_unresolvable_marker_is_removed_with_the_space_before_it(self):
+        result = verify_citations(
+            "Die Höhe beträgt 2,50 m [1]. Das gilt immer [2]." + self.SECTION, _registry(_oib()), drop_unresolved=True
+        )
+        body = result.verified_report.partition("\n\n")[0]
+        assert body == "Die Höhe beträgt 2,50 m [1]. Das gilt immer."
+        assert DROPPED_CITATION_MARKER not in result.verified_report
+
+    def test_without_the_flag_it_is_removed_too(self):
+        result = verify_citations("Das gilt immer [2]." + self.SECTION, _registry(_oib()))
+        assert result.verified_report.startswith("Das gilt immer.")
+
+    def test_adjacent_dropped_markers_all_go(self):
+        result = verify_citations("Das gilt [2][3]." + self.SECTION, _registry(_oib()), drop_unresolved=True)
+        assert result.verified_report.startswith("Das gilt.")
+
+    def test_an_empty_registry_drops_every_number_and_the_invented_list(self):
+        result = verify_citations("Das gilt [1]." + self.SECTION, SourceRegistry(), drop_unresolved=True)
+        assert result.verified_report == "Das gilt."
+        assert [entry["number"] for entry in result.removed_citations] == [1]
+
+    def test_a_locus_the_cited_passage_does_not_hold_is_removed(self):
+        report = "Die Raumhöhe regelt Punkt 3.5.2 [1], die Fluchtwege Punkt 4.1 [1]." + self.SECTION
+        result = verify_citations(report, _registry(_oib()), drop_unresolved=True, check_locus=True)
+        body = result.verified_report.partition("\n\n")[0]
+        assert body == "Die Raumhöhe regelt Punkt 3.5.2 [1], die Fluchtwege Punkt 4.1."
+        assert [entry["reason"] for entry in result.removed_citations if entry["number"] == 1] == [
+            LOCUS_MISMATCH_REASON
+        ]
+        assert [citation["number"] for citation in result.valid_citations] == [1]
+
+    def test_a_citation_whose_every_locus_misses_loses_its_line(self):
+        report = "Das regelt § 12 [1]." + "\n\n## Quellen\n- [1] oib-rl_2.pdf, p.12"
+        result = verify_citations(report, _registry(_oib()), drop_unresolved=True, check_locus=True)
+        assert result.valid_citations == []
+        assert "oib-rl_2.pdf" not in result.verified_report
+
+    def test_without_the_flag_no_locus_is_checked(self):
+        report = "Das regelt § 12 [1]." + "\n\n## Quellen\n- [1] oib-rl_2.pdf, p.12"
+        result = verify_citations(report, _registry(_oib()), drop_unresolved=True)
+        assert [citation["number"] for citation in result.valid_citations] == [1]

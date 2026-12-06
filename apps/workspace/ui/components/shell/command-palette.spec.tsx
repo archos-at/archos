@@ -1,0 +1,378 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+
+import { render, screen, waitFor, within } from '@/test-utils'
+import { server } from '@/mocks/server'
+import { I18nProvider } from '@/i18n'
+import type { SearchBody } from '@/lib/search/search-wire'
+import { SEARCH_FIXTURE_RESPONSE } from '@/app/dev/_fixtures/search'
+import { CommandPalette } from './command-palette'
+import { useProjectOverview } from './project-overview-entry'
+
+const push = vi.fn()
+let pathname = '/app/projects'
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => pathname,
+}))
+const signOut = vi.hoisted(() => vi.fn())
+vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'user_1' }, organizationId: 'org_1', signOut }) }))
+
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}
+
+const PROJECT = '0b6f0c1e-3a55-4c0e-9a1d-7f2b5d0e1a01'
+const CONCEPT = 'd0000000-0000-4000-8000-000000000001'
+
+let asked: Array<{ query: string; body: SearchBody }> = []
+
+function palette(): ReactElement {
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <CommandPalette open onOpenChange={() => {}} authRequired canViewOrganization />
+    </I18nProvider>
+  )
+}
+
+const field = (): HTMLElement => screen.getByPlaceholderText(/./)
+
+function ofKinds(kinds: SearchBody['kinds']): typeof SEARCH_FIXTURE_RESPONSE {
+  if (!kinds) return SEARCH_FIXTURE_RESPONSE
+  const sections = Object.fromEntries(Object.entries(SEARCH_FIXTURE_RESPONSE.sections).filter(([kind]) => kinds.some((asked) => asked === kind)))
+  return { ...SEARCH_FIXTURE_RESPONSE, sections }
+}
+
+describe('CommandPalette: the workspace search', () => {
+  beforeEach(() => {
+    asked = []
+    push.mockClear()
+    pathname = '/app/projects'
+    window.localStorage.clear()
+    server.use(
+      http.post('*/api/search', async ({ request }) => {
+        const body = (await request.json()) as SearchBody
+        asked.push({ query: new URL(request.url).search, body })
+        return HttpResponse.json(ofKinds(body.kinds))
+      }),
+    )
+  })
+
+  it('asks once typing pauses, for three hits of each kind without facet counts, across the office', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg GK 4')
+    await waitFor(() => expect(asked).toHaveLength(1))
+    expect(asked[0]).toEqual({ query: '', body: { text: 'Fluchtweg GK 4', limit: 3, facets: false } })
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(asked).toHaveLength(1)
+  })
+
+  it('searches the whole office from inside a project too, and says so', async () => {
+    pathname = `/app/projects/${PROJECT}/files`
+    render(palette())
+    expect(screen.getByTestId('palette-scope')).toHaveTextContent('im ganzen Büro')
+    await userEvent.type(field(), 'EP-03')
+    await waitFor(() => expect(asked).toHaveLength(1))
+    expect(asked[0].query).toBe('')
+  })
+
+  it('narrows to one kind of thing: files, chats or projects', async () => {
+    render(palette())
+    expect(within(screen.getByTestId('palette-kinds')).getAllByRole('radio').map((kind) => kind.textContent)).toEqual([
+      'Alles',
+      'Dateien',
+      'Chats',
+      'Projekte',
+    ])
+    await userEvent.type(field(), 'Fluchtweg')
+    await waitFor(() => expect(asked).toHaveLength(1))
+    await userEvent.click(screen.getByTestId('palette-kind-chats'))
+    await waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked[1].body).toEqual({ text: 'Fluchtweg', limit: 8, facets: false, kinds: ['conversation'] })
+    await userEvent.click(screen.getByTestId('palette-kind-files'))
+    await waitFor(() => expect(asked).toHaveLength(3))
+    expect(asked[2].body).toEqual({ text: 'Fluchtweg', limit: 3, facets: false, kinds: ['document', 'annotation', 'folder'] })
+  })
+
+  it('groups the hits by kind, draws them as the search page does, and ends with all of them', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    const documents = await screen.findByTestId('palette-group-document')
+    expect(within(documents).getByText('Dokumente')).toBeInTheDocument()
+    expect(SEARCH_FIXTURE_RESPONSE.sections.document!.hits.length).toBeGreaterThan(3)
+    expect(within(documents).getAllByRole('option')).toHaveLength(3)
+    const concept = screen.getByTestId(`palette-search-hit-document-${CONCEPT}`)
+    expect(concept).toHaveTextContent('Brandschutzkonzept Wohnhaus Seestadt J7')
+    expect(concept).toHaveTextContent('S. 7')
+    expect(screen.getByTestId('palette-scope-line')).toHaveTextContent('In Wohnhaus Seestadt Baufeld J7')
+    expect(concept).not.toHaveTextContent('Wohnhaus Seestadt Baufeld J7')
+    expect(within(concept).getAllByText('Fluchtweg', { selector: 'mark' }).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('palette-group-annotation')).toBeInTheDocument()
+    expect(screen.getByTestId('palette-group-conversation')).toBeInTheDocument()
+
+    const options = screen.getAllByRole('option')
+    const all = screen.getByTestId('palette-workspace-search')
+    expect(all).toHaveTextContent(/^Alle \d+ Treffer mit Filtern öffnen$/)
+    const lastHit = options.findLastIndex((option) => option.dataset.testid?.startsWith('palette-search-hit-'))
+    expect(options.indexOf(all)).toBe(lastHit + 1)
+    expect(options[0]).toBe(concept)
+  })
+
+  it('holds an Enter pressed before the first answer, then opens the best hit', async () => {
+    let answer: (() => void) | null = null
+    server.use(
+      http.post('*/api/search', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json(SEARCH_FIXTURE_RESPONSE)
+      })
+    )
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await userEvent.keyboard('{Enter}')
+    expect(push).not.toHaveBeenCalled()
+    await waitFor(() => expect(answer).not.toBeNull())
+    answer!()
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    expect(push.mock.calls[0][0]).not.toMatch(/^\/app\/search/)
+  })
+
+  it('lets an arrow key take back a held Enter', async () => {
+    let answer: (() => void) | null = null
+    server.use(
+      http.post('*/api/search', async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return HttpResponse.json(SEARCH_FIXTURE_RESPONSE)
+      })
+    )
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await userEvent.keyboard('{Enter}{ArrowDown}')
+    await waitFor(() => expect(answer).not.toBeNull())
+    answer!()
+    await screen.findByTestId('palette-group-document')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('holds an Enter on a refined question too, unless the reader moved to the row themselves', async () => {
+    let slow = false
+    let answer: (() => void) | null = null
+    server.use(
+      http.post('*/api/search', async () => {
+        if (slow) {
+          await new Promise<void>((resolve) => {
+            answer = resolve
+          })
+        }
+        return HttpResponse.json(SEARCH_FIXTURE_RESPONSE)
+      })
+    )
+    render(palette())
+    await userEvent.type(field(), 'Flucht')
+    await screen.findByTestId('palette-group-document')
+    slow = true
+    await userEvent.type(field(), 'weg')
+    await userEvent.keyboard('{Enter}')
+    expect(push).not.toHaveBeenCalled()
+    await waitFor(() => expect(answer).not.toBeNull())
+    answer!()
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+  })
+
+  it('opens the first hit on Enter, at the passage that was found', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    const concept = await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    await waitFor(() => expect(concept).toHaveAttribute('aria-selected', 'true'))
+    await userEvent.keyboard('{Enter}')
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^/app/projects/${PROJECT}/files\\?doc=${CONCEPT}&page=7&highlight=`)))
+  })
+
+  it('opens every hit on the search page from the last search row', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId('palette-group-document')
+    await userEvent.click(screen.getByTestId('palette-workspace-search'))
+    expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
+  })
+
+  it('takes along the page it was opened on, so the search page has a way back', async () => {
+    window.history.pushState({}, '', '/app/projects/p1/chat?session=s1')
+    try {
+      render(palette())
+      await userEvent.type(field(), 'Fluchtweg')
+      await screen.findByTestId('palette-group-document')
+      await userEvent.click(screen.getByTestId('palette-workspace-search'))
+      expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&back=%2Fapp%2Fprojects%2Fp1%2Fchat%3Fsession%3Ds1')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('opens every hit on the search page with Ctrl+Enter, from whichever row the arrows are on', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    const concept = await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    await waitFor(() => expect(concept).toHaveAttribute('aria-selected', 'true'))
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
+  })
+
+  it('says when nothing was found, and still offers the search page', async () => {
+    server.use(http.post('*/api/search', () => HttpResponse.json({ ...SEARCH_FIXTURE_RESPONSE, sections: {} })))
+    render(palette())
+    await userEvent.type(field(), 'xyz')
+    await waitFor(() => expect(screen.getByTestId('palette-search-status')).toHaveTextContent('Nichts gefunden für „xyz“'))
+    expect(screen.getByTestId('palette-workspace-search')).toHaveTextContent('Suche mit Filtern öffnen')
+  })
+
+  it('says how many of each kind there are only where the rows show fewer', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    const documents = await screen.findByTestId('palette-group-document')
+    expect(documents).toHaveTextContent('3 von 14')
+    expect(screen.getByTestId('palette-group-annotation')).not.toHaveTextContent('von')
+  })
+
+  it('offers to ask again when the search failed, and asks again on Enter', async () => {
+    let calls = 0
+    server.use(
+      http.post('*/api/search', () => {
+        calls += 1
+        return calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(SEARCH_FIXTURE_RESPONSE)
+      })
+    )
+    render(palette())
+    await userEvent.type(field(), 'xyz')
+    const retry = await screen.findByTestId('palette-search-retry')
+    await waitFor(() => expect(retry).toHaveAttribute('aria-selected', 'true'))
+    await userEvent.keyboard('{Enter}')
+    await screen.findByTestId('palette-group-document')
+    expect(calls).toBe(2)
+  })
+
+  it('before anything is typed: the general entries, and no line about an empty list', async () => {
+    render(palette())
+    expect(screen.queryByTestId('palette-recent-opened')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Noch nichts/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('option').map((row) => row.textContent?.replace(/G\s*dann\s*\w$/, ''))).toEqual([
+      'Neues Projekt',
+      'Alle Projekte',
+      'Organisation',
+      'Profil',
+      'Design umschalten',
+      'Abmelden',
+    ])
+    expect(asked).toHaveLength(0)
+  })
+
+  it('opens the project overview over the page, navigating nowhere', async () => {
+    render(palette())
+    await userEvent.click(screen.getByRole('option', { name: /Alle Projekte/ }))
+    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: false })
+    expect(push).not.toHaveBeenCalled()
+    useProjectOverview.getState().setOpen(false)
+  })
+
+  it('opens „Neues Projekt“ in the overview with its create dialog', async () => {
+    render(palette())
+    await userEvent.click(screen.getByRole('option', { name: /Neues Projekt/ }))
+    expect(useProjectOverview.getState()).toMatchObject({ open: true, create: true })
+    expect(push).not.toHaveBeenCalled()
+    useProjectOverview.getState().setOpen(false)
+  })
+
+  it('lists what was opened from here last, newest first, and opens it again', async () => {
+    const view = render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await userEvent.click(await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`))
+    view.unmount()
+    push.mockClear()
+
+    render(palette())
+    const recent = screen.getByTestId('palette-recent-opened')
+    expect(within(recent).getByText('Zuletzt geöffnet')).toBeInTheDocument()
+    const rows = within(recent).getAllByRole('option')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent('Brandschutzkonzept Wohnhaus Seestadt J7')
+    expect(rows[0]).toHaveTextContent('Wohnhaus Seestadt Baufeld J7')
+    await userEvent.click(rows[0])
+    expect(push).toHaveBeenCalledWith(`/app/projects/${PROJECT}/files?doc=${CONCEPT}`)
+  })
+
+  it('keeps the general entries findable by name, below the hits, and lists no project and no section of one', async () => {
+    pathname = `/app/projects/${PROJECT}/files`
+    render(palette())
+    for (const gone of ['Aktuelles Projekt', 'Projekte', 'Dateien' + ' ', 'Übersicht', 'Einrichtung']) {
+      expect(screen.queryByRole('option', { name: gone.trim() })).not.toBeInTheDocument()
+    }
+    await userEvent.type(field(), 'Profil')
+    await screen.findByTestId('palette-workspace-search')
+    await userEvent.click(screen.getByRole('option', { name: 'Profil' }))
+    expect(push).toHaveBeenCalledWith('/app/profile')
+  })
+
+  it('signs out from the general entries only where signing in is required', async () => {
+    render(palette())
+    await userEvent.click(screen.getByRole('option', { name: 'Abmelden' }))
+    expect(signOut).toHaveBeenCalled()
+  })
+
+  it('reaches the search page from an empty field by Ctrl+Enter, with no entry for it under the general ones', async () => {
+    render(palette())
+    expect(screen.queryByText('Suche mit Filtern öffnen')).not.toBeInTheDocument()
+    field().focus()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(push).toHaveBeenCalledWith('/app/search')
+  })
+
+  it('after a change of kind shows no hit of the kind before, and Enter waits for the new answer', async () => {
+    let release: (() => void) | null = null
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    server.use(
+      http.post('*/api/search', async ({ request }) => {
+        const body = (await request.json()) as SearchBody
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.json(ofKinds(body.kinds))
+      })
+    )
+    await userEvent.click(screen.getByTestId('palette-kind-chats'))
+    expect(field()).toHaveFocus()
+    expect(screen.queryByTestId(`palette-search-hit-document-${CONCEPT}`)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    expect(push).not.toHaveBeenCalled()
+    await waitFor(() => expect(release).not.toBeNull())
+    release!()
+    await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/\/chat\?session=/)))
+  })
+
+  it('Enter on a kind chooses the kind and opens nothing', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await screen.findByTestId(`palette-search-hit-document-${CONCEPT}`)
+    screen.getByTestId('palette-kind-chats').focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(asked.at(-1)?.body.kinds).toEqual(['conversation']))
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('carries the chosen kind to the search page, with the count of that kind', async () => {
+    render(palette())
+    await userEvent.type(field(), 'Fluchtweg')
+    await userEvent.click(screen.getByTestId('palette-kind-chats'))
+    const all = await screen.findByTestId('palette-workspace-search')
+    await waitFor(() => expect(all).toHaveTextContent('Alle 1 Treffer mit Filtern öffnen'))
+    await userEvent.click(all)
+    expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&kind=conversation')
+  })
+})

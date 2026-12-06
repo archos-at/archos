@@ -1,0 +1,154 @@
+import type { NextConfig } from 'next'
+import { AVATAR_IMAGE_PATTERNS } from './bff/images/avatar-hosts'
+import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
+import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
+import { requestBodyLimitBytes } from './shared/config/request-body-limit'
+
+const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
+
+export const nextConfig: NextConfig = {
+  reactStrictMode: true,
+
+  deploymentId: process.env.GIT_SHA?.trim() || undefined,
+
+  agentRules: false,
+
+  async redirects() {
+    return [
+      { source: '/app/archiv', destination: '/app/office-shelf', permanent: true },
+      { source: '/app/archiv/:path*', destination: '/app/office-shelf/:path*', permanent: true },
+      { source: '/app/platform/norms', destination: '/app/platform/countries', permanent: true },
+      { source: '/app/platform/knowledge', destination: '/app/platform/maintenance', permanent: true },
+    ]
+  },
+
+  skipTrailingSlashRedirect: true,
+
+  cacheComponents: true,
+  partialPrefetching: true,
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+
+  images: {
+    remotePatterns: AVATAR_IMAGE_PATTERNS.map((pattern) => ({ ...pattern })),
+
+    localPatterns: LOCAL_IMAGE_PATTERNS.map((pattern) => ({ ...pattern })),
+
+    maximumDiskCacheSize: 0,
+
+    minimumCacheTTL: 300,
+  },
+
+  serverExternalPackages: ['exceljs', 'ws', '@hatchet-dev/typescript-sdk', 'pdfjs-dist'],
+
+  experimental: {
+    instantInsights: { validationLevel: 'manual-warning' },
+    agentUpgrade: false,
+    imgOptSafeMode: true,
+    requestInsights: true,
+    turbopackSeedCacheFromWorktree: true,
+    serverActions: {
+      bodySizeLimit: `${requestBodyLimitMB}mb`,
+    },
+    proxyClientMaxBodySize: `${requestBodyLimitMB}mb`,
+  },
+
+  turbopack: {
+    resolveAlias: {
+      'laz-perf': './bff/bim/laz-perf-stub.ts',
+      'laz-perf/lib/web/laz-perf.wasm?url': './bff/bim/laz-perf-stub.ts',
+      'laz-perf/lib/web/laz-perf.wasm': './bff/bim/laz-perf-stub.ts',
+    },
+  },
+
+  async rewrites() {
+    return [
+      { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
+      { source: '/g/:token', destination: '/api/guest/enter/:token' },
+    ]
+  },
+
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/:path((?!api/|_next/|dev/html-views/frame|view-libs/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: APP_PAGE_POLICY }],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Type', value: 'text/javascript; charset=utf-8' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+      {
+        source: '/api/knowledge-base/documents/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
+        source: '/api/platform/knowledge/documents/:fileName',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
+        source: '/g/:path*',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+      {
+        source: '/api/documents/:id/file',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
+        source: VIEW_LIBRARIES_ROUTE,
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+        ],
+      },
+      ...HTML_VIEW_ROUTES.map((source) => ({
+        source,
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      })),
+    ]
+  },
+}
+
+export const withSourceMaps = (
+  config: NextConfig,
+  env: Readonly<Record<string, string | undefined>> = process.env
+): NextConfig =>
+  env.EMIT_SOURCE_MAPS?.trim() === '1'
+    ? {
+        ...config,
+        productionBrowserSourceMaps: true,
+        experimental: { ...config.experimental, serverSourceMaps: true },
+      }
+    : config
+
+export default function config(): NextConfig {
+  return withSourceMaps(nextConfig)
+}

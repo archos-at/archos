@@ -1,0 +1,23 @@
+import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
+import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
+import { deletedFolderContentSchema } from '@/lib/organizations/organization-wire'
+import { saveDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content-service'
+
+export const GET = apiRoute(
+  async ({ session }) => ({ policy: await getDeletedFolderContentPolicy(session.organizationId) }),
+  {
+    authz: {
+      sessionOnly: true,
+      why: "every member reads their own organization's choice (it says what a purge does to derived content); keyed by session.organizationId, and the write requires org:settings:manage below",
+    },
+  }
+)
+
+export const PUT = apiRoute(
+  async ({ session, request }) => {
+    const { policy } = await parseJsonBody(request, deletedFolderContentSchema)
+    return { policy: await saveDeletedFolderContentPolicy(session, policy, request) }
+  },
+  { authz: { permission: ORG_PERMISSIONS.settingsManage } }
+)

@@ -1,55 +1,38 @@
-"""A file's state is the same in every process that asks, not the one that ran the job.
-
-Ingestion runs only in the `ingest-worker` (ADR-0076); the HTTP routes run in the
-`api` process (ADR-0082). Per-file state used to live in a dict on the ingestor
-that ran the job (`_files`), so the `api` process listed a failed file nowhere,
-gave a chunk-only file a new random id on every call, and could not delete a file
-by the id the worker had issued. The BFF treats a name absent from the listing as
-"the backend never heard of it" and lets the document be dispatched again.
-
-Two ingestors stand for the two processes: they share one SQLite status store and
-one Chroma directory, and nothing else. The worker ingests; the api never ran a job.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime
-from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.llamaindex import adapter as adapter_module
-from knowledge_layer.llamaindex.adapter import LlamaIndexIngestor
+from knowledge_layer.ingest import LlamaIndexIngestor
+from knowledge_layer.ingest import pdf_text
+from knowledge_layer_testing import reingest
+from knowledge_layer_testing.vector_store import FakeEmbedder
 
-from aiq_agent.knowledge import ingest_status_store
-from aiq_agent.knowledge.schema import FileProgress
-from aiq_agent.knowledge.schema import FileStatus
-from aiq_agent.knowledge.schema import IngestionJobStatus
-from aiq_agent.knowledge.schema import JobState
-from aiq_agent.knowledge.schema import stable_file_id
-from tests.knowledge_layer_tests import test_reingest_replaces_versions as reingest
+from agent.knowledge import ingest_status_store
+from agent.knowledge.schema import FileProgress
+from agent.knowledge.schema import FileStatus
+from agent.knowledge.schema import IngestionJobStatus
+from agent.knowledge.schema import JobState
+from agent.knowledge.schema import stable_file_id
 
 COLLECTION = "proj_two_processes"
 
-# The metadata store and lexical mirror a job writes to, on temp SQLite files.
 stores = reingest.stores
 
 
 @pytest.fixture()
-def processes(tmp_path, monkeypatch, stores):
-    """``(worker, api)``: two ingestors over one status store and one Chroma directory."""
+def processes(tmp_path, monkeypatch, stores, qdrant_store):
     url = f"sqlite:///{tmp_path / 'jobs.db'}"
-    monkeypatch.setenv("AIQ_SUMMARY_DB", url)
-    monkeypatch.setattr("llama_index.core.VectorStoreIndex", reingest._IndexIntoChroma)
-    monkeypatch.setattr("llama_index.core.Settings", MagicMock())
+    monkeypatch.setenv("SUMMARY_DB", url)
 
     def encrypted(_path):
         raise ValueError("PDF is encrypted")
 
-    monkeypatch.setattr(adapter_module, "_extract_text_from_pdf", encrypted)
+    monkeypatch.setattr(pdf_text, "_extract_text_from_pdf", encrypted)
 
     def process() -> LlamaIndexIngestor:
-        ingestor = LlamaIndexIngestor({"persist_dir": str(tmp_path / "chroma"), "generate_summary": False})
-        ingestor._embed_model = MagicMock()
+        ingestor = LlamaIndexIngestor({"generate_summary": False})
+        ingestor._embed_model = FakeEmbedder()
         ingestor._initialized = True
         return ingestor
 
@@ -65,7 +48,6 @@ def _upload(tmp_path, name: str, body: bytes = b"Brandschutz im Treppenhaus.") -
 
 @pytest.fixture()
 def worked(processes, tmp_path):
-    """The worker has run one job: ``ok.txt`` indexed, ``bad.pdf`` failed. The api prepared it and ran nothing."""
     worker, api = processes
     prepared = api.prepare_job(
         [_upload(tmp_path, "ok.txt"), _upload(tmp_path, "bad.pdf", b"%PDF-1.7\n%encrypted\n")],
@@ -139,7 +121,6 @@ def test_the_api_deletes_a_failed_file_by_the_id_it_listed(worked):
     assert result["successful"] == [bad_id]
     assert result["failed"] == []
     assert set(_by_name(api)) == {"ok.txt"}
-    # Gone for the process that ran the job too: it is not a private record.
     assert set(_by_name(worker)) == {"ok.txt"}
     assert api.get_file_status(bad_id, COLLECTION) is None
 
@@ -202,7 +183,6 @@ def _job(job_id: str, submitted: datetime, state: JobState, status: FileStatus) 
 
 def test_the_newest_job_that_names_a_file_decides_its_status(processes):
     _worker, api = processes
-    # Written newest first: the order of the writes is not the order of the jobs.
     ingest_status_store.put(_job("newer", datetime(2026, 7, 2), JobState.COMPLETED, FileStatus.SUCCESS))
     ingest_status_store.put(_job("older", datetime(2026, 7, 1), JobState.FAILED, FileStatus.FAILED))
 
@@ -224,7 +204,6 @@ def test_a_job_that_failed_before_it_reached_a_file_fails_that_file(processes):
 def test_a_finished_job_whose_chunks_are_gone_lists_nothing(processes):
     _worker, api = processes
     ingest_status_store.put(_job("done", datetime(2026, 7, 1), JobState.COMPLETED, FileStatus.SUCCESS))
-    api._get_chroma_client().get_or_create_collection(COLLECTION)
 
     assert api.list_files(COLLECTION) == []
 

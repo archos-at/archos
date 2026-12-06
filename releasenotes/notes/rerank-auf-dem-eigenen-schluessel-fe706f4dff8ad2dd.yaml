@@ -1,4 +1,6 @@
 ---
+# area: administration
+# date: 2026-09-11
 improvements:
   - >
     Organizations with their own AI key now use it for sorting search results

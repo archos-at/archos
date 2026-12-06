@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import importlib
+import importlib.metadata
+import inspect
+import re
+import tomllib
+from pathlib import Path
+from types import SimpleNamespace
+from typing import get_args
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+_IMPORTED_NAMES = {
+    "deepagents": ["create_deep_agent"],
+    "deepagents.backends": ["CompositeBackend", "FilesystemBackend", "StateBackend"],
+    "deepagents.backends.protocol": [
+        "BackendProtocol",
+        "DeleteResult",
+        "EditResult",
+        "FileInfo",
+        "FileUploadResponse",
+        "GlobResult",
+        "GrepResult",
+        "LsResult",
+        "ReadResult",
+        "WriteResult",
+    ],
+    "deepagents.backends.store": ["StoreBackend"],
+    "deepagents.backends.utils": ["create_file_data", "slice_read_response", "validate_path"],
+    "deepagents.middleware.filesystem": [
+        "FilesystemMiddleware",
+        "FilesystemPermission",
+        "FsToolName",
+        "_check_fs_permission",
+    ],
+    "deepagents.middleware.patch_tool_calls": ["PatchToolCallsMiddleware"],
+    "deepagents._models": ["get_model_identifier", "get_model_provider"],
+    "deepagents.middleware.skills": ["SkillsMiddleware"],
+    "deepagents.middleware.summarization": ["SummarizationMiddleware"],
+    "deepagents.profiles.harness.harness_profiles": [
+        "GeneralPurposeSubagentProfile",
+        "HarnessProfile",
+        "_harness_profile_for_model",
+        "register_harness_profile",
+    ],
+}
+
+
+@pytest.mark.parametrize(("module_name", "names"), sorted(_IMPORTED_NAMES.items()))
+def test_every_name_we_import_still_exists(module_name: str, names: list[str]) -> None:
+    module = importlib.import_module(module_name)
+    missing = [name for name in names if not hasattr(module, name)]
+    assert not missing, (
+        f"deepagents no longer exports {missing} from {module_name}. Grep the repo for each name "
+        "(packages/agent/src/agent/core/deep, "
+        "packages/agent/src/agent/tools/documents, tests) and port it to "
+        "the release's replacement before bumping."
+    )
+
+
+def test_the_installed_release_is_the_pinned_one() -> None:
+    pyproject = tomllib.loads((REPO_ROOT / "packages" / "agent" / "pyproject.toml").read_text(encoding="utf-8"))
+    pins = [dep for dep in pyproject["project"]["dependencies"] if re.match(r"deepagents\s*[=<>~!]", dep)]
+    assert len(pins) == 1 and pins[0].startswith("deepagents=="), (
+        f"deepagents must be pinned exactly in pyproject.toml, found {pins}: every 0.7 patch release has "
+        "changed something a test in this file checks."
+    )
+    pinned = pins[0].removeprefix("deepagents==")
+    installed = importlib.metadata.version("deepagents")
+    assert installed == pinned, f"venv has deepagents {installed}, pyproject pins {pinned}: run `uv sync --group dev`"
+
+
+def test_the_filesystem_tool_names_are_the_ones_our_allowlists_use() -> None:
+    from deepagents.middleware.filesystem import FsToolName
+
+    from agent.tools.documents.tools import DRAFT_TOOL_NAMES
+
+    known = set(get_args(FsToolName))
+    assert known == {"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute"}, (
+        f"FsToolName is now {sorted(known)}. A new tool is offered to every agent that does not pass "
+        "`tools=`; decide whether DRAFT_TOOL_NAMES (tools/documents/tools.py) should list it."
+    )
+    assert set(DRAFT_TOOL_NAMES) <= known
+
+
+def test_filesystem_middleware_takes_the_arguments_we_pass() -> None:
+    from deepagents.middleware.filesystem import FilesystemMiddleware
+
+    parameters = set(inspect.signature(FilesystemMiddleware.__init__).parameters)
+    expected = {"backend", "custom_tool_descriptions", "permissions", "tools"}
+    assert expected <= parameters, (
+        f"FilesystemMiddleware no longer takes {sorted(expected - parameters)}; "
+        "tools/documents/tools.py passes all four."
+    )
+
+
+def test_the_allowlist_builds_only_the_listed_tools() -> None:
+    from deepagents.backends import CompositeBackend
+    from deepagents.backends import StateBackend
+    from deepagents.middleware.filesystem import FilesystemMiddleware
+
+    backend = CompositeBackend(default=StateBackend(), routes={"/shared/": StateBackend()})
+    stock = {t.name for t in FilesystemMiddleware(backend=backend).tools}
+    assert "delete" in stock, "CompositeBackend no longer offers `delete`: the allowlists may be redundant, not wrong"
+    allowed = {t.name for t in FilesystemMiddleware(backend=backend, tools=["ls", "read_file"]).tools}
+    assert allowed == {"ls", "read_file"}
+
+
+_OVERRIDDEN_BUILDERS = ("_create_read_file_tool", "_create_ls_tool", "_create_glob_tool", "_create_grep_tool")
+
+
+@pytest.mark.parametrize("builder", _OVERRIDDEN_BUILDERS)
+def test_the_builders_the_estate_overrides_exist_and_take_nothing(builder: str) -> None:
+    from deepagents.middleware.filesystem import FilesystemMiddleware
+
+    method = getattr(FilesystemMiddleware, builder, None)
+    assert method is not None, (
+        f"FilesystemMiddleware.{builder} is gone: DocumentFilesystem's override is never called, and the stock tool "
+        "(no grounding blocks, no citations) is bound under our name. Port tools/documents/filesystem.py."
+    )
+    assert list(inspect.signature(method).parameters) == ["self"]
+    source = inspect.getsource(FilesystemMiddleware._create_tools)
+    assert f"self.{builder}" in source, f"_create_tools no longer calls {builder}; the override is dead code"
+
+
+def test_the_stock_read_file_coroutine_takes_what_the_estate_wrapper_passes() -> None:
+    from deepagents.backends import StateBackend
+    from deepagents.middleware.filesystem import FilesystemMiddleware
+    from deepagents.middleware.filesystem import ReadFileSchema
+
+    stock = next(t for t in FilesystemMiddleware(backend=StateBackend(), tools=["read_file"]).tools)
+    assert set(inspect.signature(stock.coroutine).parameters) >= {"file_path", "runtime", "offset", "limit"}
+    assert set(ReadFileSchema.model_fields) == {"file_path", "offset", "limit"}, (
+        "ReadFileSchema changed: EstateReadFileSchema (tools/documents/filesystem.py) restates its three fields bare"
+    )
+
+
+def test_the_composite_strips_the_route_prefix_the_draft_route_puts_back() -> None:
+    from deepagents.backends import CompositeBackend
+    from deepagents.backends import StateBackend
+
+    composite = CompositeBackend(default=StateBackend(), routes={"/drafts/": StateBackend()})
+    _backend, key = composite._get_backend_and_key("/drafts/a.md")
+    assert key == "/a.md"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "agent.tools.documents.draft_store:DraftBackend",
+        "agent.skills.backend:SkillsBackend",
+        "agent.tools.documents.filesystem:_DraftRoute",
+        "knowledge_layer.estate:EstateBackend",
+    ],
+)
+def test_our_backend_overrides_match_the_protocol(path: str) -> None:
+    from deepagents.backends.protocol import BackendProtocol
+
+    module_name, class_name = path.split(":")
+    cls = getattr(importlib.import_module(module_name), class_name)
+    for name, member in vars(cls).items():
+        stock = getattr(BackendProtocol, name, None)
+        if name.startswith("_") or not callable(member) or stock is None:
+            continue
+        ours = set(inspect.signature(member).parameters)
+        theirs = set(inspect.signature(stock).parameters)
+        assert theirs <= ours, f"{class_name}.{name} lacks {sorted(theirs - ours)} that BackendProtocol.{name} takes"
+
+
+def test_state_backend_still_reads_through_the_one_hook_the_skills_backend_overrides() -> None:
+    from deepagents.backends import StateBackend
+
+    from agent.skills.backend import SkillsBackend
+    from agent.skills.models import Skill
+
+    assert callable(getattr(StateBackend, "_read_files", None)), "StateBackend._read_files is gone"
+    backend = SkillsBackend((Skill(name="x", description="d", body="b"),))
+    assert [e["path"] for e in backend.ls("/").entries or []] == ["/x/"]
+    assert backend.glob("**/SKILL.md").matches
+    assert backend.download_files(["/x/SKILL.md"])[0].content
+
+
+def test_skills_middleware_takes_our_template_and_renders_outside_an_agent() -> None:
+    from deepagents.middleware.skills import SkillsMiddleware
+
+    from agent.skills.models import Skill
+    from agent.skills.runtime import SKILLS_PROMPT
+    from agent.skills.runtime import SkillRuntime
+
+    parameters = set(inspect.signature(SkillsMiddleware.__init__).parameters)
+    assert {"backend", "sources", "system_prompt"} <= parameters
+    for slot in ("{skills_locations}", "{skills_load_warnings}", "{skills_list}"):
+        assert slot in SKILLS_PROMPT
+    block = SkillRuntime((Skill(name="x", description="the d", body="b"),)).catalog_block() or ""
+    assert "- **x**: the d" in block, "the middleware's catalog line changed shape; the skills tests read it"
+    assert "/skills/x/SKILL.md" in block
+
+
+def test_store_backend_still_has_the_helpers_the_draft_backend_calls() -> None:
+    from deepagents.backends.store import StoreBackend
+
+    for name in ("_get_store", "_get_namespace", "_search_store_paginated"):
+        assert callable(getattr(StoreBackend, name, None)), f"StoreBackend.{name} is gone; DraftBackend calls it"
+    namespace = inspect.signature(StoreBackend.__init__).parameters.get("namespace")
+    assert namespace is not None, "StoreBackend no longer takes `namespace=`; DraftBackend.__init__ passes it"
+
+
+def test_stock_write_overwrites_so_the_draft_refusal_is_ours() -> None:
+    from deepagents.backends.store import StoreBackend
+    from langgraph.store.memory import InMemoryStore
+
+    backend = StoreBackend(store=InMemoryStore(), namespace=lambda _rt: ("contract",))
+    backend.write("/a.md", "one")
+    assert backend.write("/a.md", "two").error is None
+    assert backend.read("/a.md").file_data["content"] == "two"
+
+
+async def test_read_file_output_has_the_header_our_draft_description_names() -> None:
+    from langgraph.store.memory import InMemoryStore
+
+    from agent.tools.documents.draft_store import DraftBackend
+    from agent.tools.documents.tools import draft_tools
+
+    backend = DraftBackend(store=InMemoryStore(), conversation_id="contract")
+    await backend.awrite("/drafts/a.md", "# A\nzwei\n")
+    read = next(t for t in draft_tools(backend) if t.name == "read_file")
+    message = await read.coroutine(file_path="/drafts/a.md", runtime=SimpleNamespace(tool_call_id="c", state={}))
+    first, *body = message.content.splitlines()
+    assert first.startswith("@@ lines"), f"read_file output changed: {message.content!r}; update _TOOL_DESCRIPTIONS"
+    assert body == ["# A", "zwei"], f"read_file body is no longer verbatim: {body!r}; update _TOOL_DESCRIPTIONS"

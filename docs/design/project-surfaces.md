@@ -1,14 +1,14 @@
 # Project surfaces — the card is the staple, atoms are the material
 
 **The rule, in one line: a new surface that lists a project renders
-`ProjectCard`, or is composed from `project-atoms.tsx`. It never hand-rolls a
+the project overview's card (`project-overview.tsx`), or is composed from `project-atoms.tsx`. It never hand-rolls a
 lookalike.**
 
 The project card is part of the design language, not one page's component. It is
 the click-dummy's Projektübersicht card (spec §1/§3) and it is what "a project,
-listed" looks like everywhere in Piloti: a subtle-surface body carrying a raised
-white plate with the name, the status chip and the brief line, and a quiet meta
-strip underneath with the timestamp and a settings gear.
+listed" looks like everywhere in the app: a subtle-surface body carrying a raised
+white plate with the name, the status chip and the location line, and a quiet meta
+strip underneath with the timestamp and a shortcut to the project's Übersicht.
 
 Two lookalike cards do not stay lookalikes. They drift on the first token retune
 — one keeps a 12px radius while the other moves, one gets the new hover lift,
@@ -24,14 +24,13 @@ projects-home rework grew a second, larger `ProjectResumeCard` beside
 |---|---|
 | `components/ui/raised-card.tsx` | The **shape**: the tray, the laid-in white sheet, the footer tab. Shared with the document and job cards |
 | `components/ui/section-label.tsx`, `components/ui/count-pill.tsx` | The eyebrow and the quiet number beside it. The grid's `SectionHeading` is only the arrangement of these two |
-| `components/projects/project-atoms.tsx` | The **project-specific parts**: links, brief, activity, doc count, initials tile |
-| `components/projects/project-card.tsx` | **The card.** `RaisedCard` + the atoms. Use this by default |
-| `components/projects/project-list-row.tsx` | The dense row — the same atoms in a different arrangement, an `Item` in the connected `ItemList` |
+| `components/projects/project-atoms.tsx` | The **project-specific parts**: links, location, activity, doc count, initials tile |
+| `components/projects/project-overview.tsx` | **The card** for the overview's first six projects (`/app/projects`), and **the row** for every project after them and for search results: name, the one line, `ProjectActivity`, the gear. Use these by default |
 | `components/projects/project-status.tsx` | The status chip and the (deliberately honest) status derivation |
 
 The split matters: the card's geometry is not a project concern. `RaisedCard`
 exists because that two-surface shape had been hand-rolled four times over
-(`file-card`, `file-grid`, `DocumentGridCard`, `project-card`) and drifted. The
+(`file-card`, `file-grid`, `DocumentAnswerCard`, `project-card`) and drifted. The
 projects-home rework migrated `project-card` onto it; a project-owned copy of
 `rounded-b-[10px] bg-card shadow-xs` would have been the fifth.
 
@@ -46,11 +45,11 @@ for the primitive.** It is usually there.
 
 | Atom | Owns |
 |---|---|
-| `ProjectOpenLink` | The name as the surface's primary link, **stretched** over the whole surface, with the `Open {name}` label |
-| `ProjectSummaryLine` | The brief, falling back to the shared invitation when a project has none |
-| `ProjectActivity` | **Whose timestamp this is** — see below |
+| `ProjectOpenLink` | The name as the surface's primary link, **stretched** over the whole surface, with the `Open {name}` label. The name is cut in the **middle** when it does not fit (`MiddleTruncate`, tail from `projectNameTail`): what tells two projects apart is the end of the name |
+| `ProjectLocationLine` | Where the project is: the profile fact `site_address` (`projectSiteAddress`, the rule the Steckbrief reads too), one truncating line. No line at all when a project has no address |
+| `ProjectActivity` | **Whose timestamp this is** — see below. `compact` keeps the icon and moves the words to assistive tech, for a footer that also carries a link |
 | `ProjectDocCount` | Ingested document count, pluralized |
-| `ProjectSettingsLink` | The gear, layered above the stretched link (`relative z-10`) — never nested inside it |
+| `ProjectOverviewLink` | The shortcut to the project's Übersicht (`/settings`, with the navigation's own dashboard icon), layered above the stretched link (`relative z-10`) — never nested inside it. 44px on a touch pointer; it grows rather than overhangs, because a neighbour sits beside it. It replaced a gear that promised a settings form and hid the page that says where the project stands |
 | `ProjectInitialsTile` | The fixed left edge of a dense list, so a scan has a column to index by |
 
 Two of them carry meaning rather than styling, and are the reason the atoms are
@@ -73,17 +72,15 @@ review.
 
 ## Adding a surface
 
-1. **Can it be a `ProjectCard`?** Then it is one. A grid, a rail, a picker, a
+1. **Can it be the overview's card?** Then it is one. A grid, a rail, a
    related-projects strip — all of these are a selection and an arrangement, not
-   a new card. The projects-home resume rail is exactly this: same card, three
-   of them, ordered by the viewer's own activity.
+   a new card. The project overview is exactly this: the same card for every
+   project, ordered by status and then by the viewer's own activity.
 2. **Does it need a genuinely different arrangement** (a table row, a compact
-   menu item, a mention chip)? Compose it from the atoms, like
-   `ProjectListRow` does. The row is the card's material caught in another
-   state: one row of a connected `ItemList`, divided from its neighbours by the
-   list's hairline, with no radius, border or shadow of its own. On hover it
-   tints like every `Item`. It does not lift, because a lifted row detaches from
-   the rows either side of it.
+   menu item, a mention chip)? Compose it from the atoms. A row is the card's
+   material caught in another state: no radius, border or shadow of its own, a
+   tint on hover and no lift, because a lifted row detaches from the rows either
+   side of it.
 3. **Does it need something no atom provides?** Add the atom, then use it. An
    atom added for one surface is available to the others; a bespoke `div` in one
    component is not.
@@ -110,7 +107,7 @@ bit denser.
 
 ## Visual evidence
 
-`/dev/projects-home` renders the real `ProjectsGrid` over fixture data at nine
-projects (`?variant=fresh` for a viewer with no activity anywhere). Capture both
-and attach them to the PR that changes either — see
+`/dev/project-overview` renders the real `ProjectOverview` in its sheet over
+fixture data, with phases, paused and closed projects and waiting mail. Capture
+it and attach it to the PR that changes the card or the overview — see
 `docs/ux/visual-screenshots.md`.

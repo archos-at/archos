@@ -1,0 +1,376 @@
+from __future__ import annotations
+
+import re
+from urllib.parse import parse_qs
+from urllib.parse import urlsplit
+
+from agent.common import bff_http
+from agent.common import retrieval_status
+from agent.tools.documents import filing
+from agent.tools.documents import register as filing_tools
+from agent.tools.documents.draft_store import FILED_AT_DRAFT_VERSION_KEY
+from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
+from agent.tools.documents.draft_store import FILED_HASH_KEY
+from agent.tools.documents.draft_store import FILED_STATE_KEY
+from agent.tools.documents.draft_store import FILED_VERSION_KEY
+from agent.tools.documents.draft_store import DraftBackend
+
+from .conftest import BODY
+from .conftest import CONVERSATION
+from .conftest import DRAFT
+from .conftest import ENVELOPE_HEADER
+from .conftest import ENVELOPE_SIG
+from .conftest import PROJECT
+from .conftest import _bind_context
+from .conftest import _draft_cards
+from .conftest import _edit
+from .conftest import _file
+from .conftest import _responder
+from .conftest import _stored
+from .conftest import _version
+from .conftest import _write
+from .conftest import envelope
+
+
+def _conflict(monkeypatch, calls: list) -> None:  # noqa: ANN001
+
+    def _refuse(payload, signed):  # noqa: ANN001
+        calls.append((payload, signed))
+        raise filing.FilingError("the document API refused the call (409)", status=409, code="CONFLICT")
+
+    monkeypatch.setattr(filing_tools, "post_document_version", _refuse)
+
+
+class TestFilingANewDraft:
+    async def test_it_posts_a_create_with_the_draft_bytes(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        payload, _ = calls[0]
+        assert payload["op"] == "create"
+        assert payload["projectId"] == PROJECT
+        assert payload["content"] == BODY
+        assert payload["ref"] == f"{CONVERSATION}-aktenvermerk"
+
+    async def test_the_title_is_the_documents_own_first_heading(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+        assert calls[0][0]["title"] == "Aktenvermerk – Fluchtweg"
+
+    async def test_an_explicit_title_wins(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(
+            monkeypatch,
+            [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}],
+            calls,
+            title="Vermerk Fluchtweglänge",
+        )
+        assert calls[0][0]["title"] == "Vermerk Fluchtweglänge"
+
+    async def test_the_answer_says_the_user_signed_it_off_and_nothing_waits_for_approval(
+        self, _one_store, monkeypatch, calls
+    ) -> None:
+        await _write(_one_store)
+        message = await _file(
+            monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "published", "h1")}], calls
+        )
+        assert "Aktenvermerk – Fluchtweg" in message
+        assert "their project document" in message
+        assert "made by you" in message
+        assert "DRAFT" not in message
+        assert [payload["op"] for payload, _ in calls] == ["create"]
+
+    async def test_the_filing_is_remembered_on_the_draft(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        value = _stored(_one_store)
+        assert value[FILED_DOCUMENT_KEY] == "doc-1"
+        assert value[FILED_VERSION_KEY] == "ver-1"
+        assert value[FILED_HASH_KEY] == "h1"
+        assert value[FILED_STATE_KEY] == "draft"
+
+
+class TestTheEnvelopeIsEchoed:
+    async def test_the_signed_bytes_leave_unchanged(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        _, signed = calls[0]
+        assert signed.header == ENVELOPE_HEADER
+        assert signed.signature == ENVELOPE_SIG
+
+    async def test_the_acting_identity_is_never_in_the_body(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        payload, _ = calls[0]
+        assert "userId" not in payload
+        assert "organizationId" not in payload
+
+    async def test_a_run_without_an_envelope_files_nothing(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        _bind_context(monkeypatch, headers={"x-grid-project-id": PROJECT}, conversation_id=CONVERSATION)
+
+        message = await _file(monkeypatch, [], calls)
+        assert "signed session credential" in message
+        assert calls == []
+        assert FILED_DOCUMENT_KEY not in _stored(_one_store)
+
+    async def test_an_envelope_for_another_conversation_files_nothing(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        header, sig = envelope({"organizationId": "org_1", "userId": "user_1", "conversationId": "conv-9"})
+        _bind_context(
+            monkeypatch,
+            headers={
+                "x-grid-project-id": PROJECT,
+                "x-grid-request-context": header,
+                "x-grid-request-context-sig": sig,
+            },
+            conversation_id=CONVERSATION,
+        )
+
+        message = await _file(monkeypatch, [], calls)
+        assert "Error" in message
+        assert calls == []
+
+
+class TestFilingTheSameDraftTwice:
+    async def test_the_second_call_is_an_update_with_the_servers_hash(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        calls.clear()
+        await _edit(_one_store, "42 m", "42 m (ergänzt)")
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h2")}], calls)
+
+        payload, _ = calls[0]
+        assert payload["op"] == "update"
+        assert payload["documentId"] == "doc-1"
+        assert payload["versionId"] == "ver-1"
+        assert payload["ifMatch"] == "h1"
+        assert "42 m (ergänzt)" in payload["content"]
+
+    async def test_an_edit_does_not_lose_the_filing(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        result = await backend.aedit(DRAFT, "42 m", "38 m")
+        assert result.error is None
+        assert _stored(_one_store)[FILED_DOCUMENT_KEY] == "doc-1"
+
+    async def test_a_lost_mapping_replaces_the_bytes_rather_than_claiming_them(
+        self, _one_store, monkeypatch, calls
+    ) -> None:
+        await _write(_one_store)
+        await _file(
+            monkeypatch,
+            [
+                {"documentId": "doc-1", "alreadyFiled": True, "version": _version("ver-1", "draft", "h1")},
+                {"documentId": "doc-1", "version": _version("ver-1", "draft", "h2")},
+            ],
+            calls,
+        )
+        assert [payload["op"] for payload, _ in calls] == ["create", "update"]
+        assert calls[1][0]["ifMatch"] == "h1"
+
+    async def test_a_lost_mapping_onto_a_SUBMITTED_version_is_refused_not_announced(
+        self, _one_store, monkeypatch, calls
+    ) -> None:
+        await _write(_one_store)
+        message = await _file(
+            monkeypatch,
+            [{"documentId": "doc-1", "alreadyFiled": True, "version": _version("ver-1", "in_review", "h1")}],
+            calls,
+        )
+
+        assert "for approval" in message
+        assert "filed" not in message.split("Error:")[-1].split(".")[0]
+        assert [payload["op"] for payload, _ in calls] == ["create"]
+        assert FILED_DOCUMENT_KEY not in _stored(_one_store)
+
+    async def test_a_draft_still_in_review_is_refused_by_the_bff(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "in_review", "h1")}], calls)
+
+        calls.clear()
+        _conflict(monkeypatch, calls)
+        message = await filing_tools.run_file_draft(DRAFT)
+        assert "for approval" in message
+        assert [payload["op"] for payload, _ in calls] == ["update"]
+        assert _stored(_one_store)[FILED_STATE_KEY] == "in_review"
+
+    async def test_a_revision_after_changes_were_requested_is_filed(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "in_review", "h1")}], calls)
+        await _edit(_one_store, "42 m", "38 m")
+
+        calls.clear()
+        message = await _file(
+            monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h2")}], calls
+        )
+
+        payload, _ = calls[0]
+        assert payload["op"] == "update"
+        assert payload["ifMatch"] == "h1"
+        assert "38 m" in payload["content"]
+        assert "Error" not in message
+        assert _stored(_one_store)[FILED_STATE_KEY] == "draft"
+
+
+class TestRefusals:
+    async def test_without_a_project_nothing_is_filed(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        _bind_context(
+            monkeypatch,
+            headers={
+                "x-grid-request-context": ENVELOPE_HEADER,
+                "x-grid-request-context-sig": ENVELOPE_SIG,
+            },
+            conversation_id=CONVERSATION,
+        )
+        monkeypatch.setattr(filing_tools.project_context, "get_project_id_from_context", lambda: None)
+
+        message = await _file(monkeypatch, [], calls)
+        assert "There is no project in this conversation" in message
+        assert calls == []
+
+    async def test_a_path_outside_the_working_directory_is_refused(self, monkeypatch, calls) -> None:
+        monkeypatch.setattr(filing_tools, "post_document_version", _responder([], calls))
+        message = await filing_tools.run_file_draft("/etc/passwd", "")
+        assert "working directory" in message
+        assert calls == []
+
+    async def test_a_path_that_was_never_written_is_refused(self, monkeypatch, calls) -> None:
+        message = await _file(monkeypatch, [], calls)
+        assert "There is no draft" in message
+        assert calls == []
+
+    async def test_a_refused_call_says_the_draft_is_still_in_the_working_directory(
+        self, _one_store, monkeypatch, calls
+    ) -> None:
+        await _write(_one_store)
+
+        def _boom(payload, signed):  # noqa: ANN001, ARG001
+            raise filing.FilingError("the document API refused the call (403)", status=403, code="FORBIDDEN")
+
+        monkeypatch.setattr(filing_tools, "post_document_version", _boom)
+        message = await filing_tools.run_file_draft(DRAFT, "")
+        assert "working directory" in message
+        assert FILED_DOCUMENT_KEY not in _stored(_one_store)
+
+
+class TestTheCard:
+    async def test_the_card_carries_the_document_and_its_state(self, _one_store, monkeypatch, calls, registry) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+
+        card = _draft_cards(registry)[-1]
+        assert card["document_id"] == "doc-1"
+        assert card["version_id"] == "ver-1"
+        assert card["version_state"] == "draft"
+
+    async def test_a_presented_unfiled_draft_shows_a_card_with_no_document(self, _one_store, registry) -> None:
+        await _write(_one_store)
+        await filing_tools.run_present_draft(DRAFT)
+        card = _draft_cards(registry)[-1]
+        assert "document_id" not in card
+        assert "version_state" not in card
+
+
+class TestTheReadRouteIsScopedToTheConversation:
+    def test_both_scopes_reach_the_url(self, monkeypatch) -> None:
+        monkeypatch.setenv("INTERNAL_API_TOKEN", "internal-token")
+        seen: list[str] = []
+
+        class _Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc) -> bool:
+                return False
+
+            def read(self) -> bytes:
+                return b'{"content": "x", "documentId": "doc-9"}'
+
+        class _Opener:
+            def open(self, request, timeout=None):  # noqa: ANN001, ARG002
+                seen.append(request.full_url)
+                return _Response()
+
+        monkeypatch.setattr(bff_http, "_opener", _Opener())
+        body = filing.get_document_version_content("ver 9", "org_1", "conv-1")
+
+        assert body["documentId"] == "doc-9"
+        assert len(seen) == 1
+        query = parse_qs(urlsplit(seen[0]).query)
+        assert query["organizationId"] == ["org_1"]
+        assert query["conversationId"] == ["conv-1"]
+        assert "answerMessageId" not in query
+        assert "/document-versions/ver%209/content" in seen[0]
+
+        filing.get_document_version_content("ver 9", "org_1", "conv-1", "user_1", "answer-1")
+        query = parse_qs(urlsplit(seen[1]).query)
+        assert query["userId"] == ["user_1"]
+        assert query["answerMessageId"] == ["answer-1"]
+
+
+class TestTheFilingReferenceMirrorsTheBrowser:
+    def test_the_readable_form_is_unchanged(self) -> None:
+        assert (
+            filing_tools.filing_reference("conv-1", "/drafts/Aktenvermerk Fluchtweg.md")
+            == "conv-1-aktenvermerk-fluchtweg"
+        )
+
+    def test_a_long_key_is_bounded_and_carries_the_hash_suffix(self) -> None:
+        ref = filing_tools.filing_reference("c" * 300, "/drafts/a.md")
+
+        assert len(ref) == filing_tools.MAX_REF_CHARS
+        assert re.search(r"-[0-9a-f]{8}$", ref)
+
+    def test_two_long_keys_sharing_a_prefix_do_not_collide(self) -> None:
+        long_id = "c" * 300
+
+        assert filing_tools.filing_reference(long_id, "/drafts/a.md") != (
+            filing_tools.filing_reference(long_id, "/drafts/b.md")
+        )
+
+    def test_path_fringe_is_the_same_key(self) -> None:
+        assert filing_tools.filing_reference("conv-1", " /drafts/Aktenvermerk.md") == (
+            filing_tools.filing_reference("conv-1", "/drafts/Aktenvermerk.md")
+        )
+
+
+class TestFilingAgain:
+    async def test_an_edited_draft_already_in_review_is_refused_as_unreplaceable(
+        self, _one_store, monkeypatch, calls
+    ) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "in_review", "h1")}], calls)
+        await _edit(_one_store, "42 m", "38 m")
+
+        calls.clear()
+        _conflict(monkeypatch, calls)
+        message = await filing_tools.run_file_draft(DRAFT)
+        assert "cannot be replaced" in message
+        assert [payload["op"] for payload, _ in calls] == ["update"]
+
+    async def test_filing_stamps_the_draft_version_it_filed(self, _one_store, monkeypatch, calls) -> None:
+        await _write(_one_store)
+        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
+        assert _stored(_one_store)[FILED_AT_DRAFT_VERSION_KEY] == 1
+
+        await _edit(_one_store, "42 m", "38 m")
+        usage = await DraftBackend(store=_one_store, conversation_id=CONVERSATION).ausage(DRAFT)
+        assert usage.filing[FILED_DOCUMENT_KEY] == "doc-1"
+        assert not usage.filed_unchanged
+
+
+class TestTheLiveLine:
+    def test_filing_reads_as_filing(self) -> None:
+        def key(args: dict) -> str | None:
+            return retrieval_status._describe_calls([{"name": "file_draft", "args": args}])["key"]
+
+        assert key({"path": DRAFT}) == "status.action.draftFiled"
+        assert key({"path": DRAFT, "submit": True}) == "status.action.draftFiled"

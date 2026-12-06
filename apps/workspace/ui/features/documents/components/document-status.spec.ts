@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  documentStatusLabel,
+  failedWithPreviousVersion,
+  isCitable,
+  isCitableStatus,
+  isFailedStatus,
+  isNeverIndexed,
+  isSettlingStatus,
+} from './document-status'
+
+describe('document status families', () => {
+  it('treats ingest-reconciled completed as citable (Ask must not stay grey)', () => {
+    expect(isCitableStatus('completed')).toBe(true)
+    expect(isCitableStatus('ready')).toBe(true)
+    expect(isCitableStatus('ingested')).toBe(true)
+    expect(isCitableStatus('processing')).toBe(false)
+    expect(isCitableStatus(null)).toBe(false)
+  })
+
+  it('does not treat a failed ingest as still settling', () => {
+    expect(isFailedStatus('failed')).toBe(true)
+    expect(isFailedStatus('error')).toBe(true)
+    expect(isSettlingStatus('failed')).toBe(false)
+    expect(isSettlingStatus('pending')).toBe(true)
+  })
+
+  it('reads a failed re-upload as still citable through its previous version', () => {
+    expect(failedWithPreviousVersion({ status: 'failed', versionCount: 2 })).toBe(true)
+    expect(failedWithPreviousVersion({ status: 'failed', versionCount: 1 })).toBe(false)
+    expect(failedWithPreviousVersion({ status: 'failed', versionCount: null })).toBe(false)
+    expect(failedWithPreviousVersion({ status: 'failed' })).toBe(false)
+    expect(failedWithPreviousVersion({ status: 'processing', versionCount: 3 })).toBe(false)
+  })
+})
+
+describe('documentStatusLabel', () => {
+  const t = (key: string): string => key
+
+  it('labels declared statuses from the table', () => {
+    expect(documentStatusLabel('ready', t)).toBe('status.ready')
+    expect(documentStatusLabel(null, t)).toBe('status.unknown')
+  })
+
+  it('says the bytes are still arriving while a file uploads', () => {
+    expect(documentStatusLabel('uploading', t)).toBe('status.uploading')
+    expect(documentStatusLabel('processing', t)).toBe('status.processing')
+  })
+
+  it('never renders a verbatim wire word for an undeclared status', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(documentStatusLabel('quasi-ready', t)).toBe('status.unknown')
+      expect(warn).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})
+
+describe('whether a document is in the knowledge base', () => {
+  it.each(['user', 'agent'] as const)('follows the status for a document by %s', (authoredBy) => {
+    const indexed = { status: 'completed', authoredBy }
+    const stored = { status: 'stored', authoredBy }
+    expect(isCitable(indexed)).toBe(true)
+    expect(isNeverIndexed(indexed)).toBe(false)
+    expect(isCitable(stored)).toBe(false)
+    expect(isNeverIndexed(stored)).toBe(true)
+  })
+
+  it('reads a document still being read as neither', () => {
+    expect(isCitable({ status: 'pending' })).toBe(false)
+    expect(isNeverIndexed({ status: 'pending' })).toBe(false)
+  })
+})

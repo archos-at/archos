@@ -27,7 +27,7 @@ office and text-format extractors. The BFF calls no external model on upload
 (Gotenberg and the IFC parse run in the cluster).
 
 We asked whether the NVIDIA Agent Toolkit can do this. It cannot, as installed
-or as published (evidence in `plans/2026-10-01-upload-governance-worklog.md`):
+or as published (evidence in `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`):
 NAT 1.9's middleware hooks registered functions, not document ingestion, which
 runs in our own ingestor; the optional `nvidia-nat-security` package's
 `pii_defense` is Presidio with `language="en"` hard-coded and inspects function
@@ -156,27 +156,41 @@ German, and explains each verdict.
   `POST /api/documents/{id}/quarantine/request-release`); they get a
   `document.release_requested` inbox row naming the file. The queue links each
   project and Büroablage file to where it is filed, so a reviewer looks before
-  deciding.
-- **What is not screened.** Files with no local text (images, scanned pages,
-  plans without a text layer) pass on the name gate alone, and the upload
-  summary says the content was not checked. The product owner chose this over
-  quarantining every scan or adding local OCR.
+  deciding, and since 2026-10-13 decides there too (see the amendment below).
+- **What is not screened before a model reads it.** Files with no local text
+  (images, scanned pages, plans without a text layer) pass the local gates on
+  the name alone, and the upload summary says the content was not checked. The
+  product owner chose this over quarantining every scan or adding local OCR.
+  Such a file does reach a model: the vision model transcribes a scanned page
+  and captions an image. A scanned page's transcript is screened after that
+  call, before it is summarised or embedded, and a match holds the file with a
+  verdict that says the vision model read those pages: see „A transcript is
+  screened" in the 2026-10-17 amendment. A photo or other image is name-checked
+  only.
 
 ### Consequences
 
-* Good, because no matched file reaches an external model on any ingest path, and the next
-  caller of `dispatchIngest` is screened by construction.
+* Good, because no file whose locally read text or name matches reaches an external model on
+  any ingest path, and the next caller of `dispatchIngest` is screened by construction. A file
+  with no local text is the exception: the vision model reads a scanned page before its
+  transcript is screened, and captions an image that only its name was checked for.
 * Good, because every verdict names its rule, so an office can tune the list rather than
   distrust it.
 * Good, because the gates are deterministic, cheap, and need no model in the image.
 * Bad, because rules see words and number shapes, not meaning: a fee agreement titled
   „Vereinbarung.pdf" with no configured term in it passes. This is a filter the office
   steers, not a classifier, and the UI must not claim more.
-* Bad, because scans and images are only name-checked; an office that needs more needs local
-  OCR, which is a separate decision (image size, ingest time).
+* Bad, because scans and images are only name-checked before the vision model reads them; a
+  scan's transcript is screened after that call, an image's caption not at all. An office that
+  needs the content checked before any model call needs local OCR, which is a separate decision
+  (image size, ingest time).
 * Bad, because the name check in the browser is the only one that keeps bytes off our servers;
   the server-side repeat can only refuse to store, after the bytes arrived.
 * Bad, because a quarantined file occupies storage quota until someone acts on it.
+* Bad, because the reviewers' inbox notice is sent once, by the read that moved
+  the row, and is not retried when its write fails; the audit entry is retried
+  by the sweep (`lib/upload-batches/settle.ts`). A held file nobody was told
+  about waits in Organisation → Quarantäne until someone opens that queue.
 
 ### Confirmation
 
@@ -207,7 +221,7 @@ German, and explains each verdict.
   the same answer for every status, verdict, author and reader against Postgres, and proves the
   trigger of migration 0122.
 * `documents/dispatch.spec.ts` proves a quarantined row is dispatched for nobody;
-  `quarantine-access.spec.ts`, `archiv/service.spec.ts` and `session-documents/service.spec.ts`
+  `quarantine-access.spec.ts`, `office-shelf/service.spec.ts` and `session-documents/service.spec.ts`
   that a row the listing's reconcile turns quarantined is narrowed again.
 
 ## Pros and Cons of the Options
@@ -506,8 +520,8 @@ window in which a file nobody had screened was everybody's.
   A round opened before the file was held (a re-upload over a document in review)
   keeps its rows; they name a file their reviewers already knew and open nothing
   while it is held.
-* **A quarantined row leaves quarantine through a release and nothing else.** A
-  re-screen is a new verdict after a release, never a reset to `pending`.
+* **A quarantined row leaves quarantine through a release, or to be read again while it stays held** (the second exit added 2026-11-11 with migration 0225: the row returns to `uploaded` with its outcome still `quarantined` and its hashes unchanged, so the gate holds it until the new reading passes).
+  Neither exit is a reset to `pending`.
 * **A file the gate never judged can be released too.** A held file at rest
   (`isHeldAtRest`: not in flight, no passing verdict for its bytes), such as an IFC
   over the size limit, one that would not parse, a reading that failed, or a legacy
@@ -568,7 +582,248 @@ window in which a file nobody had screened was everybody's.
 * Bad, because a held image is previewed unoptimized, full size, through the
   presigned URL: the optimizer's route serves screened files only.
 
+## Amendment (2026-10-13): review from the preview, at every finding
+
+Two changes to where and how a reviewer decides.
+
+- **The decision is in the preview too.** The held block of the Files and
+  Büroablage preview offers „Zulassen" and „Löschen" to a reviewer, under the
+  findings and beside the document opened at the first one; the Quarantäne list
+  keeps both. Which controls show is the server's answer,
+  `GET /api/documents/{id}/quarantine` (`quarantineReviewAccess`): a reviewer
+  (`mayReviewQuarantine`) who may also write the document's folder, as release
+  requires, decides; the uploader who may not decide gets „Prüfung anfragen";
+  anyone else gets neither. The two actions still check for themselves. The
+  queue and the preview render the findings through one component
+  (`QuarantineFindings`), so both say the same thing.
+- **Every page, up to fifty.** A reason listed at most ten pages, so a finding
+  on page twelve could not be opened. The job now lists up to 50 pages per
+  reason (`MAX_REASON_PAGES`). When the stored verdict would outgrow its 2000
+  characters, `quarantine_error` cuts the last page of the reason listing the
+  most, one at a time, so every reason keeps at least its first page, and drops
+  reasons from the end only after that. A reason whose list is cut, by the cap
+  or the budget, carries `pages_truncated: true`, and the UI ends its pages with
+  „…".
+
+## Amendment (2026-10-16): the text is read first, a card is found by its layout, a reason says why
+
+Measured against 105 adversarial inputs, the content screen missed what text
+extraction leaves in: a soft hyphen or zero-width character inside a number or
+term, a hyphen where a line was broken, a label glued to the number
+(`SV-Nr1237010180`), and a card beside a position or an expiry date. And a held
+file did not say whose rule held it.
+
+- **A reading before any rule.** `content_screen._read` (TypeScript `read`)
+  leaves out `IGNORABLE` characters and joins a hyphen that has a letter or
+  digit before it and, after ONE line break, a letter or digit. Every term and
+  detector runs on that reading; spans are given back in the original text. A
+  dash with a space before it and a hyphen before a blank line are left alone.
+  Where an invisible character was left out between digits it still counts as
+  a boundary for a number (two numbers printed against each other stay two),
+  and a card is tried cut there as well as joined. The reading's character sets are held by fixture cases, not by the fixture's
+  `unicode` tables.
+- **A number is cut off by a digit, not a letter.** IBAN and SV-Nr may have a
+  label against them; the fixed length and the checksum carry the precision.
+- **A card is found by its layout** (13-19 unbroken, 4-4-4-4 with a last group
+  of 1-4, 4-6-5, 4-6-4) among digit groups joined by spaces, `-` or `.`. A tab
+  ends a run (a table cell), and groups of four beside a card make it part of a
+  longer number, so a table gets no sliding window; measured on synthetic rows,
+  false alarms did not rise. The digits of a recognised IBAN are never also a
+  card or SV-Nr.
+- **A reason says why.** The verdict carries `omitted`, the number of reasons it
+  does not list, so a short list is never shown as the whole. The UI says under
+  each kind of reason how the check came to it (`explainQuarantineReason`), says
+  when a finding has no page, reads an unknown reason kind as `other` instead of
+  failing the parse, and says a reason is not stored rather than claiming
+  something about the content. The audit trail (`reasons`) records the listed
+  reasons only.
+- **Not changed:** the name gate (`name-screen.ts`) does not read; a soft hyphen
+  in a file name is part of it.
+
+## Amendment (2026-10-17): the gaps the first amendment left open
+
+The 2026-10-16 amendment listed what it did not catch. Each is closed here and
+held by a case in the shared fixture or a test beside the code.
+
+- **A capital after a line-break hyphen keeps the hyphen.** `Büro-` + line break
+  + `Honorar` reads `Büro-Honorar`, so `Honorar` starts a word again; the first
+  amendment's join had made it `BüroHonorar`.
+- **A digit before a term is a label.** `2024Honorar` and `Pos.3Honorar` match;
+  only a letter before a term makes it part of another word (`Ehrenhonorar`).
+- **A long term may be split once.** A single-word term of eight or more
+  characters still matches with one space or hyphen inside it, each part keeping
+  three (`Gehalts abrechnung`, `Gehalts-Abrechnung`). The name gate does the same
+  with `_` and `.` as well. Both use `splitTermEnd` (`upload-screening/reading.ts`).
+- **An IBAN in groups of two**, and **a card wrapped at one line end** in the
+  strict layout 4-4-4-4, are found.
+- **A card starts in a network's issuer range** (`_CARD_PREFIXES`), not just
+  with 2-6. Measured on synthetic tables, a row of four years, or two rows of
+  two, passed Luhn and the old start rule 7.5% of the time; it now never does,
+  because no card begins 2000-2199.
+- **A number split across a page break or a running footer** is found. The PDF
+  screen joins page bodies without the lines that repeat on most pages
+  (`aiq_agent.common.page_text`, the same furniture rule the section chunker
+  uses) and keeps a match only if it crosses a page boundary. It reports every
+  page the match touches.
+- **The name gate reads.** It leaves out the same invisible characters
+  (`SCREENING_IGNORABLE`) from names, terms and exceptions. This supersedes the
+  "Not changed" line above.
+- **A transcript is screened.** A scanned page reaches the vision model
+  unchecked, because nothing local can read it. Its transcript was then
+  summarised and embedded without a check. It is now screened as soon as it is
+  merged into the page text. A match holds the file with
+  `after_transcription: true` on the verdict (ADR-0113), and every surface
+  then says the vision model read those pages instead of "no model".
+- **An unusable policy fails closed.** A job whose policy is present but
+  cannot be applied (malformed, or naming no rule this build knows) was read
+  as "not screened". Each of its files now fails unread with
+  `screening_unavailable:`, category `configuration`, and waits held.
+- **The reviewers' notice names the file.** It names the newest held file
+  and the kind of reason (`quarantineNoticePayload`), never a value or a
+  sample. Each emission already went only to that file's cleared reviewers,
+  so the name was never a leak. The reason it was left out did not hold.
+
+## Amendment (2026-10-17): one word per gate, and every stop counted
+
+The two gates had drifted into each other's words, and some of their stops
+were said as failures.
+
+- **One word each.** What the name gate (*Namensprüfung*) stops is „Nicht
+  hochgeladen"; „zurückgehalten" is the content gate's, and the Quarantäne is
+  the place a held file waits (CONTEXT.md).
+- **Every name stop is counted.** The server's repeat answers 422
+  `UPLOAD_SCREENED` with the matches; the browser says it as it says its own
+  stops (no failed row, no retry) and seals the batch with them in `excluded`,
+  by term and count (`POST …/seal` takes `excluded`). The mail import adds a
+  mail's stops to its batch once the mail is done (`recordNameStops`), after the
+  cursor moved past it, so a retried mail counts them once. Both merge
+  into `upload_batches.excluded` in SQL, term by term. Names never travel.
+- **The server screens what the browser screened.** A chat attachment sends its
+  origin path, and both shelves screen the whole normalised path
+  (`normalizeOriginPath`); only the stored label is cut at 1024 characters.
+- **A re-upload onto a held file.** Its uploader and reviewers get
+  `details.reason = 'quarantined'` with the held document's `documentId` and
+  `ownUpload`; the upload row is held with it, not failed, and its uploader can
+  ask for the review there. Everyone else gets the taken-name 409 every
+  taken-name refusal carries (`details.reason = 'name_taken'`,
+  `lib/documents/name-taken.ts`), said as one sentence, so a hold they may not
+  know of stays invisible.
+
+## Amendment (2026-10-17): the reason is a typed verdict
+
+The verdict this record describes as `error_message` `quarantined:{json}` is now
+data: `FileProgress.quarantine` and `FileInfo.quarantine` on the job's side,
+`documents.quarantine` (migration 0148) on the BFF's, read by every surface
+through `quarantineVerdictOf`. The string is still written for one release and
+read only where the typed verdict is absent. A decision row and the
+`document.quarantined` event now record how many reasons the job left out
+(`reasonsOmitted`). The decision and its reasons:
+[ADR-0113](0113-a-held-files-reason-is-a-typed-verdict-stored-as-data.md).
+
+## Amendment (2026-10-20): a project may change the name terms for itself
+
+Ticket 26 („Blacklist akzeptieren / abändern für das Projekt"): the setup's
+Ablage step shows what the office's list holds back of the chosen project
+folder, and a project may change that for itself. A project adds name terms
+only it needs, or sets office name terms aside (a project whose „Verträge" are
+the Bauvertrag and the Werkverträge). Stored in `project_upload_screening`
+(migration 0158), one row per project that changes anything; read through
+`GET /api/projects/{id}/upload-screening` (`project:view`), written through its
+`PUT` (`project:manage`), audited as `project.upload_screening.updated` with
+counts, never terms.
+
+- **Only the name half.** The name gate is what a person sees before the upload,
+  so a change can be checked against its effect on the spot. Content terms and
+  detectors stay the office's: the content gate runs on text nobody has seen.
+- **Both name gates use it.** The browser reads the project's policy for an
+  upload into the project (`loadUploadScreeningPolicy(projectId)`), and the
+  BFF's repeat applies the same one (`assertUploadNameAllowed(…, projectId)`,
+  from `upload-admission.ts`). Unreadable is a refusal, as for the office's list.
+- **Why `project:manage` may set a term aside.** The project's managers already
+  review its quarantine and may release any held file in it one by one; the
+  override changes the default, not who may decide. A switched-off office list
+  stays off: a project cannot screen alone what the office chose not to.
+- Chat attachments and the Büroablage keep the office's list. The document-role
+  hand-in (`document-role-field.tsx`) still reads the office's list in the
+  browser; the server applies the project's, so a project term surfaces there
+  as the server's refusal.
+
+## Amendment (2026-10-27): one admission for both upload doors
+
+There are two server doors for a person's file: `uploadToShelf`
+(`lib/documents/shelf-upload.ts`: the project, the Archiv, and through it
+revision upload, photo capture and mail import) and `uploadSessionDocument`
+(`lib/session-documents/service.ts`: a chat attachment). Each restated the
+gates, and they had drifted: the chat ran the name gate first, the shelves
+last. Both now call `admitUpload` (`lib/documents/upload-admission.ts`), which
+runs them in one order before a byte is stored:
+
+1. the name gate (`422 UPLOAD_SCREENED`, `503 UPLOAD_SCREENING_UNAVAILABLE`),
+   first, as in the browser;
+2. type (`400`);
+3. size (`413 FILE_TOO_LARGE`);
+4. quota (`507 STORAGE_QUOTA_EXCEEDED`), after the per-file limit (ADR-0042).
+
+Each gate keeps its error. What changed on the shelves is only which refusal a
+file failing two gates gets: a held-back `.exe` is now refused for its name, as
+the chat already refused it; and on the shelves the folder checks the name gate
+needs (visible, writable) now come before type, size and quota, so a wrong-type
+file into a folder the uploader may not write is refused for the folder. Mail import asks the byte-free half
+(`admitFileBeforeReading`: type, then size) before it fetches an attachment, and
+the full admission when it files one. `upload-admission.spec.ts` drives all
+three shelves through every gate and every refusal.
+
+## Amendment (2026-10-27): mail sent to a project is name-checked, and a match is a flag
+
+*Product owner, from the project-mail work (ADR-0137, D10, RT-X14).*
+
+### Context
+
+A mail sent to a project's address is held until a person files it
+(ADR-0137). Its attachments' names are a stranger's, and refusing a matching
+file on receipt would lose it: the sender has no screen to release it from, and
+the person deciding never sees what arrived.
+
+### Decision
+
+- **On receipt, a match is a flag, not a drop.** The receive job runs the
+  Namensprüfung with the project's policy (`gatePolicy`) on each attachment's
+  name and on the mail's base subject (`lib/inbound-mail/screening.ts`). A match
+  sets the part's `risk_flags` `name_stop` and its `name_stop_terms`; the part
+  is shown unselected with „Namensprüfung: „…““ and „Trotzdem ablegen“.
+- **Filing it is the person's override.** The decision carries
+  `screeningRelease: 'name'` for that part, refused in a request about more
+  than one mail and on an agent's card; the filing job uploads it with the
+  release, audited as `document.screening_overridden` like an upload's.
+- **The names a person types are screened when they decide.** A new
+  E-Mail-Verlauf's name and a new folder path are checked in
+  `lib/inbound-mail/decision.ts`; a match answers 409 `name_stop` with the term,
+  and the person files it anyway with `screeningRelease: 'name'` on the
+  thread's creation. A detach into a new Verlauf is screened the same way.
+- **A name never reaches a model or a rendition once stopped.** Piloti's
+  suggestion reads only names that passed the check, and a Verlauf section
+  never prints a stopped attachment's name (it counts it).
+- **The content gate is unchanged after filing.** A filed attachment and every
+  Verlauf Fassung pass the Inhaltsprüfung as any upload does. The mail's own
+  text is checked before filing too: a finding there is decided by the person
+  (mask, own Verlauf, or file in full and hold the Verlauf), ADR-0137.
+
+### Consequences
+
+- Good, because a stranger's file with a stopped name is neither lost nor filed
+  unseen; the decision and its override are the person's, in the trail.
+- Bad, because a mail can carry a matching name to the reviewer's screen. The
+  reviewer is someone who may add documents to the project anyway, and the
+  bytes are not readable by any model before filing.
+
+### Confirmation
+
+`lib/inbound-mail/screening.spec.ts` (the flag), `decision.spec.ts` (the 409 on
+a Verlauf name and folder path, the release refused in bulk and on a card),
+`review-first.e2e.spec.ts`, and the migration's CHECK
+`inbound_mail_parts_name_stop_terms` (terms only with the flag).
+
 ## More Information
 
-* Evidence and the two NVIDIA evaluations: `plans/2026-10-01-upload-governance-worklog.md`.
+* Evidence and the two NVIDIA evaluations: `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`.
 * Triage of the surrounding tickets: `docs/audit/upload-and-filing-triage-2026-10.md`.

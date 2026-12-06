@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-07
 fixes:
   - >
     Research runs that had already finished, but still showed as running in the

@@ -1,31 +1,16 @@
-"""Heading-aware chunking of tenant PDFs (``llamaindex/section_chunking``).
-
-Before it, every PDF that was not an OIB Richtlinie became one Document per page, cut
-by ``SentenceSplitter(1024/128)``: a section beginning at the foot of a page was split
-from its body, the overlap never crossed a page, and one window blended several
-requirements. These tests pin the three things that can go wrong with a structure-aware
-chunker: cutting on something that is not a heading (a list item, ``1.200 m²``, a
-running footer), cutting a document that has no real structure (the fallback gates),
-and losing the page a chunk cites.
-
-The PDFs are hand-built with real fonts and sizes (``pdf_fixtures``), so the heading
-detector reads the same pdfplumber characters it reads in production.
-"""
-
 from __future__ import annotations
 
 from typing import Any
 
 import pytest
-from knowledge_layer.llamaindex import section_chunking as sc
-from knowledge_layer.llamaindex.adapter import _extract_text_from_pdf
-from knowledge_layer.llamaindex.adapter import text_documents_for_pages
-from knowledge_layer.llamaindex.section_chunking import Line
-
-from tests.knowledge_layer_tests.pdf_fixtures import body_lines
-from tests.knowledge_layer_tests.pdf_fixtures import brandschutzkonzept_pages
-from tests.knowledge_layer_tests.pdf_fixtures import footer
-from tests.knowledge_layer_tests.pdf_fixtures import write_pdf
+from knowledge_layer.ingest import Line
+from knowledge_layer.ingest import _extract_text_from_pdf
+from knowledge_layer.ingest import section_chunking as sc
+from knowledge_layer.ingest import text_documents_for_pages
+from knowledge_layer_testing.pdf_fixtures import body_lines
+from knowledge_layer_testing.pdf_fixtures import fire_safety_concept_pages
+from knowledge_layer_testing.pdf_fixtures import footer
+from knowledge_layer_testing.pdf_fixtures import write_pdf
 
 FILE = "brandschutzkonzept_musterstrasse.pdf"
 
@@ -37,42 +22,39 @@ def _pages_of(path) -> list[dict[str, Any]]:
 
 @pytest.fixture
 def konzept(tmp_path) -> list[Any]:
-    pages = _pages_of(write_pdf(tmp_path / FILE, brandschutzkonzept_pages()))
+    pages = _pages_of(write_pdf(tmp_path / FILE, fire_safety_concept_pages()))
     return text_documents_for_pages(pages, FILE, 1234)
 
 
-def _by_punkt(docs: list[Any]) -> dict[str, list[Any]]:
+def _by_clause(docs: list[Any]) -> dict[str, list[Any]]:
     grouped: dict[str, list[Any]] = {}
     for doc in docs:
-        grouped.setdefault(doc.metadata.get("punkt_id", ""), []).append(doc)
+        grouped.setdefault(doc.metadata.get("clause_id", ""), []).append(doc)
     return grouped
 
 
 class TestPdfSections:
     def test_extraction_records_font_size_and_weight_per_line(self, tmp_path):
-        pages = _pages_of(write_pdf(tmp_path / FILE, brandschutzkonzept_pages()))
+        pages = _pages_of(write_pdf(tmp_path / FILE, fire_safety_concept_pages()))
         styles = {text: (size, bold) for text, size, bold in pages[0]["line_styles"]}
         assert styles["1 Allgemeines"] == (14.0, 1.0)
         assert styles["1.1 Gebäudebeschreibung"] == (12.0, 1.0)
         assert styles[pages[0]["text"].splitlines()[1]][1] == 0.0
 
     def test_a_page_whose_styles_cannot_be_read_keeps_its_text(self, tmp_path, monkeypatch):
-        """Styles are read inside the per-page reader, where a raise counts the page as
-        unreadable and drops its text. They are optional: the page keeps its text and
-        has no styles, and its headings are then read from the numbering alone."""
         import pdfplumber.page
 
         def _broken(self, *args, **kwargs):
             raise ValueError("malformed font descriptor")
 
         monkeypatch.setattr(pdfplumber.page.Page, "extract_text_lines", _broken)
-        extracted = _extract_text_from_pdf(str(write_pdf(tmp_path / FILE, brandschutzkonzept_pages())))
+        extracted = _extract_text_from_pdf(str(write_pdf(tmp_path / FILE, fire_safety_concept_pages())))
 
         assert [page["page_number"] for page in extracted] == [1, 2, 3]
         assert getattr(extracted, "failed_pages", []) == []
         assert all(page["line_styles"] == [] for page in extracted)
         assert "1.1 Gebäudebeschreibung" in extracted[0]["text"]
-        sections = _by_punkt(text_documents_for_pages(list(extracted), FILE, 1))
+        sections = _by_clause(text_documents_for_pages(list(extracted), FILE, 1))
         assert {"1.1", "1.2", "2.1", "§ 3"} <= set(sections)
 
     def test_a_malformed_char_does_not_raise_either(self):
@@ -83,20 +65,20 @@ class TestPdfSections:
         assert sc.extract_line_styles(_Page()) == []
 
     def test_every_heading_becomes_an_addressable_section(self, konzept):
-        sections = _by_punkt(konzept)
+        sections = _by_clause(konzept)
         assert {"1", "1.1", "1.2", "2", "2.1", "§ 3"} <= set(sections)
         assert all(doc.metadata["chunking"] == "section" for doc in konzept)
 
     def test_chunks_carry_the_heading_breadcrumb(self, konzept):
-        first = _by_punkt(konzept)["1.1"][0]
+        first = _by_clause(konzept)["1.1"][0]
         assert first.text.startswith(
             "Brandschutzkonzept Wohnanlage Musterstraße › 1 Allgemeines › 1.1 Gebäudebeschreibung\n\n"
         )
-        assert first.metadata["punkt_path"].endswith("1 Allgemeines › 1.1 Gebäudebeschreibung")
-        assert first.metadata["punkt_depth"] == 2
+        assert first.metadata["clause_path"].endswith("1 Allgemeines › 1.1 Gebäudebeschreibung")
+        assert first.metadata["clause_depth"] == 2
 
     def test_a_section_spans_pages_and_its_page_label_stays_numeric(self, konzept):
-        parts = _by_punkt(konzept)["1.1"]
+        parts = _by_clause(konzept)["1.1"]
         assert parts[0].metadata["page_label"] == "1"
         assert parts[-1].metadata["page_end"] == "2"
         assert all(doc.metadata["page_label"].isdigit() for doc in konzept)
@@ -105,26 +87,25 @@ class TestPdfSections:
         assert "Satz 1.1a-30" in spanning[0].text and "Satz 1.1b-01" in spanning[0].text
 
     def test_long_sections_are_cut_with_overlap(self, konzept):
-        parts = _by_punkt(konzept)["1.1"]
+        parts = _by_clause(konzept)["1.1"]
         assert len(parts) >= 2
         assert [doc.metadata["section_part"] for doc in parts] == list(range(1, len(parts) + 1))
         last_line = parts[0].text.splitlines()[-1]
         assert last_line in parts[1].text, "the next chunk does not repeat the tail of the previous"
 
     def test_a_thousands_number_is_not_a_heading(self, konzept):
-        rechtsgrundlagen = "\n".join(doc.text for doc in _by_punkt(konzept)["1.2"])
-        assert "1.200 m² Netto-Grundfläche" in rechtsgrundlagen
+        legal_bases = "\n".join(doc.text for doc in _by_clause(konzept)["1.2"])
+        assert "1.200 m² Netto-Grundfläche" in legal_bases
 
     def test_a_bare_paragraph_sign_takes_its_title_from_the_next_line(self, konzept):
-        paragraph = _by_punkt(konzept)["§ 3"][0]
-        assert paragraph.metadata["punkt_title"] == "Fluchtwege"
+        paragraph = _by_clause(konzept)["§ 3"][0]
+        assert paragraph.metadata["clause_title"] == "Fluchtwege"
         assert "Fluchtwege" not in paragraph.text.split("\n\n", 1)[1]
 
     def test_the_running_footer_is_not_indexed(self, konzept):
         assert not any("Seite 2" in doc.text for doc in konzept)
 
     def test_an_oib_file_keeps_the_per_page_path(self, tmp_path):
-        """The base corpus's non-Punkt files (glossary, list of standards) are not re-cut."""
         name = "oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf"
         glossary = [[("B", 14, f"Begriff {n.upper()}"), *body_lines(n, 5)] for n in "abcd"]
         pages = _pages_of(write_pdf(tmp_path / name, [[*glossary[0], *glossary[1]], glossary[2], glossary[3]]))
@@ -138,7 +119,7 @@ class TestPdfSections:
         pages = _pages_of(write_pdf(tmp_path / "brief.pdf", plain))
         docs = text_documents_for_pages(pages, "brief.pdf", 1)
         assert [doc.metadata["page_label"] for doc in docs] == ["1", "2", "3"]
-        assert "punkt_id" not in docs[0].metadata
+        assert "clause_id" not in docs[0].metadata
 
 
 def _line(text: str, size: float = 10.0, bold: bool = False, position: int = 1) -> Line:
@@ -164,15 +145,10 @@ class TestHeadingRecognition:
     @pytest.mark.parametrize(
         ("text", "size", "bold"),
         [
-            # A list item: a bare number in body type.
             ("1 Stück Brandschutztür liefern", 10.0, False),
-            # German thousands separator.
             ("1.200 m² Netto-Grundfläche je Geschoß", 10.0, False),
-            # A sentence, even in bold.
             ("Die Wände sind in REI 90 auszuführen.", 10.0, True),
-            # Smaller than the body: a footnote or caption.
             ("Quelle", 8.0, True),
-            # A contents-page entry.
             ("3.2 Brandabschnitte ........ 7", 10.0, False),
             ("2.1 im obersten Geschoß", 10.0, False),
         ],
@@ -181,7 +157,6 @@ class TestHeadingRecognition:
         assert sc.classify(_line(text, size, bold), 10.0) is None
 
     def test_without_font_information_a_bare_number_counts(self):
-        """An OCR text layer has no styles; its numbering is all there is."""
         assert sc.classify(Line(1, "1 Allgemeines"), None) == ("1", "Allgemeines")
 
     def test_a_heading_wrapped_over_two_lines_is_one_heading(self):
@@ -192,6 +167,36 @@ class TestHeadingRecognition:
         assert headings[0].title == "Brandschutzkonzept für die Wohnanlage Musterstraße"
         assert headings[0].span == 2
 
+    def test_a_heading_wrapped_over_three_lines_is_one_heading(self):
+        lines = [
+            _line("Brandschutztechnische Beurteilung", 16.0),
+            _line("der Tiefgarage und des Stiegenhauses", 16.0),
+            _line("im Bauteil Nord", 16.0),
+            *[_line(f"Text {n} über die Anlage.") for n in range(10)],
+        ]
+        headings = sc.find_headings(lines)
+        assert list(headings) == [0]
+        assert headings[0].span == 3
+
+    def test_a_long_run_in_heading_type_is_a_block_not_a_heading(self):
+        legend = [
+            "STB-Fertigteil",
+            "FDUK FUNDAMENT UNTERKANTE",
+            "RDOK ROHDECKE OBERKANTE",
+            "STB-Elementwand (Hohlwand)",
+            "RDUK ROHDECKE UNTERKANTE",
+            "RDVK ROHDECKE VORDERKANTE",
+            "Beton unbewehrt",
+            "Mauerwerk Bestand",
+        ]
+        lines = [_line(text, 16.0) for text in legend]
+        lines += [_line(f"Text {n} über die Anlage.") for n in range(10)]
+        lines += [_line("Statische Vorbemessung", 16.0), *[_line(f"Satz {n}.") for n in range(10)]]
+
+        headings = sc.find_headings(lines)
+
+        assert [heading.title for heading in headings.values()] == ["Statische Vorbemessung"]
+
     def test_levels_follow_numbering_and_font_rank(self):
         lines = [
             _line("Titel", 18.0),
@@ -201,7 +206,6 @@ class TestHeadingRecognition:
             *[_line(f"Satz {n} im Text.") for n in range(20)],
         ]
         levels = {heading.label: heading.level for heading in sc.find_headings(lines).values()}
-        # The title is level 0: every chapter nests under it rather than closing it.
         assert levels == {"Titel": 0, "1 Kapitel": 1, "1.1 Abschnitt": 2, "Randbemerkung": 2}
 
     def test_repeated_addresses_are_disambiguated(self):
@@ -222,8 +226,6 @@ WRAPPED_SENTENCES = [
 
 
 class TestWrappedSentencesAreNotHeadings:
-    """A body line that happens to open with a locator is a sentence, styled or not."""
-
     @pytest.mark.parametrize("text", WRAPPED_SENTENCES)
     def test_in_body_type(self, text):
         assert sc.classify(_line(text), 10.0) is None
@@ -267,7 +269,6 @@ class TestWrappedSentencesAreNotHeadings:
 
 
 def _transcribed_pages() -> list[dict[str, Any]]:
-    """Three transcribed pages; each body line differs in words, not only in numbers (running-footer check)."""
     words = ["Fluchtweg", "Brandwand", "Stiegenhaus", "Rauchabzug", "Löschwasser", "Zufahrt", "Türen", "Decken"]
 
     def body(page: int) -> str:
@@ -293,11 +294,11 @@ class TestTranscribedMarkdownPages:
     def test_sections_keep_their_pages_and_lose_the_markers(self):
         docs = sc.section_documents(_transcribed_pages(), "bescheid.pdf", 1)
         assert docs is not None
-        by_punkt = _by_punkt(docs)
-        assert by_punkt["1"][0].text.startswith("Baubescheid › 1 Befund\n\n")
-        assert by_punkt["1"][0].metadata["page_label"] == "1"
-        assert by_punkt["1"][-1].metadata["page_end"] == "2"
-        assert by_punkt["2.1"][0].metadata["page_label"] == "3"
+        by_clause = _by_clause(docs)
+        assert by_clause["1"][0].text.startswith("Baubescheid › 1 Befund\n\n")
+        assert by_clause["1"][0].metadata["page_label"] == "1"
+        assert by_clause["1"][-1].metadata["page_end"] == "2"
+        assert by_clause["2.1"][0].metadata["page_label"] == "3"
         assert not any(line.startswith("#") for doc in docs for line in doc.text.splitlines())
 
     def test_a_hash_on_a_styled_pdf_line_is_text(self):
@@ -314,8 +315,6 @@ def _stream(headings: int, body_per_section: int, preamble: int = 0) -> list[Lin
 
 
 class TestFallbackGates:
-    """``structure_is_usable``: each gate on its own, at its threshold."""
-
     def _usable(self, lines: list[Line]) -> bool:
         return sc.structure_is_usable(lines, sc.build_sections(lines, sc.find_headings(lines)))
 
@@ -326,11 +325,9 @@ class TestFallbackGates:
         assert not self._usable(_stream(sc.MIN_HEADINGS - 1, 5))
 
     def test_headings_covering_too_little_of_the_text_are_not(self):
-        # Three short sections after a long unheaded preamble: under half the text is sectioned.
         assert not self._usable(_stream(3, 2, preamble=40))
 
     def test_mostly_headings_is_a_form_not_an_outline(self):
-        # One body line per heading: half the lines are headings, above the share cap.
         assert sc.MAX_HEADING_LINE_SHARE < 0.5
         assert not self._usable(_stream(6, 1))
 

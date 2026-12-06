@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-01
 improvements:
   - >
     Text in a source document can now be selected and copied, and on request a

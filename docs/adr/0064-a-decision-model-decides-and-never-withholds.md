@@ -16,7 +16,7 @@ enough" — a yes/no — with a frontier call on every search
 (`requery_llm: rerank_llm`, the default model at reasoning `none`), and the
 turn's first LLM call is spent deciding what the question needs before
 anything has been read: which corpus, which Richtlinie, whether to read at
-all. The turns audit (`docs/architecture/turns-per-answer-audit-2026-09.md`)
+all. The turns audit (`docs/audit/turns-per-answer-audit-2026-09.md`)
 found the search-before-reading round on every researched shape and the
 judge on every search.
 
@@ -73,7 +73,7 @@ its own search (`agents/piloti/decisions.py::_undecided_prefetch`). It is the
 evidence question by construction, and the decision missed its 1.5 s budget
 in 10 of 12 live calls (p50 2.7 s, measured 2026-09-23). The next day's suites
 measured it at a median 0.54 s, p90 0.62 s
-([turn-latency §3.1](../architecture/turn-latency-measured-2026-09.md#31-the-sequence)),
+([turn-latency §3.1](../audit/turn-latency-measured-2026-09.md#31-the-sequence)),
 with the same endpoint (OpenRouter's alpha `/decisions`), timeout and shared
 client; the one change to `common/decisions.py` in between logs a skipped
 decision and does not touch the call. The difference is
@@ -269,6 +269,197 @@ rejects the pen's realistic slips (Holzbau quoted as Massivbau 0.04, the 2019
 edition offered as 2015 0.05; 5-6 of the 15 wrong values). The Gebäudeklasse is not asked: the pen may
 derive it from heights, which is arithmetic.
 
+**Use 13 — what a changed place on a revision is, and whether it matters**
+(`knowledge/revision_triage.py`, slot `revision:triage`). The geometric
+revision compare finds the places where linework or printed text differ; it
+cannot say what they mean. Each place but a markup drawn over the PDF (named as
+such already) is shown to the image model as two crops, older
+first, the place framed in grey, with the text read from the files: a `kind`
+choice (dimension, walls, opening, wording, fittings, sheet, graphics) and a
+`matters` noul (would a checker need to look). It only orders and labels: every
+place stays boxed and listed, the ones below 0.5 under "probably no design
+change". The first use with image input: images go to `DECISIONS_IMAGE_MODEL`
+with TypeSafe's experimental image header, so the decision is shown as a
+suggestion and never used to drop a place. The image model is Liquid AI's d1.3-ultra since
+2026-12-03 (Jev 1.14 before): counting doors, WCs, windows and washbasins on four
+sheets twice each, it named the same groups both times and left 0 to 5 places to
+check where Jev 1.14 left up to 22 and once put all six WCs under check. Neither
+is reachable through OpenRouter's EU routing. A licensed copy whose office has not
+confirmed AI processing is not shown to it.
+
+**Use 14 — the whole sheet read once** (`drawings/sheet_reading.py`, slot
+`sheet:reading`; the count, `drawings/sheet_kinds.py`, slots `count:sort`,
+`count:means`, `count:alike` and `count:sample`; rewritten 2026-12-03). Room
+detection asks the image model once per page and keeps the answer with the sheet, so per
+document version. The state is the whole page: the PDF's own raster where the
+file is at hand, else a render of its linework and text, with a red tag on each
+unlabelled space. The questions:
+
+- which printed texts label the room they stand in (a name, or a number or code);
+- which printed line of the sheet says what each label means, as a legend does
+  (up to two lines, so a bilingual legend gives "Küche / Kitchen");
+- for each unlabelled space, whether it is a room a person would list, and its
+  use.
+
+Names are printed text and areas come from the linework: each label takes, from
+the heaviest wall weight to the lightest, the face that holds exactly that one
+label. A label whose walls do not close it off is still listed, as "seen on the
+sheet, area not measured". A face no label and no "room" answer claims (a wall
+fill, hatch, door swing or cubicle) is dropped, not listed. Without an answer the
+closed outlines are listed as before, named by their stamps.
+
+A count sorts the sheet's symbols into the kinds the sheet itself names; no kind
+is fixed in code. The places are the symbol-sized groups of touching thin lines,
+or on a scan the ink blobs (`scipy.ndimage.label`). What is plainly no symbol is
+dropped first: runs of glyphs side by side (text, also on a scan), places inside a
+printed text box, a legend's samples (a column of two or more symbols each
+followed by its line of text), and the ticks of a dimension chain. Outlines nested
+in one another, a basin's rim and its bowl, are one place. Places drawn alike,
+turned and mirrored included, form one group (`symbol_groups.py`, by their ink
+compared at a small size); one place alike to a member of another group joins
+the two.
+
+Jev cannot list what a sheet holds, so the office's vision model does, once per
+sheet (`look.reading.kinds_of`, trace `look-reading`): each kind drawn as small
+repeated symbols, in the sheet's own words, with how it is drawn there, then the
+drawing marks nobody counts. Jev then sorts each group with one `choice` over
+those kinds and "nothing to count" (`count:sort`). The state is the whole page
+with the group's places framed in red, and up to nine of them close up, each with
+its surroundings faded. Words a person typed are matched to the sheet's kinds by
+one `noul` per kind (`count:means`, "Türen" names "door"); words that match none
+are offered to Jev as a kind of their own. A group sorted into a kind with a share under 0.9 is then shown beside the
+group sorted into that kind most surely, both close up with their surroundings,
+and asked whether it is the same kind of thing (`count:alike`); that answer
+replaces its share. A group that has no sure group of its kind keeps its own.
+A group counts for sure when its top
+choice is the kind asked for with a share of 0.6 or more; a top choice under 0.6
+leaves the group to check, and a group whose top choice is another kind is not
+counted. A group Jev did not answer (a timeout, an error) is left to check and
+said so. A counted place Jev sees as the legend's sample, beside its explanation
+rather than on the plan, is left out (`count:sample`). A count has a budget of 60
+seconds, well under the tool's: no call starts after it. A place cap still
+applies (600); when it bites the answer says how many were not looked at. The
+counted kinds seen are offered as what to count next, never as the result, and
+every count answers each kind the page holds with how many places are surely it.
+
+A page is read and sorted once per document version: the kinds and each group's
+shares are kept in the workspace (`drawing_symbol_kinds`, `drawing_symbol_groups`,
+`drawing_symbol_group_kinds`, written by the agent through
+`/api/internal/drawing-symbol-sorting` and handed back with the page,
+`tools/drawings/sorting_store.py`). A group is known by its places, so a later
+count on any server asks only about groups not yet sorted. Words the page does
+not name are kept as a kind of their own; asking for one sorts again only the
+groups not surely sorted, since a group surely a door stays one.
+
+Pointed at one symbol, the count is the group it belongs to, sorted the same way;
+without any answer it is the places of that group drawn like the example
+(`symbol_groups.drawn_like`). Words without any answer give no number, never a
+zero. With words and a point, the words say what to count and the point marks one
+of them, set apart as the example. A legend's sample pointed at is never counted
+with the rest. A count never refuses.
+
+**Use 15 — what became of an open mark on the newer revision**
+(`knowledge/revision_recheck.py`, slot `revision:recheck`; added 2026-12-02).
+When a plan gets a new revision, every open mark of the older one is mapped
+through the geometric alignment onto the newer sheet. Where none of the drawing
+changed at the place, the answer is "still there" without a decision; where the
+place left the sheet, "no longer on the sheet". Only a changed place is shown to
+the image model: the older crop around the mark, the newer crop around where it lies now,
+both framed in grey, with the mark's text. One `verdict` choice: `fixed`,
+`still`, `changed` (check it), `gone`, each criterion describing what it looks
+like. Where geometry loses the place (sheets that cannot be laid on one another,
+or a place mapped off the newer sheet), Jev finds it again first (slot
+`revision:place`, `knowledge/revision_place.py`): the older crop is the state,
+and one choice has up to 24 options, each a crop of the newer page with an
+image inside the option (the changed places first, then tiles around where the
+place is expected), plus "none of them". The chosen crop at 0.5 or more becomes
+where the mark lies now, and the verdict question then runs on it; "none", an
+unsure pick or no answer leaves what geometry said. It never decides alone: a `fixed` or `gone` below 0.5 is said as `changed`,
+a decision that did not run leaves `changed`, and a person (or an agent's
+proposal) resolves or carries the mark through the mark's own update. A licensed
+copy whose office has not confirmed AI processing is not shown to it.
+
+*Amended 2026-12-02:* the page map.
+
+**Use 16 — what each page of an upload is, and where its title block sits**
+(`knowledge_layer/ingest/page_map.py`, `page_map_look.py`, slot `ingest:page_map`).
+Every page of a project PDF, up to 120, is looked at by the image model at ingest,
+beside the vision stage, in two calls per page, each a grey image of 280–1568 px
+a side (`knowledge_layer/sheet/page_images.py`):
+
+1. *The glance*, the whole page, all questions at once (they run in parallel,
+   so more questions cost no latency): a `kind` choice (drawing, text, table,
+   photo, form), a `view` choice (floor plan, section, elevation, site plan,
+   detail), a `storey` choice over the storeys a floor plan names (`basement`,
+   `lower_ground`, `ground`, `upper_1`–`upper_5`, `attic`, `none`; the criterion
+   glosses each with its German label, KG, UG, EG, 1.–5. OG, DG) and a `box` around the title block — the kind, view and
+   box are what `task be:eval:decisions:vision` measured (16/16, title block
+   IoU 0.88-0.96).
+2. *The closer look*, only where a title block was found: the title block
+   cropped from the PDF at up to 1568 px, with a `box` each for the drawing
+   number field, the index field and the scale field.
+
+Jev does not supply a value; it says where to read. The drawing number, index
+and scale are the PDF's own text inside the field Jev drew, and where it drew
+none, a label and the value beside or under it inside the title block (the
+latest row of an index column; `knowledge_layer/sheet/title_block_text.py`).
+The storey is the title block's or the page's floor plan heading, and only
+when neither names one, the `storey` choice at 0.8. A title block with no text
+in the PDF (a scan) is asked one more choice: which of the drawing-number-shaped
+strings found elsewhere in the page's text layer it prints, or none; a pick at
+0.8 is stored as `text_layer_choice`. A page with no text layer at all gets no
+number. A kind or view under 0.6, or a box under 0.5 confidence, is nothing.
+Each value carries its source (`decision` with its probability,
+`title_block_text`, `page_text`, `text_layer_choice`). The rows go to the BFF
+(`document_page_map`, migration 0288) as the project's sheet index, which a
+person sees in the folder brief as the sheet index and the agent reads with
+`project-sheet-list`. When the drawing analysis read no title block, the page
+map's becomes the document's `revision_facts`, so a later index of the same
+drawing number is proposed as a newer revision by the existing title-block step,
+whatever the files are called.
+
+When no drawing number was read at all, the revision step looks instead
+(`knowledge_layer/ingest/sheet_match.py`, slot `revision:sheet_match`): the new
+upload's first drawing page and the first page of up to eight of the
+collection's open PDF documents (newest first, held and refused ones left out)
+as numbered thumbnails, and one choice: which existing sheet is an earlier
+revision of this one, or none. A pick at 0.8 is a suggestion with `basis: sheet`
+("The two sheets show the same drawing …"); below it, the content judge
+reads as before. Every proposal is a suggestion a person confirms, never a link.
+It only adds: the map runs beside the ingest, a decision that did not run,
+timed out or failed leaves the ingest exactly as before (nothing stored, no
+facts, the judge as before), and nothing the map says drops a page from reading
+or indexing.
+
+**Use 17 — which open marks a site photo shows, and whether each looks fixed**
+(`knowledge/site_photo_check.py`, slots `photo:which` and `photo:verdict`;
+added 2026-12-02). An architect files a photo from the building site in the
+project; the photo's side panel and the operation `site-photo-check` show it
+to the image model with the project's open marks (at most 96, none in a restricted
+folder). First, which marks: the photo is the state, and one `choice` per
+batch of 24 marks has each mark as an option holding its note and a crop of
+its plan around it, framed in grey, plus "none of them"; a pick at 0.5 or more
+counts. Second, for each picked mark, one `verdict` choice: `fixed`, `still`,
+`unclear`, its state the note, the photo and the crop; a `fixed` or `still`
+below 0.5 is said as `unclear` ("Check it"), and so is a verdict that did not
+run. The link is stored on the mark (`mark_site_photos`, migration 0289), so
+the mark names the photo as its evidence and, where it looks fixed, offers to
+resolve it. It never resolves: a person presses the button, or the agent asks
+first and then updates the mark itself. A check whose decision did not run
+says so and forgets no earlier link, never "the photo shows none". A licensed
+copy whose office has not confirmed AI processing is not shown to it. Not yet
+measured: the threshold is the one uses 13 and 15 settled on, and no tuning
+set exists; the decisions are visible per call as `decide.photo:which` and
+`decide.photo:verdict`.
+
+*Amended 2026-12-03:* the verdict state is in time order with a label before
+each image: the note, the plan crop "as drawn when the note was written", then
+the photo "taken later", and the question judges from the photo alone. Shown
+the note, the photo and the crop unlabelled, Jev answered `still` (0.85, 0.8)
+for a photo of a door built in, against a crop that drew the opening the note
+complained about: the crop matched the `still` criterion, and nothing said it
+was the state before.
+
 **Every decision is a Langfuse generation** (ADR-0089), since the same day:
 `decide.<slot>` nested in the turn, with the question names, the answers as
 numbers, the served model, the latency and the usage the cost reads off; never
@@ -296,7 +487,7 @@ corpus `baurecht` on ≥ 90 % of the regulation rows, and `needs_evidence`
 never below 0.5 on a ruling row. Below them, `turn_decisions: false`.
 
 **Measured 2026-09-22** from the branch that introduced this, committed as
-`tests/fixtures/herleitung/decision_eval_2026-09-22.csv`: 27 of 27
+`tests/fixtures/derivation/decision_eval_2026-09-22.csv`: 27 of 27
 decided; family top-1 **1.00** (the expected family's probability ran
 0.54–0.97; no Bauordnung row's top family passed 0.49); corpus `baurecht`
 on **1.00** of the regulation rows and `projekt` (0.91) on the one
@@ -379,6 +570,12 @@ numbers above are one run on German questions the product actually gets.
   `frontends/ui/src/lib/cross-project/service.spec.ts` (the `order` only
   reorders a closed scope): uses 10-12 reorder and flag, never drop, and a
   decision that did not run leaves everything as it was.
+- `tests/knowledge_layer_tests/test_page_map.py`, `test_page_map_ingest.py`:
+  use 16 reads values only from the text layer, leaves an unsure kind, view or
+  box empty, proposes a later index by drawing number under any file name, and
+  an ingest with decisions off or failing stores nothing and succeeds;
+  `apps/workspace/bff/sheets/repository.integration.spec.ts`: the rows are the
+  organization's and the reader's.
 - `tests/aiq_agent/common/test_decisions.py::TestLangfuseSeesEveryDecision`,
   `observability/test_decision_trace.py`: one generation per call or batch,
   with usage, and never a state.
@@ -386,7 +583,7 @@ numbers above are one run on German questions the product actually gets.
   `frontends/aiq_api/tests/conftest.py`): the suites never reach the live
   endpoint unless a test turns decisions on and stubs it.
 - `tests/test_decision_eval.py`: the adoption gate's arithmetic;
-  `tests/fixtures/herleitung/decision_eval_2026-09-22.csv`: its last result.
+  `tests/fixtures/derivation/decision_eval_2026-09-22.csv`: its last result.
 
 ## Pros and Cons of the Options
 

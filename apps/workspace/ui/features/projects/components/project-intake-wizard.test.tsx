@@ -1,0 +1,996 @@
+import { projectTourUrl } from '@/lib/onboarding/product-tour'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { ProjectIntakeWizard } from './project-intake-wizard'
+import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
+import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}))
+
+const pushMock = vi.fn()
+const refreshMock = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, refresh: refreshMock }),
+}))
+
+const PROJECT_ID = 'p1'
+const REVIEW_STEP = projectIntakeDefinitionV1.stages.length - 1 // module H
+const TOTAL = projectIntakeDefinitionV1.stages.length // 8
+
+interface Recorded {
+  url: string
+  method: string
+  body: unknown
+}
+
+interface FetchStub {
+  fetch: ReturnType<typeof vi.fn>
+  calls: Recorded[]
+  consistencyResponse: { status: number; json: unknown }
+}
+
+function stubFetch(): FetchStub {
+  const calls: Recorded[] = []
+  const state: FetchStub['consistencyResponse'] = { status: 200, json: { findings: [] } }
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    calls.push({ url, method, body })
+
+    if (url.endsWith('/intake-definition')) {
+      return Promise.resolve({ ok: true, status: 200, json: async () => projectIntakeDefinitionV1 })
+    }
+    if (url.endsWith('/consistency-check')) {
+      return Promise.resolve({
+        ok: state.status >= 200 && state.status < 300,
+        status: state.status,
+        json: async () => state.json,
+        text: async () => '',
+      })
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { fetch, calls, consistencyResponse: state }
+}
+
+const REQUIRED_ANSWERS: Record<string, ProjectPrimitiveValue> = {
+  A1: 'Test',
+  A2_adr: 'Wien 1',
+  A2_country: 'at',
+  A2_land: 'tyrol',
+  A5: ['new_build'],
+}
+
+function seedReviewDraft(answers: Record<string, ProjectPrimitiveValue>, savedAt?: number): void {
+  localStorage.setItem(
+    `intake-draft-v3-${PROJECT_ID}`,
+    JSON.stringify({
+      answers: { ...REQUIRED_ANSWERS, ...answers },
+      currentStep: REVIEW_STEP,
+      ...(savedAt !== undefined ? { savedAt } : {}),
+    })
+  )
+}
+
+function renderWizard(conflictCheckEnabled: boolean) {
+  return render(
+    <ProjectIntakeWizard
+      projectId={PROJECT_ID}
+      projectName="Test"
+      conflictCheckEnabled={conflictCheckEnabled}
+    />
+  )
+}
+
+const consistencyCalls = (stub: FetchStub) =>
+  stub.calls.filter((c) => c.url.endsWith('/consistency-check'))
+const putProfileCalls = (stub: FetchStub) =>
+  stub.calls.filter((c) => c.url.endsWith(`/projects/${PROJECT_ID}/profile`) && c.method === 'PUT')
+
+const FOSSIL_CONFLICT: Record<string, ProjectPrimitiveValue> = { A5: ['new_build'], 'E1@bldg1': 'gas' }
+
+describe('ProjectIntakeWizard — FB-13 conflict check', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('a fast second press on Weiter never saves past the review step it just revealed', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000)
+    const stub = stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({ answers: REQUIRED_ANSWERS, currentStep: REVIEW_STEP - 1 })
+    )
+    renderWizard(false)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    const save = await screen.findByRole('button', { name: /save/i })
+    fireEvent.click(save)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(putProfileCalls(stub)).toHaveLength(0)
+
+    now.mockReturnValue(1_600)
+    fireEvent.click(save)
+    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    now.mockRestore()
+  })
+
+  it('flag OFF: Save persists immediately with no consistency check', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft(FOSSIL_CONFLICT)
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(consistencyCalls(stub)).toHaveLength(0)
+    expect(putProfileCalls(stub)).toHaveLength(1)
+  })
+
+  it('flag ON: a deterministic conflict appears instantly and holds the save', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft(FOSSIL_CONFLICT)
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+
+    expect(await screen.findByText(/Erneuerbare-Wärme-Gesetz/i)).toBeInTheDocument()
+    expect(putProfileCalls(stub)).toHaveLength(0)
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(consistencyCalls(stub)).toHaveLength(0)
+  })
+
+  it('flag ON: "Save anyway" overrides the findings and persists', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft(FOSSIL_CONFLICT)
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+    await screen.findByText(/Erneuerbare-Wärme-Gesetz/i)
+
+    await user.click(screen.getByRole('button', { name: /save anyway/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(putProfileCalls(stub)).toHaveLength(1)
+  })
+
+  it('flag ON: "Revise" navigates to the offending stage and clears findings', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    seedReviewDraft(FOSSIL_CONFLICT)
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+    await screen.findByText(/Erneuerbare-Wärme-Gesetz/i)
+
+    await user.click(screen.getByRole('button', { name: /revise/i }))
+
+    expect(await screen.findByText(new RegExp(`step 1 of ${TOTAL}`, 'i'))).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText(/Erneuerbare-Wärme-Gesetz/i)).not.toBeInTheDocument()
+    )
+  })
+
+  it('flag ON: no substantive free text → the LLM is never called', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A2_land: 'vienna', A5: ['conversion'], G1: 'ok' })
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(consistencyCalls(stub)).toHaveLength(0)
+    expect(putProfileCalls(stub)).toHaveLength(1)
+  })
+
+  it('flag ON: substantive free text triggers the LLM call with the free-text payload', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    stub.consistencyResponse.json = {
+      findings: [
+        {
+          kind: 'ai',
+          fields: ['Projektbeschreibung, Entwurfsidee & Umfeld'],
+          severity: 'inconsistency',
+          message: 'The note contradicts the plan.',
+        },
+      ],
+    }
+    seedReviewDraft({ G1: 'Ein ausführlicher Freitext über das Brandschutzkonzept.' })
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+
+    expect(await screen.findByText(/the note contradicts the plan/i)).toBeInTheDocument()
+    const call = consistencyCalls(stub)[0]
+    expect(call).toBeDefined()
+    expect(call.body).toMatchObject({
+      freeText: [
+        {
+          field: 'Projektbeschreibung, Entwurfsidee & Umfeld',
+          value: 'Ein ausführlicher Freitext über das Brandschutzkonzept.',
+        },
+      ],
+    })
+  })
+
+  it('flag ON: a failed check still lets the save proceed (fail-open)', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    stub.consistencyResponse.status = 500
+    stub.consistencyResponse.json = {}
+    seedReviewDraft({ G1: 'Ein ausführlicher Freitext, der den Netzwerkaufruf erzwingt.' })
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(consistencyCalls(stub)).toHaveLength(1)
+    expect(putProfileCalls(stub)).toHaveLength(1)
+  })
+})
+
+describe('ProjectIntakeWizard — summary generation is fully off the save path', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('saves and navigates without ever calling generate-summary (the Overview brief owns it)', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+
+    seedReviewDraft({ A2_land: 'vienna', A5: ['new_build'] })
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(refreshMock).toHaveBeenCalled()
+    expect(putProfileCalls(stub)).toHaveLength(1)
+    expect(stub.calls.some((c) => c.url.endsWith('/generate-summary'))).toBe(false)
+  })
+})
+
+describe('ProjectIntakeWizard — Fix 3 save-success feedback', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('toasts a save confirmation with the captured-fact count after a successful save', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    seedReviewDraft({ A2_land: 'vienna' })
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/5 details captured/i))
+  })
+
+  it('does NOT toast a success when the save fails', async () => {
+    const user = userEvent.setup()
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/intake-definition')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => projectIntakeDefinitionV1,
+        })
+      }
+      if (init?.method === 'PUT') {
+        return Promise.resolve({ ok: false, status: 500, json: async () => ({}) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetch)
+    seedReviewDraft({ A2_land: 'vienna', A5: ['new_build'] })
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(screen.getByText(/could not save/i)).toBeInTheDocument())
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectIntakeWizard — optimistic concurrency (If-Match)', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  const recordHeaders = () => {
+    const headers: Array<Record<string, string> | undefined> = []
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/intake-definition')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => projectIntakeDefinitionV1,
+        })
+      }
+      if (init?.method === 'PUT') headers.push(init.headers as Record<string, string>)
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetch)
+    return headers
+  }
+
+  it('sends the loaded profileVersion as If-Match so concurrent edits 409', async () => {
+    const user = userEvent.setup()
+    const headers = recordHeaders()
+    seedReviewDraft({ A2_land: 'vienna' })
+    render(
+      <ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" initialProfileVersion={7} />
+    )
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalled())
+    expect(headers[0]?.['If-Match']).toBe('7')
+  })
+
+  it('omits If-Match when no version was provided (legacy behavior)', async () => {
+    const user = userEvent.setup()
+    const headers = recordHeaders()
+    seedReviewDraft({ A2_land: 'vienna' })
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalled())
+    expect(headers[0]?.['If-Match']).toBeUndefined()
+  })
+
+  it('a 409 surfaces the conflict message and does not navigate', async () => {
+    const user = userEvent.setup()
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/intake-definition')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => projectIntakeDefinitionV1,
+        })
+      }
+      if (init?.method === 'PUT') {
+        return Promise.resolve({ ok: false, status: 409, json: async () => ({}) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetch)
+    seedReviewDraft({ A2_land: 'vienna' })
+    render(
+      <ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" initialProfileVersion={7} />
+    )
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    expect(await screen.findByText(/changed elsewhere/i)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('Fix 3: the 409 alert offers a Refresh action that re-fetches server data', async () => {
+    const user = userEvent.setup()
+    const fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/intake-definition')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => projectIntakeDefinitionV1,
+        })
+      }
+      if (init?.method === 'PUT') {
+        return Promise.resolve({ ok: false, status: 409, json: async () => ({}) })
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) })
+    })
+    vi.stubGlobal('fetch', fetch)
+    seedReviewDraft({ A2_land: 'vienna' })
+    render(
+      <ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" initialProfileVersion={7} />
+    )
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+    await screen.findByText(/changed elsewhere/i)
+
+    await user.click(screen.getByRole('button', { name: /refresh/i }))
+    expect(refreshMock).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByText(/changed elsewhere/i)).not.toBeInTheDocument())
+  })
+})
+
+describe('ProjectIntakeWizard — edit-mode save preserves agent-recorded knowledge', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('carries novel facts/goals/unknowns through the whole-profile PUT', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A2_country: 'at', A2_land: 'vienna' }, Date.parse('2026-01-02T00:00:00.000Z'))
+    const initialProfile = {
+      facts: {
+        brandabschnitt_flaeche: {
+          value: 1200,
+          confidence: 'confirmed' as const,
+          source: 'user_confirmed' as const,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+      goals: { zieltermin: '2027-03-01' },
+      unknowns: ['statik_gutachten'],
+      assumptions: {},
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}`))
+    const body = putProfileCalls(stub)[0].body as {
+      facts: Record<string, { value?: unknown }>
+      goals: Record<string, unknown>
+      unknowns: string[]
+    }
+    expect(body.facts.brandabschnitt_flaeche?.value).toBe(1200)
+    expect(body.goals.zieltermin).toBe('2027-03-01')
+    expect(body.unknowns).toContain('statik_gutachten')
+    expect(body.facts.federal_state?.value).toBe('vienna')
+  })
+})
+
+describe('ProjectIntakeWizard — Fix 1 salvage banner', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('shows the partial-replacement banner when some parts were dropped', async () => {
+    stubFetch()
+    render(
+      <ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" salvageNotice="partial" />
+    )
+    expect(
+      await screen.findByText(
+        /parts of the existing project brief could not be loaded and will be replaced/i
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('shows the full-failure banner when nothing was salvageable', async () => {
+    stubFetch()
+    render(<ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" salvageNotice="full" />)
+    expect(
+      await screen.findByText(
+        /the existing project brief could not be loaded\. anything you enter/i
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('shows no banner when the stored brief loaded cleanly', async () => {
+    stubFetch()
+    render(<ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" />)
+    await screen.findByText(new RegExp(`step 1 of ${TOTAL}`, 'i'))
+    expect(screen.queryByText(/could not be loaded/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('ProjectIntakeWizard — assumptions-only edit preserves assumptions', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('carries loaded assumptions into the PUT payload on an edit-mode save', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A2_land: 'vienna' }, Date.parse('2026-01-02T00:00:00.000Z'))
+    const initialProfile = {
+      facts: {},
+      goals: {},
+      unknowns: [],
+      assumptions: {
+        land_designation: {
+          value: 'residential',
+          status: 'unconfirmed' as const,
+          reason: 'agent guess',
+          source: 'agent_suggested' as const,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+      />
+    )
+
+    await user.click(await screen.findByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(`/app/projects/${PROJECT_ID}`))
+    const body = putProfileCalls(stub)[0].body as {
+      assumptions?: Record<string, { value?: unknown }>
+    }
+    expect(body.assumptions?.land_designation?.value).toBe('residential')
+  })
+})
+
+describe('ProjectIntakeWizard — stale conditional answers pruned on load', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('prunes an orphaned conditional answer from a restored draft before saving', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({ A5: ['new_build'], A6: 1990, A6__mode: 'value' })
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith(projectTourUrl(PROJECT_ID)))
+    const body = putProfileCalls(stub)[0].body as { facts: Record<string, unknown> }
+    expect(body.facts.existing_year_built).toBeUndefined()
+  })
+})
+
+describe('ProjectIntakeWizard — Fix 1 stale draft does not clobber a newer profile', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  const plannedWorkFact = (value: string[], updatedAt: string) => ({
+    value,
+    confidence: 'confirmed' as const,
+    source: 'user_confirmed' as const,
+    updatedAt,
+  })
+  const chip = (name: string) => screen.getByRole('button', { name })
+
+  it('discards a draft older than the persisted profile and prefills from the profile', async () => {
+    stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({
+        answers: { A5: ['refurbishment'] },
+        currentStep: 0,
+        savedAt: Date.parse('2026-01-01T00:00:00.000Z'),
+      })
+    )
+    const initialProfile = {
+      facts: { work_type: plannedWorkFact(['new_build'], '2026-07-01T00:00:00.000Z') },
+      goals: {},
+      unknowns: [],
+      assumptions: {},
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+      />
+    )
+
+    await waitFor(() => expect(chip('Neubau')).toHaveAttribute('aria-pressed', 'true'))
+    expect(chip('Sanierung')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('restores a draft newer than the persisted profile (genuine local edits survive)', async () => {
+    stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({
+        answers: { A5: ['refurbishment'] },
+        currentStep: 0,
+        savedAt: Date.parse('2026-07-20T00:00:00.000Z'),
+      })
+    )
+    const initialProfile = {
+      facts: { work_type: plannedWorkFact(['new_build'], '2026-07-01T00:00:00.000Z') },
+      goals: {},
+      unknowns: [],
+      assumptions: {},
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+      />
+    )
+
+    await waitFor(() => expect(chip('Sanierung')).toHaveAttribute('aria-pressed', 'true'))
+    expect(chip('Neubau')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('discards a draft whose base profileVersion is behind the loaded version', async () => {
+    stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({
+        answers: { A5: ['refurbishment'] },
+        currentStep: 0,
+        savedAt: Date.now(),
+        baseVersion: 3,
+      })
+    )
+    const initialProfile = {
+      facts: { work_type: plannedWorkFact(['new_build'], '2026-07-01T00:00:00.000Z') },
+      goals: {},
+      unknowns: [],
+      assumptions: {},
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+        initialProfileVersion={4}
+      />
+    )
+
+    await waitFor(() => expect(chip('Neubau')).toHaveAttribute('aria-pressed', 'true'))
+    expect(chip('Sanierung')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('migration window: a legacy draft with neither baseVersion nor savedAt does not win over the profile', async () => {
+    stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({ answers: { A5: ['refurbishment'] }, currentStep: 0 })
+    )
+    const initialProfile = {
+      facts: { work_type: plannedWorkFact(['new_build'], '2026-07-01T00:00:00.000Z') },
+      goals: {},
+      unknowns: [],
+      assumptions: {},
+    }
+    render(
+      <ProjectIntakeWizard
+        projectId={PROJECT_ID}
+        projectName="Test"
+        mode="edit"
+        initialProfile={initialProfile}
+      />
+    )
+
+    await waitFor(() => expect(chip('Neubau')).toHaveAttribute('aria-pressed', 'true'))
+    expect(chip('Sanierung')).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('ProjectIntakeWizard — Fix 2 AI-finding revise link resolves a stage', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('renders a working Revise link for an AI finding whose labels match no question', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    stub.consistencyResponse.json = {
+      findings: [
+        {
+          kind: 'ai',
+          fields: ['the fire-compartment note'],
+          severity: 'inconsistency',
+          message: 'The note contradicts the plan.',
+        },
+      ],
+    }
+    seedReviewDraft({ G1: 'Bestätige die Brandabschnittsstrategie für die Einreichung.' })
+    renderWizard(true)
+
+    await user.click(await screen.findByRole('button', { name: /save & see/i }))
+    expect(await screen.findByText(/the note contradicts the plan/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /revise/i }))
+    expect(await screen.findByText(new RegExp(`step 1 of ${TOTAL}`, 'i'))).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText(/the note contradicts the plan/i)).not.toBeInTheDocument()
+    )
+  })
+})
+
+describe('ProjectIntakeWizard — Fix 5 non-finite number rejected', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('rejects "1e999" (Infinity) with a validation error and neither advances nor saves', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({ answers: { 'C1@bldg1': 'building' }, currentStep: 2 })
+    )
+    render(<ProjectIntakeWizard projectId={PROJECT_ID} projectName="Test" />)
+
+    const floors = await screen.findByLabelText('Anzahl oberirdischer Geschoße (Zielzustand)')
+    fireEvent.change(floors, { target: { value: '1e999' } })
+
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(await screen.findByText(/enter a number/i)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`step 3 of ${TOTAL}`, 'i'))).toBeInTheDocument()
+    expect(putProfileCalls(stub)).toHaveLength(0)
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectIntakeWizard — module rail', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it('names every module in full rather than truncating it', async () => {
+    stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+
+    for (const title of [
+      'Grundstück & Widmung',
+      'Technik & Energie',
+      'Verfahren & Sonderrecht',
+      'Zusammenfassung',
+    ]) {
+      expect(within(rail).getByText(title)).toBeInTheDocument()
+    }
+  })
+
+  it('lets the user jump to a module they have not reached yet', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+
+    await user.click(within(rail).getByText('Projektkontext'))
+    expect(await screen.findByText(/Modul G/)).toBeInTheDocument()
+  })
+
+  it('counts answers per module as they are given', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+    const moduleA = within(rail).getByText('Projektbasis').closest('button')!
+
+    expect(within(moduleA).getByText('1 of 6')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Adresse \/ Gemeinde/), 'Innrain 1, 6020 Innsbruck')
+    await waitFor(() => expect(within(moduleA).getByText('2 of 6')).toBeInTheDocument())
+  })
+})
+
+describe('ProjectIntakeWizard — Schnellstart', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  async function openModuleB(user: ReturnType<typeof userEvent.setup>) {
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+    await user.click(within(rail).getByText('Grundstück & Widmung'))
+    await screen.findByText(/Modul B/)
+  }
+
+  it('narrows the module to its Kernfragen and says what it hid', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    await openModuleB(user)
+
+    expect(screen.getByLabelText(/Lärmsituation am Standort/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /quick start/i }))
+
+    expect(screen.getByLabelText(/Flächenwidmung \(Kategorie\)/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Lärmsituation am Standort/)).not.toBeInTheDocument()
+    expect(screen.getByText(/hidden in quick start/i)).toBeInTheDocument()
+  })
+
+  it('brings the hidden questions back for this module on request', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    await openModuleB(user)
+    await user.click(screen.getByRole('button', { name: /quick start/i }))
+
+    await user.click(screen.getByRole('button', { name: /show all here/i }))
+    expect(screen.queryByText(/hidden in quick start/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Lärmsituation am Standort/)).toBeInTheDocument()
+  })
+
+  it('a module with no non-core questions shows no hidden-count nag', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    await screen.findByText(/Modul A/)
+
+    await user.click(screen.getByRole('button', { name: /quick start/i }))
+    expect(screen.queryByText(/hidden in quick start/i)).not.toBeInTheDocument()
+  })
+
+  it('never hides a required question', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    await screen.findByText(/Modul A/)
+    await user.click(screen.getByRole('button', { name: /quick start/i }))
+
+    for (const label of [/Projektname/, /Adresse \/ Gemeinde/, /^Land/]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument()
+    }
+  })
+})
+
+describe('ProjectIntakeWizard — Rest überspringen', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  it("records the module's unanswered questions as explicitly open", async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+    await user.click(within(rail).getByText('Projektkontext'))
+    await screen.findByText(/Modul G/)
+    const moduleG = within(rail).getByText('Projektkontext').closest('button')!
+
+    expect(within(moduleG).getByText('0 of 4')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /skip the rest/i }))
+
+    await waitFor(() => expect(within(moduleG).getByText('complete')).toBeInTheDocument())
+  })
+
+  it('leaves the required questions of a module untouched', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+    const moduleA = within(rail).getByText('Projektbasis').closest('button')!
+
+    await user.click(screen.getByRole('button', { name: /skip the rest/i }))
+    await waitFor(() => expect(within(moduleA).getByText(/of/)).toBeInTheDocument())
+    expect(within(moduleA).queryByText('complete')).not.toBeInTheDocument()
+  })
+
+  it('leaves a required question for the user to answer', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    renderWizard(false)
+    await screen.findByText(/Modul A/)
+    await user.click(screen.getByRole('button', { name: /skip the rest/i }))
+
+    await user.click(screen.getByRole('button', { name: /^next$/i }))
+    expect(await screen.findByText(/Modul A/)).toBeInTheDocument()
+  })
+})
+
+describe('ProjectIntakeWizard — required answers gate the save', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+  afterEach(() => localStorage.clear())
+
+  function seedIncompleteReviewDraft(omit: string): void {
+    const answers: Record<string, ProjectPrimitiveValue> = { ...REQUIRED_ANSWERS }
+    delete answers[omit]
+    localStorage.setItem(
+      `intake-draft-v3-${PROJECT_ID}`,
+      JSON.stringify({ answers, currentStep: REVIEW_STEP })
+    )
+  }
+
+  it('refuses to persist a profile missing a required answer', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedIncompleteReviewDraft('A5')
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(screen.getByText(/Modul A/)).toBeInTheDocument())
+    expect(putProfileCalls(stub)).toHaveLength(0)
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('lands the user on the unanswered question with its error showing', async () => {
+    const user = userEvent.setup()
+    stubFetch()
+    seedIncompleteReviewDraft('A5')
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    expect((await screen.findAllByText(/Art des Vorhabens/)).length).toBeGreaterThan(0)
+    expect(await screen.findByText(/mindestens eine Option|at least one/i)).toBeInTheDocument()
+  })
+
+  it('saves once every required answer is present', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    seedReviewDraft({})
+    renderWizard(false)
+
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(putProfileCalls(stub)).toHaveLength(1))
+  })
+
+  it('the module rail can reach the summary without opening that hole', async () => {
+    const user = userEvent.setup()
+    const stub = stubFetch()
+    renderWizard(false)
+    const rail = await screen.findByRole('navigation', { name: /wizard modules/i })
+
+    await user.click(within(rail).getByText('Zusammenfassung'))
+    await user.click(await screen.findByRole('button', { name: /save/i }))
+
+    expect(putProfileCalls(stub)).toHaveLength(0)
+  })
+})

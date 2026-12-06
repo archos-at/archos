@@ -6,7 +6,7 @@ Conversations persist through two layers: a PostgreSQL database (server-side) an
 
 ### conversations table
 
-`frontends/ui/src/lib/db/schema/conversations.ts`
+`apps/workspace/bff/db/schema/conversations.ts`
 
 | Column | Type | Notes |
 |---|---|---|
@@ -20,7 +20,7 @@ Conversations persist through two layers: a PostgreSQL database (server-side) an
 
 ### messages table
 
-`frontends/ui/src/lib/db/schema/messages.ts`
+`apps/workspace/bff/db/schema/messages.ts`
 
 | Column | Type | Notes |
 |---|---|---|
@@ -35,43 +35,43 @@ Conversations persist through two layers: a PostgreSQL database (server-side) an
 
 ### GET /api/conversations
 
-`frontends/ui/src/app/api/conversations/route.ts:17`
+`apps/workspace/app/api/conversations/route.ts:17`
 
 Lists all conversations for the session's organization, ordered by `updatedAt DESC`. Requires `requireAuthorizedSession()`.
 
 ### POST /api/conversations
 
-`frontends/ui/src/app/api/conversations/route.ts:30`
+`apps/workspace/app/api/conversations/route.ts:30`
 
 Creates a new conversation. Request body: `{ id: string, title?: string, projectId?: uuid }`. Returns 201 with the created row.
 
 ### GET /api/conversations/[id]
 
-`frontends/ui/src/app/api/conversations/[id]/route.ts:15`
+`apps/workspace/app/api/conversations/[id]/route.ts:15`
 
 Returns a single conversation. Checks `organizationId` match. 404 if not found or wrong org.
 
 ### PATCH /api/conversations/[id]
 
-`frontends/ui/src/app/api/conversations/[id]/route.ts:36`
+`apps/workspace/app/api/conversations/[id]/route.ts:36`
 
 Updates conversation `title`. Validates `organizationId` access.
 
 ### DELETE /api/conversations/[id]
 
-`frontends/ui/src/app/api/conversations/[id]/route.ts:71`
+`apps/workspace/app/api/conversations/[id]/route.ts:71`
 
 Deletes a conversation. Messages are cascade-deleted by the FK constraint. Returns 204.
 
 ### GET /api/conversations/[id]/messages
 
-`frontends/ui/src/app/api/conversations/[id]/messages/route.ts:11`
+`apps/workspace/app/api/conversations/[id]/messages/route.ts:11`
 
 Lists all messages for a conversation, ordered by `createdAt ASC`. Validates org access.
 
 ### POST /api/conversations/[id]/messages
 
-`frontends/ui/src/app/api/conversations/[id]/messages/route.ts:47`
+`apps/workspace/app/api/conversations/[id]/messages/route.ts:47`
 
 Appends one or more messages. Accepts a single message object or an array. Each message requires `id`, `role`, `content`; optional `messageType`, `metadata`, `createdAt`. `messageType` is stored inside the `metadata` jsonb (no dedicated column) so the client can route rehydrated history to the right renderer. Duplicate message ids are skipped (`ON CONFLICT DO NOTHING`) so client retries can't fail a batch. Returns 201.
 
@@ -108,6 +108,12 @@ chat's local messages are missing, they are repopulated from the server:
   neither side replaces the other. Only then is the awaiting mark cleared; an
   empty server list clears it only for a session that is still empty, which is
   the server confirming it has no messages.
+- It never asks for a chat this tab opened (`wasMintedHere`,
+  `features/chat/lib/conversation-on-server.ts`) while that chat has no message
+  and no awaiting mark: the first keystroke, an `@` or an attachment opens it,
+  and the server cannot hold a message this tab lacks. Asking marked the thread
+  `loading` once the draft's id reached the URL, and the empty chat flipped to a
+  thread and back while the person was still typing.
 
 A conversation the server lists without its messages, or whose stored messages
 are missing or empty, is **awaiting**: its empty list means "not here", not
@@ -123,9 +129,21 @@ refetched on demand.
 
 ## Local → server lifecycle sync
 
-- `deleteConversation()` / `deleteAllConversations()` also delete the server
-  rows — otherwise the next merge would resurrect deleted sessions as empty
-  ghosts.
+- `deleteConversation()` / `deleteAllConversations()` delete on the server
+  first and remove local rows only for what the server confirmed; a refusal
+  keeps the rows and rejects, and the caller shows the reason in a toast
+  (`useChatDeleteFeedback`).
+- A deleted id is remembered for the page (`erased-conversations.ts`), so a
+  listing already on its way cannot bring it back.
+- `loadServerConversations(projectId, place)` reconciles a side's listing
+  (`place=personal`, or `place=project` with its project): when the listing is
+  complete (fewer than `CONVERSATION_LIST_PAGE` rows), a local conversation of
+  that side that it does not name is dropped from the store and the persisted
+  copy, including after a reload; an empty listing reconciles too. Kept are the
+  open conversation (only an explicit delete closes it), one not yet on the
+  server, and one the server confirmed only after the listing started
+  (`wasOnServerBefore`). The unscoped listing at start reconciles nothing: it
+  does not name colleagues' project chats that a project listing brought.
 - `updateConversationTitle()` mirrors renames to the server row
   (best-effort; the row may not exist until the first message append).
 
@@ -139,7 +157,7 @@ Messages are persisted to the BFF as they are created, not batched:
 | `completeAssistantMessage()` | `_appendMessage()` → `POST /api/conversations/[id]/messages` (completed message) |
 | `addAgentResponse()` | `_appendMessage()` → `POST /api/conversations/[id]/messages` |
 
-The `_appendMessage()` method (`features/chat/stores/sessions-store.ts`):
+The `_appendMessage()` method (`features/chat/stores/conversation-persistence.ts`):
 1. Creates the conversation via `POST /api/conversations`, once per conversation per page life (`ensureServerConversation`; `_ensureConversationExists()` calls the same). The create is idempotent: an id that already exists is answered with the existing row when the caller may contribute to it, so there is no existence check first
 2. Appends the message via `POST /api/conversations/[id]/messages`
 
@@ -166,4 +184,4 @@ When the WebSocket connects, `server.js` calls `/api/auth/websocket-scope` which
 - `X-Grid-Organization-Id`
 - `Authorization: Bearer <token>`
 
-The Python backend uses these to identify the caller for message persistence and authorization checks. The conversation ID is included in every NAT protocol message as `conversation_id`.
+The Python backend uses these to identify the caller for message persistence and authorization checks. The conversation ID is included in every protocol message on the chat socket as `conversation_id`.

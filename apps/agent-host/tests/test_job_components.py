@@ -1,0 +1,1423 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from unittest.mock import MagicMock
+from unittest.mock import patch
+
+import pytest
+
+from agent_host.jobs.callbacks import AgentEventCallback
+from agent_host.jobs.step_events import ArtifactType
+from agent_host.jobs.step_events import EventCategory
+from agent_host.jobs.step_events import EventData
+from agent_host.jobs.step_events import EventState
+from agent_host.jobs.step_events import IntermediateStepEvent
+from tests.provider_doubles import NAT_LLM_CONFIG
+from tests.provider_doubles import nat_langchain_client
+
+
+@pytest.fixture(name="event_store_cache_guard", autouse=True)
+def fixture_event_store_cache_guard():
+    from agent_host.jobs.event_store import EventStore
+
+    EventStore.dispose_all_engines()
+    yield
+    EventStore.dispose_all_engines()
+
+
+class TestIntermediateStepEvent:
+    def test_event_type_property(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.LLM,
+            state=EventState.START,
+            name="test-model",
+        )
+
+        assert event.event_type == "llm.start"
+
+    def test_event_type_workflow_end(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.WORKFLOW,
+            state=EventState.END,
+            name="researcher-agent",
+        )
+
+        assert event.event_type == "workflow.end"
+
+    def test_event_type_tool_start(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.TOOL,
+            state=EventState.START,
+            name="web_search",
+        )
+
+        assert event.event_type == "tool.start"
+
+    def test_to_sse_dict_basic(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.LLM,
+            state=EventState.START,
+            name="test-model",
+        )
+
+        result = event.to_sse_dict()
+
+        assert result["type"] == "llm.start"
+        assert result["name"] == "test-model"
+        assert "id" in result
+        assert "timestamp" in result
+
+    def test_to_sse_dict_with_data(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.TOOL,
+            state=EventState.END,
+            name="web_search",
+            data=EventData(output="search results"),
+        )
+
+        result = event.to_sse_dict()
+
+        assert result["data"] == {"output": "search results"}
+
+    def test_to_sse_dict_with_metadata(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.LLM,
+            state=EventState.END,
+            name="test-model",
+            metadata={"workflow": "researcher-agent", "thinking": "reasoning..."},
+        )
+
+        result = event.to_sse_dict()
+
+        assert result["metadata"]["workflow"] == "researcher-agent"
+        assert result["metadata"]["thinking"] == "reasoning..."
+
+    def test_to_sse_dict_excludes_none_values(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.WORKFLOW,
+            state=EventState.START,
+            name=None,
+        )
+
+        result = event.to_sse_dict()
+
+        assert "name" not in result
+
+    def test_event_type_artifact_update(self):
+        event = IntermediateStepEvent(
+            category=EventCategory.ARTIFACT,
+            state=EventState.UPDATE,
+            name="researcher-agent",
+            data=EventData(type="output", content="# Research findings..."),
+        )
+
+        assert event.event_type == "artifact.update"
+
+    def test_artifact_types_exist(self):
+        assert ArtifactType.FILE.value == "file"
+        assert ArtifactType.OUTPUT.value == "output"
+        assert ArtifactType.CITATION_SOURCE.value == "citation_source"
+        assert ArtifactType.CITATION_USE.value == "citation_use"
+        assert ArtifactType.TODO.value == "todo"
+
+
+class TestAgentEventCallback:
+    def test_init_without_event_store(self):
+        callback = AgentEventCallback()
+
+        assert callback._event_store is None
+
+    def test_init_with_event_store(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        assert callback._event_store == mock_store
+
+    def test_get_chain_name_from_serialized_name(self):
+        callback = AgentEventCallback()
+
+        name = callback._get_chain_name({"name": "test_chain"})
+
+        assert name == "test_chain"
+
+    def test_get_chain_name_from_serialized_id(self):
+        callback = AgentEventCallback()
+
+        name = callback._get_chain_name({"id": ["module", "class", "chain_name"]})
+
+        assert name == "chain_name"
+
+    def test_get_chain_name_from_kwargs(self):
+        callback = AgentEventCallback()
+
+        name = callback._get_chain_name(None, name="kwarg_name")
+
+        assert name == "kwarg_name"
+
+    def test_get_chain_name_default(self):
+        callback = AgentEventCallback()
+
+        name = callback._get_chain_name(None)
+
+        assert name == "unknown"
+
+    def test_on_chain_start_with_agent_emits_workflow_start(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_chain_start({"name": "planner-agent"}, inputs={})
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["type"] == "workflow.start"
+        assert call_args["name"] == "planner-agent"
+
+    def test_on_chain_start_non_agent_chain_no_event(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_chain_start({"name": "some_other_chain"}, inputs={})
+
+        mock_store.store.assert_not_called()
+
+    def test_on_chain_start_without_event_store(self):
+        callback = AgentEventCallback()
+
+        callback.on_chain_start({"name": "planner-agent"}, inputs={})
+
+    def test_on_chain_end_with_agent_emits_workflow_end(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback._run_id_to_name["test-run-id"] = "researcher-agent"
+        callback._agent_run_ids["test-run-id"] = ("researcher-agent", "test-run-id")
+
+        callback.on_chain_end({}, run_id="test-run-id", name="researcher-agent")
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["type"] == "workflow.end"
+        assert call_args["name"] == "researcher-agent"
+
+    def test_on_tool_start_emits_event(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_tool_start({"name": "web_search"}, input_str="{'query': 'test'}")
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["type"] == "tool.start"
+        assert call_args["name"] == "web_search"
+        assert "data" in call_args
+
+    def test_on_tool_end_emits_event(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback._run_id_to_name["test-run-id"] = "web_search"
+
+        callback.on_tool_end("search results", run_id="test-run-id", name="web_search")
+
+        assert mock_store.store.call_count >= 1
+        call_args = mock_store.store.call_args_list[0][0][0]
+        assert call_args["type"] == "tool.end"
+        assert call_args["name"] == "web_search"
+
+    def test_on_tool_start_without_event_store(self):
+        callback = AgentEventCallback()
+
+        callback.on_tool_start({"name": "web_search"}, input_str="query")
+
+    def test_on_tool_start_with_none_serialized(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_tool_start(None, input_str="query")
+
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["name"] == "unknown"
+
+    def test_on_llm_start_emits_event(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_llm_start({"name": "nemotron-70b"}, prompts=["test prompt"])
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["type"] == "llm.start"
+        assert call_args["name"] == "nemotron-70b"
+
+    def test_on_chat_model_start_emits_event(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback.on_chat_model_start({"name": "gpt-4"}, messages=[])
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["type"] == "llm.start"
+        assert call_args["name"] == "gpt-4"
+
+
+class TestRunAgentStateFields:
+    @pytest.mark.asyncio
+    async def test_run_agent_skips_unsupported_state_fields(self):
+        from agent.core.models import ResearchAgentState
+        from agent_host.jobs.agent_run import _run_agent
+
+        captured: dict = {}
+
+        class FakeChatAgent:
+            async def run(self, state):
+                captured["state"] = state
+                return state
+
+        FakeChatAgent.state_model = ResearchAgentState
+
+        monitor = MagicMock()
+        monitor.is_cancelled = False
+        monitor.start = MagicMock()
+        monitor.stop = AsyncMock()
+
+        await _run_agent(
+            agent=FakeChatAgent(),
+            input_text="quick lookup",
+            monitor=monitor,
+            user_info={"name": "Ada"},
+            clarifier_result="not a researcher-state field",
+            project_context="facts: {}",
+        )
+
+        state = captured["state"]
+        assert isinstance(state, ResearchAgentState)
+        assert state.user_info == {"name": "Ada"}
+        assert state.project_context == "facts: {}"
+        assert not hasattr(state, "clarifier_result")
+
+    def test_every_registered_agent_declares_its_state_model(self):
+        from agent_host.registry import AGENT_REGISTRY
+
+        assert AGENT_REGISTRY, "no agents registered"
+        for agent_type, config in AGENT_REGISTRY.items():
+            agent_cls = config.load()
+            class_name = agent_cls.__name__
+            declared = getattr(agent_cls, "state_model", None)
+            assert isinstance(declared, type), f"{agent_type} ({class_name}) declares no state_model"
+            assert "messages" in declared.model_fields, f"{agent_type} state model has no messages field"
+
+
+class TestResolveWorkerToolRefs:
+    def test_empty_tools_inherits_registry(self):
+        from agent_host.jobs.agent_construction import _resolve_worker_tool_refs
+
+        class FakeConfig:
+            tools = []
+
+        with patch("agent.common.get_all_tool_refs", return_value=["ris_search_tool", "knowledge_search"]):
+            assert _resolve_worker_tool_refs(FakeConfig()) == ["ris_search_tool", "knowledge_search"]
+
+    def test_none_tools_inherits_registry(self):
+        from agent_host.jobs.agent_construction import _resolve_worker_tool_refs
+
+        class FakeConfig:
+            pass
+
+        with patch("agent.common.get_all_tool_refs", return_value=["web_search_tool"]):
+            assert _resolve_worker_tool_refs(FakeConfig()) == ["web_search_tool"]
+
+    def test_explicit_tools_are_used_verbatim_without_inheriting(self):
+        from agent_host.jobs.agent_construction import _resolve_worker_tool_refs
+
+        class FakeConfig:
+            tools = ["web_search_tool"]
+
+        with patch("agent.common.get_all_tool_refs", side_effect=AssertionError("must not inherit")):
+            assert _resolve_worker_tool_refs(FakeConfig()) == ["web_search_tool"]
+
+
+class TestEventStore:
+    def test_store_event(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        store = EventStore(db_url, "test-job-1")
+        store.store({"type": "test.event", "data": {"key": "value"}})
+
+        events = EventStore.get_events(db_url, "test-job-1")
+        assert len(events) == 1
+        assert events[0]["type"] == "test.event"
+
+    def test_get_events_empty(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        EventStore._ensure_table_exists(db_url)
+        events = EventStore.get_events(db_url, "nonexistent-job")
+        assert events == []
+
+    def test_get_events_with_after_id(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        store = EventStore(db_url, "test-job-2")
+        store.store({"type": "event.1"})
+        store.store({"type": "event.2"})
+        store.store({"type": "event.3"})
+
+        all_events = EventStore.get_events(db_url, "test-job-2")
+        assert len(all_events) == 3
+
+        after_first = EventStore.get_events(db_url, "test-job-2", after_id=all_events[0]["_id"])
+        assert len(after_first) == 2
+        assert after_first[0]["type"] == "event.2"
+
+    @pytest.mark.asyncio
+    async def test_get_events_async(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        store = EventStore(db_url, "async-job")
+        store.store({"type": "async.event"})
+
+        events = await EventStore.get_events_async(db_url, "async-job")
+        assert len(events) == 1
+        await EventStore.dispose_all_engines_async()
+
+    def test_cleanup_job_events(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        store = EventStore(db_url, "cleanup-job")
+        store.store({"type": "event.1"})
+        store.store({"type": "event.2"})
+
+        deleted = EventStore.cleanup_job_events(db_url, "cleanup-job")
+        assert deleted == 2
+
+        events = EventStore.get_events(db_url, "cleanup-job")
+        assert len(events) == 0
+
+    def test_engine_caching(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        EventStore._sync_engine_cache.clear()
+
+        store1 = EventStore(db_url, "job-1")
+        engine1 = store1._sync_engine
+
+        store2 = EventStore(db_url, "job-2")
+        engine2 = store2._sync_engine
+
+        assert engine1 is engine2
+
+    def test_dispose_all_engines(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "test.db"
+        db_url = f"sqlite:///{db_path}"
+
+        EventStore(db_url, "test-job")
+        assert len(EventStore._sync_engine_cache) > 0
+
+        EventStore.dispose_all_engines()
+        assert len(EventStore._sync_engine_cache) == 0
+
+    @pytest.mark.asyncio
+    async def test_dispose_all_engines_async_disposes_all(self):
+        from agent_host.jobs.event_store import EventStore
+
+        sync_engine = MagicMock()
+        async_engine = MagicMock()
+        async_engine.dispose = AsyncMock()
+
+        EventStore._sync_engine_cache = {"sync-db": (sync_engine, 0)}
+        EventStore._async_engine_cache = {"async-db": (async_engine, 0)}
+        EventStore._tables_initialized.add("sqlite:///test.db")
+
+        await EventStore.dispose_all_engines_async()
+
+        sync_engine.dispose.assert_called_once()
+        async_engine.dispose.assert_awaited_once()
+        assert EventStore._sync_engine_cache == {}
+        assert EventStore._async_engine_cache == {}
+        assert EventStore._tables_initialized == set()
+
+    def test_dispose_all_engines_schedules_async_cleanup(self):
+        from agent_host.jobs.event_store import EventStore
+
+        sync_engine = MagicMock()
+        async_engine = MagicMock()
+        async_engine.dispose = AsyncMock()
+        loop = MagicMock()
+
+        def run_coroutine(coro):
+            import asyncio
+
+            temp_loop = asyncio.new_event_loop()
+            try:
+                temp_loop.run_until_complete(coro)
+            finally:
+                temp_loop.close()
+
+        EventStore._sync_engine_cache = {"sync-db": (sync_engine, 0)}
+        EventStore._async_engine_cache = {"async-db": (async_engine, 0)}
+
+        with patch("asyncio.get_running_loop", return_value=loop):
+            loop.create_task.side_effect = run_coroutine
+            EventStore.dispose_all_engines()
+
+        sync_engine.dispose.assert_called_once()
+        loop.create_task.assert_called_once()
+        async_engine.dispose.assert_called_once()
+        assert EventStore._sync_engine_cache == {}
+        assert EventStore._async_engine_cache == {}
+
+    def test_cleanup_stale_engines_disposes_async_engine(self):
+        from agent_host.jobs.event_store import ENGINE_CACHE_TTL_SECONDS
+        from agent_host.jobs.event_store import EventStore
+
+        async_engine = MagicMock()
+        async_engine.dispose = AsyncMock()
+        loop = MagicMock()
+        cache = {"async-db": (async_engine, 0)}
+
+        def run_coroutine(coro):
+            import asyncio
+
+            temp_loop = asyncio.new_event_loop()
+            try:
+                temp_loop.run_until_complete(coro)
+            finally:
+                temp_loop.close()
+
+        with patch("time.monotonic", return_value=ENGINE_CACHE_TTL_SECONDS + 1):
+            with patch("asyncio.get_running_loop", return_value=loop):
+                loop.create_task.side_effect = run_coroutine
+                EventStore._cleanup_stale_engines(cache)
+
+        loop.create_task.assert_called_once()
+        async_engine.dispose.assert_called_once()
+        assert cache == {}
+
+    def test_cleanup_stale_engines_uses_asyncio_run_without_loop(self):
+        from agent_host.jobs.event_store import ENGINE_CACHE_TTL_SECONDS
+        from agent_host.jobs.event_store import EventStore
+
+        async_engine = MagicMock()
+        async_engine.dispose = AsyncMock()
+        cache = {"async-db": (async_engine, 0)}
+        run_calls: list[bool] = []
+
+        def run_coroutine(coro):
+            import asyncio
+
+            run_calls.append(True)
+            temp_loop = asyncio.new_event_loop()
+            try:
+                temp_loop.run_until_complete(coro)
+            finally:
+                temp_loop.close()
+
+        with patch("time.monotonic", return_value=ENGINE_CACHE_TTL_SECONDS + 1):
+            with patch("asyncio.get_running_loop", side_effect=RuntimeError):
+                with patch("asyncio.run", side_effect=run_coroutine) as run:
+                    EventStore._cleanup_stale_engines(cache)
+
+        run.assert_called_once()
+        async_engine.dispose.assert_called_once()
+        assert run_calls == [True]
+        assert cache == {}
+
+
+class TestToolArtifactMapping:
+    def test_default_mappings(self):
+        from agent_host.jobs.step_events import ToolArtifactMapping
+
+        mapping = ToolArtifactMapping()
+
+        assert mapping.is_artifact_tool("write_todos")
+        assert mapping.is_artifact_tool("write_file")
+        assert not mapping.is_artifact_tool("unknown_tool")
+
+    def test_get_mapping(self):
+        from agent_host.jobs.step_events import ArtifactType
+        from agent_host.jobs.step_events import ToolArtifactMapping
+
+        mapping = ToolArtifactMapping()
+        todo_mapping = mapping.get_mapping("write_todos")
+
+        assert todo_mapping is not None
+        assert todo_mapping["artifact_type"] == ArtifactType.TODO
+
+    def test_register_custom_mapping(self):
+        from agent_host.jobs.step_events import ArtifactType
+        from agent_host.jobs.step_events import ToolArtifactMapping
+
+        mapping = ToolArtifactMapping()
+        mapping.register(
+            "custom_tool",
+            artifact_type=ArtifactType.OUTPUT,
+            content_key="result",
+        )
+
+        assert mapping.is_artifact_tool("custom_tool")
+        custom = mapping.get_mapping("custom_tool")
+        assert custom["artifact_type"] == ArtifactType.OUTPUT
+
+
+class TestAgentEventCallbackAdvanced:
+    def test_extract_urls(self):
+        callback = AgentEventCallback()
+
+        text = "Check out https://example.com and http://test.org/page for more info."
+        urls = callback._extract_urls(text)
+
+        assert urls == ["https://example.com", "http://test.org/page"]
+
+    def test_extract_urls_cleans_trailing_punctuation(self):
+        callback = AgentEventCallback()
+
+        text = "Visit https://example.com)."
+        urls = callback._extract_urls(text)
+
+        assert urls == ["https://example.com"]
+
+    def test_is_search_tool(self):
+        callback = AgentEventCallback()
+
+        assert callback._is_search_tool("tavily_search")
+        assert callback._is_search_tool("web_search_tool")
+        assert callback._is_search_tool("google_search")
+        assert not callback._is_search_tool("write_file")
+
+    def test_contains_tool_call_syntax(self):
+        callback = AgentEventCallback()
+
+        assert callback._contains_tool_call_syntax('Let me call task("query")')
+        assert callback._contains_tool_call_syntax("Let me call task(query=value)")
+        assert not callback._contains_tool_call_syntax("Normal text without calls")
+        assert not callback._contains_tool_call_syntax("Let me call task(query)")
+
+    def test_emit_artifact_adds_workflow_metadata(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+
+        callback._emit_artifact(
+            ArtifactType.OUTPUT,
+            "test content",
+            workflow_source="test-agent",
+            agent_id="run-1",
+        )
+
+        mock_store.store.assert_called_once()
+        call_args = mock_store.store.call_args[0][0]
+        assert call_args["metadata"]["workflow"] == "test-agent"
+        assert call_args["metadata"]["agent_id"] == "run-1"
+
+    def test_on_chain_end_clears_agent_tracking(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+        callback._agent_run_ids["run-1"] = ("researcher-agent", "run-1")
+        callback._run_id_to_name["run-1"] = "researcher-agent"
+
+        callback.on_chain_end({}, run_id="run-1", name="researcher-agent")
+
+        assert "run-1" not in callback._agent_run_ids
+        assert len(callback._agent_run_ids) == 0
+
+    def test_on_tool_end_extracts_search_urls(self):
+        mock_store = MagicMock()
+        callback = AgentEventCallback(event_store=mock_store)
+        callback._run_id_to_name["run-1"] = "tavily_search"
+
+        callback.on_tool_end("Found: https://example.com/result", run_id="run-1")
+
+        assert "https://example.com/result" in callback._discovered_urls
+        assert mock_store.store.call_count >= 2
+
+    def test_parse_tool_input_dict_string(self):
+        callback = AgentEventCallback()
+
+        result = callback._parse_tool_input("{'key': 'value'}")
+        assert result == {"key": "value"}
+
+    def test_parse_tool_input_plain_string(self):
+        callback = AgentEventCallback()
+
+        result = callback._parse_tool_input("plain text query")
+        assert result == "plain text query"
+
+    def test_extract_input_with_messages(self):
+        callback = AgentEventCallback()
+        msg = MagicMock()
+        msg.content = "message content"
+
+        result = callback._extract_input({"messages": [msg]})
+        assert result == "message content"
+
+    def test_extract_output_with_output_key(self):
+        callback = AgentEventCallback()
+
+        result = callback._extract_output({"output": "the result"})
+        assert result == "the result"
+
+
+class TestCancellationMonitor:
+    def test_init(self):
+        from agent_host.jobs.job_cancellation import CancellationMonitor
+
+        monitor = CancellationMonitor(
+            db_url="sqlite:///test.db",
+            job_id="test-job",
+        )
+
+        assert monitor.job_id == "test-job"
+        assert not monitor.is_cancelled
+
+    def test_is_cancelled_initially_false(self):
+        from agent_host.jobs.job_cancellation import CancellationMonitor
+
+        monitor = CancellationMonitor(
+            db_url="sqlite:///test.db",
+            job_id="test-job",
+        )
+
+        assert monitor.is_cancelled is False
+
+    def test_check_raises_when_cancelled(self):
+        import asyncio
+
+        from agent_host.jobs.job_cancellation import CancellationMonitor
+
+        monitor = CancellationMonitor(
+            db_url="sqlite:///test.db",
+            job_id="test-job",
+        )
+        monitor._cancelled.set()
+
+        with pytest.raises(asyncio.CancelledError):
+            monitor.check()
+
+    def test_stop_cancels_monitor_task(self):
+        from agent_host.jobs.job_cancellation import CancellationMonitor
+
+        monitor = CancellationMonitor(
+            db_url="sqlite:///test.db",
+            job_id="test-job",
+        )
+        mock_task = MagicMock()
+        mock_task.done.return_value = False
+        monitor._monitor_task = mock_task
+
+        monitor.stop()
+
+        mock_task.cancel.assert_called_once()
+        assert monitor._monitor_task is None
+
+
+class TestDataSourceModel:
+    def test_data_source_basic_creation(self):
+        from agent_host.routes.job_models import DataSource
+
+        source = DataSource(id="web_search", name="Web Search")
+
+        assert source.id == "web_search"
+        assert source.name == "Web Search"
+        assert source.description is None
+
+    def test_data_source_with_description(self):
+        from agent_host.routes.job_models import DataSource
+
+        source = DataSource(
+            id="confluence",
+            name="Atlassian Confluence",
+            description="Enterprise content from Confluence.",
+        )
+
+        assert source.id == "confluence"
+        assert source.name == "Atlassian Confluence"
+        assert source.description == "Enterprise content from Confluence."
+
+    def test_data_source_serialization(self):
+        from agent_host.routes.job_models import DataSource
+
+        source = DataSource(
+            id="sharepoint",
+            name="Microsoft SharePoint",
+            description="Enterprise docs.",
+        )
+
+        data = source.model_dump()
+        assert data["id"] == "sharepoint"
+        assert data["name"] == "Microsoft SharePoint"
+        assert data["description"] == "Enterprise docs."
+
+
+class TestJobErrorEventEmission:
+    @pytest.mark.asyncio
+    async def test_exception_emits_job_error_event(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "error_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "error-test-job"
+
+        event_store = EventStore(db_url, job_id)
+        test_error = ValueError("Test error message")
+
+        event_store.store(
+            {
+                "type": "job.error",
+                "data": {
+                    "error": str(test_error),
+                    "error_type": type(test_error).__name__,
+                },
+            }
+        )
+
+        events = EventStore.get_events(db_url, job_id)
+        assert len(events) == 1
+        assert events[0]["type"] == "job.error"
+        assert events[0]["data"]["error"] == "Test error message"
+        assert events[0]["data"]["error_type"] == "ValueError"
+
+    def test_job_error_event_structure(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "structure_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "structure-test-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        event_store.store(
+            {
+                "type": "job.error",
+                "data": {
+                    "error": "Connection timeout",
+                    "error_type": "TimeoutError",
+                },
+            }
+        )
+
+        events = EventStore.get_events(db_url, job_id)
+
+        assert len(events) == 1
+        event = events[0]
+        assert "type" in event
+        assert "data" in event
+        assert "error" in event["data"]
+        assert "error_type" in event["data"]
+        assert "_id" in event
+
+    def test_job_error_preserves_error_type(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "types_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "types-test-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        error_types = [
+            (TimeoutError("timed out"), "TimeoutError"),
+            (RuntimeError("runtime issue"), "RuntimeError"),
+            (KeyError("missing key"), "KeyError"),
+            (ConnectionError("connection lost"), "ConnectionError"),
+        ]
+
+        for error, expected_type in error_types:
+            event_store.store(
+                {
+                    "type": "job.error",
+                    "data": {
+                        "error": str(error),
+                        "error_type": type(error).__name__,
+                    },
+                }
+            )
+
+        events = EventStore.get_events(db_url, job_id)
+        assert len(events) == 4
+
+        for i, (_, expected_type) in enumerate(error_types):
+            assert events[i]["data"]["error_type"] == expected_type
+
+    def test_job_error_with_long_message(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "long_error_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "long-error-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        long_error_msg = "Error: " + "A" * 10000
+
+        event_store.store(
+            {
+                "type": "job.error",
+                "data": {
+                    "error": long_error_msg,
+                    "error_type": "ValueError",
+                },
+            }
+        )
+
+        events = EventStore.get_events(db_url, job_id)
+        assert len(events) == 1
+        assert events[0]["data"]["error"] == long_error_msg
+
+    @pytest.mark.asyncio
+    async def test_job_error_async_retrieval(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "async_error_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "async-error-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        event_store.store(
+            {
+                "type": "job.error",
+                "data": {
+                    "error": "Async test error",
+                    "error_type": "AsyncError",
+                },
+            }
+        )
+
+        events = await EventStore.get_events_async(db_url, job_id)
+        assert len(events) == 1
+        assert events[0]["type"] == "job.error"
+        assert events[0]["data"]["error_type"] == "AsyncError"
+        await EventStore.dispose_all_engines_async()
+
+
+class TestJobCancelledEventComparison:
+    def test_cancelled_and_error_events_coexist(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "coexist_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "coexist-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        event_store.store({"type": "job.cancelled", "data": {"reason": "user cancelled"}})
+        event_store.store({"type": "job.error", "data": {"error": "cleanup failed", "error_type": "RuntimeError"}})
+
+        events = EventStore.get_events(db_url, job_id)
+        assert len(events) == 2
+        types = {e["type"] for e in events}
+        assert "job.cancelled" in types
+        assert "job.error" in types
+
+    def test_job_error_follows_status_event_pattern(self, tmp_path):
+        from agent_host.jobs.event_store import EventStore
+
+        db_path = tmp_path / "pattern_test.db"
+        db_url = f"sqlite:///{db_path}"
+        job_id = "pattern-job"
+
+        event_store = EventStore(db_url, job_id)
+
+        cancelled_event = {"type": "job.cancelled", "data": {"reason": "cancelled by user"}}
+        error_event = {
+            "type": "job.error",
+            "data": {"error": "test error", "error_type": "TestError"},
+        }
+
+        event_store.store(cancelled_event)
+        event_store.store(error_event)
+
+        events = EventStore.get_events(db_url, job_id)
+
+        for event in events:
+            assert "type" in event
+            assert event["type"].startswith("job.")
+            assert "data" in event
+
+
+class TestSQLAlchemyPoolFilter:
+    def test_filter_passes_normal_errors(self):
+        import logging
+
+        from agent_host.jobs.event_store import SQLAlchemyPoolFilter
+
+        filter_obj = SQLAlchemyPoolFilter()
+        record = logging.LogRecord(
+            name="test",
+            level=logging.ERROR,
+            pathname="",
+            lineno=0,
+            msg="Normal error message",
+            args=(),
+            exc_info=None,
+        )
+
+        assert filter_obj.filter(record) is True
+
+    def test_filter_blocks_cancelled_errors(self):
+        import logging
+
+        from agent_host.jobs.event_store import SQLAlchemyPoolFilter
+
+        filter_obj = SQLAlchemyPoolFilter()
+        record = logging.LogRecord(
+            name="test",
+            level=logging.ERROR,
+            pathname="",
+            lineno=0,
+            msg="CancelledError occurred",
+            args=(),
+            exc_info=None,
+        )
+
+        assert filter_obj.filter(record) is False
+
+    def test_filter_passes_info_level(self):
+        import logging
+
+        from agent_host.jobs.event_store import SQLAlchemyPoolFilter
+
+        filter_obj = SQLAlchemyPoolFilter()
+        record = logging.LogRecord(
+            name="test",
+            level=logging.INFO,
+            pathname="",
+            lineno=0,
+            msg="CancelledError info",
+            args=(),
+            exc_info=None,
+        )
+
+        assert filter_obj.filter(record) is True
+
+
+class TestAsyncJobRunnerAgentFactory:
+    @pytest.mark.asyncio
+    async def test_create_llm_provider_serves_every_role_from_the_configured_llm(self):
+        from types import SimpleNamespace
+
+        from agent.common import LLMRole
+        from agent_host.jobs.agent_construction import _create_llm_provider
+
+        shared_llm = MagicMock(name="shared_llm")
+
+        async def get_llm(llm_ref, wrapper_type):
+            assert llm_ref == "shared"
+            return nat_langchain_client(shared_llm)
+
+        builder = MagicMock(get_llm_config=MagicMock(return_value=NAT_LLM_CONFIG))
+        builder.get_llm = AsyncMock(side_effect=get_llm)
+        fn_config = SimpleNamespace(llm="shared")
+
+        provider, default_llm = await _create_llm_provider(builder, fn_config)
+
+        assert default_llm is shared_llm
+        assert provider.get(LLMRole.RESEARCHER) is shared_llm
+        builder.get_llm.assert_awaited_once()
+
+
+class TestCitedSourceEmission:
+    def _registry(self):
+        from agent.citations.entries import SourceEntry
+        from agent.citations.registry import SourceRegistry
+
+        registry = SourceRegistry()
+        registry.add(
+            SourceEntry(
+                citation_key="oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+                title="OIB-Richtlinie 2",
+                source_type="knowledge_layer",
+                collection="base_corpus",
+                tool_name="knowledge_search",
+            )
+        )
+        registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search_tool"))
+        return registry
+
+    def _cited_artifacts(self, report: str) -> list[dict]:
+        from agent.citations.session import reset_session_registry
+        from agent.citations.session import set_session_registry
+
+        callback = AgentEventCallback()
+        emitted: list[dict] = []
+        token = set_session_registry(self._registry())
+        try:
+            with patch.object(
+                callback,
+                "_emit_artifact",
+                side_effect=lambda artifact_type, content, **kw: emitted.append(
+                    {"type": artifact_type, "content": content, **kw}
+                ),
+            ):
+                callback._emit_cited_sources(report)
+        finally:
+            reset_session_registry(token)
+        return [item for item in emitted if item["type"] == ArtifactType.CITATION_USE]
+
+    REPORT = (
+        "Brandabschnitte sind zu begrenzen [1]. Weiteres [2].\n\n"
+        "## Sources\n"
+        "- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
+        "- [2] [Web] Beispiel: https://example.com/a\n"
+    )
+
+    def test_a_cited_document_is_flagged(self):
+        cited = self._cited_artifacts(self.REPORT)
+        keys = [item.get("citation_key") for item in cited]
+        assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" in keys
+
+    def test_the_web_source_is_still_flagged(self):
+        cited = self._cited_artifacts(self.REPORT)
+        assert any(item.get("url") == "https://example.com/a" for item in cited)
+
+    def test_a_cited_document_carries_its_structured_wire(self):
+        cited = self._cited_artifacts(self.REPORT)
+        document = next(item for item in cited if item.get("citation_key"))
+        assert document["file_name"] == "oib-rl_2_ausgabe_mai_2023.pdf"
+        assert document["page"] == 12
+        assert document["kind"] == "building_law"
+
+    def test_a_document_the_report_never_names_is_not_flagged(self):
+        cited = self._cited_artifacts("Ein Bericht ohne Quellenangaben.")
+        assert [item.get("citation_key") for item in cited] == []
+
+    def test_a_document_only_MENTIONED_in_prose_is_not_flagged(self):
+        prose = (
+            "Ich konnte oib-rl_2_ausgabe_mai_2023.pdf nicht vollständig abrufen "
+            "und habe daher keine belastbare Aussage."
+        )
+        assert [item.get("citation_key") for item in self._cited_artifacts(prose)] == []
+
+    def test_only_the_document_in_the_source_section_is_flagged(self):
+        report = (
+            "Zu einem zweiten Dokument, oib-rl_2_ausgabe_mai_2023.pdf, liegen mir "
+            "keine Angaben vor. Belegt ist hingegen [1].\n\n"
+            "## Quellen\n"
+            "- [1] [Web] Beispiel: https://example.com/a\n"
+        )
+        cited = self._cited_artifacts(report)
+        assert [item.get("citation_key") for item in cited if item.get("citation_key")] == []
+        assert any(item.get("url") == "https://example.com/a" for item in cited)
+
+    def test_emission_is_idempotent_across_repeated_outputs(self):
+        from agent.citations.session import reset_session_registry
+        from agent.citations.session import set_session_registry
+
+        callback = AgentEventCallback()
+        emitted: list[dict] = []
+        token = set_session_registry(self._registry())
+        try:
+            with patch.object(
+                callback,
+                "_emit_artifact",
+                side_effect=lambda artifact_type, content, **kw: emitted.append({"type": artifact_type, **kw}),
+            ):
+                callback._emit_cited_sources(self.REPORT)
+                callback._emit_cited_sources(self.REPORT)
+        finally:
+            reset_session_registry(token)
+        cited = [item for item in emitted if item["type"] == ArtifactType.CITATION_USE]
+        assert len(cited) == 2  # one document + one URL, each emitted once
+
+    def test_without_a_registry_documents_are_not_guessed(self):
+        callback = AgentEventCallback()
+        emitted: list[dict] = []
+        with patch.object(
+            callback,
+            "_emit_artifact",
+            side_effect=lambda artifact_type, content, **kw: emitted.append({"type": artifact_type, **kw}),
+        ):
+            callback._emit_cited_documents(self.REPORT)
+        assert emitted == []
+
+
+class _StubMessage:
+    def __init__(self, content: str) -> None:
+        self.content = content
+        self.tool_calls: list = []
+        self.additional_kwargs: dict = {}
+        self.response_metadata: dict = {}
+
+
+class _StubGeneration:
+    def __init__(self, content: str) -> None:
+        self.message = _StubMessage(content)
+
+
+class _StubLLMResult:
+    def __init__(self, content: str) -> None:
+        self.generations = [[_StubGeneration(content)]]
+
+
+def _kb_registry():
+    from agent.citations.entries import SourceEntry
+    from agent.citations.registry import SourceRegistry
+
+    registry = SourceRegistry()
+    registry.add(
+        SourceEntry(
+            citation_key="oib-rl_2_ausgabe_mai_2023.pdf, p.12",
+            title="OIB-Richtlinie 2",
+            source_type="knowledge_layer",
+            collection="base_corpus",
+            tool_name="knowledge_search",
+        )
+    )
+    registry.add(SourceEntry(url="https://example.com/a", source_type="generic", tool_name="web_search_tool"))
+    return registry
+
+
+def _capture_artifacts(callback):
+    emitted: list[dict] = []
+    patcher = patch.object(
+        callback,
+        "_emit_artifact",
+        side_effect=lambda artifact_type, content, **kw: emitted.append(
+            {"type": artifact_type, "content": content, **kw}
+        ),
+    )
+    return emitted, patcher
+
+
+def _cited(emitted: list[dict]) -> list[dict]:
+    return [item for item in emitted if item["type"] == ArtifactType.CITATION_USE]
+
+
+REPORT_CITING_BOTH = (
+    "Brandabschnitte sind zu begrenzen [1]. Ergänzend gilt [2].\n\n"
+    "## Quellen\n"
+    "- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
+    "- [2] [Web] Beispiel: https://example.com/a\n"
+)
+
+
+class TestCitedSourceRegistryResolution:
+    def test_an_attached_registry_marks_a_document_cited(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        keys = [item.get("citation_key") for item in _cited(emitted)]
+        assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" in keys
+
+    def test_an_attached_registry_still_marks_the_web_source_cited(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        assert any(item.get("url") == "https://example.com/a" for item in _cited(emitted))
+
+    def test_a_provider_callable_is_resolved_at_emit_time(self):
+        registry = _kb_registry()
+        calls: list[int] = []
+
+        def provider():
+            calls.append(1)
+            return registry
+
+        callback = AgentEventCallback()
+        callback.set_source_registry(provider)
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        assert calls, "the provider was never called"
+        assert any(item.get("citation_key") for item in _cited(emitted))
+
+    def test_a_broken_provider_falls_back_to_the_session_registry(self):
+        from agent.citations.session import reset_session_registry
+        from agent.citations.session import set_session_registry
+
+        def provider():
+            raise RuntimeError("registry handle went away")
+
+        callback = AgentEventCallback(source_registry=provider)
+        emitted, patcher = _capture_artifacts(callback)
+        token = set_session_registry(_kb_registry())
+        try:
+            with patcher:
+                callback.emit_final_report(REPORT_CITING_BOTH)
+        finally:
+            reset_session_registry(token)
+
+        assert any(item.get("citation_key") for item in _cited(emitted))
+
+    def test_tool_results_alone_are_enough_to_mark_a_document_cited(self):
+        callback = AgentEventCallback()
+        tool_output = (
+            "Found 1 relevant document(s):\n\n"
+            "--- Result 1 ---\n"
+            "Source: oib-rl_2_ausgabe_mai_2023.pdf\n"
+            "Page: 12\n"
+            "Citation: oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
+            "Collection: base_corpus\n\n"
+            "Brandabschnitte sind zu begrenzen."
+        )
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.on_tool_end(tool_output, run_id="run-kb", name="knowledge_search")
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        keys = [item.get("citation_key") for item in _cited(emitted)]
+        assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" in keys
+
+    def test_a_document_no_tool_ever_returned_is_not_guessed(self):
+        callback = AgentEventCallback()
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        assert [item.get("citation_key") for item in _cited(emitted) if item.get("citation_key")] == []
+
+
+class TestVerifiedCitedSourceStream:
+    def test_raw_streaming_output_claims_nothing_as_cited(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.on_llm_end(_StubLLMResult(REPORT_CITING_BOTH + "x" * 200), run_id="run-1")
+
+        assert _cited(emitted) == []
+        assert any(item["type"] == ArtifactType.OUTPUT for item in emitted)
+
+    def test_the_verified_report_is_what_announces_cited_sources(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.on_llm_end(_StubLLMResult(REPORT_CITING_BOTH + "x" * 200), run_id="run-1")
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        cited = _cited(emitted)
+        assert any(item.get("citation_key") for item in cited)
+        assert any(item.get("url") == "https://example.com/a" for item in cited)
+
+    def test_a_citation_verification_stripped_is_never_announced(self):
+        from agent.citations.verification import verify_citations
+
+        registry = _kb_registry()
+        draft = (
+            "Brandabschnitte sind zu begrenzen [1]. Weiters [2].\n\n"
+            "## Quellen\n"
+            "- [1] oib-rl_2_ausgabe_mai_2023.pdf | base_corpus | Seiten 12 | Punkte 3 | Turn 1\n"
+            "- [2] [Web] Beispiel: https://example.com/a\n"
+        )
+        verification = verify_citations(draft, registry)
+        assert verification.removed_citations, "fixture no longer exercises a stripped citation"
+        assert "oib-rl_2_ausgabe_mai_2023.pdf" not in verification.verified_report, (
+            "fixture no longer strips the RETRIEVED document, so it cannot discriminate"
+        )
+
+        callback = AgentEventCallback(source_registry=registry)
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.on_llm_end(_StubLLMResult(draft + "x" * 200), run_id="run-1")
+            callback.emit_final_report(verification.verified_report)
+
+        cited = _cited(emitted)
+        cited_urls = [item.get("url") for item in cited]
+        cited_keys = [item.get("citation_key") for item in cited]
+        assert "oib-rl_2_ausgabe_mai_2023.pdf, p.12" not in cited_keys
+        assert "https://fabricated.example.org/nie-abgerufen" not in cited_urls
+        assert "https://example.com/a" in cited_urls
+
+    def test_a_source_only_an_intermediate_agent_cited_is_not_announced(self):
+        from agent.citations.entries import SourceEntry
+
+        registry = _kb_registry()
+        registry.add(SourceEntry(url="https://example.com/b", source_type="generic", tool_name="web_search_tool"))
+        notes = (
+            "Recherchenotizen: Beides ist einschlägig [1][2].\n\n"
+            "## Quellen\n"
+            "- [1] [Web] Beispiel A: https://example.com/a\n"
+            "- [2] [Web] Beispiel B: https://example.com/b\n"
+        ) + "x" * 200
+        final_report = (
+            "Brandabschnitte sind zu begrenzen [1].\n\n## Quellen\n- [1] [Web] Beispiel A: https://example.com/a\n"
+        )
+
+        callback = AgentEventCallback(source_registry=registry)
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.on_llm_end(_StubLLMResult(notes), run_id="run-researcher")
+            callback.emit_final_report(final_report)
+
+        cited_urls = [item.get("url") for item in _cited(emitted)]
+        assert cited_urls == ["https://example.com/a"]
+
+    def test_the_runners_second_emit_does_not_duplicate_citations(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher:
+            callback.emit_final_report(REPORT_CITING_BOTH)
+            callback.emit_final_report(REPORT_CITING_BOTH, cards=[{"type": "legal_basis"}])
+
+        assert len(_cited(emitted)) == 2  # one document + one URL, each once
+
+    def test_a_citation_failure_never_costs_the_user_the_report(self):
+        callback = AgentEventCallback(source_registry=_kb_registry())
+        emitted, patcher = _capture_artifacts(callback)
+        with patcher, patch.object(callback, "_emit_cited_sources", side_effect=RuntimeError("boom")):
+            callback.emit_final_report(REPORT_CITING_BOTH)
+
+        assert [item["type"] for item in emitted] == [ArtifactType.OUTPUT]
+
+
+class TestWorkerHeaderInjection:
+    @staticmethod
+    def _context_state():
+        from starlette.datastructures import Headers
+
+        request = SimpleNamespace(headers=Headers(headers={"x-existing": "1"}))
+        return SimpleNamespace(metadata=_Slot(_LiveAttrs(request)))
+
+    def test_layers_headers_and_keeps_existing_ones(self):
+        from agent_host.jobs.runner import _inject_worker_headers
+
+        state = self._context_state()
+        _inject_worker_headers(state, {"x-grid-project-id": "proj-1"})
+        _inject_worker_headers(state, {"x-grid-organization-id": "org-1"})
+        headers = state.metadata.get().headers
+        assert headers["x-existing"] == "1"
+        assert headers["x-grid-project-id"] == "proj-1"
+        assert headers["x-grid-organization-id"] == "org-1"
+
+
+class _LiveAttrs:
+    def __init__(self, request):
+        self._request = request
+
+    @property
+    def headers(self):
+        return self._request.headers
+
+
+class _Slot:
+    def __init__(self, value):
+        self._value = value
+
+    def get(self):
+        return self._value
+
+    def set(self, value):
+        self._value = value

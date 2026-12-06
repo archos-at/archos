@@ -1,0 +1,131 @@
+version: '3'
+
+tasks:
+  agents:setup:
+    desc: Publish every skill in apm.yml into the harness directories it targets
+    cmds:
+      - uvx --from apm-cli=={{.APM_VERSION}} apm install --frozen
+      - task: agents:browser
+
+  agents:browser:
+    desc: Install agent-browser at the pinned version and run its doctor
+    cmds:
+      - |
+        have=$(agent-browser --version 2>/dev/null | awk '{print $NF}' || true)
+        if [ "$have" != "{{.AGENT_BROWSER_VERSION}}" ]; then
+          npm i -g agent-browser@{{.AGENT_BROWSER_VERSION}}
+        fi
+      - agent-browser doctor || true
+
+  agents:audit:
+    desc: Fail when apm.lock.yaml is stale against skills/, or the deployed skills have drifted
+    cmds:
+      - |
+        before=$(sha256sum apm.lock.yaml | cut -d' ' -f1)
+        uvx --from apm-cli=={{.APM_VERSION}} apm install --frozen
+        after=$(sha256sum apm.lock.yaml | cut -d' ' -f1)
+        if [ "$before" != "$after" ]; then
+          echo ''
+          echo 'task agents:audit: apm.lock.yaml was stale against skills/.'
+          echo 'It has just been rewritten to match. COMMIT apm.lock.yaml.'
+          exit 1
+        fi
+        report=$(uvx --from apm-cli=={{.APM_VERSION}} apm audit 2>&1) || true
+        printf '%s\n' "$report"
+        case "$report" in
+          *"No drift detected"*) ;;
+          *)
+            echo ''
+            echo 'task agents:audit: the deployed skills do not match apm.lock.yaml.'
+            echo 'Something edited .claude/ or .agents/ directly; those are generated.'
+            echo 'Fix the source under skills/, then re-run `task agents:setup`.'
+            exit 1
+            ;;
+        esac
+
+  agents:update:
+    desc: Refresh agent-skill pins in apm.yml, then review the diff before committing
+    cmds:
+      - uvx --from apm-cli=={{.APM_VERSION}} apm update --yes
+
+  release:note:
+    desc: 'Start a release note for the change you are making, dated today: task release:note -- <slug>'
+    cmds:
+      - '{{.RELNOTES}} new {{.CLI_ARGS}}'
+
+  release:stamp:
+    desc: Write today's date into every release note that has none (the week the app lists it under)
+    cmds:
+      - '{{.RELNOTES}} stamp'
+
+  release:lint:
+    desc: Check the release notes against the house rules (CI runs this on every PR)
+    cmds:
+      - '{{.RELNOTES}} lint'
+
+  release:week:
+    desc: 'One week''s customer notes by area, to write its public summary from: task release:week -- 2026-W44'
+    cmds:
+      - '{{.RELNOTES}} week {{.CLI_ARGS}}'
+
+  release:artifacts:
+    desc: Build the app's release notes and the website's changelog from releasenotes/, with the translations already cached (no API call)
+    cmds:
+      - '{{.RELNOTES}} publish --no-translate'
+
+  release:changelog:
+    desc: Regenerate the public changelog (website) and the customer list (app) from the notes
+    cmds:
+      - '{{.RELNOTES}} publish {{.CLI_ARGS}}'
+
+  generate:
+    desc: 'Rewrite every file generated from code (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists'
+    cmds:
+      - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate.py {{.CLI_ARGS}}'
+
+  baselines:tighten:
+    desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
+    cmds:
+      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_domain_language]
+        cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
+
+  lint:repo:
+    desc: the pre-commit hooks (prek) across the whole repo, plus the agent-skill lockfile — the same scope CI lints
+    cmds:
+      - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
+      - task: agents:audit
+
+  local:up:
+    desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh up
+
+  local:previews:
+    desc: 'Only `next dev` on :3311, for the /dev/* previews and screenshots: checks node_modules, free disk and the config first, and fails with the fix'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh previews
+
+  local:down:
+    desc: Stop everything `local:up` or `local:previews` started (the data directory stays)
+    cmds:
+      - bash scripts/local-stack/local-stack.sh down
+
+  local:status:
+    desc: Which process of the local stack runs, on which port, and where its logs are
+    cmds:
+      - bash scripts/local-stack/local-stack.sh status
+
+  local:session:
+    desc: 'Print a `wos-session` cookie value for a local user (`-- anna` or `-- bert`) to put in a browser or a curl call'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
+
+  local:smoke:
+    desc: 'Browser check of a running local stack: anna adds a memory note, bert sees none (Playwright)'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh smoke
+
+  local:explore:
+    desc: 'Bombadil explores a running local stack as anna from a path (`-- /app/projects`), checking scripts/local-stack/bombadil/spec.ts; EXPLORE_MINUTES (5) bounds it, the trace lands in the stack directory'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}

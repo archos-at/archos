@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-11-11
+fixes:
+  - >
+    Asking for a room's clear height in an IFC model now gives the measured
+    height again, instead of saying the calculation failed.

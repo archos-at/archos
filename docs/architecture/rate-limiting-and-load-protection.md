@@ -1,4 +1,4 @@
-# Rate limiting & load protection — state of the art, and what Grid should build
+# Rate limiting & load protection — state of the art, and what the agent should build
 
 > Research note and the design it produced. Commissioned as "a sophisticated
 > rate limiter that plays nicely with Kubernetes and doesn't need requirements
@@ -58,11 +58,11 @@ There is also a fourth, less structural but more immediate finding:
 
 | # | Where | Scope | Algorithm | Store | On failure |
 |---|---|---|---|---|---|
-| 1 | `frontends/ui/server.js` (WS upgrade) | per client IP | fixed window, atomic `INCR` | Dragonfly | fail open |
-| 2 | `frontends/ui/src/lib/sharing/rate-limit.ts` | per subject/action | fixed window, **non-atomic** read-modify-write | Dragonfly via cache | fail open |
-| 3 | `frontends/aiq_api/.../jobs/submit.py`, `jobs/queue.py` | per org a **claim cap** (`…_PER_ORG` 3) plus a **queued-length bound** (`MAX_QUEUED_JOBS_PER_ORG` 50), the only 429 | Postgres | fail open |
+| 1 | `apps/workspace/server.js` (WS upgrade) | per client IP | fixed window, atomic `INCR` | Dragonfly | fail open |
+| 2 | `apps/workspace/bff/sharing/rate-limit.ts` | per subject/action | fixed window, **non-atomic** read-modify-write | Dragonfly via cache | fail open |
+| 3 | `apps/agent-host/.../jobs/submit.py`, `jobs/research_workflow.py` | per org a **Hatchet concurrency cap** (`MAX_ACTIVE_JOBS_PER_ORG` 3) plus a **queued-length bound** (`MAX_QUEUED_JOBS_PER_ORG` 50), the only 429 | Postgres | fail open |
 | 4 | `common/cost_tracking.py` + ADR-0015 | org / member / project | EUR budget, daily+monthly | Postgres ledger + rollups | read fails open, refusal fails closed |
-| 5 | `GRID_MAX_RUN_COMPLETION_TOKENS`, `GRID_MAX_QUERY_SUBMISSIONS` | per run | hard ceilings | in-process | n/a |
+| 5 | `MAX_RUN_COMPLETION_TOKENS`, `MAX_QUERY_SUBMISSIONS` | per run | hard ceilings | in-process | n/a |
 
 So the real project is **not greenfield**. It is: *push what belongs at the edge
 to the edge, give the rest one vocabulary, and stop the five from drifting.*
@@ -265,8 +265,8 @@ be argued rather than assumed. Two options:
 
 **Decision: (b).** The premise's real goal is *"I don't want to re-implement this
 in every app"* — and that is already satisfied, because there is exactly **one**
-user-facing app. `frontends/web` is a static Astro site (L1 covers it),
-`frontends/aiq_api` is not publicly routed (no HTTPRoute), and the workers have
+user-facing app. `apps/website` is a static Astro site (L1 covers it),
+`apps/agent-host` is not publicly routed (no HTTPRoute), and the workers have
 no ingress. Option (a) buys architectural purity for the price of a new
 always-in-path service that can take chat down, and it would have to duplicate
 AuthKit session unsealing to serve one ingress. Revisit if a second authenticated
@@ -323,7 +323,7 @@ lives, not as a plan.
 | Dedicated counter store — a **second** Dragonfly, `cache_mode` OFF | `src/data/dragonfly.ts` (`installRateLimitStore`) |
 | `envoy-gateway-system → dragonfly-ratelimit` allow | `src/platform/network-policies.ts` (rule 5c) |
 | Per-route, per-client-IP rules | `src/app/httproutes.ts` (`perClientIpRule`, `edgeRateLimit`) |
-| Knobs (`rateLimit*`, `xffNumTrustedHops`) | `src/config.ts`, tabled in `deploy/pulumi/README.md` |
+| Knobs (`rateLimit*`, `xffNumTrustedHops`) | `src/config/dragonfly.ts` and `src/config/ingress.ts`, tabled in `deploy/pulumi/README.md` |
 
 Three things this had to get right, each of which fails silently if missed:
 
@@ -351,7 +351,7 @@ Starting budgets (per client IP, per minute) — placeholders until measured:
 source IP (§1). `xffNumTrustedHops` defaults to 0, which is right only if it
 does. Every per-IP number above is provisional until someone checks.
 
-### L2 — per-member limits (`frontends/ui/src/lib/limits/`)
+### L2 — per-member limits (`apps/workspace/bff/limits/`)
 
 Enforcement is **`rate-limiter-flexible`**, not our own algorithm (see §2.5).
 What this module owns is the vocabulary around it:
@@ -378,6 +378,17 @@ declaration and otherwise charges every mutating method against
 mandatory) is deliberate: an ungated route is a security hole with no safe
 default, an unlimited route is a cost risk that has one. Reads are left to the
 edge's per-IP budget.
+
+A route declares its budget in the `apiRoute` options: `limits: { rule:
+DOCUMENT_UPLOAD_LIMIT }` for a tighter one (the factory charges it per
+`memberSubject`; the upload routes work this way), or `limits: { none: true,
+why: '…' }` for an exemption, where the sentence says who spends the budget
+instead (`app/api/realtime/send/route.ts`). A new rule is three edits: the rule
+in `lib/limits/rules.js`, its typed export in `catalog.ts`, and its entry in
+`LIMIT_CATALOG`. `enforce.spec.ts` checks only that no two catalogued rules
+share a name, so a rule left out of `LIMIT_CATALOG` is not caught. Call
+`enforceLimit(rule, memberSubject(session), units)` yourself only where one
+request costs several units or no route factory wraps the call.
 
 **One unit per request is the default, not the rule.** A route that does N times
 the work for one call has to charge N, or the budget stops bounding what the
@@ -414,7 +425,36 @@ requests; it now takes 200.
 with their budgets unchanged, so that migration was an algorithm change and not a
 silent retune.
 
-### L2b — WebSocket frames (`frontends/ui/server.js`)
+**Project mail's webhook is limited after its signature, not at the edge.**
+`POST /api/internal/signed/inbound-mail` has no edge bucket: every office's
+mail arrives from Cloudflare's shared egress, so a per-IP budget would let any
+other Cloudflare traffic defer it (ADR-0138). Its edge bound is a 27 MiB
+`Content-Length` header match. The BFF charges, after the signature and before
+the body is read (`lib/inbound-mail/receive.ts`), narrowest first so a
+refusal never spends a wider bucket: `inbound-mail-address` 120/h,
+`inbound-mail-organization` 600/h, `inbound-mail-signing-key` 60,000/h per
+signing key (one bucket every office shares, so it is sized to a hundred offices at
+their full organization cap at once: at 3,000, five busy offices deferred everyone's
+mail; `bff/limits/inbound-mail.spec.ts` holds the ratio); and `inbound-mail-unknown-address` 300/h per
+signing key for tokens no project has, a bucket of its own so a guesser walking
+the token space never spends real mail's budget. On top, byte caps on staged
+raw bytes: 1 GiB per address, 5 GiB per organization; over either the answer
+is 429 (outcome `cap_reached` in the log line) and the managers are told at 80% and 100%
+(`inbound_mail.cap_reached`). There is no count cap: a count cap bounces real
+senders after a backlog. `mail-original-download` (60/h, 10/min per person)
+bounds the ClamAV scan every original download runs.
+
+**A guest link is charged before its token is looked at** (ADR-0214). The door
+`GET /api/guest/enter/[token]` has no member to charge, so it charges, narrowest
+first: `guest-link-client` per client address (20 per 10 minutes, at most 5 in 10
+seconds), so one client guessing tokens is held after five tries, and
+`guest-link` for the whole deployment (600 per 10 minutes, at most 60 in 5
+seconds), a bound on many clients guessing at once. Each guest request
+then charges `guest-request` per guest (600 per 10 minutes, at most 60 in 10
+seconds), and a write also `api-mutation`, by `guestApiRoute`
+(`apps/workspace/bff/api/guest-route.ts`).
+
+### L2b — WebSocket frames (`apps/workspace/server.js`)
 
 The blind spot of §1.2, closed. `src/lib/limits/ws-frames.js` is a passive
 incremental frame parser attached as an extra `data` listener on the client
@@ -450,9 +490,9 @@ Covered by `tests/gateway/ws-frame-limits.test.ts`, which spawns the real gatewa
 and pushes real frames — the same harness style as the existing upgrade tests,
 because `server.js` has no unit seam.
 
-### L3 — interactive-turn admission (`src/aiq_agent/common/turn_admission.py`)
+### L3 — interactive-turn admission (`packages/agent/src/agent/common/turn_admission.py`)
 
-A lease-based semaphore around `agent.run(...)` in `piloti/conversation_register.py`:
+A lease-based semaphore around `agent.run(...)` in `core/conversation_register.py`:
 slots held for the duration of a turn, per organization and globally, refused
 turns answered with a friendly message the way a budget refusal already is.
 
@@ -471,13 +511,18 @@ turns answered with a friendly message the way a budget refusal already is.
 Ingestion is not refused, it waits, so its L3 is an order and a ceiling rather
 than an admission.
 
-- **Fair share, not a cap.** `/v1/ingest` jobs sit in `ingest_job_queue`, and a
-  free worker claims the next job of the organisation with the fewest jobs
-  running fleet-wide, then the one served longest ago. A lone office uses every
-  worker; a second office's upload takes the next worker that frees up.
-  `GRID_INGEST_MAX_PER_ORG` adds a hard cap, off by default. The claim is the
-  generic `aiq_agent.common.claim_queue` (ADR-0079); `ingest_queue` is the
-  ingestion table on it.
+A document is one `ingest-document` run on Hatchet (ADR-0150,
+[`hatchet.md`](../deployment/hatchet.md)): the order is the task's concurrency
+strategy, `GROUP_ROUND_ROBIN` keyed on the organization id, with run priority
+for interactive before bulk. The vision ceiling below is still the Dragonfly
+pool until page reading is its own task. Where a bullet says "claim", it
+describes the claim queue Hatchet replaced, `ingest_job_queue`, whose table
+stays, unread, until a migration drops it.
+
+- **Fair share, not a cap.** When an office has more runs than its share, its
+  runs wait and the next free slot rotates to the next office. A lone office
+  uses every worker; a second office's upload takes the next slot that frees up.
+  `INGEST_MAX_PER_ORG` adds a hard cap, off by default.
 - **Priority inside an office.** `POST /v1/ingest` takes
   `priority: "interactive" | "bulk"` (default `interactive`). An office's own
   upload is claimed before its older reindex jobs; priority never lets one
@@ -486,31 +531,29 @@ than an admission.
   value is the job's class at the provider limiter (L3c).
 - **A claim is given back, not lost.** A drain that runs out of time releases
   what it holds at no cost in attempts (`release_claims`). A job past
-  `GRID_INGEST_MAX_JOB_SECONDS`, or silent for
-  `GRID_INGEST_PROGRESS_TIMEOUT_SECONDS`, is no longer heartbeat and is claimed
+  `INGEST_MAX_JOB_SECONDS`, or silent for
+  `INGEST_PROGRESS_TIMEOUT_SECONDS`, is no longer heartbeat and is claimed
   again. A job that fails every claim is kept as a `dead` row with its reason,
-  and is not counted as work.
-- **Elastic.** The ingest-worker tier scales on the queue's depth through
-  KEDA, not on CPU (`deploy/pulumi/src/app/ingest-worker.ts`); dead rows are
-  excluded from that depth. Its ceiling is held to the provider budget at plan
-  time: `ingestWorkerMaxReplicas` x `ingestWorkerConcurrency` x
-  `AIQ_VLM_BATCH_WORKERS` may not exceed twice `AIQ_VLM_FLEET_CONCURRENCY`, or
-  `pulumi up` fails with the numbers (`assertVlmPeakFitsCeiling`); replicas past
-  that only queue on the pool. The pool itself may not exceed either limiter
+  and is not counted as work. A job a person stops is `cancelled`, terminal the
+  same way (`POST /v1/documents/{job_id}/cancel`).
+- **Elastic.** The ingest-worker tier scales through KEDA on the
+  `ingest-document` backlog Hatchet holds, queued or running
+  (`hatchetBacklogQuery`), not on CPU (`deploy/pulumi/src/app/ingest-worker.ts`). Its ceiling is held to the provider budget at plan
+  time: the lease pool `VLM_FLEET_CONCURRENCY` caps the vision calls, and
+  `ingestWorkerMaxReplicas` x `ingestWorkerConcurrency` documents may not
+  outnumber its slots, nor one file's page-read pool
+  (`INGEST_PAGE_READ_PARALLELISM`, which bounds threads and memory) be larger
+  than it, or `pulumi up` fails with the numbers (`assertVlmPeakFitsCeiling`);
+  replicas past that only queue on the pool. The pool itself may not exceed either limiter
   ceiling a vision call passes (key-wide, and its model's own: 32), or it could
   never fill. The budget (`vlmFleetConcurrency`,
-  `vlmBatchWorkers`, `providerLimitCeiling`, `providerModelLimitCeiling`) is
+  `ingestPageReadParallelism`, `providerLimitCeiling`, `providerModelLimitCeiling`) is
   stack config, not image defaults.
-- **Measured, with no sink today.** `grid.queue.depth{queue,status}`,
-  `grid.queue.oldest_age_seconds`, `grid.queue.claim_latency_ms`,
-  `grid.queue.job_duration_seconds{kind}` and `grid.queue.dead_total` are
-  instruments on the OpenTelemetry API. Nothing installs a `MeterProvider` and
-  the collector has no metrics pipeline, so they are no-ops: the Aspire
-  dashboard was their only consumer and is retired. Depth and age are readable
-  from Postgres (the KEDA scalers read them there); the rest need a sink before
-  a queue is tuned from them, which is the owner's call.
+- **Measured, in the engine's metrics.** The backlog is
+  `hatchet_tenant_queue_size` and its age `hatchet_queued_to_assigned_time_seconds`,
+  with alerts on both ([`hatchet.md`](../deployment/hatchet.md)).
 - **A fixed ceiling at the provider.** However many workers run, at most
-  `AIQ_VLM_FLEET_CONCURRENCY` vision calls are in flight, a Dragonfly lease pool
+  `VLM_FLEET_CONCURRENCY` vision calls are in flight, a Dragonfly lease pool
   sharing L3's scripts (`common/lease_slots.py`). A 429 backs off outside its
   slot. Fails open like L3. It is the narrow, ingestion-only ceiling; L3c below
   is the one every model call passes, and the VLM pool sits outside it.
@@ -521,7 +564,7 @@ L3 and L3b bound how much *work* runs. None of them knows what the provider will
 take, or that a person waiting on an answer should go before a bulk reindex when
 it will not. The provider limiter is the one pool of *model calls in flight*
 that chat, research, ingestion and embeddings all draw from
-(`aiq_agent.common.provider_limiter`).
+(`agent.common.provider_limiter`).
 
 - **Priority classes, served in order.** `chat`, `interactive`, `research`,
   `bulk`. A caller that finds the pool full takes a ticket in the sorted set of
@@ -533,12 +576,12 @@ that chat, research, ingestion and embeddings all draw from
 - **Adaptive limits (AIMD), one per quota, shared by the fleet.** A limit starts
   at its ceiling. A 429 halves it, not below its floor, once per two seconds so
   the calls that fail together count once. Each
-  `GRID_PROVIDER_LIMIT_INTERVAL_SECONDS` without a 429 adds one. They live in
+  `PROVIDER_LIMIT_INTERVAL_SECONDS` without a 429 adds one. They live in
   Dragonfly next to the leases, so a new replica starts from the fleet's limits
   and scaling out adds callers, not 429s.
 - **Scoped to the quota that said 429.** A call holds a slot in the key-wide pool
-  (`GRID_PROVIDER_LIMIT_CEILING` / `_FLOOR`) and in the pool of its model
-  (`GRID_PROVIDER_MODEL_LIMIT_CEILING` / `_FLOOR`). OpenRouter wraps an upstream
+  (`PROVIDER_LIMIT_CEILING` / `_FLOOR`) and in the pool of its model
+  (`PROVIDER_MODEL_LIMIT_CEILING` / `_FLOOR`). OpenRouter wraps an upstream
   provider's refusal in its own 429 and names the provider in
   `error.metadata.provider_name`: that halves that model's limit only, so a
   Gemini brown-out leaves every other model's capacity alone. A 429 with
@@ -546,11 +589,11 @@ that chat, research, ingestion and embeddings all draw from
   key-wide pool. One that cannot be classified (an in-stream `error` event has no
   body; so has a reply that is not JSON) counts against the model. The classifier
   reads the OpenAI SDK's `RateLimitError.body` on the chat seam and the response
-  body in the transport (`provider_limiter.scope_of_error`). A waiter held back by
+  body in the transport (`rate_limit_errors.scope_of_error`). A waiter held back by
   its own model's limit does not hold back the other models queued behind it.
 - **The class comes from the task, not the call site.** A ContextVar
   (`provider_class`): a chat turn sets `chat` (`turn/admission.answer_turn`),
-  a research job `research` (`jobs/runner.run_agent_job`), an ingest job its
+  a research job `research` (`jobs/agent_job.run_agent_job`), an ingest job its
   priority (`interactive` or `bulk`), and anything else is `interactive`.
 - **Three seams, each single.** Every chat-model call passes the contract
   subclass in `common/llm_factory.py` (streams hold their slot to the last
@@ -562,7 +605,7 @@ that chat, research, ingestion and embeddings all draw from
   `skill_review` and `cleanup_proposal` („Ausmisten", `interactive`), the
   background `feedback_digest` and
   `lesson_distill` (`bulk`), and the decision model (`common/decisions.py`) and
-  the reranker (`knowledge_layer/cross_encoder.py`), which take the class of the
+  the reranker (`knowledge_layer/search/cross_encoder.py`), which take the class of the
   task that makes them. It is the same transport without the zero-data-retention
   pin: those bodies already carry the organization's own policy
   (`ResolvedCredential.request_body`), and an organization that switched ZDR off
@@ -582,9 +625,9 @@ that chat, research, ingestion and embeddings all draw from
   retrieval already fails open on that. Every other class waits as long as the
   pool stays full: failing starved bulk work would turn the limiter into lost
   ingestion.
-- **Fails open.** No Dragonfly, a script it refuses or `GRID_PROVIDER_LIMITER=off`
+- **Fails open.** No Dragonfly, a script it refuses or `PROVIDER_LIMITER=off`
   means every call proceeds, as in every layer but L4.
-- **Enforced.** `tests/aiq_agent/common/test_provider_limiter_call_sites.py`
+- **Enforced.** `packages/agent/tests/common/test_provider_limiter_call_sites.py`
   fails when a module builds a chat model (`ChatOpenAI(`, `init_chat_model(`, a
   raw `builder.get_llm(`) or an embedding client by hand, when a file that talks
   to a model opens a raw `httpx` client instead of the limited one, and when a
@@ -602,31 +645,32 @@ gateway (the back-pocket option of section 5).
 ### L3d — research fair share (ADR-0079)
 
 Research is not refused for capacity either: it
-waits, so its L3 is the same order and ceiling ingestion has.
+waits, so its L3 is the same order and ceiling ingestion has. A research job
+is one `research-run` on Hatchet (ADR-0150) with the same organization-keyed
+round robin; the admission caps are unchanged. The old `research_job_queue`
+table stays, unread, until a migration drops it.
 
-- **Capacity waits, it never fails.** A submit is a row in
-  `research_job_queue` and the job is `SUBMITTED` until a worker claims it; the
-  UI reads that as `queued`.
-- **Fair share.** The claim is the same `aiq_agent.common.claim_queue`: a free
-  worker takes the next job of the organisation with the fewest research jobs
-  running fleet-wide, then the one served longest ago. One office's sweep of
-  twenty scheduled runs does not make another office's question wait for all of
-  them.
-- **The per-organisation cap is a claim cap.** `GRID_MAX_ACTIVE_JOBS_PER_ORG` is
-  how many of an organisation's jobs run at once; the rest wait their turn.
+- **Capacity waits, it never fails.** A submit writes a `SUBMITTED` `job_info`
+  row and starts its run, which waits in Hatchet until a slot frees; the UI
+  reads that as `queued`.
+- **Fair share.** `GROUP_ROUND_ROBIN` on `input.organization_id`: one office's
+  sweep of twenty scheduled runs does not make another office's question wait
+  for all of them.
+- **The per-organisation cap is a concurrency cap.** `MAX_ACTIVE_JOBS_PER_ORG`
+  is how many of an organisation's runs run at once; the rest wait their turn.
 - **Priority inside an office.** A scheduled fire is `bulk`; an escalated
   question and a person pressing "run now" are `interactive`. The scheduler no
   longer records "skipped" for a full queue: a queued job is a queued run.
-- **One 429 is left, as abuse protection.** `GRID_MAX_QUEUED_JOBS_PER_ORG` bounds
+- **One 429 is left, as abuse protection.** `MAX_QUEUED_JOBS_PER_ORG` bounds
   how many jobs one organisation may have waiting. Past it a submit is refused
   (a scheduled occurrence is then recorded `skipped`).
-- **A claim is given back, not lost.** A drain that runs out of time requeues
-  what it holds without spending an attempt; a job that crashed every worker is
-  kept as a `dead` row and is not counted as work.
-- **Elastic.** The `agent-worker` tier scales through KEDA on the queue's depth,
-  not on CPU, which a job that waits on a model never moves
-  (`deploy/pulumi/src/app/agent-worker.ts`). Measured as
-  `grid.queue.*{queue="research"}`.
+- **A run is given back, not lost.** Hatchet reassigns what a lost worker held,
+  up to the task's retries; when they are spent the on-failure task writes
+  FAILURE unless a verdict stands.
+- **Elastic.** The `agent-worker` tier that scaled on the `research-run` backlog
+  is gone with deep research (ADR-0202); the `ingest-worker` and `bff-jobs`
+  tiers scale the same way, on their Hatchet backlog and not on CPU. The backlog
+  is in Hatchet's dashboard (`hatchet_tenant_queue_size`).
 
 ### L4 — cost
 

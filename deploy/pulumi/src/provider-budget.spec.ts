@@ -4,16 +4,7 @@ import { join } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "./test-support/stack-config";
-
-/**
- * The one OpenRouter key's budget (ADR-0076, ADR-0081), as the stack files state it.
- *
- * Vision calls are held to `AIQ_VLM_FLEET_CONCURRENCY` fleet-wide whatever the
- * replica count, so an ingest tier sized past that number only queues: replicas
- * that hold memory and wait for a slot, and a wait that can outlast the client's
- * own timeout. The two numbers are set in different places and neither looks
- * wrong alone, so the program refuses the combination.
- */
+import { PROVIDER_LIMIT_DEFAULTS } from "./config/provider-limits.generated";
 
 pulumi.runtime.setMocks(
   {
@@ -28,10 +19,7 @@ pulumi.runtime.setMocks(
   false,
 );
 
-// src -> deploy/pulumi -> deploy -> repo root
 const pulumiDir = join(__dirname, "..");
-const repoRoot = join(__dirname, "..", "..", "..");
-const read = (...parts: string[]) => readFileSync(join(repoRoot, ...parts), "utf8");
 
 async function load(config: Record<string, string> = {}) {
   pulumi.runtime.setAllConfig({
@@ -40,22 +28,35 @@ async function load(config: Record<string, string> = {}) {
     "grid-oib:observabilityEnabled": "false",
     ...config,
   });
-  return import("./config").then((m) => ({ ...m, cfg: m.loadConfig() }));
+  const [configModule, budget] = await Promise.all([import("./config"), import("./config/vlm-ceiling")]);
+  return { ...budget, cfg: configModule.loadConfig() };
 }
 
-/** A knob as a stack file sets it, or the default the program falls back to. */
 function stackKnob(stack: "dev" | "prod", key: string): string | undefined {
   const text = readFileSync(join(pulumiDir, `Pulumi.${stack}.yaml`), "utf8");
   return text.match(new RegExp(`^\\s*grid-oib:${key}: "?([^"\\s]+)"?\\s*$`, "m"))?.[1];
 }
 
 describe("the ingest tier's peak vision calls", () => {
-  it("are replicas x concurrency x the files' own parallelism", async () => {
-    const { vlmPeakCalls } = await load();
+  it("are the page-read threads that ask, capped by the fleet's lease pool, the high-memory pool's added", async () => {
+    const { vlmPeakCalls, vlmPageReadThreads } = await load();
+    const heavy = { enabled: true, maxReplicas: 2, concurrency: 1 };
+    const tier = (pool: number, withHeavy = false) =>
+      ({
+        ingestWorker: { maxReplicas: 5, concurrency: 3, ...(withHeavy ? { heavy } : {}) },
+        providerLimits: { pageReadParallelism: 16, vlmFleetConcurrency: pool },
+      }) as never;
 
+    expect(vlmPageReadThreads(tier(32))).toBe(240);
+    expect(vlmPageReadThreads(tier(32, true))).toBe(272);
     expect(
-      vlmPeakCalls({ ingestWorker: { maxReplicas: 5, concurrency: 3 }, providerLimits: { vlmBatchWorkers: 4 } } as never),
-    ).toBe(60);
+      vlmPageReadThreads({
+        ingestWorker: { maxReplicas: 5, concurrency: 3, heavy: { ...heavy, enabled: false } },
+        providerLimits: { pageReadParallelism: 16, vlmFleetConcurrency: 32 },
+      } as never),
+    ).toBe(240);
+    expect(vlmPeakCalls(tier(32, true))).toBe(32);
+    expect(vlmPeakCalls(tier(0))).toBe(240);
   });
 
   it.each(["dev", "prod"] as const)("fit the %s stack's fleet pool, which fails the deploy when they do not", async (stack) => {
@@ -64,7 +65,7 @@ describe("the ingest tier's peak vision calls", () => {
         "ingestWorkerMaxReplicas",
         "ingestWorkerConcurrency",
         "vlmFleetConcurrency",
-        "vlmBatchWorkers",
+        "ingestPageReadParallelism",
         "providerLimitCeiling",
         "providerModelLimitCeiling",
       ]
@@ -72,45 +73,48 @@ describe("the ingest tier's peak vision calls", () => {
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => [`grid-oib:${key}`, value as string]),
     );
-    const { cfg, assertVlmPeakFitsCeiling, vlmPeakCalls, VLM_OVERSUBSCRIPTION } = await load(knobs);
+    const { cfg, assertVlmPeakFitsCeiling, vlmPeakCalls } = await load(knobs);
 
     expect(() => assertVlmPeakFitsCeiling(cfg)).not.toThrow();
-    expect(vlmPeakCalls(cfg)).toBeLessThanOrEqual(VLM_OVERSUBSCRIPTION * cfg.providerLimits.vlmFleetConcurrency);
+    expect(vlmPeakCalls(cfg)).toBeLessThanOrEqual(cfg.providerLimits.vlmFleetConcurrency);
   });
 
   it("hold the defaults too, for a stack that sets none of the knobs", async () => {
     const { cfg, assertVlmPeakFitsCeiling } = await load();
 
+    expect(cfg.providerLimits.pageReadParallelism).toBe(16);
     expect(() => assertVlmPeakFitsCeiling(cfg)).not.toThrow();
   });
 
-  it("fail a tier sized past twice the pool, naming every number and what to change", async () => {
+  it("fail a tier with more documents at once than the pool has slots, naming every number and what to change", async () => {
     const { cfg, assertVlmPeakFitsCeiling } = await load({ "grid-oib:ingestWorkerMaxReplicas": "12" });
 
     expect(() => assertVlmPeakFitsCeiling(cfg)).toThrow(
-      /ingestWorkerMaxReplicas \(12\) x ingestWorkerConcurrency \(3\) x vlmBatchWorkers \(4\) = 144 vision calls at the peak, more than 2x vlmFleetConcurrency \(32\) = 64/,
+      /ingestWorkerMaxReplicas \(12\) x ingestWorkerConcurrency \(3\) \+ ingestWorkerHeavyMaxReplicas \(1\) x ingestWorkerHeavyConcurrency \(1\) = 37 documents read at once, more than vlmFleetConcurrency \(32\) vision slots/,
     );
-    expect(() => assertVlmPeakFitsCeiling(cfg)).toThrow(/Lower ingestWorkerMaxReplicas to 5 or less, or raise vlmFleetConcurrency/);
+    expect(() => assertVlmPeakFitsCeiling(cfg)).toThrow(/Lower ingestWorkerMaxReplicas to 10 or less, or raise vlmFleetConcurrency/);
   });
 
-  it("are allowed twice the pool, no more", async () => {
-    const at = await load({ "grid-oib:ingestWorkerMaxReplicas": "5" });
-    const over = await load({ "grid-oib:ingestWorkerMaxReplicas": "6" });
+  it("allow documents up to the pool's slots, no more", async () => {
+    const at = await load({ "grid-oib:ingestWorkerMaxReplicas": "10" });
+    const over = await load({ "grid-oib:ingestWorkerMaxReplicas": "11" });
 
     expect(() => at.assertVlmPeakFitsCeiling(at.cfg)).not.toThrow();
-    expect(() => over.assertVlmPeakFitsCeiling(over.cfg)).toThrow(/= 72 vision calls/);
+    expect(() => over.assertVlmPeakFitsCeiling(over.cfg)).toThrow(/= 34 documents/);
   });
 
-  it("follow the pool when it is raised, and the files' parallelism when it is", async () => {
+  it("follow the pool when it is raised, and refuse a file's pool larger than it", async () => {
     const raised = await load({
       "grid-oib:ingestWorkerMaxReplicas": "12",
-      "grid-oib:vlmFleetConcurrency": "72",
-      "grid-oib:providerModelLimitCeiling": "72",
+      "grid-oib:vlmFleetConcurrency": "74",
+      "grid-oib:providerModelLimitCeiling": "74",
     });
-    const deeper = await load({ "grid-oib:vlmBatchWorkers": "8" });
+    const wider = await load({ "grid-oib:ingestPageReadParallelism": "48" });
 
     expect(() => raised.assertVlmPeakFitsCeiling(raised.cfg)).not.toThrow();
-    expect(() => deeper.assertVlmPeakFitsCeiling(deeper.cfg)).toThrow(/vlmBatchWorkers \(8\) = 120/);
+    expect(() => wider.assertVlmPeakFitsCeiling(wider.cfg)).toThrow(
+      /ingestPageReadParallelism \(48\) is above vlmFleetConcurrency \(32\)/,
+    );
   });
 
   it("are not held to a pool that is switched off", async () => {
@@ -157,7 +161,7 @@ describe("the budget reaches the pods that spend it", () => {
   it("is emitted from the stack's numbers, under the names the Python modules read", async () => {
     const { cfg } = await load({
       "grid-oib:vlmFleetConcurrency": "40",
-      "grid-oib:vlmBatchWorkers": "5",
+      "grid-oib:ingestPageReadParallelism": "5",
       "grid-oib:providerLimitCeiling": "100",
       "grid-oib:providerModelLimitCeiling": "20",
     });
@@ -173,10 +177,10 @@ describe("the budget reaches the pods that spend it", () => {
       imagePullSecrets: [],
     };
     const expected = {
-      AIQ_VLM_FLEET_CONCURRENCY: "40",
-      AIQ_VLM_BATCH_WORKERS: "5",
-      GRID_PROVIDER_LIMIT_CEILING: "100",
-      GRID_PROVIDER_MODEL_LIMIT_CEILING: "20",
+      VLM_FLEET_CONCURRENCY: "40",
+      INGEST_PAGE_READ_PARALLELISM: "5",
+      PROVIDER_LIMIT_CEILING: "100",
+      PROVIDER_MODEL_LIMIT_CEILING: "20",
     };
 
     for (const env of [backendEnv(wiring as never), ingestWorkerEnv(wiring as never, "/tmp/alive")]) {
@@ -184,29 +188,17 @@ describe("the budget reaches the pods that spend it", () => {
       expect(literal).toMatchObject(expected);
     }
 
-    const sources = [
-      read("sources", "knowledge_layer", "src", "llamaindex", "adapter.py"),
-      read("sources", "knowledge_layer", "src", "llamaindex", "processing.py"),
-      read("src", "aiq_agent", "common", "provider_limiter.py"),
-    ].join("\n");
-    for (const name of Object.keys(expected)) expect(sources, name).toContain(`"${name}"`);
+    expect(Object.keys(expected).sort()).toEqual(Object.keys(PROVIDER_LIMIT_DEFAULTS).sort());
   });
 
   it("states the numbers the Python modules default to, so the stack file is where they are read", async () => {
     const { cfg } = await load();
-    const python = (path: string[], pattern: RegExp) => Number(read(...path).match(pattern)?.[1]);
 
-    expect(cfg.providerLimits.vlmFleetConcurrency).toBe(
-      python(["sources", "knowledge_layer", "src", "llamaindex", "adapter.py"], /VLM_FLEET_CONCURRENCY = _env_int\("AIQ_VLM_FLEET_CONCURRENCY", (\d+)\)/),
-    );
-    expect(cfg.providerLimits.vlmBatchWorkers).toBe(
-      python(["sources", "knowledge_layer", "src", "llamaindex", "processing.py"], /os\.environ\.get\("AIQ_VLM_BATCH_WORKERS", "(\d+)"\)/),
-    );
-    expect(cfg.providerLimits.limitCeiling).toBe(
-      python(["src", "aiq_agent", "common", "provider_limiter.py"], /^_DEFAULT_CEILING = (\d+)$/m),
-    );
-    expect(cfg.providerLimits.modelLimitCeiling).toBe(
-      python(["src", "aiq_agent", "common", "provider_limiter.py"], /^_DEFAULT_MODEL_CEILING = (\d+)$/m),
-    );
+    expect({
+      VLM_FLEET_CONCURRENCY: cfg.providerLimits.vlmFleetConcurrency,
+      INGEST_PAGE_READ_PARALLELISM: cfg.providerLimits.pageReadParallelism,
+      PROVIDER_LIMIT_CEILING: cfg.providerLimits.limitCeiling,
+      PROVIDER_MODEL_LIMIT_CEILING: cfg.providerLimits.modelLimitCeiling,
+    }).toEqual(PROVIDER_LIMIT_DEFAULTS);
   });
 });

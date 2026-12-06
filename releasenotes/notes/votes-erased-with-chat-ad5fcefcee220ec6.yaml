@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-10-11
 fixes:
   - >
     Deleting a chat now also deletes the thumbs-down comments and expected

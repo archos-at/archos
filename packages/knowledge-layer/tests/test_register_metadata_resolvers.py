@@ -1,0 +1,47 @@
+import logging
+from types import SimpleNamespace
+
+import pytest
+from knowledge_layer.search import hit_metadata
+
+
+def _chunk(collection: str = "proj_1", file_name: str = "plan.pdf") -> SimpleNamespace:
+    return SimpleNamespace(metadata={"collection": collection}, file_name=file_name)
+
+
+@pytest.mark.parametrize(
+    ("resolver", "factory_fn", "what"),
+    [
+        (hit_metadata.resolve_doc_classes, "get_document_doc_classes", "doc_class"),
+        (hit_metadata.resolve_display_titles, "get_document_display_titles", "display_title"),
+        (hit_metadata.resolve_folder_paths, "get_document_folder_paths", "folder_path"),
+    ],
+)
+def test_a_store_read_failure_is_fail_open_and_logged(monkeypatch, caplog, resolver, factory_fn, what):
+    from agent.knowledge import factory
+
+    def boom(collection, filenames):
+        raise RuntimeError("metadata store unreachable")
+
+    monkeypatch.setattr(factory, factory_fn, boom)
+
+    with caplog.at_level(logging.WARNING, logger=hit_metadata.logger.name):
+        resolved = resolver([_chunk(), _chunk(file_name="other.pdf")])
+
+    assert resolved == {}
+    warning = next(r for r in caplog.records if r.levelno == logging.WARNING)
+    assert "proj_1" in warning.getMessage()
+    assert what in warning.getMessage()
+    assert warning.exc_info is not None
+
+
+def test_a_healthy_store_stays_silent(monkeypatch, caplog):
+    from agent.knowledge import factory
+
+    monkeypatch.setattr(factory, "get_document_doc_classes", lambda collection, filenames: {"plan.pdf": "plan"})
+
+    with caplog.at_level(logging.WARNING, logger=hit_metadata.logger.name):
+        resolved = hit_metadata.resolve_doc_classes([_chunk()])
+
+    assert resolved == {("proj_1", "plan.pdf"): "plan"}
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]

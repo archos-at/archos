@@ -1,21 +1,12 @@
-"""``page_image.load_page_jpeg``: a stored document's page as JPEG bytes, outside a chat turn.
-
-The Fassung comparison reads two pages this way. Real PDF bytes are rendered by PDFium; the
-BFF lookup and the object store are doubles, since what is pinned is the order of the steps
-and that every failure is a ``PageImageUnavailable`` with a reason, never another exception.
-"""
-
 from __future__ import annotations
 
 import io
 
 import pytest
+from knowledge_layer import page_image
+from knowledge_layer import view_image
+from knowledge_layer_testing.pdf_fixtures import build_pdf
 from PIL import Image
-
-from sources.knowledge_layer.src import page_image
-from sources.knowledge_layer.src import view_image
-
-from .pdf_fixtures import build_pdf
 
 COLLECTION = "proj_a"
 LOCATION = ("proj_a/doc/Grundriss.pdf", "bucket-a")
@@ -23,14 +14,13 @@ LOCATION = ("proj_a/doc/Grundriss.pdf", "bucket-a")
 
 @pytest.fixture
 def store(monkeypatch):
-    """The BFF lookup and the object store, with a record of what they were asked."""
     state = {
         "location": LOCATION,
         "bytes": build_pdf([[("R", 12, "Seite eins")], [("R", 12, "Seite zwei")]]),
         "asked": [],
     }
 
-    async def locate(collection, file_name, organization_id=None, image_index=None):
+    async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
         state["asked"].append((collection, file_name, organization_id, image_index))
         return state["location"]
 

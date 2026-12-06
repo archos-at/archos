@@ -1,0 +1,610 @@
+import { z } from 'zod'
+import { archiveRequestSchema } from '@/lib/documents/lifecycle-types'
+import { byNameRequestSchema } from '@/lib/documents/by-name-types'
+import {
+  documentDownloadQuerySchema,
+  documentFileQuerySchema,
+  documentSummaryQuerySchema,
+  moveDocumentSchema,
+  renameDocumentSchema,
+  updateTagsSchema,
+} from '@/lib/documents/document-wire'
+import { nameProbeRequestSchema } from '@/lib/documents/name-probe-types'
+import { documentBinRunParamsSchema, startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
+import {
+  documentMoveRunParamsSchema,
+  resolveDocumentMoveRunSchema,
+  startDocumentMoveRunSchema,
+} from '@/lib/projects/document-move-runs/types'
+import {
+  documentCopyRunParamsSchema,
+  resolveDocumentCopyRunSchema,
+  startDocumentCopyRunSchema,
+} from '@/lib/projects/document-copy-runs/types'
+import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
+import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
+import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
+import {
+  searchBodyInputSchema,
+  searchBodySchema,
+  searchExportQuerySchema,
+  searchScopeQuerySchema,
+  suggestBodySchema,
+} from '@/lib/search/search-wire'
+import type { AgentOperation } from '../operation'
+import { MAX_UPLOAD_BYTES, documentUploadFields, uploadBodySchemaWith, uploadConflictField } from '../upload-wire'
+import { PRODUCT_NAME } from '@/lib/brand'
+
+const documentParams = z.object({
+  id: z.string().describe('The document id, from document-list or workspace-search.'),
+})
+
+
+const SIZE_NOTE = `Up to ${MAX_UPLOAD_BYTES / (1024 * 1024)} MiB per call through the agent door; the document limit of the office applies too.`
+
+const revisionOfField = z
+  .string()
+  .optional()
+  .describe('The id of the older document this file is the new revision of; the service checks the pair.')
+const uploadBody = uploadBodySchemaWith({
+  scope: z.enum(SHELF_SCOPES).optional(),
+  projectId: z.string().optional(),
+  folderId: z.string().optional().describe('From project-folder-list or office-shelf-folder-list; omit for the root.'),
+  revisionOf: revisionOfField,
+  olderRevision: z
+    .enum(OLDER_REVISION_CHOICES)
+    .optional()
+    .describe('Default accept; warn answers 409 older_title_block for an older title block.'),
+  originConversationId: z.string().max(128).optional().describe('Set by the server to your conversation; a value you send is replaced.'),
+  ...documentUploadFields,
+  ...uploadConflictField,
+})
+const projectUploadExample = {
+  body: {
+    files: [{ name: 'site-notes.txt', mimeType: 'text/plain', contentBase64: 'U2l0ZSB2aXNpdCAyMSBPY3RvYmVy' }],
+    fields: { projectId: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
+  },
+}
+const sessionUploadBody = uploadBodySchemaWith({
+  conversationId: z
+    .string()
+    .min(1)
+    .describe('The conversation the file is attached to (`s_` plus a UUID with underscores), from conversation-list.'),
+  projectId: z.string().optional().describe('The project of the conversation, only used when the conversation is created by this call.'),
+  ...documentUploadFields,
+})
+
+export const documentsOperations = [
+  {
+    name: 'document-get',
+    domain: 'documents',
+    links: 'document',
+    summary: 'Read one document’s listing row',
+    description:
+      'One document by id, as the shelf lists it: name, folder, tags, reading status, version summary and `projectId` ' +
+      '(null on the office shelf). ' +
+      'Use document-status to follow ingestion.',
+    method: 'GET',
+    path: '/api/documents/[id]',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/route'),
+  },
+  {
+    name: 'document-rename',
+    domain: 'documents',
+    summary: 'Rename a document',
+    description:
+      'Set the name ' + PRODUCT_NAME + ' shows for a document (`displayName`); `null` clears it so the file name shows again. ' +
+      'The stored file name never changes. Needs write access to the document’s project or shelf.',
+    method: 'PATCH',
+    path: '/api/documents/[id]',
+    params: documentParams,
+    body: renameDocumentSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/route'),
+  },
+  {
+    name: 'document-delete',
+    domain: 'documents',
+    summary: 'Permanently delete a project document',
+    description:
+      'Erases a project document, its versions and its indexed text permanently. This cannot be undone, and a legal hold refuses ' +
+      'it with a 409. To delete it restorably, call document-bin; to only take it out of the working set, document-archive.',
+    method: 'DELETE',
+    path: '/api/documents/[id]',
+    params: documentParams,
+    destructive: true,
+    load: () => import('@/app/api/documents/[id]/route'),
+  },
+  {
+    name: 'document-bin',
+    domain: 'documents',
+    summary: 'Move a document to its shelf’s bin',
+    description:
+      'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
+      'in its shelf’s bin until `purgeAfter`. Undo with document-restore. A norm leaves through the base knowledge, and a legal hold ' +
+      'refuses it (each 409).',
+    method: 'POST',
+    path: '/api/documents/[id]/bin',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/bin/route'),
+  },
+  {
+    name: 'document-restore',
+    domain: 'documents',
+    summary: 'Restore a deleted document from the bin',
+    description:
+      'Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that ' +
+      'went with its folder is refused (409, `details.folderId`): use project-folder-restore.',
+    method: 'POST',
+    path: '/api/documents/[id]/restore',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/restore/route'),
+  },
+  {
+    name: 'document-bin-terms-get',
+    domain: 'documents',
+    summary: 'Read until when files deleted now stay restorable',
+    description:
+      'The date (`restorableUntil`) a file deleted now stays in the bin of its shelf; after it, the bin deletes it for good.',
+    method: 'GET',
+    path: '/api/documents/bin-runs',
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-start',
+    domain: 'documents',
+    summary: 'Delete several documents and folders of one shelf at once',
+    description:
+      'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
+      'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
+      '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
+      'never skipped silently. Undo with document-bin-run-restore.',
+    method: 'POST',
+    path: '/api/documents/bin-runs',
+    body: startDocumentBinRunSchema,
+    destructive: true,
+    load: () => import('@/app/api/documents/bin-runs/route'),
+  },
+  {
+    name: 'document-bin-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-document delete run',
+    description:
+      'The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those ' +
+      '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/bin-runs/[runId]',
+    params: documentBinRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/bin-runs/[runId]/route'),
+  },
+  {
+    name: 'document-bin-run-restore',
+    domain: 'documents',
+    summary: 'Undo a multi-document delete',
+    description:
+      'Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in ' +
+      '`restoring`, follow it with document-bin-run-get.',
+    method: 'POST',
+    path: '/api/documents/bin-runs/[runId]/restore',
+    params: documentBinRunParamsSchema,
+    load: () => import('@/app/api/documents/bin-runs/[runId]/restore/route'),
+  },
+  {
+    name: 'document-move-run-start',
+    domain: 'documents',
+    summary: 'Move several documents and folders of one shelf at once',
+    description:
+      'Starts a run that moves the given `items` (each `{ kind: document | folder, id }`, all of one shelf) into the folder ' +
+      '`folderId` (null: the shelf’s top level), one by one on the server: a folder with everything below it, a document as ' +
+      'document-move does. Answers at once with the run in `moving`; follow it with document-move-run-get. A folder into itself or ' +
+      'its own subfolder, and whatever the caller may not move, is listed in `refused` with its reason. A document whose name the ' +
+      'target already holds is listed in `conflicts` and waits for document-move-run-resolve. Undo with document-move-run-undo.',
+    method: 'POST',
+    path: '/api/documents/move-runs',
+    body: startDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/route'),
+  },
+  {
+    name: 'document-move-run-get',
+    domain: 'documents',
+    summary: 'Read one multi-item move run',
+    description:
+      'The run’s `status` (moving, moved, returning, returned, failed), the items `moved`, those `refused` with a reason, the ' +
+      'name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/move-runs/[runId]',
+    params: documentMoveRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/move-runs/[runId]/route'),
+  },
+  {
+    name: 'document-move-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a multi-item move',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), ' +
+      '`keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in ' +
+      '`moving` while answered documents move; follow it with document-move-run-get.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/resolve',
+    params: documentMoveRunParamsSchema,
+    body: resolveDocumentMoveRunSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-move-run-undo',
+    domain: 'documents',
+    summary: 'Undo a multi-item move',
+    description:
+      'Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. ' +
+      'Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.',
+    method: 'POST',
+    path: '/api/documents/move-runs/[runId]/undo',
+    params: documentMoveRunParamsSchema,
+    load: () => import('@/app/api/documents/move-runs/[runId]/undo/route'),
+  },
+  {
+    name: 'document-copy-run-start',
+    domain: 'documents',
+    summary: 'Copy one or several documents of one shelf into a folder of the same or another shelf',
+    description:
+      'Starts a run that copies the given documents (`documentIds`) and folders (`folderIds`), all of one shelf, into the folder ' +
+      '`folderId` (null: the top level) of the shelf `target`: another project of the organization, the office shelf, or the ' +
+      'caller’s own shelf; without `target`, the shelf they lie on. The caller must be allowed to read every item and to write the ' +
+      'target folder; a licensed standard never leaves the office shelf. Each copy is a new document with its own file, read again ' +
+      'so it can be searched; versions, annotations and review state stay with the original. A copy into the folder the document ' +
+      'already lies in is named „<name> (Kopie)“, numbered when that is taken. Answers at once with the run in `copying`; follow it ' +
+      'with document-copy-run-get. Whatever the caller may not read or may not write into the folder is listed in `refused`. A ' +
+      'document whose name the target already holds is listed in `conflicts` and waits for document-copy-run-resolve. Undo with ' +
+      'document-copy-run-undo, which deletes the copies from the target shelf.',
+    method: 'POST',
+    path: '/api/documents/copy-runs',
+    body: startDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/route'),
+  },
+  {
+    name: 'document-copy-run-get',
+    domain: 'documents',
+    summary: 'Read one copy run',
+    description:
+      'The run’s `status` (copying, copied, removing, removed, failed), the documents `copied` with the id of each copy (`copyId`), ' +
+      'those `refused` with a reason, the name `conflicts` that wait for an answer, the documents `skipped`, and after an undo the ' +
+      'copies `removed`. Only its starter reads it.',
+    method: 'GET',
+    path: '/api/documents/copy-runs/[runId]',
+    params: documentCopyRunParamsSchema,
+    spansProjects: 'always',
+    load: () => import('@/app/api/documents/copy-runs/[runId]/route'),
+  },
+  {
+    name: 'document-copy-run-resolve',
+    domain: 'documents',
+    summary: 'Answer the name conflicts of a copy run',
+    description:
+      'For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), ' +
+      '`keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run ' +
+      'in `copying` while the answered documents are copied; follow it with document-copy-run-get.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/resolve',
+    params: documentCopyRunParamsSchema,
+    body: resolveDocumentCopyRunSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/resolve/route'),
+  },
+  {
+    name: 'document-copy-run-undo',
+    domain: 'documents',
+    summary: 'Undo a copy run',
+    description:
+      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.',
+    method: 'POST',
+    path: '/api/documents/copy-runs/[runId]/undo',
+    params: documentCopyRunParamsSchema,
+    load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
+  },
+  {
+    name: 'document-move',
+    domain: 'documents',
+    summary: 'Move a document to another folder',
+    description:
+      'File a document in a folder (`folderId`, from folder-list) or at its shelf’s root with `folderId: null`. ' +
+      'Needs write access on the document and on the target folder.',
+    method: 'PATCH',
+    path: '/api/documents/[id]/folder',
+    params: documentParams,
+    body: moveDocumentSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/folder/route'),
+  },
+  {
+    name: 'document-tags-update',
+    domain: 'documents',
+    summary: 'Set a document’s tags and topics',
+    description:
+      'Replaces the tags of a document with the given list (an empty list clears them); tags must come from the fixed vocabulary. ' +
+      '`topics` is optional: leave it out and the model’s topics stay as they are.',
+    method: 'PATCH',
+    path: '/api/documents/[id]/tags',
+    params: documentParams,
+    body: updateTagsSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/tags/route'),
+  },
+  {
+    name: 'document-archive',
+    domain: 'documents',
+    summary: 'Archive a document',
+    description:
+      'Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file ' +
+      'and every version stay. Send an empty body. Undo with document-unarchive. Needs write access on the document’s project.',
+    method: 'POST',
+    path: '/api/documents/[id]/archive',
+    params: documentParams,
+    body: archiveRequestSchema,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/archive/route'),
+  },
+  {
+    name: 'document-unarchive',
+    domain: 'documents',
+    summary: 'Bring an archived document back',
+    description:
+      'The reverse of document-archive: back in the default listings and read into the index again. Follow ' +
+      '`ingest: "queued"` with document-status.',
+    method: 'POST',
+    path: '/api/documents/[id]/unarchive',
+    params: documentParams,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/unarchive/route'),
+  },
+  {
+    name: 'document-status',
+    domain: 'documents',
+    summary: 'Read a document’s ingestion status',
+    description:
+      `Where the document is in reading and indexing: \`status\` is one of ${DOCUMENT_STATUSES.join(', ')}. Poll it after ` +
+      'an upload; on `failed` call document-reingest, on a stuck run document-ingest-cancel.',
+    method: 'GET',
+    path: '/api/documents/[id]/status',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/status/route'),
+  },
+  {
+    name: 'document-text-get',
+    domain: 'documents',
+    summary: 'Read a text file’s contents',
+    description:
+      'The stored text of a plain text, Markdown or CSV document, up to a preview limit (`truncated` says when cut). Any other ' +
+      'type answers 415 with where to read it instead.',
+    method: 'GET',
+    path: '/api/documents/[id]/text',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/text/route'),
+  },
+  {
+    name: 'document-visual-details-get',
+    domain: 'documents',
+    summary: 'Read what ' + PRODUCT_NAME + ' saw on a drawing or image',
+    description:
+      'The visual reading of a drawing or image document: what the vision model found on its pages. ' +
+      'Empty for documents that have no visual reading.',
+    method: 'GET',
+    path: '/api/documents/[id]/visual-details',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/visual-details/route'),
+  },
+  {
+    name: 'document-model-get',
+    domain: 'documents',
+    summary: 'Read the building model of an IFC document',
+    description:
+      'The model record behind an IFC document (processing state and summary), or null when the document is not a model ' +
+      'or the IFC feature is off. For model contents use the bim operations.',
+    method: 'GET',
+    path: '/api/documents/[id]/model',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/model/route'),
+  },
+  {
+    name: 'document-reingest',
+    domain: 'documents',
+    summary: 'Read a document again',
+    description:
+      'Queues the document for ingestion once more, for example after a failed read. Follow it with document-status. ' +
+      'Needs write access on the document’s project.',
+    method: 'POST',
+    path: '/api/documents/[id]/reingest',
+    params: documentParams,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/reingest/route'),
+  },
+  {
+    name: 'document-ingest-cancel',
+    domain: 'documents',
+    summary: 'Cancel a document’s running ingestion',
+    description:
+      'Stops a document that is still queued or being read. The document and its file stay; call document-reingest to start over. ' +
+      '`result` says what the stop did (`cancelled`, `finished` if the read had ended, `unavailable`); `status` is the ' +
+      'document’s status afterwards.',
+    method: 'POST',
+    path: '/api/documents/[id]/cancel',
+    params: documentParams,
+    idempotent: true,
+    load: () => import('@/app/api/documents/[id]/cancel/route'),
+  },
+  {
+    name: 'workspace-search',
+    domain: 'documents',
+    summary: 'Search everything the person may read, with filters',
+    description:
+      'Searches every shared shelf, a project (`projectId`), its folder (`folderId`), the office shelf ' +
+      '(`office_shelf`) or yours (`personal`). Finds documents by name, by what ingestion read (type, parties, facts, references, ' +
+      'drawing number, revision, scale) and by content with the passage and page; also annotations, folders, projects and ' +
+      'conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. ' +
+      'A passage points at a page: read the document before quoting it.',
+    method: 'POST',
+    path: '/api/search',
+    query: searchScopeQuerySchema,
+    body: searchBodySchema,
+    readOnly: true,
+    spansProjects: 'unlessScoped',
+    load: () => import('@/app/api/search/route'),
+  },
+  {
+    name: 'workspace-search-suggest',
+    domain: 'documents',
+    summary: 'Complete a search filter from document values',
+    description:
+      'Values documents in reach hold for one workspace-search filter, starting as `prefix`, with document ' +
+      'counts, under the same scope and `filters`. `cites` values are tokens.',
+    method: 'POST',
+    path: '/api/search/suggest',
+    query: searchScopeQuerySchema,
+    body: suggestBodySchema,
+    readOnly: true,
+    spansProjects: 'unlessScoped',
+    load: () => import('@/app/api/search/suggest/route'),
+  },
+  {
+    name: 'workspace-search-export',
+    domain: 'documents',
+    summary: 'Export the documents a search finds as a drawing register file',
+    description:
+      'The documents of a search (same scope and body as workspace-search) as a drawing register, csv (semicolon) or xlsx, ' +
+      'one row per document in the search order. Refused above 5000 documents: narrow the filters.',
+    method: 'POST',
+    path: '/api/search/export',
+    query: searchExportQuerySchema,
+    body: searchBodyInputSchema,
+    readOnly: true,
+    spansProjects: 'unlessScoped',
+    binaryResponse: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    load: () => import('@/app/api/search/export/route'),
+  },
+  {
+    name: 'document-summary-get',
+    domain: 'documents',
+    summary: 'Count a shelf’s documents per folder and state',
+    description:
+      'Counts per folder by reading state for a project (`projectId`) or the office shelf (`scope: office_shelf`), matching ' +
+      'what document-list shows, plus the failed documents. Optionally filter by author kind or include archived documents.',
+    method: 'GET',
+    path: '/api/documents/summary',
+    query: documentSummaryQuerySchema,
+    load: () => import('@/app/api/documents/summary/route'),
+  },
+  {
+    name: 'document-by-name-resolve',
+    domain: 'documents',
+    summary: 'Find documents by file name',
+    description:
+      'Resolves exact file names (case-insensitive) to listing rows on a project (`projectId`) or the office shelf ' +
+      '(`scope: office_shelf`). Use it when you know the file name but not the id; names without a match are absent. Read-only.',
+    method: 'POST',
+    path: '/api/documents/by-name',
+    body: byNameRequestSchema,
+    readOnly: true,
+    load: () => import('@/app/api/documents/by-name/route'),
+  },
+  {
+    name: 'document-name-match',
+    domain: 'documents',
+    summary: 'Check which file names a shelf already holds',
+    description:
+      'Before adding files, asks which of the given names a project (`projectId`) or the office shelf (`scope: office_shelf`) ' +
+      'already holds, with the existing document’s id, size and content hash so identical bytes can be skipped. Read-only.',
+    method: 'POST',
+    path: '/api/documents/name-matches',
+    body: nameProbeRequestSchema,
+    readOnly: true,
+    load: () => import('@/app/api/documents/name-matches/route'),
+  },
+
+  {
+    name: 'document-download',
+    domain: 'documents',
+    summary: 'Get a time-limited download link for a document',
+    description:
+      'Mints a presigned URL for the document’s current file and answers `{ downloadUrl, filename, contentType, fileSize }`. ' +
+      'With `format=pdf`, the link is to the PDF rendered from an office document or a DXF drawing (at a standard scale), ' +
+      'for a person who wants it printed or attached. ' +
+      'The link expires in minutes and is minted for this person: hand it on at once; call again for a fresh one. ' +
+      'The bytes are not sent here; for a PDF use document-file-get. Records the access.',
+    method: 'GET',
+    path: '/api/documents/[id]/download',
+    params: documentParams,
+    query: documentDownloadQuerySchema,
+    load: () => import('@/app/api/documents/[id]/download/route'),
+  },
+  {
+    name: 'document-file-get',
+    domain: 'documents',
+    summary: 'Read a document’s or a version’s bytes',
+    description:
+      'The document’s current PDF (a stored PDF, or the PDF rendition of an office document), or with `versionId` that version’s ' +
+      'own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; ' +
+      'document-download gives a link.',
+    method: 'GET',
+    path: '/api/documents/[id]/file',
+    params: documentParams,
+    query: documentFileQuerySchema,
+    binaryResponse: ['application/pdf', 'application/octet-stream', 'image/*'],
+    load: () => import('@/app/api/documents/[id]/file/route'),
+  },
+  {
+    name: 'document-preview-get',
+    domain: 'documents',
+    summary: 'Get a time-limited preview link for a document',
+    description:
+      'Presigns an inline preview of the document: `{ url, contentType, filename, imageUrl, rendition }`. An office document is ' +
+      'previewed through its PDF rendition. The URL expires (an hour at most); call again for a fresh one. 415 for content that ' +
+      'cannot be previewed, 502 `RENDITION_FAILED` when the conversion failed. No bytes are sent here.',
+    method: 'GET',
+    path: '/api/documents/[id]/preview',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/preview/route'),
+  },
+  {
+    name: 'document-thumbnail-get',
+    domain: 'documents',
+    summary: 'Get a document’s thumbnail link',
+    description:
+      'A time-limited URL of the document’s first-page thumbnail image, `{ url }`, with `url: null` when it has none (not drawn ' +
+      'yet, or the file is held by the upload screening). The link expires; no bytes are sent here.',
+    method: 'GET',
+    path: '/api/documents/[id]/thumbnail',
+    params: documentParams,
+    load: () => import('@/app/api/documents/[id]/thumbnail/route'),
+  },
+  {
+    name: 'document-upload',
+    domain: 'documents',
+    summary: 'Upload a file to a project or the office shelf',
+    description:
+      `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
+      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.',
+    method: 'POST',
+    path: '/api/documents/upload',
+    body: uploadBody,
+    bodyEncoding: 'multipart',
+    examples: [projectUploadExample],
+    load: () => import('@/app/api/documents/upload/route'),
+  },
+  {
+    name: 'session-document-upload',
+    domain: 'documents',
+    summary: 'Attach a file to a conversation',
+    description:
+      `Stores one file privately on one conversation, outside every project shelf, and ingests it there. ${SIZE_NOTE} ` +
+      'Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). ' +
+      'Returns `{ documentId, jobId, status, filename }`; follow ingestion with document-status.',
+    method: 'POST',
+    path: '/api/session/documents/upload',
+    body: sessionUploadBody,
+    bodyEncoding: 'multipart',
+    load: () => import('@/app/api/session/documents/upload/route'),
+  },
+
+] as const satisfies readonly AgentOperation[]

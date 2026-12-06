@@ -1,0 +1,1092 @@
+import asyncio
+import dataclasses
+import threading
+
+import pytest
+
+from agent.common import bff_http
+from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
+from agent.knowledge.personal_memory import PersonalMemoryForget
+from agent.knowledge.personal_memory import PersonalMemoryWrite
+from agent.knowledge.project_memory import VALID_CONFIDENCES
+from agent.knowledge.project_memory import VALID_KINDS
+from agent.memory import reflection as R
+from agent.stages import TurnFacts
+from agent.stages import registry as stage_registry
+from agent.stages import schedule_post_answer_stages
+from agent.stages.memory_reflection import MEMORY_REFLECTION
+
+
+class _FakeResponse:
+    def __init__(self, content: str) -> None:
+        self.content = content
+
+
+class _FakeLLM:
+    def __init__(self, content: str) -> None:
+        self._content = content
+        self.calls: list = []
+        self.bind_kwargs: dict | None = None
+
+    def bind(self, **kwargs):
+        self.bind_kwargs = kwargs
+        return self
+
+    async def ainvoke(self, messages):
+        self.calls.append(messages)
+        return _FakeResponse(self._content)
+
+
+class _ProviderError(Exception):
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class _NestedStatus:
+    def __init__(self, status_code: int) -> None:
+        self.response = type("_Response", (), {"status_code": status_code})()
+
+
+class _RejectingLLM:
+    def __init__(self, content: str, *, status_code: int = 400, nested: bool = False) -> None:
+        self._content = content
+        self._status_code = status_code
+        self._nested = nested
+        self.bound_calls = 0
+        self.plain_calls = 0
+
+    def bind(self, **kwargs):
+        outer = self
+
+        class _Bound:
+            async def ainvoke(self, messages):
+                outer.bound_calls += 1
+                if outer._nested:
+                    error = _ProviderError("response_format is not supported", 0)
+                    error.status_code = None
+                    error.response = _NestedStatus(outer._status_code).response
+                    raise error
+                raise _ProviderError("response_format is not supported", outer._status_code)
+
+        return _Bound()
+
+    async def ainvoke(self, messages):
+        self.plain_calls += 1
+        return _FakeResponse(self._content)
+
+
+def _sanitize(raw, **kwargs):
+    kwargs.setdefault("has_project", True)
+    return R._sanitize_findings(raw, **kwargs)
+
+
+class TestBuildUserPrompt:
+    def test_large_digest_is_truncated(self):
+        digest = "9" * (R._MAX_DIGEST_CHARS + 5000)
+        prompt = R._build_user_prompt("q", "a", digest)
+        assert "… (project memory truncated)" in prompt
+        assert prompt.count("9") == R._MAX_DIGEST_CHARS
+
+    def test_small_digest_passes_through_untruncated(self):
+        prompt = R._build_user_prompt("q", "a", "short memory")
+        assert "short memory" in prompt
+        assert "truncated" not in prompt
+
+    def test_no_digest_uses_placeholder(self):
+        prompt = R._build_user_prompt("q", "a", None)
+        assert "(no project memory recorded yet)" in prompt
+
+
+class TestFindingVocabulary:
+    def test_kinds_match_the_write_clients_vocabulary(self):
+        kinds = set(R._ReflectionFinding.model_fields["kind"].annotation.__args__)
+        assert kinds == VALID_KINDS | VALID_PERSONAL_KINDS
+
+    def test_the_prompt_and_the_schema_name_the_same_fields(self):
+        fields = set(R._ReflectionFinding.model_fields)
+        assert fields == {"about", "kind", "content", "confidence", "importance", "supersedes", "topic"}
+        example = R.REFLECTION_SYSTEM_PROMPT[R.REFLECTION_SYSTEM_PROMPT.rindex('{"findings"') :]
+        assert all(f'"{field}":' in example for field in fields)
+        assert set(R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]) == fields
+
+    def test_confidences_match_the_write_clients_vocabulary(self):
+        assert set(R._ReflectionFinding.model_fields["confidence"].annotation.__args__) == VALID_CONFIDENCES
+
+
+class TestSanitizeFindings:
+    def test_drops_invalid_kind_and_empty_content(self):
+        raw = [
+            {"kind": "bogus", "content": "x"},
+            {"kind": "decision", "content": ""},
+            {"kind": "constraint", "content": "Facade must be brick."},
+        ]
+        items = _sanitize(raw)
+        assert len(items) == 1
+        assert items[0].kind == "constraint"
+        assert items[0].confidence == "medium"  # defaulted
+
+    def test_folds_case_and_whitespace_in_the_enums(self):
+        raw = [{"kind": " Decision ", "content": "Flat roof chosen.", "confidence": "HIGH"}]
+        items = _sanitize(raw)
+        assert (items[0].kind, items[0].confidence) == ("decision", "high")
+
+    def test_an_out_of_vocabulary_confidence_defaults_to_medium(self):
+        raw = [{"kind": "decision", "content": "Flat roof chosen.", "confidence": "very sure"}]
+        assert _sanitize(raw)[0].confidence == "medium"
+
+    def test_a_model_proposed_scope_is_ignored(self):
+        raw = [{"kind": "constraint", "content": "Client requires metric drawings.", "scope": "organization"}]
+        items = _sanitize(raw)
+        assert len(items) == 1
+        assert not hasattr(items[0], "scope")
+
+    def test_dropped_when_no_project_in_scope(self):
+        raw = [{"kind": "decision", "content": "Anything."}]
+        assert _sanitize(raw, has_project=False) == []
+
+    def test_content_is_truncated_to_the_cap(self):
+        raw = [{"kind": "decision", "content": "x" * (R._MAX_CONTENT_CHARS + 100)}]
+        assert len(_sanitize(raw)[0].content) == R._MAX_CONTENT_CHARS
+
+    def test_drops_content_already_in_digest(self):
+        digest = 'PROJECT_MEMORY v1\n- [decision | high | agent] "Client chose a flat roof"'
+        raw = [
+            {"kind": "decision", "content": "Client chose a flat roof."},  # already present
+            {"kind": "constraint", "content": "Budget capped at 2M."},  # new
+        ]
+        items = _sanitize(raw, memory_digest=digest)
+        assert [i.content for i in items] == ["Budget capped at 2M."]
+
+    def test_keeps_a_correction_that_contradicts_a_digest_entry(self):
+        digest = (
+            "PROJECT_MEMORY v1\n"
+            '- [derived_fact | high | unverified] "Für Bergsteiggasse ist OIB-RL 2.1 nicht '
+            'anwendbar (betriebsanlage=false)"'
+        )
+        raw = [
+            {
+                "kind": "derived_fact",
+                "content": "Für Bergsteiggasse ist OIB-RL 2.1 anwendbar (betriebsanlage=true).",
+                "confidence": "high",
+            }
+        ]
+
+        items = _sanitize(raw, memory_digest=digest)
+
+        assert [i.content for i in items] == ["Für Bergsteiggasse ist OIB-RL 2.1 anwendbar (betriebsanlage=true)."]
+
+    def test_passes_through_a_supersedes_quote_present_in_the_digest(self):
+        digest = (
+            "PROJECT_MEMORY v1\n"
+            '- [derived_fact | high | unverified] "OIB-RL 2.1 ist für dieses Projekt nicht anwendbar"'
+        )
+        raw = [
+            {
+                "kind": "derived_fact",
+                "content": "OIB-RL 2.1 ist für dieses Projekt anwendbar (betriebsanlage=true).",
+                "confidence": "high",
+                "supersedes": "OIB-RL 2.1 ist für dieses Projekt nicht anwendbar",
+            }
+        ]
+
+        items = _sanitize(raw, memory_digest=digest)
+
+        assert items[0].supersedes == "OIB-RL 2.1 ist für dieses Projekt nicht anwendbar"
+
+    def test_drops_a_supersedes_quote_that_is_not_in_the_digest(self):
+        digest = 'PROJECT_MEMORY v1\n- [decision | high | unverified] "Client chose a flat roof"'
+        raw = [
+            {
+                "kind": "constraint",
+                "content": "Budget capped at 2M.",
+                "confidence": "medium",
+                "supersedes": "An entry that was never in this project's memory",
+            }
+        ]
+
+        items = _sanitize(raw, memory_digest=digest)
+
+        assert [i.content for i in items] == ["Budget capped at 2M."]
+        assert items[0].supersedes == ""
+
+    def test_drops_a_truncated_supersedes_quote(self):
+        digest = 'PROJECT_MEMORY v1\n- [decision | high | unverified] "Client chose a flat roof"'
+        raw = [
+            {
+                "kind": "decision",
+                "content": "Client switched to a pitched roof.",
+                "confidence": "high",
+                "supersedes": "Client chose a flat",
+            }
+        ]
+
+        items = _sanitize(raw, memory_digest=digest)
+
+        assert [i.content for i in items] == ["Client switched to a pitched roof."]
+        assert items[0].supersedes == ""
+
+    def test_accepts_a_quote_that_only_differs_in_punctuation_and_case(self):
+        digest = 'PROJECT_MEMORY v1\n- [decision | high | unverified] "Client chose a flat roof"'
+        raw = [
+            {
+                "kind": "decision",
+                "content": "Client switched to a pitched roof.",
+                "confidence": "high",
+                "supersedes": "client chose a FLAT roof.",
+            }
+        ]
+
+        items = _sanitize(raw, memory_digest=digest)
+
+        assert items[0].supersedes == "client chose a FLAT roof."
+
+    def test_no_supersedes_when_the_finding_replaces_nothing(self):
+        raw = [{"kind": "constraint", "content": "Budget capped at 2M.", "supersedes": ""}]
+
+        items = _sanitize(raw, memory_digest="(none)")
+
+        assert items[0].supersedes == ""
+
+    def test_caps_at_max_items(self):
+        raw = [{"kind": "derived_fact", "content": f"Fact {i}."} for i in range(20)]
+        assert len(_sanitize(raw)) == R.MAX_NEW_ITEMS
+
+    def test_the_cap_counts_what_survived_the_filters(self):
+        raw = [{"kind": "derived_fact", "content": f"Reach owner{i}@example.com."} for i in range(R.MAX_NEW_ITEMS)]
+        raw.append({"kind": "constraint", "content": "Budget capped at 2M."})
+
+        items = _sanitize(raw)
+
+        assert [i.content for i in items] == ["Budget capped at 2M."]
+
+    def test_non_list_returns_empty(self):
+        assert _sanitize({"findings": []}) == []
+
+    def test_entries_that_are_not_objects_are_dropped(self):
+        assert _sanitize(["Client chose a flat roof.", None, 7]) == []
+
+
+class TestImportance:
+    def test_is_carried_through_as_an_integer(self):
+        raw = [{"kind": "decision", "content": "Flat roof chosen.", "importance": 9}]
+        assert _sanitize(raw)[0].importance == 9
+
+    def test_defaults_to_the_neutral_midpoint_when_absent(self):
+        raw = [{"kind": "decision", "content": "Flat roof chosen."}]
+        assert _sanitize(raw)[0].importance == R._NEUTRAL_IMPORTANCE
+
+    @pytest.mark.parametrize("value", [0, -3, 99, "not a number", None])
+    def test_an_unusable_rating_never_drops_the_finding(self, value):
+        raw = [{"kind": "decision", "content": "Flat roof chosen.", "importance": value}]
+        items = _sanitize(raw)
+        assert len(items) == 1
+        assert 1 <= items[0].importance <= 10
+
+    @pytest.mark.asyncio
+    async def test_reaches_the_write_as_a_salience_in_zero_to_one(self, monkeypatch):
+        recorded = []
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or "id-1")
+        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof.", "importance": 8}]}')
+
+        await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+
+        assert recorded[0]["salience"] == 0.8
+
+
+class TestReflectionSystemPrompt:
+    def test_separates_restatements_from_corrections(self):
+        assert "RESTATEMENTS, not CORRECTIONS" in R.REFLECTION_SYSTEM_PROMPT
+
+    def test_instructs_to_record_corrections(self):
+        prompt = R.REFLECTION_SYSTEM_PROMPT
+        assert "CORRECTIONS ARE THE MOST VALUABLE THING YOU RECORD" in prompt
+        assert "no longer holds" in prompt
+        assert "Never skip a correction because its topic already appears in memory" in prompt
+
+    def test_a_personal_note_names_nobody(self):
+        prompt = R.REFLECTION_SYSTEM_PROMPT
+        assert "WITHOUT their name" in prompt
+        assert "Maße immer in Zentimetern." in prompt
+
+    def test_a_state_of_the_workspace_is_never_a_finding(self):
+        assert "NOT a state of the workspace or of this conversation" in R.REFLECTION_SYSTEM_PROMPT
+
+    def test_instructs_to_retire_the_entry_it_corrects(self):
+        prompt = R.REFLECTION_SYSTEM_PROMPT
+        assert "RETIRE WHAT YOU CORRECT" in prompt
+        assert "VERBATIM into `supersedes`" in prompt
+        assert "must leave `supersedes` as an empty string" in prompt
+
+    def test_every_required_field_is_named_in_the_example(self):
+        required = R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]
+        example = R.REFLECTION_SYSTEM_PROMPT[R.REFLECTION_SYSTEM_PROMPT.index('{"findings"') :]
+        for field in required:
+            assert f'"{field}"' in example
+
+    def test_supersedes_is_part_of_the_structured_output_contract(self):
+        assert "supersedes" in R._ReflectionFinding.model_fields
+        assert "supersedes" in R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]
+
+
+class TestSanitizeFindingsPii:
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "Contact the client at jane.doe@example.com about the facade.",
+            "Client's phone number is +43 664 1234567.",
+            "Project account IBAN is AT611904300234573201.",
+            "Client SSN on file is 123-45-6789.",
+            "The API key for the shared drive is sk_live_abcdef.",
+            "Vom Kunden genannte Sozialversicherungsnummer: 1234 010180.",
+        ],
+    )
+    def test_drops_pii_shaped_content(self, content):
+        raw = [{"kind": "derived_fact", "content": content}]
+        assert _sanitize(raw) == []
+
+    def test_keeps_findings_without_pii(self):
+        raw = [{"kind": "constraint", "content": "Facade must use brick cladding per client decision."}]
+        assert len(_sanitize(raw)) == 1
+
+    def test_mixed_batch_drops_only_pii_entry(self):
+        raw = [
+            {"kind": "constraint", "content": "Budget capped at 2M."},
+            {"kind": "derived_fact", "content": "Reach the owner at owner@example.com for approvals."},
+        ]
+        items = _sanitize(raw)
+        assert [i.content for i in items] == ["Budget capped at 2M."]
+
+
+class TestContentInDigest:
+    def test_matches_ignoring_case_and_punctuation(self):
+        assert R._content_in_digest("Client chose a flat roof.", R._normalize('... "client chose a flat roof" ...'))
+
+    def test_absent_returns_false(self):
+        assert not R._content_in_digest("Budget capped at 2M.", R._normalize('"Client chose a flat roof"'))
+
+    def test_no_digest_returns_false(self):
+        assert not R._content_in_digest("anything", "")
+
+
+class TestRunMemoryReflection:
+    @pytest.mark.asyncio
+    async def test_records_new_findings(self, monkeypatch):
+        recorded = []
+
+        def fake_insert(**kwargs):
+            recorded.append(kwargs)
+            return f"id-{len(recorded)}"
+
+        monkeypatch.setattr(R, "insert_memory_item", fake_insert)
+        llm = _FakeLLM(
+            '{"findings": [{"kind": "decision", "content": "Client chose a flat roof.", '
+            '"confidence": "high", "scope": "project"}]}'
+        )
+
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="Should we do a flat or pitched roof?",
+            answer="You decided on a flat roof for the top storey.",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest="(none)",
+        )
+
+        assert ids == [{"id": "id-1", "kind": "decision", "content": "Client chose a flat roof.", "about": "project"}]
+        assert recorded[0]["scope"] == "project"
+        assert recorded[0]["project_id"] == "proj-1"
+        assert recorded[0]["kind"] == "decision"
+        assert recorded[0]["provenance_type"] == "distillation"
+        assert llm.calls, "LLM should have been invoked"
+
+    @pytest.mark.asyncio
+    async def test_records_a_correction_with_its_supersede_target(self, monkeypatch):
+        recorded = []
+
+        def fake_insert(**kwargs):
+            recorded.append(kwargs)
+            return "id-1"
+
+        monkeypatch.setattr(R, "insert_memory_item", fake_insert)
+        digest = 'PROJECT_MEMORY v1\n- [derived_fact | high | unverified] "OIB-RL 2.1 ist nicht anwendbar"'
+        llm = _FakeLLM(
+            '{"findings": [{"kind": "derived_fact", "content": "OIB-RL 2.1 ist anwendbar '
+            '(betriebsanlage=true).", "confidence": "high", '
+            '"supersedes": "OIB-RL 2.1 ist nicht anwendbar"}]}'
+        )
+
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="Doch, es ist eine Betriebsanlage.",
+            answer="Dann ist OIB-RL 2.1 sehr wohl anwendbar.",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=digest,
+        )
+
+        assert [item["id"] for item in ids] == ["id-1"]
+        assert recorded[0]["supersedes_content"] == "OIB-RL 2.1 ist nicht anwendbar"
+
+    @pytest.mark.asyncio
+    async def test_ordinary_finding_carries_no_supersede_target(self, monkeypatch):
+        recorded = []
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: (recorded.append(k), "id-1")[1])
+        llm = _FakeLLM(
+            '{"findings": [{"kind": "decision", "content": "Client chose a flat roof.", '
+            '"confidence": "high", "supersedes": ""}]}'
+        )
+
+        await R.run_memory_reflection(
+            llm=llm,
+            query="Flat or pitched?",
+            answer="You decided on a flat roof.",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest="(none)",
+        )
+
+        assert recorded[0]["supersedes_content"] is None
+
+    @pytest.mark.asyncio
+    async def test_requests_strict_json_schema_structured_output(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
+        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Flat roof chosen.", "confidence": "high"}]}')
+
+        await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=None,
+        )
+
+        assert llm.bind_kwargs is not None, "reflection should bind a response_format"
+        rf = llm.bind_kwargs["response_format"]
+        assert rf["type"] == "json_schema"
+        assert rf["json_schema"]["strict"] is True
+
+    @pytest.mark.asyncio
+    async def test_a_provider_that_refuses_response_format_still_records(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
+        llm = _RejectingLLM('```json\n{"findings": [{"kind": "decision", "content": "Flat roof."}]}\n```')
+
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+
+        assert (llm.bound_calls, llm.plain_calls) == (1, 1)
+        assert [item["id"] for item in ids] == ["id-1"]
+
+    @pytest.mark.asyncio
+    async def test_a_rejection_is_recognised_on_the_sdks_response_object(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: "id-1")
+        llm = _RejectingLLM('{"findings": [{"kind": "decision", "content": "Flat roof."}]}', nested=True)
+
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+
+        assert llm.plain_calls == 1
+        assert [item["id"] for item in ids] == ["id-1"]
+
+    @pytest.mark.asyncio
+    async def test_a_provider_fault_is_not_retried(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert"))
+        llm = _RejectingLLM("{}", status_code=503)
+
+        with pytest.raises(_ProviderError):
+            await R.run_memory_reflection(
+                llm=llm,
+                query="q",
+                answer="a",
+                project_id="proj-1",
+                organization_id=None,
+                conversation_id="c",
+                memory_digest=None,
+            )
+
+        assert llm.plain_calls == 0
+
+    @pytest.mark.asyncio
+    async def test_empty_findings_records_nothing(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert on empty findings"))
+        llm = _FakeLLM('{"findings": []}')
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="hi",
+            answer="hello",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+        assert ids == []
+
+    @pytest.mark.asyncio
+    async def test_unparseable_llm_output_is_safe(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert"))
+        llm = _FakeLLM("I could not find anything to record, sorry!")
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+        assert ids == []
+
+    @pytest.mark.asyncio
+    async def test_insert_failure_is_swallowed(self, monkeypatch):
+        def boom(**kwargs):
+            raise RuntimeError("memory service down")
+
+        monkeypatch.setattr(R, "insert_memory_item", boom)
+        llm = _FakeLLM('{"findings": [{"kind": "constraint", "content": "Budget capped at 2M."}]}')
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+        assert ids == []  # error swallowed, nothing recorded
+
+    @pytest.mark.asyncio
+    async def test_one_failing_write_does_not_cost_the_others(self, monkeypatch):
+        def flaky(**kwargs):
+            if kwargs["content"] == "Second.":
+                raise RuntimeError("memory service down")
+            return f"id-{kwargs['content'][0]}"
+
+        monkeypatch.setattr(R, "insert_memory_item", flaky)
+        llm = _FakeLLM(
+            '{"findings": [{"kind": "decision", "content": "First."}, '
+            '{"kind": "decision", "content": "Second."}, '
+            '{"kind": "decision", "content": "Third."}]}'
+        )
+
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+
+        assert [item["content"] for item in ids] == ["First.", "Third."]
+
+    @pytest.mark.asyncio
+    async def test_writes_run_concurrently_and_report_in_order(self, monkeypatch):
+        in_flight = threading.Barrier(3, timeout=10)
+
+        def blocking(**kwargs):
+            in_flight.wait()
+            return f"id-{kwargs['content'][0]}"
+
+        monkeypatch.setattr(R, "insert_memory_item", blocking)
+        llm = _FakeLLM(
+            '{"findings": [{"kind": "decision", "content": "Alpha."}, '
+            '{"kind": "decision", "content": "Beta."}, '
+            '{"kind": "decision", "content": "Gamma."}]}'
+        )
+
+        ids = await asyncio.wait_for(
+            R.run_memory_reflection(
+                llm=llm,
+                query="q",
+                answer="a",
+                project_id="proj-1",
+                organization_id=None,
+                conversation_id="c",
+                memory_digest=None,
+            ),
+            timeout=10,
+        )
+
+        assert [item["content"] for item in ids] == ["Alpha.", "Beta.", "Gamma."]
+
+    @pytest.mark.asyncio
+    async def test_an_unknown_project_records_nothing(self, monkeypatch):
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: None)
+        llm = _FakeLLM('{"findings": [{"kind": "constraint", "content": "Budget capped at 2M."}]}')
+        ids = await R.run_memory_reflection(
+            llm=llm,
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id=None,
+            conversation_id="c",
+            memory_digest=None,
+        )
+        assert ids == []
+
+
+class _ScriptedLLM:
+    def __init__(self, *replies: str) -> None:
+        self._replies = list(replies)
+        self.calls: list = []
+
+    def bind(self, **_kwargs):
+        return self
+
+    async def ainvoke(self, messages):
+        self.calls.append(messages)
+        return _FakeResponse(self._replies.pop(0))
+
+
+class TestRestrictedReflection:
+    _RESTRICTED = "proj-1_r0123456789ab"
+    _FINDINGS = (
+        '{"findings": [{"kind": "decision", "content": "Honorar LP 5-8 ist pauschal 184.000 EUR.", '
+        '"confidence": "high"}, {"kind": "decision", "content": "Flachdach extensiv begrünt.", '
+        '"confidence": "high"}]}'
+    )
+
+    def _evidence(self, *, read=()):
+        from agent.memory.restriction import restriction_evidence
+
+        return restriction_evidence(
+            ["proj-1", self._RESTRICTED],
+            source_collections=read,
+            listed_documents=[{"collection": self._RESTRICTED, "file_name": "Vertrag.pdf", "summary": "Honorar"}],
+        )
+
+    async def _run(self, monkeypatch, llm, evidence):
+        recorded = []
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or f"id-{len(recorded)}")
+        await R.run_memory_reflection(
+            llm=llm,
+            query="Was ist vereinbart?",
+            answer="Pauschal 184.000 EUR; Flachdach.",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=None,
+            restriction=evidence,
+        )
+        self.verdicts = {k["content"]: k["restriction_judge"] for k in recorded}
+        return {k["content"]: k["restricted_collections"] for k in recorded}
+
+    @pytest.mark.asyncio
+    async def test_the_judge_restricts_only_the_finding_that_draws_on_the_folder(self, monkeypatch):
+        llm = _ScriptedLLM(self._FINDINGS, '{"notes": [{"note": 1, "documents": [1]}, {"note": 2, "documents": []}]}')
+        written = await self._run(monkeypatch, llm, self._evidence())
+        assert written == {
+            "Honorar LP 5-8 ist pauschal 184.000 EUR.": (self._RESTRICTED,),
+            "Flachdach extensiv begrünt.": None,
+        }
+        assert len(llm.calls) == 2, "one judge call for the whole batch"
+        assert {content: verdict["verdict"] for content, verdict in self.verdicts.items()} == {
+            "Honorar LP 5-8 ist pauschal 184.000 EUR.": "drawn",
+            "Flachdach extensiv begrünt.": "none",
+        }
+
+    @pytest.mark.asyncio
+    async def test_a_read_folder_restricts_every_finding_without_a_judge(self, monkeypatch):
+        llm = _ScriptedLLM(self._FINDINGS)
+        written = await self._run(monkeypatch, llm, self._evidence(read=[self._RESTRICTED]))
+        assert set(written.values()) == {(self._RESTRICTED,)}
+        assert len(llm.calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_an_unparseable_judge_restricts_everything(self, monkeypatch):
+        llm = _ScriptedLLM(self._FINDINGS, "I think the first one, maybe")
+        written = await self._run(monkeypatch, llm, self._evidence())
+        assert set(written.values()) == {(self._RESTRICTED,)}
+
+    @pytest.mark.asyncio
+    async def test_an_open_turn_writes_open_memory(self, monkeypatch):
+        llm = _ScriptedLLM(self._FINDINGS)
+        written = await self._run(monkeypatch, llm, None)
+        assert set(written.values()) == {None}
+
+
+class TestMemoryReflectionAsAStage:
+    def _facts(self, **overrides):
+        base = TurnFacts(
+            conversation_id="c",
+            organization_id=None,
+            project_id="proj-1",
+            query="q",
+            answer="a",
+            routing_decision="shallow",
+            enabled_stages=frozenset({"memory_reflection"}),
+        )
+        return dataclasses.replace(base, **overrides)
+
+    async def _run(self, facts, llm):
+        tasks = schedule_post_answer_stages(facts, llms={"memory_reflection": llm})
+        outcomes = await asyncio.gather(*tasks)
+        return {outcome.stage_id: outcome for outcome in outcomes}
+
+    @pytest.mark.asyncio
+    async def test_schedules_and_runs(self, monkeypatch):
+        recorded = []
+        monkeypatch.setattr(R, "insert_memory_item", lambda **k: recorded.append(k) or "id-1")
+        llm = _FakeLLM('{"findings": [{"kind": "decision", "content": "Chose district heating."}]}')
+
+        outcomes = await self._run(self._facts(), llm)
+
+        assert len(recorded) == 1
+        assert outcomes["memory_reflection"].status == "ready"
+        assert outcomes["memory_reflection"].payload == {
+            "items": [{"id": "id-1", "kind": "decision", "content": "Chose district heating."}]
+        }
+
+    @pytest.mark.asyncio
+    async def test_no_llm_is_noop(self):
+        outcomes = await self._run(self._facts(), None)
+        assert outcomes["memory_reflection"].status == "disabled"
+        assert outcomes["memory_reflection"].reason == "no_llm"
+
+    @pytest.mark.asyncio
+    async def test_no_scope_is_noop(self):
+        outcomes = await self._run(self._facts(project_id=None), _FakeLLM("{}"))
+        assert outcomes["memory_reflection"].status == "skipped"
+        assert outcomes["memory_reflection"].reason == "no_project"
+
+    @pytest.mark.asyncio
+    async def test_org_only_is_noop(self):
+        outcomes = await self._run(self._facts(project_id=None, organization_id="org-1"), _FakeLLM("{}"))
+        assert outcomes["memory_reflection"].status == "skipped"
+        assert outcomes["memory_reflection"].reason == "no_project"
+
+    @pytest.mark.asyncio
+    async def test_failing_pass_never_raises(self, monkeypatch):
+        async def boom(**kwargs):
+            raise RuntimeError("llm exploded")
+
+        monkeypatch.setattr(R, "run_memory_reflection", boom)
+        outcomes = await self._run(self._facts(), _FakeLLM("{}"))
+        assert outcomes["memory_reflection"].status == "failed"
+        assert outcomes["memory_reflection"].reason == "RuntimeError"
+
+    @pytest.mark.asyncio
+    async def test_a_stalled_provider_no_longer_holds_the_slot_for_minutes(self, monkeypatch):
+
+        async def never_returns(**kwargs):
+            await asyncio.sleep(30)
+
+        monkeypatch.setattr(R, "run_memory_reflection", never_returns)
+        monkeypatch.setitem(
+            stage_registry._STAGES, "memory_reflection", dataclasses.replace(MEMORY_REFLECTION, timeout_s=0.05)
+        )
+        outcomes = await self._run(self._facts(), _FakeLLM("{}"))
+        assert outcomes["memory_reflection"].status == "timeout"
+
+
+_ENVELOPE = bff_http.SignedEnvelope(header="env-header", signature="env-signature")
+
+
+def _person(**fields):
+    return {"about": "person", "kind": "preference", "content": "Prefers short answers without tables.", **fields}
+
+
+class TestWhomAFindingIsAbout:
+    def test_a_person_finding_is_kept_when_the_turn_can_write_personal_memory(self):
+        [finding] = _sanitize([_person()], can_write_personal=True)
+        assert (finding.about, finding.kind) == ("person", "preference")
+
+    def test_a_person_finding_without_an_envelope_is_dropped_not_moved_to_the_project(self):
+        assert _sanitize([_person()]) == []
+
+    @pytest.mark.parametrize("kind", ["decision", "derived_fact", "role", None])
+    def test_any_other_kind_about_the_person_is_a_profile(self, kind):
+        [finding] = _sanitize([_person(kind=kind)], can_write_personal=True)
+        assert finding.kind == "profile"
+
+    @pytest.mark.parametrize("about", [None, "", "team", "both", 3])
+    def test_a_preference_with_no_usable_about_is_dropped(self, about):
+        entry = {"kind": "preference", "content": "Prefers short answers without tables.", "about": about}
+        assert _sanitize([entry], can_write_personal=True) == []
+
+    @pytest.mark.parametrize("kind", ["decision", "constraint", "open_question", "derived_fact"])
+    def test_a_project_kind_with_no_usable_about_is_the_projects(self, kind):
+        [finding] = _sanitize([{"kind": kind, "content": "Flat roof chosen.", "about": "??"}], can_write_personal=True)
+        assert finding.about == "project"
+
+    def test_a_profile_with_no_usable_about_is_the_persons(self):
+        [finding] = _sanitize([{"kind": "profile", "content": "Leads the permit phase."}], can_write_personal=True)
+        assert finding.about == "person"
+
+    def test_a_profile_said_to_be_about_the_project_is_dropped(self):
+        entry = {"about": "project", "kind": "profile", "content": "Leads the permit phase."}
+        assert _sanitize([entry], can_write_personal=True) == []
+
+    def test_about_is_folded_like_the_other_enums(self):
+        [finding] = _sanitize([_person(about=" Person ")], can_write_personal=True)
+        assert finding.about == "person"
+
+    def test_contact_details_pass_for_the_person_and_not_for_the_project(self):
+        content = "Reachable at huber@example.com."
+        assert _sanitize([_person(kind="profile", content=content)], can_write_personal=True)
+        assert _sanitize([{"about": "project", "kind": "derived_fact", "content": content}]) == []
+
+    def test_a_secret_is_dropped_for_the_person_too(self):
+        assert _sanitize([_person(content="The portal password is hunter2.")], can_write_personal=True) == []
+
+    def test_a_note_already_in_personal_memory_is_not_recorded_again(self):
+        block = 'PERSONAL_MEMORY v1\n- [preference] "Prefers short answers without tables."'
+        assert _sanitize([_person()], can_write_personal=True, personal_memory=block) == []
+
+    def test_a_person_finding_never_supersedes_a_project_entry(self):
+        digest = '- [decision | high | unverified] "Client chose a flat roof."'
+        [finding] = _sanitize(
+            [_person(supersedes="Client chose a flat roof.")], can_write_personal=True, memory_digest=digest
+        )
+        assert finding.supersedes == ""
+
+    def test_a_person_finding_supersedes_a_personal_note_it_was_shown(self):
+        block = 'PERSONAL_MEMORY v1\n- [preference] "Mit \\"Lord\\" ansprechen."'
+        [finding] = _sanitize(
+            [_person(content="Mit Vornamen ansprechen.", supersedes='Mit "Lord" ansprechen.')],
+            can_write_personal=True,
+            personal_memory=block,
+        )
+        assert finding.supersedes == 'Mit "Lord" ansprechen.'
+
+    def test_a_removal_is_a_person_finding_with_no_content(self):
+        block = 'PERSONAL_MEMORY v1\n- [pinned | preference] "Mit Lord ansprechen."'
+        [finding] = _sanitize(
+            [_person(content="", supersedes="Mit Lord ansprechen.")], can_write_personal=True, personal_memory=block
+        )
+        assert (finding.content, finding.supersedes) == ("", "Mit Lord ansprechen.")
+        assert _sanitize([_person(content="", supersedes="Mit Lord ansprechen.")], can_write_personal=True) == []
+
+    def test_a_dropped_person_finding_costs_no_slot(self):
+        raw = [_person()] * 3 + [{"kind": "decision", "content": f"Decision {n}."} for n in range(R.MAX_NEW_ITEMS)]
+        assert len(_sanitize(raw)) == R.MAX_NEW_ITEMS
+
+    def test_the_prompt_shows_the_personal_memory_and_bounds_it(self):
+        prompt = R._build_user_prompt("q", "a", None, "PERSONAL_MEMORY v1\n" + "7" * 5000)
+        assert "## Existing personal memory of the person asking" in prompt
+        assert prompt.count("7") < R._MAX_PERSONAL_CHARS
+        assert "(no personal memory recorded yet)" in R._build_user_prompt("q", "a", None)
+
+
+class TestPersonalFindingsAreWrittenToPersonalMemory:
+    _REPLY = (
+        '{"findings": ['
+        '{"about": "person", "kind": "preference", "content": "Prefers short answers without tables.", '
+        '"confidence": "high", "importance": 4, "supersedes": ""}, '
+        '{"about": "project", "kind": "decision", "content": "Client chose a flat roof.", '
+        '"confidence": "high", "importance": 7, "supersedes": ""}]}'
+    )
+
+    async def _run(self, monkeypatch, *, envelope=_ENVELOPE, restriction=None, judged=None):
+        project, personal = [], []
+
+        def insert_project(**kwargs):
+            project.append(kwargs)
+            return f"p-{len(project)}"
+
+        def insert_personal(**kwargs):
+            personal.append(kwargs)
+            return PersonalMemoryWrite(id=f"n-{len(personal)}", created=True)
+
+        async def decisions(contents, evidence, *, llm):
+            if judged is not None:
+                judged.extend(contents)
+            return [R.RestrictionDecision(None)] * len(contents)
+
+        monkeypatch.setattr(R, "insert_memory_item", insert_project)
+        monkeypatch.setattr(R, "insert_personal_memory_item", insert_personal)
+        monkeypatch.setattr(R, "restriction_decisions", decisions)
+        recorded = await R.run_memory_reflection(
+            llm=_FakeLLM(self._REPLY),
+            query="Bitte künftig kurz antworten. Wir nehmen das Flachdach.",
+            answer="Verstanden.",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=None,
+            restriction=restriction,
+            envelope=envelope,
+        )
+        return recorded, project, personal
+
+    @pytest.mark.asyncio
+    async def test_each_finding_goes_to_its_own_memory(self, monkeypatch):
+        recorded, project, personal = await self._run(monkeypatch)
+
+        assert [row["content"] for row in project] == ["Client chose a flat roof."]
+        assert personal == [
+            {
+                "envelope": _ENVELOPE,
+                "kind": "preference",
+                "content": "Prefers short answers without tables.",
+                "conversation_id": "conv-1",
+                "provenance_type": "distillation",
+                "topic": "",
+            }
+        ]
+        assert [(row["id"], row["about"]) for row in recorded] == [("n-1", "person"), ("p-1", "project")]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("removed", "written"), [("n-0", ["Mit Vornamen ansprechen."]), (None, [])])
+    async def test_a_personal_correction_is_written_only_once_its_note_is_gone(self, monkeypatch, removed, written):
+        forgotten, personal = [], []
+
+        def forget(**kwargs):
+            forgotten.append(kwargs["content"])
+            return PersonalMemoryForget(removed_id=removed, refused=None if removed else "not_found")
+
+        def insert_personal(**kwargs):
+            personal.append(kwargs["content"])
+            return PersonalMemoryWrite(id="n-1", created=True)
+
+        monkeypatch.setattr(R, "forget_personal_memory_item", forget)
+        monkeypatch.setattr(R, "insert_personal_memory_item", insert_personal)
+        finding = R._ReflectionFinding.model_validate(
+            _person(
+                content="Mit Vornamen ansprechen.", supersedes="Mit Lord ansprechen.", confidence="high", importance=3
+            )
+        )
+        await R._write_personal_finding(finding, envelope=_ENVELOPE, conversation_id="conv-1")
+
+        assert forgotten == ["Mit Lord ansprechen."]
+        assert personal == written
+
+    @pytest.mark.asyncio
+    async def test_without_an_envelope_the_person_finding_reaches_no_memory(self, monkeypatch):
+        recorded, project, personal = await self._run(monkeypatch, envelope=None)
+
+        assert personal == []
+        assert [row["content"] for row in project] == ["Client chose a flat roof."]
+        assert [row["about"] for row in recorded] == ["project"]
+
+    @pytest.mark.asyncio
+    async def test_only_the_project_finding_is_judged_for_restriction(self, monkeypatch):
+        from agent.memory.restriction import RestrictionEvidence
+
+        judged: list[str] = []
+        evidence = RestrictionEvidence(scope=("proj_1_r0123456789ab",), read=("proj_1_r0123456789ab",))
+        _recorded, project, _personal = await self._run(monkeypatch, restriction=evidence, judged=judged)
+
+        assert judged == ["Client chose a flat roof."]
+        assert project[0]["restricted_collections"] is None
+
+
+class TestTopics:
+    def test_a_finding_parses_its_topic_trimmed(self):
+        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "  Dach "}])
+        assert finding.topic == "Dach"
+
+    def test_a_missing_topic_is_empty(self):
+        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt."}])
+        assert finding.topic == ""
+
+    def test_a_topic_of_forty_characters_is_kept(self):
+        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "T" * 40}])
+        assert finding.topic == "T" * 40
+
+    def test_an_overlong_topic_is_dropped_and_the_finding_kept(self):
+        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "T" * 41}])
+        assert (finding.content, finding.topic) == ("Flachdach gewählt.", "")
+
+    def test_the_prompt_asks_for_a_topic_reused_from_memory(self):
+        assert "Reuse a topic already shown in the memory" in R.REFLECTION_SYSTEM_PROMPT
+        assert "not a kind" in R.REFLECTION_SYSTEM_PROMPT
+        assert "in the spelling the memory uses" in R.REFLECTION_SYSTEM_PROMPT
+        assert '`- ["Topic" | kind | confidence | verification]`' in R.REFLECTION_SYSTEM_PROMPT
+
+    def test_the_prompt_writes_the_topic_in_the_persons_language(self):
+        assert "in the language the person wrote in" in R.REFLECTION_SYSTEM_PROMPT
+        assert "topic is one to three words naming the subject, in the language the person wrote in" in (
+            R.REFLECTION_SYSTEM_PROMPT
+        )
+
+    @pytest.mark.asyncio
+    async def test_the_topic_reaches_both_writers(self, monkeypatch):
+        project, personal = [], []
+        reply = (
+            '{"findings": ['
+            '{"about": "project", "kind": "decision", "content": "Flachdach gewählt.", "confidence": "high", '
+            '"importance": 6, "supersedes": "", "topic": "Dach"}, '
+            '{"about": "person", "kind": "preference", "content": "Kurze Antworten.", "confidence": "high", '
+            '"importance": 4, "supersedes": "", "topic": "Stil"}]}'
+        )
+
+        def insert_project(**kwargs):
+            project.append(kwargs)
+            return "p-1"
+
+        def insert_personal(**kwargs):
+            personal.append(kwargs)
+            return PersonalMemoryWrite(id="n-1", created=True)
+
+        monkeypatch.setattr(R, "insert_memory_item", insert_project)
+        monkeypatch.setattr(R, "insert_personal_memory_item", insert_personal)
+
+        await R.run_memory_reflection(
+            llm=_FakeLLM(reply),
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=None,
+            envelope=_ENVELOPE,
+        )
+
+        assert [row["topic"] for row in project] == ["Dach"]
+        assert [row["topic"] for row in personal] == ["Stil"]
+
+    @pytest.mark.asyncio
+    async def test_an_overlong_topic_is_written_without_one(self, monkeypatch):
+        project = []
+        reply = (
+            '{"findings": [{"about": "project", "kind": "decision", "content": "Flachdach gewählt.", '
+            '"confidence": "high", "importance": 6, "supersedes": "", "topic": "' + "T" * 41 + '"}]}'
+        )
+
+        def insert_project(**kwargs):
+            project.append(kwargs)
+            return "p-1"
+
+        monkeypatch.setattr(R, "insert_memory_item", insert_project)
+
+        recorded = await R.run_memory_reflection(
+            llm=_FakeLLM(reply),
+            query="q",
+            answer="a",
+            project_id="proj-1",
+            organization_id="org-1",
+            conversation_id="conv-1",
+            memory_digest=None,
+        )
+
+        assert [row["content"] for row in recorded] == ["Flachdach gewählt."]
+        assert project[0]["topic"] == ""

@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-10-10
 security:
   - >
     A question is now answered only over the chat connection the app opens,

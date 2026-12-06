@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import logging
+
+import pytest
+from knowledge_layer.ingest import _fit_rendered_metadata
+from knowledge_layer.ingest import _rendered_metadata_tokens
+from knowledge_layer.ingest import apply_metadata_exclusions
+from knowledge_layer.ingest import stamp_chunk_metadata
+from llama_index.core import Document
+from llama_index.core.node_parser import SentenceSplitter
+from llama_index.core.schema import MetadataMode
+
+FILE = "06_Statische Unterlagen/BPL 1 mit Amtshaus/WR_25003_P1240_0.pdf"
+LEGEND = " ".join(["STB-Fertigteil FDUK FUNDAMENT UNTERKANTE RDOK ROHDECKE OBERKANTE"] * 60)
+
+
+def _drawing_chunk() -> Document:
+    document = Document(
+        text="3.OG - Neubau + Bestand M 1 : 100\n\nDecke über 3.OG, Stahlbeton 25 cm.",
+        metadata={
+            "file_name": FILE,
+            "file_size": 586896,
+            "page_label": "1",
+            "content_type": "text",
+            "doc_class": "Statik",
+            "clause_id": f"3.OG - Neubau + Bestand M 1 : 100 › {LEGEND}",
+            "clause_title": LEGEND,
+            "clause_path": f"3.OG - Neubau + Bestand M 1 : 100 › {LEGEND}",
+        },
+    )
+    apply_metadata_exclusions(document)
+    return document
+
+
+def test_the_splitter_fails_the_file_without_the_guard():
+    with pytest.raises(ValueError, match="Metadata length"):
+        SentenceSplitter(chunk_size=1024, chunk_overlap=128).get_nodes_from_documents([_drawing_chunk()])
+
+
+def test_long_free_text_keys_leave_the_header_and_the_file_chunks():
+    document = _drawing_chunk()
+
+    dropped = _fit_rendered_metadata(document, 512)
+    nodes = SentenceSplitter(chunk_size=1024, chunk_overlap=128).get_nodes_from_documents([document])
+
+    assert set(dropped) == {"clause_id", "clause_title", "clause_path"}
+    assert _rendered_metadata_tokens(document) <= 512
+    assert nodes
+    header = document.get_metadata_str(mode=MetadataMode.EMBED)
+    assert FILE in header and "Statik" in header
+    assert document.metadata["clause_title"] == LEGEND
+
+
+def test_a_normal_header_is_left_alone():
+    document = Document(
+        text="Die Wände sind in REI 90 auszuführen.",
+        metadata={"file_name": "brandschutz.pdf", "page_label": "3", "clause_id": "3.2", "clause_title": "Wände"},
+    )
+    apply_metadata_exclusions(document)
+
+    assert _fit_rendered_metadata(document, 512) == []
+    assert "Wände" in document.get_metadata_str(mode=MetadataMode.EMBED)
+
+
+def test_a_budget_that_is_not_positive_is_refused_outright():
+    with pytest.raises(ValueError, match="must be positive"):
+        _fit_rendered_metadata(_drawing_chunk(), 0)
+
+
+def _stamp(documents: list[Document], chunk_size: int) -> None:
+    stamp_chunk_metadata(documents, doc_class="Statik", provenance={}, chunk_size=chunk_size, file_name=FILE)
+
+
+def test_the_header_is_budgeted_against_the_chunk_size_the_job_splits_with():
+    title = " ".join(["Bewehrungsplan Decke über Erdgeschoss"] * 20)
+    document = Document(text="Stahlbeton 25 cm.", metadata={"file_name": "s.pdf", "clause_title": title})
+    assert 128 < _rendered_metadata_tokens(document) <= 512
+
+    _stamp([document], chunk_size=256)
+
+    assert _rendered_metadata_tokens(document) <= 128
+    assert document.metadata["doc_class"] == "Statik"
+    assert SentenceSplitter(chunk_size=256, chunk_overlap=32).get_nodes_from_documents([document])
+
+
+def test_a_file_name_longer_than_the_budget_leaves_the_header_and_the_file_chunks(caplog):
+    pages = [
+        Document(text="Seite.", metadata={"file_name": f"{LEGEND}.pdf", "page_label": str(page)}) for page in range(3)
+    ]
+
+    with caplog.at_level(logging.WARNING, logger="knowledge_layer.ingest.chunk_metadata"):
+        _stamp(pages, chunk_size=1024)
+
+    assert all(_rendered_metadata_tokens(page) <= 512 for page in pages)
+    assert all(page.metadata["file_name"] == f"{LEGEND}.pdf" for page in pages)
+    assert SentenceSplitter(chunk_size=1024, chunk_overlap=128).get_nodes_from_documents(pages)
+    left_out = [record for record in caplog.records if "left out of the header" in record.getMessage()]
+    assert len(left_out) == 1
+    assert "file_name" in left_out[0].getMessage()

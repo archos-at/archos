@@ -8,22 +8,23 @@ and what a person still has to click.
 The PostHog project is **EU Cloud, project 269895** (`https://eu.posthog.com`,
 ingestion `https://eu.i.posthog.com`). It is on by default in every Pulumi
 stack, staging and production alike: the host and the public project token
-are the program's defaults (`deploy/pulumi/src/config.ts`), and each event's
-`environment` tells the two apart. A stack opts out with an empty
+are the program's defaults (`deploy/pulumi/src/config/posthog.ts`). The browser's
+`$host` and the server's `app_host` tell the two apart; `APP_ENV` is
+`production` in both stacks, so the Python tiers' `environment` does not. A stack opts out with an empty
 `grid-oib:posthogHost`.
 
 ## What goes where
 
 | Today | Where it goes | How | State |
 |---|---|---|---|
-| LLM traces in Langfuse (NAT spans, the 7 direct routes, `retrieve.*`, `decide.*`) | Stay in Langfuse **and** reach PostHog as `langfuse observation` events | Langfuse's PostHog integration, hourly, no backfill. Our code emits no `$ai_*` events (`tests/test_posthog_boundaries.py`) | Integration to enable, see [checklist](#checklist) |
+| LLM traces in Langfuse (agent-runtime spans, the 7 direct routes, `retrieve.*`, `decide.*`) | Stay in Langfuse **and** reach PostHog as `langfuse observation` events | Langfuse's PostHog integration, hourly, no backfill. Our code emits no `$ai_*` events (`tests/test_posthog_boundaries.py`) | Integration to enable, see [checklist](#checklist) |
 | 20 Langfuse scores (`SCORE_DEFINITIONS`), user votes, review and judge scores | Stay in Langfuse **and** reach PostHog as `langfuse score` events | Same integration | Same |
 | Session ↔ trace | PostHog `$session_id` on the exported observations | Browser session id → chat turn → trace metadata `$posthog_session_id` | Code in this change |
 | Browser analytics (15 events, off in both stacks) | PostHog product analytics | `posthog-js`, identify by WorkOS user id only, `organization_id` as a property | Code in this change; on by default in both stacks |
 | Server-side events | PostHog | `posthog-node` behind `lib/analytics/posthog-server.ts` | Code in this change |
 | err2issue (ERROR logs → GitHub issues) | PostHog error tracking | Browser autocapture, BFF `onRequestError`, Python logging handler (caught-and-logged exceptions), source maps per release | Code in this change; err2issue deleted from the Pulumi program |
-| Aspire log pane | Retired. WARN+ logs go to PostHog Logs, traces are read in Langfuse | An exporter on the collector, `grid-oib:posthogLogsEnabled` (default on); the dashboard, its listener and its metrics pipeline are deleted | Code in this change; old dashboard keys to remove |
-| Product feedback dialog (Postgres, inbox; the GitHub filing is removed) | Unchanged, and also a PostHog Support conversation (report id and server-masked text, only when contact is allowed) | `posthog.conversations.sendMessage` | Code in this change |
+| Aspire log pane | Retired. WARN+ logs go to PostHog Logs, LLM traces are read in Langfuse, the BFF's request traces in PostHog Tracing (ADR-0029 Amendment 6, stack key `posthogTracesEnabled`) | An exporter on the collector, `grid-oib:posthogLogsEnabled` (default on); the dashboard, its listener and its metrics pipeline are deleted | Code in this change; old dashboard keys to remove |
+| Product feedback dialog (Postgres, inbox, its own triage statuses; the GitHub filing is removed) | A PostHog Support ticket for every report (report id and server-masked text, tagged `piloti-feedback`, `kind:<kind>`, `no-contact`), which is the record of triage; Postgres keeps the intake log and the ticket id, and Platform → Feedback reads and moves the tickets ([ADR-0118](../adr/0118-posthog-support-is-the-record-for-product-feedback.md)) | The BFF, through PostHog's widget endpoint in the reporter's widget session, and the private API with a personal API key | Code done; needs the key, see [checklist](#checklist) |
 | No surveys | PostHog Surveys (NPS, CSAT, churn), German first | Defined in PostHog | Drafts created, not launched |
 | No alerts | PostHog alerts on errors, logs and insights | Defined in PostHog | Created in the project |
 | No release markers | PostHog annotations and error-tracking releases per deploy | `deploy.yml` steps, skipped without the secret | Code in this change |
@@ -102,12 +103,26 @@ date.
   `POSTHOG_CLI_API_KEY` (personal API key, scopes `error_tracking:write`,
   `organization:read`, `annotation:write`) and repository variable
   `POSTHOG_PROJECT_ID=269895` ([`contributing/ci.md`](../contributing/ci.md)).
+- [ ] **Support key for product feedback**: a person with PostHog access creates a
+  personal API key with scopes `ticket:read`, `ticket:write` and
+  `organization_member:read` (the last is what the Slack alert's „Übernehmen"
+  button needs to find the clicker in PostHog by email), and
+  puts it in each stack's ESC environment: `esc env set
+  matthiasbigl/grid-oib/<dev|prod> pulumiConfig.grid-oib:posthogPersonalApiKey
+  "phx_..." --secret`. `grid-oib:posthogProjectId` defaults to `269895`. Until
+  the key is set, feedback reports open no Support ticket and Platform → Feedback
+  shows the local log, read-only ([ADR-0118](../adr/0118-posthog-support-is-the-record-for-product-feedback.md)).
+  The key belongs to that person: rotate it when they leave.
+- [ ] **Slack alert for product feedback**: the workflow „Piloti feedback →
+  Slack" (tag `piloti-feedback`) is created as a draft. Enable it in PostHog →
+  Workflows after checking it once; it posts to `#posthog-inbox`, where the
+  PostHog Slack app is a member ([how it routes](../architecture/product-feedback.md#the-slack-alert)).
 - [ ] **Turn the scouts on**: once consent and GitHub are in place, set the dry-run
   scouts to write to the inbox (`emit`) one at a time, and turn on pr-follow-up.
 - [ ] **Survey translations** (English) and launch, after the events they target
   arrive.
 - [ ] **Legal copy** before replay or the landing site is instrumented:
-  `frontends/ui/src/lib/legal/content/{de,en}.ts`, `frontends/web/src/i18n/ui.ts`,
+  `apps/workspace/bff/legal/content/{de,en}.ts`, `apps/website/src/i18n/pages/privacy.ts`,
   and PostHog's DPA signed.
 - [x] **WorkOS source** (connected 2026-09-09): reads the **Production** WorkOS
   environment through PostHog's webhook endpoint there (`user.*`,
@@ -150,12 +165,15 @@ date.
    Either stop writing free text into the score and keep it in Postgres, or add
    PostHog person and event deletion to the erasure pipeline.
 6. **Replay link needs two flags.** The browser's session id only reaches the
-   trace with `GRID_WIRE_V2_ADDITIVE_FIELDS` on (the hello withholds `accepts`
-   otherwise) and `GRID_TRACE_IDENTITY_ATTRIBUTES` on.
-7. **Support replies.** A feedback report opens a PostHog Support ticket, but
-   replies are visible to the member only through PostHog's own widget, which
-   adds its own bubble. The alternative is an in-app "Antworten vom Support" view
-   on `posthog.conversations.getTickets`/`getMessages`, which is not built.
+   trace with `WIRE_V2_ADDITIVE_FIELDS` on, its default (the hello withholds
+   `accepts` when it is set off) and `TRACE_IDENTITY_ATTRIBUTES` on.
+7. **Support replies.** The BFF opens a PostHog Support ticket for every
+   feedback report, in the reporter's widget session (ADR-0118), so a reply
+   reaches the member only through PostHog's own widget, which adds its own
+   bubble. A report sent from a browser without PostHog gets a fresh widget
+   session and cannot be answered there at all, and a `no-contact` ticket must
+   not be. The alternative is an in-app "Antworten vom Support" view on
+   `posthog.conversations.getTickets`/`getMessages`, which is not built.
 8. **Browser storage.** Persistence is `localStorage+cookie` (cross-subdomain),
    so the anonymous id and session survive the WorkOS redirect and a reload. The
    privacy notice names the `ph_<token>_posthog` cookie and entry and the survey
@@ -167,7 +185,8 @@ date.
    the feedback form's GitHub issue filing that borrowed its token. The owner
    removes the stack keys and revokes the PAT. Aspire is gone too: logs are in
    PostHog, traces in Langfuse, and the meters (`grid.queue.*`,
-   `grid.provider.*`) have no sink until the owner picks one.
+   `grid.provider.*`) go to PostHog Metrics with the cluster's own
+   ([ADR-0119](../adr/0119-every-metric-goes-to-posthog-through-the-collector.md)).
 
 ## Browser signal (wave 2)
 

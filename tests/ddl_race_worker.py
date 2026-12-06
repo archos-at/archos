@@ -1,13 +1,3 @@
-"""What each process of ``test_ddl_concurrency`` runs.
-
-A module of its own, because ``multiprocessing`` ("spawn") imports the target by
-name in the child and the test modules are collected with ``importlib`` mode.
-Imports of the code under test are inside the functions: a child must import
-THIS checkout's packages, and only after :func:`worker` has put them first on
-its path (``aiq_api`` is a workspace package the venv may have installed from
-another checkout).
-"""
-
 from __future__ import annotations
 
 import sys
@@ -17,11 +7,9 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parents[1]
 _TIMEOUT_SECONDS = 120
 
-#: site -> the tables its ensure function must leave behind.
 SITES: dict[str, tuple[str, ...]] = {
-    "ingest_status_store": ("ingest_jobs", "ingest_job_queue", "ingest_lane_turns"),
-    "research_queue": ("research_job_queue", "research_lane_turns"),
-    "chunk_text_store": ("chunk_text",),
+    "ingest_status_store": ("ingest_jobs",),
+    "research_runs": ("research_orchestrator_runs",),
     "norm_store": ("norm_registry",),
     "document_metadata_store": ("document_metadata",),
     "corpus_store": ("oib_corpus_files",),
@@ -35,56 +23,49 @@ SITES: dict[str, tuple[str, ...]] = {
 
 
 def _ingest_status_store(url: str) -> bool:
-    from aiq_agent.knowledge import ingest_status_store
+    from agent.knowledge import ingest_status_store
 
     ingest_status_store._ensure_table(url)
     return url in ingest_status_store._initialized
 
 
-def _research_queue(url: str) -> bool:
-    from aiq_api.jobs import queue
+def _research_runs(url: str) -> bool:
+    from agent_host.jobs import orchestrator_runs
 
-    queue.ensure_research_queue_table(url)
-    return url in queue.queue_for(url).initialized
-
-
-def _chunk_text_store(url: str) -> bool:
-    from aiq_agent.knowledge.chunk_text_store import ChunkTextStore
-
-    ChunkTextStore(url)
-    return url in ChunkTextStore._tables_initialized
+    orchestrator_runs.ensure_table(url)
+    return url in orchestrator_runs._ensured
 
 
 def _norm_store(url: str) -> bool:
-    from aiq_agent.knowledge.norm_store import NormRegistryStore
+    from agent.knowledge.norm_store import NormRegistryStore
 
     NormRegistryStore(url)
     return url in NormRegistryStore._tables_initialized
 
 
 def _document_metadata_store(url: str) -> bool:
-    from aiq_agent.knowledge.document_metadata_store import DocumentMetadataStore
+    from agent.knowledge.document_metadata_store import DocumentMetadataStore
 
     DocumentMetadataStore(url)
     return url in DocumentMetadataStore._tables_initialized
 
 
 def _corpus_store(url: str) -> bool:
-    from aiq_agent import corpus_store
+    from agent import corpus_store
 
     corpus_store._ensure_table(url)
     return url in corpus_store._initialized
 
 
 def _event_store_instance(url: str) -> bool:
-    from aiq_api.jobs.event_store import EventStore
+    from agent_host.jobs.event_store import EventStore
 
     EventStore(url)
     return url in EventStore._tables_initialized
 
 
 def _event_store_class(url: str) -> bool:
-    from aiq_api.jobs.event_store import EventStore
+    from agent_host.jobs.event_store import EventStore
 
     EventStore._ensure_table_exists(url)
     return url in EventStore._tables_initialized
@@ -93,14 +74,14 @@ def _event_store_class(url: str) -> bool:
 def _event_store_async(url: str) -> bool:
     import asyncio
 
-    from aiq_api.jobs.event_store import EventStore
+    from agent_host.jobs.event_store import EventStore
 
     asyncio.run(EventStore._ensure_table_async(url))
     return url in EventStore._tables_initialized
 
 
 def _job_access(url: str) -> bool:
-    from aiq_api.jobs import access
+    from agent_host.jobs import access
 
     access.ensure_job_access_table(url)
     return url in access._job_access_schema_initialized
@@ -109,7 +90,7 @@ def _job_access(url: str) -> bool:
 def _langgraph_checkpointer(url: str) -> bool:
     import asyncio
 
-    from aiq_agent import common
+    from agent import common
 
     async def ensure() -> None:
         try:
@@ -124,8 +105,8 @@ def _langgraph_checkpointer(url: str) -> bool:
 def _langgraph_store(url: str) -> bool:
     import asyncio
 
-    from aiq_agent import common
-    from aiq_agent.tools.documents import draft_store
+    from agent import common
+    from agent.tools.documents import draft_store
 
     async def ensure() -> None:
         try:
@@ -139,8 +120,7 @@ def _langgraph_store(url: str) -> bool:
 
 _ENSURE = {
     "ingest_status_store": _ingest_status_store,
-    "research_queue": _research_queue,
-    "chunk_text_store": _chunk_text_store,
+    "research_runs": _research_runs,
     "norm_store": _norm_store,
     "document_metadata_store": _document_metadata_store,
     "corpus_store": _corpus_store,
@@ -157,7 +137,6 @@ _engines: weakref.WeakSet = weakref.WeakSet()
 
 
 def _track_engines() -> None:
-    """Remember every sync engine this process opens, so :func:`_dispose_engines` can close them."""
     from sqlalchemy.engine import Engine
 
     original = Engine.__init__
@@ -170,19 +149,13 @@ def _track_engines() -> None:
 
 
 def _dispose_engines() -> None:
-    """Close the pools of the round just finished: fifty databases would otherwise hold fifty open."""
     for engine in list(_engines):
         if not engine.dialect.is_async:
             engine.dispose()
 
 
 def worker(index: int, barrier, tasks: list[tuple[str, str]], results) -> None:
-    """Ensure each ``(site, url)`` in turn, released together with the other workers by ``barrier``.
-
-    Puts ``(site, url, index, error, ensured)`` on ``results``: ``error`` is the
-    exception that escaped, ``ensured`` whether the site marked ``url`` as ensured.
-    """
-    sys.path[:0] = [str(_REPO / "src"), str(_REPO / "frontends" / "aiq_api" / "src")]
+    sys.path[:0] = [str(_REPO / "src"), str(_REPO / "apps" / "agent-host" / "src")]
     _track_engines()
     for site, url in tasks:
         barrier.wait(timeout=_TIMEOUT_SECONDS)

@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-27
 fixes:
   - >
     When Piloti's reply breaks after its answer text, the chat now shows the

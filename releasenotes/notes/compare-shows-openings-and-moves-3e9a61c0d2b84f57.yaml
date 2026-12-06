@@ -1,0 +1,11 @@
+---
+# area: documents
+# date: 2026-12-03
+improvements:
+  - >
+    Comparing two plans now lists each opening a consultant's plan names, such as „WD 05 · 100/210“, with
+    whether your plan has an opening there or the wall drawn through, the mismatches first. You see at a
+    glance which opening is missing, and choosing one rings it on the plan.
+  - >
+    Comparing two plans now shows what was moved, such as a door shifted along its wall, with an arrow from its
+    old place to its new one and how far it went, in metres where the drawing's scale is confirmed.

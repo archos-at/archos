@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-10-11
 improvements:
   - >
     The message box no longer draws a line between where you type and the

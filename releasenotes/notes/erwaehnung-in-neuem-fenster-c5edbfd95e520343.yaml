@@ -1,4 +1,6 @@
 ---
+# area: collaboration
+# date: 2026-09-01
 fixes:
   - >
     Mentioning a colleague with @ now works from the very first moment of a new

@@ -12,8 +12,8 @@ none of the code below sends anything.
 
 | Runtime | Settings that switch it on | Where the exception is captured |
 |---|---|---|
-| Browser | `NEXT_PUBLIC_POSTHOG_HOST` + `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, handed to the page through `AppConfig` | posthog-js autocapture (unhandled errors and rejections), and `capturePosthogException` from the two error boundaries |
-| BFF server | the same two variables, read by `posthog-server.ts` | `onRequestError` in `src/instrumentation.ts` |
+| Browser | `NEXT_PUBLIC_POSTHOG_HOST` + `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, handed to the page through `AppConfig` | posthog-js autocapture (unhandled errors and rejections), and `capturePosthogException` from the two error boundaries and the IFC viewer |
+| BFF server | the same two variables, read by `posthog-server.ts` | `onRequestError` in `src/instrumentation.ts`, and `captureUpstreamError` for a 502 the BFF answers itself |
 | Python (agent and API) | `POSTHOG_HOST` + `POSTHOG_PROJECT_TOKEN` | a logging handler on the root logger, `observability/posthog_exceptions.py` |
 
 ## Browser
@@ -27,11 +27,38 @@ while disabled):
 - `app/global-error.tsx` is the boundary above the root layout. Next replaces the
   whole document while it shows, so it renders its own `<html><body>`, imports
   `globals.css` and the theme boot script again, reads the locale from the
-  `grid-locale` cookie (no provider exists) and reuses `errors.appError` for its
+  `locale` cookie (no provider exists) and reuses `errors.appError` for its
   copy, German and English. The prop is `retry` (stable since Next 16.3).
 
-Neither boundary reports an authorization denial (`isAuthzError`: an expected
-outcome) or an error with a `digest` (thrown on the server, where
+The IFC viewer catches its own errors, so it reports them too: a failed load as
+`ifc-viewer-load` (`ui/features/bim/hooks/use-ifc-model-load.ts`) and a
+geometry kernel whose free throws as `ifc-viewer-dispose` (`guardedKernel()` in
+`ui/features/bim/components/ifc-viewer-canvas-helpers.ts`).
+
+Next's control flow (`redirect()`, `notFound()`, `forbidden()`: a throw the
+framework catches and turns into navigation) is never an exception.
+`lib/analytics/control-flow-error.ts` recognises it by `digest` or by the bare
+`NEXT_REDIRECT` message a server action's rejected promise carries, and three
+places drop it: `capturePosthogException`, the browser `before_send`
+(`scrubEvent`, for the unhandled-rejection autocapture) and the server
+`beforeCapture`.
+
+A page that reaches a project it cannot see (gone, another office's, not shared
+with the visitor) gets `NotFoundError` from `requireProjectAccess`.
+`withPageSession` (`bff/auth/require-auth.ts`) turns it into Next's `notFound()`,
+so the visitor sees the 404 page and the filter above keeps it out of error
+tracking (KAN-99).
+
+A bare `Script error.` with no stack is what a browser reports for an error in a
+script from another origin served without CORS headers: it names neither the
+script nor the line, so nobody can act on it. `bff/analytics/opaque-script-error.ts`
+recognises it and the browser `before_send` drops it (KAN-101). The public site
+loads its own posthog-js and drops it the same way, in
+`apps/website/runtime/web-analytics.mjs` (`dropOpaqueScriptError`); the one prod
+event came from there. The same message with a stack is ours and is kept.
+
+Neither boundary reports an authorization denial (an expected outcome, told by
+its message, since a server-thrown class does not survive the RSC boundary) or an error with a `digest` (thrown on the server, where
 `onRequestError` already reported it with its stack; the client copy is the
 redacted "error occurred in the Server Components render"). PostHog starts in
 the layout's providers, so a crash before they mount is reported by the server
@@ -53,7 +80,7 @@ version); `lib/analytics/request-error.ts` builds it with our configuration:
   `$http_method`, `nextjs_route_path` (the pattern,
   `/api/projects/[projectId]/files`), `nextjs_route_type`, `nextjs_router_kind`,
   `nextjs_render_source`, `nextjs_error_digest`. Ours, from `beforeCapture`:
-  `source`, `release` (`GRID_GIT_SHA`), `service`.
+  `source`, `release` (`GIT_SHA`), `service`.
 - The person is the visitor's: the package reads the PostHog cookie the browser
   writes (`localStorage+cookie` persistence) for the distinct id, the session id
   and the device id, so a server error sits on the same person and replay as
@@ -63,9 +90,32 @@ version); `lib/analytics/request-error.ts` builds it with our configuration:
   error of an opted-out visitor is still reported under their distinct id.
   Moving the opt-out to a cookie (`opt_out_capturing_persistence_type`) would
   forget every opt-out already stored, so it is left as an open decision.
-- Authorization denials are dropped, and each fingerprint (route, error name,
+- Authorization denials (`isAuthzRefusal`: an `ApiError` with status 401, 403
+  or 404, thrown in a page render or a server action) are dropped, and each fingerprint (route, error name,
   message) gets 5 events per 5 minutes, through `@posthog/core`'s
   `BucketedRateLimiter`.
+- A database outage is one issue per code, not one per page and query. Drizzle's
+  `Failed query` message carries the whole SQL text, so every page that rendered
+  during a restart would mint its own issue. An unreachable database
+  (`databaseUnavailableCode`) gets the fixed `$exception_fingerprint`
+  `database-unavailable|<code>`, the API wrapper's `[db] database unavailable
+  (<code>)` as `$issue_name`, `database_unavailable_code`, and one budget per
+  code across every route. A query that is wrong keeps the default grouping.
+
+`onRequestError` never sees an `ApiError`: `errorResponse` (`lib/api/handler.ts`)
+answers it, so it is not an error Next caught. Most of them are answers about
+the request (404, 409, 507) and belong nowhere. An `UpstreamError` (502) is a
+dependency down: object storage, the agent backend, the knowledge layer. Until
+2026-10-20 it left no trace, and SeaweedFS refusing every new organization's
+first upload was noticed only because a user read „Object storage is
+unavailable“. `errorResponse` now logs one `[upstream] <message> operation=…
+code=… requestId=…` line (no path, so one outage is one fingerprint) and hands
+the error to `captureUpstreamError` (`lib/analytics/upstream-error.ts`): a
+personless `$exception` with `source: bff-upstream-error`, `request_id`, and the
+thrower's `operation` and `code` when its details carry them. Same scrubber and
+super properties as every BFF event, and the same 5-per-5-minutes budget, keyed
+on message and code. An alert in PostHog on `source = bff-upstream-error` is
+what turns it into a page; that is configured in PostHog, not here.
 
 ## Python
 
@@ -73,7 +123,7 @@ Grid catches and logs its exceptions (`logger.exception` in the job worker, the
 job runner, the stage runner), so they never reach `sys.excepthook`, which is
 all the SDK's own autocapture sees. `PosthogExceptionHandler` is attached to the
 root logger once per process, by `posthog_exceptions.install()`, from the
-`otelcollector_logs` logging method (every NAT process, before its no-collector
+`otelcollector_logs` logging method (every agent runtime process, before its no-collector
 early return) and from the API plugin's `add_routes` (both roles). It is
 idempotent.
 
@@ -84,7 +134,7 @@ inside a traced run, the trace id as `$ai_trace_id` and `langfuse_trace_id`.
 Langfuse exports that trace to PostHog as `langfuse observation` events, so an
 issue links to the trace that produced it. The event is personless.
 `environment` and `service` are super properties of the client, so every
-Python event carries them, and frames under `aiq_agent` and `aiq_api` are
+Python event carries them, and frames under `agent` and `agent_host` are
 marked in-app. posthog-python has no `logging` integration (it ships Django,
 Flask, Celery and ASGI ones), which is why this handler is ours. The release
 is `$release_id`, which the SDK reads from `POSTHOG_RELEASE_ID`; the staging
@@ -92,8 +142,14 @@ deploy resolves it ([`ci.md`](../contributing/ci.md#posthog-releases-and-source-
 `posthog_client` scrubs presigned URLs from every event's text on the way out,
 because `str(httpx.HTTPStatusError)` embeds the request URL.
 
-Records from the `posthog` logger and from `aiq_agent.observability.posthog*` are
+Records from the `posthog` logger and from `agent.observability.posthog*` are
 skipped, so a failure of the reporter cannot report itself.
+
+A Hatchet task that will be tried again is not an error yet.
+`orchestrator_client.sanitized(..., final=False)` logs a retryable failure as a
+warning, so only the last attempt reaches PostHog. The ingest settle steps pass
+`final` from `ctx.attempt_number >= ctx.max_attempts` (KAN-100); every other
+caller keeps `final=True`.
 
 ## Staying inside the free tier
 
@@ -104,7 +160,7 @@ from spending it:
 |---|---|
 | Python, per fingerprint (exception type, logger, innermost frame) | burst of 3, then 1 per 5 minutes (about 9K a month at the very worst) |
 | Python, per process | burst of 20, then 1 per minute |
-| BFF, per fingerprint (route, error name, message) | 5 per 5 minutes |
+| BFF, per fingerprint (route, error name, message; a database outage: its code alone) | 5 per 5 minutes |
 | Both | authorization denials are never counted |
 
 A dropped record is still logged everywhere else; it is only not counted again.

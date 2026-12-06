@@ -2,7 +2,7 @@
 
 ## Two-Tier Architecture
 
-Piloti uses a two-tier architecture consisting of a **Next.js Backend-for-Frontend (BFF)** on port 3000 and a **Python FastAPI backend** on port 8000.
+The workspace uses a two-tier architecture consisting of a **Next.js Backend-for-Frontend (BFF)** on port 3000 and a **Python FastAPI backend** on port 8000.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -34,15 +34,15 @@ Piloti uses a two-tier architecture consisting of a **Next.js Backend-for-Fronte
 │  Tier 2: Python FastAPI Backend (port 8000)                            │
 │                                                                         │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌──────────────────┐   │
-│  │  Research queue  │    │  Worker(s) (NAT)│    │  Uvicorn         │   │
-│  │  (port 8786)     │◄──►│  (NAT runtime)   │    │  FastAPI App    │   │
-│  │  Dashboard:8787  │    │                  │    │  (NAT + custom) │   │
+│  │  Research queue  │    │  Agent worker(s)│    │  Uvicorn         │   │
+│  │  (port 8786)     │◄──►│  (agent runtime) │    │  FastAPI App    │   │
+│  │  Dashboard:8787  │    │                  │    │  (app + custom) │   │
 │  └─────────────────┘    └─────────────────┘    └────────┬─────────┘   │
 │                                                         │              │
-│  NAT Framework (NeMo Agent Toolkit):                                │
+│  Agent runtime (external library):                                  │
 │  • LangGraph pipeline (researcher → clarify → deep research)        │
-│  • Knowledge Layer (LlamaIndex + ChromaDB) for RAG                  │
-│  • AIQ API worker for async job processing with SSE streaming       │
+│  • Knowledge Layer (LlamaIndex + Qdrant) for RAG                    │
+│  • Agent-host worker for async job processing with SSE streaming    │
 │                                                                       │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -58,26 +58,26 @@ The Node.js gateway (`server.js`) runs on port 3000 and serves as the single ent
 Key responsibilities of the BFF:
 
 1. **Authentication**: WorkOS AuthKit middleware (`proxy.ts`) enforces session-based auth. The `REQUIRE_AUTH` env var controls whether auth is required.
-2. **Collection scoping**: On WebSocket upgrade, the gateway fetches `/api/auth/websocket-scope` to compute the `X-Grid-Collection-Scope` header, which tells the Python backend which ChromaDB collections to search.
+2. **Collection scoping**: On WebSocket upgrade, the gateway fetches `/api/auth/websocket-scope` to authorize the person, project and conversation and sign the request-context envelope. Each turn then fetches its signed decision (`POST /api/internal/turn-decision`), whose shelves tell the Python backend which knowledge collections to search (ADR-0194).
 3. **File uploads**: Handles multipart uploads, validates against `FILE_UPLOAD_ACCEPTED_TYPES` and `FILE_UPLOAD_MAX_SIZE_MB`, then uploads to SeaweedFS and triggers backend ingestion.
 
 ### Tier 2: Python FastAPI Backend (port 8000)
 
-The backend uses the **NVIDIA NeMo Agent Toolkit (NAT)** framework with a custom startup script:
+The backend uses the agent runtime (**NVIDIA NeMo Agent Toolkit**, a third-party library) with a custom startup script:
 
-- **Entrypoint** (`entrypoint.py`): Launches the web server; research runs in the separate `GRID_ROLE=worker` container.
-- **Web server** (`start_web.py`): Loads the NAT YAML configuration, sets up environment variables, and runs uvicorn directly (bypassing `nat serve` to avoid asyncio event-loop conflicts).
-- **NAT runtime**: Provides the LangGraph-based pipeline: one answering agent (research) that decides per turn whether to escalate, a clarification step that confirms a research plan, and the deep research agent with citation verification.
+- **Entrypoint** (`entrypoint.py`): Launches the web server; research runs in the separate `PROCESS_ROLE=worker` container.
+- **Web server** (`start_web.py`): Loads the runtime's YAML configuration, sets up environment variables, and runs uvicorn directly (bypassing `nat serve` to avoid asyncio event-loop conflicts).
+- **Agent runtime**: Provides the LangGraph-based pipeline: one answering agent (research) that decides per turn whether to escalate, a clarification step that confirms a research plan, and the deep research agent with citation verification.
 
-The NAT framework is extended with:
+The agent runtime is extended with:
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| Knowledge API routes | `frontends/aiq_api/src/aiq_api/routes/` (collections, documents, ingest; mounted by `plugin.py`) | Collection CRUD, document management, file ingestion. (The old `src/aiq_agent/fastapi_extensions/` duplicate was deleted 2026-07-03.) |
-| AIQ API worker | `frontends/aiq_api/` | Async job processing with SSE streaming |
-| Knowledge layer | `sources/knowledge_layer/` | LlamaIndex-backed RAG with ChromaDB |
-| Custom auth utils | `src/aiq_agent/auth/` | JWT extraction, WorkOS token validation |
-| OIB sync | `src/aiq_agent/oib_sync.py`, `src/aiq_agent/corpus_store.py` | Base corpus in object storage + the `oib_corpus_files` table; queues one ingest-queue job for each file the index was not built from (SHA-256, chunk-format version); the ingest workers run it |
+| Knowledge API routes | `apps/agent-host/src/agent_host/routes/` (collections, documents, ingest; mounted by `plugin.py`) | Collection CRUD, document management, file ingestion. (The old `packages/agent/src/agent/fastapi_extensions/` duplicate was deleted 2026-07-03.) |
+| Agent-host worker | `apps/agent-host/` | Async job processing with SSE streaming |
+| Knowledge layer | `packages/knowledge-layer/` | LlamaIndex-backed RAG with Qdrant (ADR-0115) |
+| Custom auth utils | `packages/agent/src/agent/auth/` | JWT extraction, WorkOS token validation |
+| OIB sync | `packages/agent/src/agent/oib_sync.py`, `packages/agent/src/agent/corpus_store.py` | Base corpus in object storage + the `oib_corpus_files` table; queues one ingest-queue job for each file the index was not built from (SHA-256, chunk-format version); the ingest workers run it |
 
 ### Data Flow
 
@@ -89,12 +89,12 @@ Browser
   ▼
 Node.js Gateway
   │  1. Calls /api/auth/websocket-scope (internal HTTP to itself)
-  │  2. Gets X-Grid-Collection-Scope (base64url-encoded JSON list)
+  │  2. Signs the request-context envelope (no scope)
   │  3. Gets user identity (organizationId, userId, accessToken)
   ▼
 Python FastAPI
-  │  4. NAT context reads X-Grid-Collection-Scope header
-  │  5. Collection scoping resolves target collections
+  │  4. Fetches the turn's signed decision (POST /api/internal/turn-decision)
+  │  5. Collection scoping takes the decision's shelves
   │  6. LangGraph agent pipeline: intent → research → response
   │  7. SSE stream back through WebSocket
   ▼
@@ -114,7 +114,7 @@ Next.js BFF
   ▼
 Python FastAPI
   │  4. LlamaIndex ingestor chunks and embeds document
-  │  5. ChromaDB persists vectors
+  │  5. Qdrant persists vectors
   │  6. Document summary stored in PostgreSQL (document_metadata table)
   ▼
 Return: job_id for status polling
@@ -126,11 +126,11 @@ Return: job_id for status polling
 |---------|-----------|---------|
 | PostgreSQL | postgres:16-alpine | Job metadata, checkpoints, app state |
 | SeaweedFS | chrislusf/seaweedfs:3.80 | S3-compatible document storage |
-| ChromaDB | embedded in Python | Vector storage for embeddings |
+| Qdrant | qdrant/qdrant:v1.19.2 (a StatefulSet on Kubernetes, a service in Compose; ADR-0115) | Vector storage for embeddings and chunk text |
 
 ### Key Design Decisions
 
-1. **Next.js BFF pattern** (ADR-0003): The Next.js layer handles auth sessions, database access, and collection scoping. The Python backend remains stateless and trusts the `X-Grid-Collection-Scope` header.
+1. **Next.js BFF pattern** (ADR-0003): The Next.js layer handles auth sessions, database access, and collection scoping. The Python backend remains stateless and reads the scope only from what the BFF signed: a turn's decision or a request-context envelope (ADR-0194).
 2. **No asyncio.run()**: `start_web.py` runs uvicorn directly instead of using `nat serve`, avoiding the "event loop is already running" error.
 3. **Singleton ingestor**: The knowledge layer factory (`factory.py`) caches ingestor instances to preserve job state across requests and avoid duplicate TTL cleanup threads.
 4. **Custom WebSocket proxy**: `server.js` intercepts `/websocket` connections, enriches them with collection scope and auth context, then proxies to the Python backend.

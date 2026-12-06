@@ -1,0 +1,395 @@
+/**
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+import { artImage } from '@/lib/art'
+
+const mockMiddleware = vi.fn()
+const mockAuthkitMiddleware = vi.fn(() => mockMiddleware)
+
+vi.doMock('@workos-inc/authkit-nextjs', () => ({
+  authkitMiddleware: mockAuthkitMiddleware,
+}))
+
+describe('AuthKit v4 proxy', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMiddleware.mockReset()
+    vi.resetModules()
+  })
+
+  test('configures authkitMiddleware with public landing, AuthKit callback, and error pages allow-listed', async () => {
+    await import('./proxy')
+
+    expect(mockAuthkitMiddleware).toHaveBeenCalledWith(
+      expect.objectContaining({
+        middlewareAuth: expect.objectContaining({
+          unauthenticatedPaths: [
+            '/',
+            '/api/healthz',
+            '/api/health',
+            '/api/auth/callback',
+            '/api/auth/signin',
+            '/api/auth/websocket-scope',
+            '/auth/error',
+            '/api/internal/(.*)',
+            '/api/mcp',
+            '/api/a2a',
+            '/api/platform/mcp',
+            '/api/webhooks/posthog-support',
+            '/.well-known/(.*)',
+            '/api/documents/(.*)/image',
+            '/g',
+            '/g/(.*)',
+            '/api/guest/(.*)',
+          ],
+        }),
+      })
+    )
+  })
+
+  test('leaves icons, riso art, manifest and robots.txt outside the auth redirect', async () => {
+    const { config } = await import('./proxy')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+    const publicFiles = [
+      '/favicon.ico',
+      '/icon.svg',
+      '/apple-icon.png',
+      '/manifest.webmanifest',
+      '/robots.txt',
+      '/sw.js',
+      '/icons/icon-192.png',
+      new URL(artImage('vignetten/bauplatz/empty').src, 'http://localhost').pathname,
+    ]
+
+    for (const path of publicFiles) expect(matcher.test(path), path).toBe(false)
+    expect(matcher.test('/app/projects')).toBe(true)
+  })
+
+  test('leaves the view libraries outside the auth redirect, since a sandboxed view fetches them without cookies', async () => {
+    const { config } = await import('./proxy')
+    const { viewLibraryUrl } = await import('@/lib/html-views/libraries')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    expect(matcher.test(viewLibraryUrl('three', 'three.module.js'))).toBe(false)
+    expect(matcher.test('/view-libsx/a.js')).toBe(true)
+  })
+
+  test('lets only the exact public file names past, not paths that start like them', async () => {
+    const { config } = await import('./proxy')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+    for (const path of ['/sw.jsx', '/swxjs', '/sw.js/x', '/robots.txt.bak', '/favicon.ico/x', '/faviconxico', '/manifest.webmanifest/x']) {
+      expect(matcher.test(path), path).toBe(true)
+    }
+  })
+
+  test('leaves the first-party PostHog relay outside the auth redirect', async () => {
+    const { config } = await import('./proxy')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    for (const path of ['/ingest/e/', '/ingest/s/', '/ingest/flags/', '/ingest/static/recorder.js', '/ingest/array/phc_x/config.js']) {
+      expect(matcher.test(path), path).toBe(false)
+    }
+    expect(matcher.test('/ingestion')).toBe(true)
+    expect(matcher.test('/app/ingest/x')).toBe(true)
+  })
+
+  test('leaves the signed internal routes outside the proxy, and only them', async () => {
+    const { config } = await import('./proxy')
+    const { SIGNED_INTERNAL_PREFIX } = await import('@/lib/api/handler')
+    const matcher = new RegExp(`^${config.matcher[0]}$`)
+
+    for (const path of [`${SIGNED_INTERNAL_PREFIX}inbound-mail`, `${SIGNED_INTERNAL_PREFIX}any/nested/route`]) {
+      expect(matcher.test(path), path).toBe(false)
+    }
+    for (const path of ['/api/internal/memory', '/api/internal/signedx/inbound-mail', '/api/internal/signed', '/app/api/internal/signed/x']) {
+      expect(matcher.test(path), path).toBe(true)
+    }
+  })
+
+  test('delegates requests to the authkitMiddleware', async () => {
+    const { default: proxy } = await import('./proxy')
+    const request = { url: 'http://localhost:3000/api/v1/collections' } as never
+    const event = {} as never
+
+    await proxy(request, event)
+
+    expect(mockMiddleware).toHaveBeenCalledWith(request, event)
+  })
+})
+
+const AUTHORIZE =
+  'https://api.workos.com/user_management/authorize?client_id=test&redirect_uri=https%3A%2F%2Fapp.dev.piloti.at%2Fapi%2Fauth%2Fcallback'
+const VERIFIER_COOKIE = 'wos-auth-verifier-1a2b3c4d=sealed-state; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=lax'
+
+function authkitRedirect(cookies: string[] = []): Response {
+  const headers = new Headers({ location: AUTHORIZE })
+  for (const cookie of cookies) headers.append('set-cookie', cookie)
+  return new Response(null, { status: 307, headers })
+}
+
+type ProxyResponse = Response | null | undefined | void
+
+async function throughProxy(request: NextRequest, response: Response): Promise<ProxyResponse> {
+  const { default: proxy } = await import('./proxy')
+  mockMiddleware.mockResolvedValue(response)
+  return proxy(request, {} as never)
+}
+
+function locationOf(response: ProxyResponse): URL {
+  return new URL(response?.headers.get('location') ?? '', 'https://app.dev.piloti.at')
+}
+
+describe('a redirect that cannot complete', () => {
+  test('is replaced by our sign-in route when a client-side navigation asks for the page', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects/abc/chat?_rsc=1x&tab=files', {
+      headers: { accept: 'text/x-component', rsc: '1' },
+    })
+
+    const response = await throughProxy(request, authkitRedirect())
+
+    expect(response?.status).toBe(307)
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(locationOf(response).searchParams.get('returnPathname')).toBe('/app/projects/abc/chat?tab=files')
+  })
+
+  test('is replaced for a fetch that expects data but got a login page', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', {
+      headers: { accept: 'application/json' },
+    })
+
+    const response = await throughProxy(request, authkitRedirect())
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+  })
+
+  test('names the sign-in route by an absolute URL on the public origin', async () => {
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
+    const request = new NextRequest('http://frontend:3000/app/projects', { headers: { accept: 'application/json' } })
+
+    const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
+
+    expect(() => new URL(location)).not.toThrow()
+    expect(new URL(location).origin).toBe('https://app.dev.piloti.at')
+    expect(new URL(location).pathname).toBe('/api/auth/signin')
+    vi.unstubAllEnvs()
+  })
+
+  test('falls back to the request origin when no redirect URI is configured', async () => {
+    vi.stubEnv('WORKOS_REDIRECT_URI', '')
+    vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI', '')
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'application/json' } })
+
+    const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
+
+    expect(new URL(location).origin).toBe('https://app.dev.piloti.at')
+    vi.unstubAllEnvs()
+  })
+
+  test('is replaced even when AuthKit only clears a stale verifier', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects')
+    const clearing = 'wos-auth-verifier-1a2b3c4d=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=lax'
+
+    const response = await throughProxy(request, authkitRedirect([clearing]))
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+  })
+
+  test('is answered 303 for a non-GET so the browser fetches the sign-in page with GET', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { method: 'POST' })
+
+    const response = await throughProxy(request, authkitRedirect())
+
+    expect(response?.status).toBe(303)
+  })
+
+  test('carries what AuthKit was setting, and stays uncacheable', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects')
+    const clearing = 'wos-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=lax'
+
+    const response = await throughProxy(request, authkitRedirect([clearing]))
+
+    expect(response?.headers.getSetCookie()).toEqual([clearing])
+    expect(response?.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('a redirect that can complete', () => {
+  test('is left to AuthKit when it carries the verifier cookie', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'text/html' } })
+
+    const response = await throughProxy(request, authkitRedirect([VERIFIER_COOKIE]))
+
+    expect(response?.headers.get('location')).toBe(AUTHORIZE)
+  })
+
+  test('is left alone when it is a prefetch: nobody is waiting for a login on a speculative load', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', {
+      headers: { 'next-router-prefetch': '1' },
+    })
+
+    const response = await throughProxy(request, authkitRedirect())
+
+    expect(response?.headers.get('location')).toBe(AUTHORIZE)
+  })
+
+  test('is left alone when it is not a WorkOS authorization redirect', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects')
+    const landing = () => new Response(null, { status: 307, headers: { location: 'https://dev.piloti.at/sign-in' } })
+
+    const response = await throughProxy(request, landing())
+
+    expect(response?.headers.get('location')).toBe('https://dev.piloti.at/sign-in')
+  })
+})
+
+describe('a request that carries a session and is still sent to sign in', () => {
+  const SESSION = 'sealed-session-value'
+  const withSession = () =>
+    new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { cookie: `wos-session=${SESSION}` } })
+
+  test('is reported with its size, its kind and whether the redirect can complete', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await throughProxy(withSession(), authkitRedirect([VERIFIER_COOKIE]))
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('session cookie present'),
+      expect.objectContaining({
+        path: '/app/projects',
+        cookieBytes: SESSION.length,
+        redirectCarriesVerifier: true,
+      })
+    )
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(SESSION)
+    warn.mockRestore()
+  })
+
+  test('counts a session split across chunks as one, with its whole size', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const chunked = new NextRequest('https://app.dev.piloti.at/app/projects', {
+      headers: { cookie: 'wos-session.0=aaaa; wos-session.1=bb; wos-session-other=x' },
+    })
+
+    await throughProxy(chunked, authkitRedirect([VERIFIER_COOKIE]))
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('session cookie present'),
+      expect.objectContaining({ cookieBytes: 6, cookieChunks: 2 })
+    )
+    warn.mockRestore()
+  })
+
+  test('stays quiet for a signed-out request, which is the ordinary case', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await throughProxy(
+      new NextRequest('https://app.dev.piloti.at/app/projects'),
+      authkitRedirect([VERIFIER_COOKIE])
+    )
+
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  test('stays quiet when the redirect is not to WorkOS', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const landing = new Response(null, { status: 307, headers: { location: 'https://dev.piloti.at/sign-in' } })
+
+    await throughProxy(withSession(), landing)
+
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})
+
+describe('the signed_in cookie for the website', () => {
+  const ENV_KEYS = ['REQUIRE_AUTH', 'WORKOS_REDIRECT_URI', 'LANDING_URL', 'WORKOS_COOKIE_MAX_AGE'] as const
+  const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
+
+  beforeEach(() => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
+    vi.stubEnv('LANDING_URL', 'https://dev.piloti.at')
+    vi.stubEnv('WORKOS_COOKIE_MAX_AGE', undefined)
+  })
+
+  afterEach(() => {
+    for (const key of ENV_KEYS) {
+      if (saved[key] === undefined) vi.stubEnv(key, undefined)
+      else vi.stubEnv(key, saved[key])
+    }
+  })
+
+  const request = (cookie?: string, path = '/app/projects') =>
+    new NextRequest(`https://app.dev.piloti.at${path}`, cookie ? { headers: { cookie } } : undefined)
+  const passThrough = (cookies: string[] = []) => {
+    const headers = new Headers()
+    for (const cookie of cookies) headers.append('set-cookie', cookie)
+    return new Response(null, { status: 200, headers })
+  }
+  const signedInCookie = (response: ProxyResponse) =>
+    response?.headers.getSetCookie().find((cookie) => cookie.startsWith('signed_in=')) ?? null
+
+  test('is set on the parent domain when a request arrives with a session AuthKit kept', async () => {
+    const response = await throughProxy(request('wos-session=sealed'), passThrough())
+
+    expect(signedInCookie(response)).toBe(
+      `signed_in=1; Path=/; Max-Age=${60 * 60 * 24 * 400}; SameSite=Lax; Domain=dev.piloti.at; Secure`
+    )
+  })
+
+  test('is set for a session split into chunks, and after a refresh that rewrites it', async () => {
+    const refreshed = passThrough(['wos-session.0=new; Path=/; HttpOnly', 'wos-session.1=; Path=/; Max-Age=0'])
+
+    const response = await throughProxy(request('wos-session.0=a; wos-session.1=b'), refreshed)
+
+    expect(signedInCookie(response)).toMatch(/^signed_in=1;/)
+  })
+
+  test('is not written again while the browser already holds it', async () => {
+    const response = await throughProxy(request('wos-session=sealed; signed_in=1'), passThrough())
+
+    expect(signedInCookie(response)).toBeNull()
+  })
+
+  test('is cleared with its Domain and Path when a request arrives without a session', async () => {
+    const response = await throughProxy(request('signed_in=1', '/'), passThrough())
+
+    expect(signedInCookie(response)).toBe(
+      'signed_in=; Path=/; Max-Age=0; SameSite=Lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Domain=dev.piloti.at; Secure'
+    )
+  })
+
+  test('is cleared when AuthKit discards an expired or invalid session', async () => {
+    const clearing = passThrough(['wos-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=lax'])
+
+    const response = await throughProxy(request('wos-session=stale; signed_in=1', '/'), clearing)
+
+    expect(signedInCookie(response)).toMatch(/^signed_in=; Path=\/; Max-Age=0;/)
+  })
+
+  test('is cleared when AuthKit sends the request to sign in, on the rerouted answer', async () => {
+    const response = await throughProxy(request('wos-session=stale; signed_in=1'), authkitRedirect())
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(signedInCookie(response)).toMatch(/^signed_in=; Path=\/; Max-Age=0;/)
+  })
+
+  test('is never written when the website is not on the app’s parent domain', async () => {
+    vi.stubEnv('LANDING_URL', 'https://elsewhere.example')
+
+    const response = await throughProxy(request('wos-session=sealed'), passThrough())
+
+    expect(signedInCookie(response)).toBeNull()
+  })
+
+  test('is never written with auth switched off', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'false')
+
+    const response = await throughProxy(request('wos-session=sealed'), passThrough())
+
+    expect(signedInCookie(response)).toBeNull()
+  })
+})

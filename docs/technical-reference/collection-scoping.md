@@ -1,6 +1,6 @@
 # Collection Scoping
 
-Controls which ChromaDB collections are searched for each knowledge retrieval request. The scope is computed in the Next.js BFF and propagated to the Python backend via an HTTP header.
+Controls which knowledge collections are searched for each knowledge retrieval request. The scope is computed in the Next.js BFF and propagated to the Python backend via an HTTP header.
 
 ---
 
@@ -24,7 +24,7 @@ and dispatches it into `s_{conversationId}`, the listing and delete go through
 collection. The `/api/v1` proxy only reads an `s_` collection
 ([BFF routes](../api/bff-routes.md#chat-attachments-session-documents-adr-0047-phase-2)).
 
-The Archiv collection is injected in `buildCollectionScopeFromRequest` (which has `session.organizationId`) and passed to `computeCollectionScope` as `archivCollectionName`; it rides right after the base corpus, so every project in the org retrieves across the shared Archiv with no per-project configuration.
+The Archiv collection is injected in `buildCollectionScopeFromRequest` (which has `session.organizationId`) and passed to `computeCollectionScope` as `officeShelfCollectionName`; it rides right after the base corpus, so every project in the org retrieves across the shared Archiv with no per-project configuration.
 
 ---
 
@@ -40,16 +40,16 @@ The Archiv collection is injected in `buildCollectionScopeFromRequest` (which ha
 │    headerValue, projectId, conversationId}                       │
 └────┬─────────────────────────────────────────────────────────┬───┘
      │ HTTP (/api/v1, /api/jobs/async)                         │ WebSocket upgrade
-     │ X-Grid-Collection-Scope header                          │ calls /api/auth/websocket-scope
+     │ signed envelope (runs, jobs); no scope header            │ calls /api/auth/websocket-scope
      ▼                                                          ▼
 ┌────────────────────────────────────────────────────────────────┐
-│                   Python Backend (NAT context)                  │
+│                   Python Backend (runtime context)              │
 │                                                                  │
 │  get_collection_scope_from_context() → list[str] | None         │
-│    Reads X-Grid-Collection-Scope from Context.metadata.headers   │
+│    Reads the turn's decision, or a signed envelope's scope       │
 │                                                                  │
-│  get_collection_scope_from_context_or(config, session_id)        │
-│    → Falls back to config-based resolution if header missing     │
+│  resolve_scoped_collections(config, session_id)                  │
+│    → Falls back to config-based resolution if no signed scope    │
 │                                                                  │
 │  _resolve_target_collections(config, session_id) → list[str]     │
 │    → Legacy: use_fixed_collection, include_base_collection,      │
@@ -61,7 +61,7 @@ The Archiv collection is injected in `buildCollectionScopeFromRequest` (which ha
 
 ## Frontend: `collection-scope.ts`
 
-**File**: `frontends/ui/src/lib/collection-scope.ts`
+**File**: `apps/workspace/bff/retrieval-scope/collection-scope.ts`
 
 ### `computeCollectionScope(session, context)`
 
@@ -69,7 +69,7 @@ Builds an ordered deduplicated list of collection names:
 
 ```typescript
 function computeCollectionScope(
-  session: GridSession | null,
+  session: UserSession | null,
   context: ScopeContext
 ): string[]
 ```
@@ -77,7 +77,7 @@ function computeCollectionScope(
 **ScopeContext**:
 - `projectId?: string` — if present, adds `proj_{projectId}`
 - `conversationId?: string` — if present, adds `s_{conversationId}`
-- `baseCollection?: string` — defaults to `process.env.BASE_COLLECTION_NAME || 'oib_knowledge'`
+- `baseCollection?: string` — defaults to `BASE_CORPUS_COLLECTION` (`base_corpus`, `bff/retrieval-scope/collection-scope.ts`)
 - `restrictedCollections?: readonly string[]` — restricted-folder collections, placed right
   after the project collection. Only `buildCollectionScopeFromRequest` passes them, and only for
   an interactive chat turn; the session-less scheduled-run path (`jobs/service.ts`) never does
@@ -89,24 +89,32 @@ Encodes the scope array into a base64url-encoded header value:
 ```typescript
 function buildCollectionScopeHeader(scope: string[]): string
 // Example output: "WyJvaWJfa25vd2xlZGdlIiwicHJval8xMjMiLCJzX2FiYyJd"
-// Decodes to: ["oib_knowledge","proj_123","s_abc"]
+// Decodes to: ["base_corpus","proj_123","s_abc"]
 ```
 
 ---
 
 ## Frontend BFF: `collection-scope-request.ts`
 
-**File**: `frontends/ui/src/lib/collection-scope-request.ts`
+**File**: `apps/workspace/bff/retrieval-scope/collection-scope-request.ts`
 
 ### `buildCollectionScopeFromRequest(session, context)`
 
 The main entry point for SSE and WebSocket routes. It:
 
-1. Resolves the active project ID:
-   - Uses the explicit `projectId` from the request body if provided
-   - Otherwise reads `active_project_id` from the user's `user_preferences` Drizzle row
+1. Resolves the project from the conversation row (ADR-0193 rule 2):
+   - With a `conversationId` whose row exists, the row's `project_id` is the
+     project, `null` meaning none. A request `projectId` that differs is refused
+     with `ConversationProjectMismatchError` (403): a chat without a project
+     never reads the project the page has open.
+   - With no row yet (the first turn of a chat minted in the browser, ADR-0033),
+     the request's `projectId` is taken; `createConversation` stamps the same
+     one on the row.
+   - With no `conversationId` (deep research, runs), the request's `projectId`.
+   - With neither a conversation row nor a request project, no project. The
+     stored `active_project_id` preference is no longer read.
 
-2. Enforces project access via `requireProjectAccess(session, projectId, 'project:view')` when auth is required
+2. Enforces project access via `requireProjectAccess(session, projectId, CHAT_PERMISSIONS)` when auth is required
 
 3. Calls `computeCollectionScope` and `buildCollectionScopeHeader`
 
@@ -114,7 +122,7 @@ The main entry point for SSE and WebSocket routes. It:
 
 ```typescript
 async function buildCollectionScopeFromRequest(
-  session: GridSession | null,
+  session: UserSession | null,
   context: RequestContext
 ): Promise<{ scope: string[], headerValue: string, projectId?: string, conversationId?: string }>
 ```
@@ -143,10 +151,10 @@ shelf `project`, only when ALL of these hold:
   the whole project;
 - the session may read the folder (`effectiveFolderLevel` over the levels its
   folder roles give, ADR-0097: read from WorkOS by `heldFolderLevels` in
-  `lib/authz/folder-roles.ts`, cached for `GRID_AUTHZ_CACHE_TTL_MS`; a lookup
+  `lib/authz/folder-roles.ts`, cached for `AUTHZ_CACHE_TTL_MS`; a lookup
   that fails clears nothing);
 - everyone the conversation is shared with may read it too
-  (`restrictedCollectionsForChatScope` in `lib/conversations/restricted-use.ts`).
+  (`readableRestrictedCollections` in `lib/conversations/restricted-use.ts`, the same rule the agent's turn-start check `drawableRestrictedCollections` asks; the turn reads the audience once, through `lib/conversation-context`).
 
 The same rule gates the collection proxy: `/api/v1/collections/<name>` with a
 restricted name is authorized as its project's collection and then 404s unless
@@ -166,13 +174,13 @@ share and an admission cannot both go through:
 - at turn start the agent offers the restricted collections of its signed
   scope and gets back the ones it may draw on (`drawable`) and whether the
   conversation already recorded a folder (`recorded`). It binds the answer per
-  turn (`aiq_agent.knowledge.restricted_use`), and
+  turn (`agent.knowledge.restricted_use`), and
   `get_scoped_collections_from_context` keeps only the drawable ones, so every
   read path searches only what everyone reading the conversation may read. A
   thread shared since the socket was signed loses those collections from the
   next turn on; the socket is not closed;
 - a tool round's results are admitted before the model reads them
-  (`PilotiAgent._tools_node` → `admit_tool_results`); a result carrying a
+  (`ChatAgent._tools_node` → `admit_tool_results`); a result carrying a
   refused collection is replaced by a notice;
 - restricted memory served into the digest, and a subject document from a
   restricted folder, are admitted by the BFF before they are sent;
@@ -195,25 +203,14 @@ different thread over the same socket.
 
 ## WebSocket Scope
 
-**File**: `frontends/ui/server.js` (lines 198–258)
+**File**: `apps/workspace/server.js` (lines 198–258)
 
 During WebSocket upgrade (`/websocket` path):
 
 1. `server.js` parses `projectId` and `conversationId` from the WebSocket URL query string
-2. Calls `fetchCollectionScopeHeader()` which makes an internal HTTP GET to `http://127.0.0.1:{port}/api/auth/websocket-scope?projectId=...&conversationId=...`
-3. The `websocket-scope` route resolves the session from cookies, calls `buildCollectionScopeFromRequest`, and returns the header value
-4. `server.js` injects `x-grid-collection-scope` into the proxied WebSocket upgrade request headers
-5. Also forwards `x-grid-organization-id`, `x-grid-user-id`, and `authorization` (Bearer token) for user context
-
-**File**: `frontends/ui/src/app/api/auth/websocket-scope/route.ts`
-
-Internal endpoint that:
-- Reads `projectId` and `conversationId` from query params
-- Asks for an interactive chat scope (`interactiveChat: true`), the only scope that may carry
-  restricted-folder collections
-- Resolves the Piloti session from the encrypted WorkOS cookie
-- Enforces project access if auth is required
-- Returns JSON with `{ scope, header, organizationId, userId, accessToken }`
+2. Calls `fetchTurnContext()`, an internal HTTP GET to `http://127.0.0.1:{port}/api/auth/websocket-scope?projectId=...&conversationId=...`, memoised per cookie, project and conversation (`turnContextCache`)
+3. The `websocket-scope` route resolves the session from cookies and authorizes the person, the project and the conversation through `resolveTurnContext(..., { shelves: false })`: it decides no shelves, because a chat turn takes them from its signed decision (ADR-0194)
+4. `server.js` signs the turn context into the request-context envelope (`socketTurnHeaders`, no `collectionScope`) and forwards `authorization` (Bearer token) for user context; no plain scope header is sent
 
 On 401/403, the WebSocket connection is rejected with the appropriate status code.
 
@@ -222,59 +219,66 @@ On 401/403, the WebSocket connection is rejected with the appropriate status cod
 ## HTTP proxy routes
 
 There is no HTTP chat route: a chat turn runs on the WebSocket alone (ADR-0068). The HTTP proxies read `projectId` and
-`conversationId`, call `buildCollectionScopeFromRequest`, and include the header when proxying to the backend:
+`conversationId` and resolve the scope through the conversation-context module with kind `run`
+(`resolveConversationScope`, ADR-0194), which builds it with `buildCollectionScopeFromRequest` and never draws
+a restricted folder:
 
-```typescript
-const { headerValue } = await buildCollectionScopeFromRequest(session, {
-  projectId: body.projectId,
-  conversationId,
-})
-// Forwarded as: 'X-Grid-Collection-Scope': headerValue
-```
-
-The pattern is used in:
-- `frontends/ui/src/app/api/v1/[...path]/route.ts` — generic API proxy
-- `frontends/ui/src/app/api/jobs/async/[...path]/route.ts` — async job proxy
+- `apps/workspace/app/api/v1/[...path]/route.ts`: the generic API proxy (`scopeHeader`)
+- `apps/workspace/app/api/jobs/async/[...path]/route.ts`: the async job proxy (`jobScope`, signed by
+  `signJobRequestContext` in `apps/workspace/bff/jobs/request-envelope.ts`)
+- `apps/workspace/bff/runs/service.ts`: a run's cancel and document hand-off (`jobControlCaller`)
 
 ---
 
 ## Python: `scoping.py`
 
-**File**: `src/aiq_agent/knowledge/scoping.py`
+**File**: `packages/agent/src/agent/knowledge/scoping.py`
+
+### In a chat turn: the turn's decision (ADR-0194)
+
+A chat turn asks the BFF for its decision before it reads any scope
+(`POST /api/internal/turn-decision`, from `_run` in
+`packages/agent/src/agent/core/conversation_register.py`) and binds it for the
+turn (`packages/agent/src/agent/common/turn_decision.py`). While a turn is bound:
+
+- the scope is the decision's `may.shelves`, and the socket's scope is not read;
+- an empty decision stays empty: neither `scoping.py` nor
+  `knowledge_layer/search/scope.py` falls back to the config path;
+- without a decision the turn falls back to the socket envelope's scope only when
+  the envelope is signed and `INTERNAL_API_TOKEN` is set; with `REQUIRE_AUTH`
+  on it reads nothing otherwise;
+- the decision travels on every BFF call of the turn (`x-turn-decision`,
+  `x-turn-decision-signature`, added in `bff_http.send`), and the agent-api
+  narrows the audience by it: a chat shared since the turn was decided reads as
+  shared, one decided shared stays shared;
+- the restricted collections the turn may draw on are the decision's, so the
+  restricted-use pre-check no longer runs beside it; `admit` still reports what a
+  tool read.
+
+Outside a chat turn (runs, intake, external calls) no decision is bound: the
+reads below take the signed envelope, whose scope the BFF decided with the
+caller's kind (`contextKind`: `run`, `headless`, `external`).
 
 ### `get_collection_scope_from_context()`
 
-Reads and decodes the `X-Grid-Collection-Scope` header from NAT context:
+Returns the collection names of `get_scoped_collections_from_context()`: in a
+bound turn the decision's shelves (nothing without a decision); outside one the
+signed envelope's scope (`RequestContext.from_context` reads only a signed
+envelope), or `None` when there is none. A reader of another request's scope
+(job access, run renewal, document search) takes it through
+`signed_scope_names(context)`. No plain scope header is read.
 
-```python
-def get_collection_scope_from_context() -> list[str] | None:
-```
-
-- Accesses `Context.get().metadata.headers['x-grid-collection-scope']`
-- Base64url-decodes and JSON-parses the value
-- Validates it is a list of strings
-- Returns deduplicated list (preserving order), or `None` if missing/malformed
-
-### `get_collection_scope_from_context_or(config, session_id)`
-
-Tries the header-based scope first, falls back to legacy config-based resolution:
-
-```python
-def get_collection_scope_from_context_or(
-    config: Any,
-    session_id: str | None,
-) -> list[str]:
-```
-
-The fallback calls `_resolve_target_collections()` from the `knowledge_layer` register module.
+When the answer is `None`, `knowledge_layer/search/scope.py`
+(`resolve_scoped_collections`) and the inventory fall back to the legacy
+config path below; an empty signed scope stays empty.
 
 ---
 
 ## Python Legacy: `_resolve_target_collections()`
 
-**File**: `sources/knowledge_layer/src/register.py` (line 220)
+**File**: `packages/knowledge-layer/src/knowledge_layer/register.py` (line 220)
 
-Config-based collection resolution when no scope header is present:
+Config-based collection resolution when no signed scope is present:
 
 ```python
 def _resolve_target_collections(
@@ -302,36 +306,13 @@ This limit is relevant in multi-tenant or multi-project setups where many collec
 
 ---
 
-## Async Deep-Research Jobs: Collection-Scope Re-injection Gap (fixed 2026-07-16, `f8093a0`)
+## Async jobs
 
-The scope header described above governs synchronous chat requests. Async
-deep-research jobs are different: the `X-Grid-Collection-Scope` header is
-read **once, at job submit time**, in `piloti/conversation_register.py`, and
-carried through as a `collection_scope` field on the job payload rather than
-as a live header.
-
-When the research worker later runs the job, `frontends/aiq_api/src/aiq_api/jobs/runner.py:641`
-re-injects it into the worker's own request context **only when present**:
-
-```python
-if collection_scope is not None:
-    encoded = base64.urlsafe_b64encode(json.dumps(collection_scope).encode()).rstrip(b"=").decode()
-    # ... set back onto the header the worker's NAT context reads
-```
-
-If `collection_scope` is `None` at submit time (e.g. the request bypassed the
-BFF, or came from an older client that never set the header),
-`knowledge_retrieval` inside the worker has no header to read and falls back
-to `_resolve_target_collections()` — priority 2 in the table below — using
-**base collection + session collection only**. Because `project_collections`
-is `[]` in the shipped configs, project collections are **never** searched in
-that fallback for the affected job. The fallback behavior itself is
-unchanged — this is still a real degradation for the affected job — but it is
-no longer silent: the `elif` branch for `deep_research_agent` jobs now logs a
-one-time WARNING (job id, whether the request looked
-authenticated/project-scoped) at exactly the point re-injection would
-otherwise be skipped, so the gap is diagnosable from logs instead of
-invisible.
+A job's scope is its signed request-context envelope's (ADR-0194). The job
+payload carries none; `signed_job_scope` in
+`apps/agent-host/src/agent_host/jobs/submit.py` derives the project collection
+the job's access is keyed by from it. A deep-research job without an envelope
+logs a WARNING and reads the legacy config path below.
 
 ---
 
@@ -339,7 +320,8 @@ invisible.
 
 | Priority | Source | When |
 |----------|--------|------|
-| 1 (highest) | `X-Grid-Collection-Scope` header | Present on proxied HTTP requests and WebSocket upgrades |
-| 2 | `_resolve_target_collections()` config | Header absent (legacy/fallback) |
+| 0 (highest) | the turn's decision | A chat turn, once `turn-decision` answered |
+| 1 | the signed request-context envelope's `collectionScope` | A run, job or external call; never a plain header |
+| 2 | `_resolve_target_collections()` config | No decision and no signed envelope (legacy/fallback) |
 
-The header is always set for proxied HTTP requests (`/api/v1/*`, `/api/jobs/async/*`) and WebSocket upgrades. It is absent only when requests bypass the BFF or when the NAT context has no metadata headers.
+A chat turn's socket envelope signs no scope; the turn reads its decision.

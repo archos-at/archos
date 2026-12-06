@@ -1,16 +1,8 @@
-"""Markdown, text and CSV files with locators and lossless decoding (``llamaindex/text_formats``).
-
-These went through ``SimpleDirectoryReader``: one Document per file with no locator (the
-file was citable only as a whole, and ``read_passage`` could not open any part of it),
-read as UTF-8 with ``errors="ignore"`` -- a cp1252 CSV exported from Excel lost every
-umlaut and ß without a trace.
-"""
-
 from __future__ import annotations
 
 import pytest
-from knowledge_layer.llamaindex.text_formats import decode_text
-from knowledge_layer.llamaindex.text_formats import extract_text_format_documents
+from knowledge_layer.ingest import decode_text
+from knowledge_layer.ingest import extract_text_format_documents
 
 DIGEST = """# BIM-Modell: Wohnanlage Musterstraße
 
@@ -63,7 +55,6 @@ class TestDecoding:
         assert text.lstrip("\ufeff").startswith("Geschoßfläche")
 
     def test_bytes_no_codepage_defines_fall_back_to_latin1_not_to_nothing(self):
-        # 0x81 is undefined in cp1252 and invalid UTF-8.
         text, used = decode_text(b"Wand \x81 Decke")
         assert used == "latin-1"
         assert text == "Wand \x81 Decke"
@@ -72,9 +63,7 @@ class TestDecoding:
 class TestMarkdown:
     def test_one_section_per_heading_addressed_by_its_path(self, tmp_path):
         docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
-        ids = [doc.metadata.get("punkt_id") for doc in docs]
-        # The lone "#" heading is the document's title: its own text is addressed by it,
-        # and the chapters are addressed below it.
+        ids = [doc.metadata.get("clause_id") for doc in docs]
         assert ids == [
             "BIM-Modell: Wohnanlage Musterstraße",
             "Modellangaben",
@@ -83,27 +72,26 @@ class TestMarkdown:
             "Geschoße › 1. OG",
             "Materialien",
         ]
-        assert "punkt_depth" not in docs[0].metadata
+        assert "clause_depth" not in docs[0].metadata
 
     def test_chunks_carry_the_breadcrumb_and_no_page(self, tmp_path):
         docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
-        eg = next(doc for doc in docs if doc.metadata.get("punkt_id") == "Geschoße › EG")
+        eg = next(doc for doc in docs if doc.metadata.get("clause_id") == "Geschoße › EG")
         assert eg.text == "BIM-Modell: Wohnanlage Musterstraße › Geschoße › EG\n\nNettofläche 412 m²."
         assert "page_label" not in eg.metadata
-        assert eg.metadata["punkt_depth"] == 2
+        assert eg.metadata["clause_depth"] == 2
         assert eg.metadata["line_start"] > 1
 
     def test_a_heading_inside_a_code_fence_is_code(self, tmp_path):
         docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
-        assert not any("kein Heading" in (doc.metadata.get("punkt_id") or "") for doc in docs)
+        assert not any("kein Heading" in (doc.metadata.get("clause_id") or "") for doc in docs)
         assert any("# kein Heading" in doc.text for doc in docs)
 
     def test_a_heading_whose_content_is_in_subsections_still_has_its_chunk(self, tmp_path):
-        """It is what gives the Gliederung its chapter line."""
         docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
-        geschosse = [doc for doc in docs if doc.metadata.get("punkt_id") == "Geschoße"]
-        assert [doc.text for doc in geschosse] == ["BIM-Modell: Wohnanlage Musterstraße › Geschoße"]
-        assert geschosse[0].metadata["punkt_depth"] == 1
+        storeys = [doc for doc in docs if doc.metadata.get("clause_id") == "Geschoße"]
+        assert [doc.text for doc in storeys] == ["BIM-Modell: Wohnanlage Musterstraße › Geschoße"]
+        assert storeys[0].metadata["clause_depth"] == 1
 
     def test_section_order_is_document_order(self, tmp_path):
         docs = extract_text_format_documents(_write(tmp_path, "digest.md", DIGEST.encode()), "digest.md", 1)
@@ -117,7 +105,7 @@ class TestText:
         data = "\n\n".join(paragraphs).encode("cp1252")
         docs = extract_text_format_documents(_write(tmp_path, "notiz.txt", data), "notiz.txt", 1)
         assert len(docs) > 1
-        assert docs[0].metadata["punkt_id"].startswith("Zeile")
+        assert docs[0].metadata["clause_id"].startswith("Zeile")
         assert docs[0].metadata["line_start"] == 1
         assert docs[-1].metadata["line_end"] == 11
         assert all("auszuführen" in doc.text for doc in docs)
@@ -139,9 +127,9 @@ class TestCsv:
         assert len(docs) > 1
         assert all("| Raum | Fläche | Nutzung |" in doc.text for doc in docs)
         assert "| Büro 0 | 0,5 m² | Besprechung für Größere Gruppen |" in docs[0].text
-        assert docs[0].metadata["punkt_id"].startswith("Zeilen 2-")
-        assert docs[-1].metadata["punkt_id"].endswith("-201")
-        assert docs[0].text.startswith(f"räume.csv, {docs[0].metadata['punkt_id']} (Teil 1 von {len(docs)})")
+        assert docs[0].metadata["clause_id"].startswith("Zeilen 2-")
+        assert docs[-1].metadata["clause_id"].endswith("-201")
+        assert docs[0].text.startswith(f"räume.csv, {docs[0].metadata['clause_id']} (Teil 1 von {len(docs)})")
 
     def test_row_ranges_tile_the_file(self, tmp_path):
         rows = ["a,b"] + [f"{n},x" for n in range(300)]
@@ -153,7 +141,7 @@ class TestCsv:
     def test_a_quoted_newline_keeps_line_numbers_true(self, tmp_path):
         data = b'Raum,Notiz\nA,"zwei\nZeilen"\nB,eins\n'
         docs = extract_text_format_documents(_write(tmp_path, "t.csv", data), "t.csv", 1)
-        assert docs[0].metadata["punkt_id"] == "Zeilen 2-4"
+        assert docs[0].metadata["clause_id"] == "Zeilen 2-4"
 
 
 class TestRouting:
@@ -163,18 +151,13 @@ class TestRouting:
     def test_the_original_name_decides_over_the_temp_path(self, tmp_path):
         path = _write(tmp_path, "tmpabc123", b"# Titel\n\n## Teil\n\nText.")
         docs = extract_text_format_documents(path, "notiz.md", 1)
-        assert [doc.metadata.get("punkt_id") for doc in docs] == ["Teil"]
-
-
-# =============================================================================
-# Through the ingest job: the reader the job uses, and what the file result says.
-# =============================================================================
+        assert [doc.metadata.get("clause_id") for doc in docs] == ["Teil"]
 
 
 @pytest.fixture
 def summary_db(tmp_path):
-    from aiq_agent.knowledge import configure_summary_db
-    from aiq_agent.knowledge import factory
+    from agent.knowledge import configure_summary_db
+    from agent.knowledge import factory
 
     factory._document_metadata_store = None
     configure_summary_db(f"sqlite:///{tmp_path / 'summaries.db'}")
@@ -183,16 +166,15 @@ def summary_db(tmp_path):
 
 
 @pytest.fixture
-def ingestor(tmp_path, monkeypatch):
-    from unittest.mock import MagicMock
+def ingestor(tmp_path, monkeypatch, qdrant_store):
+    from knowledge_layer.ingest import LlamaIndexIngestor
+    from knowledge_layer_testing.vector_store import FakeEmbedder
+    from knowledge_layer_testing.vector_store import capture_indexed_documents
 
-    from knowledge_layer.llamaindex.adapter import LlamaIndexIngestor
-
-    ing = LlamaIndexIngestor({"persist_dir": str(tmp_path / "chroma"), "generate_summary": False})
-    ing._embed_model = MagicMock()
+    ing = LlamaIndexIngestor({"generate_summary": False})
+    ing._embed_model = FakeEmbedder()
     ing._initialized = True
-    monkeypatch.setattr("llama_index.core.VectorStoreIndex", MagicMock())
-    monkeypatch.setattr("llama_index.core.Settings", MagicMock())
+    capture_indexed_documents(monkeypatch, into=_INDEXED)
     return ing
 
 
@@ -209,10 +191,11 @@ def _run(ing, path: str, name: str):
     raise AssertionError("ingestion job did not terminate in time")
 
 
-def _indexed():
-    import llama_index.core
+_INDEXED: list[list] = []
 
-    return [doc for call in llama_index.core.VectorStoreIndex.from_documents.call_args_list for doc in call.args[0]]
+
+def _indexed():
+    return [doc for documents in _INDEXED for doc in documents]
 
 
 class TestThroughTheIngestJob:
@@ -222,7 +205,7 @@ class TestThroughTheIngestJob:
 
         assert status.file_details[0].status == "success", status.file_details[0].error_message
         docs = _indexed()
-        assert [doc.metadata["punkt_id"] for doc in docs] == ["Zeilen 2-3"]
+        assert [doc.metadata["clause_id"] for doc in docs] == ["Zeilen 2-3"]
         assert "| Großraum | 80 m² |" in docs[0].text
         assert docs[0].metadata["source_encoding"] == "cp1252"
 
@@ -230,7 +213,7 @@ class TestThroughTheIngestJob:
         self, tmp_path, ingestor, summary_db, monkeypatch
     ):
         openpyxl = pytest.importorskip("openpyxl")
-        from knowledge_layer.llamaindex import office_extractors
+        from knowledge_layer.ingest import office_extractors
 
         monkeypatch.setattr(office_extractors, "MAX_TABLE_ROWS", 10)
         workbook = openpyxl.Workbook()

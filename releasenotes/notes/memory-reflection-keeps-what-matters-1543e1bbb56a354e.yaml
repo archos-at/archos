@@ -1,4 +1,6 @@
 ---
+# area: office-knowledge
+# date: 2026-09-09
 fixes:
   - >
     Notes taken automatically after an answer now record how important they are,

@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-28
 fixes:
   - >
     Uploading a large folder to the Archiv or to a project no longer stops

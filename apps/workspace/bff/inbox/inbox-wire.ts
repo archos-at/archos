@@ -1,0 +1,60 @@
+import { z } from 'zod'
+import { INBOX_ITEM_TYPES } from '@/lib/inbox/inbox-vocabulary'
+import { canonicalInboxType, INBOX_LIST_FILTERS, INBOX_LIST_LIMIT } from '@/lib/inbox/types'
+
+export const inboxListQuerySchema = z.object({
+  filter: z
+    .enum(INBOX_LIST_FILTERS)
+    .optional()
+    .describe('The slice; `all` (unarchived) is the default.'),
+  type: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? canonicalInboxType(value) : value),
+      z.enum(INBOX_ITEM_TYPES),
+    )
+    .optional()
+    .describe('Only this item type.'),
+  projectId: z
+    .string()
+    .guid()
+    .optional()
+    .describe('Only items about this project or its conversations and documents.'),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(INBOX_LIST_LIMIT)
+    .default(INBOX_LIST_LIMIT)
+    .describe(`Page size (default and most ${INBOX_LIST_LIMIT}).`),
+  cursor: z.string().min(1).max(200).optional().describe('The previous `nextCursor`.'),
+})
+
+export const unreadAnchorsQuerySchema = z.object({
+  resourceType: z.literal('document'),
+  resourceId: z.string().min(1).max(200),
+})
+
+export const markReadSchema = z.union([
+  z.object({ itemIds: z.array(z.guid()).min(1).max(INBOX_LIST_LIMIT) }).strict(),
+  z.object({ all: z.literal(true) }).strict(),
+  z
+    .object({
+      resourceType: z.literal('document'),
+      resourceId: z.string().min(1).max(200),
+      anchorId: z.string().min(1).max(200),
+    })
+    .strict(),
+  z
+    .object({
+      resourceType: z.literal('document'),
+      resourceId: z.string().min(1).max(200),
+      marksSet: z.literal(true),
+    })
+    .strict(),
+])
+
+export const archiveAllSchema = z.object({ all: z.literal(true) }).strict()
+
+export const unarchiveAllSchema = z.object({ archivedAt: z.iso.datetime() }).strict()
+
+export const markUnreadSchema =z.object({ itemIds: z.array(z.guid()).min(1).max(INBOX_LIST_LIMIT) }).strict()

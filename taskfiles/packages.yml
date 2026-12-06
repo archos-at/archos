@@ -1,0 +1,17 @@
+version: '3'
+
+tasks:
+  pkg:install:
+    desc: Install the standalone packages' own toolchains (own lockfiles, outside every workspace)
+    cmds:
+      - uv sync --project packages/ifc-spatial-py --all-extras
+
+  pkg:test:py:
+    desc: 'packages/ifc-spatial-py: pytest against its own uv.lock (636 tests, ~2 min on four workers)'
+    cmds:
+      - uv run --project packages/ifc-spatial-py --all-extras pytest packages/ifc-spatial-py/tests -q -n logical --dist loadfile
+
+  pkg:test:
+    desc: The standalone package suite (packages/ifc-spatial-py)
+    cmds:
+      - task: pkg:test:py

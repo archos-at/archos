@@ -1,18 +1,11 @@
-"""The ingest hook of the permitting memory: when a Bescheid's permit record is extracted.
-
-``LlamaIndexIngestor._remember_permit`` runs once the tags are known. It reads the
-tag decision and the job's identity, never the text, and a fault or a slow model
-costs the record and not the file.
-"""
-
 from __future__ import annotations
 
 import time
 from types import SimpleNamespace
 
 import pytest
-from knowledge_layer.llamaindex import adapter as adapter_module
-from knowledge_layer.llamaindex.adapter import LlamaIndexIngestor
+from knowledge_layer.ingest import LlamaIndexIngestor
+from knowledge_layer.ingest import limits
 
 
 def _page(label: str | None, text: str) -> SimpleNamespace:
@@ -21,7 +14,6 @@ def _page(label: str | None, text: str) -> SimpleNamespace:
 
 @pytest.fixture()
 def forgotten(monkeypatch):
-    """The records the hook asked the BFF to drop: (document_id, collection, file_name)."""
     seen: list[tuple] = []
 
     def store(organization_id, document_id, collection, file_name, model, record):
@@ -29,7 +21,7 @@ def forgotten(monkeypatch):
         seen.append((document_id, collection, file_name))
         return True
 
-    monkeypatch.setattr("aiq_agent.knowledge.permit_records_client.store_permit_record", store)
+    monkeypatch.setattr("agent.knowledge.permit_records_client.store_permit_record", store)
     return seen
 
 
@@ -41,7 +33,7 @@ def calls(monkeypatch, forgotten):
         seen.append({"pages": pages, "llm": llm, **kwargs})
         return True
 
-    monkeypatch.setattr("aiq_agent.knowledge.permit_extraction.extract_and_store_permit_record", extract_and_store)
+    monkeypatch.setattr("agent.knowledge.permit_extraction.extract_and_store_permit_record", extract_and_store)
     return seen
 
 
@@ -55,7 +47,7 @@ def _ingestor(*, enabled: bool = True, llm: object | None = "llm") -> LlamaIndex
 CONFIG = {"organization_id": "org_1", "document_id": "d1"}
 
 
-def test_a_bescheid_is_extracted_over_its_pages_and_stored_for_its_document(calls):
+def test_a_permit_decision_is_extracted_over_its_pages_and_stored_for_its_document(calls):
     pages = [_page("1", "Seite eins"), _page("2", "Seite zwei")]
 
     _ingestor()._remember_permit(CONFIG, "proj_1", "Bescheid.pdf", ["Bescheid", "Brandschutz"], pages)
@@ -74,7 +66,6 @@ def test_a_bescheid_is_extracted_over_its_pages_and_stored_for_its_document(call
 
 @pytest.mark.parametrize("tags", [["Gutachten"], ["Grundriss", "Brandschutz"]])
 def test_a_document_the_tags_type_as_something_else_is_not_read_and_its_old_record_is_dropped(calls, forgotten, tags):
-    # A re-typed document must stop answering as a permit: its record goes, without a model call.
     _ingestor(enabled=False, llm=None)._remember_permit(CONFIG, "proj_1", "f.pdf", tags, [_page("1", "x")])
     assert calls == []
     assert forgotten == [("d1", "proj_1", "f.pdf")]
@@ -82,19 +73,14 @@ def test_a_document_the_tags_type_as_something_else_is_not_read_and_its_old_reco
 
 @pytest.mark.parametrize("tags", [None, [], ["Brandschutz"], ["Sonstiges", "Brandschutz"]])
 def test_no_tag_decision_is_no_reason_to_drop_a_record(calls, forgotten, tags):
-    # None: the tagger timed out or failed, the classifier abstained, or summaries are off. Placement
-    # re-ingests on every move, so dropping here would erase a real Bescheid's record whenever the
-    # tagger was slow. An empty list decided nothing; discipline tags alone are what the fallback
-    # leaves of ["Baubescheid", "Brandschutz"] (the off-vocabulary type is dropped); and Sonstiges
-    # is the type picked when unsure.
     _ingestor()._remember_permit(CONFIG, "proj_1", "Bescheid.pdf", tags, [_page("1", "x")])
     assert forgotten == []
     assert calls == []
 
 
 def test_a_bff_that_never_answers_the_drop_does_not_stall_the_ingest(monkeypatch):
-    monkeypatch.setattr(adapter_module, "PERMIT_RECORD_DROP_TIMEOUT_SECONDS", 0.2)
-    monkeypatch.setattr("aiq_agent.knowledge.permit_records_client.store_permit_record", lambda *a, **k: time.sleep(5))
+    monkeypatch.setattr(limits, "PERMIT_RECORD_DROP_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr("agent.knowledge.permit_records_client.store_permit_record", lambda *a, **k: time.sleep(5))
 
     started = time.monotonic()
     _ingestor()._remember_permit(CONFIG, "proj_1", "f.pdf", ["Gutachten"], [_page("1", "x")])
@@ -118,15 +104,14 @@ def test_nothing_runs_without_the_job_identity_or_the_summary_model(calls, forgo
 
 
 def test_without_the_job_identity_no_record_is_dropped_either(calls, forgotten):
-    # The corpus sync names no BFF row: there is no record to address.
     _ingestor()._remember_permit({"organization_id": "org_1"}, "proj_1", "f.pdf", ["Gutachten"], [_page("1", "x")])
     assert forgotten == []
 
 
 def test_a_model_that_never_answers_does_not_stall_the_ingest(monkeypatch):
-    monkeypatch.setattr(adapter_module, "PERMIT_RECORD_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(limits, "PERMIT_RECORD_TIMEOUT_SECONDS", 0.2)
     monkeypatch.setattr(
-        "aiq_agent.knowledge.permit_extraction.extract_and_store_permit_record", lambda *a, **k: time.sleep(5)
+        "agent.knowledge.permit_extraction.extract_and_store_permit_record", lambda *a, **k: time.sleep(5)
     )
 
     started = time.monotonic()
@@ -139,6 +124,6 @@ def test_a_fault_in_the_extraction_does_not_reach_the_ingest(monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr("aiq_agent.knowledge.permit_extraction.extract_and_store_permit_record", boom)
+    monkeypatch.setattr("agent.knowledge.permit_extraction.extract_and_store_permit_record", boom)
 
     _ingestor()._remember_permit(CONFIG, "proj_1", "f.pdf", ["Bescheid"], [_page("1", "x")])

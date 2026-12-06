@@ -11,30 +11,27 @@ runs:
   using: composite
   steps:
     - name: Setup Python
-      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: ${{ inputs.python-version }}
 
     - name: Setup uv
-      uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
-        enable-cache: true
+        enable-cache: false
+
+    - name: Restore the synced venv
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .venv
+        key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ github.workspace }}-${{ hashFiles('uv.lock', 'pyproject.toml', '**/pyproject.toml') }}
 
     - name: Create venv and sync dev deps
       shell: bash
-      # Pass the input through env rather than interpolating ${{ }} straight into
-      # the run script — avoids the shell-injection pattern Semgrep flags
-      # (run-shell-injection), even though this input is CI-controlled today.
       env:
         PYTHON_VERSION: ${{ inputs.python-version }}
-        # uv's default hard-link install leaves nltk's bundled corpora with
-        # st_nlink>=2. nltk pathsec then refuses to open them (CWE-59), which
-        # is how llama-index's SentenceSplitter dies on any path that actually
-        # splits — the retrieval harness (`task be:eval:retrieval`, now a local
-        # tool) is where it was first hit, and production splits too. Copy mode
-        # is the install that matches how those files have to be read.
-        # A venv built before copy mode: `UV_LINK_MODE=copy uv sync --group dev --reinstall`.
         UV_LINK_MODE: copy
       run: |
-        uv venv --python "$PYTHON_VERSION" .venv
+        [ -x .venv/bin/python ] || uv venv --python "$PYTHON_VERSION" .venv
         uv sync --group dev

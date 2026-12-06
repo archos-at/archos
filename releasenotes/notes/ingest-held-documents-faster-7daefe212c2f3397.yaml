@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-10-19
+improvements:
+  - >
+    Uploads finish sooner. A document the content check turns away no longer
+    spends time reading its tables first.

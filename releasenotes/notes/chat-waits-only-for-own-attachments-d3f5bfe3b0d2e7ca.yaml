@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-11-12
+fixes:
+  - >
+    A chat question no longer waits up to twenty seconds while a colleague's
+    upload to the project or the office filing is still being read; only a
+    file you attached to the conversation itself holds the answer.

@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import io
+
+import knowledge_layer.view_image as view
+import pypdfium2 as pdfium
+import pytest
+
+from agent_testing.canvas import answering
+
+
+def _pdf() -> bytes:
+    doc = pdfium.PdfDocument.new()
+    doc.new_page(595, 842)
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def stored(monkeypatch):
+    asked: list[tuple[str, str]] = []
+
+    async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
+        asked.append((collection, file_name))
+        return ("key", None) if collection == "proj_1" else None
+
+    monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
+    monkeypatch.setenv("VLM_API_KEY", "sk-test")
+    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_resolve_storage_location", locate)
+    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setattr(view, "turn_sees", _sees)
+    return asked
+
+
+@pytest.fixture(autouse=True)
+def room(monkeypatch, calls):
+    answering(monkeypatch, calls, {"ok": True})
+    return calls
+
+
+async def _sees():
+    return True

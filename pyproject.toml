@@ -1,204 +1,46 @@
-[build-system]
-build-backend = "setuptools.build_meta"
-requires = ["setuptools>=83.0.0", "setuptools-scm>=10.2.1"]
-
-[tool.setuptools]
-package-dir = {"" = "src"}
-
-[tool.setuptools.package-data]
-"aiq_agent.agents.deep_researcher" = ["skills/**/*"]
-
-[project]
-name = "aiq-agent"
-version = "2.0.0"
-description = "NVIDIA AI-Q Blueprint - An enterprise-grade agent for intelligent research assistance"
-readme = "README.md"
-# 3.14.1, not 3.14: uv lets a pre-release interpreter satisfy `>=3.14`, and on
-# 3.14.0rc2 pydantic calls `typing._eval_type` with `prefer_fwd_module`, a
-# keyword that landed after rc2, so every backend test died at import.
-requires-python = ">=3.14.1,<3.15"
-license = {text = "Apache-2.0"}
-dependencies = [
-    "nvidia-nat-core==1.9.0",
-    "nvidia-nat[async-endpoints,phoenix,mcp]==1.9.0",
-    # `[openai]` only: every LLM runs as `_type: openai`, and `[langchain]` on
-    # the meta package is `[all]`, nine provider stacks we never import.
-    "nvidia-nat-langchain[openai]==1.9.0",
-    "nvidia-nat-eval==1.9.0",
-    "nvidia-nat-profiler==1.9.0",
-    "deepagents>=0.6.12",
-    "langgraph-checkpoint-postgres>=3.0.0",
-    "langgraph-checkpoint-sqlite>=2.0.0",
-    "langchain-modal==0.0.5",
-    "psycopg[binary]>=3.3.4",
-    "asyncpg>=0.29.0",
-    "redis>=5.0.0,<7",
-    "aiosqlite>=0.19.0",
-    "aiofiles>=23.0.0",
-    "python-multipart>=0.0.27,<0.1",
-    "knowledge-layer[all]",
-    # Prompt management only (`common/prompt_store.py`): constructed with
-    # `tracing_enabled=False`, so it never registers a tracer provider or hangs
-    # a span processor on ours. Traces keep going out through NAT + the OTel
-    # collector.
-    "langfuse>=4.15.3,<5",
-    # CVE version floors for transitive dependencies
-    "cryptography>=50.0.0,<51",
-    "pillow>=12.2.0,<13",
-    "pygments>=2.20.0,<3",
-    "a2ui-core==0.1.1",
-    # Arrives through nvidia-nat-langchain[openai]; the floor is ours. Below 1.6.6 a
-    # STREAMED Responses call drops the model's encrypted reasoning items, so
-    # every tool round thinks from scratch and nothing fails
-    # (docs/contributing/gotchas.md, a0ec99d2).
-    "langchain-openai>=1.6.6",
-    # 7.59 reads POSTHOG_RELEASE_ID, which links an exception to its release.
-    "posthog>=7.59,<8",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=9.1.1",
-    "pytest-asyncio>=0.21.0",
-    "pytest-cov>=4.1.0",
-    "pytest-env>=1.1.0",
-    "pre-commit>=3.5.0",
-    "ruff~=0.16.9",
-    "yapf>=0.40.0",
-    "mypy>=2.3.0",
-    "fakeredis[lua]>=2.20.0",
-]
-docs = [
-    "sphinx>=7.0",
-    "myst-parser>=3.0",
-    "sphinx-copybutton>=0.5",
-    "sphinx-mermaid>=0.0.8",
-    "sphinx-rtd-theme>=2.0",
-    "sphinx-autobuild>=2025.8.25",
-    "nvidia-sphinx-theme>=0.0.9.post1",
-    "sphinx-design>=0.7.0",
-    "sphinxcontrib-mermaid>=2.0.3",
-]
-viz = [
-    "pygraphviz>=2.0",
-]
-
-# -----------------------------------------------------------------------------
-# Workspace members are installed via: uv sync
-# Individual packages: uv pip install -e ./frontends/cli
-# See [tool.uv.workspace] below for auto-discovered packages
-# -----------------------------------------------------------------------------
-
-[project.entry-points."aiq_api.validators"]
-workos = "aiq_agent.auth.workos_validator:get_validators"
-
-[project.entry-points."nat.plugins"]
-# `aiq_researcher*` and not `aiq_piloti*` although the package moved to
-# `agents/piloti`: a plugin entry-point name is what a deployment's
-# `NAT_PLUGIN_*` allow/deny lists and the installed dist-info carry, and a
-# stale `<pkg>.egg-info/entry_points.txt` from an older checkout is exactly the
-# ModuleNotFoundError-from-nowhere in `docs/contributing/gotchas.md`. Only the
-# module paths move.
-aiq_researcher_conversation = "aiq_agent.agents.piloti.conversation_register"
-aiq_researcher = "aiq_agent.agents.piloti.register"
-aiq_deep_researcher = "aiq_agent.agents.deep_researcher.register"
-aiq_data_source_registry = "aiq_agent.common.data_source_registry"
-aiq_project_memory = "aiq_agent.memory.register"
-aiq_cards = "aiq_agent.cards.register"
-aiq_bim = "aiq_agent.tools.bim.register"
-# The spatial half of the BIM surface (`ifc_measure`). A second entry point
-# rather than an import from `register`: NAT discovers plugins by loading the
-# module a plugin names, so the fast metadata tool and the geometry tool stay
-# independently loadable — and `ifc_query` keeps working on a deployment where
-# the spatial engine (ifcopenshell, shapely) is not installed at all.
-aiq_bim_measure = "aiq_agent.tools.bim.measure_register"
-# The write-side workspace tool, `propose_file_change` (move, rename,
-# create_folder, assign as one `operation` argument).
-aiq_files = "aiq_agent.tools.files.register"
-# The working directory's door into the project (`file_draft`, which files a
-# draft and, with `submit`, sends it for review). Its OTHER four verbs are stock
-# DeepAgents tools bound directly by Piloti's register and are not NAT
-# functions at all, so this entry point covers exactly the one that calls the BFF.
-aiq_documents = "aiq_agent.tools.documents.register"
-# Delegation (`create_task`). Its own entry point rather than a member of
-# `aiq_documents`: the two call different BFF routes with different contracts,
-# and a deployment that turns one off must be able to keep the other.
-aiq_tasks = "aiq_agent.tools.tasks.register"
-# Cross-project lookups for a chat, shared or solo (`project_lookup`, ADR-0094). Its own
-# entry point: it imports the knowledge layer's lane fan-out lazily, and a
-# deployment without the lookups must keep every other tool.
-aiq_cross_project = "aiq_agent.tools.cross_project.register"
-# Grid telemetry `_type`s named in the shipped YAML. They register at import
-# via NAT decorators and used to ride in on `chat_researcher.register`. After
-# that package dissolved, `load_config` in a clean interpreter (the container's
-# `start_web.py`) raised ValidationError and the pod CrashLoopBackOff'd.
-# Discovery loads `nat.plugins`; without these they do not exist at runtime.
-# The RIS chat surface (`ris_lookup`). The three older RIS tools ride in on
-# `ris-adapter`'s own entry point (`sources/ris_adapter/pyproject.toml`); this
-# one is separate because `ris_adapter.lookup` hard-imports the knowledge layer
-# for the passage bound and the lane fan-out, and a deployment without it must
-# lose this tool alone rather than `ris_search` and `ris_fetch_document` with
-# it — the `aiq_bim_measure` split, for the same reason.
-aiq_ris_lookup = "ris_adapter.lookup"
-aiq_otel_logs = "aiq_agent.observability.otlp_logging_method"
-aiq_otel_redaction = "aiq_agent.observability.otel_header_redaction_exporter"
-
 [tool.pytest.ini_options]
-testpaths = ["tests", "sources/**/tests"]
-# `-m "not live"`: a test that calls a real model runs only when asked for by
-# name (`task be:eval:turn-shapes` passes `-m live`, and a later `-m` replaces
-# this one). A key that happens to be in the shell is not that request: before
-# this, `task verify` spent model tokens on any machine that had one.
-addopts = "--import-mode=importlib -m 'not live'"
-# Makes `from tests.conftest import ...` (the shared provider-contract double)
-# resolve the same way under every invocation — `python -m pytest`, the bare
-# `pytest` console script, and an IDE runner — instead of
-# depending on which of those happens to put the repo root on sys.path.
-#
-# `src` is the same guard for `aiq_agent`. The venv installs it editable from
-# whichever checkout ran `uv sync`, so a bare `pytest` in a worktree without its
-# own venv tested the MAIN checkout's code while everything passed. This puts
-# the checkout's own `src/` ahead of that install (the editable `.pth` is
-# appended to sys.path, so it loses). `knowledge_layer` is a finder-style
-# editable and is NOT covered by this; see docs/contributing/gotchas.md.
-pythonpath = [".", "src"]
+testpaths = [
+    "tests",
+    "evals",
+    "packages/agent/tests",
+    "packages/knowledge-layer/tests",
+    "packages/public-sources/tests",
+    "packages/ris-adapter/tests",
+    "packages/tavily-web-search/tests",
+]
+addopts = "--import-mode=importlib -m 'not live and not code_runner'"
+pythonpath = [".", "packages/agent/src", "apps/agent-host/src", "evals/oib-retrieval/src", "packages/knowledge-layer/testing", "packages/ris-adapter/testing", "packages/public-sources/testing", "packages/agent/tests/testing"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 markers = [
-  # Calls a real model through OpenRouter. Deselected by `addopts` above, which
-  # is how the default run, `task verify` and every PR job stay model-free
-  # whatever the shell holds; selected with `-m live`, and then each such test
-  # still skips itself without OPENROUTER_API_KEY.
-  # `.github/workflows/turn-shapes-live.yml` runs them with the key.
   "live: needs a real model behind OPENROUTER_API_KEY; deselected unless -m live",
+  "code_runner: starts the real code runner; deselected unless -m code_runner",
 ]
 
 
 [tool.ruff]
-# Set the maximum line length to 120.
+src = [".", "packages/agent/src"]
 line-length = 120
-target-version = "py311"
+target-version = "py314"
+[tool.ruff.per-file-target-version]
+"ci/**/*.py" = "py312"
+"scripts/check_*.py" = "py312"
+"scripts/release_notes*.py" = "py312"
 
 [tool.ruff.lint]
 
 select = [
-  # The E, F, W categories are flake8 rules.
   "E",
   "F",
   "W",
-  # Enable isort support
   "I",
-  # Enable partial pylint support
   "PL",
-  # Enable pyupgrade support
   "UP",
-  # banned-api: NAT internals that `nat.plugin_api` re-exports (below)
   "TID251",
 ]
 
 extend-ignore = [
   "PLC0415", # Allow lazy imports inside functions
-  # Disable all the "too-*" checks, as they are too strict for our codebase
   "PLR0904", # too-many-public-methods
   "PLR0911", # too-many-return-statements
   "PLR0912", # too-many-branches
@@ -214,8 +56,6 @@ extend-ignore = [
   "PLE1205"
 ]
 
-# NAT's stable plugin surface is `nat.plugin_api` (1.9, ADR-0068). These are the
-# internal modules it re-exports from. A name `plugin_api` does not export may
 # still come from here, with `# noqa: TID251` saying it is internal.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "nat.builder.builder".msg = "Import from nat.plugin_api"
@@ -229,11 +69,8 @@ extend-ignore = [
 "nat.data_models.evaluator".msg = "Import from nat.plugin_api"
 "nat.data_models.function".msg = "Import from nat.plugin_api"
 "nat.data_models.interactive".msg = "Import from nat.plugin_api"
-# NAT's socket and HTTP frame models. The chat wire is `aiq_agent.common.wire_v2`
-# (ADR-0068); nothing here reads or writes a NAT frame.
-"nat.data_models.api_server".msg = "The chat wire is aiq_agent.common.wire_v2 (ADR-0068), not NAT's frame models"
+"nat.data_models.api_server".msg = "The chat wire is agent.common.wire_v2 (ADR-0068), not NAT's frame models"
 
-# Notebooks: allow long lines (shell/code) and imports after other statements
 [tool.ruff.lint.per-file-ignores]
 "docs/notebooks/*.ipynb" = ["E501", "E402"]
 
@@ -241,7 +78,7 @@ extend-ignore = [
 combine-as-imports = true
 default-section = "third-party"
 force-single-line = true
-known-first-party = ["aiq", "aiq_api", "nat", "nat_*", "_utils"]
+known-first-party = ["agent", "agent_host", "nat", "nat_*", "_utils"]
 known-third-party = [
   "agno",
   "autogen",
@@ -256,6 +93,58 @@ known-third-party = [
 ]
 order-by-type = true
 
+[tool.importlinter]
+root_packages = ["agent", "agent_host", "knowledge_layer"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "qdrant-client-confined"
+name = "Only knowledge_layer.vector_store imports qdrant_client"
+type = "forbidden"
+source_modules = ["agent", "agent_host", "knowledge_layer"]
+forbidden_modules = ["qdrant_client"]
+allow_indirect_imports = true
+ignore_imports = ["knowledge_layer.vector_store.** -> qdrant_client"]
+
+[[tool.importlinter.contracts]]
+id = "agent-api-seam"
+name = "agent never imports agent_host: the API tier hosts the agent, not the reverse"
+type = "forbidden"
+source_modules = ["agent"]
+forbidden_modules = ["agent_host"]
+
+[[tool.importlinter.contracts]]
+id = "agent-knowledge-port"
+name = "agent reaches knowledge_layer only through the retriever and ingestor port (ADR-0072)"
+type = "forbidden"
+source_modules = ["agent"]
+forbidden_modules = ["knowledge_layer"]
+allow_indirect_imports = true
+ignore_imports = [
+  "agent.knowledge.factory -> knowledge_layer.**",
+  "agent.knowledge.licences -> knowledge_layer.estate",
+  "agent.core.register -> knowledge_layer.chat_binding",
+  "agent.core.register -> knowledge_layer.estate",
+  "agent.knowledge.collection_pages -> knowledge_layer.chunk_positions",
+  "agent.knowledge.collection_pages -> knowledge_layer.vector_store",
+  "agent.knowledge.folder_cards.inputs -> knowledge_layer.browse",
+  "agent.knowledge.folder_cards.worker -> knowledge_layer.browse",
+  "agent.knowledge.folder_cards.worker -> knowledge_layer.vector_store",
+  "agent.oib_sync -> knowledge_layer.ingest",
+  "agent.tools.cross_project.hit_judge -> knowledge_layer.search",
+  "agent.tools.cross_project.lookup_rendering -> knowledge_layer.search",
+  "agent.tools.look.reading -> knowledge_layer.ingest",
+  "agent.tools.look.register -> knowledge_layer.view_image",
+  "agent.tools.look.resolve -> knowledge_layer.view_image",
+  "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.figures",
+  "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.reader",
+  "agent.tools.drawings.sheet_source -> knowledge_layer.sheet.page_images",
+  "agent.knowledge.revision_geometry -> knowledge_layer.sheet.figures",
+  "agent.knowledge.revision_geometry -> knowledge_layer.sheet.reader",
+  "agent.knowledge.law_lookup.render -> knowledge_layer.search",
+  "agent.knowledge.law_lookup.sections -> knowledge_layer.search",
+]
+
 [tool.yapf]
 based_on_style = "pep8"
 column_limit = 120
@@ -263,35 +152,33 @@ split_all_top_level_comma_separated_values = true
 join_multiple_lines = true
 indent_dictionary_value = true
 
-# -----------------------------------------------------------------------------
-# uv Workspace Configuration
-# Auto-discovers packages in sources/ and frontends/ directories
-#
-# Usage:
-#   uv sync                              # Install root + all workspace members
-#   uv sync --package aiq-agent  # Install only the root package
-#   uv pip install -e ./frontends/cli    # Install a specific package
-#   uv pip install -e "./frontends/aiq_api[postgres]"  # With extras
-# -----------------------------------------------------------------------------
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
-    "pytest-env>=1.1.0",
-    "pre-commit>=3.5.0",
-    "ruff~=0.16.9",
+    "pytest-env>=1.8.1",
+    "prek>=0.6.0",
+    "ruff~=0.17.2",
     "yapf>=0.40.0",
     "mypy>=2.3.0",
-    "fakeredis[lua]>=2.20.0",
-    # Workspace packages for testing
+    "fakeredis[lua]>=2.40.0",
+    "agent",
     "tavily-web-search",
     "ris-adapter",
+    "public-sources",
     "knowledge-layer[all]",
-    "aiq-api",
-    "aiq-research-cli",
-    "aiq-debug",
+    "agent-host",
+    "oib-retrieval",
     "pytest-xdist>=3.8.0",
+    "pytest-split>=0.11.0",
+    "pytest-testmon>=2.2.0",
+    "import-linter>=2.15",
+    "python-stdnum>=1.20",
+    "reportlab>=4.4",
+    "tree-sitter>=0.25",
+    "tree-sitter-typescript>=0.23",
+    "tree-sitter-javascript>=0.23",
 ]
 
 [tool.uv]
@@ -299,7 +186,7 @@ prerelease = "if-necessary-or-explicit"
 override-dependencies = [
     "authlib>=1.6.11,<2",
     "cryptography>=50.0.0,<51",
-    "pillow>=12.2.0,<13",
+    "pillow>=12.2.0,<14",
     "pygments>=2.20.0,<3",
     "pyopenssl>=26.0.0,<27",
     "tornado>=6.5.9",
@@ -319,21 +206,19 @@ prerelease = "if-necessary-or-explicit"
 
 [tool.uv.workspace]
 members = [
-    "sources/*",
-    "frontends/aiq_api",
-    "frontends/cli",
-    "frontends/debug",
-    "frontends/benchmarks/freshqa",
-    "frontends/benchmarks/deepsearch_qa",
+    "packages/agent",
+    "packages/knowledge-layer",
+    "packages/public-sources",
+    "packages/ris-adapter",
+    "packages/tavily-web-search",
+    "apps/agent-host",
 ]
 
 [tool.uv.sources]
-aiq-agent = { workspace = true }
+agent = { workspace = true }
 tavily-web-search = { workspace = true }
 ris-adapter = { workspace = true }
+public-sources = { workspace = true }
 knowledge-layer = { workspace = true }
-aiq-api = { workspace = true }
-aiq-research-cli = { workspace = true }
-aiq-debug = { workspace = true }
-freshqa-eval = { workspace = true }
-deepsearch-qa-evaluator = { workspace = true }
+agent-host = { workspace = true }
+oib-retrieval = { path = "evals/oib-retrieval", editable = true }

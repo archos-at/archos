@@ -1,6 +1,6 @@
 # From compliance assistant to agentic workspace
 
-> **Read with [VISION.md](../../VISION.md).** This review predates it; where it calls Piloti a compliance product, the vision's frame holds: the workspace for architects, building law as one capability.
+> **Read with [VISION.md](../../VISION.md).** This review predates it; where it calls the product a compliance product, the vision's frame holds: the workspace for architects, building law as one capability.
 
 > **Status:** Product and architecture review, 2026-09-01. Not an implementation
 > plan and not a feature list. It says what the product is becoming, which of
@@ -26,8 +26,8 @@
 > tree, not a search fan-out) is an architectural requirement.
 >
 > **Companions.** [`system-overview.md`](../architecture/system-overview.md)
-> for what exists, [`rag-system-audit-2026-08.md`](../architecture/rag-system-audit-2026-08.md)
-> and [`memory-system-audit-2026-07.md`](../architecture/memory-system-audit-2026-07.md)
+> for what exists, [`rag-system-audit-2026-08.md`](../audit/rag-system-audit-2026-08.md)
+> and [`memory-system-audit-2026-07.md`](../audit/memory-system-audit-2026-07.md)
 > for the two subsystems this document re-measures,
 > [`collaborative-workspace-vision.md`](collaborative-workspace-vision.md) for
 > the compliance-board framing this one revises,
@@ -44,27 +44,27 @@ that closes a loop is named where it ran.
 
 | Loop | Landed | Where |
 |---|---|---|
-| A | Diversity cap applied on the answer budget after reranking (was a no-op on the candidate pool) | `sources/knowledge_layer/src/register.py` |
+| A | Diversity cap applied on the answer budget after reranking (was a no-op on the candidate pool) | `packages/knowledge-layer/src/knowledge_layer/register.py` |
 | A | Quote verification refuses a skipped or inserted whole word, whatever the word, at any length; sub-word OCR noise stays tolerated | `common/citation_verification.py` |
 | A | The Punkt and the retrieval score are parsed off the grounding block, fold under page dedup, reach the wire and the stored message, and the locus reads "Pkt. 3.5.2 · S. 7" | `citation_verification.py`, `features/chat/lib/citations/*`, `SourcePreview.tsx`, `CitationPeek.tsx` |
 | A | The turn's retrieval query survives the storage prune and the server whitelist, so a reloaded or shared thread keeps what was searched | `prune-message-for-storage.ts`, `message-provenance.ts`, `turn-events.ts` |
-| A · pass | The structural retrievability harness runs in CI as a gate (`task be:eval:retrieval`, 95% floor, 98.3% measured). *(Retired 2026-09-09: the corpus became operator-provided and gitignored, so no CI checkout can measure it. The harness stays as a local tool — [ADR-0058, Update (2026-09-09)](../adr/0058-retrieval-correctness-and-the-measurement-gate.md).)* | `Taskfile.yml`, `oib_retrieval_eval/runner.py` |
-| B | A background run carries the project, organization and user identity, fetches the live memory digest, composes it into the agent's context and hands the reflection pass a real digest; the fire path builds the digest and evaluates the reflection flag | `aiq_api/jobs/runner.py`, `routes/skills.py`, `lib/jobs/service.ts` |
-| B | A finished or failed run tells the job's creator: `job.completed` / `job.failed` inbox items, a `project` inbox target, an internal outcome route the worker calls from its terminal arms | `lib/inbox/*`, `app/api/internal/jobs/[jobId]/outcome`, `aiq_api/jobs/outcome_notify.py` |
+| A · pass | The structural retrievability harness runs in CI as a gate (`task be:eval:retrieval`, 95% floor, 98.3% measured). *(Retired 2026-09-09: the corpus became operator-provided and gitignored, so no CI checkout can measure it. The harness stays as a local tool — [ADR-0058, Update (2026-09-09)](../adr/0058-retrieval-correctness-and-the-measurement-gate.md).)* | `Taskfile.yml`, `evals/oib-retrieval/src/oib_retrieval/runner.py` |
+| B | A background run carries the project, organization and user identity, fetches the live memory digest, composes it into the agent's context and hands the reflection pass a real digest; the fire path builds the digest and evaluates the reflection flag | `agent_host/jobs/runner.py`, `agent_host/jobs/report_passes.py`, `routes/skills.py`, `lib/jobs/service.ts` |
+| B | A finished or failed run tells the job's creator: `job.completed` / `job.failed` inbox items, a `project` inbox target, an internal outcome route the worker calls from its terminal arms | `lib/inbox/*`, `app/api/internal/jobs/[jobId]/outcome`, `agent_host/jobs/outcome_notify.py` |
 | B | One personal-data guard on the write path both memory writers share; a date is no longer dropped as a phone number | `knowledge/project_memory.py` |
-| B | Accepted and declined proposals reach the next turn as a `PROPOSAL_DECISIONS` block on the memory channel | `lib/projects/proposal-decisions.ts`, `piloti.j2` |
+| B | Accepted and declined proposals reach the next turn as a `PROPOSAL_DECISIONS` block on the memory channel | `lib/projects/proposal-decisions.ts`, `system.j2` |
 | B | Memory recall ranks by similarity in SQL and a quoted correction resolves across the whole scope, not the 200 most recent rows | `lib/projects/memory-service.ts` |
-| fix | A chat attachment re-uploaded under its name replaces the first, as the project and Archiv shelves already did; the probe skips machine-authored rows; migration 0074 makes one live human-uploaded document per `(organization, collection, filename)` a unique index; every replace path discards the superseded thumbnail and `_bim/` derivatives | `lib/session-documents/service.ts`, `lib/documents/object-cleanup.ts`, `drizzle/0074_*` |
+| fix | A chat attachment re-uploaded under its name replaces the first, as the project and Archiv shelves already did; the probe skips machine-authored rows; migration 0074 makes one live human-uploaded document per `(organization, collection, filename)` a unique index; every replace path discards the superseded thumbnail and `_bim/` derivatives | `lib/session-documents/service.ts`, `lib/documents/object-cleanup.ts`, `migrations/0074_*` |
 | fix | A deep run whose post-hoc cards could not be produced records `cards_generation_failed` as a degraded reason, worded under the answer and in the Herleitung graph, instead of looking like a run that had nothing to propose | `cards/generate.py`, `jobs/runner.py`, `turn-events.ts`, `message-provenance.ts` |
 | fix | The Report tab's source list carries the `[N]` the report cites by: the report route returns the persisted numbered sources, and both load paths merge them into the citation list | `routes/jobs.py`, `deep-research-client.ts`, `use-deep-research.ts`, `use-load-job-data.ts` |
-| fix | The OIB display title reads any edition off the filename, not only "Mai 2023"; the three document-metadata resolvers log a failed store read instead of silently falling back | `common/norm_registry.py`, `sources/knowledge_layer/src/register.py` |
-| D · L0 | The turn's one repair: a failed citation or quote triggers one retrieval aimed at the failing text and one rewrite, re-verified, the better answer ships (`repair_pass`, `status.repair`). (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) | `piloti/agent.py` |
-| D · L1 | The retrieval loop: a sufficiency judge beside the reranker, alternative formulations retrieved from every collection and fused into the same RRF, a second rerank; `status.retrieval.requery` on the live line and `requery_queries` in the trace | `knowledge_layer/requery.py`, `register.py`, `config_oib_openrouter.yml` |
-| D · L5 | The turn holds for an attachment still being indexed (`GRID_INGEST_WAIT_SECONDS`, `status.documents.waiting`), re-reads the inventory when it finishes; the in-flight filter that never fired is fixed | `piloti/conversation_register.py`, `knowledge/ingest_status_store.py` |
-| fix | Deep research no longer dies of one slow source: a tool's own timeout is a tool error the model routes around; the writer's call bound matches its output (600 s, one retry); a budget exhaustion keeps its actionable message; the banner names the real cause | `deep_researcher/tools/source_tool_batching.py`, `deep_researcher/agent.py`, `jobs/runner.py`, `config_oib_openrouter.yml` |
-| B | Reinforcement fires only on a build ranked against a question; a refused supersede is recorded as `conflicts_with_id` on the new row (migration 0076); every bound tool's context needs are declared (`TOOL_CONTEXT_REQUIREMENTS`) and checked against what the job worker injects | `lib/projects/memory-service.ts`, `project_context.py`, `tests/aiq_agent/test_tool_context_contract.py` |
-| delete | `card_generator_llm` (a field nothing read), the unmaintained `config_grid_oib.yml`, the two-hop research → history → chat redirect, and the backlog lines closed at HEAD | `piloti/conversation_register.py`, `configs/`, `backlog.md` |
-| C | The `tasks` row (ADR-0051): one per attempt, requester pinned, plan frozen, lifecycle and review as separate axes; a scheduled deep-research report is filed at completion as the requester through the outcome callback; a rejection's reason reaches the next run's prompt as `PREVIOUS_DECISIONS`; audit `task.created` / `task.completed` / `task.reviewed`; `GET …/tasks`, `POST …/tasks/[taskId]/review` | `lib/tasks/*`, `lib/auth/pinned-session.ts`, `drizzle/0075_tasks.sql`, `jobs/outcome_notify.py` |
+| fix | The OIB display title reads any edition off the filename, not only "Mai 2023"; the three document-metadata resolvers log a failed store read instead of silently falling back | `common/norm_registry.py`, `packages/knowledge-layer/src/knowledge_layer/register.py` |
+| D · L0 | The turn's one repair: a failed citation or quote triggers one retrieval aimed at the failing text and one rewrite, re-verified, the better answer ships (`repair_pass`, `status.repair`). (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) | `core/agent.py` |
+| D · L1 | The retrieval loop: a sufficiency judge beside the reranker, alternative formulations retrieved from every collection and fused into the same RRF, a second rerank; `status.retrieval.requery` on the live line and `requery_queries` in the trace | `knowledge_layer/search/requery.py`, `register.py`, `config_oib_openrouter.yml` |
+| D · L5 | The turn holds for an attachment still being indexed (`INGEST_WAIT_SECONDS`, `status.documents.waiting`), re-reads the inventory when it finishes; the in-flight filter that never fired is fixed | `core/conversation_register.py`, `knowledge/ingest_status_store.py` |
+| fix | Deep research no longer dies of one slow source: a tool's own timeout is a tool error the model routes around; the writer's call bound matches its output (600 s, one retry); a budget exhaustion keeps its actionable message; the banner names the real cause | `deep_researcher/tools/source_tool_batching.py`, `deep_researcher/agent.py`, `jobs/job_errors.py`, `config_oib_openrouter.yml` |
+| B | Reinforcement fires only on a build ranked against a question; a refused supersede is recorded as `conflicts_with_id` on the new row (migration 0076); every bound tool's context needs are declared (`TOOL_CONTEXT_REQUIREMENTS`) and checked against what the job worker injects | `lib/projects/memory-service.ts`, `project_context.py`, `packages/agent/tests/test_tool_context_contract.py` |
+| delete | `card_generator_llm` (a field nothing read), the unmaintained `config_grid_oib.yml`, the two-hop research → history → chat redirect, and the backlog lines closed at HEAD | `core/conversation_register.py`, `configs/`, `docs/audit/overnight-run-backlog.md` |
+| C | The `tasks` row (ADR-0051): one per attempt, requester pinned, plan frozen, lifecycle and review as separate axes; a scheduled deep-research report is filed at completion as the requester through the outcome callback; a rejection's reason reaches the next run's prompt as `PREVIOUS_DECISIONS`; audit `task.created` / `task.completed` / `task.reviewed`; `GET …/tasks`, `POST …/tasks/[taskId]/review` | `lib/tasks/*`, `lib/auth/pinned-session.ts`, `migrations/0075_tasks.sql`, `jobs/outcome_notify.py` |
 
 Still open from the plan: the card-generation failure signal, the stall
 notice on the banner and the memory chip link (UI workstream); reinforcement
@@ -73,7 +73,7 @@ retrieval loop and the event seam (Loop D).
 
 ## 1. The verdict in one paragraph
 
-Piloti is an unusually well-engineered **question-answering system wearing a
+The app is an unusually well-engineered **question-answering system wearing a
 workspace**. The workspace half is real: projects with an intake profile,
 folders, roles, an office Archiv, BIM models, project memory, sharing, an inbox,
 skills, scheduled jobs and reports filed as first-class documents. The agent
@@ -105,8 +105,8 @@ that place**, not about the assistant.
 
 So the frame this document uses is:
 
-> Piloti is the workspace in which a planning office runs a building project,
-> and Piloti the agent is a member of that office. Chat is how you talk to it.
+> The app is the workspace in which a planning office runs a building project,
+> and the agent is a member of that office. Chat is how you talk to it.
 > Tasks are how you hand it work. Everything it does leaves a trace a human can
 > open.
 
@@ -138,13 +138,13 @@ named in `deploy/compose/docker-compose.coolify.yaml:131`.
 
 | Question | Answer today | Evidence |
 |---|---|---|
-| Can the agent loop? | Yes, a ReAct loop with a ceiling of 7 charged tool calls plus reserved skill loads. The accounting charges per *emitted* call, so three parallel searches cost three | `piloti/agent.py:997`, config `:648-705` (a 55-line trace of which German question shapes truncate) |
+| Can the agent loop? | Yes, a ReAct loop with a ceiling of 7 charged tool calls plus reserved skill loads. The accounting charges per *emitted* call, so three parallel searches cost three | `core/agent.py:997`, config `:648-705` (a 55-line trace of which German question shapes truncate) |
 | Does it check its own answer? | Only subtractively: unresolvable `[N]` are deleted, a fabricated quote is annotated, the confidence chip is capped. Nothing re-searches or rewrites | `common/citation_verification.py:2295-2365`, `deep_researcher/agent.py:1090-1097` ("it still ships") |
 | Can it act? | Two write tools: `remember` (project memory) and `ris_fetch_tool` (ingests into the session shelf). Everything else reads or renders | config `:630-644`; `project_memory/register.py:150-186` |
 | Can it act without a human click? | No. Org memory writes and profile patches become proposal cards the user accepts | `register.py:171-186`, `cards/models.py:280-289` |
 | Can it work unattended? | A *job* is one prompt on a cron line that fires one agent. No plan, no steps, no review, no notification when it finishes | `lib/db/schema/jobs.ts:98-159`, `scheduler/index.js:131-157` |
 | Are its tools all live? | Two tools bound to the deep researcher cannot work there: `remember` needs `x-grid-project-id`, which the job runner never re-injects; `emit_card` needs a card registry that exists only on the chat path | `jobs/runner.py:749-785` vs `project_context.py:44-46`; `cards/register.py:175-181` |
-| Is quality measured? | A real retrieval harness exists (52-entry golden set, recall@k, nDCG, structural retrievability of 946 Punkte). No CI job, Taskfile target or schedule runs it | `frontends/benchmarks/oib_retrieval/`; `grep benchmark Taskfile.yml .github/workflows/` is empty |
+| Is quality measured? | A real retrieval harness exists (52-entry golden set, recall@k, nDCG, structural retrievability of 946 Punkte). No CI job, Taskfile target or schedule runs it | `evals/oib-retrieval/`; `grep benchmark Taskfile.yml .github/workflows/` is empty |
 | Is the user told what happened? | Live: yes, and well (status keys, the Herleitung graph, "Ausgeführt" chips, HITL). After the turn: the query is blanked before storage | `features/chat/lib/prune-message-for-storage.ts:47-59` |
 
 The one place the backend is genuinely multi-agent is deep research
@@ -234,7 +234,7 @@ What remains, ranked by consequence:
    `nur` all fit in the 6-character gap. Measured 0% detection at that size.
    In a product that presents a checked quotation, this is the most serious
    open correctness item in the repository. `citation_verification.py:2027`,
-   `backlog.md` T2-CIT1. Not tunable; needs a polarity-aware token check.
+   `docs/audit/overnight-run-backlog.md` T2-CIT1. Not tunable; needs a polarity-aware token check.
 3. **No retrieval loop.** Nothing judges sufficiency and re-queries. The deep
    researcher asks the model for an `evidence_judgment` score and leaves the
    re-query to its discretion; the chat path caps `knowledge_search` at two
@@ -252,7 +252,7 @@ What remains, ranked by consequence:
    classification could replace on arrival. "What was in force at the permit
    date" cannot be asked.
 6. **Cross-encoder reranking is dark.** 437 tested lines, five providers,
-   `AIQ_RERANKER_PROVIDER=none` in every deploy file. The audit's own §21 says
+   `RERANKER_PROVIDER=none` in every deploy file. The audit's own §21 says
    recall is saturated at k=60 and the remaining gain is ordering.
 7. **Tables lose their Punkt.** Table documents are built from a separate
    pdfplumber pass with no outline context, so the threshold tables where the
@@ -269,13 +269,13 @@ absent**:
 1. **The autonomous surfaces run without memory.** `fireJob` sends the
    project prompt view and no digest (`lib/jobs/service.ts:362-391`); the job
    runner hands the reflection pass the *profile* as its memory digest
-   (`jobs/runner.py:1474`), so on a scheduled run supersede quotes cannot
+   (`jobs/report_passes.py`), so on a scheduled run supersede quotes cannot
    resolve and findings that appear in the profile text are suppressed. The
    surfaces closest to "the agent takes over work" are the ones with stale or
    no memory.
 2. **A 200-row recency window caps every quality mechanism.** Recall, dedup
    and supersede resolution all pre-slice `ORDER BY updated_at DESC LIMIT
-   200` (`memory-service.ts:105,624`). Past that, a relevant old note cannot
+   200` (`memory-matching.ts`, `memory-recall-digest.ts`). Past that, a relevant old note cannot
    be recalled, its duplicate cannot be detected, and a correction quoting it
    cannot resolve, silently.
 3. **Nothing closes.** `open_question` is a tag on a sentence; no writer ever
@@ -287,7 +287,7 @@ absent**:
    agent's correction cannot be seen or undone (`project-memory-panel.tsx:252`).
 5. **Reinforcement measures injection, not use.** `markMemoryRecalled` fires
    for everything that entered the digest, including the query-less handshake
-   build. Whatever is already winning compounds. `memory-service.ts:816`.
+   build. Whatever is already winning compounds. `memory-recall-digest.ts`.
 6. **Memory has one address and it is buried.** The panel lives second-to-last
    on Project Settings; org memory has no page at all; the per-turn chip is
    not a link.
@@ -300,13 +300,13 @@ What a delegated task needs, and what already exists for each:
 
 | Need | Exists as | Where | Missing |
 |---|---|---|---|
-| Execution | Two correct DB-claimed worker tiers (`FOR UPDATE SKIP LOCKED`, heartbeat, stale reclaim, leader-elected reaper) | `aiq_api/jobs/queue.py`, `scheduler/db.js`, `purger/db.js` | One shared claim library; a `kind` on the queue so a non-research step can be queued; a migration and RLS for `research_job_queue`, which is created by runtime DDL |
+| Execution | Two correct DB-claimed worker tiers (`FOR UPDATE SKIP LOCKED`, heartbeat, stale reclaim, leader-elected reaper) | `agent_host/jobs/queue.py`, `scheduler/db.js`, `purger/db.js` | One shared claim library; a `kind` on the queue so a non-research step can be queued; a migration and RLS for `research_job_queue`, which is created by runtime DDL |
 | Trigger | A job: prompt, optional skill snapshot, output kind, cron | `schema/jobs.ts:98` | An overlap policy (`skip_if_running` / `queue`); an event trigger of any kind |
 | Playbook | Skills: versioned, org-owned, platform-shadowable, snapshotted, progressively disclosed | `skills/resolver.py`, `runtime.py` | Nothing. This is the most finished part |
-| Plan + approval | The clarifier's plan preview with approve / short answer / cancel | `piloti/clarify.py` (`preview_plan`) | It is an `asyncio` future on a live socket. A job has no socket, so it cannot be approved |
+| Plan + approval | The clarifier's plan preview with approve / short answer / cancel | `core/clarify_plan.py` (`preview_plan`) | It is an `asyncio` future on a live socket. A job has no socket, so it cannot be approved |
 | Artifact | `fileGeneratedDocument`, `authored_by` / `authored_by_producer`, the "KI-generiert — nicht geprüft" block, deliberately not indexed | `lib/documents/generated.ts`, migration 0063 | Filing happens only on an interactive report GET. A scheduled run's report expires with `job_info` in 24 h and is filed by nobody (`api/jobs/async/[...path]/route.ts:237-245`) |
 | Notification | Inbox with six typed items, per-filter empty states, deep links that hold the anchor | `schema/inbox.ts:45-63`, `lib/inbox/registry.ts` | No `task.*` or `job.*` type. ADR-0035 priced one at "a registry entry plus two translations" and named a failed workflow run as the motivating case |
-| Review | Assignment *is* approval for a filed report ("being answerable for the content is the approval") | `agent-authored-reports.md:107-111` | No queue of agent output awaiting a human. The `Unvergeben + Von Piloti` filter is one page in one project |
+| Review | Assignment *is* approval for a filed report ("being answerable for the content is the approval") | `agent-authored-reports.md:107-111` | No queue of agent output awaiting a human. The `Unvergeben + Vom Agenten` filter is one page in one project |
 | Audit | 16 schema-validated actions incl. `document.generated` | `lib/audit/schemas.mjs` | Nothing for a job or task lifecycle |
 | Budget | Org / member / project policies and a per-generation ledger; a deployment-wide per-run token ceiling | `schema/budgets.ts:39`, `common/budget_guard.py` | Neither is settable per task |
 | Handoff | `mention_requests`: durable, addressed, resolved by a domain event, with `status` / `resolution` / `resolved_by` | `schema/mention-requests.ts:49-79` | It handles human → human. The same shape for human → agent is the task row |
@@ -332,7 +332,7 @@ tasks
   decisions[]     what the reviewer accepted, fed back to the agent
 ```
 
-`jobs` becomes *one trigger that creates tasks*. A chat handoff ("@Piloti prüf
+`jobs` becomes *one trigger that creates tasks*. A chat handoff ("@Agent prüf
 das bis Freitag") becomes another. An event (§7, loop 5) becomes a third. The
 job builder, the run history with its live-status join, the report filing, the
 inbox registry, the audit log and the budget guard each need one line to hang
@@ -342,7 +342,7 @@ off the task instead of the job.
 flowchart LR
     subgraph Triggers
         J["job (cron)"]
-        H["chat handoff<br/>@Piloti …"]
+        H["chat handoff<br/>@Agent …"]
         E["event<br/>ingest done · corpus stale · watched folder"]
     end
     T["task<br/>goal · plan · status · budget · requester"]
@@ -363,7 +363,7 @@ flowchart LR
 
 The first two task kinds already have their engines: the compliance checker
 (`agents/compliance_checker/`, bounded, deterministic, produces a matrix) and
-the `einreichcheck` skill (`skills/builtin/oib/einreichcheck/SKILL.md`, whose
+the `einreichcheck` skill (now `skills/builtin/processes/submission-check/SKILL.md`, whose
 "Done" section literally says *"the open points are the work list"*). Neither
 needs a new agent. Both need a row to live on.
 
@@ -377,7 +377,7 @@ closed. A loop with no measurement is a hope.
 
 | # | Loop | Runs today | Does not | Closed when |
 |---|---|---|---|---|
-| L0 | **Turn**: generate → verify → repair → ship | generate, verify (subtractive), ship | repair. A failed quote or a removed citation yields a marker, never a re-search or a rewrite | One bounded repair pass (one extra tool call, one rewrite) on `citations_removed > 0`, an unverified quote, or a capped confidence; measured by the `oib_compliance` suite's citation-validity rate before and after. (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) |
+| L0 | **Turn**: generate → verify → repair → ship | generate, verify (subtractive), ship | repair. A failed quote or a removed citation yields a marker, never a re-search or a rewrite | One bounded repair pass (one extra tool call, one rewrite) on `citations_removed > 0`, an unverified quote, or a capped confidence; measured by the `oib_compliance` suite's citation-validity rate before and after (that suite was deleted uncalibrated in ADR-0145 row 2). (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) |
 | L1 | **Retrieval**: retrieve → judge sufficiency → re-query | retrieve, fuse, rerank | judge, re-query, multi-query. Nothing inside `knowledge_search` improves a weak query | recall@10 and nDCG@10 on the golden set, run in CI against a committed baseline, with the structural arm as the merge gate |
 | L2 | **Task**: plan → approve → run → verify → review → accept | run (deep research, compliance check) | everything durable around it: the plan is a socket future, the artifact expires, nobody is told, nobody reviews, the decision never returns | Time from "task created" to "task accepted" is a measured number per kind, and a rejected task's reason reaches the next run's prompt |
 | L3 | **Memory**: capture → consolidate → recall → measure use → decay | all five, on the chat path | capture and recall on the job path; closing an open question; use vs injection | Reinforcement fires only on the query-ranked build; `open_question` rows have a resolved rate; a memory holdout like the lessons' `holdout_pct` |
@@ -402,8 +402,8 @@ Before any of the above, the single most useful thing to establish is
   The pilot runs on Coolify compose, whose redeploy is manual
   (`feedback-backlog.md:106`: "merge → full Redeploy in Coolify").
 - `deploy/compose/docker-compose.coolify.yaml:517,523,612`:
-  `GRID_SKILLS_ENABLED`, `GRID_COLLABORATION_ENABLED` and
-  `GRID_ENFORCE_FEATURE_FLAGS` all default to `false`. With those defaults
+  `SKILLS_ENABLED`, `COLLABORATION_ENABLED` and
+  `ENFORCE_FEATURE_FLAGS` all default to `false`. With those defaults
   the product a pilot organisation sees has no inbox, no sharing, no
   mentions, no jobs, no skills and no knowledge-transparency page. PF-4
   reasons carefully about why "@ erwähnen funktioniert nicht" and concludes
@@ -413,7 +413,7 @@ Before any of the above, the single most useful thing to establish is
   (`grep OTEL_ docker-compose.coolify.yaml` is empty; Langfuse is an opt-in
   profile). `ErrorBanner.tsx` renders no trace or request id. A user cannot
   say why a turn failed and an operator cannot look it up.
-- `backlog.md` is stale in both directions: PF-1 (`view_knowledge_image`
+- `docs/audit/overnight-run-backlog.md` is stale in both directions: PF-1 (`view_knowledge_image`
   unwired), the `_running_workflow_task` no-op and the disabled
   `memory_reflection_llm` are all fixed at HEAD and still listed open.
 
@@ -426,10 +426,10 @@ Behind the release layer, the backend items that are real and were confirmed:
 |---|---|---|
 | A plan attached in chat is answered before it is ingested; nothing tells the agent the file is in flight | `InputArea.tsx` ("send is never blocked"), `ingest_status_store` unread on the chat path | The first event trigger (L5) fixes this and PF-2 at once |
 | `research_job_queue` has no migration, no RLS, one index whose predicate the claim query cannot use | `queue.py:63-91` | It becomes the task queue |
-| `ResearchWorker`'s loop and heartbeat cancellation have no test | `worker.py:68-102`; `grep ResearchWorker frontends/aiq_api/tests/` is empty | The most safety-critical code in the tier |
+| `ResearchWorker`'s loop and heartbeat cancellation have no test | `worker.py:68-102`; `grep ResearchWorker apps/agent-host/tests/` is empty | The most safety-critical code in the tier |
 | No cross-service contract test for the fire path | ADR-0046 Risks records the 403 that broke every scheduled run in a real deployment | The lesson was written down; the test was not |
 | `sources/` (90 tests) and `packages/` (~636 tests) run in no CI job | `Taskfile.yml:347-352`, `packages/AGENTS.md` | `sources/` is where every agent tool lives; `packages/ifc-spatial*` backs a default-on feature that renders compliance verdicts |
-| `backend-deep-dive.md` describes a card-generation LLM call that no longer exists and a `card_generator_llm` key that nothing reads | `backend-deep-dive.md:355-368`, `piloti/conversation_register.py:639,816` | An agent working this repo acts on the doc |
+| `backend-deep-dive.md` describes a card-generation LLM call that no longer exists and a `card_generator_llm` key that nothing reads | `backend-deep-dive.md:355-368`, `core/conversation_register.py:639,816` | An agent working this repo acts on the doc |
 | ADR numbers 0027, 0039, 0044, 0047 are each two files | `docs/adr/` | `scripts/check_adrs.py` exists; the collisions predate it |
 
 ---
@@ -475,7 +475,7 @@ touches the three choke points named in §4 and two verification modules.
 | Persist the retrieval query: keep the `status:` key and its interpolation values on the stored step instead of blanking `content` | `features/chat/lib/prune-message-for-storage.ts:47-59` | refinement, one file, server inherits it via ADR-0037 |
 | Parse `Punkt:` into `SourceEntry`, carry it on the wire, cite as "OIB-RL 2, Pkt. 3.5.2" | `common/citation_verification.py:944-963`, `source_entry_to_wire:1770`, `features/chat/lib/citations/` | refinement |
 | Carry `score`, `rank` and `channel` on the wire and the row; show strength on the Herleitung's source card, not the chip | `source_entry_to_wire`, `message-provenance.ts`, `reasoning/SourceCard.tsx:140-152` | refinement |
-| Restore the diversity cap to `effective_top_k`, applied after reranking | `sources/knowledge_layer/src/register.py:1485,1521` | bug |
+| Restore the diversity cap to `effective_top_k`, applied after reranking | `packages/knowledge-layer/src/knowledge_layer/register.py:1485,1521` | bug |
 | Polarity-aware quote verification: a negation token inside an elision fails the quote | `common/citation_verification.py:2027-2295` | bug, the most serious one |
 | Bind each verified quote to its own `[N]` rather than any registry entry | `verify_quoted_spans` | refinement |
 | A `cards_generation_failed` signal, rendered by the existing degradation note | `jobs/runner.py:1404`, `AgentResponse.tsx:448` | refinement |
@@ -486,7 +486,7 @@ touches the three choke points named in §4 and two verification modules.
 executes the structural arm and the lexical arm against a committed baseline
 and fails on regression. *(That was true when this pass ran. The CI job was
 retired on 2026-09-09 with the corpus; the command still does exactly this
-locally, for anyone who has one.)* The `oib_compliance` suite reports citation-validity
+locally, for anyone who has one.)* The `oib_compliance` suite (deleted uncalibrated in ADR-0145 row 2) reports citation-validity
 and a new quote-polarity case. A stored message, reloaded on a second device,
 shows the query, the Punkt and the score for every source. Deployed SHA and
 the three flags are read off the pilot and recorded in the triage doc.
@@ -497,14 +497,14 @@ Nothing new; each line joins two things that are built.
 
 | Change | Module |
 |---|---|
-| Send the live memory digest on the job fire path; fetch it in the worker's reflection pass instead of passing the profile | `lib/jobs/service.ts:362-391`, `aiq_api/jobs/runner.py:1409-1477` |
-| Re-inject `x-grid-project-id` / `x-grid-organization-id` in the runner so `remember` works on deep research; a startup check that every bound tool can run in its context | `jobs/runner.py:749-785`, `tests/aiq_agent/test_config_tool_wiring.py` |
+| Send the live memory digest on the job fire path; fetch it in the worker's reflection pass instead of passing the profile | `lib/jobs/service.ts:362-391`, `agent_host/jobs/report_passes.py` |
+| Re-inject `x-grid-project-id` / `x-grid-organization-id` in the runner so `remember` works on deep research; a startup check that every bound tool can run in its context | `jobs/runner.py:749-785`, `packages/agent/tests/test_config_tool_wiring.py` |
 | Two inbox types, `task.completed` and `task.failed` (today keyed on the job run) | `lib/inbox/registry.ts`, `schema/inbox.ts:45` |
 | A project-wide "Läufe" tab in Automation from the existing per-job run history | `automation-panel.tsx`, `job-run-history.tsx` |
 | Feed `cardInteractions` into the next turn's context so a rejected patch is not re-proposed | `websocket-scope/route.ts`, `project_context.py` |
-| Rank memory in SQL instead of pre-slicing 200 rows; reinforce only on the query-ranked build | `memory-service.ts:105,624,746,816` |
+| Rank memory in SQL instead of pre-slicing 200 rows; reinforce only on the query-ranked build | `memory-matching.ts`, `memory-recall-digest.ts` |
 | One PII filter for both writers, with date shapes excluded | `reflection.py:223-238` → `knowledge/project_memory.py` |
-| Show superseded notes with their replacement and an undo; persist a refused supersede as a conflict, not a `console.warn` | `project-memory-panel.tsx:252`, `memory-service.ts:429-438` |
+| Show superseded notes with their replacement and an undo; persist a refused supersede as a conflict, not a `console.warn` | `project-memory-panel.tsx:252`, `memory-create.ts` |
 | An organisation memory page; the panel gets a rail entry | `/app/organization/*`, `settings/memory-settings.tsx` |
 | Lift files filter and sort into the URL; one filter grammar for the three document shelves | `project-file-workspace.tsx:251-345`, `archiv-library-pane.tsx:231-260` |
 
@@ -520,15 +520,15 @@ The one new table, and the seams that already exist hung off it.
 
 | Change | Module | Kind |
 |---|---|---|
-| `tasks` table with lifecycle, pinned requester, plan, budget, deadline, concurrency policy; `jobs` creates tasks | `frontends/ui/src/lib/db/schema/tasks.ts`, `lib/tasks/`, migration with `grid_secure_table` | new row, generalises `jobs`/`job_runs`/`mention_requests` |
-| Persist the clarifier's plan on the task; approval is a row transition resolved by an event, not a socket future | `piloti/clarify.py` (`preview_plan`), `lib/tasks/` | generalisation |
+| `tasks` table with lifecycle, pinned requester, plan, budget, deadline, concurrency policy; `jobs` creates tasks | `apps/workspace/bff/db/schema/tasks.ts`, `lib/tasks/`, migration with `secure_table` | new row, generalises `jobs`/`job_runs`/`mention_requests` |
+| Persist the clarifier's plan on the task; approval is a row transition resolved by an event, not a socket future | `core/clarify_plan.py` (`preview_plan`), `lib/tasks/` | generalisation |
 | File the run's artifact at completion as the pinned requester, off the interactive GET | `lib/documents/research-report.ts`, `api/jobs/async/[...path]/route.ts:247` | generalisation; the route comment names this as "v1.1, decision 10" |
-| Audit actions `task.created … task.accepted`; per-task budget and deadline enforced by `GridCostTracker` and `BudgetGuardCallback` | `lib/audit/schemas.mjs`, `common/budget_guard.py`, `lib/request-context.ts` | generalisation |
-| A review surface: the `Unvergeben + Von Piloti` preset becomes the inbox row's landing view; accept / reject / edit writes a decision the next run reads | `documents/lib/file-filters.ts:20,80`, `file-filter-menu.tsx` | generalisation |
-| One shared claim library; `research_job_queue` gets a migration, RLS and a `kind`; overlap policy checked in `fireJob` | `aiq_api/jobs/queue.py`, `scheduler/db.js`, `purger/db.js`, `lib/jobs/service.ts:354` | consolidation of four copies |
-| First two task kinds: `compliance_check` and `einreichcheck`, each producing a filed report and a work list | `agents/compliance_checker/`, `skills/builtin/oib/einreichcheck/` | wiring, no new agent |
+| Audit actions `task.created … task.accepted`; per-task budget and deadline enforced by `CostTracker` and `BudgetGuardCallback` | `lib/audit/schemas.mjs`, `common/budget_guard.py`, `lib/request-context.ts` | generalisation |
+| A review surface: the `Unvergeben + Vom Agenten` preset becomes the inbox row's landing view; accept / reject / edit writes a decision the next run reads | `documents/lib/file-filters.ts:20,80`, `file-filter-menu.tsx` | generalisation |
+| One shared claim library; `research_job_queue` gets a migration, RLS and a `kind`; overlap policy checked in `fireJob` | `agent_host/jobs/queue.py`, `scheduler/db.js`, `purger/db.js`, `lib/jobs/service.ts:354` | consolidation of four copies |
+| First two task kinds: `compliance_check` and `einreichcheck`, each producing a filed report and a work list | `agents/compliance_checker/`, `skills/builtin/processes/submission-check/` | wiring, no new agent |
 
-**Verification pass C.** A member writes "@Piloti prüf die Einreichung gegen
+**Verification pass C.** A member writes "@Agent prüf die Einreichung gegen
 OIB 2 und 4 bis Freitag" in a project thread; a task appears with a plan; they
 approve it; a report lands in Berichte authored by the task; the inbox says so;
 they open the review view, reject one gap with a reason; the next run's prompt
@@ -542,15 +542,15 @@ The loops that make the agent trustworthy unattended.
 
 | Change | Module |
 |---|---|
-| One bounded repair pass in the turn: on `citations_removed > 0`, an unverified quote or a capped confidence, one more retrieval and one rewrite, then ship with the marker if it still fails. (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) | `piloti/agent.py:1150-1400`, `deep_researcher/agent.py:1049-1160` |
-| Retrieve → judge → re-query inside `knowledge_search`: a sufficiency judgement over the fused pool, one paraphrase fan-out merged by the existing RRF | `sources/knowledge_layer/src/register.py:1312`, `hybrid.py:29` |
+| One bounded repair pass in the turn: on `citations_removed > 0`, an unverified quote or a capped confidence, one more retrieval and one rewrite, then ship with the marker if it still fails. (Superseded by ADR-0067: a misremembered quote is corrected in place, quote_patch.py; repair_pass is the off switch.) | `core/agent.py:1150-1400`, `deep_researcher/agent.py:1049-1160` |
+| Retrieve → judge → re-query inside `knowledge_search`: a sufficiency judgement over the fused pool, one paraphrase fan-out merged by the existing RRF | `packages/knowledge-layer/src/knowledge_layer/register.py:1312`, `hybrid.py:29` |
 | A checker step on every task kind: the compliance matrix is re-read against its own citations before filing | `agents/compliance_checker/agent.py:503`, task runner |
 | The event seam with three consumers: ingest terminal state (hold the turn, tell the agent), `oib_status` STALE (re-check affected projects), a watched folder | `knowledge/ingest_status_store.py`, `oib_status.py:31-55`, `lib/tasks/triggers/` |
 | Standing rules in the form ADR-0036 §9 fixed: named, listable, disableable, evaluated on an event or a schedule, posting only on change | `lib/tasks/rules/` |
 | Tell the reader about truncation in the answer, which the config calls an open product decision | `config_oib_openrouter.yml:684-694` |
 
 **Verification pass D.** Citation-validity and quote-polarity rates on the
-`oib_compliance` suite with the repair pass on and off. Recall@10 with and
+`oib_compliance` suite with the repair pass on and off (deleted uncalibrated in ADR-0145 row 2; a successor eval would carry this). Recall@10 with and
 without the fan-out. A plan attached and asked about in one message is
 answered after ingestion and says so. A stale corpus produces one task per
 affected project and no duplicate.
@@ -563,7 +563,7 @@ Written to test the plan against a person, not a diagram. Each ends where the
 person expects to be.
 
 **The project lead with a Friday deadline.** Monday, she writes in the project
-thread: "@Piloti prüf die Einreichung gegen OIB 2 und 4 bis Freitag." Today
+thread: "@Agent prüf die Einreichung gegen OIB 2 und 4 bis Freitag." Today
 that message is answered in one turn with a seven-call budget and a message
 she has to read now. After Loop C it becomes a task; the plan says which
 Richtlinien, which project documents and which Bundesland it will use; she
@@ -586,7 +586,7 @@ query, the Punkt and the strength of each source are still there, because they
 were persisted in Loop A, and the quote he relies on cannot have lost a
 `nicht`.
 
-**The office admin curating what the firm knows.** She wants Piloti to stop
+**The office admin curating what the firm knows.** She wants the agent to stop
 re-proposing a detail the office rejected and to remember a standard the
 office adopted. Today the rejected proposal returns next turn, org memory has
 no page, and a superseded note vanishes. After Loop B the rejection reaches
@@ -604,7 +604,7 @@ did not name.
 **"A task table is a new feature."** It is the one genuinely new row in this
 document and it is named as such. Everything hung off it exists. The
 alternative is to keep nine components that each solve one sixth of
-delegation and to keep answering "can Piloti do this for me" with "ask it in
+delegation and to keep answering "can the agent do this for me" with "ask it in
 chat". The compliance-board vision already assumed this row under the name
 "lane" without saying so.
 
@@ -647,4 +647,4 @@ The pass that tries to remove, per `AGENTS.md`:
 - `config_grid_oib.yml`'s retrieval block, which points at the production
   collection with no exclusions and no reranker, or the config itself.
 - The two-hop redirect chain `research → history → chat`.
-- Every `backlog.md` line that is closed at HEAD (§8 lists three).
+- Every `docs/audit/overnight-run-backlog.md` line that is closed at HEAD (§8 lists three).

@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-10
 improvements:
   - >
     A missing chat permission now names Piloti, not an internal research step.

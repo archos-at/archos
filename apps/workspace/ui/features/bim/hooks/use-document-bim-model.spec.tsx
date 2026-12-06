@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { useDocumentBimModel } from './use-bim-model'
+
+let fetchMock: ReturnType<typeof vi.fn>
+
+const answer = (status: string) => ({
+  ok: true,
+  json: async () => ({ model: { id: 'model-1', documentId: 'doc-1', status } }),
+})
+
+function pending(): { resolve: () => void; promise: Promise<unknown> } {
+  let release: () => void = () => {}
+  const promise = new Promise<unknown>((done) => {
+    release = () => done(answer('ready'))
+  })
+  return { resolve: release, promise }
+}
+
+beforeEach(() => {
+  fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('useDocumentBimModel', () => {
+  it('asks the document, not a project', async () => {
+    fetchMock.mockResolvedValue(answer('ready'))
+
+    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
+
+    await waitFor(() => expect(result.current.data).toBeTruthy())
+    expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/model', undefined)
+  })
+
+  it('asks once when the viewport and the metadata rail ask together', async () => {
+    const gate = pending()
+    fetchMock.mockReturnValue(gate.promise)
+
+    const viewport = renderHook(() => useDocumentBimModel('doc-1'))
+    const rail = renderHook(() => useDocumentBimModel('doc-1'))
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    gate.resolve()
+    for (const hook of [viewport, rail]) {
+      await waitFor(() => expect(hook.result.current.data?.id).toBe('model-1'))
+    }
+  })
+
+  it('does not ask at all without a document — the project surfaces pass null', () => {
+    renderHook(() => useDocumentBimModel(null))
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps asking while the model is still being read, and stops when it is', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue(answer('extracting'))
+
+    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
+    await vi.waitFor(() => expect(result.current.data?.status).toBe('extracting'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockResolvedValue(answer('ready'))
+    await vi.advanceTimersByTimeAsync(4_000)
+    await vi.waitFor(() => expect(result.current.data?.status).toBe('ready'))
+
+    const afterReady = fetchMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(fetchMock.mock.calls.length).toBe(afterReady)
+  })
+
+  it('reports a failed lookup as an error rather than as "there is no model"', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+
+    const { result } = renderHook(() => useDocumentBimModel('doc-1'))
+
+    await waitFor(() => expect(result.current.error).toBe('load-failed'))
+    expect(result.current.data).toBeNull()
+  })
+})

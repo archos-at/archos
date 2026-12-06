@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-27
 fixes:
   - >
     An answer being written no longer stalls while someone in the office loads

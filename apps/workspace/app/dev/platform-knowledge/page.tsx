@@ -1,0 +1,137 @@
+'use client'
+
+import type { JSX } from 'react'
+import { notFound } from 'next/navigation'
+import { PageHeader } from '@/components/ui/page-header'
+import { SectionLabel } from '@/components/ui/section-label'
+import { BaseKnowledge } from '@/app/app/(shell)/platform/base-knowledge'
+import { PlatformAccessProvider } from '@/features/platform/platform-access'
+import { I18nProvider, useTranslations } from '@/i18n'
+import { platformCopy } from '@/i18n/namespaces/platform'
+import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
+
+const DOCUMENTS: [title: string, docClass: string][] = [
+  ['OIB-Richtlinie 2 — Brandschutz, Ausgabe 2023', 'oib_guideline'],
+  ['OIB-Leitfaden Barrierefreiheit', 'oib_guide'],
+  ['OIB-Erläuterungen zu Richtlinie 4', 'oib_explanatory_note'],
+  ['OIB-Begriffsbestimmungen 2023', 'oib_definitions'],
+  ['OIB-Referenzdokument Energieausweis', 'oib_reference'],
+  ['OIB-Änderungsdokument 2023/2019', 'oib_amendment'],
+  ['ÖNORM B 1600 — Barrierefreies Bauen', 'external_standard'],
+  ['Wiener Bauordnung — Konsolidierte Fassung', 'law'],
+  ['Praxisnotiz Fluchtwegbreiten', 'other'],
+  ['OIB-Richtlinie 3 — Hygiene, Ausgabe 2023', 'oib_guideline'],
+  ['OIB-Richtlinie 5 — Schallschutz, Ausgabe 2023', 'oib_guideline'],
+  ['ÖNORM B 8110-1 — Wärmeschutz', 'external_standard'],
+  ['Niederösterreichische Bautechnikverordnung', 'law'],
+  ['Merkblatt Rauchwarnmelder', 'other'],
+]
+
+const STATES: Record<number, string> = { 3: 'pending', 8: 'stale', 11: 'failed', 13: 'removed' }
+
+const FILES = DOCUMENTS.map(([title, docClass], index) => ({
+  fileName: `base-dokument-${String(index + 1).padStart(2, '0')}.pdf`,
+  state: STATES[index] ?? 'ingested',
+  sizeBytes: 240_000 + index * 61_000,
+  chunkCount: STATES[index] === 'pending' || STATES[index] === 'failed' ? 0 : 38 + index * 11,
+  ingestedSha256: null,
+  currentSha256: null,
+  ingestedAt: '2026-07-14T09:00:00Z',
+  summary:
+    index === 0
+      ? 'Brandschutzanforderungen für Gebäude: Tragfähigkeit im Brandfall, Brandabschnitte, Fluchtwege und Rauchableitung.'
+      : null,
+  docClass,
+  docClassSuggestion: index === 8 ? 'oib_guide' : null,
+  displayTitle: title,
+}))
+
+const STATUS = {
+  collectionName: 'oib_base',
+  collectionExists: true,
+  collectionUpdatedAt: '2026-07-20T09:00:00Z',
+  summary: {
+    totalFiles: FILES.length,
+    ingested: FILES.filter((f) => f.state === 'ingested').length,
+    stale: FILES.filter((f) => f.state === 'stale').length,
+    pending: FILES.filter((f) => f.state === 'pending').length,
+    failed: FILES.filter((f) => f.state === 'failed').length,
+    removed: FILES.filter((f) => f.state === 'removed').length,
+    inconsistent: 0,
+    totalChunks: FILES.reduce((sum, f) => sum + f.chunkCount, 0),
+  },
+  files: FILES,
+}
+
+const TEXTS = {
+  nextCursor: null,
+  texts: [
+    ['base-dokument-01.pdf', 'AT', 'OIB-Richtlinie 2 Brandschutz', '2023', true, 'OIB-Richtlinien 2023', 'published'],
+    ['base-dokument-10.pdf', 'AT', 'OIB-Richtlinie 3 Hygiene', '2023', true, 'OIB-Richtlinien 2023', 'published'],
+    ['base-dokument-13.pdf', 'AT', 'NÖ Bautechnikverordnung', '2014', false, 'Niederösterreich: Bautechnik', 'submitted'],
+    ['base-dokument-07.pdf', 'DE', 'Musterbauordnung', '2022', false, 'Deutschland: Musterbauordnung', 'draft'],
+  ].map(([corpusFile, countryId, workTitle, editionLabel, released, changeRequestTitle, changeRequestStatus]) => ({
+    corpusFile,
+    countryId,
+    recordId: `manifestation:${String(corpusFile)}`,
+    editionId: 'edition:preview',
+    editionLabel,
+    workTitle,
+    released,
+    changeRequestId: '0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e',
+    changeRequestTitle,
+    changeRequestStatus,
+  })),
+}
+
+if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+  const w = window as unknown as { __platformKnowledgeShim?: boolean }
+  if (!w.__platformKnowledgeShim) {
+    w.__platformKnowledgeShim = true
+    const real = window.fetch.bind(window)
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url === '/api/platform/knowledge/documents') {
+        return Response.json(STATUS)
+      }
+      if (url.startsWith('/api/platform/knowledge/texts')) return Response.json(TEXTS)
+      return real(input, init)
+    }
+  }
+}
+
+function Preview(): JSX.Element {
+  const t = useTranslations(platformCopy)
+  return (
+    <main
+      className="mx-auto flex max-w-5xl flex-col gap-12 px-4 py-8 md:px-8"
+      data-testid="platform-knowledge-preview"
+    >
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          title={t('sections.knowledge.title')}
+          subtitle={t('sections.knowledge.subtitle')}
+        />
+        <BaseKnowledge />
+      </div>
+
+      {/* The read-only support role: the corpus and every detail, no write control. */}
+      <section className="flex flex-col gap-6">
+        <SectionLabel as="h2">Nur Lesezugriff (platform:settings:view)</SectionLabel>
+        <PlatformAccessProvider permissions={[PLATFORM_PERMISSIONS.settingsView]}>
+          <BaseKnowledge />
+        </PlatformAccessProvider>
+      </section>
+    </main>
+  )
+}
+
+export default function PlatformKnowledgeDevPage(): JSX.Element {
+  if (process.env.NODE_ENV !== 'development') notFound()
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <Preview />
+    </I18nProvider>
+  )
+}

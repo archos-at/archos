@@ -1,0 +1,620 @@
+from __future__ import annotations
+
+import logging
+import os
+import uuid
+from collections.abc import Iterable
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from dataclasses import field
+from threading import Lock
+from typing import Any
+
+from .base_knowledge_scores import BASE_KNOWLEDGE_SCORE_DEFINITIONS
+from .card_scores import card_validity_score  # noqa: F401  (re-exported)
+from .card_scores import formula_provenance_score  # noqa: F401  (re-exported)
+from .execute_scores import EXECUTE_SCORE_DEFINITIONS
+from .residency_scores import RESIDENCY_SCORE_DEFINITIONS
+from .score_definition import DataType
+from .score_definition import ScoreDefinition
+
+logger = logging.getLogger(__name__)
+
+HOST_ENV = "LANGFUSE_HOST"
+PUBLIC_KEY_ENV = "LANGFUSE_PUBLIC_KEY"
+SECRET_KEY_ENV = "LANGFUSE_SECRET_KEY"  # pragma: allowlist secret
+
+
+SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
+    ScoreDefinition(
+        "user-feedback",
+        "NUMERIC",
+        "The asker's vote: 1 helpful, 0 not. Its mean is the helpful rate.",
+        writer="bff",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "user-feedback-reason",
+        "CATEGORICAL",
+        "Why a down-voted answer was not helpful, as the asker chose it.",
+        writer="bff",
+        categories=("inaccurate", "wrong_source", "too_slow", "other"),
+    ),
+    ScoreDefinition(
+        "piloti-decision",
+        "CATEGORICAL",
+        "A person's decision on something Piloti produced in this turn: a proposal or a proposed mark taken "
+        "over (accepted) or dismissed, an applied change undone, a held mail's part filed where the agent "
+        "suggested (accepted) or not (dismissed). Metadata names the subject and its id.",
+        writer="bff",
+        categories=("accepted", "dismissed", "undone"),
+    ),
+    ScoreDefinition(
+        "mail-thread-match",
+        "CATEGORICAL",
+        "What a person did with the E-Mail-Verlauf a held mail matched (ADR-0137): appended it to the strongest "
+        "match (followed), to another Verlauf (other_thread), or started a new one (new_thread). One per decided "
+        "mail text with a match; a follow's append is followed with metadata via follow. The precision of "
+        "thread matching, by strength and sender trust.",
+        writer="bff",
+        categories=("followed", "other_thread", "new_thread"),
+    ),
+    ScoreDefinition(
+        "diagram-filed",
+        "CATEGORICAL",
+        "A drawing Piloti made in this turn, filed into the project: as drawn, or edited by a person in the "
+        "sketch editor first (ADR-0141). Metadata names the filed SVG's document id. The share edited is how "
+        "often the drawing was a starting point rather than the result.",
+        writer="bff",
+        categories=("as_drawn", "edited"),
+    ),
+    ScoreDefinition(
+        "revision-notice",
+        "NUMERIC",
+        "How many marks Piloti proposed when it compared a new Fassung on its own (ADR-0130); 0 is compared, "
+        "nothing visible. On the trace of the first page's vision call; with piloti-decision on those marks, "
+        "the precision of noticing.",
+        writer="bff",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "document-check",
+        "NUMERIC",
+        "How many marks Piloti proposed when it checked a new document against the project's other documents "
+        "on its own (ADR-0130); 0 is checked, everything agrees. On the trace of the headless turn that ran "
+        "the check; with piloti-decision on those marks, the precision of the check.",
+        writer="bff",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "citation-health",
+        "BOOLEAN",
+        "True when citation verification found nothing to remove, patch or flag on this turn.",
+    ),
+    ScoreDefinition(
+        "answer-grounded",
+        "BOOLEAN",
+        "False when sources were retrieved but no citation the answer made survived verification.",
+    ),
+    ScoreDefinition(
+        "citations-removed",
+        "NUMERIC",
+        "How many citations verification dropped because they did not hold.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "quotes-unverified",
+        "NUMERIC",
+        "Quoted spans no retrieved passage holds, after any patch.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "retrieval-precision",
+        "NUMERIC",
+        "Share of the distinct sources retrieval returned that the answer cited.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "citation-role-resolved",
+        "NUMERIC",
+        "Share of the building-law sources an answer cited that carry a role from the records, on a turn whose "
+        "gate may bind. Below 1, a cited passage found no edition: its chip states no status.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "edition-named",
+        "NUMERIC",
+        "Share of the building-law sources an answer cited whose citation names its edition: the record's "
+        "edition label, or the Fassung day its source stated. The design's edition_named; target 0.95 at core.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "citation-fallback",
+        "BOOLEAN",
+        "Retired with the single-source fallback (ADR-0125); no longer written. Kept so older traces chart.",
+    ),
+    ScoreDefinition(
+        "sources-empty",
+        "BOOLEAN",
+        "True when a lookup ran and retrieved nothing, so the turn could not answer from sources.",
+    ),
+    ScoreDefinition(
+        "answer-confidence",
+        "CATEGORICAL",
+        "The confidence the reader saw on the answer.",
+        categories=("low", "medium", "high"),
+    ),
+    ScoreDefinition(
+        "confidence-capped",
+        "CATEGORICAL",
+        "Which guard lowered the surfaced confidence, or none.",
+        categories=(
+            *("none", "ungrounded", "quote_unverified", "law_unsettled", "open_point"),
+            *("normative_claim_uncited", "measurement_only", "citation_fallback"),  # retired; stored turns carry them
+        ),
+    ),
+    ScoreDefinition(
+        "quotes-verbatim-rate",
+        "NUMERIC",
+        "Share of the checked quote lines whose wording a passage holds verbatim.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "quotes-patched",
+        "NUMERIC",
+        "Misremembered quotes the repair pass corrected in place (ADR-0067).",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "licensed-quote-capped",
+        "NUMERIC",
+        "Quotes of licensed text a reply had cut at the licence's cap (ADR-0164); only on turns that read some.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "dialect-repairs",
+        "NUMERIC",
+        "Answer-dialect blocks the pipeline had to repair before the reader saw them.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "sketch-drawn",
+        "CATEGORICAL",
+        "One per excalidraw fence in an answer (ADR-0146): drawn, or refused by the fence check and shown as "
+        "its source. The comment names the refusal; metadata counts the elements and the labels that read "
+        "like a measurement, which a sketch must not claim.",
+        categories=("drawn", "refused"),
+    ),
+    ScoreDefinition(
+        "steer-count",
+        "NUMERIC",
+        "How many notes the asker typed into this turn while it ran; written only on a steered turn.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "turn-slots-stranded",
+        "NUMERIC",
+        "Admission slots the turn's workflow still held when the turn ended (its teardown outran its bound), "
+        "given back then rather than renewed for as long as the teardown ran; written only when one was.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "file-tools-used",
+        "CATEGORICAL",
+        "Which of the office-file moves a turn used (ADR-0127), as the files eval's arms define them: search "
+        "(knowledge_search ranked by meaning, round 0 included), navigate (ls, glob, grep and read_file on the "
+        "office's documents, their aliases list_files and read_passage, and knowledge_search in a literal mode, "
+        "exact or regex), both, or none. A file call on the drafts is neither. Written on every turn that called "
+        "a tool.",
+        categories=("none", "search", "navigate", "both"),
+    ),
+    ScoreDefinition(
+        "folder-card-fresh",
+        "NUMERIC",
+        "Share of the folders one folder-card pass claimed whose written card is fresh afterwards (ADR-0127): "
+        "built, or unchanged because nothing it reads changed. Below 1 is a pass that hit the monthly budget "
+        "or a failed build. Written on the pass's first folder-card generation.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "card-validity",
+        "CATEGORICAL",
+        "Each envelope card that missed its schema: repaired, or dropped. Also `stripped`: a computing "
+        "card (calculation, formula) that arrived with a field stating what the card computes (a result, "
+        "a formula's limits), which validation removed; the comment counts the fields.",
+        categories=("repaired", "dropped", "stripped"),
+    ),
+    ScoreDefinition(
+        "formula-input-provenance",
+        "NUMERIC",
+        "Per formula card the answer carries (ADR-0143): the share of its inputs with a value that say where "
+        "the value is written (a `source`, or a norm `reference`). Below 1 is a default the reader cannot "
+        "trace before changing it. Metadata names the formula and counts inputs, sourced and unknown.",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "work-report-matches",
+        "BOOLEAN",
+        "On a work turn (kind work, ADR-0123): true when the report lists as many proposals as the turn put "
+        "in front of the person as proposal cards. The report's proposed lines are derived from the writes the "
+        "turn filed, so false is a proposal card no write stands behind.",
+    ),
+    ScoreDefinition(
+        "confidence-judged-level",
+        "CATEGORICAL",
+        "The level the answer check derived from its findings (ADR-0197): low with a contradicted finding, "
+        "medium with any other, high with none; before the quote gate, the law gate and the self-report. Not "
+        "written when the check was unavailable or the answer graded nothing.",
+        categories=("low", "medium", "high"),
+    ),
+    ScoreDefinition(
+        "confidence-findings-contradicted",
+        "NUMERIC",
+        "How many statements the answer check found contradicted by the evidence: a cited passage that says "
+        "something else, or a passage, record, measurement or reading that plainly contradicts an uncited "
+        "statement (ADR-0197). Written with confidence-judged-level; the comment names them.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-findings-source-silent",
+        "NUMERIC",
+        "How many cited statements the answer check found their passage silent on: the [N] resolves, the "
+        "passage says nothing about the statement (ADR-0197). Written with confidence-judged-level.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-findings-law-uncited",
+        "NUMERIC",
+        "How many statements of what a regulation requires, allows or forbids the answer made without a "
+        "citation and with no passage in the evidence stating it (ADR-0197). Written with "
+        "confidence-judged-level.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-open-points",
+        "NUMERIC",
+        "How many open points the answer check read in the answer itself (its prose or its confidence reason): "
+        "something it states is open, unchecked or unresolved and its main point depends on. Above zero caps the "
+        "surfaced level at medium (confidence-capped open_point); the comment names them. Written with "
+        "confidence-judged-level.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "confidence-judge-unavailable",
+        "BOOLEAN",
+        "On a turn whose answer was to be graded: true when the answer check could not run (no model, a "
+        "timeout, an error, an unreadable reply) and the turn surfaced no level.",
+    ),
+    ScoreDefinition(
+        "confidence-judge-unavailable-reason",
+        "CATEGORICAL",
+        "Written with confidence-judge-unavailable true: why the answer check gave no level. no_judge (no "
+        "model resolved), timeout (past its time limit), error (the call raised; the comment names the "
+        "exception class), unparseable (a reply that is no check; the comment says whether it stopped at the "
+        "output budget), no_reply (an empty reply). The comment and metadata carry the elapsed ms and the "
+        "characters of evidence and answer the prompt held.",
+        categories=("no_judge", "timeout", "error", "unparseable", "no_reply"),
+    ),
+    ScoreDefinition(
+        "claims-by-class",
+        "CATEGORICAL",
+        "Retired with the per-sentence provenance classes (ADR-0139); no longer written. Kept so older traces chart.",
+        categories=tuple(  # noqa: SIM905 - one line for a retired list
+            "quoted cited cited_dropped record action measured observed reasoning model_knowledge".split()
+        ),
+    ),
+    ScoreDefinition(
+        "claims-normative-uncited",
+        "NUMERIC",
+        "Retired with the normative-claim detector (ADR-0139); no longer written. Kept so older traces chart.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "look-count",
+        "NUMERIC",
+        "Looks Piloti made in the turn (ADR-0128): renders of a page, a region of it or an embedded image, "
+        "whether or not the answer relies on them. Zero is a measurement.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "looked-before-measurement",
+        "BOOLEAN",
+        "On a turn whose answer states a value read off a drawing (ADR-0128): true when Piloti had made a "
+        "region look (not only an overview) at that drawing before it answered. Not written on a turn that "
+        "states no such value.",
+    ),
+    ScoreDefinition(
+        "citation-form",
+        "CATEGORICAL",
+        "How the answer cited: by the passage ids its tool results printed (passage_id), or by a sources list "
+        "it wrote itself (written_list). The share written_list is the model drifting from the prompt.",
+        categories=("passage_id", "written_list"),
+    ),
+    ScoreDefinition(
+        "citation-ids-unknown",
+        "NUMERIC",
+        "On an answer that cited by passage id: the ids no passage carries, dropped. The comment names them.",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "citations-dropped-labelled",
+        "NUMERIC",
+        "Citations the answer wrote that did not resolve, removed from the text (named before ADR-0125's amendment).",
+        min_value=0,
+    ),
+    ScoreDefinition(
+        "thread-answered-in-place",
+        "BOOLEAN",
+        "On a turn asked to answer in an Anmerkung's thread: true when the model replied there itself, false "
+        "when the socket had to post the answer for it. Not written when the turn may not post there.",
+    ),
+    *BASE_KNOWLEDGE_SCORE_DEFINITIONS,
+)
+
+REVIEW_AND_JUDGE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
+    ScoreDefinition(
+        "review-correctness",
+        "CATEGORICAL",
+        "A domain reviewer's verdict on the answer's substance.",
+        writer="annotation",
+        categories=("correct", "partly_correct", "incorrect"),
+    ),
+    ScoreDefinition(
+        "review-sources",
+        "CATEGORICAL",
+        "A domain reviewer's verdict on the sources the answer relied on.",
+        writer="annotation",
+        categories=("right_sources", "missing_sources", "wrong_sources"),
+    ),
+    ScoreDefinition(
+        "judge-answers-question",
+        "NUMERIC",
+        "LLM judge: how directly the answer addresses what was asked, 0 to 1.",
+        writer="judge",
+        min_value=0,
+        max_value=1,
+    ),
+    ScoreDefinition(
+        "judge-uncited-claims",
+        "BOOLEAN",
+        "LLM judge: true when the answer states a normative requirement without a [N] citation.",
+        writer="judge",
+    ),
+    ScoreDefinition(
+        "judge-clarity",
+        "CATEGORICAL",
+        "LLM judge: whether a planner could act on the answer as written.",
+        writer="judge",
+        categories=("clear", "partly_clear", "unclear"),
+    ),
+)
+
+SCORE_DEFINITIONS = (
+    SCORE_DEFINITIONS + REVIEW_AND_JUDGE_DEFINITIONS + RESIDENCY_SCORE_DEFINITIONS + EXECUTE_SCORE_DEFINITIONS
+)
+
+_DEFINITIONS_BY_NAME = {definition.name: definition for definition in SCORE_DEFINITIONS}
+
+_UNHEALTHY_SEVERITIES = frozenset({"warn", "error"})
+
+
+@dataclass(frozen=True)
+class RuntimeScore:
+    name: str
+    value: float | str
+    comment: str | None = None
+    item: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def data_type(self) -> DataType:
+        return _DEFINITIONS_BY_NAME[self.name].data_type
+
+
+def _boolean(name: str, value: bool, comment: str | None = None) -> RuntimeScore:
+    return RuntimeScore(name, 1.0 if value else 0.0, comment=comment)
+
+
+def turn_outcome_scores(result: Any) -> list[RuntimeScore]:
+    scores: list[RuntimeScore] = []
+    confidence = getattr(result, "answer_confidence", None)
+    if confidence:
+        scores.append(RuntimeScore("answer-confidence", confidence))
+        capped = getattr(result, "answer_confidence_capped_reason", None)
+        scores.append(RuntimeScore("confidence-capped", capped or "none"))
+    statuses = [getattr(stamp, "status", None) for stamp in getattr(result, "quote_stamps", None) or []]
+    checked = [status for status in statuses if status in ("verbatim", "not_found")]
+    if checked:
+        scores.append(RuntimeScore("quotes-verbatim-rate", round(checked.count("verbatim") / len(checked), 4)))
+    scores.extend(work_report_scores(result))
+    return scores
+
+
+def proposal_cards(cards: Iterable[Any]) -> int:
+    count = 0
+    for keyed in cards:
+        card = getattr(keyed, "card", keyed)
+        if isinstance(card, dict) and card.get("proposal_id"):
+            count += 1
+    return count
+
+
+def work_report_scores(result: Any) -> list[RuntimeScore]:
+    meta = getattr(result, "answer_meta", None) or {}
+    if not isinstance(meta, dict) or meta.get("kind") != "work":
+        return []
+    reported = len(((meta.get("work") or {}).get("proposed")) or [])
+    filed = proposal_cards(getattr(result, "cards", None) or [])
+    return [_boolean("work-report-matches", reported == filed, f"reported {reported}, filed {filed}")]
+
+
+def answer_check_scores(
+    level: str | None, open_points: Sequence[str] = (), findings: Sequence[tuple[str, str]] = ()
+) -> list[RuntimeScore]:
+    if level is None:
+        return [_boolean("confidence-judge-unavailable", True)]
+    named = RuntimeScore(
+        "confidence-open-points", float(len(open_points)), comment="; ".join(open_points)[:500] or None
+    )
+    counts = []
+    for kind in ("contradicted", "source_silent", "law_uncited"):
+        statements = [statement for found, statement in findings if found == kind]
+        name = f"confidence-findings-{kind.replace('_', '-')}"
+        counts.append(RuntimeScore(name, float(len(statements)), comment="; ".join(statements)[:500] or None))
+    judged = RuntimeScore("confidence-judged-level", level)
+    return [_boolean("confidence-judge-unavailable", False), judged, named, *counts]
+
+
+def answer_check_unavailable_scores(reason: dict[str, Any]) -> list[RuntimeScore]:
+    facts = [
+        reason.get("error_type"),
+        f"finish_reason {reason['finish_reason']}" if reason.get("finish_reason") else None,
+        "truncated at the output budget" if reason.get("truncated") else None,
+        f"{reason['elapsed_ms']} ms" if reason.get("elapsed_ms") is not None else None,
+        f"evidence {reason['evidence_chars']} chars" if reason.get("evidence_chars") is not None else None,
+        f"answer {reason['answer_chars']} chars" if reason.get("answer_chars") is not None else None,
+    ]
+    comment = "; ".join(fact for fact in facts if fact) or None
+    metadata = {key: value for key, value in reason.items() if key != "cause"}
+    return [RuntimeScore("confidence-judge-unavailable-reason", reason["cause"], comment=comment, metadata=metadata)]
+
+
+def dropped_citation_scores(dropped: int) -> list[RuntimeScore]:
+    return [RuntimeScore("citations-dropped-labelled", float(max(0, dropped)))]
+
+
+def look_scores(*, looks: int, drawing_value: bool, region_look_first: bool) -> list[RuntimeScore]:
+    scores = [RuntimeScore("look-count", float(max(0, looks)))]
+    if drawing_value:
+        scores.append(_boolean("looked-before-measurement", region_look_first))
+    return scores
+
+
+NAVIGATE_TOOLS = frozenset({"list_files", "read_passage", "ls", "glob", "grep", "read_file"})
+SEARCH_TOOLS = frozenset({"knowledge_search"})
+
+
+def file_tool_scores(tools: Iterable[str], literal_searches: int = 0) -> list[RuntimeScore]:
+    calls = list(tools)
+    if not calls:
+        return []
+    searches = sum(1 for tool in calls if tool in SEARCH_TOOLS)
+    literal = min(max(0, literal_searches), searches)
+    searched = searches > literal
+    navigated = literal > 0 or any(tool in NAVIGATE_TOOLS for tool in calls)
+    value = "both" if searched and navigated else "search" if searched else "navigate" if navigated else "none"
+    named = set(calls) & NAVIGATE_TOOLS
+    if searched:
+        named.add("knowledge_search")
+    if literal:
+        named.add("knowledge_search (literal)")
+    return [RuntimeScore("file-tools-used", value, comment=", ".join(sorted(named)) or None)]
+
+
+def thread_reply_scores(verdict: str) -> list[RuntimeScore]:
+    if verdict not in ("replied", "skipped"):
+        return []
+    return [_boolean("thread-answered-in-place", verdict == "replied")]
+
+
+_REQUEST_TIMEOUT_SECONDS = 5.0
+_MAX_PENDING = 500
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="langfuse-scores")
+_pending = 0
+_pending_lock = Lock()
+
+_SCORE_ID_NAMESPACE = uuid.UUID("6f1c2a52-4f7e-4f43-9c39-2f0f8a8f6d5e")
+
+
+def score_id(*, trace_id: str, writer: str, name: str, item: str | None = None) -> str:
+    return str(uuid.uuid5(_SCORE_ID_NAMESPACE, f"{trace_id}:{writer}:{name}:{item or ''}"))
+
+
+def _credentials() -> tuple[str, str, str] | None:
+    host = os.environ.get(HOST_ENV, "").strip().rstrip("/")
+    public_key = os.environ.get(PUBLIC_KEY_ENV, "").strip()
+    secret_key = os.environ.get(SECRET_KEY_ENV, "").strip()
+    if not (host and public_key and secret_key):
+        return None
+    return host, public_key, secret_key
+
+
+def scores_enabled() -> bool:
+    return _credentials() is not None
+
+
+def score_body(score: RuntimeScore, *, trace_id: str, writer: str, environment: str | None) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "id": score_id(trace_id=trace_id, writer=writer, name=score.name, item=score.item),
+        "traceId": trace_id,
+        "name": score.name,
+        "value": score.value,
+        "dataType": score.data_type,
+        "metadata": {"writer": writer, **score.metadata},
+    }
+    if score.comment:
+        body["comment"] = score.comment[:500]
+    if environment:
+        body["environment"] = environment
+    return body
+
+
+def _release(_future: Any) -> None:
+    global _pending
+    with _pending_lock:
+        _pending = max(0, _pending - 1)
+
+
+def _post(host: str, auth: tuple[str, str], body: dict[str, Any]) -> None:
+    import httpx
+
+    try:
+        response = httpx.post(f"{host}/api/public/scores", json=body, auth=auth, timeout=_REQUEST_TIMEOUT_SECONDS)
+        if response.status_code >= 400:
+            logger.debug("Langfuse refused score %s: HTTP %s", body.get("name"), response.status_code)
+    except Exception:
+        logger.debug("Could not post score %s to Langfuse", body.get("name"), exc_info=True)
+
+
+def emit_scores(scores: Iterable[RuntimeScore], *, writer: str, trace_id: str | None = None) -> int:
+    global _pending
+    try:
+        credentials = _credentials()
+        if credentials is None:
+            return 0
+        if trace_id is None:
+            from agent.observability.turn_trace import current_trace_id_hex
+
+            trace_id = current_trace_id_hex()
+        if not trace_id:
+            return 0
+        from agent.observability.trace_context import langfuse_environment
+
+        host, public_key, secret_key = credentials
+        environment = langfuse_environment()
+        queued = 0
+        for score in scores:
+            definition = _DEFINITIONS_BY_NAME.get(score.name)
+            if definition is None or definition.writer != "agent":
+                logger.debug("Refusing a score the agent does not own: %s", score.name)
+                continue
+            with _pending_lock:
+                if _pending >= _MAX_PENDING:
+                    logger.debug("Langfuse score backlog full; dropping %s", score.name)
+                    continue
+                _pending += 1
+            body = score_body(score, trace_id=trace_id, writer=writer, environment=environment)
+            _executor.submit(_post, host, (public_key, secret_key), body).add_done_callback(_release)
+            queued += 1
+        return queued
+    except Exception:
+        logger.debug("Could not queue Langfuse scores", exc_info=True)
+        return 0

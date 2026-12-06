@@ -1,14 +1,3 @@
-"""How long a file's record lives, and how it is removed, in the shared status store.
-
-A file that failed has no chunks; the job row that names it is the only record
-of it, and every process lists it from there (`ingest_status_store.collection_jobs`).
-The row used to be backed by a per-process dict (`LlamaIndexIngestor._files`)
-that grew for the life of the process and was pruned by age. With the store the
-only record, the same bounds live in the store: a retention window that ends a
-failed file's listing and bounds the table, a delete that forgets the file, and
-a collection delete that forgets all of them.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -16,12 +5,12 @@ from datetime import datetime
 import pytest
 from sqlalchemy import text
 
-from aiq_agent.knowledge import ingest_status_store
-from aiq_agent.knowledge.document_metadata_store import DocumentMetadataStore
-from aiq_agent.knowledge.schema import FileProgress
-from aiq_agent.knowledge.schema import FileStatus
-from aiq_agent.knowledge.schema import IngestionJobStatus
-from aiq_agent.knowledge.schema import JobState
+from agent.knowledge import ingest_status_store
+from agent.knowledge.document_metadata_store import DocumentMetadataStore
+from agent.knowledge.schema import FileProgress
+from agent.knowledge.schema import FileStatus
+from agent.knowledge.schema import IngestionJobStatus
+from agent.knowledge.schema import JobState
 
 DAY = 86400
 LONG_AGO = "2000-01-01 00:00:00"
@@ -30,7 +19,7 @@ LONG_AGO = "2000-01-01 00:00:00"
 @pytest.fixture
 def sqlite_db(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path}/jobs.db"
-    monkeypatch.setenv("AIQ_SUMMARY_DB", url)
+    monkeypatch.setenv("SUMMARY_DB", url)
     yield url
     ingest_status_store._initialized.discard(url)
 
@@ -48,7 +37,6 @@ def _job(job_id: str, state: JobState, files: dict[str, FileStatus], collection:
 
 
 def _write_back(url: str, job_id: str) -> None:
-    """Make the row look last written, and last vouched for, long ago."""
     engine = DocumentMetadataStore._get_or_create_sync_engine(url)
     with engine.connect() as conn:
         conn.execute(
@@ -82,21 +70,20 @@ class TestRetention:
             conn.execute(text("UPDATE ingest_jobs SET updated_at = :t"), {"t": LONG_AGO})
             conn.commit()
 
-        # Its owner still beats, so it is not stale, and so not expired.
         assert ingest_status_store.prune_expired(DAY) == 0
         assert ingest_status_store.get("running") is not None
 
-    def test_a_job_the_queue_still_holds_is_never_pruned(self, sqlite_db):
-        from aiq_agent.knowledge import ingest_queue
+    def test_a_job_hatchet_still_holds_is_never_pruned(self, sqlite_db):
+        from agent.knowledge import ingest_run_hold
 
         ingest_status_store.put(_job("queued", JobState.PENDING, {"wait.pdf": FileStatus.UPLOADING}))
-        ingest_queue.enqueue("queued", None, "payload")
+        ingest_run_hold.hold("queued", "run-1", 3600)
         _write_back(sqlite_db, "queued")
 
         assert ingest_status_store.prune_expired(DAY) == 0
 
     def test_without_a_database_nothing_is_stored_and_nothing_is_listed(self, monkeypatch):
-        monkeypatch.delenv("AIQ_SUMMARY_DB", raising=False)
+        monkeypatch.delenv("SUMMARY_DB", raising=False)
         monkeypatch.delenv("NAT_JOB_STORE_DB_URL", raising=False)
 
         assert ingest_status_store.collection_jobs("proj_a", DAY) == []
@@ -151,7 +138,7 @@ class TestForget:
 class TestRowsThatPredateTheCollectionColumn:
     def test_the_migration_files_an_old_row_under_its_collection(self, tmp_path, monkeypatch):
         url = f"sqlite:///{tmp_path}/old.db"
-        monkeypatch.setenv("AIQ_SUMMARY_DB", url)
+        monkeypatch.setenv("SUMMARY_DB", url)
         old = _job("old", JobState.FAILED, {"b.pdf": FileStatus.FAILED})
         engine = DocumentMetadataStore._get_or_create_sync_engine(url)
         with engine.connect() as conn:
@@ -171,3 +158,14 @@ class TestRowsThatPredateTheCollectionColumn:
             assert _names("proj_a") == {"b.pdf"}
         finally:
             ingest_status_store._initialized.discard(url)
+
+    def test_forgetting_a_document_by_id_keeps_its_namesakes_records(self, sqlite_db):
+        for job_id, document_id in (("eg", "doc-eg"), ("og", "doc-og")):
+            job = _job(job_id, JobState.FAILED, {"Plan.pdf": FileStatus.FAILED})
+            job.metadata["document_id"] = document_id
+            ingest_status_store.put(job)
+
+        assert ingest_status_store.forget_file("proj_a", "Plan.pdf", document_id="doc-eg") == 1
+
+        assert ingest_status_store.get("eg") is None
+        assert ingest_status_store.get("og") is not None

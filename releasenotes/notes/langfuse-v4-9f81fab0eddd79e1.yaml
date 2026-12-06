@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-10-01
 security:
   - >
     Langfuse moves to 4.48.0 and its ClickHouse to 26.8 LTS. Langfuse 3.x still

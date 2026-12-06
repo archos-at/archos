@@ -1,21 +1,23 @@
 # Docker Compose Service Reference
 
 The Docker Compose file is at `deploy/compose/docker-compose.yaml`. It defines
-23 services, several named volumes, and 2 bridge networks. The backend image
-runs as four of them (ADR-0082): the `chat` role (`aiq-agent`), the `api` role
-(`aiq-api`), the research `agent-worker` and the `ingest-worker`, all against the
-shared `chroma` server. This page describes the core ones; the observability stack
+24 services, several named volumes, and 2 bridge networks. The backend image
+runs as four of them (ADR-0082): the `chat` role (`chat`), the `api` role
+(`api`), the research `agent-worker` and the `ingest-worker`, all against the
+shared `qdrant` vector store (ADR-0115). This page describes the core ones; the observability stack
 (`dragonfly`, `clickhouse`, the three `langfuse-*` services) and the four
 background workers (`purger`,
-`skill-scheduler`, `bff-jobs`, `housekeeping`) are defined in the compose file
+`bff-jobs`, `housekeeping`) are defined in the compose file
 with their own comments and are not covered here. `housekeeping` is the
 backend's housekeeping clock (ADR-0082 step A1): the backend runs no cleanup
 loop of its own, and this calls its `/v1/maintenance/housekeeping/*` routes on
 the cadences Kubernetes runs as CronJobs. One of them is the base-corpus sync
 (`base-corpus`, every ten minutes), which queues an ingest job for each uploaded OIB PDF that is
 not indexed yet (the `ingest-worker` service claims and runs it); the backend does no sync at boot. `bff-jobs` (ADR-0079) is the frontend image
-running `workers/jobs/index.js`: the BFF plus the claim loop that runs the jobs
-in `bff_job_queue` (project reindex, failed-ingestion rescan, IFC extraction,
+running `workers/jobs/index.js`: the BFF (or, with `BFF_JOBS_MODE=inprocess`,
+the services bundled into `dist-jobs/slice.mjs` and no server) plus the worker that runs the BFF's
+jobs as `bff-job` runs on Hatchet (ADR-0150; the Compose `hatchet` profile, [`hatchet.md`](hatchet.md), and `bff_job_queue` kept
+until the cutover drains it) (project reindex, failed-ingestion rescan, IFC extraction,
 Office rendition through `gotenberg`, research-report filing), with no
 published port. Without it none of them runs. It shares the frontend's environment by YAML alias, so a
 variable added to `frontend` reaches it.
@@ -36,117 +38,127 @@ BUILD_TARGET=release docker compose --env-file ../.env -f docker-compose.yaml up
 To use pre-built images from a registry (skips local build):
 
 ```bash
-BACKEND_IMAGE=nvcr.io/nvidia/blueprint/aiq-agent:2.0.0 \
-FRONTEND_IMAGE=nvcr.io/nvidia/blueprint/aiq-frontend:2.0.0 \
+BACKEND_IMAGE=<registry>/<backend image>:<tag> \
+FRONTEND_IMAGE=<registry>/<frontend image>:<tag> \
 docker compose --env-file ../.env -f docker-compose.yaml up -d
 ```
 
 ## Services
 
-### aiq-agent (the `chat` role)
+### chat (the `chat` role)
 
-The Python backend running NAT + FastAPI as `GRID_ROLE=chat`: the chat WebSocket
-and the answers running on it, the only way a turn runs (NAT's HTTP turn routes,
+The Python backend running the agent runtime in a FastAPI app as `PROCESS_ROLE=chat`: the chat WebSocket
+and the answers running on it, the only way a turn runs (the runtime's HTTP turn routes,
 `/generate`, `/chat`, `/v1/chat/completions` and the rest, are not mounted). It
-serves no other route but `/health` and NAT's few that run no turn. The frontend's gateway
-reaches it with `BACKEND_CHAT_URL=http://aiq-agent:8000`, and nothing else does.
-Every other HTTP route is [`aiq-api`](#aiq-api-the-api-role)'s.
+serves no other route but `/health` and the runtime's few that run no turn. The frontend's gateway
+reaches it with `BACKEND_CHAT_URL=http://chat:8000`, and nothing else does.
+Every other HTTP route is [`api`](#api-the-api-role)'s.
 
 | Property | Value |
 |----------|-------|
-| Image | `nvcr.io/nvidia/blueprint/aiq-agent:2.0.0` (override with `BACKEND_IMAGE`) |
+| Image | `backend:local` (override with `BACKEND_IMAGE`) |
 | Build context | `../../` (repo root) |
-| Dockerfile | `deploy/Dockerfile` |
+| Dockerfile | `apps/agent-host/Dockerfile` |
 | Build target | `${BUILD_TARGET:-dev}` (dev = CLI included, release = web only) |
-| Container name | `aiq-agent` |
+| Container name | (auto-generated) |
 | Ports | `${CHAT_PORT:-8001}:8000` (the WebSocket, for a client that dials it directly, such as `task be:eval:loop`) |
 | Env file | `../.env` |
-| Networks | `aiq-network` |
+| Networks | `app` |
 
 **Key environment variables** (set in compose, can be overridden via .env):
 
 | Variable | Default |
 |----------|---------|
 | `APP_ENV` | `production` |
-| `NAT_JOB_STORE_DB_URL` | `postgresql+asyncpg://aiq:aiq_dev@pgbouncer:5432/aiq_jobs` (pooled) |
-| `AIQ_CHECKPOINT_DB` | `postgresql://aiq:aiq_dev@pgbouncer:5432/aiq_checkpoints` (pooled) |
-| `AIQ_SUMMARY_DB` | `postgresql+psycopg://aiq:aiq_dev@pgbouncer:5432/aiq_jobs` (pooled) |
-| `AIQ_LISTEN_DB_URL` | `postgresql://aiq:aiq_dev@postgres:5432/aiq_jobs` (direct: SSE LISTEN/NOTIFY) |
-| `AIQ_LOCK_DB_URL` | `postgresql://aiq:aiq_dev@postgres:5432/aiq_jobs` (direct: session advisory locks) |
-| `GRID_ROLE` | `chat` |
-| `AIQ_CHROMA_URL` | `http://chroma:8000` (no embedded fallback: the backend keeps no volume) |
+| `NAT_JOB_STORE_DB_URL` | `postgresql+asyncpg://agent:aiq_dev@pgbouncer:5432/jobs` (pooled) |
+| `CHECKPOINT_DB` | `postgresql://agent:aiq_dev@pgbouncer:5432/checkpoints` (pooled) |
+| `SUMMARY_DB` | `postgresql+psycopg://agent:aiq_dev@pgbouncer:5432/jobs` (pooled) |
+| `LISTEN_DB_URL` | `postgresql://agent:aiq_dev@postgres:5432/jobs` (direct: SSE LISTEN/NOTIFY) |
+| `LOCK_DB_URL` | `postgresql://agent:aiq_dev@postgres:5432/jobs` (direct: session advisory locks) |
+| `PROCESS_ROLE` | `chat` |
+| `QDRANT_URL` | `http://qdrant:6333` (the `qdrant` service; no published port, no API key on the internal network; no embedded fallback: the backend keeps no volume) |
+| `QDRANT_API_KEY` | empty (set it with a Qdrant elsewhere that wants one) |
 | `CONFIG_FILE` | `/app/configs/config_oib_openrouter.yml` |
 | `HOST` | `0.0.0.0` |
 | `PORT` | `8000` |
 
 The environment is written once, on this service, as a YAML anchor
-(`&backend-environment`); `aiq-api`, `agent-worker` and `ingest-worker` alias it
-and set their own `GRID_ROLE`, so the four cannot drift.
+(`&backend-environment`); `api`, `agent-worker` and `ingest-worker` alias it
+and set their own `PROCESS_ROLE`, so the four cannot drift.
 
 **Volumes**:
 
 | Mount | Purpose |
 |-------|---------|
-| `../../configs:/app/configs:ro` | NAT workflow YAML configs |
+| `../../configs:/app/configs:ro` | Workflow YAML configs |
 
 There is no mount for the OIB Richtlinien PDFs: the base corpus lives in SeaweedFS
 and the `oib_corpus_files` table (ADR-0082 step A2). Upload it in the admin UI, or
 `scripts/upload_oib_corpus.py <directory>`; an empty corpus boots fine and answers
-nothing until it is filled. A stack upgraded from before A2 needs neither: the
-one-shot `legacy-corpus-import` service reads the old `aiq-data` volume and
-`data/oib` read-only and stores what they held, and the base-corpus housekeeping
-route indexes it. Remove the `aiq-data` volume once the knowledge view lists the
-corpus. The backend keeps no volume at all: the vectors are in
-the shared `chroma` server, whose one-shot `chroma-data-permissions` service
-chowns its volume for the server's user before it starts.
+nothing until it is filled. The backend keeps no volume at all: the vectors are in
+the shared `qdrant` service.
 
 **Healthcheck**: `python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"` — interval 15s, timeout 10s, retries 10, start period 30s.
 
-**Depends on**: `seaweedfs` (healthy), `postgres` (healthy), `pgbouncer` (healthy), `chroma` (healthy).
+**Depends on**: `seaweedfs` (healthy), `postgres` (healthy), `pgbouncer` (healthy), `qdrant` (healthy).
 
 **Restart**: `unless-stopped`.
 
-### aiq-api (the `api` role)
+### api (the `api` role)
 
-The same image as `aiq-agent`, started as `GRID_ROLE=api`: the Knowledge API
+The same image as `chat`, started as `PROCESS_ROLE=api`: the Knowledge API
 (collections, documents, search, ingest enqueue), the Async Job API with its SSE
 streams, the LLM utilities (titles, summaries, consistency check, feedback digest,
 lesson distillation, skill review, note embeddings), admin, the housekeeping
-routes, and the debug console. It is what `BACKEND_URL=http://aiq-api:8000` names,
+routes. It is what `BACKEND_URL=http://api:8000` names,
 for the frontend, the purger and the `housekeeping` clock. It serves no chat
 socket. [`docs/api/python-endpoints.md`](../api/python-endpoints.md) lists which
 role serves which route.
 
 | Property | Value |
 |----------|-------|
-| Container name | `aiq-api` |
-| Ports | `${PORT:-8000}:8000` (the API, `/docs`, `/debug`) |
-| Environment | `aiq-agent`'s, with `GRID_ROLE=api` |
-| Healthcheck | the same `/health` probe as `aiq-agent` |
-| Depends on | `seaweedfs`, `postgres`, `pgbouncer`, `chroma` (healthy) |
+| Container name | (auto-generated) |
+| Ports | `${PORT:-8000}:8000` (the API and `/docs`) |
+| Environment | `chat`'s, with `PROCESS_ROLE=api` |
+| Healthcheck | the same `/health` probe as `chat` |
+| Depends on | `seaweedfs`, `postgres`, `pgbouncer`, `qdrant` (healthy) |
 
 ### agent-worker
 
-The same image as `GRID_ROLE=worker` (ADR-0021): claims research jobs from
-Postgres (`FOR UPDATE SKIP LOCKED`) and runs them against the shared Chroma. No
+The same image as `PROCESS_ROLE=worker` (ADR-0021): claims research jobs from
+Postgres (`FOR UPDATE SKIP LOCKED`) and runs them against the shared Qdrant. No
 web port. Healthy while `/tmp/research-worker.alive` is fresh; `stop_grace_period`
 is 660 s, the 600 s drain budget plus the time to give claims back.
 
 ### ingest-worker
 
-The same image as `GRID_ROLE=ingest-worker` (ADR-0076): `POST /v1/ingest`, served
-by `aiq-api`, only puts a job in the durable ingest queue, and this is the one
+The same image as `PROCESS_ROLE=ingest-worker` (ADR-0076): `POST /v1/ingest`, served
+by `api`, only puts a job in the durable ingest queue, and this is the one
 process that claims it, fairly across organizations. With it stopped, uploads sit
-pending. `AIQ_INGEST_MAX_WORKERS` (default 2) is the jobs it runs at once. No web
+pending. `INGEST_MAX_WORKERS` (default 2) is the jobs it runs at once. No web
 port. Healthy while `/tmp/ingest-worker.alive` is fresh.
 
-### chroma
+### qdrant
 
-The shared vector store (`chromadb/chroma`, pinned to the client's version,
-`CHROMA_IMAGE` overrides). The four backend services query it over HTTP, which an
-embedded store opened by each process separately could not do. It mounts the
-`chroma_data` volume at `/data`: the 1.5.9 server reads the format the embedded
-store wrote, so an existing corpus needs no re-embedding.
+The shared vector store (ADR-0115), the single-node mirror of the Pulumi
+StatefulSet (`deploy/pulumi/src/data/qdrant.ts`): `qdrant/qdrant:v1.19.2`,
+`QDRANT_IMAGE` overrides. Started by a plain `up`, no profile. The four backend
+services query it over HTTP on the internal network, so it publishes no port
+and runs without an API key. Its data is the `qdrant_data` volume at
+`/qdrant/storage`.
+
+| Setting | Value |
+|---------|-------|
+| Metrics | `/metrics` without the key on port 6336 (`QDRANT__SERVICE__METRICS_PORT`), as on the Pulumi peers; nothing in Compose scrapes it |
+| Quotas | writes refused with HTTP 507 above 90% of memory or 85% of the volume (`QDRANT_QUOTA_MEMORY_PERCENT`, `QDRANT_QUOTA_DISK_PERCENT`), seeded on the first start only |
+| Healthcheck | `GET /readyz` over bash's `/dev/tcp` (the image has no curl) — interval 10s, timeout 10s, retries 12, `start_period` 300s (loading large collections takes minutes) |
+
+**An installation that ran Chroma** may still have the old `chroma_data`
+volume (`compose_chroma_data` with the default project name). The file no longer
+declares it, so neither `up` nor `down -v` touches it, and nothing reads it:
+delete it by hand. The one-time exporter and importer are gone
+([`qdrant-runbook.md`, "Chroma, retired"](qdrant-runbook.md#chroma-retired));
+the base-corpus sync re-embeds the corpus into an empty Qdrant on its own.
 
 ### seaweedfs
 
@@ -157,7 +169,7 @@ S3-compatible object storage for documents (single `weed server -s3` process).
 | Image | `chrislusf/seaweedfs:3.80` |
 | Container name | (auto-generated) |
 | Ports | `8333:8333` (S3 API), `8888:8888` (Filer UI), `9333:9333` (Master) |
-| Networks | `aiq-network` |
+| Networks | `app` |
 
 **Environment**:
 
@@ -179,7 +191,7 @@ of the default cap of 8 volumes — with a fixed max, writes eventually fail wit
 space remains.
 
 Generating the config from env at boot means the same service definition works
-for both dev (hardcoded keys) and Coolify (generated secret) — SeaweedFS has no
+for dev (hardcoded keys) and for a generated secret — SeaweedFS has no
 `MINIO_ROOT_*`-style credential env; it reads identities from `-s3.config`.
 
 **Volume**: `seaweedfs-data:/data`
@@ -200,7 +212,7 @@ app services wait on this via `service_completed_successfully`.
 |----------|-------|
 | Image | `chrislusf/seaweedfs:3.80` |
 | Entrypoint | `/bin/sh -c` |
-| Networks | `aiq-network` |
+| Networks | `app` |
 
 **Command**:
 ```bash
@@ -213,7 +225,7 @@ idempotent (bucket-already-exists is a successful no-op).
 
 This container runs, creates the bucket, and exits. It is not restarted.
 
-### grid-migrate
+### migrate
 
 One-shot migrator, and the reason `frontend` no longer migrates. It provisions
 the row-level-security roles (`scripts/ensure-rls-roles.mjs`) and then runs
@@ -223,32 +235,34 @@ initialises a **fresh** data directory, so an upgraded stack would otherwise
 never get them.
 
 It is the only long-running-image container that holds
-`GRID_APP_MIGRATION_DATABASE_URL` (the schema owner). Keeping that credential
+`APP_MIGRATION_DATABASE_URL` (the schema owner). Keeping that credential
 out of the container that serves requests is the point: row-level security does
 not apply to a table's owner, so a bug that reached it would have a full bypass
 inside the very process the boundary is meant to constrain. `frontend`,
-`purger` and `skill-scheduler` all wait on it via
+`purger` and `bff-jobs` all wait on it via
 `depends_on: { condition: service_completed_successfully }`.
 
 Runbook: [row-level security](../database/row-level-security.md), ADR-0041.
 
-### grid-workos-authz
+### workos-authz
 
 One-shot WorkOS authorization rollout from the frontend image, the compose
-equivalent of the Kubernetes Jobs `grid-app-authz-catalog` and
-`grid-app-folder-grants` (`deploy/pulumi/src/app/workos-authz-jobs.ts`). It
+equivalent of the Kubernetes Job `grid-app-authz-catalog`
+(`deploy/pulumi/src/app/workos-authz-jobs.ts`). It
 runs `provision:authz --apply`, which creates the catalog's missing permissions
-and roles, then `migrate:folder-grants --apply`, which carries folder role
-grants over to WorkOS folder roles (ADR-0097) and is a no-op once done. Both are
-bundled to plain ESM in `dist-scripts/` by the image build, because the runtime
-image has neither bun nor tsx.
+and roles. It is bundled to plain ESM in `dist-scripts/` by the image build,
+because the runtime image has neither bun nor tsx. Until 2026-12 it also ran
+`migrate:folder-grants --apply`, the ADR-0097 carry-over; migration `0273` drops
+the table it read. An install still on data from before migration `0128` runs
+the carry-over from a checkout before 2026-12 first
+([the rollout](workos-provisioning.md#rolling-out-folder-roles-adr-0097)).
 
 It waits on `frontend` being healthy, and nothing waits on it: the carry-over
 must not run while the old dialog can still narrow a list
 ([the rollout](workos-provisioning.md#rolling-out-folder-roles-adr-0097)). With
 `WORKOS_API_KEY` unset it prints one line and exits 0.
 
-### grid-audit-schemas
+### audit-schemas
 
 One-shot reconciler for the **WorkOS Audit Log schemas**, from the same frontend
 image, and the compose equivalent of the Kubernetes Job `grid-app-audit-schemas`
@@ -256,7 +270,7 @@ image, and the compose equivalent of the Kubernetes Job `grid-app-audit-schemas`
 `node scripts/provision-workos-audit-schemas.mjs --apply`, which reads the
 environment first and writes only the actions whose schema is missing or
 different — so re-running it on every `up` writes nothing when the registry
-(`frontends/ui/src/lib/audit/schemas.mjs`) has not changed.
+(`apps/workspace/bff/audit/schemas.mjs`) has not changed.
 
 **`frontend` waits on it** (`service_completed_successfully`), which the
 Kubernetes Job is deliberately not waited on. The reason is
@@ -275,8 +289,8 @@ already was for authentication.
 
 | Property | Value |
 |----------|-------|
-| Image | `${FRONTEND_IMAGE:-…/aiq-frontend:2.0.0}` (the frontend image) |
-| Container name | `aiq-blueprint-audit-schemas` |
+| Image | `${FRONTEND_IMAGE:-frontend:local}` (the frontend image) |
+| Container name | (auto-generated) |
 | Environment | `WORKOS_API_KEY` (optional) |
 | Depends on | nothing — it only needs egress to WorkOS |
 | Restart | `"no"` |
@@ -290,27 +304,28 @@ The Next.js UI application.
 
 | Property | Value |
 |----------|-------|
-| Image | `nvcr.io/nvidia/blueprint/aiq-frontend:2.0.0` (override with `FRONTEND_IMAGE`) |
-| Build context | `../../frontends/ui` |
-| Dockerfile | `deploy/Dockerfile` |
-| Container name | `aiq-blueprint-ui` |
+| Image | `frontend:local` (override with `FRONTEND_IMAGE`) |
+| Build context | `../../apps/workspace` |
+| Dockerfile | `apps/agent-host/Dockerfile` |
+| Container name | (auto-generated) |
 | Ports | `${FRONTEND_PORT:-3000}:3000` |
-| Networks | `aiq-network`, `gotenberg-internal` |
+| Networks | `app`, `gotenberg-internal` |
 
 **Environment**:
 
 | Variable | Default / Source |
 |----------|------------------|
 | `REQUIRE_AUTH` | `${REQUIRE_AUTH:-false}` |
-| `BACKEND_URL` | `${BACKEND_URL:-http://aiq-api:8000}` (the api role: every HTTP call) |
-| `BACKEND_CHAT_URL` | `${BACKEND_CHAT_URL:-http://aiq-agent:8000}` (the chat role: the WebSocket proxy alone; required, no fallback to `BACKEND_URL`) |
-| `GRID_APP_DATABASE_URL` | `${GRID_APP_DATABASE_URL:-postgresql://grid_app_rw:${GRID_APP_RUNTIME_PASSWORD:-grid_app_rw_dev}@pgbouncer:5432/grid_app}` — the least-privilege role, subject to row-level security (ADR-0041), through the pooler. Migrations use the owner credential in `GRID_APP_MIGRATION_DATABASE_URL`, set only on `grid-migrate`, straight to `postgres`. |
+| `BACKEND_URL` | `${BACKEND_URL:-http://api:8000}` (the api role: every HTTP call) |
+| `BACKEND_CHAT_URL` | `${BACKEND_CHAT_URL:-http://chat:8000}` (the chat role: the WebSocket proxy alone; required, no fallback to `BACKEND_URL`) |
+| `APP_DATABASE_URL` | `${APP_DATABASE_URL:-postgresql://app_rw:${APP_RUNTIME_PASSWORD:-grid_app_rw_dev}@pgbouncer:5432/app}` — the least-privilege role, subject to row-level security (ADR-0041), through the pooler. Migrations use the owner credential in `APP_MIGRATION_DATABASE_URL`, set only on `migrate`, straight to `postgres`. |
 | `WORKOS_CLIENT_ID` | `${WORKOS_CLIENT_ID}` |
 | `WORKOS_API_KEY` | `${WORKOS_API_KEY}` |
 | `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | `${NEXT_PUBLIC_WORKOS_REDIRECT_URI:-${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}}` |
 | `WORKOS_COOKIE_PASSWORD` | `${WORKOS_COOKIE_PASSWORD}` |
-| `FILE_UPLOAD_ACCEPTED_TYPES` | `${FILE_UPLOAD_ACCEPTED_TYPES:-.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx}` — the same list as the code default in `frontends/ui/src/shared/config/file-upload.ts` |
-| `GOTENBERG_URL` | `${GOTENBERG_URL-http://gotenberg:3000}`. Required for indexing Word, presentation, `.xls` and `.ods` files (ADR-0071). An empty value disables conversion: those files are then marked failed with a retryable reason, and `.xlsx`/`.xlsm` index without a preview. No colon in the expansion, so an empty value is kept rather than replaced by the default. The Coolify file uses `:-`, so there an empty value falls back to the bundled converter |
+| `FILE_UPLOAD_ACCEPTED_TYPES` | `${FILE_UPLOAD_ACCEPTED_TYPES:-.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx}` — the same list as the code default in `apps/workspace/shared/config/file-upload.ts` |
+| `GOTENBERG_URL` | `${GOTENBERG_URL-http://gotenberg:3000}`. Required for indexing Word, presentation, `.xls` and `.ods` files (ADR-0071). An empty value disables conversion: those files are then marked failed with a retryable reason, and `.xlsx`/`.xlsm` index without a preview. No colon in the expansion, so an empty value is kept rather than replaced by the default. |
+| `GEOCODER_URL` | `${GEOCODER_URL-}`: off unless set (ADR-0159). The project dialog's address search; `https://photon.komoot.io` is komoot's public Photon (ADR-0151), which needs no account and receives every keystroke. Unset or empty, the address stays a plain text field and is stored as unconfirmed |
 | `SEAWEED_ENDPOINT` | `http://seaweedfs:8333` (hardcoded in compose) |
 | `SEAWEED_ACCESS_KEY` | `seaweedadmin` (hardcoded in compose) |
 | `SEAWEED_SECRET_KEY` | `${SEAWEED_SECRET_KEY:?}` — **required**; the deploy fails fast if it is unset (see `deploy/.env.example`) |
@@ -326,7 +341,7 @@ The Next.js UI application.
 
 **Healthcheck**: `curl -f http://localhost:3000/api/healthz` — interval 15s, timeout 10s, start period 60s, retries 5. The dependency-free `/api/healthz`, not `/` (a full SSR render) and not `/api/health` (which proxies the backend and reports 502 while the agent boots).
 
-**Depends on**: `grid-migrate` (completed successfully), `grid-audit-schemas` (completed successfully), `aiq-agent` (healthy), `aiq-api` (healthy), `seaweedfs` (healthy), `seaweedfs-init` (completed successfully), `postgres` (healthy), `gotenberg` (started, not healthy: a broken converter fails Word and presentation ingests retryably, and must not also take down the UI and every other upload type).
+**Depends on**: `migrate` (completed successfully), `audit-schemas` (completed successfully), `chat` (healthy), `api` (healthy), `seaweedfs` (healthy), `seaweedfs-init` (completed successfully), `postgres` (healthy), `gotenberg` (started, not healthy: a broken converter fails Word and presentation ingests retryably, and must not also take down the UI and every other upload type).
 
 **Restart**: `unless-stopped`.
 
@@ -345,7 +360,7 @@ preview or thumbnail.
 | Property | Value |
 |----------|-------|
 | Image | `gotenberg/gotenberg:8.37.0-libreoffice` (pinned, LibreOffice-only variant; Pulumi pins the same tag, and `deploy/pulumi/src/app/gotenberg.spec.ts` fails when they differ) |
-| Container name | `aiq-gotenberg` |
+| Container name | (auto-generated) |
 | Ports | none published |
 | Networks | `gotenberg-internal` only |
 
@@ -363,7 +378,7 @@ preview or thumbnail.
 
 The image contains no Chromium, so the HTML/URL → PDF routes do not exist. It also refuses to start with any `--chromium-*` flag, so none may be added.
 
-Here the `gotenberg-internal` network already stops LibreOffice reaching anything. The two deny flags matter where no such network exists. On Coolify the converter shares a network with Postgres, SeaweedFS and the backend, and a host firewall sees none of that traffic, so the flags are what stop a crafted file from reaching those containers. Kubernetes has the same gap when `networkPolicies` is off.
+Here the `gotenberg-internal` network already stops LibreOffice reaching anything. The two deny flags matter where no such network exists. Where the converter shares a network with Postgres, SeaweedFS and the backend, a host firewall sees none of that traffic, so the flags are what stop a crafted file from reaching those containers. Kubernetes has that gap when `networkPolicies` is off.
 
 **Resource limits**:
 
@@ -376,11 +391,6 @@ Here the `gotenberg-internal` network already stops LibreOffice reaching anythin
 
 **Restart**: `unless-stopped`.
 
-**Coolify**: `docker-compose.coolify.yaml` runs the same image and flags but
-cannot isolate it on its own network, because a second network on the frontend
-breaks Traefik routing there. On Coolify the converter keeps egress; block it
-at the host firewall if outbound traffic matters.
-
 ### postgres
 
 PostgreSQL 16 database.
@@ -388,17 +398,17 @@ PostgreSQL 16 database.
 | Property | Value |
 |----------|-------|
 | Image | `postgres:16-alpine` |
-| Container name | `aiq-postgres` |
+| Container name | (auto-generated) |
 | Ports | `5432:5432` |
-| Networks | `aiq-network` |
+| Networks | `app` |
 
 **Environment**:
 
 | Variable | Value |
 |----------|-------|
-| `POSTGRES_USER` | `aiq` |
+| `POSTGRES_USER` | `app` |
 | `POSTGRES_PASSWORD` | `aiq_dev` |
-| `POSTGRES_DB` | `aiq_jobs` |
+| `POSTGRES_DB` | `jobs` |
 
 **Volumes**:
 
@@ -414,9 +424,23 @@ PostgreSQL 16 database.
 | CPU | 2 | 1 |
 | Memory | 4G | 2G |
 
-**Healthcheck**: `pg_isready -U aiq -d aiq_jobs && pg_isready -U aiq -d aiq_checkpoints && pg_isready -U aiq -d grid_app` — interval 5s, timeout 5s, retries 5.
+**Healthcheck**: `pg_isready -U agent -d postgres` — interval 5s, timeout 5s, retries 5.
 
 **Restart**: `unless-stopped`.
+
+### postgres-rename
+
+A one-shot run of `deploy/postgres/rename-legacy-names.sh` (ADR-0145 row 10d): it
+creates the row-level-security roles a fresh volume lacks and hands every object
+in `public` to the migration role. Every service that waits on `postgres` waits
+for it to complete. A volume from before the database rename (`aiq_jobs`,
+`aiq_checkpoints`, superuser `aiq`) is no longer renamed: drop it and start fresh.
+
+| Property | Value |
+|----------|-------|
+| Image | `postgres:16-alpine` |
+| Command | `sh /rename-legacy-names.sh` |
+| Restart | `no` |
 
 ### pgbouncer
 
@@ -427,8 +451,8 @@ a direct connection fails here and not first in production.
 | Property | Value |
 |----------|-------|
 | Image | `edoburu/pgbouncer:v1.26.0-p0`, digest-pinned (PgBouncer 1.26.0; `max_prepared_statements` needs 1.21 or newer) |
-| Container name | `aiq-pgbouncer` |
-| Ports | none published; `pgbouncer:5432` on `aiq-network` |
+| Container name | (auto-generated) |
+| Ports | none published; `pgbouncer:5432` on `app` |
 | Pool mode | `transaction` |
 
 **Environment**: `DATABASE_URLS` (one login per pooled role, from which the
@@ -437,8 +461,8 @@ image writes its userlist), `POOL_MODE=transaction`, `AUTH_TYPE=scram-sha-256`,
 `IGNORE_STARTUP_PARAMETERS=extra_float_digits,options`. Passwords are written
 into URLs, so they cannot contain `:`, `@` or `/`.
 
-**Routing**: the pooled DSNs above and every `GRID_APP_DATABASE_URL` go through
-it. `AIQ_LISTEN_DB_URL`, `AIQ_LOCK_DB_URL`, `GRID_APP_MIGRATION_DATABASE_URL` and
+**Routing**: the pooled DSNs above and every `APP_DATABASE_URL` go through
+it. `LISTEN_DB_URL`, `LOCK_DB_URL`, `APP_MIGRATION_DATABASE_URL` and
 Langfuse's `DATABASE_URL` go straight to `postgres`, as in Kubernetes.
 
 **Healthcheck**: `pg_isready -h 127.0.0.1 -p 5432` — interval 5s, timeout 3s, retries 5.
@@ -449,7 +473,7 @@ Langfuse's `DATABASE_URL` go straight to `postgres`, as in Kubernetes.
 
 | Name | Driver | Mounted By |
 |------|--------|------------|
-| `chroma_data` | local | chroma (`/data`) |
+| `qdrant_data` | local | qdrant (`/qdrant/storage`) |
 | `seaweedfs-data` | local | seaweedfs (`/data`) |
 | `postgres-data` | local | postgres (`/var/lib/postgresql/data`) |
 
@@ -457,17 +481,16 @@ Langfuse's `DATABASE_URL` go straight to `postgres`, as in Kubernetes.
 
 | Name | Driver | Services |
 |------|--------|----------|
-| `aiq-network` | bridge | Every service except `gotenberg` |
+| `app` | bridge | Every service except `gotenberg` |
 | `gotenberg-internal` | bridge, `internal: true` (no route off the host) | `gotenberg`, `frontend` |
 
 ## Build Targets
 
-The backend `deploy/Dockerfile` defines two build targets:
+The backend `apps/agent-host/Dockerfile` defines two build targets:
 
 ### dev (default)
 
 - Based on `debian:bookworm-slim` with a uv-managed Python 3.14 (`python-build-standalone`)
-- Includes CLI (`aiq-research`) and debug UI (`aiq_debug`)
 - Includes Node.js 22 for frontend development inside the dev container
 - `APP_ENV` defaults to `development` (when unset, compose default is `production`)
 

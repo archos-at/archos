@@ -1,10 +1,10 @@
+---
+status: superseded by ADR-0100
+---
+
 # ADR-0029: Aspire Standalone Dashboard as Live Telemetry Pane
 
 Date: 2026-07-27
-
-## Status
-
-Superseded by ADR-0100
 
 ## Context
 
@@ -34,7 +34,7 @@ tool, not a log archive.
 Deploy `mcr.microsoft.com/dotnet/aspire-dashboard` as a standard Kubernetes
 Deployment via the existing Pulumi stack
 (`deploy/pulumi/src/platform/observability.ts`). Design spec:
-`docs/superpowers/specs/2026-07-27-aspire-otel-dashboard-design.md`.
+`docs/specs/2026-07-27-aspire-otel-dashboard-design.md` at `56ee3329`.
 
 Key decisions within the approach:
 
@@ -56,7 +56,7 @@ Key decisions within the approach:
   by the SecurityPolicy API). Nothing sensitive appears as a plain env value on
   a pod spec.
 - **Scope:** traces from all three app tiers — Next.js BFF (`grid-ui`),
-  aiq-agent (`grid-aiq-agent`), and agent-worker (`grid-agent-worker`). The
+  aiq-agent (`backend-chat`), and agent-worker (`grid-agent-worker`). The
   collector carries traces+logs+metrics pipelines so future signal adoption
   is app-only work. Metrics/log instrumentation, purger/scheduler, and the
   `server.js` WS proxy are follow-ups.
@@ -94,7 +94,7 @@ metrics** are all wired now.
   the `https-otel` listener, and the producers' OTLP env (with a `preview`
   warning naming what is missing) rather than shipping a dashboard nobody can
   log into. Result when enabled: end-to-end traces `grid-ui` →
-  `grid-aiq-agent`. Known gap: the custom `server.js` WS proxy is not
+  `backend-chat`. Known gap: the custom `server.js` WS proxy is not
   auto-instrumented (follow-up).
 - Endpoint asymmetry (intentional): the frontend gets the BASE URL
   (`http://otel-collector:4318`, JS exporter appends `/v1/traces` per spec);
@@ -243,7 +243,7 @@ dashboard quickstart and cost real debugging time if missed:
   URI (`https://<otelDomain>/oauth2/callback`, registered in the WorkOS
   dashboard — Envoy's callback path; see Amendment 2).
 - Chat tier and worker tier appear as distinct resources
-  (`grid-aiq-agent` / `grid-agent-worker`).
+  (`backend-chat` / `grid-agent-worker`).
 - The dashboard is a cheap, self-contained Deployment with no external
   dependencies.
 
@@ -274,8 +274,8 @@ Applied after an adversarial review pass:
 - Both observability pods run with `automountServiceAccountToken: false`
   (no K8s API access needed) and `runAsNonRoot`.
 - Both images are **digest-pinned** in `deploy/pulumi/src/config.ts`
-  (`aspire-dashboard@sha256:d71f…` = 13.4.2, `opentelemetry-collector-contrib@sha256:fd32…`
-  = 0.161.0); upgrades are deliberate config changes, not mutable-tag surprises.
+  (`aspire-dashboard@sha256:d71f…` = 13.4.2, `opentelemetry-collector-contrib@sha256:7f22…`
+  = 0.165.0); upgrades are deliberate config changes, not mutable-tag surprises.
 - `.github/workflows/security.yml` has an `image-scan` job (trivy,
   HIGH/CRITICAL, `--ignore-unfixed`) that extracts the pinned digests from
   the Pulumi config and blocks on fixable findings. **This makes the pins
@@ -346,7 +346,7 @@ Two follow-ups landed together once traces were flowing:
    the wire savings never justified the breakage.
 2. **Logs are now emitted by every tier** (the collector's logs pipeline was
    wired from day one; this is the "app-only" signal adoption):
-   - Python tiers (`grid-aiq-agent`, `grid-agent-worker`): a NAT
+   - Python tiers (`backend-chat`, `grid-agent-worker`): a NAT
      `register_logging_method` (`_type: otelcollector_logs`,
      `src/aiq_agent/observability/otlp_logging_method.py`) yields a stdlib
      `LoggingHandler` onto an OTLP log exporter — NAT attaches it to the root
@@ -430,6 +430,55 @@ never consulted the trace SDK. If frontend traces are ever wanted again, delete
 the `traceSampler` line in `src/instrumentation.ts`; there is no opt-out flag,
 per the capability doctrine.
 
+## Amendment 6 (2026-11-03): request traces go to PostHog, LLM traces stay in Langfuse
+
+Amendment 5 was right about Langfuse and wrong to make it the only place a
+trace could go. Langfuse is for LLM traces (ADR-0044, ADR-0089); a slow page or
+a slow BFF route is not one, and nothing showed where a request's time went
+before it reached the agent. PostHog Tracing takes OTLP at `/i/v1/traces` with
+the public project token, beside the logs and metrics the collector already
+sends it (ADR-0100, ADR-0119), and links a span to its session replay by a
+`sessionId` attribute.
+
+**Change:**
+
+* **The BFF registers a tracer provider again** (`apps/workspace/observability/otel-traces.js`,
+  from `instrumentation.ts`). Next records its own spans: the request root,
+  middleware, the route handler or render, and each `fetch`, which includes
+  every call to the Python backend. Its sampler records a root span only for a
+  request someone would read: health probes, `/_next/` assets, static files and
+  the PostHog proxy (`/ingest`) are dropped at creation. Children follow their
+  parent.
+* **The collector routes by tier.** `traces/posthog` takes the spans whose
+  `service.name` is a Next tier (`grid-ui`, `grid-bff-jobs`) and drops the
+  rest; the Langfuse `traces` pipeline drops exactly those. The agent's LLM
+  spans never reach PostHog this way (they carry prompts; ADR-0100's boundary
+  holds: LLM data reaches PostHog through Langfuse's integration), and the BFF's
+  request spans never reach Langfuse, whether or not PostHog traces are on.
+  Query strings are cut from the recorded URLs (`http.target`, `http.url`,
+  `url.full`) on the way out, since a search's text or a signed URL's token is
+  tenant data. Switch: `grid-oib:posthogTracesEnabled` (default on, the same
+  dependencies as the logs).
+* **Spans open beside their replay.** posthog-js sends `X-POSTHOG-SESSION-ID`
+  to the app's own host only (`tracing_headers`), and `apiRoute` puts a valid
+  UUIDv7 on the active span as `sessionId` (`bff/api/trace-session.ts`).
+
+**Not done, on purpose:** the agent does not continue the BFF's trace. Its
+trace id is pinned to the answer id so a rating can name its trace
+(`turn_trace.py`), a chat turn arrives over a socket rather than a request, and
+splitting one trace between two stores would leave each with a dangling parent.
+The BFF's `fetch` span shows how long the backend took; the backend's own trace
+is in Langfuse.
+
+Logs and traces share PostHog's 10 GB free allowance, of which logs used
+0.5 GB in the billing period this was written. Traces are kept 14 days.
+
+**Confirmation:** `posthog.spec.ts` holds the PostHog pipeline to the Next tiers'
+spans and `langfuse.spec.ts` the Langfuse pipeline to the rest;
+`collector-validate.spec.ts` runs both through the pinned collector.
+`otel-traces.spec.mjs` holds what the sampler records and exports a request
+through the real batch processor; `trace-session.spec.ts` the session link.
+
 ## Alternatives considered
 
 **Option 1 — Full OTel Collector + Grafana stack.** Durable storage, alerting,
@@ -445,7 +494,7 @@ a token or a cost.)*
 
 ## References
 
-- Design spec: `docs/superpowers/specs/2026-07-27-aspire-otel-dashboard-design.md`
+- Design spec: `docs/specs/2026-07-27-aspire-otel-dashboard-design.md` at `56ee3329`
 - Dashboard standalone: https://aspire.dev/dashboard/standalone/
 - Dashboard configuration: https://aspire.dev/dashboard/configuration/
 - ADR-0016: Platform owner model

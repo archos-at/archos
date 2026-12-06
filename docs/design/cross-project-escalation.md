@@ -5,7 +5,7 @@ Status: built, 7 Oct 2026. The decision record is ADR-0094.
 ## What the user should get
 
 A planner asks „Wie haben wir die Fluchttreppe beim letzten GK4-Holzbau in
-Niederösterreich gelöst?" in any chat, solo or shared, and Piloti answers from
+Niederösterreich gelöst?" in any chat, solo or shared, and the agent answers from
 the office's past projects without being told where to look. It cites each
 passage with its project, and says where it looked. Nothing a colleague may not
 open reaches that colleague, and the chat stays as usable as before: shareable,
@@ -75,7 +75,7 @@ Every source passage has a set of readers:
 
 The model climbs on its own and the BFF decides how high this chat may go.
 Nobody is asked: the product owner's correction of 7 Oct was that a user should
-not have to ask, or approve, for Piloti to look in past projects.
+not have to ask, or approve, for the agent to look in past projects.
 
 | Rung | Scope | Who decides | What the user sees |
 |---|---|---|---|
@@ -142,9 +142,33 @@ sees, and the content is fetched only when it is relevant.
 The model climbs when one of the catalog's triggers fires. `scope: similar`
 is the default; `closed` walks only the closed projects in the same
 most-alike order (what the turn's precedent prefetch searches), and `all`
-(newest first) and `named` remain available. The budgets
-stay: 8 projects per call, 4 at a time, a 900-character passage, and
-per-project attribution.
+(newest first) and `named` remain available. One call covers a page of up to
+40 projects, and at most the backend's 500 collections, in one grouped query
+(ADR-0116), with a 900-character passage and per-project attribution; `offset`
+pages on.
+
+**Narrowing by project facts.** When the question names the kind of project
+(„nur Projekte in Tirol", „Wohnbauten der GK 4", „unsere Holzbau-Neubauten"),
+`search` and `find` take `project_facts`: tokens from the intake wizard's own
+vocabularies for Bundesland, Gebäudeklasse, Bauweise, Nutzungen and
+Vorhabensart. Within a fact any value matches, across facts all must. The BFF
+judges them on each project's profile (the confirmed facts, else the agent's
+suggestion from its documents, as the likeness reads them), over the reach the
+audience already has. Facts only narrow:
+
+- they never add a project the audience could not reach, and never a
+  restricted folder to a shared chat;
+- in `similar` and `closed` the likeness order and the search's likeness lift
+  still rank what is left, so „Tirol" with `similar` gives the Tyrolean
+  projects most like this one first; `all` stays newest first and `named` is
+  narrowed too;
+- the count of projects in scope, the paging, and the decisions and permits
+  all describe the narrowed set.
+
+A project whose profile does not record a fact does not match it, and many
+profiles still lack a Gebäudeklasse. The answer therefore names the facts it
+was narrowed by and says that projects without them are missing, so the model
+does not conclude „we never did that" from a filter.
 
 ## What changed against the first build
 
@@ -155,6 +179,7 @@ per-project attribution.
 | Citations with project, the notice, the status line | Doors shut only for content that narrows the readers: a running project or a restricted folder. The notice names only running projects |
 | One tool, `project_lookup` | It is offered in every chat, gains `scope: similar` as default, and its description says to look unasked |
 | — | **New**: the reference catalog in every turn |
+| — | **Added 2026-10-21**: the agent's workspace door (ADR-0122) reaches other projects by the same reach (`audienceReachAmong`) and the same record (`recordCrossProjectHandOut`); in a shared chat it reads only a document's content or a project's facts there ([`agent-surface.md`](../architecture/agent-surface.md#reads-in-a-conversation)) |
 
 ## Open for the product owner
 

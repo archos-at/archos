@@ -5,35 +5,35 @@ The Next.js app acts as a BFF layer between the browser and the Python FastAPI b
 ## Why BFF
 
 - **Avoid CORS issues**: Browser requests stay on the same origin (`localhost:3000` in dev, single domain in production).
-- **Centralize auth**: The BFF resolves Piloti sessions (WorkOS AuthKit) and forwards credentials as `Authorization` headers. Anonymous mode skips auth entirely.
-- **Inject collection scope**: Every upstream request gets an `X-Grid-Collection-Scope` header that tells the Python backend which knowledge collections to query.
+- **Centralize auth**: The BFF resolves the app's sessions (WorkOS AuthKit) and forwards credentials as `Authorization` headers. Anonymous mode skips auth entirely.
+- **Authorize collection scope**: Every proxied request resolves the scope through the conversation-context module (`resolveConversationScope`). Runs and jobs carry it in the signed request-context envelope; no plain scope header is sent (ADR-0194).
 - **Normalize errors**: Authz errors from FGA are translated to `403`/`404` HTTP responses. Backend errors are wrapped in a consistent `{ error: { code, message } }` envelope.
 
 ## Pattern
 
-Each BFF route is a `route.ts` file in `frontends/ui/src/app/api/` that exports HTTP method handlers (`GET`, `POST`, `PATCH`, `DELETE`).
+Each BFF route is a `route.ts` file in `apps/workspace/app/api/` that exports HTTP method handlers (`GET`, `POST`, `PATCH`, `DELETE`).
 
 ### Common structure
 
 ```
 import { NextResponse } from 'next/server'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
-import { buildCollectionScopeFromRequest } from '@/lib/collection-scope-request'
+import { resolveConversationScope } from '@/lib/conversation-context'
 
 export async function GET(req: Request, { params }): Promise<Response> {
   try {
     // 1. Resolve session
     const session = await resolveSession() // null in anon mode
 
-    // 2. Build collection scope header
-    const { headerValue } = await buildCollectionScopeFromRequest(session, context)
+    // 2. Authorize the scope the request names (no shelves are sent)
+    await resolveConversationScope(session, { ...context, kind: 'run' }, { withoutShelves: true })
 
     // 3. Set auth headers
     const authHeaders = session ? { Authorization: `Bearer ${session.accessToken}` } : {}
 
     // 4. Proxy to backend
     const response = await fetch(backendUrl, {
-      headers: { ...authHeaders, 'X-Grid-Collection-Scope': headerValue },
+      headers: { ...authHeaders },
     })
 
     // 5. Handle errors / return response
@@ -53,19 +53,19 @@ Two helpers control authentication:
 | `resolveSession()` | Returns `null` when `REQUIRE_AUTH=false`. Calls `requireAuthorizedSession()` when auth is required. |
 | `requireAuthorizedSession()` | Reads the WorkOS session from the `idToken` cookie via `@workos-inc/authkit-nextjs`. Redirects to login if missing. |
 
-Source: `frontends/ui/src/app/api/v1/[...path]/route.ts:84`
+Source: `apps/workspace/app/api/v1/[...path]/route.ts:84`
 
 ## Scope injection
 
-`buildCollectionScopeFromRequest(session, { projectId?, conversationId? })` builds an ordered `X-Grid-Collection-Scope` header:
+`buildCollectionScopeFromRequest(session, { projectId?, conversationId? })`, reached through the conversation-context module (`resolveConversationScope`), builds the ordered scope that a turn's decision or a request-context envelope signs. No proxy sends it as a plain header:
 
-1. The base collection (e.g., `oib_knowledge`).
+1. The base collection (e.g., `base_corpus`).
 2. If `projectId` is set: the project's collection (`proj_{projectId}`).
 3. If `conversationId` is set: the conversation's session-scoped collection (`s_{conversationId}`).
 
 The result is a base64url-encoded JSON array sent to the backend.
 
-Source: `frontends/ui/src/lib/collection-scope-request`
+Source: `apps/workspace/bff/retrieval-scope/collection-scope-request`
 
 ## Auth forwarding headers
 
@@ -77,7 +77,7 @@ When auth is required, these headers are forwarded:
 | `X-Grid-Organization-Id` | `session.organizationId` |
 | `X-Grid-User-Id` | `session.userId` |
 
-Source: `frontends/ui/src/app/api/v1/[...path]/route.ts:175`
+Source: `apps/workspace/app/api/v1/[...path]/route.ts:175`
 
 ## Error handling
 
@@ -91,7 +91,7 @@ Source: `frontends/ui/src/app/api/v1/[...path]/route.ts:175`
 
 Authz errors are intentionally normalized to `"Not found"` before they reach the FGA check, and `requireProjectAccess` throws `"Not found"` for both missing projects and unauthorized access (information disclosure prevention).
 
-Source: `frontends/ui/src/app/api/v1/[...path]/route.ts:48`
+Source: `apps/workspace/app/api/v1/[...path]/route.ts:48`
 
 ## Generic proxy route
 
@@ -106,7 +106,7 @@ validateCollectionName(path, session, context):
   - else → 400 INVALID_COLLECTION
 ```
 
-Source: `frontends/ui/src/app/api/v1/[...path]/route.ts:119`
+Source: `apps/workspace/app/api/v1/[...path]/route.ts:119`
 
 ## Streaming routes
 
@@ -124,7 +124,7 @@ return new NextResponse(response.body, {
 
 The `response.body` (a `ReadableStream`) is passed directly to `NextResponse` — no buffering. The backend's SSE events flow through unchanged. Streaming routes also support query-token auth for EventSource connections that cannot set custom headers (used by SSE reconnection from the frontend).
 
-Source: `frontends/ui/src/app/api/chat/route.ts:117`, `frontends/ui/src/app/api/jobs/async/[...path]/route.ts:182`
+Source: `apps/workspace/app/api/chat/route.ts:117`, `apps/workspace/app/api/jobs/async/[...path]/route.ts:182`
 
 ## WebSocket proxy
 

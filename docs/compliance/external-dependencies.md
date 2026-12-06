@@ -2,14 +2,16 @@
 
 - **Date:** 2026-07-10 (repo tip `322ec65`); companion to
   [`compliance-audit-2026-07.md`](compliance-audit-2026-07.md).
-- Feeds the public subprocessor page (`/legal/subprocessors`,
-  `frontends/ui/src/lib/legal/content/{de,en}.ts`) — update both together.
+- **Superseded as the source of the subprocessor page** (2026-11-06): the public
+  page and the DPA annex are generated from the data-flow register,
+  `configs/subprocessors/` ([how it works](data-flow-register.md)). This audit
+  stays as the record of July 2026; a flow it names that no code reaches any more
+  (NVIDIA, Moonshot, Exa, DuckDuckGo, Polymarket) is no longer on the page.
 
 ## Statement on runtime AI-model switching (OpenRouter)
 
-> **Grid's effective AI-model provider is dynamic, not fixed.** Organization admins
-> can re-point each of the six agent groups (`intent`, `clarifier`,
-> `shallow_research`, `deep_research`, `deep_research_router`, `memory_reflection`)
+> **The agent's effective AI-model provider is dynamic, not fixed.** Organization admins
+> can re-point each of the three model slots (`agent`, `small`, `vision`)
 > at **any model in the OpenRouter public catalog at runtime** (ADR-0014). The
 > upstream vendor that processes an organization's prompts, RAG excerpts of uploaded
 > documents, project context and memory digests (e.g. OpenAI — the reference
@@ -19,7 +21,7 @@
 >
 > **Bounded by design:** an override can never change `base_url` or the API key —
 > all AI traffic always transits OpenRouter and only OpenRouter
-> (`src/aiq_agent/common/model_overrides.py:25-31`); candidates are validated
+> (`packages/agent/src/agent/common/model_overrides.py:25-31`); candidates are validated
 > against the OpenRouter catalog server-side (422 on failure, 503 on catalog
 > outage); every change is an immutable, author-attributed, one-click-reversible
 > version with a catalog snapshot; changes emit the audit event
@@ -41,15 +43,16 @@
 | **OpenRouter** | `openrouter.ai/api/v1` | All LLM inference (6 agent groups), embeddings + VLM in prod config, model catalog for admin picker, summary generation | **Yes** — full prompts, chat history, project context/memory (via `x-grid-*` headers → prompt), RAG chunks of uploaded docs, web results; embeddings = raw chunk text; VLM = page images | Yes (reference config) | `OPENROUTER_API_KEY` (backend + frontend) | `configs/config_oib_openrouter.yml:51-150`; `lib/model-config/openrouter.ts` |
 | **Upstream model providers** (via OpenRouter — dynamic) | varies | Actual inference of the org-selected model | Yes — OpenRouter forwards the full request | Implicit | none (runtime admin choice) | see statement above; `server.js:342` (`X-Grid-Model-Overrides`) |
 | **WorkOS** | `api.workos.com` + hosted AuthKit | AuthN/AuthZ (SSO, MFA, RBAC, FGA), org lifecycle, feature flags, **entire audit trail** | Personal data: accounts, memberships, sessions; audit events carry actor email, client IP, user agent, doc filenames | Prod: yes (`REQUIRE_AUTH=true`) | `WORKOS_CLIENT_ID/API_KEY/COOKIE_PASSWORD` | `lib/audit/service.ts:57-62`; `lib/documents/service.ts:196-205` |
-| **Tavily** | `api.tavily.com` | Primary web/news search | Search queries (LLM-derived from prompts); results flow back into prompts | Yes (all configs) | `TAVILY_API_KEY` | `sources/tavily_web_search/src/register.py:103-108` |
-| **OpenAI direct** | `api.openai.com` | summary fallback only | Yes | Optional | `OPENAI_API_KEY` | `frontends/aiq_api/.../generate_summary.py:52-58` |
-| **Serper.dev / Exa / DuckDuckGo / Polymarket** | various | Optional search plugins | Prompt-derived queries | Optional | `SERPER_API_KEY`, `EXA_API_KEY`, none, none | `sources/*/src/register.py` |
-| **Modal** | modal.com | Deep-research code sandbox (non-default config only; packages ship in prod image) | Agent-authored code + research-derived files | Optional | `MODAL_TOKEN_ID/SECRET` | `deepagents_runtime.py:244-366` |
+| **Tavily** | `api.tavily.com` | Primary web/news search | Search queries (LLM-derived from prompts); results flow back into prompts | Yes (all configs) | `TAVILY_API_KEY` | `packages/tavily-web-search/src/tavily_web_search/register.py:103-108` |
+| **OpenAI direct** | `api.openai.com` | summary fallback only | Yes | Optional | `OPENAI_API_KEY` | `apps/agent-host/.../generate_summary.py:52-58` |
+| **Serper.dev / Exa / DuckDuckGo / Polymarket** | various | Optional search plugins | Prompt-derived queries | Optional | `SERPER_API_KEY`, `EXA_API_KEY`, none, none | `packages/*/src/register.py` |
 | **LangSmith** | `api.smith.langchain.com` | Tracing — **one env var away**: lib is installed transitively; `LANGCHAIN_TRACING_V2=true` exports **full prompts/completions** | Yes if enabled | Optional, off | `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY` | `.env.example`; `uv.lock` |
 | **W&B / Jina** | — | Vestigial: env slots documented, **no code reads them** (`wandb` not even in lockfile) | No | Dead — remove | `WANDB_API_KEY`, `JINA_API_KEY` | negative code search |
-| **OTLP/Phoenix exporter** | configurable | NAT span export incl. LLM I/O; **no shipped config enables it** (console only). Identity enrichment: `AIQ_TRACE_USER_IDENTITY_MODE=full` adds cleartext email/name to spans (default `none`) | If enabled | Optional, off | workflow YAML; `AIQ_TRACE_*` | `aiq_api/auth/middleware.py:59-89` |
+| **OTLP/Phoenix exporter** | configurable | Agent-runtime span export incl. LLM I/O; **no shipped config enables it** (console only). Identity enrichment: `TRACE_USER_IDENTITY_MODE=full` adds cleartext email/name to spans (default `none`) | If enabled | Optional, off | workflow YAML; `GRID_TRACE_*` | `agent_host/auth/middleware.py:59-89` |
 | **Datadog RUM** | — | Frontend shim, no-ops unless deployment injects `DD_RUM` | If enabled | Optional, off | overlay | `shared/utils/rum.ts` |
-| **Google Fonts** | fonts.googleapis.com | **Build-time only** (`next/font` self-hosts at runtime); Next telemetry disabled in image | No | Build only | — | `app/layout.tsx:13`; `deploy/Dockerfile:104,119` |
+| **Cloudflare** | `api.cloudflare.com` (Pulumi, deploy time) + the zone's authoritative nameservers | DNS operator for `example.org` (`dnsEnabled` on dev and prod). Every app host, the apex included, is DNS-only (not proxied); only `www.example.org` is proxied, so Cloudflare's edge can redirect it to the apex. **With project mail** (`inboundMailDomain`, ADR-0138): Email Routing is the apex MX, and an Email Worker signs each mail to a project address and posts it to the BFF | DNS: no. DNS lookups for every host; for `www` requests only, the visitor's IP and URL. **Project mail: yes**: every message sent to a project address passes through Cloudflare (sender, recipients, the whole message), kept in Email Routing's activity log as metadata; the Worker logs one line per mail to Workers Logs (outcome, the BFF's status and verdict, its request id; no address, subject or body: invocation logs off, no Logpush) | Yes (dev, prod) | `cloudflareApiToken`, `dnsZoneId` (Pulumi) | `deploy/pulumi/src/platform/dns.ts` (`proxied: false` on host records, `wwwProxied`); `Pulumi.prod.yaml` (`dnsZoneBaseline`) |
+| **ClamAV signature mirror** (Cisco Talos) | `database.clamav.net` (CDN) | freshclam downloads the malware signatures the in-cluster scanner uses, twelve checks a day (ADR-0157). Only where `malwareScanEnabled` is on (Pulumi) or the Compose `malware-scan` profile runs | No. Nothing is uploaded: the cluster's egress IP and freshclam's version string reach the CDN, and signatures come back | Optional, off; required once the scanner is on (signatures older than 48 h make every scan fail) | `malwareScanEnabled` (Pulumi); none in the app | `deploy/compose/clamav/freshclam.conf`; `deploy/pulumi/src/app/clamav.ts` |
+| **Google Fonts** | fonts.googleapis.com | **Build-time only** (`next/font` self-hosts at runtime); Next telemetry disabled in image | No | Build only | — | `app/layout.tsx:13`; `apps/workspace/deploy/Dockerfile:104,119` |
 | **Build/CI**: PyPI, npm, Debian/nodesource, `nvcr.io`, GitHub Actions, Semgrep + gitleaks images (run in-CI, no source upload), OSV-Scanner (queries package names/versions against osv.dev) | — | provisioning/CI | Source code stays in CI; only dependency identifiers leave (OSV) | Build/CI | — | `.github/workflows/*` |
 
 Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
@@ -59,22 +62,27 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
 
 | Component | Image (pinning) | Data held |
 |---|---|---|
-| PostgreSQL | `postgres:16-alpine` (floating minor) | `grid_app` (projects, docs metadata, memory, usage ledger, model config), `aiq_jobs`, `aiq_checkpoints` (**full conversation/agent state**) |
+| PostgreSQL | `postgres:16-alpine` (floating minor) | `app` (projects, docs metadata, memory, usage ledger, model config), `jobs`, `checkpoints` (**full conversation/agent state**) |
 | SeaweedFS | `chrislusf/seaweedfs:3.80` | Raw uploaded documents (`grid-documents`) |
-| Chroma | embedded lib, volume `chroma_data` | Embeddings + chunk text (OIB corpus + user docs) |
+| Qdrant | `qdrant/qdrant:v1.19.2` (pinned; ADR-0115) | Embeddings + chunk text (OIB corpus + user docs); daily shard snapshots in the in-cluster SeaweedFS bucket `qdrant-snapshots`. Replaced Chroma, whose volume (`data-chroma-0` on Kubernetes, `chroma_data` in Compose) holds the same data until it is deleted after the migration |
 | Dragonfly | `dragonflydb/dragonfly:v1.27.1` (pinned) | Transient cache, rate-limit counters (no persistence) |
+| ClamAV (clamd + freshclam, ADR-0157; off by default) | `clamav/clamav:1.5.5@sha256:…` (digest-pinned, trivy-scanned) | Signatures only. The bytes it scans arrive on a socket and are gone with the reply; nothing is stored and nothing leaves the cluster, so it is no third-party processing |
 | Frontend/purger | from `node:22-slim` (floating) | — |
 | Backend | from `debian:bookworm-slim` (floating) | local OIB PDFs, fallback DBs |
 
 ## C. Software supply chain
 
 - **Python:** uv workspace, `uv.lock` + `uv sync --frozen` in image (fully pinned).
-  Core: `nvidia-nat*==1.9.0`, `deepagents`, `langgraph-checkpoint-*`, `chromadb`,
-  `llama-index`, `langchain-tavily`, `langchain-modal==0.0.5` (pre-alpha maturity).
+  Core: `nvidia-nat*==1.9.0`, `deepagents==0.7.32` (exact: every 0.7 patch release changed something), `langgraph-checkpoint-*`, `qdrant-client`,
+  `llama-index`, `langchain-tavily`.
   Outlook archives (ADR-0085): `libpff-python==20260926` (libyal, LGPL-3.0-or-later,
   a native extension used unmodified as a library from its manylinux wheel; the
   maintainer labels it alpha, and this is its first release with cp314 wheels)
   and `striprtf==0.0.33` (BSD-3, pure Python) for RTF bodies.
+  Inbound mail (`agent_host.mail`, ADR-0137): `mail-parser-reply==1.36` (MIT, pure
+  Python, no dependencies; the reply and quote split and the signature cut) and
+  `icalendar==7.3.0` (BSD-2-Clause, pure Python; brings `python-dateutil` and
+  `tzdata`, both already in the lock) for calendar invitations.
   Deliberate CVE floors + `override-dependencies` block (`pyproject.toml:214-227`).
 - **Node:** `bun.lock` + `bun install --frozen-lockfile`; Next 16, `@workos-inc/*`,
   `@aws-sdk/client-s3`, `http-proxy` (old but latest), drizzle; security `overrides`
@@ -83,6 +91,17 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
   OSV-Scanner supports the text `bun.lock` format, so lockfile CVE scanning is
   unaffected by the switch (it does NOT support the binary `bun.lockb`, which
   this repo does not use).
+  Project mail (ADR-0137, ADR-0138), recorded here because no licence-allowlist
+  gate exists: direct `mailauth` ^8.0.2 (resolved 8.0.4, MIT), `postal-mime`
+  ^4.1.4 (MIT-0), `file-type` 22.2.0 (MIT), `http-message-signatures` 1.0.6
+  (ISC) and `structured-headers` 2.1.1 (MIT). Transitive, new in `bun.lock`:
+  MIT (undici 7, tldts, libmime, libbase64, libqp, encoding-japanese,
+  iconv-lite, punycode.js, `@postalsys/vmc`, `@peculiar/asn1-*`, pvtsutils,
+  pvutils, fast-xml-parser, strnum, commander, ipaddr.js, strtok3, token-types,
+  uint8array-extras, `@tokenizer/*`, `@borewit/text-codec` and a few more),
+  MIT-0 (nodemailer) and BSD-3-Clause (joi and `@hapi/*`, asn1js). Nothing
+  copyleft. mailauth 8.0.3 and later need Node ≥ 20.18.1 and file-type 22
+  Node ≥ 22; the UI images run `node:22-slim`.
 - **CI controls:** Semgrep SAST (py+ts/js+actions) + weekly; OSV-Scanner lockfile
   CVEs over all seven lockfiles in the tree; gitleaks full history; Dependabot
   fix PRs. (GitHub dependency-review dropped: it needs GitHub Advanced Security
@@ -114,3 +133,14 @@ Backend agents fetch no arbitrary URLs themselves (only internal BFF call in
    lists — remove.
 7. Uploaded document content leaves the deployment **by design** (embeddings/VLM/RAG
    to external providers); no local-embedding option exists in the repo.
+8. No malware scanning of uploads: no antivirus step exists. An upload is
+   admitted by extension allowlist (`assertUploadTypeAllowed`), size and the
+   content-term screen (ADR-0086); a mail-import attachment passes the same
+   gates (`lib/mail-import/filing.ts`). LibreOffice parses office files inside
+   Gotenberg, isolated and without egress (ADR-0070). A customer who needs
+   scanning does it upstream today (mail gateway, endpoint). An in-cluster
+   ClamAV now exists for what strangers send (ADR-0157, off by default, fail
+   closed), and scans nothing a member uploads yet; scanning uploads and chat
+   attachments is its follow-up. Project mail switches it on: every attachment
+   and raw message a stranger sends is scanned before anyone can file it, and
+   every original download is scanned again (ADR-0137).

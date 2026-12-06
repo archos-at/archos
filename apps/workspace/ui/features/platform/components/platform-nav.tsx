@@ -1,0 +1,143 @@
+'use client'
+
+import type { JSX } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  type LucideIcon,
+  Bandage,
+  Building2,
+  Cpu,
+  DatabaseZap,
+  Globe2,
+  HardDrive,
+  LayoutGrid,
+  MessageSquarePlus,
+  Plug,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react'
+import { SectionStrip, type SectionNavItem } from '@/components/shell/section-nav'
+import { cn } from '@/lib/utils'
+import { SectionLabel } from '@/components/ui/section-label'
+import { useTranslations } from '@/i18n'
+import { platformCopy } from '@/i18n/namespaces/platform'
+
+export const PLATFORM_SECTION_GROUPS = [
+  {
+    key: 'operate',
+    sections: [
+      { key: 'overview', href: '/app/platform', icon: Building2 },
+      { key: 'models', href: '/app/platform/models', icon: Cpu },
+      { key: 'retrieval', href: '/app/platform/retrieval', icon: SlidersHorizontal },
+      { key: 'skills', href: '/app/platform/skills', icon: Sparkles },
+    ],
+  },
+  {
+    key: 'quality',
+    sections: [
+      { key: 'quality', href: '/app/platform/quality', icon: ShieldCheck },
+      { key: 'lessons', href: '/app/platform/lessons', icon: Bandage },
+      { key: 'feedback', href: '/app/platform/feedback', icon: MessageSquarePlus },
+    ],
+  },
+  {
+    key: 'content',
+    sections: [
+      { key: 'countries', href: '/app/platform/countries', icon: Globe2 },
+      { key: 'cards', href: '/app/platform/cards', icon: LayoutGrid },
+    ],
+  },
+  {
+    key: 'system',
+    sections: [
+      { key: 'storage', href: '/app/platform/storage', icon: HardDrive },
+      { key: 'maintenance', href: '/app/platform/maintenance', icon: DatabaseZap },
+      { key: 'agents', href: '/app/platform/agents', icon: Plug },
+    ],
+  },
+] as const satisfies readonly {
+  key: string
+  sections: readonly { key: string; href: string; icon: LucideIcon }[]
+}[]
+
+type PlatformSection = (typeof PLATFORM_SECTION_GROUPS)[number]['sections'][number]
+
+export const PLATFORM_SECTIONS: readonly PlatformSection[] = PLATFORM_SECTION_GROUPS.flatMap(
+  (group): readonly PlatformSection[] => group.sections,
+)
+
+export type PlatformSectionKey = PlatformSection['key']
+
+function isActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false
+  if (href === '/app/platform') return pathname === href
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+const LINK_BASE =
+  'flex items-center gap-2 rounded-md text-sm transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none'
+
+export function PlatformNav(): JSX.Element {
+  const pathname = usePathname()
+  const t = useTranslations(platformCopy)
+  const stripItems: SectionNavItem[] = PLATFORM_SECTIONS.map(({ key, href, icon }) => ({
+    key,
+    href,
+    icon,
+    label: t(`nav.${key}`),
+  }))
+
+  return (
+    <nav aria-label={t('nav.label')} data-testid="platform-nav">
+      {/* Mobile / tablet: the same strip the other tiers use (edge fade, 44px
+          entries, the current section brought into view). */}
+      <SectionStrip
+        label={t('nav.scrollable')}
+        items={stripItems}
+        pillId="platform-nav-pill"
+        isActive={(href) => isActive(pathname, href)}
+        className="lg:hidden"
+      />
+
+      {/* Desktop: a sticky rail beside the content, grouped. */}
+      <div className="hidden lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-5">
+        {PLATFORM_SECTION_GROUPS.map((group) => (
+          <div key={group.key} className="flex flex-col gap-1">
+            <SectionLabel as="h2" className="px-3">
+              {t(`nav.groups.${group.key}`)}
+            </SectionLabel>
+            <ul className="flex flex-col gap-0.5">
+              {group.sections.map(({ key, href, icon: Icon }) => {
+                const active = isActive(pathname, href)
+                return (
+                  <li key={key}>
+                    <Link
+                      href={href}
+                      replace
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        LINK_BASE,
+                        'px-3 py-1.5',
+                        active
+                          ? 'bg-secondary text-foreground font-medium'
+                          : 'text-muted-foreground hover:bg-hover hover:text-foreground'
+                      )}
+                    >
+                      <Icon
+                        className={cn('size-4 shrink-0', active && 'text-foreground')}
+                        aria-hidden
+                      />
+                      {t(`nav.${key}`)}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </nav>
+  )
+}

@@ -3,18 +3,18 @@
 The UI talks to the agent tier over one WebSocket per conversation. Every
 message on it is a typed JSON object of **chat wire v2**: the server sends
 events (`RUN_STARTED` … `RUN_FINISHED`, AG-UI's names), the client sends four
-messages. The design, and why it replaced NAT's step stream, is
+messages. The design, and why it replaced the runtime's step stream, is
 [`design/chat-wire-v2.md`](../design/chat-wire-v2.md) (ADR-0068).
 
-**The contract is code, not this page.** `src/aiq_agent/common/wire_v2.py`
-(Pydantic) is the source. `shared/wire/v2.schema.json` is its JSON Schema,
-`frontends/ui/src/adapters/api/wire-v2.generated.ts` the Zod module generated
+**The contract is code, not this page.** `packages/agent/src/agent/common/wire_v2.py`
+(Pydantic) is the source. `contracts/wire/v2.schema.json` is its JSON Schema,
+`apps/workspace/ui/adapters/api/wire-v2.generated.ts` the Zod module generated
 from that (`npm run generate:wire`; the `wire-schemas` pre-commit hook fails a
-commit that leaves either stale), and `shared/wire/v2/*.jsonl` the recorded
+commit that leaves either stale), and `contracts/wire/v2/*.jsonl` the recorded
 turns both sides test against, byte for byte. When this page and the models
 disagree, the models are right and this page is a bug.
 
-There is one version. No `v: 1` reader, no NAT frame, no fallback that
+There is one version. No `v: 1` reader, no runtime frame, no fallback that
 interprets a shape the contract does not describe. A frame that does not parse
 is never dropped and waited past: before the `hello` it means the server does
 not speak this wire, after it that the server speaks a newer v2 than the page
@@ -30,23 +30,24 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
 
 - **Browser:** same origin; `server.js` proxies to the agent tier.
 - **`v=2` is required.** The server closes any other version with **`4426`**
-  (`CLOSE_CLIENT_OUTDATED`); the client turns that into "Piloti was updated,
+  (`CLOSE_CLIENT_OUTDATED`); the client turns that into "{productName} was updated,
   reload". An older bundle gets its ordinary connection-failed banner: nothing
   is said to it in its own dialect.
 - **The server speaks first: `hello`.** Once the version and the caller have
   passed, the first frame on every socket is
-  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id"]}}`
-  (`build` is `GRID_GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
-  names the optional client fields this server reads, as `<type>.<field>`; the
+  `{"v":2,"type":"CUSTOM","name":"hello","ts":…,"value":{"build":"<sha>","accepts":["cancel_turn.shown","user_message.posthog_session_id","user_message.focus_region","user_message.reply_in_thread","user_message.trigger","user_message.if_idle","user_message.client_tools","user_message.answer_excerpt","steer"]}}`
+  (`build` is `GIT_SHA`, or `unknown`, as `/health` has it). `accepts`
+  names the optional client fields this server reads, as `<type>.<field>`, and
+  the one optional message type, `steer`, by its bare name; the
   client sends such a field only to a server whose hello names it (see
   "Client → server" below). Free strings: a hello naming one this
   page does not know is still a hello. `accepts`, like
   `RUN_FINISHED.result.reasoning_effort`, is sent only while
-  `GRID_WIRE_V2_ADDITIVE_FIELDS` is on, off in this release
+  `WIRE_V2_ADDITIVE_FIELDS` is on, its default; `off` is the rollback
   ([chat-wire-v2.md](../design/chat-wire-v2.md#compatibility-additive-changes-are-safe)). It is the
   other half of the version gate: `4426` tells an old page it is old, `hello`
   tells a current page the server is current. A server that predates this wire
-  (NAT's stock socket) accepts the upgrade, ignores `?v=2` and never closes
+  (the runtime's stock socket) accepts the upgrade, ignores `?v=2` and never closes
   with `4426`, so without a hello the page cannot tell it from a server that is
   thinking. The client sends nothing until the hello arrives (see
   [The client](#the-client)). It is a connection frame, not a turn's: no
@@ -76,7 +77,7 @@ ws://<host>/websocket?v=2&projectId=<uuid>&conversationId=<session_id>
 
 ## Gateway Handling
 
-**File:** `frontends/ui/server.js`
+**File:** `apps/workspace/server.js`
 
 The `server.js` gateway handles WebSocket upgrade requests:
 
@@ -97,9 +98,11 @@ The `server.js` gateway handles WebSocket upgrade requests:
 
 Alongside every individual `x-grid-*` header above, `server.js` now also sends
 `X-Grid-Request-Context` (base64url JSON consolidating all of them into one
-object, plus `bundesland` — a structured jurisdiction field with no
-individual-header equivalent) and `X-Grid-Request-Context-Sig` (hex
-HMAC-SHA256 of the envelope's raw JSON, keyed on `GRID_INTERNAL_API_TOKEN`).
+object, plus `federal_state` — a structured jurisdiction field with no
+individual-header equivalent — and `requester`, `{ name, email,
+organizationName }`: who `userId` is, which the agent's prompt names, signed
+from the session the envelope is minted for, live or pinned) and `X-Grid-Request-Context-Sig` (hex
+HMAC-SHA256 of the envelope's raw JSON, keyed on `INTERNAL_API_TOKEN`).
 Legacy HTTP/job callers keep the **dual-write transition**: individual headers
 and the envelope are still sent together. Authenticated WebSocket handshakes
 instead omit `projectContext`, `projectMemory` and `orgInstructions` from both
@@ -107,7 +110,7 @@ carriers and sign `contextTransport: "bff"`. Remaining context headers have an
 encoded-byte budget so an oversized capsule is refused explicitly. The envelope is minted by
 every submission path (WS upgrade, the async-jobs REST proxy, the skill-run
 internal-submit path) via the shared builder
-(`frontends/ui/src/lib/request-context.ts`'s `buildGridRequestContextWireHeaders`,
+(`apps/workspace/bff/request-context.ts`'s `buildRequestContextWireHeaders`,
 duplicated with a pinning comment in `server.js` since it is plain CommonJS).
 
 For compact WebSocket mode, the agent calls `POST /api/internal/turn-context`
@@ -121,30 +124,30 @@ with an explicit error instead of answering without its project context.
 Legacy and anonymous callers retain their previous inline-context behavior.
 Deploy backend support before the frontend starts emitting compact mode.
 
-Backend-side, `aiq_agent.project_context.GridRequestContext.from_context()`
+Backend-side, `agent.project_context.RequestContext.from_context()`
 prefers a present-and-valid envelope over the individual headers; an
 invalid/missing signature is treated as an ABSENT envelope (logged as a
 WARNING tamper signal), falling back to parsing the individual headers
 exactly as before the envelope existed.
 
-**Enforcement matrix** (`aiq_api.context_envelope.GridContextEnvelopeMiddleware`,
+**Enforcement matrix** (`agent_host.context_envelope.RequestContextEnvelopeMiddleware`,
 403 / WS policy-violation close): applies only when ALL of — `REQUIRE_AUTH=true`;
 the caller is a WorkOS-authenticated JWT user (not internal-token, not
 anonymous); the path is NOT on the short exempt list; and no valid envelope is
 present. **Deny by default**: every path needs the envelope, `/websocket`
 included, except
 `ENVELOPE_EXEMPT_HTTP_PATH_PREFIXES` — `/health`, `/v1/collections`,
-`/v1/documents`, `/v1/data_sources`, `/v1/jobs/async/jobs`,
+`/v1/documents`, `/v1/data_sources`,
 `/v1/jobs/async/job`, `/v1/jobs/async/agents`, `/v1/drafts` — which run no
 workflow and which a BFF proxy forwards with the member's bearer alone. The
 list used to be the other way round (an allowlist of enforced paths), and the
-unlisted NAT routes (`/chat`, `/v1/chat/completions`, `/v1/workflow`,
+unlisted runtime routes (`/chat`, `/v1/chat/completions`, `/v1/workflow`,
 `/generate`, …) ran full agent turns with no organization, budget or source
 policy. Those routes are no longer mounted at all: this socket is the only way
-a turn runs (`aiq_api.plugin.AIQAPIConfig`). Always exempt: anonymous mode (`REQUIRE_AUTH=false`) and
+a turn runs (`agent_host.plugin.AgentHostConfig`). Always exempt: anonymous mode (`REQUIRE_AUTH=false`) and
 internal-token-authenticated service calls.
 See `docs/architecture/backend-deep-dive.md` and
-`frontends/aiq_api/src/aiq_api/context_envelope.py`'s module docstring for the
+`apps/agent-host/src/agent_host/context_envelope.py`'s module docstring for the
 full design.
 
 ### Environment Variables
@@ -188,17 +191,19 @@ defaults. No field is ever `null`.
 | `TEXT_MESSAGE_END` | `message_id` | The envelope's `answer` string closed. A snapshot may follow; the terminal will. |
 | `STATE_SNAPSHOT` | `snapshot: {text, sources[], answer_meta?}` | ADR-0066's settle: **replace** text, citations and masthead with the verified, renumbered prose. An absent `answer_meta` removes the masthead. Cards are untouched. |
 | `STEP_STARTED` / `STEP_FINISHED` | `step`: a typed step (below) | One Herleitung row. A step with a duration sends STARTED, then FINISHED with the same `id`; an instant step sends only FINISHED. The same `id` again **replaces** the row. |
-| `RUN_FINISHED` | `outcome: answered \| refused \| handed_off \| cancelled`, `result: TurnResult` | The terminal. Replace text, cards (by key), sources and masthead with `result`; streaming ends. Authoritative: what it omits (a card suppressed, a masthead gated out) is dropped. It is what the server persists. |
+| `RUN_FINISHED` | `outcome: answered \| refused \| handed_off \| cancelled \| awaiting_input`, `result: TurnResult` | The terminal. Replace text, cards (by key), sources and masthead with `result`; streaming ends. Authoritative: what it omits (a card suppressed, a masthead gated out) is dropped. It is what the server persists. `awaiting_input`: the turn stopped on a question, `result.pending_interaction` (its `text` is the turn's text, `expires_at` 0), stored as a `prompt` row. The question stays open on the conversation: the person's next message resumes it, an `interaction_response` naming it with that answer, a typed `user_message` as "not answered" followed by the message, so the model decides. |
 | `RUN_ERROR` | `code: workflow_error \| auth_error \| interaction_expired`, `message`, `details?` | The turn failed. Nothing was persisted: ask the server for a finished answer before showing the banner. A turn its deadline ended is a `workflow_error` whose `details` start with `turn_deadline_exceeded` (see [Every turn ends](#every-turn-ends)). |
 | `CUSTOM` `masthead` | `{answer_meta}` | Set the masthead above the prose; text unchanged. |
 | `CUSTOM` `card` | `{index, key, card}` | One card, the moment its JSON closed, at `cards[index]` (`[[card:N]]` is index N−1). It may arrive before its marker. `key` is stable into the terminal. |
 | `CUSTOM` `card_refused` | `{index}` | The validator refused that card; its place stays empty. |
 | `CUSTOM` `answer_retracted` | `{}` | The streamed call was a tool round: clear its text, citations, masthead and cards. A later call may stream again. |
 | `CUSTOM` `heartbeat` | `{every_ms}` | The turn is alive while silent. The client declares the socket dead after 3 × `every_ms` of silence during a running turn. Never after the terminal. |
-| `CUSTOM` `stage` | `{stage, status: ready \| empty \| failed, payload?}` | A post-answer stage ([`post-answer-stages.md`](../architecture/post-answer-stages.md) §4). The only events after `RUN_FINISHED`, on the same `seq`. |
+| `CUSTOM` `stage` | `{stage: follow_ups \| memory_reflection \| confidence, status: ready \| empty \| failed, payload?}` | A post-answer stage ([`post-answer-stages.md`](../architecture/post-answer-stages.md) §4). The only events after `RUN_FINISHED`, on the same `seq`. `confidence` carries the answer check (ADR-0139, amendment of 2026-12-01): `answer_confidence?`, `answer_confidence_capped_reason?`, `answer_confidence_version?`, `confidence_check`, the same fields and meanings as on `TurnResult`; `failed` means no check, never a level. |
 | `CUSTOM` `interaction_request` | `{interaction_id, input: text \| choice, text, options[{id,label}], placeholder?, expires_at}` | The turn waits for its asker. Only the asker is offered the controls. |
 | `CUSTOM` `interaction_resolved` | `{interaction_id, outcome: answered \| expired \| cancelled}` | Close the prompt, in every tab and for spectators. |
-| `CUSTOM` `rejected` | `{of, code, message?}`, `seq: 0` | A client message was refused (`auth_expired`, `conversation_mismatch`, `duplicate_turn`, `not_asker`, `no_pending_interaction`, `turn_not_found`, `invalid_message`). Out of band: never replayed, never ends a turn. `turn_not_found` is also the answer when the turn runs on another replica and the bus cannot reach it (an `attach` whose replay cannot be read, a Stop or answer that cannot be handed over): the socket stays open, and the client asks for the persisted answer. `of` is the refused message's `type`, or `unknown` for a frame that is not JSON or names a type this wire does not have: every client message gets an answer, never silence. |
+| `CUSTOM` `steer_received` | `{steer_id, text}` | A note the asker typed reached the running turn's inbox (`steer`, below). `text` is the note as the model will read it, masked. On the turn's own `seq`: replayed, seen by every reader. |
+| `CUSTOM` `steer_applied` | `{steer_id, round}` | The turn read the note: it is in the model request of decision `round` (from 1), and in every one after. A note with no `steer_applied` before the terminal was never read: the asker's client asks it as the next question (not after a Stop). |
+| `CUSTOM` `rejected` | `{of, code, message?}`, `seq: 0` | A client message was refused (`auth_expired`, `conversation_mismatch`, `duplicate_turn`, `not_asker`, `no_pending_interaction`, `turn_not_found`, `invalid_message`, `busy`, `steer_limit`). `busy` answers only a `user_message` with `if_idle` while another turn of the conversation runs; `steer_limit` a `steer` past the turn's five. A refused `steer` never ends or loses its turn. Out of band: never replayed, never ends a turn. `turn_not_found` is also the answer when the turn runs on another replica and the bus cannot reach it (an `attach` whose replay cannot be read, a Stop or answer that cannot be handed over): the socket stays open, and the client asks for the persisted answer. `of` is the refused message's `type`, or `unknown` for a frame that is not JSON or names a type this wire does not have: every client message gets an answer, never silence. |
 
 **Not events, on purpose:** there is no status event (a status line is a
 `status` step, persisted as one), no run hand-off event
@@ -209,7 +214,7 @@ to telemetry only).
 
 `step` is a discriminated union on `kind`. Every step has `id` (stable within
 the turn; the producer's choice, e.g. `status:retrieval:2`, `tool:call_abc`)
-and `scope: chat | deep` (`deep` for in-process deep research). **No step
+and `scope: chat | deep` (`deep` only in the stored turns of the retired deep research). **No step
 carries a tool's input or output.**
 
 | `kind` | Fields |
@@ -220,11 +225,13 @@ carries a tool's input or output.**
 | `tool` | `tool` (basename), `status: running \| ok \| error` |
 | `skill` | `phase: offered \| activated \| loaded`, `skill?`, `title?`, `hidden`, `count?`, `channel` |
 | `clarification` | `max_turns` |
+| `look` | `round?`, `document_name`, `document_id?`, `revision_id?`, `shelf: stored \| base`, `page`, `region?` (`[x, y, w, h]`, shares of the page), `image_index?`, `where?`, `question?`, `reading?`: one look that rendered (ADR-0128), an address and never pixels |
 
 The UI stores a folded step in a compact form, `StoredThinkingStep`
-(`frontends/ui/src/lib/conversations/message-provenance.ts`): `id`,
+(`apps/workspace/bff/conversations/message-provenance.ts`): `id`,
 `userMessageId`, `timestamp`, `isComplete`, `kind`, `scope?`, and per kind
-`turnEvent?`, `traceLanes?`, `round?`, `tool?`, `skill?`, `slot?`, `detail?`.
+`turnEvent?`, `traceLanes?`, `round?`, `tool?`, `skill?`, `slot?`, `detail?`. A
+`look` step keeps its address in `detail` (`document`, `page`, `x`/`y`/`w`/`h`, …).
 That is what a message row keeps in `metadata.provenance.thinkingSteps`, and the
 only shape `sanitizeProvenance` accepts. Rows written before the cut were
 rewritten by migration `0097_herleitung_steps_v2`.
@@ -244,17 +251,22 @@ narration.
 | `routing_decision` | `"meta" \| "shallow" \| "deep" \| "error"` | Which path the turn took, OBSERVED after the answer, never decided up front (ADR-0052): `meta` when the agent consulted no data source and gave no self-assessment (a direct reply), `shallow` otherwise, `deep` on a hand-off to deep research, `error` on a failed turn. Kept on the wire for the post-answer stages and transparency; there is no "Warum dieser Weg?" line any more because there is no upfront decision to attribute. |
 | `escalation_reason` | `string` | Present only when a shallow→deep escalation happened this turn: the model's own one-clause reason from its answer envelope. Rendered as `Eskaliert zur Tiefenrecherche: <reason>` in the thinking panel and above the deep-research banner. |
 | `answer_confidence_reason` | `string` (≤300 chars) | The model's own one-clause justification for its self-assessed confidence, parsed from the `[CONFIDENCE:<level> \| <reason>]` marker. Shown verbatim in the ConfidenceChip tooltip under "Assistant's reason". |
-| `answer_confidence_capped_reason` | `"ungrounded" \| "quote_unverified" \| "normative_claim_uncited" \| "measurement_only" \| "citation_fallback"` | Present only when confidence was downgraded by the deterministic overconfidence guard. `ungrounded` — no citation grounding and nothing measured. `quote_unverified` — a quoted span matched no retrieved passage. `normative_claim_uncited` — the answer WAS grounded in an IFC measurement but also asserts something normative with no verified citation, so it is held at "low" rather than riding out on the measurement's evidence. `measurement_only` — measured and purely descriptive, so a self-reported "high" was reduced to "medium" (measurement grounding never reaches "high"). `citation_fallback` — nothing the model cited survived verification and the grounding is the one source the agent attached from the cumulative session registry, which may predate this turn; it lifts the answer no further than a measurement does. Adds a sentence to the ConfidenceChip tooltip. |
+| `answer_confidence_capped_reason` | `"ungrounded" \| "quote_unverified" \| "law_unsettled" \| "open_point" \| "normative_claim_uncited" \| "measurement_only" \| "citation_fallback"` | Present only when a cap lowered the answer check's level (the quote gate, the law gate, or the answer's own ceiling); clients read an unknown value as absent (`x-unknown-as-null`). `ungrounded` — no citation grounding and nothing measured. `quote_unverified` — a quoted span matched no retrieved passage. `law_unsettled` — the answer rests on building law the turn's records do not settle (at most "medium"). `open_point` — the answer's own words hold it lower: an open point its main point depends on, in its prose or its confidence reason as the answer check read them (at most "medium"); on a turn stored before 2026-12-01 also its own lower self-report (at most that level). `normative_claim_uncited` — the answer WAS grounded in an IFC measurement but also asserts something normative with no verified citation, so it is held at "low" rather than riding out on the measurement's evidence. `measurement_only` — measured and purely descriptive, so a self-reported "high" was reduced to "medium" (measurement grounding never reaches "high"). `citation_fallback` — nothing the model cited survived verification and the grounding is the one source the agent attached from the cumulative session registry, which may predate this turn; it lifts the answer no further than a measurement does. Adds a sentence to the ConfidenceChip tooltip. |
 | `citations_removed` | `{ count: number, reasons: string[] }` | Present only when citation verification removed ≥1 citation. Renders a muted note under the sources row (reasons in a tooltip). |
 | `read_sources` | `Array<{ document_id?, citation_key?, file_name?, page?, collection?, shelf?, kind?, lane?, lane_label?, title?, url? }>` | Retrieved-but-uncited documents this turn: identity + placement, NO prose. Renders the collapsed "Gelesen, nicht zitiert" disclosure inside the answer details (muted document chips, capped at eight with an overflow count). Absent when everything retrieved was cited. |
 | `job_admission_rejected` | `boolean` (default `false`) | Marks the answer text as a queue-rejection notice (NOT a research answer). The client renders a warning banner (error code `research.queue_full`) and leaves the composer unlocked. |
 | `retry_after_seconds` | `number` | Only alongside `job_admission_rejected` — retry hint (seconds). |
-| `skills_activated` | `string[]` | Agent Skills whose full instructions were LOADED this turn — the ones the model pulled in with `use_skill`, in call order, deduped. Absent/empty on a turn that activated none. Rendered as a quiet "Skills used" disclosure under the answer; persisted into assistant-message metadata with the rest of the result. Availability is the constant, activation is the event — see `docs/architecture/agent-skills.md`. |
+| `skills_activated` | `string[]` | Agent Skills whose full instructions were LOADED this turn — the ones whose `SKILL.md` the model read with `read_file`, or whose pinned body the answer envelope named in `skills_applied`, in order, deduped. Absent/empty on a turn that activated none. Rendered as a quiet "Skills used" disclosure under the answer; persisted into assistant-message metadata with the rest of the result. Availability is the constant, activation is the event — see `docs/architecture/agent-skills.md`. |
 | `skills_hidden` | `string[]` | The subset of `skills_activated` the disclosure de-emphasises. |
 | `research_truncated` | `boolean` (default `false`) | The turn's research was cut off at its budget ceiling. The answer says so, and the mark is persisted so a reopened thread keeps saying it. |
 | `retrieval_ledger` | `RetrievalLedgerEntry[]` | The backend's own account of this turn's retrieval rounds: per announced round what it was asked (query, tools), what it returned, and which documents it did work on (`new_docs`); `hits`/`documents` are tallies over `docs`. Absent when no round was announced. One `docs` entry is one PASSAGE — a document (`name`, `title`, `shelf`) at a page or Punkt (`detail`) — carrying `repeat: boolean`: true when an earlier round already returned that exact (document, `detail`) pair, or when an earlier round OPENED that document with a locator tool (`read_passage`). A search that merely ranked a document does not make the later open of it a repeat. `new_docs` is the document-level derivation of the same marks: a document is listed when at least one of its passages here is not a repeat. `repeat` is absent on turns stored before the backend stamped it, and the renderer then falls back to `new_docs`. The Herleitung spine draws each round's fan from it, one card per document: the pages or Punkte that round reached, listed under the card, „bereits abgerufen" on the passages it fetched a second time, and an „Öffnen" step kind for a round that only opened passages. Persisted into message metadata/provenance so reloads read the same account. Nothing retrieves outside it: the answer repair corrects a quote against a passage already in this turn's registry and retrieves nothing (ADR-0067). |
 | `quote_stamps` | `Array<{ text, status: "verbatim" \| "not_found" \| "unchecked", number?, title?, file_name?, page?, punkt?, url? }>` | The server's check of each quote line `> „…“ [N]` of the answer, one entry per line in document order (`common/quote_stamps.py`), against the passages the prose's own quote check reads. `verbatim` names the passage that holds the wording and its `[N]` (absent when the passage was read, not cited); `not_found` means no retrieved passage holds it; `unchecked` means nothing to check against, or a span under 20 characters. `text` is the wording between the quote marks as the final text writes it. The excerpt renders „Wortlaut belegt [N]" and „Stelle öffnen" from it, never from the model. Absent when the answer quotes nothing. Persisted into message metadata under the same key. |
-| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | The thinking level the answering call ran at, resolved server-side (`reasoning_settings.effort_of` on the turn's model: the asker's `user_message.reasoning_effort`, else the platform's level for the group, else the configured one). On a Stopped turn it is the level the asker stated. Not on the frame while `GRID_WIRE_V2_ADDITIVE_FIELDS` is off (the row keeps it). Absent when no answering call ran or the model sends no level. The client prefers it over the level it recorded when it asked, so an observer and a turn the asker never saw finish carry it too; "Gründlicher neu beantworten" steps up from it. Persisted into message metadata under the same key, restored as `provenance.reasoningEffort` (a `none` is not a dial level and is dropped there). |
+| `confidence_check` | `{ status: "judged" \| "unavailable", level?: "low" \| "medium" \| "high", findings?: Array<{ statement, problem: "unbacked" \| "contradicted", reason, source }>, sources_checked?: number }` | What the answer check found (`common/claim_judge.py`, ADR-0139, ADR-0197): one model call reading the final answer's cited statements against their passages and looking for statements of law without a citation. `judged`: `level` is derived from the findings (low with a contradicted one, medium with any other, high with none) and `answer_confidence` is it under the quote gate, the law gate and the answer's own ceiling. `findings` (at most eight, absent when none): `contradicted` (the evidence says something else), `unbacked` with a source label (the cited passage says nothing about it) or `unbacked` with `source: "none"` (a statement of law with no citation). `sources_checked`: how many cited passages the check read; absent on a check made under ADR-0139's every-statement rule, whose findings the chip no longer shows. `unavailable`: the check could not run, `answer_confidence` is absent, and the chip says „Belegprüfung nicht verfügbar"; `unavailable_reason: { cause: "no_judge" \| "timeout" \| "error" \| "unparseable" \| "no_reply", error_type?, finish_reason?, truncated?, elapsed_ms?, evidence_chars?, answer_chars? }` says why (`truncated`: the reply stopped at the output budget), for operators and the eval, never shown. Absent when the answer graded nothing. Persisted into message provenance as `confidenceCheck`. |
+| `claim_stamps` | `Array<{ text, provenance, claim_type, load_bearing, numbers?, operation?, unmatched? }>` | No longer sent. Turns stored under rule 2 (ADR-0125) carry it in their metadata, and the chip renders them with it as before. |
+| `confidence_pending` | `boolean` | `true` when the answer is graded after the terminal frame: no level is on it, and the `confidence` stage frame brings the level, its cap and `confidence_check` (ADR-0139, amendment of 2026-12-01). Off with `confidence_check_in_series`, which puts them on the terminal as before. Persisted into message provenance as `confidencePending`; the stored stage result lives in `stages.confidence`. |
+| `answer_confidence_version` | `1 \| 2` | Which rule computed `answer_confidence`: `2` a checked answer (ADR-0139; told apart from a stored per-sentence turn of ADR-0125 by `confidence_check`), `1` the answer-level floors. Absent when no level is surfaced. |
+| `lookup_found_nothing` | `boolean` (default `false`) | A search ran and found nothing; the answer is shown with a note that it rests on general knowledge. A `ruling` in that case is refused instead. |
+| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | The thinking level the answering call ran at, resolved server-side (`reasoning_settings.effort_of` on the turn's model: the asker's `user_message.reasoning_effort`, else the platform's level for the group, else the configured one). On a Stopped turn it is the level the asker stated. Not on the frame when `WIRE_V2_ADDITIVE_FIELDS` is set off, the rollback (the row keeps it). Absent when no answering call ran or the model sends no level. The client prefers it over the level it recorded when it asked, so an observer and a turn the asker never saw finish carry it too; "Gründlicher neu beantworten" steps up from it. Persisted into message metadata under the same key, restored as `provenance.reasoningEffort` (a `none` is not a dial level and is dropped there). |
 
 ```typescript
 /** One announced retrieval round, as the backend recorded it. */
@@ -298,20 +310,24 @@ does not matter which write lands first.
 
 A running turn heartbeats, and the client trusts the heartbeat, so a turn the
 server never ends is a spinner that never stops. Four things make sure it
-ends, each pinned by a test in `frontends/aiq_api/tests/test_chat_socket.py`:
+ends, each pinned by a test in `apps/agent-host/tests/test_chat_socket.py`:
 
 - **One terminal, structurally.** `run_turn`'s `finally` sends a `RUN_ERROR` if
   no terminal went out, whatever escaped (a `BaseExceptionGroup` from a task
   group included). The escaped error is logged by the task's done-callback.
-- **A deadline.** `GRID_CHAT_TURN_DEADLINE_SECONDS` (2700) on the turn's own
+- **A deadline.** `CHAT_TURN_DEADLINE_SECONDS` (2700) on the turn's own
   clock, which stops while the turn waits on a person's answer. At the deadline
   the turn is cancelled like a Stop and ends with
   `RUN_ERROR{workflow_error, details: "turn_deadline_exceeded: …"}`.
 - **A bounded teardown.** A Stop waits at most `PRODUCER_TEARDOWN_SECONDS`
   (`workflow_stream`, 10 s) for the workflow's `finally` blocks, then ends the
-  turn without them.
-- **No hidden queue.** The chat runs with NAT's per-replica semaphore off; the
-  one concurrency gate is ADR-0040's admission (`GRID_MAX_ACTIVE_TURNS`), which
+  turn without them, and without its admission slots: whatever the workflow
+  still holds goes back then (`turn_admission.TurnSlots`), so a teardown that
+  hangs does not keep an organization's slot. A draining replica waits that
+  bound plus `DRAIN_CANCEL_MARGIN_SECONDS` (5 s) for the turns it cancelled,
+  so their terminals and outcome notices go out before it exits.
+- **No hidden queue.** The chat runs with the runtime's per-replica semaphore off; the
+  one concurrency gate is ADR-0040's admission (`MAX_ACTIVE_TURNS`), which
   refuses a turn at once with a retry hint rather than holding it after
   `RUN_STARTED`.
 
@@ -319,7 +335,7 @@ ends, each pinned by a test in `frontends/aiq_api/tests/test_chat_socket.py`:
 
 ## Client → server
 
-Four messages, each with `v: 2` and `conversation_id`. Unknown fields are
+Five messages, each with `v: 2` and `conversation_id`. Unknown fields are
 refused (`rejected{invalid_message}`), and so is an unknown `type`
 (`rejected{of: unknown, code: invalid_message}`). The other direction is
 lenient: the client strips a field it does not know from a server frame, so a
@@ -331,10 +347,11 @@ refuse the whole message.
 
 | `type` | Fields | Notes |
 |---|---|---|
-| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?` | A question. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `GRID_CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `GRID_CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `GRID_CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
-| `interaction_response` | `turn_id`, `interaction_id`, `answer: {text} \| {option_id}` | Exactly one answer, structurally. Only the person the prompt addressed may answer; anyone else gets `rejected{not_asker}`, and an answer with no prompt waiting `rejected{no_pending_interaction}`. |
+| `user_message` | `message_id` (becomes `turn_id`), `text`, `data_sources[]`, `context_only?`, `author_name?`, `focus_file_name?`, `focus_shelf?`, `source_preset?`, `focus_document_id?`, `focus_version_id?`, `focus_version_state?`, `reasoning_effort?`, `posthog_session_id?`, `focus_region?`, `reply_in_thread?`, `trigger?`, `if_idle?`, `client_tools?`, `answer_excerpt?` | A question. With `if_idle` (a turn an event woke, [below](#a-turn-an-event-woke-trigger--if_idle)) it never supersedes: a conversation with a running turn refuses it as `rejected{busy}`, before its id is claimed, so it may be sent again under the same id. The type name is what the gateway's turn limiter (`lib/limits/ws-frames.js`) counts. A second `user_message` for a turn already running or run, on any replica, is `rejected{duplicate_turn}` (the turn id is claimed on the bus for as long as the stream keeps it); a new one supersedes and cancels a stale turn, on whichever replica runs it, and starts only once the stale turn has stopped: the conversation's running marker (`conv:<id>:running`, ADR-0080) is held by the turn that runs, so two turns of one conversation never run at once. If the stale turn has not stopped within `CHAT_SUPERSEDE_WAIT_SECONDS`, the new question ends with a refused `RUN_FINISHED` ("still finishing the previous answer", with a retry hint) and nothing runs. With `CHAT_AFFINITY` off, a turn that can no longer renew its marker (Dragonfly unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the marker gone) stops itself before a newer turn could take the marker and ends with a `cancelled` `RUN_FINISHED`; the partial answer is not persisted. |
+| `interaction_response` | `turn_id`, `interaction_id`, `answer: {text} \| {option_id}` | Exactly one answer, structurally. To a turn still waiting on this replica (the legacy in-turn prompt): only the person the prompt addressed may answer; anyone else gets `rejected{not_asker}`, and an answer with no prompt waiting `rejected{no_pending_interaction}`. Otherwise it is the reply to a question a turn ended on (`awaiting_input`): it runs as a turn of its own, with the id `uuid5(URL, "grid:reply:<conversation>:<turn_id>:<interaction_id>")`, so a repeated reply is `rejected{duplicate_turn}`. Nothing is relayed over the bus. |
 | `cancel_turn` | `turn_id`, `shown?: {seq, chars}` | Stop. Only the asker's verified subject (or an internal caller) may cancel; anyone else gets `rejected{not_asker}`. The server cancels the graph run, not just the socket. `shown` says how much was on screen (the first `chars` code points of the answer as folded through `seq`), and the stopped answer is cut to it; sent only when the hello accepts `cancel_turn.shown`. |
 | `attach` | `turn_id`, `after_seq` | Replay the turn from `after_seq + 1`, then continue live. Sent for every open turn after a reconnect, and with `after_seq: 0` after a reload. `rejected{turn_not_found}` when the stream holds nothing for the turn: ask for the persisted answer instead. |
+| `steer` | `turn_id`, `steer_id`, `text` (1–2000), `focus_region?` | A note for the running turn, typed while it works („nicht die Tür, die Treppe“). **Not a turn**: nothing is claimed, held or superseded, and the gateway's turn limiter does not count it. Sent only to a server whose hello lists `steer` in `accepts`. The text is masked like a question. Only the asker (or an internal caller) may steer: `rejected{not_asker}`. Idempotent on `steer_id`; at most five per turn (`rejected{steer_limit}`); `rejected{turn_not_found}` when no turn runs (on another replica it is relayed to the owner over the bus, `STEER`). Acknowledged with `steer_received`; read before the turn's next model decision, `steer_applied`. [Steering](#steering-a-running-turn-steer) has the rest. |
 
 ```json
 {"v":2,"type":"user_message","conversation_id":"s_1","message_id":"msg_1759000000000_3","text":"Wie lang darf der Fluchtweg in GK 4 sein?","data_sources":["knowledge_layer"]}
@@ -353,13 +370,13 @@ client that did not. The socket reads the policy once per connection from
 `GET /api/internal/chat-screening`, so a policy change applies from the next
 connection; until it can be read (no signed organization, an older BFF, an
 error) every detector applies and no term. A chosen `{option_id}` is not free
-text and passes as it is. `aiq_api.chat_socket.ChatSocket._masked`;
-the matcher is `aiq_agent.common.content_screen`.
+text and passes as it is. `agent_host.chat_socket.ChatSocket._masked`;
+the matcher is `agent.common.content_screen`.
 
 ### Invoking a skill (no wire field)
 
 There is no `skills` field on this payload. A skill is a working method the
-model picks out of its L1 catalog with `use_skill`, and nothing a request says
+model picks out of its L1 catalog and reads with `read_file`, and nothing a request says
 can require one: the array the composer used to send (lifted onto the agent
 state as `force_skills`) is **no longer read anywhere in the backend**, and a
 client that still sends it is ignored.
@@ -388,41 +405,46 @@ Who a message is addressed to is decided by the **server** at persist time
 tier, so routing never becomes a model's judgement. Delivery is best-effort:
 the message is already persisted by the BFF, so a dropped context message costs
 the agent a line of memory and the thread nothing. The stored text is capped at
-4000 chars (`aiq_agent/conversation_context.py`).
+4000 chars (`agent/conversation_context.py`).
 
 ### Turn retrieval intent (`focus_file_name` / `focus_shelf` / `source_preset`)
 
-The signed `X-Grid-Collection-Scope` header is the **authorization ceiling**
+The turn's signed decision (`may.shelves`, `POST /api/internal/turn-decision`, ADR-0194) is the **authorization ceiling**
 (which corpora this caller may read). What a *turn* actually searches is a
 subtractive subset of that ceiling. The client states **intent**, never an
 expanded collection list:
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `focus_file_name` | `string` | Filename of the file this send is about (the composer "Asking about …" subject). Retrieval prefers it, AND it is named in the prompts. |
-| `focus_shelf` | `"session"` \| `"project"` \| `"archiv"` | Shelf that file sits on. Wins over `source_preset`. |
-| `source_preset` | `"law"` \| `"project"` \| `"office"` | Composer shortcut chip. Used only when no subject shelf is set. |
+| `focus_file_name` | `string` | Stored filename of the file this send is about (the composer "Asking about …" subject), never its display name: retrieval matches it exactly against the filename every chunk carries, and a rename changes only the display name. With `focus_document_id` beside it, the open file is that document's chunks (and one without an id by this filename), so a same-named document in another folder is not promoted. A turn the BFF starts itself takes it from `documentFocus` (`bff/turns/document-focus.ts`). A hint, never a restriction: retrieval ranks it first and names it in the prompts, and every other document stays reachable. |
+| `focus_shelf` | `"session"` \| `"project"` \| `"office_shelf"` | Shelf that file sits on. Labels the open file in the prompt and never removes a shelf from the search. Without `focus_document_id`, and for any chunk that carries no document id even when `focus_document_id` is set, it also decides which chunks count as the open file: only a chunk by that filename on this shelf is promoted, so a same-named file on another shelf is searched but not ranked first (`knowledge_layer/search/focus.py` `Focus.holds`). |
+| `source_preset` | `"law"` \| `"project"` \| `"office"` | A shortcut the person chose in the Datengrundlage picker, the only field that narrows the shelves. Opening a file sets none, and while the picker is withheld the chat sends none. |
 
 ```json
 {"v": 2, "type": "user_message", "conversation_id": "s_1", "message_id": "msg_1759000000000_3",
  "text": "Fass den Inhalt zusammen", "focus_file_name": "Protokoll.pdf", "focus_shelf": "session"}
 ```
 
-The backend maps that intent via `shelves_for_turn`
-(`src/aiq_agent/common/focus_file.py`) and subtracts other shelves at the
+The backend maps `source_preset` via `shelves_for_turn`
+(`packages/agent/src/agent/common/focus_file.py`) and subtracts other shelves at the
 knowledge-layer retrieve site. `include_shelves` does not exist: the contract
-**refuses** a message that carries it, because the mapping owns the expansion so a client cannot ask for
-Archiv while claiming a project file. A subject shelf never subtracts the
-building-code corpus (`base`): it narrows which *documents* a turn reads, not
-whether the law is applied. Absence of both shelf and preset
-leaves the signed scope intact (ADR-0024). See
+**refuses** a message that carries it, because the mapping owns the expansion. No
+preset leaves the signed scope intact (ADR-0024), with or without an open file. See
 `docs/architecture/backend-deep-dive.md` § Collection scoping.
+
+The open file is the likely subject, not the only one: a person asking „vergleiche
+das mit dem Brandschutzkonzept" over an open Baubeschreibung needs both. Retrieval
+therefore searches the open file on its own beside every ordinary search (so a
+generic query cannot miss it) and puts its best passages, up to the per-document
+cap, at the head of the result; every other document, the office shelf and the
+law fill the remaining slots in rank order under the same cap
+(`fusion.open_file_first`).
 
 Absence of every field is the unscoped project turn: the signed header stands
 as-is.
 
 `focus_file_name` is not only a retrieval hint. It is lifted onto
-`ConversationState` and rendered into the answering prompt (`piloti.j2`),
+`ConversationState` and rendered into the answering prompt (`system.j2`),
 because a turn that says "fass zusammen" carries its subject in the composer bar
 and nowhere in its text: with retrieval scoped correctly but the model told
 nothing, the answer was "which document do you mean?" over an open PDF. The
@@ -432,7 +454,7 @@ tool that can read the file is bound on every turn regardless (ADR-0052).
 only the subject's resource id, so a thread reopened after a reload re-reads the
 filename and shelf from the document (`GET /api/documents/[id]/status` returns
 `filename` and `scope`). Until that lookup returns, the turn carries the file
-name without a shelf and retrieval keeps the signed scope.
+name without a shelf; the open file is ranked first all the same.
 
 ### The subject's open version (`focus_document_id` / `focus_version_id` / `focus_version_state`)
 
@@ -449,13 +471,13 @@ version nobody has published there are no chunks to prefer.
 
 Only a published version reaches the retrieval index (ADR-0054), so a draft has
 no chunks, the focus filter matches nothing, and it falls open to the whole
-corpus (`sources/knowledge_layer/src/register.py`) — the reader asks about the
-Befund Piloti filed a minute ago and gets an answer sourced from everything
+corpus (`packages/knowledge-layer/src/knowledge_layer/register.py`) — the reader asks about the
+Befund the agent filed a minute ago and gets an answer sourced from everything
 except that Befund. Told which version the subject is, the backend reads that
 version's own bytes through
 `GET /api/internal/document-versions/[versionId]/content` and writes them into
 the conversation's working directory as `/entwuerfe/<name>.md`
-(`src/aiq_agent/turn/subject_document.py`), stamped with the filing record that
+(`packages/agent/src/agent/turn/subject_document.py`), stamped with the filing record that
 makes a later `file_draft` on that path replace this version rather than file a
 second document. The fail-open in the focus filter is unchanged; this is
 upstream of it.
@@ -470,7 +492,7 @@ three absent is every ordinary turn.
 
 - **Every stamped event is appended** to the conversation's stream on
   Dragonfly (`conv:<id>:stream`, `ConversationBus.publish_frame`, bounded by
-  `GRID_CONV_STREAM_MAXLEN` and its TTL). A `rejected` event (seq 0) is not.
+  `CONV_STREAM_MAXLEN` and its TTL). A `rejected` event (seq 0) is not.
 - **The cursor is `(turn_id, seq)`.** The client drops an event with
   `seq ≤ lastSeq` for its turn, and treats `seq > lastSeq + 1` as a gap: it
   sends `attach{turn_id, after_seq: lastSeq}`.
@@ -502,12 +524,12 @@ three absent is every ordinary turn.
 
 ## The client
 
-`frontends/ui/src/adapters/api/turn-socket.ts` connects with `?v=2`, waits for
+`apps/workspace/ui/adapters/api/turn-socket.ts` connects with `?v=2`, waits for
 the server's `hello`, sends client messages, reconnects with jittered backoff and
 an auth refresh before each attempt, and sends `attach` for every open turn once
 the hello has arrived. Every event is parsed with `parseWireEvent`
 (`adapters/api/wire-v2.ts`) and folded by `foldTurnEvent`
-(`features/chat/lib/turn-fold.ts`), the one interpretation of the wire: the live
+(`bff/turns/turn-fold.ts`), the one interpretation of the wire: the live
 socket, the replay after `attach` and the spectator stream all use it. Design:
 [`design/chat-wire-v2.md`](../design/chat-wire-v2.md) §e.
 
@@ -516,9 +538,9 @@ clock, and ends visibly:
 
 | The server… | The client | The reader sees |
 |---|---|---|
-| opens and says nothing for 5 s (`HELLO_TIMEOUT_MS`), or opens with anything but a v2 `hello` | drops the socket and tries again on the ladder; when it is spent the status is `incompatible` | `connection.server_incompatible` („Piloti ist gerade nicht erreichbar"), not "check your network". The health poll does not clear it, since an old agent is healthy; the next question tries a new socket, and its hello clears it |
-| sends, after the hello, a frame this bundle cannot parse | closes the socket: `outdated`, as for `4426` | „Piloti wurde aktualisiert", reload. A turn whose next `seq` cannot be read could never fold its terminal. Additive drift is not this: an unknown key in a server-to-client frame is stripped, and a v2 turn event of an unknown `type`, step `kind` or `CUSTOM` name is folded as a no-op that keeps `seq` continuous (`parseWireEvent`, [chat-wire-v2 §a Compatibility](../design/chat-wire-v2.md#compatibility-additive-changes-are-safe)). A renamed, retyped or newly required field still lands here |
-| does not answer a `user_message` within 15 s (`ACK_TIMEOUT_MS`): no `RUN_STARTED`, no `rejected`, no frame of the turn | reopens the socket, which sends the question again; a second miss ends the turn | an `agent.no_response` warning card („Keine Rückmeldung": Piloti did not react to the question, nor to a second try) with „Erneut versuchen", after the server was asked once for a finished answer; the Herleitung goes from live to „Fehlgeschlagen" |
+| opens and says nothing for 5 s (`HELLO_TIMEOUT_MS`), or opens with anything but a v2 `hello` | drops the socket and tries again on the ladder; when it is spent the status is `incompatible` | `connection.server_incompatible` („{productName} ist gerade nicht erreichbar"), not "check your network". The health poll does not clear it, since an old agent is healthy; the next question tries a new socket, and its hello clears it |
+| sends, after the hello, a frame this bundle cannot parse | closes the socket: `outdated`, as for `4426` | „{productName} wurde aktualisiert", reload. A turn whose next `seq` cannot be read could never fold its terminal. Additive drift is not this: an unknown key in a server-to-client frame is stripped, and a v2 turn event of an unknown `type`, step `kind` or `CUSTOM` name is folded as a no-op that keeps `seq` continuous (`parseWireEvent`, [chat-wire-v2 §a Compatibility](../design/chat-wire-v2.md#compatibility-additive-changes-are-safe)). A renamed, retyped or newly required field still lands here |
+| does not answer a `user_message` within 15 s (`ACK_TIMEOUT_MS`): no `RUN_STARTED`, no `rejected`, no frame of the turn | reopens the socket, which sends the question again; a second miss ends the turn | an `agent.no_response` warning card („Keine Rückmeldung": the agent did not react to the question, nor to a second try) with „Erneut versuchen", after the server was asked once for a finished answer; the Herleitung goes from live to „Fehlgeschlagen" |
 | lets a running turn go silent for three beats | drops and reopens the socket, re-attaching the turn; a second silent socket in a row with nothing of the turn folded ends it | the answer, if the server finished it; otherwise `agent.response_interrupted` |
 | refuses an `attach` or a `cancel_turn` as `invalid_message` or `conversation_mismatch` | treats it as `turn_not_found`: nothing is following the turn any more | as for `turn_not_found` |
 | answers a `cancel_turn` with `turn_not_found` because the answer finished before the Stop reached it | stores the answer as it stood at the press and asks the BFF to cut the server's whole row to it (`keepStoppedAnswer`, or `stoppedLate` when the terminal crossed the Stop; `POST …/messages/{id}/stopped`, [`design/chat-wire-v2.md`](../design/chat-wire-v2.md) §c) | the answer they stopped on, after a reload too |
@@ -531,9 +553,9 @@ question asked while the socket has given up opens a new one with a fresh ladder
 ## Run event streams
 
 
-A run — a deep-research run, a task run — streams its own events from
+A run — a task run, and formerly a deep-research run — streams its own events from
 `job_events` rather than over the socket: `GET /v1/jobs/async/{jobId}/events`
-(`aiq_api.routes.jobs.stream_job_events`), replayable from `last_event_id`. That
+(`agent_host.routes.job_handlers.JobRouteHandlers.stream_job_events`), replayable from `last_event_id`. That
 stream carries the `job.*` lifecycle events (`job.phase`, `job.heartbeat`,
 `job.degraded`, `job.error`, `job.cancelled`), the `artifact.update` events the
 agent callbacks emit, and one more:
@@ -543,16 +565,16 @@ agent callbacks emit, and one more:
 | `run.ledger` | `{"ledger": RunLedger}` | The run's WHOLE account of itself, as of this moment |
 
 `RunLedger` is the contract in
-[`frontends/ui/src/lib/runs/run-ledger-types.ts`](../../frontends/ui/src/lib/runs/run-ledger-types.ts)
+[`apps/workspace/bff/runs/run-ledger-types.ts`](../../apps/workspace/bff/runs/run-ledger-types.ts)
 (`runId`, `status`, `phases[]`, `steps[]` with the intent the runner stated and
 the documents each step reached, `result` or `error`) — the same shape stored on
 the run's message as `metadata.run_ledger`, and the same one the JSON Schema
-fixture `frontends/ui/tests/fixtures/run-ledger.schema.json` pins.
+fixture `apps/workspace/tests/fixtures/run-ledger.schema.json` pins.
 
 Two properties a client should rely on:
 
 - **It is a snapshot, not a delta.** Replace what you hold with the payload. The
-  ledger is folded in exactly one place (`aiq_api.jobs.run_ledger_fold`), and a
+  ledger is folded in exactly one place (`agent_host.jobs.run_ledger_fold`), and a
   client that folded its own from the raw events would be a second account of
   one run, differing from the stored one precisely when something went wrong.
 - **It is emitted on every flush** — debounced to about a second, and always on
@@ -565,13 +587,13 @@ Two properties a client should rely on:
 into, and the status pill still reads them directly.
 
 **How the browser consumes it.** The block in the thread
-(`frontends/ui/src/features/runs/hooks/use-run-ledger.ts`) does exactly what the
+(`apps/workspace/ui/features/runs/hooks/use-run-ledger.ts`) does exactly what the
 two properties above allow and nothing more. It starts from the ledger stored on
 the run's message (`metadata.run_ledger`, read back sanitised by the message
 mapper); if that ledger is not terminal it reads
-`GET /api/projects/[id]/runs/[runId]` for `backendJobId`, opens the stream
+`GET /api/projects/[id]/runs/[runId]?include=stream` for `backendJobId`, opens the stream
 through the same-origin proxy (`/api/jobs/async/job/[jobId]/stream`, the SSE
-client in `frontends/ui/src/adapters/api/deep-research-client.ts`) with **no**
+client in `apps/workspace/ui/adapters/api/deep-research-stream.ts`) with **no**
 `last_event_id`, so the replay runs from the first flush and the newest snapshot
 lands last, and wires only `onLedger`. Every snapshot goes through
 `sanitizeRunLedger` and **replaces** what is held, unless its `updatedAt` is older
@@ -581,15 +603,178 @@ Each block holds its own subscription, keyed by run id — several live runs in 
 thread are the normal case. A refused read or a stream that never opens leaves the
 stored ledger on screen; a reload shows the same block either way.
 
+### A question about part of an answer (`answer_excerpt`)
+
+A person selects text in a settled answer, the composer shows that part above
+the field, and the next question carries it as `answer_excerpt`: a string of 1
+to 2000 characters (`MAX_ANSWER_EXCERPT_CHARS`), the selected text itself. The
+page sends it only to a server whose hello lists `user_message.answer_excerpt`.
+For an older server `forServer` (`turn-socket.ts`) writes the part into `text`
+as a Markdown quote above the question, so the question never loses what it
+refers to.
+
+The socket masks it as it masks `text` (`chat_socket.on_user_message`). The turn
+lifts it onto `ConversationState.answer_excerpt` (`turn/payload.py`) and the
+turn context gains „Selected part of an earlier answer“ with the text inside
+`<answer_excerpt>` (`core/prompt.py` `answer_excerpt_block`), which tells the
+model to answer about exactly that part. It holds for that turn only: the
+history keeps the question's own text. The page keeps the part on the stored
+user message as `metadata.answerExcerpt` (`{messageId, text}`), which is what
+the bubble quotes after a reload and what a resend carries: the retry after a
+failed turn (`retryLastUserMessage`) and „Gründlicher neu beantworten“
+(`RetryThoroughButton`) send the question again with the same part.
+
+### The review canvas (`focus_region` / `reply_in_thread`)
+
+Two fields the review canvas sends, each only to a server whose hello lists it
+in `accepts` (`user_message.focus_region`, `user_message.reply_in_thread`); a
+key is omitted, never `null`, when there is nothing to say. An older server
+answers the question about the whole document and only in the chat, which is
+what it did before the canvas could ask.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `focus_region` | `{page, x, y, w, h, annotation_id?}` | A box a person drew on a page of the document the question is about. `page` counts from 1; `x`, `y`, `w`, `h` are shares of the page **as shown** (its rotation applied), origin top left, the frame an Anmerkung's region uses: `0 ≤ x, y ≤ 1`, `0 < w, h ≤ 1`, `x + w ≤ 1` and `y + h ≤ 1` (a rounding slack of 1e-6 is allowed; the JSON Schema cannot state the sums, so the server's model does and refuses the message). `annotation_id` names the Anmerkung the box is the region of, when the question was asked in its thread. |
+| `reply_in_thread` | `boolean` | The question was asked in the thread of `focus_region.annotation_id`. Without an `annotation_id` it means nothing. |
+
+What the turn does with them (`turn/payload.py`, `core/prompt.py`):
+the system prompt gains a „Fokusbereich“ section naming the document, page and
+box in words, and telling the model to look at exactly that crop
+(`look` with `region=[x, y, w, h]`) before it answers. With
+`reply_in_thread`, it is told it was asked in that mark's thread and to answer
+there with `canvas__reply`: nothing is posted on the model's behalf. Such a
+turn runs with no restricted folder in scope, because a thread is read by
+everyone who can open the document (`tools/canvas/policy.py`). The canvas also
+sends `focus_document_id`, which the canvas tools act on when the model names
+no document. Both fields are on the turn's trace as `turn_surface`
+([`langfuse.md`](../observability/langfuse.md)).
+
+Because `accepts` is itself withheld while `WIRE_V2_ADDITIVE_FIELDS` is
+off, a page sends neither field with that flag off. It is on by default; `off`
+is the rollback, and with it off a canvas question reaches the agent without its
+box and no reply lands in its thread.
+
+### Steering a running turn (`steer`)
+
+What a person types while the agent works on their own question goes into that
+turn, not into a new one (`common/steering.py`, the steering research of
+2026-10-13):
+
+- **The inbox.** The socket keeps one `SteerInbox` per running turn and binds
+  it into the workflow's context (`_drive`), as it binds the turn's outcome
+  box. `steer` puts the masked note into it and sends `steer_received`.
+- **Read at the next round.** At the top of every model decision the agent
+  node takes what arrived and splices each note into the model REQUEST as one
+  user message, after the messages that existed when it arrived, at that same
+  index in every later request (the prompt cache's prefix stays stable). It is
+  never written to the graph's `messages`: a human message there is a turn
+  boundary to `answer_pipeline.this_turn`. The note tells the model it was
+  typed during the work and outranks the question where they conflict. The
+  node sends `steer_applied{round}`.
+- **Writes chosen before the note are held.** When a note arrived after the
+  model chose a round's calls, the tools node does not run that round's
+  writes (`canvas__mark`, `canvas__reply`, `canvas__highlight`,
+  `canvas__point`, the canvas `update`/`delete`, `file_draft`,
+  `propose_file_change`): each is answered „Nicht ausgeführt: Die Person hat
+  inzwischen etwas ergänzt …“, its reads run, and the model decides again with
+  the note (`status:steered:N`). A call already in flight finishes first.
+- **A note the turn never read** (it arrived while the turn wrote its answer,
+  or was refused) is asked as the next question by the asker's client once the
+  terminal has arrived, unless the asker stopped the turn.
+- **Where it is typed.** The chat composer, while the asker's own turn runs
+  and the hello offers `steer`: the placeholder says „{productName} lenken …“, a small
+  „lenkt“ chip sits by the field, and Enter sends the note. The review
+  canvas: the working card takes a note, and a box drawn while the agent works is
+  sent as the note's `focus_region`.
+
+Like every optional entry, `steer` is in `accepts` only while
+`WIRE_V2_ADDITIVE_FIELDS` is on, its default; with it set off, the composer keeps its
+type-ahead behaviour and the canvas says the agent is busy.
+
+### A turn an event woke (`trigger` / `if_idle`)
+
+Two `user_message` fields a turn carries when no person typed it: the BFF's
+wake job (ADR-0105 draft, §3(b)) opens the socket as the person whose reply or
+mention is the event, and asks in their document thread. Each is sent only to
+a server whose hello lists it (`user_message.trigger`, `user_message.if_idle`).
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `trigger` | `{kind: thread_mention \| thread_reply \| assigned \| agent_consult \| new_document, event_id, annotation_id?}` | What woke the turn, the id of the reply or assignment, and the Anmerkung it happened on. `agent_consult` is a question a connected agent asked for the person (ADR-0124): `event_id` is the ask's id (also the turn id), and there is no Anmerkung, so the answer is the turn's reply. The prompt gains a „Woken by“ section: who acted (the turn's verified user), what happened, and to answer where it happened (`canvas__reply` in that Anmerkung's thread). On the trace as `turn_trigger`, `trigger_event_id` and the tag `trigger:<kind>`. |
+| `if_idle` | `boolean` | Run only if the conversation has no running turn. Never supersedes: `rejected{busy}` instead, decided before the turn id is claimed (and, on a race lost after the claim, with the claim given back), so the job retries under the same id. |
+
+**The contract the wake job builds on.**
+
+- **Upgrade.** `/websocket?v=2&conversationId=<document thread>`, through the
+  same gateway route a browser takes (affinity by conversation), with the
+  acting person's pinned session cookie or bearer token, and the signed
+  `X-Grid-Request-Context` envelope **including `conversationId`** (without it
+  the canvas tools have no subject). Add `X-Chat-Mode: headless`: the caller is
+  then marked `headless` (and `skip_clarifier`), so the clarifier and its plan
+  approval are skipped and `ask_user` refuses without prompting; the model asks
+  in the thread instead of waiting thirty minutes on a socket nobody reads.
+  An ask through an agent door (`agent_consult`) also sends `x-turn-door`
+  (`mcp`, `a2a`) and `x-turn-session-source` (`mcp`, `script`), the door its
+  turn's `answer_finished` is filed under. The backend reads them only on a
+  headless socket, and `server.js` strips both from a browser's upgrade.
+- **Before sending,** read the hello: `accepts` must hold
+  `user_message.trigger` and `user_message.if_idle`. A server without them
+  (or `WIRE_V2_ADDITIVE_FIELDS` set off) would supersede a typed turn; do not
+  send, retry later.
+- **The message.** `{"v":2,"type":"user_message","conversation_id":…,
+  "message_id":uuid5(<reply id>),"text":<the reply, masked server-side>,
+  "focus_document_id":…,"focus_region":{…,"annotation_id":<mark>},
+  "reply_in_thread":true,"trigger":{"kind":"thread_mention","event_id":<reply
+  id>,"annotation_id":<mark>},"if_idle":true}`.
+- **Outcomes.** `RUN_STARTED`: the turn runs; the job may detach, the turn
+  persists itself. `rejected{busy}`: another turn runs; retry with backoff
+  under the same `message_id`. `rejected{duplicate_turn}`: that id already ran
+  or runs; the wake is done. `rejected{invalid_message}`: a field the server
+  does not read; do not retry blindly. `RUN_FINISHED{refused}`: admission or
+  budget refused it; record it on the job. `auth_expired` /
+  `conversation_mismatch`: the session or envelope is wrong; fail the job.
+
+**The client that keeps it (the BFF's wake job, ADR-0106).**
+`lib/annotations/wake-job.ts` runs the `piloti_wake` job of the `bff-jobs`
+pool; `lib/turns/headless-turn.ts` is the socket client, the store-free
+`createTurnSocket` (`adapters/api/turn-socket.ts`) over Node's `ws`
+(`createWebSocket`), with `openTurns` empty so nothing is re-attached.
+
+- **Where it dials.** Straight to the chat role, picked as `server.js` picks it
+  (`lib/proxy/backend-target.js`: `BACKEND_CHAT_URL`, or with
+  `CHAT_AFFINITY` the conversation's pod), not through the gateway, which
+  resolves a browser's cookie. With no `authorization` header and a host on
+  the internal network the backend reads an internal caller, marked headless,
+  and takes who acts from the envelope.
+- **What it sends.** The headers `server.js` sends, built by the same
+  `turnContextHeaders` (`lib/turns/turn-headers.js`) from the same
+  `resolveTurnContext` (`lib/turns/turn-context.ts`), for the acting person's
+  pinned session and their own thread about the document, plus `x-chat-mode:
+  headless`. The envelope carries `conversationId`. `message_id` is
+  `wakeTurnId(<event id>)`, `author_name` the person's directory name.
+- **When it sends.** Only once the hello names `user_message.trigger`,
+  `user_message.if_idle`, `user_message.focus_region` and
+  `user_message.reply_in_thread`; otherwise the job waits and asks again.
+- **What it does with the answer.** `RUN_STARTED`: it waits five seconds for
+  an early refusal, records `started` and closes. `busy`, or no server: the
+  slice answers `{done: false, notBefore}` and the runner gives the job back
+  without spending an attempt (15 s doubling to 5 min, twelve waits).
+  `duplicate_turn`: done. `RUN_FINISHED{refused}`: recorded `refused`.
+  `auth_expired` / `conversation_mismatch`: the job throws, the queue retries
+  with a fresh envelope, and the last attempt records `failed`. Each outcome
+  is on the `agent_wakes` row and in the audit trail: one that started as
+  `piloti.wake.started`, one the job refused or gave up on as
+  `piloti.wake.ended`, one held before it was sent as `piloti.wake.suppressed`.
+
 ### `user_message.posthog_session_id`
 
 The browser's PostHog session id (`posthog.get_session_id()`), sent per question
 while product analytics is configured, and only to a server whose hello lists
 `user_message.posthog_session_id` in `accepts`. The key is omitted, never `null`,
 when there is none. The server stamps it as trace metadata `$posthog_session_id`
-when `GRID_TRACE_IDENTITY_ATTRIBUTES` is on and the value is a UUIDv7, so
+when `TRACE_IDENTITY_ATTRIBUTES` is on and the value is a UUIDv7, so
 Langfuse's PostHog export can put the turn on the session's replay
 ([`langfuse.md`](../observability/langfuse.md#posthog-export)). A value that is
 not a UUIDv7 is dropped silently and the turn runs. Because `accepts` is itself
-withheld while `GRID_WIRE_V2_ADDITIVE_FIELDS` is off, the link flows only
-with that flag on.
+withheld while `WIRE_V2_ADDITIVE_FIELDS` is off, the link flows only
+with that flag on, its default.

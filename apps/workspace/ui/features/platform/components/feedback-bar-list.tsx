@@ -1,0 +1,89 @@
+'use client'
+
+import type { JSX, ReactNode } from 'react'
+
+import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
+import { cn } from '@/lib/utils'
+
+export function FeedbackBarList({
+  children,
+  testId,
+  className,
+}: {
+  children: ReactNode
+  testId?: string
+  className?: string
+}): JSX.Element {
+  return (
+    <ul className={cn('@container -mx-2 flex flex-col', className)} data-testid={testId}>
+      {children}
+    </ul>
+  )
+}
+
+export interface FeedbackBarRowProps {
+  label: string
+  pct: number | null
+  value: ReactNode
+  meta?: ReactNode
+  valueLabel: string
+  selected: boolean
+  onSelect: () => void
+  testId?: string
+  title?: string
+}
+
+export function FeedbackBarRow({
+  label,
+  pct,
+  value,
+  meta,
+  valueLabel,
+  selected,
+  onSelect,
+  testId,
+  title,
+}: FeedbackBarRowProps): JSX.Element {
+  return (
+    <li data-testid={testId} data-selected={selected || undefined}>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        aria-label={`${label}, ${valueLabel}`}
+        title={title}
+        className={cn(
+          'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-md px-2 py-2 text-left text-sm',
+          '@md:grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto]',
+          'duration-quick pointer-coarse:min-h-11 transition-colors ease-out motion-reduce:transition-none',
+          'outline-none',
+          FOCUS_RING_INSET,
+          selected ? 'bg-accent text-foreground' : 'text-foreground hover:bg-hover'
+        )}
+      >
+        <span className={cn('truncate', selected && 'font-medium')}>{label}</span>
+        <span
+          className="bg-muted @md:col-span-1 @md:col-start-2 @md:row-start-1 col-span-2 row-start-2 h-2 overflow-hidden rounded-full"
+          aria-hidden
+        >
+          {pct !== null ? (
+            <span
+              className="duration-base block h-full w-full rounded-full transition-transform ease-out motion-reduce:transition-none"
+              style={{
+                transform: `translateX(-${100 - Math.max(0, Math.min(100, pct))}%)`,
+                backgroundColor: 'var(--chart-series-1)',
+              }}
+            />
+          ) : null}
+        </span>
+        <span
+          className="@md:col-start-3 col-start-2 row-start-1 flex items-baseline justify-end gap-2 tabular-nums"
+          aria-hidden
+        >
+          {meta ? <span className="text-muted-foreground text-xs">{meta}</span> : null}
+          <span className="min-w-9 text-right font-medium">{value}</span>
+        </span>
+      </button>
+    </li>
+  )
+}

@@ -1,13 +1,13 @@
 # Kubernetes deployment (Pulumi)
 
-This is the operator guide for running the full Piloti stack on a Kubernetes
+This is the operator guide for running the full stack on a Kubernetes
 cluster. The infrastructure is defined as code in
 [`deploy/pulumi`](../../deploy/pulumi) (Pulumi / TypeScript); this document
 explains the architecture, the storage/SeaweedFS decisions, how to deploy, and
 — importantly — **how the agent scales**, now and later.
 
-It is the k8s counterpart to [`coolify.md`](./coolify.md) (Docker Compose on
-Coolify remains the other supported target).
+It is the k8s counterpart to [`docker-compose.md`](./docker-compose.md) (Docker
+Compose, the other supported target).
 
 ---
 
@@ -18,18 +18,21 @@ their own namespaces.
 
 | Workload | k8s object | Replicas | Storage | Scales by |
 |---|---|---|---|---|
-| `aiq-agent` (the **`chat` role**, `GRID_ROLE=chat`: the chat socket, the only route a turn runs through, ADR-0082) | **StatefulSet** | N (default 2) | none (no PVC; ADR-0082 step A2) | Horizontally + PDB/spread — §6.4; with `chatAffinity: false` a KEDA ScaledObject on running turns, `backendReplicas`→`backendMaxReplicas` (§6.4b; prod stays at 1) |
-| `aiq-api` (the **`api` role**, `GRID_ROLE=api`: every other backend HTTP route; `BACKEND_URL` names its Service, ADR-0082) | Deployment + HPA + PDB | `apiMinReplicas`→`apiMaxReplicas` (default 2→4; prod 1→3, dev 1→2) | — | Horizontally (CPU HPA, `apiHpaCpuTargetPercent`). Stateless: no volume. Drains for 60 s (the SSE close and short requests), not for a chat turn |
+| `aiq-agent` (the **`chat` role**, `PROCESS_ROLE=chat`: the chat socket, the only route a turn runs through, ADR-0082) | **StatefulSet** | N (default 2) | none (no PVC; ADR-0082 step A2) | Horizontally + PDB/spread — §6.4; with `chatAffinity: false` a KEDA ScaledObject on running turns, `backendReplicas`→`backendMaxReplicas` (§6.4b; prod stays at 1) |
+| `aiq-api` (the **`api` role**, `PROCESS_ROLE=api`: every other backend HTTP route; `BACKEND_URL` names its Service, ADR-0082) | Deployment + HPA + PDB | `apiMinReplicas`→`apiMaxReplicas` (default 2→4; prod 1→3, dev 1→2) | — | Horizontally (CPU HPA, `apiHpaCpuTargetPercent`). Stateless: no volume. Drains for 60 s (the SSE close and short requests), not for a chat turn |
 | `frontend` (Next.js + BFF + WS gateway) | Deployment + HPA | `frontendMinReplicas`→`frontendMaxReplicas` (default 2→6; prod and dev 1→3) | — | Horizontally (CPU HPA) |
-| `agent-worker` (research) | Deployment + KEDA ScaledObject | `agentWorkerMinReplicas`→`agentWorkerMaxReplicas` (default 1→8; prod 1→3, dev 0→3) | — | Horizontally, on `research_job_queue` depth (§6.3) |
-| `ingest-worker` (ingestion) | Deployment + KEDA ScaledObject | `ingestWorkerMinReplicas`→`ingestWorkerMaxReplicas` (default 1→5; prod 1→5, dev 0→3) | — | Horizontally, on `ingest_job_queue` depth; the ceiling is held to the provider budget (§6.3b, §6.3d) |
-| `bff-jobs` (the BFF's background pool: reindex, rescan, IFC, rendition, report filing; no Service, no route) | Deployment + KEDA ScaledObject | `bffJobsMinReplicas`→`bffJobsMaxReplicas` (default 1→4; prod 1→4, dev 0→2) | — | Horizontally, on `bff_job_queue` depth (§6.3c) |
+| `agent-worker` (research) | Deployment + KEDA ScaledObject | `agentWorkerMinReplicas`→`agentWorkerMaxReplicas` (default 1→8; prod 1→3, dev 1→3; never 0, `ingest-worker.spec.ts`) | — | Horizontally, on the `research-run` backlog in Hatchet (§6.3, [`hatchet.md`](hatchet.md)) |
+| `ingest-worker` (ingestion) | Deployment + KEDA ScaledObject | `ingestWorkerMinReplicas`→`ingestWorkerMaxReplicas` (default 1→5; prod 1→8, dev 0→3) | — | Horizontally, on the `ingest-document` backlog in Hatchet; the ceiling is held to the provider budget (§6.3b, §6.3d) |
+| `bff-jobs` (the BFF's background pool: reindex, rescan, IFC, rendition, report filing; no Service, no route) | Deployment + KEDA ScaledObject | `bffJobsMinReplicas`→`bffJobsMaxReplicas` (default 1→4; prod 1→4, dev 1→2; a floor below 1 fails the plan, the scheduling crons run here) | — | Horizontally, on the `bff-job` backlog in Hatchet (§6.3c) |
 | KEDA (`keda` namespace) | Helm release, chart pinned to the release the plan's CRDs are validated against | 1 operator | — | n/a; what it may read and reach is §6.3d |
 | `purger` | Deployment | 1 | — | n/a (SKIP LOCKED-safe) |
-| `skill-scheduler` | Deployment (always; fires every due schedule — the BFF skips one whose organization lacks the `skills` flag — and drives the run reconciler) | 1 | — | n/a (DB-claimed ticks) |
-| `postgres` (`aiq_jobs`, `aiq_checkpoints`, `grid_app`) | CloudNativePG `Cluster` | 1 (→3 HA) | RWO PVC | Add replicas |
+| `postgres` (`jobs`, `checkpoints`, `app`) | CloudNativePG `Cluster` | 1 (→3 HA) | RWO PVC | Add replicas |
 | `dragonfly` (Redis-proto cache) | Deployment | 1 | — (cache) | — |
 | `gotenberg` (office → PDF, ADR-0070; required to index Word, presentation, `.xls` and `.ods` files, ADR-0071; `gotenbergEnabled`, default on) | Deployment | `gotenbergReplicas` (sized to the `bff-jobs` pool's conversion ceiling, prod 2; §6.3c) | — | n/a (stateless. A conversion it drops fails that ingest retryably, so a rollout drains for up to 120s) |
+| `code-runner` (the agent's `execute` tool: one fresh isolate per run, no network, nothing kept; [`agent-code-execution.md`](../design/agent-code-execution.md); `codeRunnerEnabled`, default off, set per stack in its `Pulumi.<stack>.yaml` by [`code-runner-runbook.md`](code-runner-runbook.md); CI publishes its image `code-runner` with the others) | Deployment + KEDA ScaledObject + PDB | `codeRunnerMinReplicas`→`codeRunnerMaxReplicas` (default 2→10; dev 1→3) | memory-backed emptyDir `/run/code-runner/do` (1 Gi, a run's files while it runs) and an emptyDir `/tmp`; nothing durable | Horizontally, on CPU utilisation through metrics-server (`codeRunnerCpuTargetPercent` 70); not on memory, which workerd does not hand back after a run. A rollout waits up to 200 s, so a run of the 180 s maximum finishes |
+| `browser-renderer` (headless Chromium for Puppeteer in a code-runner run: one sandboxed process per run, no egress, only the code runner may reach it; [`apps/browser-renderer/README.md`](../../apps/browser-renderer/README.md); `browserRendererEnabled`, default off, needs `codeRunnerEnabled` and nodes that allow unprivileged user namespaces, [the runbook](code-runner-runbook.md#the-browser-puppeteer-in-a-run)) | Deployment + KEDA ScaledObject, no PDB | `browserRendererMinReplicas`→`browserRendererMaxReplicas` (default 1→3), 2 browsers per pod (`browserRendererSessionsPerPod`) | memory-backed emptyDir `/tmp` (512 Mi, a run's profile); nothing durable | Horizontally, on CPU and memory utilisation (`browserRendererCpuTargetPercent` 70, `browserRendererMemoryTargetPercent` 80); 500m CPU and 512 Mi requested, 2 CPU and 1.5 Gi limit |
+| `clamav` (clamd and freshclam, the malware scanner for what strangers send, ADR-0157; `malwareScanEnabled`, default off) | Deployment | 1 | emptyDir `/var/lib/clamav` (signatures, seeded from the image, then freshclam's) | n/a (fail closed: while no pod is ready every scan fails and is retried; ready only while its signatures are under 48 h old) |
+| `qdrant` (the vector store, ADR-0115; always deployed) | StatefulSet (`Parallel`) + PDB + `qdrant-snapshot` CronJob | `qdrantReplicas` (default 3, one per node; 1 runs without cluster mode) | RWO PVC `/qdrant/storage` per peer, `Retain` | Peers by hand, shards moved by the runbook ([`qdrant-runbook.md`](qdrant-runbook.md)) |
 | `seaweedfs` (filer + S3 gateway) | StatefulSet | 1 (`single`) / N (`split`) | RWO PVC `/data` (unused under the Postgres filer store) | See §4 |
 | `seaweedfs-master` (`split` only) | StatefulSet | 1 (3 = HA, untested) | RWO PVC `/data` (raft + volume-id sequence) | Odd replica counts only |
 | `seaweedfs-volume` (`split` only) | StatefulSet | N | RWO PVC `/data` per replica | `seaweedfsVolumeReplicas` — this is the object-capacity knob |
@@ -63,41 +66,43 @@ Internet ──▶ Envoy Gateway ──┬─▶ app.<domain> (HTTPRoute) ──
 
 ## Row-level security roles (ADR-0041)
 
-The `grid_app` database enforces tenant isolation in Postgres, and the app tier
-connects as `grid_app_rw` — DML only, no DDL, and subject to every policy.
+The `app` database enforces tenant isolation in Postgres, and the app tier
+connects as `app_rw` — DML only, no DDL, and subject to every policy.
 
 Two credentials, and they are not interchangeable:
 
 | Role | Used by | Can do |
 |------|---------|--------|
 | `aiq` (the application user, `pgAppUser`) | the migration Job only | owns the schema; DDL and backfills. Row-level security does **not** apply to a table's owner — that is what makes a backfill touch rows instead of silently touching none. |
-| `grid_app_rw` | every serving container: frontend, purger, scheduler | DML only. No DDL, no `CREATEROLE`, no `BYPASSRLS`, and subject to every policy. |
+| `app_rw` | every serving container: frontend, bff-jobs, purger | DML only. No DDL, no `CREATEROLE`, no `BYPASSRLS`, and subject to every policy. |
 
 The three roles are declared on the CloudNativePG `Cluster` under
 `spec.managed.roles`, not created by a migration. That is not a preference:
-creating `grid_app_platform` requires the creator to hold `BYPASSRLS`, which
+creating `app_platform` requires the creator to hold `BYPASSRLS`, which
 neither credential above has. The operator reconciles them as superuser on every
-pass, including `grid_app_rw`'s password from the `pg-runtime-credentials`
+pass, including `app_rw`'s password from the `pg-runtime-credentials`
 Secret.
 
 That password comes from Pulumi config `pgRuntimePassword`, which is **required
 and has no fallback**. It used to default to `pgAppPassword`; that was wrong,
 because Postgres authenticates by (role, password), so a shared password let
 anyone holding the runtime DSN log in as the schema owner instead — and the
-owner is exempt from every policy. Set it per stack:
+owner is exempt from every policy. Set it per stack, in the stack's ESC
+environment (a scratch stack without one takes `pulumi config set --secret`
+instead, as in [the Pulumi README](../../deploy/pulumi/README.md#a-scratch-stack-without-esc)):
 
 ```bash
-pulumi config set --secret pgRuntimePassword "$(openssl rand -base64 32)"
+pulumi env set matthiasbigl/grid-oib/<stack> pulumiConfig.grid-oib:pgRuntimePassword "$(openssl rand -base64 32)" --secret
 ```
 
-A fourth login, `grid_keda_scaler`, is declared the same way and is not an
+A fourth login, `keda_scaler`, is declared the same way and is not an
 application role: it is what KEDA's `postgresql` scaler counts the queue tables
 with, SELECT on the `status` column of three tables and nothing else, with no
 `BYPASSRLS` (§6.3d). Its
 password is `pgScalerPassword`, or derived from `pgAppPassword` when unset.
 
 Migration `0030` therefore only *asserts* the roles, failing with a hint rather
-than half-applying the boundary. `GRID_APP_MIGRATION_DATABASE_URL` carries the
+than half-applying the boundary. `APP_MIGRATION_DATABASE_URL` carries the
 `aiq` owner credential and is set only on the migration Job — never on a
 long-lived Pod.
 
@@ -109,8 +114,8 @@ Runbook: [row-level security](../database/row-level-security.md).
 - The provider's **StorageClass** name for block volumes — this is your
   **Lightbits** (NVMe/TCP) class. Find it: `kubectl get storageclass`.
 - Container images in a registry. CI ([`ci.yml`](../../.github/workflows/ci.yml))
-  builds `grid-oib-backend`, `grid-oib-frontend` and `grid-oib-web`, pushes
-  them to GHCR, and tags all three `sha-<commit>` for every `develop` commit
+  builds `grid-oib-backend`, `grid-oib-frontend`, `grid-oib-web`, `cms` and
+  `code-runner`, pushes them to GHCR, and tags each `sha-<commit>` for every `develop` commit
   whose checks passed; an image whose inputs did not change is re-tagged, not
   rebuilt. Deploys pin all three to that tag
   ([cd.md](cd.md#image-pinning)). The kubelet pulls **anonymously**: if the GHCR packages are *private*, set
@@ -131,7 +136,7 @@ an object store. So:
   `lightbits` is the **VolumeSnapshotClass** name (driver
   `csi.lightbitslabs.com`), *not* a StorageClass — don't set `storageClass` to it.
 - **Only ReadWriteOnce** — no RWX. Every PVC here is RWO and each is mounted by a
-  single pod (Postgres, SeaweedFS, Chroma), so this is a non-issue; just don't add an RWX volume expecting
+  single pod (Postgres, SeaweedFS, Qdrant), so this is a non-issue; just don't add an RWX volume expecting
   shared mounts. Because the CSI is network-attached (NVMe/TCP), an RWO volume
   still re-attaches to a *replacement* node after a node loss.
 - **Reclaim policy is `Delete` on every class:** deleting a PVC destroys the
@@ -142,9 +147,19 @@ an object store. So:
 - Volumes **expand online**, but for the three StatefulSets NOT via config:
   `volumeClaimTemplates` are immutable (a size change would *replace* the
   StatefulSet while the existing PVC kept its old size — the program pins
-  `ignoreChanges` on the templates so that can't happen by accident). Grow a
-  live volume by patching the PVC directly, e.g.
-  `kubectl -n grid patch pvc data-seaweedfs-0 -p '{"spec":{"resources":{"requests":{"storage":"50Gi"}}}}'`,
+  `ignoreChanges` on the templates so that can't happen by accident).
+  **SeaweedFS (`single`) grows via config**: with `seaweedfsGrowVolume: "true"`
+  (dev and prod) the deploy reads `data-seaweedfs-0` and patches it to the
+  larger of its current size and `seaweedfsStorageSize`, so raising the value
+  grows the volume and a smaller value is a no-op, never a shrink
+  (`src/data/pvc-grow.ts`). Prod sets 200Gi: grown by hand to about 100Gi, it
+  was 91 % full on 2026-11-14, 74 GB of it Qdrant snapshots retaken by failed
+  retries of the snapshot Job (since fixed in its script). **On a new cluster, leave `seaweedfsGrowVolume`
+  unset for the first `pulumi up`**: the read fails while `data-seaweedfs-0`
+  does not exist yet, and the template creates it at the configured size. Set it
+  once the PVC exists. Qdrant and the
+  split topology still grow by hand:
+  `kubectl -n grid patch pvc <pvc> -p '{"spec":{"resources":{"requests":{"storage":"50Gi"}}}}'`,
   then update the config value so future clusters start at the new size. Only
   `pgStorageSize` (CNPG manages its own PVCs) expands via config + `pulumi up`.
   Volumes cannot shrink. **VolumeSnapshots** via the `lightbits` SnapshotClass.
@@ -197,25 +212,87 @@ only adds nodes within a worker group's min/max. In prod the ceilings are
 frontend 3 (HPA) + agent-worker 3 + ingest-worker 8 + bff-jobs 4 (KEDA), plus
 the chat tier's `backendMaxReplicas` (1 while affinity is on, §6.4b) and the
 fixed tiers; the defaults for a stack that sets none are frontend 6, agent-worker
-8, ingest-worker 8, bff-jobs 4 and web 4. If the sum of limits at those ceilings
+8, ingest-worker 5, bff-jobs 4 and web 4. If the sum of limits at those ceilings
 exceeds the group's max capacity, the extra pods sit Pending forever. Check it
 against the group product when sizing, and again whenever a `…MaxReplicas` is
-raised: the ingest tier's is also bounded by the provider budget (§6.3d).
+raised: the ingest tier's is also bounded by the provider budget (§6.3d). A tier
+pinned to a group (below) counts against that group only.
+
+### Worker groups (IPAX)
+
+Prod has three IPAX worker groups. IPAX labels every node
+`k8s.at/node-group: <group name>`, and the value is case-sensitive:
+
+| Group | Nodes | Size | For |
+|---|---|---|---|
+| `Node` | k8s1.gp.large, 4 vCPU / 16 GB | autoscale 2-6 | the app tier |
+| `data` | k8s1.m.large, 4 vCPU / 32 GB | fixed, 4 | the data stores |
+| `batch` | k8s1.m.xlarge, 8 vCPU / 64 GB | autoscale 2-4 | ingestion |
+
+The groups are created, sized and deleted only in the IPAX Control Center.
+Pulumi does not manage them. Pulumi only selects on the label, through three
+knobs that are unset by default (no nodeSelector, so dev and any stack without
+groups is unchanged): `nodeGroupApp`, `nodeGroupData`, `nodeGroupBatch`
+(`onNodeGroup` in `src/platform/scheduling.ts`). Prod sets them to `Node`,
+`data` and `batch`.
+
+Every pod template in the program is pinned:
+
+- `data`: the Postgres instances and both PgBouncers, the `qdrant` peers,
+  SeaweedFS, ClickHouse and the three Dragonfly instances. Qdrant also carries
+  `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"` on every stack: an
+  autoscaler scale-down that evicts a peer is a shard recovery with the PVC
+  following the pod. A drain for a node upgrade still moves it.
+- `batch`: `ingest-worker` (6Gi requested and limit in prod, §6.3b),
+  Gotenberg and the legacy corpus import.
+- `Node`: everything else, the chat, api and agent-worker tiers, the frontend,
+  web, Langfuse, the collector, the workers and every Job.
+
+An IPAX group cannot be tainted from the Control Center, so placement is a
+nodeSelector only. It keeps a pinned tier on its group but not other pods off
+it, so the data nodes stay the stores' only because every other template
+selects a different group. `index-node-groups.spec.ts` fails on a workload that
+selects none. The provider's volumes carry no node affinity, so a store follows
+its PVC to the new group; a single-replica store is down while it restarts.
+
+With a data group set, the Postgres instances must run on different nodes
+(`podAntiAffinityType: required`) and the two PgBouncers must too
+(`DoNotSchedule` spread). The group is fixed at 4 nodes, so neither rule can
+strand a replica. The PgBouncer spread and its PDB select
+`cnpg.io/poolerName`: the operator overwrites `app.kubernetes.io/name` on the
+pods it builds, and a selector on the template's own labels matched no pod
+(both PgBouncers ran on one node until 2026-10).
+
+The operators (CloudNativePG, KEDA, cert-manager, Envoy Gateway,
+metrics-server) and Hatchet are Helm releases in their own namespaces, each
+pinned to an exact chart version by an exported `*_CHART_VERSION` constant.
+A release without a version re-resolves the repository's latest on every `up`:
+on 2026-11-18 that upgraded the CloudNativePG operator during a prod promotion,
+every Postgres instance restarted, and the app tiers crash-looped for about
+five minutes. `index-helm-pins.spec.ts` fails on a release without one. Move a
+pin on dev first, as a change of its own.
 
 **Cluster-autoscaler scales on *unschedulable pods*, not utilisation.** Its
 documented prerequisites — an HPA as the first scaling tier, `requests`/`limits`
 on every container, and `topologySpreadConstraints` — are all met: HPAs on
 `frontend` and `web` (CPU), the KEDA-driven queue tiers (`agent-worker`,
-`ingest-worker`, `bff-jobs`, and the chat tier when it autoscales), requests
+`ingest-worker`, `bff-jobs`, `code-runner`, and the chat tier when it autoscales), requests
 **and** limits on every workload, and the spread constraints above. So a burst first scales pods, and only if pods go Pending does
 a node get added.
 
 **Node loss wipes ephemeral storage; only PVCs survive.** On node replacement,
 `emptyDir` / `hostPath` / container-fs are gone. This stack uses **none** of
-those for durable data — no `emptyDir`, no `hostPath`, no DaemonSets anywhere —
-so the k0s kubelet-path quirk (`/var/lib/k0s/kubelet` instead of
+those for durable data — no `emptyDir`, no durable `hostPath`; of the two
+DaemonSets, `otel-agent` (`deploy/pulumi/src/platform/otel-agent.ts`) mounts only
+its ConfigMap and `otel-logs` (`log-shipper.ts`) reads `/var/log/pods`
+read-only — so the k0s kubelet-path quirk (`/var/lib/k0s/kubelet` instead of
 `/var/lib/kubelet`) is a non-issue here; the only ephemeral file is the
-agent-worker's `/tmp` liveness marker, which is meant to be transient. All state
+agent-worker's `/tmp` liveness marker, which is meant to be transient. The
+`emptyDir` volumes that do exist hold nothing durable: `clamav`'s signatures
+(fetched again), the scratch `/tmp` of read-only-root pods, and `code-runner`'s
+`/run/code-runner/do`, a `medium: Memory` (tmpfs) directory holding one run's
+files only while that run lasts, counted against the pod's memory limit and
+gone with the pod by design. All state
 lives on PVCs (which survive) or in Postgres.
 
 **Networking is Cilium, no kube-proxy.** All Service types work normally;
@@ -258,8 +335,8 @@ does **not** expire on its own.
 
 One interaction to plan for: the Control Center can restrict **API access**
 (blocked / country-allowlist / IP-allowlist). CI deploys need the runner to
-reach the cluster API — GitHub-hosted and Blacksmith runners have changing
-egress IPs, so a strict IP-allowlist will break `pulumi up` from CI. Either
+reach the cluster API — GitHub-hosted runners have changing egress IPs, so a
+strict IP-allowlist will break `pulumi up` from CI. Either
 keep the API open and rely on the ServiceAccount token as the credential, use a
 country allowlist that covers the runners, or run deploys from a self-hosted
 runner with a fixed egress IP.
@@ -268,9 +345,50 @@ runner with a fixed egress IP.
 always provisioned and cannot be removed, so `installMetricsServer` defaults to
 **false** — installing our own would just fight it (the HPAs read the built-in
 one). Managed **Backups** (Velero) and **Metrics** (Grafana) are paid Control-
-Center add-ons; CNPG PITR and a Prometheus/Grafana/Loki stack remain the
-in-cluster follow-ups in §7. A cheap interim backup is a scheduled
-**VolumeSnapshot** (SnapshotClass `lightbits`) of the Postgres and SeaweedFS PVCs.
+Center add-ons. Prod has the backups add-on booked (below). IPAX also runs a
+VictoriaMetrics agent with node-exporter and kube-state-metrics in the
+`victoria` namespace.
+
+### Cluster backups (IPAX Velero)
+
+Prod is backed up off the cluster every night by IPAX's managed Velero. Nothing
+in this repo creates or configures it. Read live on 2026-10-12:
+
+| | |
+|---|---|
+| Schedule | `velero-ipax-autobackup-k8s100193`, daily at 00:30 UTC |
+| Scope | every namespace except `velero`: the Kubernetes objects and every PVC |
+| Kept | 30 days (`ttl: 730h`) |
+| Where | backup storage location `b101294.backupspace.at` (S3, outside the cluster) |
+| How | a CSI snapshot of each PVC (`--features=EnableCSI`), whose data Kopia then copies to the storage location (`snapshotMoveData: true`) |
+
+The 2026-10-12 run copied all seven PVCs: `grid-pg-1` to `-3`,
+`data-seaweedfs-0` (the documents), `data-chroma-0`, `data-clickhouse-0` and
+`data-aiq-agent-0`, about 30 GB in under three minutes. A new PVC in `grid` is
+included without any change here: the `data-qdrant-N` peers' volumes from the
+release that replaced Chroma with Qdrant, and `data-chroma-0` while it
+exists.
+
+Each volume is snapshotted on its own, minutes apart, so a restore is
+crash-consistent per volume and not across them. Postgres recovers like after a
+power loss (WAL replay). Postgres and SeaweedFS can disagree about a document
+uploaded during the run. For a Postgres point in time inside the day, use the
+CNPG archive (§5), whose bucket sits on the SeaweedFS PVC and is copied off the
+cluster with it.
+
+Check the last run, and that every volume made it:
+
+```bash
+kubectl -n velero get backups.velero.io --sort-by=.metadata.creationTimestamp
+kubectl -n velero get datauploads.velero.io \
+  -l velero.io/backup-name=<backup> \
+  -o custom-columns='PVC:.spec.sourcePVC,PHASE:.status.phase,BYTES:.status.progress.totalBytes'
+```
+
+A restore is `velero restore create --from-backup <backup>` (narrow it with
+`--include-namespaces grid`), or a request to IPAX. Velero skips objects that
+already exist, so restore into an emptied namespace or a new cluster, not over a
+running one.
 
 ---
 
@@ -280,8 +398,8 @@ Full command list is in [`deploy/pulumi/README.md`](../../deploy/pulumi/README.m
 In short:
 
 ```bash
+task infra:install   # the program and its policy pack, each from its own lockfile
 cd deploy/pulumi
-npm install
 pulumi stack init prod
 # edit Pulumi.prod.yaml placeholders, then set --secret values (kubeconfig,
 # pgAppPassword, seaweedfsSecretKey, tokens, OpenRouter/Tavily/WorkOS keys)
@@ -309,7 +427,7 @@ Then:
 
 The base OIB corpus is **not** shipped in the image or from git. Load it through
 the platform-admin upload UI once the stack is up: the PDFs are stored in
-SeaweedFS, listed in a table in the knowledge database, and ingested into Chroma
+SeaweedFS, listed in a table in the knowledge database, and ingested into Qdrant
 by the base-corpus housekeeping CronJob (every ten minutes; an upload also queues
 its own ingestion at once).
 
@@ -346,8 +464,9 @@ from code at all while they serve it.
 |---|---|
 | `dnsEnabled` | Master switch. Everything else is unread while false |
 | `dnsZoneId` | Cloudflare zone → Overview → API section |
-| `dnsZoneName` | The zone **apex** (`piloti.at`), which need not equal `baseDomain` — a stack may live on a subdomain of its zone |
-| 🔒 `cloudflareApiToken` | Scoped to that one zone: `Zone:DNS:Edit`, plus `Zone:Dynamic URL Redirects:Edit` on the `dnsZoneBaseline` stack |
+| `dnsZoneName` | The zone **apex** (`example.com`), which need not equal `baseDomain` — a stack may live on a subdomain of its zone |
+| 🔒 `cloudflareApiToken` | Scoped to that one zone (both zones during a domain move): `Zone:DNS:Edit`, plus `Zone:Dynamic URL Redirects:Edit` on the `dnsZoneBaseline` stack. `deploy/pulumi/scripts/check-cloudflare-token.sh --stack <stack>` proves it against the API |
+| `formerDnsZoneName` / `formerDnsZoneId` | During a domain move, the zone of `formerBaseDomain` when it is not this stack's zone ([`domain-cutover.md`](domain-cutover.md)) |
 | `dnsTtl` | Default 600s |
 | `dnsZoneBaseline` | Whether this stack owns the zone-level records (`www`, `_dmarc`, the apex). **At most one stack**, and required on the stack that serves the apex |
 | `dnsDmarc` | Value of the `_dmarc` TXT record, when the baseline is owned here |
@@ -457,6 +576,350 @@ reverting is deleting a Cloudflare zone nobody is pointed at.
 
 ---
 
+## 3c. Project mail (Cloudflare Email Routing, ADR-0138)
+
+Every project of an office with the `inbound-mail` entitlement can have an
+address `project+<slug>.<token>@<domain>` (`<domain>` a receiving subdomain such as
+`inbox.example.org`); a project writer's own signed mail to it is filed
+directly as them, and every other mail waits in the project's E-Mail-Eingang
+until a person files it (ADR-0137 and its amendment of 2026-11-03,
+[`inbound-mail.md`](../architecture/inbound-mail.md)). Off by default: nothing
+is deployed until `inboundMailDomain` is set.
+
+**Status (2026-11-14):** dev receives mail on `inbox.dev.piloti.at` since
+2026-11-05. Prod's block in `Pulumi.prod.yaml` is on and unpaused, to go live
+for all offices in ONE promotion with the November release (owner decision
+2026-11-14, against the three promotions below): the scanner is not awaited,
+the forwards share dev's verified destination address, and `deploy.yml`
+switches subaddressing on and runs G7 (and G3 with a test address) after
+`pulumi up`. What still needs a person:
+[`project-mail-runbook.md`](project-mail-runbook.md), "Prod: one promotion".
+
+**Taking it to production:** [`project-mail-runbook.md`](project-mail-runbook.md),
+the owner's checklist from "off" to the first office, in order: decisions, the
+Cloudflare and ESC steps, the three promotions, gates G0–G9 as a test protocol,
+operating it, and what the customer sees. This section is the reference it orders.
+
+### What it is
+
+```text
+sender ─SMTP─▶ Cloudflare Email Routing (MX of inbox.<domain>) ─rule project@─▶ Email Worker
+                 subaddressing: project+<anything>@ falls back         shape check, buffer,
+                 to the one literal rule project@inbox.<domain>        RFC 9421 sign, post
+                                                                           │
+   app.<domain> Envoy: route app-signed, Content-Length ≤ 27 MiB, no edge limit
+                                                                           ▼
+   frontend: POST /api/internal/signed/inbound-mail ─▶ staging ─▶ bff-jobs: receive job
+                                                                        ─▶ ClamAV, /v1/mail/read
+```
+
+Pieces: `deploy/pulumi/src/platform/{inbound-mail,email-routing}.ts` and the
+Worker `inbound-mail-worker.js` (uploaded verbatim); the signed route
+`SIGNED_INTERNAL_ROUTE` in `src/signed-route-constants.ts`; the frontend's
+`INBOUND_MAIL_{DOMAIN,LOCAL_PART,PAUSED,SIGNING_KEYS}`; the in-cluster ClamAV
+(`malwareScanEnabled`, ADR-0157). Config keys and their meaning:
+[`deploy/pulumi/README.md`](../../deploy/pulumi/README.md) („Project mail“ rows).
+What runs in the cluster after the webhook is Hatchet's (ADR-0150): the
+receive, suggest, file and follow jobs are `bff-job` runs on the `bff-jobs`
+pool (each job's row in `bff_job_queue` keeps its payload; a run's input is
+ids and the priority only), and project mail's sweeps are the
+`inbound-mail-sweep` cron task on the same worker, every minute. There is no
+scheduler container.
+
+### Prerequisites
+
+- **Cloudflare Workers Paid** on the account (gate O2), for CPU time, not
+  memory: both plans give an isolate 128 MB, but Free allows 10 ms of CPU per
+  invocation and Paid 30 s by default, up to 5 min
+  ([Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+  read 2026-10-27). The Worker copies up to 25 MiB into an ArrayBuffer and
+  hashes it with SHA-256 to sign it, which runs well past 10 ms for a large
+  mail. On Free the handler then fails, which the verdict contract makes a
+  temporary error, so the sender retries for days and the mail never arrives.
+  A small mail may fit in 10 ms. Gate G5 measures the CPU of a 25 MiB mail.
+- `cloudflareApiToken` with, on the mail domain's zone, `Zone:Zone Settings:Edit`,
+  `Zone:Email Routing Rules:Edit`, `Zone:DNS:Edit` and `Zone:Zone:Read`, plus Account
+  `Workers Scripts:Edit` and `Email Routing Addresses:Edit` with the account under
+  the token's Account Resources.
+- `inboundMailOperatorAddress`, the mailbox `postmaster@` and `abuse@` of the
+  mail domain forward to (RFC 2142). Pulumi creates it as a destination
+  address and the two forwarding rules; the forwards work once someone opens
+  Cloudflare's verification mail to it (stack output `inboundMailOperator`).
+  With `inboundMailOperatorAddressShared` the stack points the forwards at an
+  address the account already holds verified and creates none (prod: dev's).
+- `inboundMailDmarc`, optional: the zone apex's `_dmarc` record for a mail zone
+  of its own. Refused beside `dnsDmarc` on the same zone, in one stack
+  (`loadConfig`), across stacks (`stack-files.spec.ts`) and against a record
+  already in the zone (the preview), because two DMARC records are none.
+- The mail domain is a subdomain nothing else receives mail on, normally
+  `inbox.<app zone>` (ADR-0138): the apex's MX belongs to the company's mail
+  provider (Google Workspace), and Email Routing needs the MX of the domain it
+  routes. On the app zone that needs `dnsEnabled` and `dnsZoneBaseline`
+  (`inboundMailZoneId` may then be left out). The preview refuses a mail
+  domain whose MX points anywhere but `*.mx.cloudflare.net`; the apex's MX are
+  not read. Email Routing adds and locks the subdomain's MX, an SPF TXT and a
+  DKIM TXT.
+- **Subaddressing** on the zone: one `PATCH
+  /zones/{zone}/email/routing` with `{"support_subaddress":true}`, which
+  `deploy.yml` makes after `pulumi up` when it is off
+  (`deploy/pulumi/scripts/inbound-mail-after-deploy.sh subaddress`; by hand, the
+  runbook's §7, for a stack applied outside CI). Pulumi cannot set it: the provider's only handle onboards the apex
+  (`platform/email-routing.ts` says why). Without it `project+<slug>.<token>@`
+  does not reach the rule for `project@`, and every project address bounces. Gate G0
+  checks it and proves it on the subdomain.
+- **The scanner with or before the domain.** `loadConfig` refuses an inbound
+  domain while `malwareScanEnabled` is false. Both may go in one apply: `pulumi
+  up` does not wait for the `clamav` Deployment (`pulumi.com/skipAwait`), whose
+  first readiness waits on freshclam's update (signatures under 48 h old), and
+  until then every scan fails closed and is retried.
+- The WorkOS entitlement `inbound-mail` exists (gate O1, created 2026-10-27,
+  [`workos-provisioning.md`](workos-provisioning.md)). Staging: ON for all
+  organizations since 2026-11-05 (the owner's decision: every office is a pilot,
+  and dev is where mail is tested first). Production: OFF until prod's gates pass.
+- Nothing manual for the audit trail: the deploy Job `audit-schemas-job.ts`
+  runs `provision-workos-audit-schemas.mjs --apply` on every deploy and creates
+  the `inbound_mail.*`, `inbound_mail_address.*` and `mail_thread.*` schemas;
+  until the first deploy with the feature they are simply missing in WorkOS.
+  The authz catalog Job works the same way.
+
+### The migration's lock on `document_versions` (0196)
+
+0196 adds `UNIQUE (id, project_id)` to `document_versions`, so a filed
+message's entry can point at its Fassung with the project (the 0067 shape).
+`ALTER TABLE … ADD CONSTRAINT … UNIQUE` builds the index under an `ACCESS
+EXCLUSIVE` lock, and `drizzle-kit migrate` runs every pending migration in one
+transaction (0039, 0149), so the lock is held until every pending migration
+commits (on prod's jump from 0191 to 0235, until 0235):
+every read and write of any document's versions waits for the build (uploads,
+the viewer, retrieval's version reads). `CONCURRENTLY` cannot run in that
+transaction, and the runner has no non-transactional step.
+
+Measure before the deploy, on the production database:
+
+```sql
+SELECT pg_size_pretty(pg_relation_size('document_versions')) AS heap,
+       (SELECT reltuples::bigint FROM pg_class WHERE relname = 'document_versions') AS rows;
+```
+
+**The deploy builds the index online first; nobody runs it by hand.** The Job
+`app-online-indexes` (on both projects;
+`deploy/pulumi/src/app/online-indexes-job.ts`) runs before the migration Job,
+which depends on it, with the migration Job's credentials
+(`APP_MIGRATION_DATABASE_URL`, the schema owner) from `postgres:17-alpine`
+(the frontend image has no `psql`). For each entry of `ONLINE_INDEXES` it reads
+one state and acts on it, each statement on its own outside any transaction:
+
+| State | What it does |
+|---|---|
+| no table, or a column missing (a fresh database) | nothing: the migration builds it, on an empty table |
+| the constraint exists (0196 applied: staging, prod after its first such deploy) | nothing |
+| a valid index of that name | nothing |
+| an invalid one (an interrupted build) | `DROP INDEX CONCURRENTLY`, then builds it again |
+| none | `CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "document_versions_id_project_id_key" ON "document_versions" ("id", "project_id")` |
+
+It runs with `statement_timeout=0` (a build takes as long as it takes, and
+blocks no reader or writer) and `lock_timeout=30s`: `CONCURRENTLY` waits for
+every older transaction, and behind a long one it fails, leaves an invalid
+index, and the next of its six attempts drops it and builds again. Pulumi
+awaits it (50 minutes at most; `activeDeadlineSeconds` 45 minutes in the
+cluster), so a build that keeps failing stops the deploy before any migration
+took a lock. Its log has one line per index: `document_versions_id_project_id_key
+(0196): missing`, then `built`.
+
+0196 then adopts the index (`ADD CONSTRAINT … UNIQUE USING INDEX`), which takes
+the lock only for a catalog change; that lock is still held until the whole
+batch commits, so its length is the time of every migration after 0196. A later migration that wants a large index
+does the same: it adopts a pre-built one by name, still builds it itself when
+it is missing, and adds the entry to `ONLINE_INDEXES` (only for a table and
+columns that exist before the deploy's migrations run; the spec
+`index-deploy-jobs.spec.ts` checks the migration names the index).
+
+The other locks of a batch are not moved out of the transaction (0200's scans,
+0203, 0220, 0230), so deploy outside office hours all the same: the migrate Job
+runs before the new pods take traffic, and a document request that waits on a
+lock times out at Envoy after its route timeout.
+
+### Setup: the first promote is paused
+
+1. Give the token its scopes (above). Nothing on the apex changes: its MX stay
+   with the company's mail provider.
+2. Generate a key: `openssl rand -base64 32`. Set, in **one** promote:
+   `inboundMailDomain` (`inbox.<zone>`), `inboundMailPaused: true`, the secret
+   `inboundMailSigningKeys` (`{"mi-2026-10":"<key>"}`; on dev and prod in the
+   stack's ESC environment with `pulumi env set … --secret --string`, never
+   `pulumi config set --secret`, the runbook's §5), `inboundMailLocalPart`
+   only to change the default `project`, `inboundMailZoneId` only for a domain on
+   a zone of its own, `inboundMailOperatorAddress`, and `inboundMailDmarc` for a
+   zone of its own. Pulumi enables Email Routing on the subdomain and creates
+   the one literal rule `project@<domain>` → the Worker, the destination address
+   and the two RFC 2142 forwards, and the DMARC record.
+3. `npm run preview`, then `npm run up` (gate O4). Then the verification click
+   and the subaddressing call (the runbook's §7).
+4. With only the test office holding the entitlement, run G0, G4's paused half
+   and G7 (below), then set `inboundMailPaused: false` and promote: that exposes
+   no customer. Then run the gates that need mail to arrive (G1–G6). The smoke
+   tool's `signed --run` expects 202s, so it cannot pass while paused.
+5. Switch `inbound-mail` on (gate O7). Production: on for all
+   organizations since 2026-11-14, by the owner's decision with the
+   data-protection go-ahead for every office.
+
+### The gates, in order
+
+Owner gates are post-merge: each is a one-way door or a billing or production
+change. The owner says yes, the operator runs it, and the result is recorded
+below.
+
+| # | Gate | When |
+|---|---|---|
+| O1 | WorkOS dashboard: create the `inbound-mail` entitlement OFF in staging and production; delete PR #831's `project-mail-inbox` | **Done 2026-10-27** except the deletion: `inbound-mail` („Project mail“, `flag_01M5Y9JMZAB7EZA8F37800ZNWW`) exists; staging switched ON for all organizations on 2026-11-05 (owner), production ON for all organizations on 2026-11-14 (O7). `project-mail-inbox` still exists (its staging switch on, production off); deleting it waits on the owner. `.github/workflows/workos-drift.yml` (weekly, staging) checks the flag registry against WorkOS and is what catches a missing flag |
+| O2 | Cloudflare Workers Paid | before O4 |
+| O3 | `task langfuse:provision -- --apply` (score config `mail-thread-match`, the decision score (`DECISION_SCORE_NAME`) subject `inbound_mail_suggestion`) | after the merge |
+| O4 | `npm run up` with `malwareScanEnabled` (the scanner), then with `inboundMailDomain`, the keys and `inboundMailPaused: true` | after the merge |
+| O5 | DNS: Email Routing on the subdomain writes its MX and TXT records, Pulumi the zone's DMARC record (`inboundMailDmarc`); then subaddressing switched on with one API call and the operator's destination address verified with one click (the runbook's §7) | with O4 |
+| O6 | Launch gates G0–G9, then unpause | after O4 and O5, with a named pilot office for G9 |
+| O7 | The `inbound-mail` entitlement on | **Done 2026-11-14**: ON for all organizations in Production, by the owner's decision with the data-protection go-ahead for every office (the runbook's §9) |
+
+Launch gates, run with `deploy/pulumi/scripts/inbound-mail-smoke.ts` (usage in
+[`deploy/pulumi/README.md`](../../deploy/pulumi/README.md#project-mails-launch-gates);
+`plan` prints every gate's steps, nothing is sent without `--run`, and the
+probes are held mail in the TEST office, never a customer's):
+
+| Gate | Check |
+|---|---|
+| G0 | Subaddressing reaches the subdomain's rule: `g0` reads both MX sets over public DNS (the subdomain's Cloudflare's, the apex's unchanged), `support_subaddress`, the rules, the forwards' verified destination, exactly one DMARC record at the apex, and prints the test mail; one plain mail to `project+smoke.aaaaaaaaaaaa@<domain>` while paused gets a temporary failure (the Worker answered), not "Address does not exist" (no rule matched). A permanent refusal stops the launch: take ADR-0138's fallback, a dedicated mail domain with an apex catch-all |
+| G1 | A DKIM-signed test mail arrives `*_verified` with its `signed_headers` (DKIM survives into `message.raw`) |
+| G2 | A throwing Worker gives a temporary failure, and the retry delivers |
+| G3 | 24 MiB is held, 26 MiB refused by Cloudflare, a truncated body gives `body-truncated`, unsigned and unknown-key requests 401 |
+| G4 | While paused, a temporary failure; after the unpause the mail is delivered |
+| G5 | Worker CPU time for a 25 MiB message (Workers Paid; Free allows 10 ms). A failure blocks the launch: there is no fallback that drops the digest |
+| G6 | EICAR through the full path; a limit-exceeding archive and a stale signature database each give `failed`, never `clean`; an infected original's download is refused. Known engine gap (ClamAV 1.5.4): a zip member over `MaxFileSize` (100 MB) is scanned only up to that size and answers `OK` with no alert, gzip alerts (ADR-0157) |
+| G7 | The one literal rule `project@<domain>` → the Worker; literal `postmaster@<domain>` and `abuse@<domain>` rules (RFC 2142) forward to the operator's verified mailbox (`inboundMailOperatorAddress`, created by Pulumi); no other rule on the receiving domain |
+| G8 | G1 and G2 again after any `COMPATIBILITY_DATE` bump of the Worker (a spec fails once the date is a year old) |
+| G9 | The aligned-DKIM share of a pilot office's real project mail, counted offline from an archive's `Authentication-Results` (`dkim-share`). It sets expectations for the trust labels and following |
+
+Record of runs: none yet.
+
+### Operating
+
+- **Alerts** (BFF log lines and PostHog `inbound_mail_refused.reason`, `.stage`
+  and `.error`; the `[Projekt-E-Mail]` rules of the Product incidents alert and
+  `[Objektspeicher]` of the Infrastructure incidents alert,
+  [`deploy/posthog/README.md`](../../deploy/posthog/README.md#alerts), on every stack):
+  three or more refusals of ours on a host in an hour (`unavailable`, storage
+  or database, among them); a host that has only refused for six hours; one
+  refusal for `misconfigured`, `body_truncated`, `body_overlong`, `bad_digest`
+  or `cap_reached`; and no mail taken for 24 hours by a host that took mail on
+  three of the last seven days. The last two are in
+  `deploy/posthog/alerts/product-incidents.sql` but run only once the file is
+  pasted into the live insight. `bad-signature` (a key or `BFF_URL` mismatch)
+  has no alert: it is refused before the handler and sends no PostHog event,
+  and shows as the BFF's 401 in the Worker's line in Cloudflare's Workers
+  Logs. The receive log line per delivery carries ids, sizes and the outcome
+  code only.
+- **A dependency that does not answer delays mail, it does not degrade it.**
+  The receive job gives a WorkOS, DNS, reader, object-store or database fault
+  (for the object store: no answer, a timeout or a 5xx; a 4xx is a bug and spends
+  an attempt) back to the queue without spending an attempt and tries again after 1, 2, 4,
+  8, 16 and 32 minutes, then hourly, about six hours in all
+  (`lib/inbound-mail/receive-faults.ts`); DNS for DKIM waits only 2 and 10
+  minutes, since a sender's own nameserver can fail at will, and then its
+  transient reason stands. Each wait is a `bff-jobs` warning
+  `[inbound-mail] mail <id>: the <dependency> did not answer (<n> of <budget>)`
+  (11, or 2 for `dkim_dns`). A `mail <id>: the verifier threw` error is a
+  mailauth exception on that message, held unverified at once. Past
+  the budget the mail is held anyway: a sender WorkOS could not place is
+  flagged `sender_unchecked` (30 days, for the writers, never filed directly),
+  a text the reader did not answer for keeps `reader_fault_at` and sweep 15
+  reads it again every 15 minutes while the mail waits, five a tick within 45 s
+  (`rereads: … deferred <n>` in its log line counts those left for the next). Alert on the warning
+  rate, and on any `sender_unchecked` or `reader_fault_at` row
+  (`SELECT count(*) FROM inbound_mails WHERE status = 'waiting' AND (reader_fault_at IS NOT NULL OR 'sender_unchecked' = ANY (sender_flags))`).
+- **Retention sweeps** run in the `inbound-mail-sweep` cron task, one log
+  line per sweep that acted (§6.3c).
+- **The scanner's image.** The ClamAV pin lives in `deploy/pulumi/src/config.ts`
+  (and the Compose service); read it there rather than from a doc. trivy's
+  changed-pins scan fails when a pinned image gets a fixable HIGH or CRITICAL
+  finding; the fix is to re-pin to the upstream rebuild of the same version
+  after checking its package versions (the 1.5.4 rebuild of 2026-10-26 fixed
+  brotli-libs and libcurl), in Pulumi and Compose together.
+
+### Signing-key rotation
+
+1. Add the successor to `inboundMailSigningKeys` (two entries at most).
+2. Set `inboundMailSigningKeyId` to the successor's keyid, promote. The BFF
+   accepts both keys meanwhile; the Worker signs with the new one.
+3. Remove the old entry, promote.
+
+Never edit the Worker's binding in the Cloudflare dashboard: the next `up`
+restores it from state. The Worker must post to the origin of
+`WORKOS_REDIRECT_URI` (both come from `appOrigin(cfg)` in
+`src/app/config.ts`); a domain move without it is a `bad-signature` on every
+delivery, which the senders retry.
+The bounce's help and privacy links come the same way: the Worker's
+`LANDING_URL` binding and the frontend's `LANDING_URL` are both
+`cfg.ingress.webOrigin`, the website at `webDomain`, so a domain move updates the
+bounce text with the same `up`.
+
+### Incidents
+
+0. **Direct filing misbehaves** (a way past the sender rule, a filing that
+   goes wrong): `inboundMailDirectFiling: false`, promote. Mail is still
+   received; a verified writer's mail keeps its class but is queued no
+   sender job, so it waits for any of the project's writers (wait reason
+   `paused`), and a sender job already queued files nothing. Mail held
+   meanwhile keeps waiting for the writers after it is switched back on: it
+   is not filed retroactively, unless a re-scan or a re-read (sweeps 7 and 15)
+   queues its sender's filing again after that. This is the first lever;
+   pausing receipt is the next.
+1. **Pause**: `inboundMailPaused: true`, promote. The Worker answers a
+   temporary failure before reading anything, effective as soon as Cloudflare
+   has the binding (no frontend rollout needed for that half), and the BFF
+   answers 503. Senders retry for days; nothing bounces.
+2. A leaked project address: a manager replaces it (Settings › Dokumente,
+   „Neue Adresse erzeugen“, or `inbound-mail-address-rotate`); the old one
+   stops at once and every follow on the project ends.
+3. A leaked signing key: rotate it (above).
+4. One office: switch its `inbound-mail` entitlement off; its addresses then
+   bounce as unknown, and what is held stays held.
+
+### Turning it off
+
+Set `inboundMailEnabled: false` and promote. The rule is updated in place to
+disabled, so no rule matches and Cloudflare refuses the addresses at SMTP time
+(never Drop, which accepts and discards), and Pulumi deletes the Worker
+afterwards (deletions run last). The frontend loses `INBOUND_MAIL_DOMAIN`. Only
+then unset `inboundMailDomain`, if it is for good. Email Routing itself is
+`retainOnDelete`: its delete is zone-level. Reversing migration 0196
+needs every staged object and kept original erased first
+([`schema.md`](../database/schema.md#reversing-0196)).
+
+### Privacy settings at Cloudflare
+
+Workers Logs keep the Worker's own line per delivery (ids and the outcome),
+and invocation logs, which record the envelope sender and recipient, are off
+(`observability.logs.invocationLogs: false` in `platform/inbound-mail.ts`; G7
+checks it); no Logpush. Cloudflare keeps Email Routing's activity log (sender, recipient,
+time, outcome). Cloudflare is a transit processor of project mail: the
+sub-processor row and the customer notice belong to gate O7
+([`docs/compliance/inbound-mail-review-2026-10.md`](../compliance/inbound-mail-review-2026-10.md)).
+
+### Known unknowns
+
+- What Cloudflare checks before the Worker runs. Its docs (Email Service →
+  Postmaster, "Mail authentication requirement"; Email handler,
+  "Authentication results"; read 2026-11-03) say Email Routing refuses mail
+  that passes neither SPF nor DKIM, refuses mail failing the sender's DMARC
+  policy, and prepends an `Authentication-Results` header of its own. ADR-0138
+  was written assuming no verdict at all; the BFF still computes its own from
+  the raw message and never reads that header. For support: a correspondent
+  whose domain publishes neither SPF nor DKIM is bounced by Cloudflare, before
+  the product sees the mail ([`project-mail-runbook.md`](project-mail-runbook.md) §0, B3).
+- That a thrown error in an email Worker is a temporary SMTP failure is not
+  documented by Cloudflare; G2 proves it and G8 re-proves it.
+- The email handler's wall-clock limit is undocumented; the Worker gives up on
+  the BFF at 90 s and throws (a retry).
+- G5's numbers for a 25 MiB message.
+
 ## 4. SeaweedFS — two topologies, and the migration between them
 
 `grid-oib:seaweedfsTopology` selects one of two layouts (ADR-0043). New stacks
@@ -549,7 +1012,7 @@ metadata dump and the object copy lands in neither.
 
    ```shell
    # Source: every bucket the ledger records, not just grid-documents.
-   for b in $(psql -At -d grid_app -c \
+   for b in $(psql -At -d `app` -c \
      "SELECT DISTINCT coalesce(storage_bucket, 'grid-documents') FROM documents"); do
      aws --endpoint-url http://seaweedfs:8333 s3api list-objects-v2 --bucket "$b" \
        --query 'Contents[].[Key,Size]' --output text | sed "s|^|$b/|"
@@ -637,7 +1100,7 @@ metadata dump and the object copy lands in neither.
    ledger is what knows (ADR-0043):
 
    ```shell
-   BUCKETS=$(psql -At -d grid_app -c \
+   BUCKETS=$(psql -At -d `app` -c \
      "SELECT DISTINCT coalesce(storage_bucket, 'grid-documents') FROM documents")
 
    for b in $BUCKETS; do
@@ -743,25 +1206,32 @@ carries.
 
 ## 5. Postgres (CloudNativePG)
 
-A single `Cluster` hosts all three logical databases. `aiq_jobs` is the
-bootstrapped app DB; `aiq_checkpoints` and `grid_app` are created (owned by the
+A single `Cluster` hosts all three logical databases. `jobs` is the
+bootstrapped app DB; `checkpoints` and `app` are created (owned by the
 `aiq` role) at bootstrap via `postInitSQL`. An idempotent Job creates the job +
-checkpoint tables; the frontend's `drizzle-kit migrate` Job owns `grid_app`'s
+checkpoint tables; the frontend's `drizzle-kit migrate` Job owns `app`'s
 schema.
 
 - **HA:** `grid-oib:pgInstances: 3` (the prod default) runs one primary + two
   streaming replicas with automatic failover; `primaryUpdateStrategy:
-  unsupervised` lets CNPG switch over + roll on its own when the provider drains
-  a node. Replicas use `preferred` pod anti-affinity on `kubernetes.io/hostname`
+  unsupervised` with `primaryUpdateMethod: switchover` lets CNPG roll on its
+  own: replicas first, then the primary hands over to the most aligned replica
+  instead of restarting in place. A 1-instance cluster (dev) has no replica to
+  hand to, so its primary is recreated and clients see a restart. An operator
+  upgrade rolls nothing: the operator runs with
+  `ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES`, which swaps the instance manager
+  inside the running pods and leaves the postmaster up. With `switchover`,
+  CNPG refuses a change to `imageName` and PostgreSQL parameters in one
+  update; make them in two deploys. Replicas use `preferred` pod anti-affinity on `kubernetes.io/hostname`
   so they spread across worker nodes. Both routes below follow the current
   primary through a failover.
 - **Two routes to the primary (ADR-0083).** `grid-pg-pooler-rw` is a CloudNativePG
   `Pooler` running PgBouncer in **transaction** mode, and `grid-pg-rw` is the
   primary itself. Every DSN picks one (`via: "pooler" | "direct"`, no default in
-  `data/postgres.ts`). Pooled: `NAT_JOB_STORE_DB_URL`, `AIQ_CHECKPOINT_DB`,
-  `AIQ_DEEP_CHECKPOINT_DB`, `AIQ_SUMMARY_DB` and `GRID_APP_DATABASE_URL`. Direct:
-  `AIQ_LISTEN_DB_URL` (LISTEN/NOTIFY), `AIQ_LOCK_DB_URL` (session advisory
-  locks), `GRID_APP_MIGRATION_DATABASE_URL`, the KEDA scaler DSNs, the init and
+  `data/postgres.ts`). Pooled: `NAT_JOB_STORE_DB_URL`, `CHECKPOINT_DB`,
+  `SUMMARY_DB` and `APP_DATABASE_URL`. Direct:
+  `LISTEN_DB_URL` (LISTEN/NOTIFY), `LOCK_DB_URL` (session advisory
+  locks), `APP_MIGRATION_DATABASE_URL`, the KEDA scaler DSNs, the init and
   grants Jobs, Langfuse and the SeaweedFS filer. Anything that needs the same
   server connection across statements must be direct: through the pooler a
   session lock leaks and a LISTEN hears nothing, with no error. Transaction
@@ -772,12 +1242,25 @@ schema.
   (database, role) pair. The plan refuses a stack whose pooler worst case plus
   the direct reserve passes `max_connections` (200): `assertPgConnectionBudget`
   prints every part. Prod is 74 pooled + 82 direct = 156; a fresh stack with
-  everything on is 196. Clients past the pool wait in PgBouncer instead of
+  everything on is 197. Both ingest pools count, the high-memory one too. Clients past the pool wait in PgBouncer instead of
   failing, so saturation shows as waiting clients rather than errors:
   PgBouncer's `SHOW POOLS` reports them as `cl_waiting`, and a value above 0 for
   long means raise `pgPoolerPoolSize` (and the budget with it). The image is
   CloudNativePG's PgBouncer, pinned by tag and digest and scanned by the
   `image-scan` job.
+- **A dead client's session is closed, and its locks with it.** A node that
+  dies closes no TCP connection, so with the OS keepalive default (7200 s) the
+  primary kept those clients' sessions, their session advisory locks and open
+  transactions for 16 to 55 minutes, and ingestion and the api's start-up
+  waited behind them (2026-10). The Cluster sets `tcp_keepalives_idle` 60,
+  `tcp_keepalives_interval` 10 and `tcp_keepalives_count` 6 (a dead client is
+  dropped after about two minutes; a live idle one answers the probes) and
+  `idle_in_transaction_session_timeout` 10min; the Pooler sets PgBouncer's
+  `idle_transaction_timeout` to 600 s. All are reload-level, so changing them
+  restarts nothing. There is deliberately no `statement_timeout` and no
+  `idle_session_timeout`: a session-lock holder on `LOCK_DB_URL` sits idle
+  for minutes on purpose. The values live in `POSTGRES_TUNING` and
+  `POSTGRES_POOLER` (`src/constants.ts`).
 - **Backups (PITR) — IMPLEMENTED, with an honest scope.** With
   `grid-oib:pgBackupsEnabled: true` (prod default) CNPG archives WAL
   continuously and takes a nightly base backup (plus one immediately on
@@ -785,11 +1268,11 @@ schema.
   integration. The default target is the in-cluster SeaweedFS
   `grid-pg-backups` bucket (auto-created; the Cluster is gated on it so
   archiving never races the bucket): that protects against **Postgres PVC
-  loss/corruption**, but NOT against cluster deletion or a SeaweedFS-volume
-  loss — the backup lives on the same `Delete`-reclaim CSI. For real offsite
-  PITR, point `pgBackupEndpoint` (+ `pgBackupBucket`,
-  `pgBackupAccessKey`/`pgBackupSecretKey`) at an external S3, or book the
-  provider's Velero addon.
+  loss/corruption**. The archive itself lives on the SeaweedFS PVC, which the
+  nightly Velero backup copies off the cluster (§2b, "Cluster backups"), so a
+  lost cluster leaves last night's archive, not a point in time after it. For
+  continuous offsite PITR, point `pgBackupEndpoint` (+ `pgBackupBucket`,
+  `pgBackupAccessKey`/`pgBackupSecretKey`) at an external S3.
   Tune with `pgBackupRetention` (default `30d`) and `pgBackupSchedule` (6-field
   cron, default `0 0 2 * * *`). Restore is `kubectl cnpg` / a bootstrap
   `recovery` from the same object store.
@@ -924,7 +1407,7 @@ schema.
      present in the ledger but absent from the mirror is a gap you want to know
      about before declaring the restore done:
      ```shell
-     psql -At -d grid_app -c \
+     psql -At -d `app` -c \
        "SELECT DISTINCT coalesce(storage_bucket, 'grid-documents') FROM documents" \
        | sort > /tmp/ledger.buckets
      comm -23 /tmp/ledger.buckets <(echo "$BUCKETS")
@@ -976,19 +1459,127 @@ schema.
   with the layers above, but they are the fastest way back from a bad in-place
   migration.
 
+### Moving the app archive off-cluster
+
+Production's app archive (WAL and base backups of `grid-pg`) still goes to the
+in-cluster SeaweedFS: one pod, on the same Delete-reclaim storage as the
+database, and the pod that restarted five times on 2026-11-02. The background-work
+cluster (`background-work-pg`, ADR-0150) has no in-cluster default at all. Both
+read the same knobs through `loadBarmanBackups`
+(`deploy/pulumi/src/config/barman-backups.ts`): `pgBackup*` for the app,
+`backgroundWorkPgBackup*` for Hatchet's.
+
+Two refusals hold the move in place:
+
+- An endpoint outside the cluster without its own `…BackupAccessKey` and
+  `…BackupSecretKey` fails the plan. Without them the app archive would sign for
+  the external bucket with the SeaweedFS identity and fail at the first WAL
+  segment.
+- On the `prod` stack, once any off-cluster endpoint is set (`pgBackupEndpoint`
+  or `backgroundWorkPgBackupEndpoint`), a plan that keeps the app archive on the
+  SeaweedFS fails (`refuseInClusterAppArchive`). The SeaweedFS's public route
+  (`s3Domain`) counts as in-cluster. Until such an endpoint exists, prod plans
+  as before.
+
+**Move it.**
+
+1. Create a bucket at an S3-compatible provider outside this cluster (for
+   example `grid-pg-backups`), with versioning off and an access key scoped to
+   that bucket only. The bucket must be empty: CloudNativePG refuses to archive
+   WAL into a destination that already holds a WAL archive for the same server.
+2. Set the four knobs. On prod the secret goes to ESC, never to the stack file
+   (`deploy/pulumi/README.md`):
+
+   ```bash
+   cd deploy/pulumi
+   # The CLI puts a key without a namespace in the project's.
+   pulumi config set pgBackupEndpoint  https://<endpoint> --stack prod
+   pulumi config set pgBackupBucket    <bucket>           --stack prod
+   pulumi config set pgBackupAccessKey <access-key-id>    --stack prod
+   # Only if the provider documents server-side encryption:
+   pulumi config set pgBackupEncryption AES256 --stack prod
+   # The secret, in the ESC environment Pulumi.prod.yaml imports:
+   NS=$(awk '/^name:/ {print $2}' Pulumi.yaml)
+   ESC_ENV=<the environment named under `environment:` in Pulumi.prod.yaml, with its org>
+   pulumi env set "$ESC_ENV" "pulumiConfig.$NS:pgBackupSecretKey" "<secret>" --secret
+   ```
+
+   The commented block under `pgBackupSchedule` in `Pulumi.prod.yaml` is the same
+   list.
+3. `npm run preview -- --stack prod` shows the `grid-pg` Cluster's
+   `backup.barmanObjectStore` and the `grid-pg-backup-s3` Secret changing, and
+   nothing else. Apply through the normal pipeline.
+4. Take a base backup at once. The ScheduledBackup fires immediately only when it
+   is created, so without this the new archive has WAL and no base until 02:00:
+
+   ```bash
+   kubectl cnpg backup grid-pg -n grid
+   kubectl -n grid get backups.postgresql.cnpg.io --sort-by=.metadata.creationTimestamp | tail -3
+   kubectl cnpg status grid-pg -n grid   # "Continuous Backup status": WAL archiving OK, first recoverability point set
+   ```
+
+5. Keep the old SeaweedFS `grid-pg-backups` bucket until the new archive is
+   older than `pgBackupRetention` (30 days); it is the only recovery point before
+   the move.
+
+**Restore drill (do it after the move, then quarterly).** Restore into a new
+cluster beside `grid-pg`, never over it:
+
+```bash
+cat <<'EOF' | kubectl apply -n grid -f -
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: grid-pg-restore-drill
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  storage: { size: 20Gi }
+  bootstrap:
+    recovery:
+      source: grid-pg
+      # recoveryTarget: { targetTime: "2026-11-03 10:00:00+00" }   # a point in time; omit for the latest
+  externalClusters:
+    - name: grid-pg
+      barmanObjectStore:
+        serverName: grid-pg
+        destinationPath: s3://grid-pg-backups/
+        endpointURL: https://<endpoint>
+        s3Credentials:
+          accessKeyId: { name: grid-pg-backup-s3, key: ACCESS_KEY_ID }
+          secretAccessKey: { name: grid-pg-backup-s3, key: SECRET_ACCESS_KEY }
+        wal: { compression: gzip }
+EOF
+kubectl cnpg status grid-pg-restore-drill -n grid        # wait for "Cluster in healthy state"
+for db in app jobs checkpoints; do
+  kubectl cnpg psql grid-pg-restore-drill -n grid -- -d "$db" -Atc \
+    "SELECT '$db', count(*) FROM pg_stat_user_tables"
+done
+kubectl cnpg psql grid-pg-restore-drill -n grid -- -d app -Atc "SELECT max(created_at) FROM documents"
+kubectl -n grid delete cluster grid-pg-restore-drill    # and its PVC, once the numbers are recorded
+```
+
+The drill passes when the restored cluster comes up, each database has its
+tables, and the newest document is within minutes of the time you started. Write
+the date, the duration and the recovery point into the PR or incident that asked
+for it. The drill cluster carries no NetworkPolicy exception, so no app pod can
+reach it; delete it the same day, because it holds a full copy of every office's
+data.
+
 ---
 
 ## 6. How the agent scales — the important part
 
 The agent (`aiq-agent`) is the token-heavy core and the thing you most want to
 scale. Its scaling story has two phases. This is grounded in
-[`../architecture/scaling-review-2026-07.md`](../architecture/scaling-review-2026-07.md),
+[`../audit/scaling-review-2026-07.md`](../audit/scaling-review-2026-07.md),
 which inventories exactly what pins work to one process.
 
 ### 6.1 Today: vertical scaling (wired and working)
 
-The agent is a **hard singleton** — it embeds ChromaDB and in-process job/citation
-state — so you scale it **up**, not out:
+The agent was a **hard singleton** — it embedded its vector store and in-process
+job/citation state — so you scaled it **up**, not out (the vectors have since
+moved to a shared store, §6.3):
 
 - **CPU / memory:** `backendRequestsCpu/Memory`, `backendLimitsCpu/Memory`.
 - **Admission control (protects the pod under load):** `backendMaxActiveJobsPerOrg`
@@ -1001,7 +1592,7 @@ Two preconditions for *any* scaling are already done in this deployment, so you
 never have to retrofit them:
 
 - **Postgres everywhere, never SQLite** — job store, checkpoints, summaries, the
-  SSE `LISTEN` DSN, and durable deep-research checkpoints (`AIQ_DEEP_CHECKPOINT_DB`)
+  SSE `LISTEN` DSN, and durable deep-research checkpoints (`DEEP_CHECKPOINT_DB`)
   all point at CloudNativePG. Restarts no longer lose durable state.
 - **A shared Redis cache** (Dragonfly) is wired into both tiers, so cross-replica
   caches are consistent the moment a second replica appears.
@@ -1013,8 +1604,8 @@ below lands.
 ### 6.2 The highest-impact code change (do this first)
 
 Per scaling-review §6.2, the single biggest capacity defect is that
-`LlamaIndexRetriever.retrieve` (`sources/knowledge_layer/src/llamaindex/adapter.py`)
-does a **synchronous** embedding call + Chroma query on the only event loop —
+`LlamaIndexRetriever.retrieve` (`packages/knowledge-layer/src/knowledge_layer/search/retriever.py`)
+does a **synchronous** embedding call + vector query on the only event loop —
 one user's retrieval stalls every other user's chat stream. Wrapping it in
 `asyncio.to_thread` (hours of work, no behaviour change) is the difference
 between "one slow tenant degrades everyone" and healthy concurrency. This is a
@@ -1024,91 +1615,124 @@ backend code change, tracked separately from this deployment.
 
 The token-heavy workload (deep research) now scales out:
 
-- **Research runs on DB-claimed workers** (ADR-0021): submission writes a
-  `SUBMITTED` `job_info` row and enqueues a claimable `research_job_queue` row
-  (`frontends/aiq_api/src/aiq_api/jobs/queue.py`); dedicated **`agent-worker`**
-  replicas (same image, `GRID_ROLE=worker`) claim rows with `FOR UPDATE SKIP
-  LOCKED`, run the same `run_agent_job` body, and heartbeat the claim so a crash
-  is reclaimed. The claim is fair (below) and KEDA scales the tier on the queue,
-  not on CPU. The web tier runs no research jobs.
+- **Research runs on Hatchet** (ADR-0021, ADR-0150): submission writes a
+  `SUBMITTED` `job_info` row and starts a `research-run` task
+  (`apps/agent-host/src/agent_host/jobs/research_workflow.py`) whose input holds
+  ids, the priority and the encrypted payload; dedicated **`agent-worker`**
+  replicas (same image, `PROCESS_ROLE=worker`) run a Hatchet worker that runs
+  the same `run_agent_job` body. Hatchet keeps it fair per organization and
+  reassigns the runs of a lost worker. The web tier runs no research jobs.
 - **Cancellation works from any replica** — the cancel route flips `job_info` to
-  INTERRUPTED and drops the queue row; the runner's 1 s `CancellationMonitor`
+  INTERRUPTED and cancels the Hatchet run; the runner's 1 s `CancellationMonitor`
   honors it. No scheduler is involved.
-- **Shared vectors** (Stage A, `chromaEnabled: true`): the shared Chroma server
-  means workers and web replicas read/write one store.
+- **Shared vectors**: the Qdrant cluster (ADR-0115) means workers and web
+  replicas read/write one store.
 - **Citation registry** already shares cross-replica via Dragonfly (ADR-0020).
 
-- **The claim is fair, and a full cluster waits** (ADR-0079). A free worker
-  takes the next job of the organisation with the fewest research jobs running
-  fleet-wide, then the one served longest ago; inside one office a `bulk` job
-  (a scheduled fire) goes after an `interactive` one. A job over capacity waits as `queued`, and a
-  scheduled task is not skipped for it. `backendMaxActiveJobsPerOrg` is the
-  claim's per-organisation cap (jobs running at once). The one refusal left is
+- **Dispatch is fair, and a full cluster waits** (ADR-0150). The `research-run`
+  task's concurrency is `GROUP_ROUND_ROBIN` on `input.organization_id`: when an
+  office has more runs than its share, its runs wait and the next free slot
+  rotates to the next office. Inside one office a `bulk` run (a scheduled fire,
+  `Priority.LOW`) goes after an `interactive` one (`Priority.HIGH`). A run over
+  capacity waits in Hatchet, and a scheduled task is not skipped for it.
+  `backendMaxActiveJobsPerOrg` is the per-organisation cap (runs at once). The
+  one refusal left is
   `backendMaxQueuedJobsPerOrg` (default 50), a bound on how many jobs one
   organisation may have waiting.
-- **KEDA scales `agent-worker` on `research_job_queue`**, replacing the CPU HPA,
-  which an LLM-bound job barely moves: its `postgresql` trigger counts the rows
-  that are not `dead` (a finished job's row is deleted) and asks for
-  ceil(jobs / `agentWorkerConcurrency`) replicas between `agentWorkerMinReplicas`
+- **KEDA scales `agent-worker` on the `research-run` backlog in Hatchet**
+  (ADR-0150), replacing the CPU HPA, which an LLM-bound job barely moves: its
+  `postgresql` trigger counts the runs queued or held by a worker and asks for
+  ceil(runs / `agentWorkerConcurrency`) replicas between `agentWorkerMinReplicas`
   and `agentWorkerMaxReplicas`. Out at once, in a pod a minute; dev's floor is 0
-  and prod's is 1. It reads the queue through `jobs-queue-auth`, the
-  TriggerAuthentication it shares with the ingest tier (one database).
+  and prod's is 1. It reads through `hatchet-queue-auth`, the
+  TriggerAuthentication every worker tier shares.
 - **A drain gives work back.** On SIGTERM the worker waits
-  `agentWorkerDrainSeconds` for the jobs it holds, then requeues what still runs
-  without spending an attempt; another worker starts it over. A job that crashes
-  every worker that takes it is kept as a `dead` row for
-  `GRID_RESEARCH_DEAD_RETENTION_DAYS`.
+  `agentWorkerDrainSeconds` for the runs it holds; Hatchet reassigns what a lost
+  worker held, up to the task's retries, and the on-failure task writes FAILURE
+  when they are spent. The old `research_job_queue` table stays, unread, until
+  a migration drops it ([`hatchet.md`](hatchet.md), "Cutover from the claim queues").
 
 `agentWorkerMinReplicas` /
 `agentWorkerMaxReplicas` / `agentWorkerConcurrency` size the worker tier.
 
-### 6.3b Ingestion — a fair queue and a tier KEDA scales on its depth (ADR-0076)
+### 6.3b Ingestion — fair Hatchet runs and a tier KEDA scales on their backlog (ADR-0150)
 
 Ingestion used to be two threads per backend process, FIFO across every tenant,
-lost on restart. Now:
+lost on restart, and then a claim queue of our own (ADR-0076). Now:
 
-- **`/v1/ingest` jobs go into `ingest_job_queue`** (Postgres, beside the status
-  rows). A free worker claims the next job of the organisation with the fewest
-  jobs running fleet-wide, then the one served longest ago: one office's
-  reindex no longer queues everyone else; inside one office a job's
-  `priority` (`interactive`, the default, or `bulk`) orders the claim. Claims
-  heartbeat and are taken again when a worker dies, up to three times, and then
-  kept as a `dead` row with a reason (ADR-0079). A worker that must exit hands
-  its claims back without spending an attempt.
-- **A dedicated `ingest-worker` tier** (same image, `GRID_ROLE=ingest-worker`,
-  no port, no PVC) claims them, and it is the only process that does: the `chat`
-  and `api` roles only enqueue (ADR-0082), so a PDF's parse never shares their
-  CPU. The tier is always deployed.
-- **KEDA scales it on the queue**, not on CPU (a job mostly waits on the
-  provider): its `postgresql` trigger counts the table's rows that are not
-  `dead` and asks for
-  ceil(jobs / `ingestWorkerConcurrency`) replicas between
+- **A document is one `ingest-document` run on Hatchet** (ADR-0150,
+  [`hatchet.md`](hatchet.md)). Its concurrency is `GROUP_ROUND_ROBIN` on
+  `input.organization_id`: one office's 556 files wait their share while
+  another office's single upload starts. Inside one office run priority puts
+  `interactive` (the default) before `bulk`. Retries with backoff are per run,
+  each attempt's error is recorded on it, and the input carries ids, the
+  priority and the encrypted payload, never document text. When a job ends the
+  worker pushes `POST /api/internal/ingest/settled`, so the document's status
+  does not wait for someone to read it. The claim queue it replaced,
+  `ingest_job_queue`, stays, unread, until a migration drops it.
+- **A dedicated `ingest-worker` tier** (same image, `PROCESS_ROLE=ingest-worker`,
+  no port, no PVC) runs them, and it is the only process that does: the `chat`
+  and `api` roles only start runs (ADR-0082), so a PDF's parse never shares
+  their CPU. The tier is always deployed.
+- **KEDA scales it on the backlog**, not on CPU (a job mostly waits on the
+  provider): its `postgresql` trigger counts the `ingest-document` runs Hatchet
+  holds queued or running (`hatchetBacklogQuery`, §6.3d) and asks for
+  ceil(runs / `ingestWorkerConcurrency`) replicas between
   `ingestWorkerMinReplicas` and `ingestWorkerMaxReplicas`. Out at once, in a pod
   a minute; dev's floor is 0. Pulumi installs KEDA (`installKeda`, default on)
-  and a NetworkPolicy letting it reach Postgres.
-- **The provider sees a fixed ceiling.** `AIQ_VLM_FLEET_CONCURRENCY`
+  and a NetworkPolicy letting it reach `background-work-pg`.
+- **The provider sees a fixed ceiling.** `VLM_FLEET_CONCURRENCY`
   (`vlmFleetConcurrency`, 32) vision calls in flight fleet-wide, a Dragonfly
-  lease pool; more workers queue on it instead of multiplying 429s on the shared
-  OpenRouter key. A vision call also holds a slot in its model's own limiter pool
+  lease pool; more workers queue on it instead of multiplying 429s on the
+  ingest tier's OpenRouter key (§6.3e). A vision call also holds a slot in its model's own limiter pool
   (`providerModelLimitCeiling`, 32), so the fleet pool is held to that too.
 
 Sizing: at `ingestWorkerMaxReplicas` the tier asks for max × the ingest-worker
 limits; make the worker group's max hold that (below), or the extra replicas
-sit Pending and add nothing. The ceiling is also bounded from the other side:
-`ingestWorkerMaxReplicas` × `ingestWorkerConcurrency` × `vlmBatchWorkers` is the
-tier's peak of vision calls, and the program fails the deploy when that is more
-than twice `vlmFleetConcurrency` (§6.3d). Prod's 5 × 3 × 4 is 60, within 2 × 32 = 64.
+sit Pending and add nothing. A worker holds 4 to 6 GB while it parses, so the
+default memory request is 4Gi (limit 6Gi), and its pods spread across nodes
+(`maxSkew` 1 on `kubernetes.io/hostname`, `ScheduleAnyway`). At the old 1536Mi
+request the scheduler packed three workers onto one 16 GB node, they outgrew
+it, and nodes went NotReady one after another (2026-10). Big PDFs, three
+files at once, were then OOMKilled at the 6Gi limit, and prod ran three pods
+of three files at 8Gi / 12Gi. That sizing paid for a text pass that held the
+whole document (2026-10-19, #1095); the pass now holds one page. Prod therefore
+runs the tier wide and small on the `batch` worker group (§2b, 64 GB nodes):
+up to 7 pods of 2 files, 1 CPU / 6Gi requested and 2 CPU / 6Gi limits, beside one
+`ingest-worker-heavy` pod (12Gi, one file of 40 MiB or more at a time, scaled from
+zero on `ingest-document-heavy`'s backlog; [`hatchet.md`](hatchet.md#ingestion-on-two-pools)). Memory
+request equals limit, so the scheduler never places more than a node holds,
+and both pools at their ceilings (7 × 6 + 12 = 54 GB) fit one batch node. Staging sets
+`ingestWorkerHeavyEnabled: "false"`: its 16 GB app nodes never had 12Gi free, so
+from 2026-11-03 every deploy waited 37 minutes on an unschedulable heavy pod and
+failed; without the pool every file goes to the standard one. Two files a pod because pdfplumber parses on
+one core (the GIL): another pod adds parse speed where a third thread does
+not, and an OOM kill costs two jobs an attempt rather than three. Raise the
+memory before the ceiling if `[ingest-mem]` shows a pod near 6Gi. The ceiling
+is also bounded from the other side:
+`ingestWorkerMaxReplicas` × `ingestWorkerConcurrency`, plus the heavy pool's
+replicas × concurrency, is the documents read at once, and the program fails
+the deploy when that is more than `vlmFleetConcurrency`, the lease pool that
+caps vision calls (§6.3d). Each file streams its OCR and vision calls through
+`ingestPageReadParallelism` (16) threads, which bound its threads and memory,
+not the calls. Prod's 7 × 2 + 1 is 15 documents against 32 slots: more pods
+only wait for a vision slot, so the next lever for drawing-heavy files is the
+provider pool, not the ceiling.
 
-### 6.3c BFF background jobs — a pool of frontend-image pods on `bff_job_queue` (ADR-0079)
+### 6.3c BFF background jobs — a pool of frontend-image pods running `bff-job` (ADR-0079, ADR-0150)
 
 A project reindex and "Rescan failed ingestions" used to walk up to ten
 thousand documents inside one HTTP request on a frontend pod: a request that
-died half way left no record of which half. Both are now jobs:
+died half way left no record of which half. Both are now jobs, and a job is one
+`bff-job` run on Hatchet (the kind in its input), fair across offices by
+`GROUP_ROUND_ROBIN` on `input.organization_id` and ordered inside one by run
+priority ([`hatchet.md`](hatchet.md)). Each job's row in `bff_job_queue` (app
+database, migration 0104) is what a run takes and leaves behind; its `lane` is
+the organisation.
 
 - **The request enqueues and answers 202.** `POST /api/projects/{id}/reindex`
-  and `POST /api/organization/documents/reingest-failed` check access, insert
-  one `bff_job_queue` row (app database, migration 0104) in the organisation's
-  lane, and return `{ jobId }`. A second click returns the open job. The UI
+  and `POST /api/organization/documents/reingest-failed` check access, start
+  one job for the organisation, and return `{ jobId }`. A second click returns the open job. The UI
   says the work started; each document's own status is where it reports.
 - **A job is a sequence of slices.** A slice is one page of 25 documents,
   re-dispatched to `/v1/ingest` with `priority: "bulk"` (so an upload in the
@@ -1116,35 +1740,42 @@ died half way left no record of which half. Both are now jobs:
   cursor and the counts) after every slice, so whichever worker claims it next
   resumes there.
 - **The `bff-jobs` Deployment runs them.** The frontend image, command
-  `node workers/jobs/index.js`: one container that supervises the BFF and a
-  claim loop. The loop claims fairly across organisations (fewest running
-  first, fleet-wide; then the lane served longest ago; inside a lane
-  interactive before bulk, then oldest), heartbeats, and POSTs each slice to
-  its own pod's `/api/internal/jobs/run`. **There is no Service and no
+  `node workers/jobs/index.js`: one process that loads the BFF's services,
+  bundled at image build into `dist-jobs/slice.mjs`, and runs the Hatchet
+  worker for `bff-job` and the scheduling tasks (`bff/jobs-queue/slice-entry.ts`).
+  It answers the probes' `/api/healthz` itself. Fairness across organisations
+  and interactive before bulk are the task's concurrency and run priority, not
+  a claim query (`bff/jobs-queue/task.ts`). **There is no Service and no
   HTTPRoute**, and the work runs here, never on the pods that proxy chat.
-- **A drain never costs an attempt; a failure always does.** On SIGTERM the loop stops claiming, lets
-  the slice in hand finish (`bffJobsDrainSeconds`, 60), gives every claim back
-  without spending an attempt, and only then stops the BFF; the pod's grace
-  period is the drain plus 30 s. A claim that has held its slot for ten
-  minutes is given back the same way between two slices, so a job that runs
-  for hours (an archive import) waits its turn behind the fair claim instead of
-  keeping the slot. A claim that lost its worker is taken again
-  after `GRID_BFF_JOBS_STALE_SECONDS`. Every other end of an attempt spends
-  it (a handler that threw, a slice past `GRID_BFF_JOBS_SLICE_TIMEOUT_MS`, a BFF
-  that answered 5xx or not at all) and the job waits `GRID_BFF_JOBS_RETRY_BACKOFF_SECONDS`,
-  doubling, before the next, so a job that always times out or kills the BFF
-  ends. After `GRID_BFF_JOBS_MAX_ATTEMPTS` the row is marked `dead` with its
-  reason in `last_error` and its payload (a report, the requester, storage keys)
-  reduced to ids; it is deleted `GRID_BFF_JOBS_DEAD_RETENTION_DAYS` later, or at
-  once with its project. The BFF queue has no `grid.queue.*` meters yet (ADR-0079):
-  watch it through the depth KEDA reads and the `[bff-jobs] … now dead` ERROR lines.
-- **KEDA scales it on the queue.** A `postgresql` trigger (its own
-  TriggerAuthentication, on the app database) counts the rows whose status is
-  not `dead` and asks for ceil(jobs / `bffJobsConcurrency`) replicas between
-  `bffJobsMinReplicas` and `bffJobsMaxReplicas` (prod 1 to 4, dev 0 to 2).
-  Out at once, in a pod a minute. The scaler connects as `grid_keda_scaler`, a
-  read-only login that sees every lane of the row-level secured queue through a
-  policy of its own (§6.3d).
+- **A run takes the job's row, runs one slice and leaves the row as it found
+  it.** The row in `bff_job_queue` (migration 0104) stays the job's record and
+  saved progress; a run holds it per attempt (`run/retry@worker`) and beats its
+  heartbeat every 15 s (`bff/jobs-queue/task-run.ts`). A slice that is not done
+  saves its place and triggers the next run, at its `notBefore` when it waits
+  (a wake waiting on the person's running turn), so every slice queues again
+  behind the other offices' work. On SIGTERM the worker stops taking runs, lets
+  the ones in hand finish for `bffJobsDrainSeconds` (60), and gives back the
+  rows of the slices it cut off (`releaseInFlightJobs`), so Hatchet's retry on
+  another pod takes them at once; the pod's grace period is the drain plus
+  30 s. A row whose holder went silent past `BFF_JOBS_STALE_SECONDS` (at least
+  the slice timeout plus 60 s) is taken over. A handler that threw or a slice
+  past `BFF_JOBS_SLICE_TIMEOUT_MS` spends an attempt, and Hatchet retries the
+  run after `BFF_JOBS_RETRY_BACKOFF_SECONDS`, doubling, at most 15 minutes.
+  After `BFF_JOBS_MAX_ATTEMPTS` the row is marked `dead` with its reason in
+  `last_error` and its payload (a report, the requester, storage keys) reduced
+  to ids; it is deleted `BFF_JOBS_DEAD_RETENTION_DAYS` later, or at once with
+  its project. Each death is a `[bff-jobs] … now dead` ERROR line on the pod;
+  Hatchet is told only the category and the error's class. A row no run is
+  coming for is started again by the dispatch sweep every `bff-jobs` replica
+  runs (`dispatchStrandedJobs`).
+- **KEDA scales it on the backlog.** A `postgresql` trigger counts the
+  `bff-job` runs Hatchet holds queued or running (`hatchetBacklogQuery`, through
+  the shared `hatchet-queue-auth`) and asks for ceil(runs / `bffJobsConcurrency`)
+  replicas between `bffJobsMinReplicas` and `bffJobsMaxReplicas` (prod 1 to 4,
+  dev 1 to 2; never below 1, because the pool also runs the scheduling crons,
+  which add nothing to the backlog). Out at once, in a pod a minute. The scaler connects to
+  `background-work-pg` as its read-only `keda_scaler` (§6.3d) and reads no
+  tenant table.
 
 **Four more kinds run here as the system** (ADR-0079), because the person's
 permission was checked when the work was requested. `placement_reingest` walks
@@ -1163,13 +1794,16 @@ a project a slice at a time; the other three are one step each:
   `queued` after the queue gave up. A step whose failure a retry would not
   change (a converter that refuses the file, a requester who may no longer
   file) says so on the row and finishes.
-- **A sweep recovers what predates the jobs.** The scheduler worker calls
-  `POST /api/internal/maintenance/reconcile-background-work` on every tick: a
+- **A sweep recovers what predates the jobs.** The `reconcile-background-work` Hatchet task of
+  the bff-jobs worker (`bff/scheduling/sweeps.ts`) runs every minute: a
   document at `processing` for 15 minutes with no live job gets a new `bulk`
   one, a document whose job is dead is failed with its reason, and a report
   filing `queued` for 15 minutes whose job is gone ends as `filed` (the report
   is there after all) or `failed`. A row whose job is queued or running is left
-  alone however long it waits.
+  alone however long it waits. The same call runs project mail's retention
+  sweeps (`lib/inbound-mail/sweep.ts`, ADR-0137), and the scheduler logs one
+  line per sweep that acted or failed, counts by name:
+  `[job-scheduler] background work sweep, project mail expired: checked 3, errors 0, expired 2, parts 5`.
 - **Gotenberg's capacity is a ceiling on the pool.** Conversions are claimed
   from the queue, so the fleet-wide bound is arithmetic:
   `bffJobsMaxReplicas` times `bffJobsRenditionConcurrency` (the pod's
@@ -1182,7 +1816,9 @@ a project a slice at a time; the other three are one step each:
   pod's own `GOTENBERG_MAX_CONCURRENCY` and outside this ceiling: the ceiling
   bounds the jobs, not the readers.
 
-Debugging a stuck job:
+Debugging a stuck job: open the run in the Hatchet dashboard
+([`hatchet.md`](hatchet.md), "Reaching the dashboard"); every attempt's error is
+on it. A job left in the old table from before the cutover:
 
 ```sql
 -- as the schema owner; RLS does not apply to it
@@ -1190,13 +1826,14 @@ SELECT job_id, kind, lane, status, attempts, claimed_by, heartbeat_at, last_erro
 FROM bff_job_queue ORDER BY created_at;
 ```
 
-A `dead` row is a job that failed every attempt: `last_error` says why. Fix
-the cause, then delete the row and run the action again from the UI.
+A `dead` row there is a job that failed every attempt: `last_error` says why.
+Fix the cause, then delete the row and run the action again from the UI.
 
 ### 6.3d KEDA across every ScaledObject (ADR-0079)
 
 Four tiers are scaled by KEDA: `ingest-worker`, `agent-worker` and `bff-jobs` on
-their queues, `aiq-agent` on running turns. What they share is one module
+their Hatchet workflow's backlog (ADR-0150, [`hatchet.md`](hatchet.md)),
+`aiq-agent` on running turns. What they share is one module
 (`deploy/pulumi/src/app/keda-scaling.ts`), so they cannot drift apart in the
 parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
 
@@ -1218,69 +1855,119 @@ parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
   floor is 1 (prod). Every step from N down to 1 is the HPA's `scaleDown`: a pod a
   minute after a five-minute stabilisation window, because each pod that leaves
   drains for up to its tier's budget.
-- **The scaler cannot write.** KEDA reads the queues as `grid_keda_scaler`
-  (declared with the other roles on the Cluster, `data/postgres.ts`), a login with
-  nothing but `LOGIN` whose rights are SELECT on the `status` column (the one its
-  `COUNT(*) … WHERE status <> 'dead'` reads, so a leaked DSN cannot read a
-  payload) of `ingest_job_queue` and `research_job_queue` in `aiq_jobs` and of
-  `bff_job_queue` in `grid_app`. That last table is secured per organisation, so the role reads it through a policy of
-  its own (`FOR SELECT TO grid_keda_scaler`), not through `BYPASSRLS`. Its password
-  is `pgScalerPassword`, or an HMAC of `pgAppPassword` when unset, and its DSNs sit
-  in the `grid-keda-scaler` Secret, which no pod references: rotating it restarts
-  nothing. Before this, the operator held the owner's DSN for both databases.
-- **The tables exist before the scaler reads them.** On a fresh stack the Python
-  queues create their tables the first time a process touches them, which can be
-  after the ScaledObject is created. The `keda-scaler-grants` Job runs after the
-  migrations and every ScaledObject waits for it: an init container calls the
-  queues' own `ensure_table` (the one definition of their schema, which also
-  upgrades an older table), then `psql` waits for the role CloudNativePG reconciles
-  and runs the grants. A missing table fails the Job loudly; it never reaches a
-  scaler that errors on every poll. It re-runs whenever its spec changes (every
-  per-SHA image pin) and is idempotent.
+- **The scaler cannot write.** KEDA counts each worker tier's backlog in
+  Hatchet's own database, `background-work-pg`, as `keda_scaler` there: a login
+  whose rights are SELECT on the columns the count reads (`action_id` of
+  `v1_queue_item`, `id`, `inserted_at` and `action_id` of `v1_task`, `task_id` and
+  `task_inserted_at` of `v1_task_runtime`), granted by the
+  `background-work-pg-grants` Job once Hatchet's migrations made the tables. Its
+  DSN sits in the `background-work-keda-scaler` Secret, which no pod
+  references, behind the one TriggerAuthentication `hatchet-queue-auth`. The
+  claim-queue depth triggers, their grants Job (`keda-scaler-grants`) and the
+  `grid-keda-scaler` Secret are gone; the app cluster's `keda_scaler` role is
+  still kept by the rename Jobs and reads nothing.
 - **A drain is given time to give back.** The grace period of `ingest-worker`,
   `agent-worker` and `bff-jobs` is the tier's `…DrainSeconds` plus 30 s
   (`DRAIN_GIVE_BACK_SECONDS`, `agentWorkerRollout`), so the claims a drain did not
   finish are released without an attempt before the kubelet's SIGKILL.
 - **The ingest ceiling is held to the provider budget.** `vlmFleetConcurrency`,
-  `vlmBatchWorkers`, `providerLimitCeiling` and `providerModelLimitCeiling` are
-  stack config (and reach the pods as `AIQ_VLM_FLEET_CONCURRENCY`,
-  `AIQ_VLM_BATCH_WORKERS`, `GRID_PROVIDER_LIMIT_CEILING`,
-  `GRID_PROVIDER_MODEL_LIMIT_CEILING`). `assertVlmPeakFitsCeiling` fails the plan
-  when `ingestWorkerMaxReplicas` × `ingestWorkerConcurrency` × `vlmBatchWorkers`
-  is more than twice `vlmFleetConcurrency`, or when the vision pool is larger
+  `ingestPageReadParallelism`, `providerLimitCeiling` and `providerModelLimitCeiling` are
+  stack config (and reach the pods as `VLM_FLEET_CONCURRENCY`,
+  `INGEST_PAGE_READ_PARALLELISM`, `PROVIDER_LIMIT_CEILING`,
+  `PROVIDER_MODEL_LIMIT_CEILING`). The lease pool caps the calls; a file's
+  page-read pool bounds its threads and memory. `assertVlmPeakFitsCeiling` fails the plan
+  when `ingestWorkerMaxReplicas` × `ingestWorkerConcurrency` documents
+  outnumber `vlmFleetConcurrency`'s slots, when `ingestPageReadParallelism` is
+  above it, or when the vision pool is larger
   than the key-wide limit or than the vision model's own limit
   (`providerModelLimitCeiling`: every vision call holds a slot in both pools, so
   a pool above either never fills). Replicas beyond that only wait for a slot. Prod went
   from 12 to 8 replicas for it (144 → 96 against a pool of 48), then to 5 (60
   against a pool of 32) when the vision model's own pool, which the 48 never
   cleared, was counted: the replicas it lost could not have run a vision call a
-  slot existed for. Raise the model limit and the pool together, and the
+  slot existed for. It is now 3 (36), held there by node memory rather than by
+  this budget (§6.3b). Raise the model limit and the pool together, and the
   provider's own limit with them, before the replicas.
 - **KEDA reaches exactly its triggers' targets.** Two NetworkPolicies admit the
   KEDA **operator** pod (the metrics server and the webhooks in `keda` poll
   nothing): Postgres on 5432 when any queue tier runs, and the backend on 8000
   when the chat tier autoscales. Nothing else in `grid` is open to the `keda`
-  namespace.
+  namespace. `code-runner` scales on CPU and memory, which KEDA reads from
+  metrics-server, so it needs no route to the runner's pods.
 
-- **The scaler login is a direct connection.** KEDA's DSNs name
-  `grid-pg-rw.<namespace>.svc.cluster.local`, not the pooler (§5, ADR-0083), and
-  the role's `connectionLimit` (8, `KEDA_SCALER_CONNECTION_LIMIT`) is counted in
-  the budget's direct reserve.
+- **The scaler login is a direct connection.** KEDA's DSN names
+  `background-work-pg-rw.background-work.svc.cluster.local`, with no pooler in
+  front, and the role's `connectionLimit` (8, `KEDA_SCALER_CONNECTION_LIMIT`) is
+  counted in that cluster's connection budget.
 
 Debugging a tier that does not scale: `kubectl describe scaledobject <tier>`
 (its conditions say whether the trigger is readable and whether `fallback` is
 active), `kubectl -n keda logs deploy/keda-operator` (a refused login or a
-missing table is named there), and `kubectl -n grid logs job/keda-scaler-grants`.
+missing table is named there), and
+`kubectl -n background-work logs job/background-work-pg-grants`.
+
+### 6.3e One OpenRouter key per workload
+
+On 2026-10-12, 10-19 and 11-02 OpenRouter answered HTTP 402 "would exceed your
+available credits given your current in-flight requests" to chat, research and
+ingest in the same minute: all three spent one key, and a bulk ingest held its
+balance in flight. A key has its own credit limit in OpenRouter, so each
+workload now spends its own:
+
+| Stack secret | Workload | Tiers | The pod reads it as |
+|---|---|---|---|
+| `openrouterChatKey` | the conversation | `aiq-agent` (chat), `aiq-api`, `frontend` and `bff-jobs` (model catalog reads only, no completions) | `OPENROUTER_API_KEY`, and on the Python tiers also `EMBED_API_KEY`, `VLM_API_KEY` |
+| `openrouterResearchKey` | research | `agent-worker` | the same three names |
+| `openrouterIngestKey` | ingestion (vision, transcription, embeddings, summaries) | `ingest-worker` | the same three names |
+
+Each falls back to `openrouterApiKey` while unset, so a stack changes nothing
+until an operator sets one. The env names are the ones the code already reads;
+only which key stands behind them differs per tier
+(`deploy/pulumi/src/app/model-keys.ts`, held by `model-keys.spec.ts`). An
+organization's own key (BYOK) still wins over all of them: credential resolution
+asks for it first (`common/credential_resolution.py`), and the in-flight 402
+backoff (`common/credit_retry.py`) runs on whichever key the call carries.
+
+**Setting it up.**
+
+1. In OpenRouter (Settings, API Keys), create three keys, named for the stack
+   and workload (`grid-prod-chat`, `grid-prod-research`, `grid-prod-ingest`),
+   each with a credit limit. Size the ingest key so a bulk upload can spend what
+   it needs and no more; give chat the headroom, because it is what a person
+   waits on. The limits are OpenRouter's; this program only chooses the key.
+2. Store them. Dev and prod keep every secret in their ESC environment
+   (`deploy/pulumi/README.md`); a `pulumi config set --secret` there writes
+   ciphertext into the stack file, which shadows ESC:
+
+   ```bash
+   cd deploy/pulumi
+   NS=$(awk '/^name:/ {print $2}' Pulumi.yaml)
+   ESC_ENV=<the environment named under `environment:` in Pulumi.prod.yaml, with its org>
+   pulumi env set "$ESC_ENV" "pulumiConfig.$NS:openrouterChatKey"     "sk-or-..." --secret
+   pulumi env set "$ESC_ENV" "pulumiConfig.$NS:openrouterResearchKey" "sk-or-..." --secret
+   pulumi env set "$ESC_ENV" "pulumiConfig.$NS:openrouterIngestKey"   "sk-or-..." --secret
+   ```
+
+   On a stack without ESC: `pulumi config set --secret openrouterChatKey "sk-or-..."`,
+   and the same for the other two.
+3. Apply. `npm run preview -- --stack prod` shows the `grid-secrets` Secret and
+   the secret checksum on every consuming pod template changing; the normal
+   pipeline then rolls them. Check one pod per tier without printing a key:
+   `kubectl -n grid exec deploy/ingest-worker -- sh -c 'printf %s "$OPENROUTER_API_KEY" | sha256sum'`
+   matches `printf %s "sk-or-<ingest key>" | sha256sum` on your machine. In
+   OpenRouter's Activity view, a bulk upload now spends only the ingest key.
+4. Keep `openrouterApiKey` until all three are set; then it is only the fallback.
+   Revoke a workload's key in OpenRouter and set a new one the same way to rotate it.
 
 ### 6.4 Multi-replica chat tier — IMPLEMENTED
 
-The backend's HTTP routes are the `aiq-api` Deployment's (ADR-0082): it scales
+The backend's HTTP routes are the `api` Deployment's (ADR-0082): it scales
 on CPU between `apiMinReplicas` and `apiMaxReplicas`, holds no volume, and rolls
-without waiting on a chat turn. What follows is the `aiq-agent` chat tier.
+without waiting on a chat turn. What follows is the `chat` tier.
 
 The api tier's work mostly waits on model calls and SSE streams, so CPU can stay
 low while it is saturated. `grid.http.requests_in_flight{role="api",kind="request"}`
-(`frontends/aiq_api/src/aiq_api/inflight.py`) is the candidate scaling signal: the
+(`apps/agent-host/src/agent_host/inflight.py`) is the candidate scaling signal: the
 requests a replica is serving now. Job SSE streams are counted apart as
 `kind="stream"`, since a research run keeps one open for its whole length. The api
 HPA stays on CPU until a week of readings shows how in-flight requests and CPU
@@ -1289,10 +1976,10 @@ relate under load; `grid.http.request_seconds` is the duration of the same count
 In `db` mode the `aiq-agent` chat tier now runs `backendReplicas` replicas
 (default 2). The chat/retrieval path is replica-safe:
 
-- **Vectors** are shared (Chroma server, §6.3); **job/checkpoint state** is in
+- **Vectors** are shared (Qdrant, §6.3); **job/checkpoint state** is in
   Postgres; **caches + citation registry** are in Dragonfly.
 - **Ingestion status is persisted** to a shared `ingest_jobs` table
-  (`src/aiq_agent/knowledge/ingest_status_store.py`), so a
+  (`packages/agent/src/agent/knowledge/ingest_status_store.py`), so a
   `GET /v1/documents/{job_id}/status` poll resolves from any replica instead of
   404-ing on the replica that didn't accept the upload. The job itself runs
   on the accepting replica, which stamps itself as the row's `owner` and
@@ -1315,8 +2002,8 @@ depending on that routing (ADR-0082).
 **The backend keeps no files (ADR-0082 step A2).** The base corpus is objects in
 SeaweedFS (`base-corpus/<file name>` in `SEAWEED_BUCKET`) plus one table,
 `oib_corpus_files`, in the knowledge database; the vectors are in the shared
-Chroma server, which is required (`chromaEnabled: false` fails the plan: an
-embedded store would be wiped at every restart). What a replica holds on disk is
+Qdrant cluster, always deployed: there is no embedded store, which would be
+wiped at every restart. What a replica holds on disk is
 a cache of corpus files in `/tmp/base-corpus`, filled on demand and free to
 vanish, so every replica lists, serves, exports and re-ingests the same corpus
 and an upload is no longer lost to the replica that received it. What is
@@ -1329,16 +2016,11 @@ ingestion in the web process. See [`oib-sync.md`](../technical-reference/oib-syn
 `volumeClaimTemplates`, an immutable field, so the first `pulumi up` plans a
 **replace** of `aiq-agent` (delete-before-replace: a short outage of the chat
 tier). The old `data-aiq-agent-*` claims are retained by Kubernetes and nothing
-the new pods mount them. The `legacy-corpus-import` Job carries the corpus off
-`data-aiq-agent-0` instead: once the new StatefulSet and the frontend are up, it
-mounts the claim read-only and stores every operator PDF (minus the exclusions)
-and admin upload through the same path an admin upload takes
-(`aiq_agent.legacy_corpus_import`); the next `housekeeping-base-corpus` run
-queues their ingestion. It runs where the stack names the claim
-(`grid-oib:legacyCorpusClaim`, set in `Pulumi.prod.yaml` and `Pulumi.dev.yaml`;
-a fresh stack has none) and stores nothing on a rerun. Delete the old claims
-once the knowledge view lists the corpus; then remove the key, the Job and the
-importer.
+the new pods mount them. A one-shot Job carried the corpus off
+`data-aiq-agent-0` into the corpus store on staging and on production
+(2026-10-11); it, its `grid-oib:legacyCorpusClaim` key and the importer
+(`agent.legacy_corpus_import`, removed 2026-11) are gone. Deleting the old
+`data-aiq-agent-*` claims stays an operator step.
 
 ### 6.4b Chat scale-out: affinity off, KEDA on running turns (ADR-0080)
 
@@ -1349,16 +2031,16 @@ so the count is part of the routing and stays at `backendReplicas`. Setting
 the tier autoscale:
 
 - **Routing.** The gateway sends every socket to the `aiq-agent` Service
-  (`GRID_CHAT_AFFINITY=0` on the frontend). A socket on any replica is a relay
+  (`CHAT_AFFINITY=0` on the frontend). A socket on any replica is a relay
   for the conversation's Dragonfly stream; the replica that receives a question
   runs that turn and publishes its frames. A running turn never moves.
 - **One running turn per conversation.** A newer question stops the stale one,
-  takes `conv:<id>:running`, and only then runs (`GRID_CHAT_RUNNING_TTL_SECONDS`,
-  `GRID_CHAT_SUPERSEDE_WAIT_SECONDS`). If the stale turn has not stopped in time,
+  takes `conv:<id>:running`, and only then runs (`CHAT_RUNNING_TTL_SECONDS`,
+  `CHAT_SUPERSEDE_WAIT_SECONDS`). If the stale turn has not stopped in time,
   the question is refused with a retry hint; with Dragonfly down and affinity off
   it is refused too, because nothing else can say no.
 - **The owner fences itself.** A turn that cannot renew its marker (Dragonfly
-  unreachable from its replica for most of `GRID_CHAT_RUNNING_TTL_SECONDS`, or the
+  unreachable from its replica for most of `CHAT_RUNNING_TTL_SECONDS`, or the
   marker gone) stops writing the conversation's thread, its frames and its
   persisted outcome on a local deadline, and ends cancelled, before a newer turn
   on another replica can take the marker. A failed renewal is retried every
@@ -1372,7 +2054,7 @@ the tier autoscale:
   `metrics-api` trigger holds `backendTurnsPerReplica` of them per replica
   (AverageValue), and a `cpu` trigger at `backendCpuTargetPercent` sits beside it
   for work that is not a turn. The route is internal-token only (a
-  `TriggerAuthentication` reads `GRID_INTERNAL_API_TOKEN` from `grid-secrets`),
+  `TriggerAuthentication` reads `INTERNAL_API_TOKEN` from `grid-secrets`),
   a NetworkPolicy lets the KEDA operator pod reach port 8000 of the backend pods,
   and an unreadable count is a 503, which makes the HPA hold the current count.
 - **Floor and ceiling.** `backendReplicas` is the floor and `backendMaxReplicas`
@@ -1387,7 +2069,7 @@ the tier autoscale:
   minutes and removes one pod per 5, and Kubernetes removes the **highest
   ordinal**, not the idlest.
 - **Drain.** On SIGTERM the pod has already left the Service endpoints. It
-  waits up to `GRID_CHAT_DRAIN_SECONDS` (`backendDrainSeconds`) for the turns it
+  waits up to `CHAT_DRAIN_SECONDS` (`backendDrainSeconds`) for the turns it
   runs, cancelling what is left, while relays on other replicas keep streaming
   them. The grace period is that plus the endpoint wait and slack, so every
   rolling update also waits for the longest running turn, one pod at a time
@@ -1406,7 +2088,7 @@ them, and its checkpoints are in Postgres, so the next question on any replica
 picks it up. A replica holds no files that matter: the corpus is in SeaweedFS and
 a table, and its cache of corpus files is rebuilt on demand, so no replica's
 disappearance makes a document unreachable. Chat reads the cache only through
-`view_knowledge_image`, which fetches a missing PDF on demand.
+`look`, which fetches a missing PDF on demand.
 
 ### 6.5 Frontend tier — what actually bounds it
 
@@ -1424,21 +2106,29 @@ same number also told the scheduler each pod was tiny, so all six could land on
 one node — and `topologySpreadConstraints` is `ScheduleAnyway` (soft), so it
 would not have stopped that, defeating what the PDB and spread policy assume.
 
-Requests are now `500m` (trigger ≈ 350m, ~35% of the limit).
-`assertHpaTargetIsProportional` in `deploy/pulumi/src/config.ts` fails the
+Requests are now `925m` at a 38% target: the same 350m trigger (~35% of the
+limit), with the request at 1.5× the measured peak. `index-cpu-requests.spec.ts`
+pins each tier's trigger in millicores, so a request changes with its target.
+`assertHpaTargetIsProportional` in `deploy/pulumi/src/config/resources.ts` fails the
 preview if this ratio regresses. Tune from `kubectl top pods` — the invariant is
 `requests ≈ steady state`, `limits ≈ 2× requests`.
 
+`grid-oib:cpuRequestScale` (dev: `0.25`) shrinks every CPU request for
+scheduling only. To keep this divisor honest, the same helper
+(`src/config/cpu-requests.ts`) divides each CPU HPA and KEDA target by the
+scale, so 70% of 500m becomes 280% of 125m: the tier scales out at the same
+350m it would at scale 1. Limits and memory do not change.
+
 **2. A rolling update is a self-inflicted reconnect herd.** Every WebSocket on a
 draining pod is severed, and each re-upgrade resolves the session, runs FGA
-checks and reads budgets (ADR-0020). `GRID_WS_UPGRADE_RATE_LIMIT` does not cover
+checks and reads budgets (ADR-0020). `WS_UPGRADE_RATE_LIMIT` does not cover
 this: it is keyed on client IP, and the herd arrives from thousands of distinct
 IPs. Three bounds now apply — jittered client backoff
-(`frontends/ui/src/shared/utils/backoff.ts`), per-pod single-flight memoisation
-of the scope lookup (`GRID_WS_SCOPE_CACHE_TTL_MS`), and a global in-flight
+(`apps/workspace/shared/utils/backoff.ts`), per-pod single-flight memoisation
+of the scope lookup (`WS_SCOPE_CACHE_TTL_MS`), and a global in-flight
 ceiling that sheds with `503` + `Retry-After` rather than queueing
-(`GRID_WS_UPGRADE_MAX_INFLIGHT`). Covered by
-`frontends/ui/tests/gateway/ws-upgrade-admission.test.ts`.
+(`WS_UPGRADE_MAX_INFLIGHT`). Covered by
+`apps/workspace/tests/gateway/ws-upgrade-admission.test.ts`.
 
 **Known gap — CPU is the wrong signal for two of the three workloads.** Holding
 idle WebSockets is memory/fd/event-loop, not CPU; SSR awaiting the Python
@@ -1460,11 +2150,18 @@ emitted somewhere it can read; see §10.
   securityContext (`runAsNonRoot`, `allowPrivilegeEscalation: false`,
   `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`) — see
   `src/platform/security.ts`. Bootstrap Jobs get the same minus the fixed UID.
-  Third-party workloads (CNPG, SeaweedFS, Chroma, Dragonfly) keep their images'
-  own contexts, which is why the namespace stays at `baseline` not `restricted`.
+  Third-party workloads (CNPG, SeaweedFS, Dragonfly) keep their images'
+  own contexts (Qdrant runs as uid 1000 on a read-only root, `data/qdrant.ts`), which is why the namespace stays at `baseline` not `restricted`.
 - **NetworkPolicies** (`grid-oib:networkPolicies`, default **on**): a
   default-deny for ingress plus least-privilege allows — intra-namespace, the
-  edge (Envoy) to `frontend`/`seaweedfs`, and the CNPG operator to its pods.
+  edge (Envoy) to `frontend`/`seaweedfs`, and the CNPG operator to its pods:
+  `allow-cnpg-operator` selects pods carrying `cnpg.io/cluster` (instances and
+  a cluster's jobs), `allow-cnpg-operator-to-pooler` those carrying
+  `cnpg.io/poolerName` (the PgBouncers). Until 2026-11-18 it selected every pod
+  in the namespace, so `cnpg-system` could reach `code-runner`, `gotenberg` and
+  `clamav`; `src/app/code-runner.spec.ts` now evaluates every policy's selector
+  against the runner's labels and fails when any but `code-runner-agent-only`
+  admits ingress to it.
   Egress is deliberately open (the agent calls many external LLM/search APIs);
   tightening it is the one item that needs a live-cluster validation pass first.
   The exception is `gotenberg` (`gotenberg-frontend-only`): it parses untrusted
@@ -1475,6 +2172,18 @@ emitted somewhere it can read; see §10.
   With `networkPolicies` off that policy is gone; Gotenberg's
   `--libreoffice-deny-private-ips` and `--libreoffice-deny-public-ips` flags
   still refuse every URL LibreOffice would fetch.
+  `clamav` (`clamav-bff-only`, when `malwareScanEnabled`) is withheld from the
+  intra-namespace allow too: clamd authenticates nobody and opens hostile files
+  for a living, so it admits the frontend and the `bff-jobs` pool alone. Its
+  egress stays open, because freshclam fetches signatures from
+  `database.clamav.net`, a CDN no NetworkPolicy can name (ADR-0157).
+  `code-runner` (`code-runner-agent-only`, when `codeRunnerEnabled`) runs code
+  the agent wrote, so it is withheld from the intra-namespace allow, admits the
+  pods that run the agent's tools alone (the chat tier, `chat` and `aiq-agent`,
+  and `agent-worker`) on 8080, and has no egress at all, DNS included. The api
+  tier is not admitted: it runs only the agent's read tools. The pod also has no
+  service account token, no Secret, no environment from the platform and a
+  read-only root.
 - **Dragonfly authentication** (`grid-oib:dragonflyPassword` and
   `grid-oib:rateLimitStorePassword`, both **required**): `requirepass` on both
   instances, delivered as `DFLY_requirepass` from a Kubernetes Secret rather
@@ -1530,9 +2239,9 @@ emitted somewhere it can read; see §10.
   through the BFF, and nobody has measured what a compressor does to that
   stream. The S3 route serves presigned PDFs and images, which do not shrink.
 - **Static caching is the web image's job, not Envoy's.** The container runs
-  `frontends/web/runtime/server.mjs`, which sets `Cache-Control` on files that
-  exist: `/_astro/*` `public, max-age=31536000, immutable`, `/fonts/*` and
-  `/art/*` `public, max-age=604800, stale-while-revalidate=86400`, HTML left at
+  `apps/website/runtime/server.mjs`, which sets `Cache-Control` on files that
+  exist (`runtime/cache-control.mjs`): `/_astro/*` `public, max-age=31536000, immutable`,
+  `/media/*` `public, max-age=604800, stale-while-revalidate=86400`, HTML left at
   `public, max-age=0` with an ETag so every view revalidates. An HTTPRoute
   `ResponseHeaderModifier` would stamp the same header on a 404, and during a
   surge rollout a new page can request an asset from an old pod that does not
@@ -1557,7 +2266,7 @@ reasoning; the tier modules only pick a profile.
 | `terminationGracePeriodSeconds: 30` | SIGKILL mid-drain | per-tier grace budgets, and for research workers an operator knob (below) |
 
 **The one that mattered most.** The research worker stops claiming on SIGTERM
-and then *awaits its in-flight jobs* (`aiq_api/jobs/worker.py`). Deep-research
+and then *awaits its in-flight jobs* (`agent_host/jobs/worker.py`). Deep-research
 runs take minutes, so the 30s default killed them — every deploy, every node
 drain, silently. `grid-oib:agentWorkerDrainSeconds` (default 600, staging 180)
 is now that budget, and the pod's grace period is that plus 30 s to give back
@@ -1578,7 +2287,7 @@ so a rotation changes the pod template and triggers an ordinary, gated rolling
 update. The digest is a one-way SHA-256 and is deliberately *not* marked secret,
 so `pulumi preview` shows you the restart before you approve it.
 
-**Frontend WebSocket drain.** `server.js` honours `GRID_SHUTDOWN_DRAIN_MS` (set
+**Frontend WebSocket drain.** `server.js` honours `SHUTDOWN_DRAIN_MS` (set
 to 30s by the deployment; 2s locally). On SIGTERM it starts failing
 `/api/healthz`, refuses new WebSocket upgrades, and lets in-flight streaming
 answers finish. The pod's grace period (60s) covers preStop + that drain.
@@ -1621,7 +2330,7 @@ whether the user notices, and that is a client-side budget: the reconnect curve
 of the chat socket used to allow 3 attempts, i.e. it surrendered ~4–7 seconds
 after the drop and put "Unable to connect to the server" in front of every open
 chat on every deploy. It is now sized to outlast a roll of both tiers
-(`frontends/ui/src/adapters/api/turn-socket.ts`: 12 attempts ≈ 2–4 min,
+(`apps/workspace/ui/adapters/api/turn-socket.ts`: 12 attempts ≈ 2–4 min,
 jittered), and the reopened socket re-attaches a running turn from its last
 `seq`. Anything longer than that is a genuinely wedged rollout and should still
 surface as an error.
@@ -1645,8 +2354,9 @@ find, because a from-scratch plan cannot show them:
   `replicas`, `ordinals`, `template`, `updateStrategy`,
   `persistentVolumeClaimRetentionPolicy` and `minReadySeconds` to change in
   place. Setting `podManagementPolicy` — even to the value it already has —
-  makes Pulumi plan a **replace** of seaweedfs and chroma. It is left unset
-  (`OrderedReady` is the default anyway) and the policy pack now blocks it.
+  makes Pulumi plan a **replace** of seaweedfs and clickhouse. It is left unset
+  (`OrderedReady` is the default anyway) and the policy pack now blocks it. The
+  one exception is `qdrant`, created with `Parallel` and never changed.
 - **Do not flip a live Deployment to `Recreate`.** The API server defaults
   `spec.strategy.rollingUpdate` on every RollingUpdate Deployment, and
   server-side apply will not remove a field this program never owned, so the
@@ -1654,7 +2364,7 @@ find, because a from-scratch plan cannot show them:
   not be specified when strategy type is 'Recreate'`. Use `surgeRollout`
   instead, or clear the defaulted field first with
   `kubectl -n grid patch deploy <name> --type=json -p '[{"op":"remove","path":"/spec/strategy/rollingUpdate"}]'`.
-  Only purger and skill-scheduler use `Recreate`, and both were already on it.
+  Only the purger uses `Recreate`, and it was already on it.
 
 **Verifying a rollout**
 
@@ -1687,23 +2397,23 @@ incident.
 
 | Policy | Level | Blocks |
 |---|---|---|
-| `deployment-rollout-gated` | mandatory | a Deployment with no `minReadySeconds` / `progressDeadlineSeconds` |
-| `deployment-no-capacity-dip` | mandatory | `maxUnavailable != 0`, or `Recreate` on a multi-replica tier |
+| `deployment-rollout-gated` | mandatory | a Deployment with no `minReadySeconds`. `progressDeadlineSeconds` is not required: apps/v1 defaults it to 600, and our tiers set their own (`rollout.ts`). A vendor manifest's controller that serves nothing is exempt by name (`UPSTREAM_SOAK_EXEMPT`) |
+| `deployment-no-capacity-dip` | mandatory | `maxUnavailable != 0`, or `Recreate` on a multi-replica tier. An unset `maxUnavailable` at one replica passes: the 25% default rounds down to 0 |
 | `statefulset-rollout-gated` | mandatory | `updateStrategy: OnDelete` (updates the template and rolls nothing), or no soak |
 | `statefulset-no-immutable-field-writes` | mandatory | writing `podManagementPolicy` — immutable, so on a live StatefulSet it plans a **replace**, not an update |
 | `workload-graceful-termination` | mandatory | an unstated (or <5s) `terminationGracePeriodSeconds` |
 | `container-resources-bounded` | mandatory | a container missing CPU/memory requests or limits (autoscaler prerequisite, §1) |
 | `moving-tag-must-repull` | mandatory | a `latest`/untagged image without `imagePullPolicy: Always` |
 | `prefer-immutable-image-tags` | advisory | any moving tag (currently: the app images on the stack default, SeaweedFS, Dragonfly) |
-| `workload-health-probes` | advisory | a container with no probe at all (purger + scheduler are the accepted exceptions) |
+| `workload-health-probes` | advisory | a container with no probe at all (the purger is the accepted exception) |
 
 A `mandatory` violation fails the plan **before anything touches the cluster**.
 Helm-rendered charts (cert-manager, Envoy Gateway, CNPG) arrive as a single
 opaque `Release` resource and are out of scope by construction.
 
 ```bash
-cd deploy/pulumi/policy && npm ci      # once
-cd .. && pulumi preview --policy-pack ./policy
+task infra:install   # once
+cd deploy/pulumi && pulumi preview --policy-pack ./policy
 ```
 
 ## 7d. Protected resources
@@ -1715,9 +2425,20 @@ re-running `pulumi up`:
 - the **CloudNativePG `Cluster`** — the operator owns its PVCs, so deleting the
   CR destroys every database, irreversibly on a `Delete`-reclaim StorageClass
   and completely when `pgBackupsEnabled` is off;
-- the **SeaweedFS** and **Chroma** StatefulSets — their PVCs are pinned
+- the **SeaweedFS** and **Qdrant** StatefulSets — their PVCs are pinned
   `Retain`, but a delete/replace is still a full outage for object storage and
   the vector index.
+
+Removing a protected resource from the program fails the `up` the same way.
+The release that replaced Chroma with Qdrant deleted the `chroma`
+StatefulSet, so a stack with this on had to unprotect it first; its claim
+`data-chroma-0` was never a Pulumi resource. The same release also replaces the **SeaweedFS**
+StatefulSet: the `grid-qdrant` identity changes the rendered `s3.json`, so the
+plan re-creates the Secret and the StatefulSet that mounts it. Unprotect that
+one too
+(`pulumi state unprotect 'urn:pulumi:prod::grid-oib::kubernetes:apps/v1:StatefulSet::seaweedfs'`)
+or the plan stops there. Its claim is `Retain` as well, so only the pod is
+re-created: object storage is down for the minute or two it takes to come back.
 
 Pulumi refuses to delete or replace a protected resource, so a stray rename, an
 accidental immutable-field change, or a `pulumi destroy` fails loudly with the
@@ -1742,21 +2463,22 @@ Three things are true of this whole table and are easy to miss:
 - **Encryption at rest and encryption in transit are different questions.** A
   store can be authenticated and still speak cleartext on the wire.
 - **The PVCs underneath everything are the base layer.** If they are not
-  encrypted (see below), then "at rest" for Postgres, SeaweedFS and Chroma all
+  encrypted (see below), then "at rest" for Postgres, SeaweedFS and Qdrant all
   bottom out at the same unencrypted disk.
 
 ### At rest
 
 | Store | Encrypted? | Detail |
 |---|---|---|
-| BYOK LLM credentials | **Yes** | WorkOS Vault (`byokSecretBackend`), or AES-256-GCM under `GRID_BYOK_LOCAL_KEK` in the local backend. ADR-0022. |
-| DB-claimed job payloads | **Yes** | AES-256-GCM under `GRID_JOB_PAYLOAD_KEK`; they carry the user auth token. The deploy refuses to run without the KEK unless `allowPlaintextJobPayloads` opts out. |
+| BYOK LLM credentials | **Yes** | WorkOS Vault (`byokSecretBackend`), or AES-256-GCM under `BYOK_LOCAL_KEK` in the local backend. ADR-0022. |
+| DB-claimed job payloads | **Yes** | AES-256-GCM under `JOB_PAYLOAD_KEK`; they carry the user auth token. The deploy refuses to run without the KEK unless `allowPlaintextJobPayloads` opts out. |
 | SeaweedFS chunk data | **Yes — and what it protects depends on the topology** | `-filer.encryptVolumeData` (`seaweedfsEncryptVolumeData`, default **on**). Per-chunk AES-256-GCM, **new writes only** — objects written before it was enabled stay plaintext, and there is no bulk-encrypt tool. The per-chunk keys live in the **filer metadata store**, so where that store is decides what the feature is worth. Under `seaweedfsTopology: single` (and under `split` with `seaweedfsFilerStore: leveldb`) the store sits on a PVC in the same cluster — on `single`, the *same* PVC as the volume data — so anyone who obtains the volume obtains the keys beside it: this is crypto-erasure, not disk-theft protection. Under `split` with the Postgres store the keys move to a separate database on separate disks reachable with a different credential, which is what makes it at-rest protection. `pulumi up` warns in the configurations where it is not. ADR-0042, ADR-0043. |
 | Postgres data files (tables, indexes, WAL on disk) | **No** | Postgres has no native TDE. Confidentiality at rest here is entirely the PVC's (see below). |
-| **Postgres PITR archive** (`pgBackupsEnabled`) | **No by default** | The archive is a byte-for-byte copy of all three databases — every conversation, every LangGraph checkpoint, the whole `grid_app` schema, WAL included. `pgBackupEncryption` (`AES256` \| `aws:kms`) sets CloudNativePG's `barmanObjectStore.{wal,data}.encryption`, which becomes an SSE request header. **It is refused when the destination is the in-cluster SeaweedFS**, because SeaweedFS has no SSE at all on the pinned 3.80 image (SSE-S3/KMS/C first appear in 3.97, and this program configures no KMS for them on any image): it would answer `200` and store plaintext while the Cluster spec read `encryption: AES256`. So the archive is encrypted **only** when it goes to an external S3 destination that documents SSE support *and* `pgBackupEncryption` is set. With the default in-cluster destination it is as protected as the SeaweedFS volumes under it, and no more. `pulumi up` warns on every deploy in that state. |
+| **Postgres PITR archive** (`pgBackupsEnabled`) | **No by default** | The archive is a byte-for-byte copy of all three databases — every conversation, every LangGraph checkpoint, the whole `app` schema, WAL included. `pgBackupEncryption` (`AES256` \| `aws:kms`) sets CloudNativePG's `barmanObjectStore.{wal,data}.encryption`, which becomes an SSE request header. **It is refused when the destination is the in-cluster SeaweedFS**, because SeaweedFS has no SSE at all on the pinned 3.80 image (SSE-S3/KMS/C first appear in 3.97, and this program configures no KMS for them on any image): it would answer `200` and store plaintext while the Cluster spec read `encryption: AES256`. So the archive is encrypted **only** when it goes to an external S3 destination that documents SSE support *and* `pgBackupEncryption` is set. With the default in-cluster destination it is as protected as the SeaweedFS volumes under it, and no more. `pulumi up` warns on every deploy in that state. |
 | SeaweedFS offsite documents backup (`seaweedfsBackupEnabled`) | **Destination's problem** | The mirror is pushed over `https://` (enforced at config load), so it is encrypted in transit. Whether the target bucket encrypts at rest is a property of that bucket, which this program does not configure. |
-| **SeaweedFS filer namespace** (`split` + `seaweedfsFilerStore: postgres`) | **No — and it is the key store** | The `seaweedfs_filer` database holds a decryption key for every encrypted chunk in the object store, in ordinary Postgres rows with no application-level encryption. Confidentiality at rest is the PVC's, exactly as for the three application databases. It is separated by *credential* rather than by encryption: its own role, its own database, `CONNECT` revoked from `PUBLIC`, so the application logins cannot reach it and it cannot reach `grid_app`. Its inclusion in the PITR archive is the reason the `pgBackupEncryption` row above matters more than it used to. ADR-0043. |
-| Chroma vector store | **No** | Persisted on a PVC, no application-level encryption. Embeddings are derived from document text and should be treated as sensitive. |
+| **SeaweedFS filer namespace** (`split` + `seaweedfsFilerStore: postgres`) | **No — and it is the key store** | The `seaweedfs_filer` database holds a decryption key for every encrypted chunk in the object store, in ordinary Postgres rows with no application-level encryption. Confidentiality at rest is the PVC's, exactly as for the three application databases. It is separated by *credential* rather than by encryption: its own role, its own database, `CONNECT` revoked from `PUBLIC`, so the application logins cannot reach it and it cannot reach `app`. Its inclusion in the PITR archive is the reason the `pgBackupEncryption` row above matters more than it used to. ADR-0043. |
+| Qdrant vector store | **No** | Persisted on a PVC per peer, no application-level encryption. It holds every office's chunk text beside the embeddings, so treat it as sensitive as the documents. Its shard snapshots in the `qdrant-snapshots` bucket inherit SeaweedFS's chunk encryption. |
+| Retained Chroma volume (`data-chroma-0`, where not yet deleted) | **No** | The retired store's PVC, unmounted since the release that removed Chroma: the same chunk text and embeddings. Nothing reads it; delete it where `kubectl -n grid get pvc data-chroma-0` still finds it. |
 | Kubernetes Secrets in etcd | **Unknown to this repo — operator action** | Every credential above (DSNs, S3 keys, the KEKs themselves, the Dragonfly passwords) is a Kubernetes Secret, which is **base64, not encryption**. Encrypting them at rest needs an `EncryptionConfiguration` on the API server, which is a control-plane file on a managed cluster and is not reachable from this program. **Ask the provider whether etcd encryption-at-rest is enabled**, and treat the answer as the ceiling on every "encrypted" row in this table — the KEKs are stored there. |
 | **PVCs (all of them)** | **Unknown to this repo — operator action** | The StorageClass is provider-supplied (`grid-oib:storageClass`, e.g. `premium` / `single-replica`, Lightbits NVMe/TCP) and **nothing in this repo creates a StorageClass**. Kubernetes has no per-PVC encryption field: whether volumes are encrypted is decided by the StorageClass's `parameters`, which are fixed when the class is created. There is therefore no config key here that could enable it, and adding one would be a setting that does nothing. **Operator action:** obtain (or have the provider create) an encrypted StorageClass and point `grid-oib:storageClass` at it; `kubectl get storageclass <name> -o yaml` shows the parameters actually in force. This remains the control that actually matches "encrypted at rest", and it is the one ADR-0042 named as the better answer than volume-chunk encryption. |
 
@@ -1773,8 +2495,10 @@ Three things are true of this whole table and are easy to miss:
 | Frontend → backend (WebSocket chat) | **No** | `ws://` to the `chat` role (`BACKEND_CHAT_URL`), per-replica via the headless service (ADR-0028 conversation affinity). This is the full chat transport, including prompts and answers. |
 | Producers → OTel Collector, Collector → Langfuse | **No** | Plain OTLP on `http://otel-collector:4318`, and the collector's export to `http://langfuse-web:3000`. This traffic carries **prompts, retrieved snippets, LLM output and live presigned S3 URLs**, so it is the most sensitive plaintext channel in the namespace; Langfuse's store is likewise kept off-limits only by NetworkPolicy, which is why `langfuseEnabled` refuses to deploy with `networkPolicies=false`. |
 | Frontend and `bff-jobs` → Gotenberg | **No, and unauthenticated** | `http://gotenberg:3000`. It carries the bytes of every office file converted, and anyone who can reach it can have LibreOffice parse a file of their choosing. NetworkPolicy admits the frontend and the `bff-jobs` pool only. |
-| App → Chroma | **No, and unauthenticated** | `http://chroma:8000`, no credentials of any kind. Any pod that can reach it can read or delete every tenant's vectors. NetworkPolicy is the only control. |
-| Cluster egress (OpenRouter, Tavily, WorkOS, GitHub) | **Yes** | All HTTPS. |
+| Chat tier and `agent-worker` → code runner | **No, and unauthenticated** | `http://code-runner:8080`, when `codeRunnerEnabled`. It carries the module the agent wrote and the files handed to the run, and anyone who can reach it can run code of their choosing in an isolate with no network. NetworkPolicy admits the chat tier and `agent-worker` only (`code-runner-agent-only`). |
+| Frontend and `bff-jobs` → ClamAV | **No, and unauthenticated** | `tcp://clamav:3310`, when `malwareScanEnabled`. It carries every attachment and raw message scanned, and anyone who can reach it can have clamd parse a file of their choosing. NetworkPolicy admits the frontend and the `bff-jobs` pool only (ADR-0157). |
+| App → Qdrant | **No, but authenticated** | `http://qdrant.grid.svc.cluster.local:6333` (and gRPC 6334) with the read-write API key, which an observer of the pod network could read off the wire. NetworkPolicy admits the named callers only (`allow-app-to-qdrant`); the peers' p2p traffic (6335) is plaintext too, between the peers alone (`qdrant-peers`). The keyless metrics port (6336) admits the collector alone. |
+| Cluster egress (OpenRouter, Tavily, WorkOS, GitHub, from the frontend komoot's public Photon at `photon.komoot.io`, ADR-0151, and with the malware scanner `database.clamav.net`) | **Yes** | All HTTPS. The geocoder call carries every address typed into the project dialog. |
 
 Everything in the "No" rows above is confined to the pod network of a
 single-tenant namespace, and the intra-namespace NetworkPolicy is what bounds
@@ -1789,7 +2513,7 @@ deliberate non-goal here (§10), not an oversight.
 **green CI push run** on `develop`: a run that passed every check and tagged
 the commit's three images ([ci.md](../contributing/ci.md#images-and-deploys)).
 Before `pulumi up` it runs a **preflight** that the committed stack file is
-configured (see below), `tsc --noEmit` (typed manifests), and two checks on the
+configured (see below), `bun run typecheck` (tsrs: typed manifests, TypeScript 7.1), and two checks on the
 *same commit* the apply runs: `scripts/validate-crs.mjs` (schema-validates
 every CustomResource against the real upstream CRD schemas) and the
 **CrossGuard policy pack** (§7c). The plan is previewed with the same image
@@ -1828,17 +2552,41 @@ or an `environment:` import of `grid-oib/dev` — so an unconfigured or
 uncommitted `Pulumi.dev.yaml` fails there, with instructions. The
 **`PULUMI_ACCESS_TOKEN`** is Pulumi Cloud state that the
 preflight cannot see; a missing one fails later, when the gates and the apply
-call Pulumi Cloud. Two more infrastructure
-prerequisites: the `blacksmith-*` runner integration, and the `staging` GitHub
+call Pulumi Cloud. One more infrastructure prerequisite: the `staging` GitHub
 environment (created on first run; note that adding required reviewers to it
 turns the "automatic" deploy into an approval-gated one).
+
+### CI runners in the dev cluster (`ciRunnersEnabled`, ADR-0184)
+
+Off by default, and meant for the dev stack only. When on, the program installs
+GitHub's actions-runner-controller (`arc-systems`) and one runner scale set
+(`arc-runners`) that CI jobs reach with
+`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`: set the repository variable
+`CI_RUNNER` to the scale set's name to move them, unset it to move them back.
+The code is `deploy/pulumi/src/platform/ci-runners.ts`; the keys are in
+[the program's README](../../deploy/pulumi/README.md#configuration-reference).
+
+Every runner runs a pull request's code, so it runs in ARC's plain mode (no
+Docker daemon, no container hooks, no privileged pod), as a non-root user with
+no service-account token and every capability dropped, behind a NetworkPolicy
+that allows the internet and cluster DNS and nothing else: no address in 10/8,
+172.16/12, 192.168/16, 100.64/10, 169.254/16 or 127/8, so none of staging's
+services and not the metadata endpoint. The program refuses to plan the runners
+without `networkPolicies`. Their PriorityClass, `ci-runner`, is below every
+other pod's and never preempts: staging evicts a runner, never the reverse.
+
+On a public repository a fork's pull request can name the scale set in its own
+copy of a workflow. While the repository is public, every outside contributor's
+run waits for a maintainer's approval (Settings → Actions → General), and that
+setting holds before the deploy that registers the scale set. The rollout order
+is in ADR-0184.
 
 ### What has been validated without the provider cluster
 
 The full program was smoke-deployed against a real single-node cluster on the
 provider's exact Kubernetes version (**v1.33.9**), with NetworkPolicies
 enforced and prod-shaped config (backups on, shared
-Chroma):
+Chroma, the vector store of the time):
 
 - **Green end-to-end:** namespaces, NetworkPolicies, cert-manager (Gateway
   integration up after the Envoy-Gateway CRD ordering), Envoy Gateway
@@ -1861,7 +2609,7 @@ Chroma):
 > **The Aspire dashboard is retired.** It was an in-memory ring buffer that a
 > restart emptied, with no alerting, behind its own host and a Connect
 > application. Traces now live in Langfuse (§9b), logs go to PostHog, and
-> nothing in the cluster consumes metrics. A stack that still carries the
+> nothing in the cluster stores or evaluates metrics. A stack that still carries the
 > dashboard's keys (`otelPrimaryApiKey`, `otelDomain`, `dashboardImage`,
 > `dashboardMaxLogCount`, `dashboardMaxTraceCount`) ignores them; remove them
 > from the stack file. The next `pulumi up` deletes the dashboard, its
@@ -1876,7 +2624,7 @@ Chroma):
 > it. The `err2issue*` and `feedbackIssues*` keys are ignored; the next
 > `pulumi up` deletes the sink's Deployment, Secret and NetworkPolicy and the
 > collector's `logs/err2issue` pipeline, and the frontend loses
-> `GRID_GITHUB_TOKEN` and `GRID_FEEDBACK_ISSUES_REPO`. Delete the ESC secrets
+> `GITHUB_TOKEN` and `FEEDBACK_ISSUES_REPO`. Delete the ESC secrets
 > `err2issueGithubToken` and `err2issueAnthropicApiKey` and revoke the PAT.
 
 **Gating:** `grid-oib:observabilityEnabled` (default `true`) is the product
@@ -1887,46 +2635,104 @@ nothing else:
 |---|---|---|
 | Langfuse (§9b) | traces | `langfuseEnabled` and its credentials |
 | PostHog Logs | logs | `posthogLogsEnabled` plus `posthogHost` and `posthogProjectToken` |
+| PostHog Metrics | metrics | `posthogMetricsEnabled` plus `posthogHost` and `posthogProjectToken` |
+| PostHog Tracing | traces of the Next tiers | `posthogTracesEnabled` plus `posthogHost` and `posthogProjectToken` |
 
-With neither `pulumi preview` logs a warning and nothing is deployed: no
+With none of them `pulumi preview` logs a warning and nothing is deployed: no
 collector, and no `OTEL_*` env on any producer (so the frontend's
 `src/instrumentation.ts` no-ops). Producers pointed at an absent collector would
 only retry exports forever.
 
-The stack deploys one component:
+The stack deploys two components, the topology the OpenTelemetry Helm charts
+call gateway and agent:
 
-- **`otel-collector`** (`deploy/pulumi/src/platform/otel-collector.ts`) — an
-  OpenTelemetry Collector that is the cluster's single OTLP ingestion point.
-  All producers send plain OTLP in-cluster; the collector batches, applies
-  memory back-pressure, and is the ONLY holder of the credentials its consumers
-  need (Langfuse's ingestion key, by `secretKeyRef`). Swapping or adding a
-  backend is a collector-config change, not an app change.
+- **`otel-collector`** (`deploy/pulumi/src/platform/otel-collector.ts`), the
+  gateway: one replica, the cluster's single OTLP ingestion point and the only
+  thing that exports out of it. All producers, the agents included, send plain
+  OTLP in-cluster; the collector batches, applies memory back-pressure, and is
+  the ONLY holder of the credentials its consumers need (Langfuse's ingestion
+  key, by `secretKeyRef`). With PostHog metrics on it also reads workload
+  state from the API (`k8s_cluster`), which is why it is one replica: a second
+  would report every workload twice.
+- **`otel-agent`** (`deploy/pulumi/src/platform/otel-agent.ts`), a DaemonSet on
+  every node, deployed only with PostHog metrics on. It reads its node's
+  kubelet (`kubelet_stats`) and scrapes the annotated pods scheduled on its node
+  (`prometheus/pods`), and sends both to the gateway. It holds no credential.
+- **`otel-logs`** (`deploy/pulumi/src/platform/log-shipper.ts`), a DaemonSet on
+  every node in its own namespace `observability`, deployed with PostHog logs
+  on (`grid-oib:namespace` may not be `observability`; `loadConfig` refuses it). It tails the container logs of the app namespaces and sends them to the
+  gateway (below, "Container logs and Kubernetes events"). It holds no PostHog
+  token; it mounts a Kubernetes service-account token, to read pod metadata.
+
+The config each one runs is composed from one fragment per consumer or source
+(`collector-config.ts`), which also holds the invariants every collector
+carries: a `nop` pipeline for each OTLP signal nothing consumes,
+`memory_limiter` first and `batch` last in every pipeline, no component
+declared twice. Swapping or adding a backend is a fragment in the gateway, not
+an app change. `collector-validate.spec.ts` runs every config the program can
+render through the pinned collector's own `validate` (CI's infra job installs
+the binary).
 
 **Signals actually emitted today** (ADR-0029 Amendment 3): traces from
-grid-aiq-agent and grid-agent-worker (NAT tracing exporter); the BFF registers
-no trace provider (below); logs from all five tiers - the Python tiers via the
-`otelcollector_logs` NAT logging method
-(`src/aiq_agent/observability/otlp_logging_method.py`, attaches to the root
-logger) and the Node tiers (grid-ui, skill-scheduler, purger) via the
-`frontends/ui/observability/otel-logs.js` console bridge. **Metrics: none.** The
-collector has no metrics pipeline and no process installs a meter provider. The
-instruments (`grid.queue.*`, `grid.provider.*`, `grid.http.*`, `grid.boot.*`)
-still exist and are no-ops until a sink is chosen for them; the Aspire dashboard
-was their only one. Until then, queue depth and age are
-readable from Postgres, which is where the KEDA scalers read them.
+backend-chat and grid-agent-worker (the agent runtime's tracing exporter), to Langfuse;
+request traces from the Next tiers (grid-ui, grid-bff-jobs) to PostHog Tracing
+(below); logs from all five tiers - the Python tiers via the
+`otelcollector_logs` logging method
+(`packages/agent/src/agent/observability/otlp_logging_method.py`, attaches to the root
+logger) and the Node tiers (grid-ui, bff-jobs, purger) via the
+`apps/workspace/observability/otel-logs.js` console bridge. **Metrics, every
+one of them, to PostHog Metrics** ([ADR-0119](../adr/0119-every-metric-goes-to-posthog-through-the-collector.md),
+[`observability/metrics.md`](../observability/metrics.md) for the catalogue):
+
+- *The application meters.* Every Python process installs one meter provider,
+  once (`packages/agent/src/agent/observability/otlp_metrics.py`), so the `grid.queue.*`,
+  `grid.provider.*` and `grid.boot.*` instruments report; the Node tiers
+  install theirs at start (`apps/workspace/observability/otel-metrics.js`) with
+  event loop delay and memory, and the gateway in `server.js` records
+  `http.server.request.duration`.
+- *The cluster.* Each node's agent reads its kubelet (node, pod, container and
+  volume CPU, memory, network and filesystem) and scrapes the pods on its node
+  annotated `prometheus.io/scrape: "true"`; the gateway reads workload state
+  (pod phases and restarts, availability, HPAs, jobs, node conditions).
+- *Qdrant.* The gateway's `prometheus/qdrant` receiver scrapes every peer's
+  keyless metrics port (6336) by headless name every 30 s (job `qdrant`, label
+  `peer`). Those series go to PostHog with the rest, and are also re-exposed on
+  `otel-collector:8889/metrics` for the alert rules in the
+  `qdrant-alert-rules` ConfigMap; `kubectl port-forward svc/otel-collector
+  8889` reads them by hand ([`qdrant-runbook.md`](qdrant-runbook.md)).
+  A peer down for 15 minutes is a row of the data-store alert in PostHog
+  ([`metrics.md`](../observability/metrics.md#alerts), created disabled until
+  metrics arrive). **The finer Qdrant rules are still not active on any stack,
+  and connecting them is a precondition for prod**: they are PromQL, which
+  PostHog does not evaluate, so either point a `vmalert` at
+  `otel-collector:8889` and load `qdrant.rules.yaml`, or rewrite them as rows
+  of that alert. The runbook's "Alerts" says how and how to prove it pages
+  someone.
+
+The gateway stamps `deployment.environment.name` with the stack on every
+series, so dev and prod stay apart in the one PostHog project. Application and
+scraped series also carry `service.name` (the tier, or the scraped workload's
+`app.kubernetes.io/name`); the kubelet and cluster-state series are named by
+their `k8s.*` resource attributes instead.
 
 ```text
-grid-ui / grid-aiq-agent / grid-agent-worker / grid-skill-scheduler / grid-purger
-        │  plain OTLP (in-cluster, no key)
+grid-ui / backend-chat / grid-agent-worker / grid-bff-jobs / grid-purger
+        │  plain OTLP (in-cluster, no key): traces, logs, metrics
         ▼
-  otel-collector ──▶ traces ──▶ Langfuse
-                 ──▶ logs   ──▶ PostHog (WARN+)
+  otel-collector ──▶ traces  ──▶ Langfuse
+   (gateway)     ──▶ logs    ──▶ PostHog Logs (WARN+)
+     ▲  ▲  ▲     ──▶ metrics ──▶ PostHog Metrics   (+ Qdrant on :8889)
+     │  │  └── k8s_cluster: workload state from the API
+     │  └───── scrape every 30 s: qdrant-0 / qdrant-1 / qdrant-2 (port 6336)
+     │ OTLP
+  otel-agent (one per node) ◀── its kubelet (:10250) and its annotated pods
+     │ OTLP
+  otel-logs (one per node, ns observability) ◀── /var/log/pods of grid, background-work, cms
 ```
 
 A signal no consumer takes ends in the collector's own `nop` exporter, because
 the OTLP receiver answers a signal that has no pipeline with an error that every
-producer would log on each export. The exporter is declared only when a pipeline
-needs it.
+producer would log on each export.
 
 **Log consumer.** The collector's logs signal has one consumer, on a pipeline of
 its own so that a second consumer added later never inherits its severity
@@ -1934,19 +2740,56 @@ filter:
 
 | Pipeline | Exporter | Filter | Switch |
 |---|---|---|---|
-| `logs/posthog` | `otlp_http/posthog` | below WARN dropped (`severity_number < 13`, records without a severity too) | `posthogLogsEnabled` (default `true`) plus `posthogHost` and `posthogProjectToken` (both default to Piloti's project; an empty `posthogHost` opts the stack out) |
+| `logs/posthog` | `otlp_http/posthog` | below WARN dropped (`severity_number < 13`, records without a severity too); then `transform/posthog_redact` withholds the text: the body keeps only a leading `[area]` tag, attributes only code location, exception and error type and HTTP status (`POSTHOG_LOG_ATTRIBUTES`; positive control `posthog-log-redaction.spec.ts`); `resource/logs_environment` names the stack in `deployment.environment.name`, as on metrics and traces, so a query reads `resource_attributes['deployment.environment.name'] = 'prod'` (logs before 2026-11-17 have none) | `posthogLogsEnabled` (default `true`) plus `posthogHost` and `posthogProjectToken` (both default to the platform's project; an empty `posthogHost` opts the stack out) |
+
+**Container logs and Kubernetes events** reach the same exporter on two more
+pipelines, so a failed rollout can be read in PostHog
+([`observability/debug-a-failed-rollout.md`](../observability/debug-a-failed-rollout.md)):
+
+| Pipeline | Source | What it keeps |
+|---|---|---|
+| `logs/containers` | OTLP from `otel-logs` on a port of its own, 4319 (`otlp/shipper`), which marks every row `collector.log.source=container`; the SDK pipeline reads only 4318, so an SDK row goes through the redaction whatever it claims to be | the line as written. The shipper's `filelog/pods` reads `/var/log/pods/<ns>_*` for `appNamespaces(cfg)` only, skips the OTLP-instrumented containers (`LOG_SHIPPER.otlpInstrumentedContainers`; `log-shipper.spec.ts` fails if a container with `OTEL_EXPORTER_OTLP_ENDPOINT` is missing from it), the collectors and the noisy stores; the `container` parser and `k8sattributes` stamp `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name`, `k8s.deployment.name`, and `service.name` is the container name. Debug dropped, warn and above kept, info sampled at 10%, lines cut at 16 KiB after CRI recombination. `k8s.deployment.name` is best effort: a new pod's first lines can come before `k8sattributes` has seen the pod, and carry the path's pod name only |
+| `logs/k8s_events` | `k8sobjects/events` on the gateway: a watch on `events.k8s.io` events in the app namespaces | one row per watch notification, so an event that repeats comes again with its count raised (`k8s.event.count`, from `series.count`) (Warning as warn, Normal as info), body the note, attributes `k8s.event.reason`, `k8s.event.type`, `k8s.object.kind`, `k8s.object.name`; `service.name` `k8s-events`, `k8s.pod.name` on the resource for a pod's events. Deletions dropped |
+
+Excluding the instrumented containers rather than filtering their stdout keeps
+the redaction whole (their stdout carries office text) and costs only their
+pre-SDK crash output, which the events cover (`BackOff`, `Unhealthy`). The
+shipper lives in its own namespace because a `hostPath` volume is refused by the
+app namespace's `baseline` admission: `observability` enforces `privileged` and
+warns at `baseline`, and the pod itself runs as UID 10001 with no capabilities,
+a read-only root, and group 0 only to read the kubelet's `0640 root:root` files.
+It reads pod metadata through a ClusterRole of get/list/watch on pods,
+namespaces and replicasets; `allow-log-shipper-to-collector` lets it through the
+app namespace's default-deny to port 4319. The events are read by the gateway
+alone, which is one replica (a second would ship every event twice; a surge
+rollout overlaps for seconds), through a Role of get/list/watch on events in
+each app namespace, bound to `otel-collector`.
 
 PostHog Logs takes `{posthogHost}/i/v1/logs` with `Authorization: Bearer
 <project token>`. The token is PostHog's public `phc_` key, the same one the
 browser bundle carries, so it sits in the collector ConfigMap as plain config:
-no env var and no secret checksum on the pod. Only logs go: LLM traces reach
-PostHog through Langfuse's own integration, and nothing sends metrics. The WARN
+no env var on the pod. The collector reads its config once, at start, so the
+pod template carries a digest of it (with the Langfuse key's): a changed token,
+or a changed Qdrant peer count, rolls the collector. No traces go: LLM traces reach
+PostHog through Langfuse's own integration. The WARN
 floor and the 1000-batch bounded queue are what keep the signal inside
 PostHog's 10 GB free tier and a PostHog outage out of the rest of the
-collector. Not done: the `k8sattributes` processor (pod, namespace and node
-attributes), because it needs a ServiceAccount with `pods`/`namespaces` read
-RBAC and the collector pod deliberately mounts no API token; `service.name`
-already tells the tiers apart.
+collector. Not done: the `k8sattributes` processor on application signals;
+the producers already name their pod (`service.instance.id`) and tier
+(`service.name`).
+
+**Metrics consumer.** `metrics/posthog` on the gateway, exporter
+`otlp_http/posthog_metrics` to `{posthogHost}/i/v1/metrics`, the same bearer
+token, its own bounded queue. Its receivers are the OTLP receiver (the tiers
+and the agents), `k8s_cluster` and, with Qdrant deployed, `prometheus/qdrant`.
+Switch: `posthogMetricsEnabled` (default `true`), with the same dependencies as
+the logs; it also deploys the agents. With it on the gateway runs as the
+`otel-collector` ServiceAccount and the agents as `otel-agent`, each bound to
+a ClusterRole of get/list/watch rules (`collector-identity.ts`); with it off
+the gateway mounts no API token, as before. The agents reach each kubelet on
+its host IP, port 10250, with the service account's token and
+`insecure_skip_verify` (a kubelet's serving certificate is self-signed and
+names no IP).
 
 Egress needs no NetworkPolicy change: egress is open by design
 (`network-policies.ts`), so the collector, the frontend and the Python tiers
@@ -1963,7 +2806,9 @@ because they are literal env values in the pod template.
 ### The platform Connect application
 
 Langfuse's route is gated at the edge, and its UI signs in, against a
-**dedicated WorkOS Connect application**, not the app's AuthKit client. That is
+**dedicated WorkOS Connect application**, not the app's AuthKit client. The
+Qdrant dashboard's route, on by default on every stack with this application, is gated by
+the same application, for the operator permission alone. That is
 a hard requirement, not a preference: WorkOS's `/user_management/*` endpoints
 read client credentials only from the request body, while Envoy Gateway
 hardcodes HTTP Basic for the token exchange, so that pairing fails at the
@@ -1984,7 +2829,7 @@ matching scope.
 > **Bare membership of the platform org is not enough**, and neither is the
 > `org-platform-owner` role on its own if the permission is not attached to it.
 > If nobody holds `platform:organizations:view`, nobody can open Langfuse.
-> `GRID_PLATFORM_OWNER_EMAILS` is an application-level bootstrap and does **not**
+> `PLATFORM_OWNER_EMAILS` is an application-level bootstrap and does **not**
 > apply at the Gateway.
 
 One-time setup, in the WorkOS dashboard under **Connect**:
@@ -1993,7 +2838,17 @@ One-time setup, in the WorkOS dashboard under **Connect**:
    client has no secret, and the SecurityPolicy requires one).
 2. Generate a client secret.
 3. Redirect URIs: the two Langfuse callbacks listed in §9b ("One-time WorkOS
-   setup").
+   setup"), and Qdrant's dashboard callback, on every stack that has not set
+   `qdrantDashboardEnabled=false`:
+
+   ```text
+   https://qdrant.<baseDomain>/oauth2/callback   # Envoy's OIDC callback for the Qdrant dashboard
+   https://cms.<baseDomain>/oauth2/callback      # Envoy's OIDC callback for the website's CMS, where cmsEnabled
+   ```
+
+   Only that one: the dashboard has no login of its own behind the gate. The
+   rest of turning it on, and which Qdrant key to paste, is the Qdrant runbook's
+   [Dashboard](qdrant-runbook.md#dashboard).
 4. Under **Scopes**, assign the `platform:organizations:view` and
    `platform:observability:view` permissions — the SecurityPolicy requests both
    and an unassigned scope fails the login for everyone (§9b, "Giving analysts
@@ -2026,14 +2881,14 @@ It must redirect to the AuthKit login UI. `application_not_found` means the
 client id is wrong; `invalid_redirect_uri` means step 3 was missed.
 
 **Scope:** traces from the two Python tiers (`aiq-agent` chat/web,
-`agent-worker` deep-research jobs), which share the NAT config. The Next.js BFF
-registers **no trace provider**: `src/instrumentation.ts` bridges `console.*` to
-OTLP logs and nothing else (ADR-0029 Amendment 5 dropped every BFF root span at
-creation, which left a provider that recorded nothing). Sending no `traceparent`
-costs nothing downstream: the Python tiers never continued the BFF's trace, and
-a root there is a NAT span with no NAT parent
+`agent-worker` deep-research jobs), which share the agent runtime's config. The Next.js BFF's
+request spans never reach Langfuse: the `traces` pipeline drops every span whose
+`service.name` is `grid-ui` or `grid-bff-jobs` (`filter/drop_app_spans`), and
+`traces/posthog` sends exactly those to PostHog Tracing instead (ADR-0029
+Amendment 6). The BFF sends no `traceparent`: the Python tiers never continued
+the BFF's trace, and a root there is an agent-runtime span with no parent
 (`test_a_chat_root_needs_no_incoming_trace_context`). Logs appear as separate
-resources via `OTEL_SERVICE_NAME` (`grid-ui` / `grid-aiq-agent` /
+resources via `OTEL_SERVICE_NAME` (`grid-ui` / `backend-chat` /
 `grid-agent-worker`). The `server.js` WS proxy is not instrumented.
 
 **Wiring:**
@@ -2043,7 +2898,7 @@ resources via `OTEL_SERVICE_NAME` (`grid-ui` / `grid-aiq-agent` /
 - Pulumi injects `OTEL_SERVICE_NAME` + `OTEL_EXPORTER_OTLP_ENDPOINT` into the
   app tiers (only when the collector is deployed — see Gating above). Endpoint
   asymmetry (intentional): the Python tiers get the
-  FULL path (`http://otel-collector:4318/v1/traces` — the NAT exporter posts
+  FULL path (`http://otel-collector:4318/v1/traces` — the agent runtime's exporter posts
   as-is); the frontend gets the BASE URL (`http://otel-collector:4318` —
   `otel-logs.js` derives `/v1/logs` from it).
 - The only credential the collector holds is Langfuse's precomputed Basic-auth
@@ -2064,7 +2919,7 @@ resources via `OTEL_SERVICE_NAME` (`grid-ui` / `grid-aiq-agent` /
 - No alerting from the cluster itself; PostHog alerts on the logs it receives.
 
 **Non-obvious deployment facts** (see ADR-0029 §"Verified deployment facts" for
-the full list): the NAT exporter posts OTLP/HTTP to the endpoint as-is, so the
+the full list): the agent runtime's exporter posts OTLP/HTTP to the endpoint as-is, so the
 full `/v1/traces` path is required on the Python tiers.
 
 ## 9b. Langfuse — durable LLM observability (ADR-0044)
@@ -2140,7 +2995,7 @@ remove it on the grounds that "Langfuse has its own login".
 ### Giving analysts read-only access
 
 Business analysts and the Fachbereich get Langfuse without the platform-operator
-permission. Who holds what (`frontends/ui/src/lib/authz/catalog.ts`):
+permission. Who holds what (`apps/workspace/bff/authz/catalog.ts`):
 
 | WorkOS role (GRID Platform org) | `platform:observability:view` | Also |
 |---|---|---|
@@ -2151,8 +3006,8 @@ permission. Who holds what (`frontends/ui/src/lib/authz/catalog.ts`):
 **Once per environment, in this order:**
 
 1. Provision the permission and the role. The deploy does this (Job
-   `grid-app-authz-catalog`); by hand, `task fe:provision:authz` shows the drift
-   and `task fe:provision:authz -- --apply` writes it (ask first; it writes to
+   `grid-app-authz-catalog`); by hand, `task workspace:provision:authz` shows the drift
+   and `task workspace:provision:authz -- --apply` writes it (ask first; it writes to
    WorkOS).
 2. Assign `platform:observability:view` to the **Connect application** as a
    scope (WorkOS dashboard → the Connect application → Scopes), next to
@@ -2195,7 +3050,7 @@ next token, within the five-minute access-token lifetime. The Langfuse account
 stays behind, unreachable; remove it in Langfuse to keep the member list honest.
 
 Analysts in the platform org also pass the app's platform-staff check
-(`isPlatformStaff`), so Piloti shows them the platform area and its nav. Every
+(`isPlatformStaff`), so the app shows them the platform area and its nav. Every
 section's data route requires its own permission and answers them 403; hiding
 the area from observability-only staff is an open UI follow-up.
 
@@ -2257,7 +3112,7 @@ depends on §9, whose guard already refuses `networkPolicies=false`.
 - **Web and worker images must be the same Langfuse version.** They are two
   config keys because upstream publishes two images; digests are opaque, so
   nothing can verify it for you. Both defaults are pinned from the same tag
-  (4.56.0). Bump them together.
+  (4.91.0). Bump them together.
 - **ClickHouse must run UTC.** On any other server timezone Langfuse's queries
   return empty or shifted results — a dashboard reporting "no data" for a system
   that is plainly running. `TZ=UTC` is pinned on the container; do not override.
@@ -2321,7 +3176,7 @@ them. Traces arrive over OTLP, the Python SDK only reads prompts, score WRITES
 (`POST /api/public/scores`, from the BFF and the agent, ADR-0089) work in every
 write mode (checked against the 4.56.0 source), and the erasure workers list
 through `GET /api/public/v2/observations` and delete through
-`DELETE /api/public/traces`, both v4-safe (`frontends/ui/workers/langfuse-traces.js`).
+`DELETE /api/public/traces`, both v4-safe (`apps/workspace/workers/langfuse-traces.js`).
 Writing one data model instead of two also halves the ClickHouse write load,
 on a disk that has filled once. Langfuse's PostHog export reads this events
 table (its "Enriched observations" source). After the cutover, going back
@@ -2387,7 +3242,7 @@ sends metrics.
 Consequence to know: a Langfuse outage long enough to fill the exporter's
 bounded sending queue (2000 batches) drops spans. Nothing is in a request path.
 
-When the tier is on, the agent tiers get `GRID_TRACE_IDENTITY_ATTRIBUTES=true`,
+When the tier is on, the agent tiers get `TRACE_IDENTITY_ATTRIBUTES=true`,
 which stamps `langfuse.user.id`, `langfuse.session.id` and the organization onto
 every span. Without it Langfuse receives traces that are anonymous — technically
 working, and missing most of the point. It is deliberately keyed off *this* tier
@@ -2395,14 +3250,14 @@ rather than the collector: attaching a user id to telemetry makes traces
 attributable to named individuals, and a stack that exports only PostHog logs
 gets none of it.
 
-Session grouping and input/output capture need no configuration — NAT already
+Session grouping and input/output capture need no configuration — the agent runtime already
 emits `session.id` and OpenInference `input.value`/`output.value`, both of which
 Langfuse maps natively.
 
 ### When Langfuse shows nothing — diagnose from the far end
 
-A turn touches four layers before it becomes a Langfuse row: the NAT exporters
-in the agent tier, the collector, `langfuse-web`'s OTLP receiver, and the
+A turn touches four layers before it becomes a Langfuse row: the agent runtime's
+exporters in the agent tier, the collector, `langfuse-web`'s OTLP receiver, and the
 BullMQ queue that drains into ClickHouse. Diagnose from the far end backwards,
 because a break at any one of them looks identical in the UI: an empty project.
 The producer is almost never the culprit — the agent tiers emit spans for every
@@ -2517,7 +3372,7 @@ kubectl -n grid exec -it clickhouse-0 -- df -h /var/lib/clickhouse
 ```
 
 Growing it is a PVC patch (the `volumeClaimTemplates` is immutable and
-`ignoreChanges`d — same procedure as SeaweedFS and Chroma, §4). Pruning is a
+`ignoreChanges`d — same procedure as SeaweedFS and Qdrant, §4). Pruning is a
 manual ClickHouse partition drop. And note the store has **no backup**: Postgres
 has PITR (§5) and the raw events are archived in SeaweedFS, but ClickHouse has
 neither. Its PVC is `Retain` + `protect`ed, and that is the whole of its
@@ -2536,6 +3391,14 @@ docker compose --env-file ../.env -f docker-compose.yaml --profile langfuse up -
 There is no ingestion path locally: no collector runs, and the backend's OTLP
 exporter is gated off in compose by design (§9, ADR-0029). The profile is for
 developing against the Langfuse UI and API, not for reproducing ingestion.
+
+## 9c. The platform MCP gateway (ADR-0154)
+
+`mcpGatewayEnabled`, off by default: agentgateway on `platform-mcp.<baseDomain>`,
+where platform staff's agents reach Langfuse's MCP server (and the in-cluster
+servers that follow) signed in with WorkOS, without any of them getting a public
+host. WorkOS setup, the stack keys, connecting a client and the first-deploy
+checks: [`platform-mcp-gateway.md`](platform-mcp-gateway.md).
 
 ## 10. Out of scope (deliberate follow-ups)
 
@@ -2560,7 +3423,7 @@ developing against the Langfuse UI and API, not for reproducing ingestion.
   § Alternatives.
 - Egress NetworkPolicies (needs per-endpoint validation on a live cluster).
 - **In-namespace mTLS (a service mesh).** The plaintext channels in §7e —
-  `ws://` chat, `http://aiq-agent`, `http://aiq-api`, `http://chroma`, plaintext RESP to
+  `ws://` chat, `http://aiq-agent`, `http://aiq-api`, `http://qdrant`, plaintext RESP to
   Dragonfly, OTLP — are bounded by the NetworkPolicy set, which stops traffic
   from outside `grid` but not a compromised pod inside it. Closing them
   properly means mTLS between every pair of services; that is a mesh (Cilium,

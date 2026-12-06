@@ -1,34 +1,44 @@
 # Document Management
 
-Keep the office's files in folders and share them with everyone who has access to the project. Piloti reads each file, so its answers and tasks can cite it.
+Keep the office's files in folders and share them with everyone who has access to the project. ARCHOS reads each file, so its answers and tasks can cite it.
 
 ---
 
 ## Uploading Documents
 
-There are two upload zones in the UI:
+Files can also reach a project by e-mail: mail sent to the project's own
+address waits in its **E-Mail-Eingang** until someone files it (a member's own
+mail, confirmed by their domain, is filed directly), and its text becomes an
+**E-Mail-Verlauf**. See [Project mail](inbound-mail.md).
 
-- **Project upload zone** — appears in the Data Sources panel when a project is active. Files uploaded here are scoped to the project (`proj_{projectId}` collection) and shared with everyone who has access to that project.
-- **Chat upload zone** — appears within a conversation. Files uploaded here are scoped to that session (`s_{conversationId}` collection) and visible only within that conversation.
+A file goes to one of two places, and the place decides who can use it:
 
-To upload, drag and drop files onto the upload zone or click to browse. Multiple files can be uploaded at once.
+- **The project's Ablage** — the project's file storage. Files here are shared with everyone who has access to the project and searched by every chat in it (`proj_{projectId}` collection). The Ablage's header is one row under its title: the search, **„Auswählen“**, the bin (the Papierkorb opens as a window over the page), **„Hochladen“** and **⋯**, and under it the places „Dateien“, „E-Mail-Eingang“ and „Offene Punkte“. The head stays put when you switch places: the title is „Ablage“ on each of them, the place you are in is the underlined word, and a place's own tools take the same row (on the E-Mail-Eingang „Adresse kopieren“ and „Mehr zur Adresse“, on Offene Punkte „Offene Punkte exportieren“), so only the content under the places changes. Every place starts that row with its search, in the same place and as wide: „In der Projektablage suchen …“ on Dateien, „Im E-Mail-Eingang suchen …“ and „In den offenen Punkten suchen …“ on the other two; each searches what its own place lists, and Escape clears it. Upload with **„Hochladen“** (its menu offers **„Dateien auswählen“** and **„Ordner hochladen“**, and in a project, under „E-Mails“, **„Per E-Mail senden …“** and **„Outlook-Archiv importieren …“**), or by dropping files anywhere on the file area (the foot of the upload menu says so, with the formats and the size limit); on a phone „Hochladen“ floats over the foot of the list. The Bürobibliothek has the same controls for the whole office (see [The Bürobibliothek](#the-bürobibliothek-adr-0024)).
+- **Meine Ablage** — your own files (`personal_{org}__{user}` collection). Only you see them: not your colleagues, not an administrator. Open it from the rail's **„Persönlich“** side, with the same head and controls as a project's Ablage (folders, upload, preview, search, delete): over the title **„Meine Ablage“** stands „Persönlich · Nur Sie“, and when you open a folder the head stays where it is and the way to the folder is the line under it, ← one level up at its start. Your own connected agent can work in it with your rights; a project chat never draws on it. Deleting a file or a folder here moves it to Meine Ablage's own **Papierkorb**, as in a project: the toast says until when it can be restored and offers **„Rückgängig“**, and the bin glyph in the head opens the bin, which only you see. For 14 days you can restore what you deleted, to the folder it came from (or the top of Meine Ablage when that folder is gone), or delete it for good at once; a legal hold stops the final deletion.
+- **A chat** — drop files anywhere over the conversation („Dateien zum Hochladen ablegen“), paste them, or pick them with the paperclip. They stay in that conversation (`s_{conversationId}` collection), and the line under their chips says so: „Hier hochgeladene Dateien gelangen in die private Sitzung, sofern nicht entfernt.“ The chips, **Dateien verwalten** and the touch menu are described in [the chat guide](chat.md#the-composer).
 
-The project Files workspace shows folders, the file grid, and the preview side by side on desktop. On small screens the panes stack — folders above the file grid — and selecting a file opens the preview as a full-screen overlay with a close button.
+In a project chat that already has a file attached, **Dateien verwalten** also offers **„Hochladen nach“** with **„Projektwissen“** and **„Private Sitzung“**. It starts on „Projektwissen“, so a file added there with **„+ Datei hinzufügen“** goes into the project's Ablage, not into the chat; pick „Private Sitzung“ to keep it in the conversation. A project file listed there is deleted in the Ablage („Projektdateien löschen Sie in den Projektdateien.“), not in the dialog.
+
+Every way of uploading takes several files at once.
+
+In the Ablage, folders are the drill-down inside the listing, on the **„Dateien“** place: each level shows its folders first, as tiles (or rows, in the list view), then its files, each under its heading when both are there. The title stays „Ablage“ at every depth, under the project's name and who sees it („Projekt · Projektteam“). Inside a folder a line under the places names the way there („← Ablage › Abgabepläne › … › Index C“, the open folder in ink with what it holds beside it, „240 Elemente“): each step is a click back up and a drop target, ← goes up one level, and past two levels the middle folds into „…“. „Dateien“ takes you back to the top level from any folder. On a phone the folder's name is the title and the line above it names the parent folder (the levels above it behind „…“); the arrow before the title goes up one level. The level's tools stand in one row over the places: the search, then „Auswählen“, the bin, „Hochladen“ and `⋯` with the view, „Filtern und sortieren“ and „Ordner anlegen“ (on a phone all of them are in the `⋯`). Long file names keep their end: a name that does not fit two lines loses its middle („Brandschutzkonzept_Wohnha…Index-D.pdf“), never its extension. Opening a file opens its preview in a dialog; on a phone the dialog fills the screen. Several files are selected as in Finder or Explorer, without pressing „Auswählen“ first: Shift-click selects every file between the last one clicked (or the open one) and this one, Ctrl- or Cmd-click adds or removes one file, and dragging over empty space draws a dashed box that selects every file it touches (with Shift, Ctrl or Cmd held, the box adds to what is selected). The selection bar then offers „Verschieben“. On a touch screen „Auswählen“ is the way in. The gestures work where „Auswählen“ is offered: not in a folder you may only read, not among the results of a search by content, and not while a slice of the brief is open.
 
 ### Folders
 
-The folder tree in the left pane is the project's filing system, and it supports the full set of operations — not just creating folders.
+The folders are the project's filing system, and they support the full set of operations — not just creating folders.
 
-- **Create** — `New folder` at the bottom of the tree adds a top-level folder; hovering a row reveals a `+` (`Add subfolder in {name}`) that nests one inside it. Both open an inline name field; Enter commits, Escape cancels.
-- **Rename** — the row's `⋯` menu → `Rename…` turns the row itself into an input, pre-filled with the current name. Enter commits, Escape cancels, and a name that did not change makes no request at all. If the rename fails the row stays in edit mode with your text intact, so nothing is retyped.
+- **Create** — **„Ordner anlegen“** behind the header's **⋯** (beside the view, Kacheln or Liste, and **„Filtern und sortieren“**) opens a name field and creates the folder in the level you are in; to nest one, open the parent first, or use **„Neuer Ordner darin“** in a folder's `⋯` menu. Enter commits, Escape cancels.
+- **Rename** — the folder's `⋯` menu → **„Umbenennen …“** turns the tile or row itself into an input, pre-filled with the current name. Enter commits, Escape cancels, and a name that did not change makes no request at all. If the rename fails the row stays in edit mode with your text intact, so nothing is retyped.
 - **Move** — `PATCH …/folders/{folderId}` accepts a new `parentId`; moving a folder into itself or into one of its own subfolders is refused rather than silently producing a loop.
-- **Delete** — the same menu's `Delete…`. The folder goes to the project's **Papierkorb** with its subfolders and documents: *"Move the folder 'Brandschutz' to the bin? Its subfolders and documents go with it. From the bin it can be restored with its access until it is permanently deleted."* The toast says until when: *"'Brandschutz' is in the bin. Restorable until 20 Oct 2026."* It is gone from every listing, search and answer at once, and restorable for 14 days from the bin icon in Files; then it is deleted for good. A folder holding a folder you may not edit is refused. The whole story: [Deleting folders: the Papierkorb](sensitive-data-and-access.md#deleting-folders-the-papierkorb).
+- **Delete** — the same menu's **„Löschen …“**. The folder goes to the project's **Papierkorb** with its subfolders and documents: *"Move the folder 'Brandschutz' to the bin? Its subfolders and documents go with it. From the bin it can be restored with its access until it is permanently deleted."* The toast says until when: *"'Brandschutz' is in the bin. Restorable until 20 Oct 2026."* It is gone from every listing, search and answer at once, and restorable for 14 days from the bin in the Ablage's header, which opens the Papierkorb as a window; then it is deleted for good. A folder holding a folder you may not edit is refused. The whole story: [Deleting folders: the Papierkorb](sensitive-data-and-access.md#deleting-folders-the-papierkorb).
+
+A single document follows the same road: **„Dokument löschen“** asks *"Delete 'Einreichplan_EG.pdf'?"*, its text says that the document goes to the project's bin and can be restored from there, the button reads **„Löschen“**, the toast says until when it can be restored, and the Papierkorb lists it by its own name and puts it back into the folder it came from. A document in the Bürobibliothek goes the same way into the Bürobibliothek's own bin (below). A file the content check holds back is deleted for good, when a reviewer deletes it: its dialog says that it does not go to the bin.
 
 Each of these is a write in the folder. In a folder whose access list gives you only **Lesen**, the tree and the file grid mark it **Nur lesen** and offer none of them, nor upload or moving a document in or out; the route refuses them too (403, `reason: folder-read-only`). Who may read and edit a folder: [sensitive data and access](sensitive-data-and-access.md#who-may-read-and-edit-a-folder).
 
 Renaming or moving a folder rewrites the stored path of everything beneath it in the same transaction, so a deeply nested document is never left pointing at a path that no longer exists.
 
-**Moving a document between folders** is in the document's own `⋯` menu, under `Move to folder`. Until now a file was filed once, at upload, and stayed there: a document dropped in the wrong folder — or uploaded before the folder existed — could not be re-filed at all. Each destination is listed by its full path (`Brandschutz / Fluchtwege`), because two branches of a tree can both hold a *Fluchtwege*; the folder the document is in now carries a check and cannot be picked; and **All Files** is a real destination, so a document can be taken back out of every folder. The move also re-files the document on the assistant's side, so what Piloti says about where a document lives follows it immediately (see ADR-0049).
+**Moving a document between folders** is in the document's own `⋯` menu, under `Move to folder`. Until now a file was filed once, at upload, and stayed there: a document dropped in the wrong folder — or uploaded before the folder existed — could not be re-filed at all. Each destination is listed by its full path (`Brandschutz / Fluchtwege`), because two branches of a tree can both hold a *Fluchtwege*; the folder the document is in now carries a check and cannot be picked; and **All Files** is a real destination, so a document can be taken back out of every folder. A folder holds each name once (see [Names are unique within a folder](#names-are-unique-within-a-folder)), so a move into a folder that already holds the document's name asks first. The move also re-files the document on the assistant's side, so what ARCHOS says about where a document lives follows it immediately (see ADR-0049).
 
 **The assistant knows your folders.** When you file a document, the folder travels
 with it into the knowledge base, so the agent can answer "welche Unterlagen habe
@@ -39,31 +49,34 @@ moving a folder updates what the assistant sees too; it may take one more
 question before a very recent rename shows up in its answers. Documents that were
 never filed simply have no folder, and the assistant says nothing about one.
 
-### What Piloti knows about a folder
+### What ARCHOS knows about a folder
 
-Above every folder's files sits one quiet line, for example „35 von 44
-Dokumenten gelesen in diesem Projekt“. It covers the folder and everything
+Under every folder's files sits one quiet line, for example „35 von 44
+Dokumenten gelesen in diesem Projekt“. When ARCHOS could not read something, a
+line in ochre above the files says so too („2 Dokumente konnten nicht gelesen
+werden. Ansehen“), so a long list does not hide it; „Ansehen“ lists those
+files, and the line steps aside while they are listed. It covers the folder and everything
 inside it, subfolders included, so you can see what has been read without
 opening each folder. Click the line and the full overview opens around it; click
 it again to fold it. The choice is remembered in this browser.
 
-- The bar counts the documents by state: „gelesen“ (Piloti can cite them),
+- The bar counts the documents by state: „gelesen“ (ARCHOS can cite them),
   „wird gelesen“, „fehlgeschlagen“ and „zurückgehalten“ (the content check holds
   them back until someone reviews them). These add up to the headline's „von N“.
   Documents kept in the files but not read for answers, for example a report
-  Piloti wrote and filed, follow as „dazu 1 nicht in der Wissensbasis“.
+  ARCHOS wrote and filed, follow as „dazu 1 nicht in der Wissensbasis“.
   Click a state to see those documents, across all subfolders, as one list.
 - „Hier sind Sie gefragt“ comes first and lists what needs you: failed documents,
-  documents the content check is holding, and documents Piloti could not assign a
+  documents the content check is holding, and documents ARCHOS could not assign a
   document type. For failed documents, „Alle N erneut lesen“ reads all of them
   again. With one document the button says „Erneut lesen“. Only people who may
   change files in the folder see it.
 - The other parts are folded to one line that names what they hold. Click the
   line to open one.
 - „Worum es hier geht“ lists the document types („Dokumentart“) and disciplines
-  („Fachbereich“) Piloti assigned, with the number of documents that carry each.
-  Click one to see them. Below them, „Themen, die Piloti erkannt hat“ lists the
-  topics Piloti found in the documents (see „Themen“ below), and for photos the
+  („Fachbereich“) ARCHOS assigned, with the number of documents that carry each.
+  Click one to see them. Below them, „Themen, die ARCHOS erkannt hat“ lists the
+  topics ARCHOS found in the documents (see „Themen“ below), and for photos the
   days they were taken on, as the camera recorded it.
 - „Wo es hakt“ names the subfolders where something is stuck. Click one to go
   straight there.
@@ -72,15 +85,32 @@ A document with several Fassungen counts once, as it appears in the list. An
 older Fassung is never counted, never listed as failed and never read again by
 „Alle N erneut lesen“.
 
-At the top level of a project, „Was Piloti noch fehlt“ lists the documents the
+At the top level of a project, „Was ARCHOS noch fehlt“ lists the documents the
 project's intake answers say it should have, and that no file is linked to yet.
 Being read is not the same as being known to be a particular document. A file
 you uploaded but have not yet linked to its role still appears here, because
-Piloti cannot tell that it is the Energieausweis until you link it.
+ARCHOS cannot tell that it is the Energieausweis until you link it.
+
+Also at the top level, the sheet index („Planliste“) lists the drawing sheets of the project's
+PDFs, one line per sheet, however the files are named: „EP-03 · Grundriss EG ·
+Index C · 1:100“, then the file and its page. ARCHOS looks at every page of an
+uploaded PDF once to tell what it shows (Grundriss, Schnitt, Ansicht, Lageplan,
+Detail) and where its Plankopf is, and reads the Plannummer, Index and Maßstab
+from the text printed in that Plankopf. What is not printed there stays empty
+(„Ohne Plannummer“); ARCHOS never fills it in. When another file prints the
+same Plannummer with a later Index, the line says so („Index D liegt in …
+vor“), and that file is offered as the newer Fassung („Ist das eine neuere
+Fassung von …?“, below), even when the two file names have nothing in common.
+When ARCHOS read no Plannummer at all, it compares the new plan with the
+project's existing plans by eye and offers the one that shows the same drawing
+(„Die beiden Blätter zeigen dieselbe Zeichnung“); you confirm or refuse it as
+any other suggestion. A scanned plan without a text layer has no Plannummer in
+the Planliste. You can ask
+ARCHOS for the Planliste in the chat too („Welche Grundrisse liegen vor?“).
 
 In the list view, folder rows carry the same state in short form: „2
-fehlgeschlagen“, „3 werden gelesen“, or „Alles gelesen“ when everything Piloti is
-meant to read is ready. A folder with nothing Piloti reads shows no state. In
+fehlgeschlagen“, „3 werden gelesen“, or „Alles gelesen“ when everything ARCHOS is
+meant to read is ready. A folder with nothing ARCHOS reads shows no state. In
 the card view a folder tile shows only the coloured dot (green read, blue being
 read, red failed, amber held back); hover it for the words.
 
@@ -92,6 +122,7 @@ Files render as cards in a responsive grid. Each card shows:
 - the file name and, when ingestion generated one, a one-line **AI description**
 - a tinted **extension chip** (PDF, DOCX, …), the file size and a relative upload time
 - an **ingestion status badge** only while the document is not yet citable (Processing / Failed / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
+- what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document in the Prüfansicht. The list view shows the same beside the name
 
 The last tile of the grid is a dashed **upload card** listing the actually accepted file types and the size limit; drag-and-drop anywhere on the workspace also works. A file dropped on another project page, such as Settings or Members, opens Files and is uploaded there; the chat, the research page and the intake keep their own drop targets.
 
@@ -99,9 +130,60 @@ Right-click a file, a folder, or the empty listing — the same operations as th
 
 The **detail view** (the list toggle) is a dense sortable table for a corpus past what a card grid can hold. It is fully keyboard-navigable: one tab stop into the list, then arrows to walk it and Home/End to jump to either end — and the tab stop stays on the row you walked to, so tabbing away and back does not return you to the top. Enter opens the row.
 
-A **search field** above the grid filters the current listing client-side by file name, ingestion tags, and the AI description. Folders are the drill-down inside the listing itself (breadcrumb, tiles, `?folder=` in the URL); a search escapes the current folder and runs over everything.
+A folder opens on its first hundred documents, and more load as you scroll to the end of the grid or list (a **Weitere laden** button does the same from the keyboard). A folder with thousands of documents, such as a large Bürobibliothek root, therefore opens right away instead of waiting for the whole shelf. The folder tiles, the count in the header and the folder brief are counted by the server for the whole shelf, so they stay right however little of a folder has loaded.
+
+A **search field** in the header, which says where it searches („In der Projektablage suchen …“, „In der Bürobibliothek suchen …“), searches the file names and renames of the whole shelf: it narrows what is on screen as you type and asks the server a moment after you stop, so a document two folders down is found from anywhere. To search the contents (the AI description, tags, the text), press Enter: the hits replace the list on the page, no window opens. The search over everything stays behind the magnifier in the sidebar. Folders are the drill-down inside the listing itself (breadcrumb, tiles, `?folder=` in the URL); a search escapes the current folder and runs over everything.
+
+Most filters and the sort order are answered by the server per folder. A few still need every document of the shelf in the browser and load them when you turn them on: the kind and tag (Kategorie) filters, the assignment filter, „Freigabe ausstehend", sorting by status, and in the folder brief the „Worum es hier geht" details and the lists its chips open. For a very large shelf these take a moment the first time.
 
 Semantic results arrive in whichever view you are in. In the detail view the ranking is preserved rather than being re-sorted by upload date: **Relevance** is the column the list opens sorted by (and can be sorted the other way), and each row carries the passage that matched with its page number in place of the document's summary.
+
+### Offene Punkte: what is open across the project
+
+A Jour fixe goes through the project, not one sheet at a time. **Offene
+Punkte** in the Ablage header (on a phone, in the header's ⋯) opens one page
+with every open Anmerkung on the project's documents, grouped by document. Each
+row reads like a row of the Prüfansicht's list: the number, what the mark says,
+its kind and page, who set it, who is responsible, how many answers it has and
+its Frist. Pressing a row opens that document in the Prüfansicht at the mark;
+**Prüfansicht öffnen** beside a document's name opens its whole review. Closing
+the review brings you back to Offene Punkte with your filters, and the list
+shows what you closed there as closed. A mark opened from the Postfach returns
+to the Postfach the same way.
+
+Two filters answer the meeting's questions:
+
+- **Zuständig: Für Sie** keeps the marks you are responsible for, as **Für Sie** does in the Prüfansicht.
+- **Frist: Überfällig** keeps the marks whose Frist has passed; **Bald** those
+  due today or in the next seven days.
+
+**In den offenen Punkten suchen …**, at the start of the tool row, narrows the
+list as you type to the marks whose text, document name or responsible person
+holds every word you typed („berger brandschutz“). It searches the marks loaded
+so far (a project with many opens on its first 50; **Weitere laden** under the
+list brings more, and they are searched too), together with the filters. The
+search stays in the page's address (`?q=`) as the filters do, so a reload or
+the way back from the Prüfansicht keeps it. When nothing matches the page says
+so („Kein offener Punkt passt zu „statik““) with **Suche leeren**; Escape in
+the field clears it too. The Protokoll follows the filters, not the search. On
+a phone there is no search on this page.
+
+**Offene Punkte exportieren** downloads what the list shows, with the filters you
+set, as one PDF, Word or Markdown file: each document under its own heading,
+each mark written as the document's own export writes it. An export holds
+at most 1000 marks; past that, narrow it with a filter.
+
+**Im Projekt ablegen** in the same menu files that Protokoll in the project's
+top folder, as „Offene Punkte – <Projekt> – <Datum>“, if you may upload files
+there. Everyone in the project can read that folder, so it is not offered while
+a listed point sits on a document not everyone may open (in a restricted
+folder, or an upload still being checked): the menu says so. Narrow the list
+with a filter that leaves those documents out, or download the Protokoll
+instead.
+
+You see the marks of the documents you can open: a file in a folder you may
+not read, and an upload still held back from you, are left out here as they
+are in the Ablage.
 
 ### When an upload is refused
 
@@ -113,7 +195,7 @@ Your office's sensitive-data list can also hold files back, by name before they 
 
 ### Supported File Types
 
-The accepted file types are configured via `FILE_UPLOAD_ACCEPTED_TYPES` (default: `.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx`).
+The accepted file types are configured via `FILE_UPLOAD_ACCEPTED_TYPES` (default: `.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf`).
 
 | Extension | MIME Type |
 |-----------|-----------|
@@ -126,18 +208,19 @@ The accepted file types are configured via `FILE_UPLOAD_ACCEPTED_TYPES` (default
 | `.html` | `text/html` |
 | `.csv` | `text/csv` |
 | `.json` | `application/json` |
+| `.dxf` | stored as `application/dxf`, whatever the browser sends ([DXF files](#dxf-files-katasterauszüge-and-other-cad-drawings)) |
 
-Spreadsheets index one chunk per worksheet (labelled by sheet name), so a citation points at the sheet. Word files and presentations are indexed from their PDF preview, page by page and with their pictures, so a citation points at the page or slide (see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files)). Image uploads (`.png`, `.jpg`, `.jpeg`, `.webp`) are governed by the image-upload flag plus VLM availability, not by this list (see below).
+Spreadsheets index one chunk per worksheet (labelled by sheet name), so a citation points at the sheet. Word files and presentations are indexed from their PDF preview, page by page and with their pictures, so a citation points at the page or slide (see [Word, Excel and PowerPoint files](#word-excel-and-powerpoint-files)). Image uploads (`.png`, `.jpg`, `.jpeg`, `.webp`) are governed by the image-upload flag plus VLM availability, not by this list (see below). Building models (`.ifc`, `.ifczip`) and BCF files (`.bcfzip`, `.bcf`) come with the IFC models flag, not with this list; a BCF file is stored and never read as a document ([A BCF file in the project's files](bim-models.md#annotations-as-bcf)).
 
 ### File Size Limits
 
-The maximum upload size applies to **each file**, not to a batch: a folder of fifty 80 MB drawings uploads into Dateien under a 100 MB limit. It is your organization's own limit when Piloti has set one, otherwise the deployment default from `FILE_UPLOAD_MAX_SIZE_MB` (default: **100 MB**, decimal). The upload area shows the limit in force ("max. 100 MB per file"), and Organization → Storage lists it beside the storage quota. Only Piloti's platform staff can change it, between 1 MB and the largest request the deployment accepts. A file over the limit is refused with a message naming it. IFC models (`.ifc`, `.ifczip`) have their own, larger limit (`BIM_MAX_IFC_BYTES`, default 250 MB) that the organization limit does not change.
+The maximum upload size applies to **each file**, not to a batch: a folder of fifty 80 MB drawings uploads into the Ablage under a 100 MB limit. It is your organization's own limit when ARCHOS has set one, otherwise the deployment default from `FILE_UPLOAD_MAX_SIZE_MB` (default: **100 MB**, decimal). The upload area shows the limit in force ("max. 100 MB per file"), and Organization → Storage lists it beside the storage quota. Only ARCHOS's platform staff can change it, between 1 MB and the largest request the deployment accepts. A file over the limit is refused with a message naming it. IFC models (`.ifc`, `.ifczip`) have their own, larger limit (`BIM_MAX_IFC_BYTES`, default 250 MB) that the organization limit does not change.
 
 The total stored per organization is bounded separately by the storage quota.
 
 Additional limits:
 - **Chat-session attachments** also have a total: all files on one chat together may not exceed the deployment default (100 MB), or the organization's per-file limit when that is higher, so one admissible file always fits.
-- **Chat-session attachments**: `FILE_UPLOAD_MAX_FILE_COUNT` (default: **10 files**) caps how many files one chat session can hold. A project's Dateien and the Büroablage are **not** under this cap — they are bounded by the organization's storage quota.
+- **Chat-session attachments**: `FILE_UPLOAD_MAX_FILE_COUNT` (default: **10 files**) caps how many files one chat session can hold. A project's Ablage and the Bürobibliothek are **not** under this cap — they are bounded by the organization's storage quota.
 - **Duplicate filenames** within a session are rejected
 - Files already tracked in the current session are skipped on re-upload
 - **A question asked while an attachment is still being read waits for it.**
@@ -149,45 +232,119 @@ Additional limits:
 
 ## Moving a file into a folder
 
-Drag it onto the folder — a card, a row, or „Alle Dateien“ in the breadcrumb to
-move it back to the top level. The folder lights up as the target while you are
-over it. „Verschieben“ in a file's overflow menu does the same thing and remains
-the way to move a file into a folder you are not currently looking at.
+Drag it onto the folder — a card, a row, or „Ablage“ or any folder in the
+line above the title to move it up. The folder lights up as the target while you are over
+it. Folders move the same way.
 
-Dragging a file inside Piloti never starts an upload: a drag carrying files from
+To reach a folder that is not on screen, hold the drag over a folder (or a
+folder in the breadcrumb) for a moment: it opens, and you can go on down, or let
+go anywhere in it. „Verschieben“ in the overflow menu does the same thing
+without a drag.
+
+Every move says where it went, with **Rückgängig** to put it back. When a move
+cannot happen, ARCHOS says why: a folder you may only read (it turns red while
+you hold something over it), a folder of the same name already there, or a
+folder someone has just deleted. When the folder already holds a document of
+that name, ARCHOS asks what happens: „Ersetzen“ makes the moved file the next
+Fassung of the document already there, „Beide behalten“ moves it in under the
+next free name, „Überspringen“ leaves it where it is.
+
+Dragging a file inside ARCHOS never starts an upload: a drag carrying files from
 your desktop and a drag carrying a document already here are different things to
 the browser, and only the first raises the upload overlay.
+
+Files from your desktop go where you drop them, too: onto a folder card or row
+to upload into that folder, onto „Ablage“ or a folder in the line above the title to
+upload there, anywhere else in the file area to upload into the folder you are
+looking at. The overlay names the folder before you let go.
+
+A folder you may only read takes nothing: a file in it cannot be dragged out,
+and the overlay says „Nur lesen“ in red instead of offering a drop that the
+server would refuse. A second drop while an upload is still running waits its
+turn, and ARCHOS says that it will follow, rather than dropping it.
+
+## Names are unique within a folder
+
+A folder holds each name once, the way the Finder and Explorer do: `Plan.pdf`
+and `plan.pdf` are the same name, and so are the two ways a Mac and Windows
+write `ä`. The same name in another folder is another document, with its own
+Fassungen, tags, answers and citations: `Bestand/Grundriss EG.pdf` and
+`Entwurf/Grundriss EG.pdf` are two documents, and ARCHOS keeps them apart.
+The top level of the Ablage counts as a folder of its own.
+
+When a file comes into a folder that already holds its name, by an upload or a
+move, ARCHOS asks, per file:
+
+- **„Ersetzen“**: the file becomes the next Fassung of the document already
+  there. The earlier Fassung stays readable, and the document keeps its name,
+  citations and assignments.
+- **„Beide behalten“**: the file comes in beside it under the next free name,
+  `Plan 2.pdf` (or `Plan 3.pdf` when `Plan 2.pdf` is taken).
+- **„Überspringen“**: nothing is uploaded or moved.
+
+For several files at once, **„Für alle anwenden“** takes one choice for all of
+them. The list shows every file with its whole path, wraps long names instead
+of cutting them, and **„Kopieren“** copies all the paths, one per line. A file
+restored from the Papierkorb into a folder that now holds its name comes back
+beside it under the next free name. Renaming a document to a name its folder
+already holds is refused in the rename field: „In diesem Ordner heißt schon ein
+Dokument „…“. Wählen Sie einen anderen Namen.“ ARCHOS meets the same rule: when
+it proposes a move or a rename onto a name the folder holds, it asks you rather
+than replacing anything.
+
+## Sorting the root folder into folders
+
+**Alle Dateien in Ordner einsortieren…** (the file area's menu, under
+„Erweitert“) asks ARCHOS to propose a folder for every file lying in the root
+folder of a project or of the Bürobibliothek. It is offered to people who manage the
+files and may write at the root. ARCHOS first matches each file to an existing
+folder, then proposes new folders for the rest; you need at least one folder
+before it can start. Files ARCHOS has not read yet stay out. Nothing moves until
+you accept the proposal, and **Rückgängig** puts moved files back. The run is
+the server's: you can close the dialog and keep working, and ARCHOS tells you in
+the inbox when the proposal is ready to review
+([ADR-0121](../adr/0121-bulk-work-is-owned-by-the-server.md)).
 
 ## Uploading a whole folder
 
 A büro onboarding a project moves a directory tree, not a hand-picked list. Two
-ways to give Piloti one:
+ways to give ARCHOS one:
 
-- **„Ordner hochladen“**, beside the upload button in a project's Dateien.
+- **„Ordner hochladen“**, beside the upload button in a project's Ablage.
 - **Dragging the folder** onto the file area. A dropped folder used to do
   nothing at all — the browser reports directories through a different API than
   loose files, and the old handler read only the loose ones — so the overlay
   appeared, the finger let go, and nothing happened.
 
-Everything under the folder is uploaded, at any depth. What Piloti will not read
+Everything under the folder is uploaded, at any depth. What ARCHOS will not read
 is refused per file, in the usual upload report; the folder as a whole is never
 rejected for containing one file of the wrong kind.
 
 **The original path is recorded, and shown.** A file that arrives this way keeps
 where it came from — `Wohnbau Nord/03_Einreichung/Grundrisse/EG.pdf` — visible
 under „Herkunft“ in the file's detail panel and copyable with a click. That is
-deliberately not the same thing as the folder you file it into here: Piloti's
+deliberately not the same thing as the folder you file it into here: ARCHOS's
 folders are yours to rename and rearrange, while the origin is a fact about the
 file and is never rewritten. The point of it is that you can go back and work on
 the ORIGINAL on the office server, instead of downloading a copy that diverges
 from the moment you save it.
+
+**Every file of the tree arrives.** A name that repeats in different folders of
+the upload is a document in each of them, so a project folder from the office
+server with hundreds of repeated names (`Bestand/…` and `Entwurf/…`) arrives
+whole. A file whose name its target folder already holds is asked about in one
+block, „3 Namen sind in ihren Ordnern schon vergeben“, with „Ersetzen“
+preselected and „Beide behalten“ and „Überspringen“ beside it; two files of the
+upload whose names meet in one folder (`Plan.pdf` and `plan.pdf`) come in under
+the next free name unless you skip one. A file identical to the document
+already there is skipped as unchanged.
 
 Very large drops are bounded (files, depth, and a time limit). When a bound is
 reached you are told the upload is incomplete rather than left with a silently
 partial one — a bulk upload that quietly took the first half is worse than one
 that refuses, because the missing files look exactly like files nobody chose.
 
-Project and Büroablage uploads are bounded by the organization's **storage
+Project and Bürobibliothek uploads are bounded by the organization's **storage
 quota** and by the **per-file** size limit. The batch total-size limit applies
 only to chat-session attachments: it exists for a conversation, which has no
 quota behind it.
@@ -199,15 +356,16 @@ Offices name every state with its index and date and never overwrite one
 dropped file's name continues a document that is already in the same shelf and
 is newer than it, the upload dialog opens even though no file has that name, and
 asks whether to file it as the **new Fassung** of that document. The older file
-stays readable; Piloti answers from the new one, notes what changed, and the
+stays readable; ARCHOS answers from the new one, notes what changed, and the
 document's preview shows the history. An unticked file still uploads, as a
 document of its own, and a link can be undone later („Verknüpfung lösen“).
 
-- **One block for every new Fassung.** A file of the same name and a file that
-  continues a document under another name are both a new Fassung, so the dialog
-  asks them in one block, „39 neue Fassungen“, each group saying why Piloti
-  thinks so: „Gleicher Name“ (one box for all of them; unticked, they are not
-  uploaded) and „Namensreihe“ (index or date in the name).
+- **One block for every new Fassung under another name.** A file that
+  continues a document under another name is asked in one block, „39 neue
+  Fassungen“, saying why ARCHOS thinks so: „Namensreihe“ (index or date in the
+  name). A file of the same name in the same folder is not in this block: it is
+  in the block of names the folder already holds, with „Ersetzen“ preselected
+  (see [Names are unique within a folder](#names-are-unique-within-a-folder)).
 - **One decision for a whole export.** An ArchiCAD publisher export of forty
   files is one list under one box that stays in sight while you scroll, with a
   count: „Alle 34 als neue Fassung“, „33 von 34 als neue Fassung“. The rows are
@@ -224,18 +382,19 @@ document of its own, and a link can be undone later („Verknüpfung lösen“).
   question on its own, „Neue Fassung von „…“?“, with two buttons: „Als neue
   Fassung ablegen“ and „Als eigenes Dokument hochladen“.
 - **Unchanged re-exports** (same name, same content) stay „unverändert, wird
-  übersprungen“ and never get a proposal.
+  übersprungen“ and never get a proposal. The exception is a file ARCHOS could
+  not read, or never read: uploading the same bytes again retries it.
 
-The tick travels with the upload: Piloti files the link as soon as the new file
+The tick travels with the upload: ARCHOS files the link as soon as the new file
 has been read, and says in words what changed. If the older document was deleted
-in the meantime, or the link would loop, the file is simply uploaded and Piloti
+in the meantime, or the link would loop, the file is simply uploaded and ARCHOS
 suggests the link after reading, as before. You need write access to the older
 document (a folder you can only read is not offered as a target).
 
 ## Uploading a ZIP
 
 A `.zip` can be dropped on the file area, or picked with the upload button, in a
-project's Dateien and in the Büroablage alike. Piloti treats it as the
+project's Ablage and in the Bürobibliothek alike. ARCHOS treats it as the
 folder it contains: the ZIP is unpacked in your browser and then goes through
 exactly what a dropped folder goes through — the „Wollen Sie aktualisieren?“
 plan, the folders it names created in one step, a file that is already here
@@ -252,17 +411,32 @@ offered as its next Fassung, an unchanged one left alone.
   that unpacks to more than 1 GB. The whole ZIP is refused, never its first
   half — the missing files would look exactly like files nobody chose. Other ZIPs
   dropped with it are unaffected.
-- **Types Piloti does not read** inside a ZIP are refused per file in the usual
+- **Types ARCHOS does not read** inside a ZIP are refused per file in the usual
   upload report, like any other file. A ZIP inside a ZIP is not unpacked.
 - **An `.ifczip` is not a ZIP of documents.** It is a building model and is
   uploaded as one, as before.
+- **Only the browser unpacks.** A ZIP that reaches ARCHOS any other way (a mail
+  attachment in an Outlook import, an agent's upload) is refused as a type
+  ARCHOS does not read; unpack it and upload its content.
+
+## Uploading an Outlook archive
+
+Where your organisation has the Outlook import, a `.pst` or `.ost` file you
+upload to a project's Ablage (with „Hochladen“ › „Outlook-Archiv importieren …“, with
+„Dateien auswählen“, or dropped on the page) is not stored as one file: ARCHOS imports it, each e-mail's text into the project's
+E-Mail-Verläufe and its attachments into folders under „E-Mail-Import“. The
+import window opens and shows the send; other files you picked with it upload as
+usual. While an import runs, a line above the files says so; „Ansehen“ reopens
+the window. If a send broke off, upload the same file again and it carries on.
 
 File names in ZIPs made by very old Windows versions, which did not mark their
-names as UTF-8, can show garbled umlauts; renaming the folder in Piloti fixes it.
+names as UTF-8, can show garbled umlauts; renaming the folder in ARCHOS fixes it.
 
 **Re-uploading a file that is already there makes it the next Fassung.** Dropping a corrected
-document under the same name into the same project, the Büroablage, or the same chat
-points the existing document at the new bytes and re-indexes it: the document
+document under the same name into the folder that holds it, in a project, the Bürobibliothek or
+Meine Ablage, and choosing „Ersetzen“ (preselected when a folder upload asks), or into the same
+chat, where a name is replaced without asking (a chat has no folders), points the existing
+document at the new bytes and re-indexes it: the document
 keeps its identity, so citations, chat subjects and folder placement all
 survive, and the organization is charged for one copy rather than two. The
 previous Fassung's thumbnail and parsed model are discarded with it, so nothing
@@ -273,13 +447,10 @@ as failed and search keeps finding the previous Fassung until a working file
 replaces it, while the download already returns the new file. The preview says
 so under the failure reason, for a document with more than one Fassung. A file
 that fails partway through indexing leaves none of its passages behind, and two
-people re-uploading one name at once end with the Fassung indexed last. The database
-enforces one live document per name and collection, so two uploads racing each
-other cannot recreate the duplicate either. This is the behaviour the
-ingestion pipeline already had — it replaces a document's passages by filename —
-and the file list now agrees with it. Before, a re-upload left the first entry
-listed and downloadable but findable by nothing, because its passages had been
-replaced by the second one's.
+people re-uploading one name into one folder at once end with the Fassung indexed
+last. The database enforces one live document per name and folder, so two uploads
+racing each other cannot create the duplicate either. The same name in another
+folder is another document, and uploading it there changes nothing here.
 
 The browser-side duplicate warning above is a convenience and is per-browser: it
 is remembered locally, so it does not appear in a different browser or a private
@@ -296,7 +467,7 @@ When you select files, the UI shows each file's status in real time:
 3. **completed** — Ingestion finished successfully; the document is searchable
 4. **failed** — Ingestion encountered an error (hover the row for details)
 
-After upload, the `UploadOrchestrator` polls the ingestion job every 5 seconds via `/api/v1/documents/{jobId}/status` until the job reaches a terminal state, for at most 420 attempts (~35 minutes). Running out of that budget, or a job the backend no longer knows, is not a failure: the rows keep reading „Wird gelesen“, a notice says reading continues in the background, and the workspace listing settles them when the documents finish. A file that is open in the preview asks `/api/documents/{id}/status` on its own and shows the summary, page count and tags as soon as indexing finishes.
+After upload, the `UploadOrchestrator` reads the ingestion job via `/api/v1/documents/{jobId}/status` until the job reaches a terminal state: at once when the shelf's live channel says a read settled, and once a minute otherwise. A chat's attachments have no such channel; their listing is re-read every 5 seconds for at most 420 attempts (~35 minutes), then once a minute. Running out of that budget, or a job the backend no longer knows, is not a failure: the rows keep reading „Wird gelesen“, a notice says reading continues in the background, and the workspace listing settles them when the documents finish. A file that is open in the preview asks `/api/documents/{id}/status` on its own and shows the summary, page count and tags as soon as indexing finishes.
 
 On **page refresh**, the orchestrator resumes polling from persisted job state in localStorage, so in-progress uploads are not lost.
 
@@ -321,7 +492,7 @@ User uploads file
          │ Background thread processes file
          ▼
    ┌──────────┐
-   │ ingesting │  Text extracted, chunked, embedded, stored in ChromaDB
+   │ ingesting │  Text extracted, chunked, embedded, stored in Qdrant
    └─────┬────┘
          │
     ┌────┴────┐
@@ -336,23 +507,23 @@ User uploads file
 1. **Upload** — `FileUploadZone` captures the file, the `useFileUpload` hook validates it against configured limits, then POSTs it as `multipart/form-data` to `/api/documents/upload` with `projectId` and `file`.
 2. **BFF upload route** — The Next.js API route generates a UUID `documentId`, stores the file in SeaweedFS at `org/{orgId}/project/{projId}/doc/{docId}/{filename}`, inserts a `documents` row in Drizzle (status: `uploaded`), generates a presigned GET URL, and calls the Python backend's `POST /v1/ingest` with that URL.
 3. **Python ingest route** — Downloads the file from the presigned URL via `httpx`, saves it to a tempfile, and submits it to the active ingestor via `submit_job()`.
-4. **Background ingestion** — the LlamaIndex backend extracts text (pdfplumber for PDFs and for the PDF rendition of a Word or presentation file; dedicated office extractors for spreadsheets, one chunk per sheet), optionally extracts tables (`pdfplumber`) and images (`pypdfium2`) with VLM captioning, chunks the content, generates embeddings via NVIDIA models, and stores the vectors in ChromaDB.
+4. **Background ingestion** — the LlamaIndex backend extracts text (pdfplumber for PDFs and for the PDF rendition of a Word or presentation file; dedicated office extractors for spreadsheets, one chunk per sheet), optionally extracts tables (`pdfplumber`) and images (`pypdfium2`) with VLM captioning, chunks the content, generates embeddings via NVIDIA models, and stores the vectors in Qdrant.
 5. **Status polling** — The `UploadOrchestrator` polls the backend job through `/api/v1/documents/{jobId}/status`. Document lists and the open preview read `/api/documents/{id}/status`, which reconciles the `documents` row with the backend and returns its status together with the summary, page count, chunk count, content types and tags. Details: [Document ingestion, step 5](../technical-reference/document-ingestion.md#step-5-status-polling).
 6. **Searchable** — Once `status = 'completed'`, the document's chunks are queryable via the knowledge search function.
 
 ---
 
-## The "Read by Piloti" Panel
+## The "Read by ARCHOS" Panel
 
-The preview pane leads with a **Read by Piloti** panel showing what ingestion
+The preview pane leads with a **Read by ARCHOS** panel showing what ingestion
 extracted from the document (the compact peek of a cited source leaves it out):
 
 - the one-sentence **AI summary** that grounds the agent's answers
 - key-value rows from real metadata only: detected **document type** (first
   document-type tag), **project** and the **updated** timestamp
-- **„Piloti hält es für“**: the document type and disciplines Piloti assigned
-  when it read the file, or „Piloti hat keine Dokumentart erkannt.“ when it found
-  no type. You do not enter tags. Piloti assigns them on every upload, so there
+- **„ARCHOS hält es für“**: the document type and disciplines ARCHOS assigned
+  when it read the file, or „ARCHOS hat keine Dokumentart erkannt.“ when it found
+  no type. You do not enter tags. ARCHOS assigns them on every upload, so there
   is nothing to fill in.
 - **„Korrigieren“** opens the tag editor. Add or remove types and disciplines
   from the controlled vocabulary (document types and OIB disciplines). Free-form
@@ -360,27 +531,27 @@ extracted from the document (the compact peek of a cited source leaves it out):
   shows „Zuordnen“ instead.
 - **Your correction stays.** A correction is stored as yours. Reading the file
   again („Erneut lesen“) keeps it, and so does a backfill of tags. The editor says
-  so: „Ihre Zuordnung bleibt, auch wenn Piloti die Datei neu liest.“
-- **Photographs** that Piloti recognizes as photos are tagged „Foto“, beside
+  so: „Ihre Zuordnung bleibt, auch wenn ARCHOS die Datei neu liest.“
+- **Photographs** that ARCHOS recognizes as photos are tagged „Foto“, beside
   whatever else they show: a photo of a floor plan is „Foto“ and „Grundriss“. Phone photos taken in portrait are shown upright.
-- **Themen** are Piloti's own keywords for a document, such as „Attika“ or
-  „Holzrahmenbau“, beside the fixed document types and disciplines. Piloti adds
+- **Themen** are ARCHOS's own keywords for a document, such as „Attika“ or
+  „Holzrahmenbau“, beside the fixed document types and disciplines. ARCHOS adds
   one only when it is confident and no fixed tag says the same, at most six per
   document, and it reuses the spelling the project already uses. You can add or
   remove topics with „Korrigieren“. Like a tag correction, your topics stay when
   the file is read again. The file list's search and tag filter find topics too.
 - **When and where a photo was taken.** For a photo with camera data (EXIF),
   the panel shows the day and time it was taken and the camera. If the photo
-  records a position, it also shows a „Standort“ link to the map. Piloti uses the
+  records a position, it also shows a „Standort“ link to the map. ARCHOS uses the
   date and the camera to describe the photo, but never sends the position to a
   model. Only people who may open the file see it.
 - **Fassungen.** What a document has been and where it stands now is one
-  section under Piloti's reading, „Fassungen und Freigabe“. See
+  section under ARCHOS's reading, „Fassungen und Freigabe“. See
   [Fassungen und Freigabe](#fassungen-und-freigabe) below.
 - **What the tags do.** They do not decide which documents answers draw on;
   answers are found from the text of a document. The tags are used in three
   places: the tag filter and the search field of the file list, the folder brief
-  (see above), and the file list Piloti works from for each question, where each
+  (see above), and the file list ARCHOS works from for each question, where each
   file name is followed by its tags.
 
 With the flag off, the preview pane shows only the ungated status/type/size
@@ -389,8 +560,8 @@ rows, the raw preview, and download — unchanged behavior.
 ## Fassungen und Freigabe
 
 A document goes through states: a drawing gets an index, a report is revised, a
-file is re-exported. Piloti shows all of it in **one section** of the file's
-preview, „Fassungen und Freigabe“, directly under what Piloti made of the
+file is re-exported. ARCHOS shows all of it in **one section** of the file's
+preview, „Fassungen und Freigabe“, directly under what ARCHOS made of the
 document. It answers three questions: which Fassung is this, is it the one
 answers come from, and what happened before.
 
@@ -404,39 +575,55 @@ The header is always visible, also when the section is shut. It is about the
   Veröffentlicht, Ersetzt, Abgelehnt or Stillgelegt. A file you uploaded has no
   state word: nobody approved it, you put it there.
 - **The four steps, named:** Entwurf, In Prüfung, Freigegeben, Veröffentlicht,
-  with the step the Fassung has reached set darker. A file you uploaded has no
+  with the step the Fassung has reached set darker. Approving fills the track to
+  the end: it publishes the Fassung in the same step. A file you uploaded has no
   track, and neither has a Fassung a newer one replaced.
 - **The next step, with a person:** „Nächster Schritt: Freigabe durch Sabine
   Gruber“ (whoever the round was sent to), „Nächster Schritt: Ihre Freigabe“ when
   it is you, „Überarbeitung durch Anna Berger“ when changes were requested. A
-  person Piloti cannot name reads as „ein Teammitglied“, never as a raw id.
-- **Which Fassung Piloti answers from**, in one sentence:
+  person ARCHOS cannot name reads as „ein Teammitglied“, never as a raw id.
+- **Which Fassung ARCHOS answers from**, in one sentence:
 
   | Situation | What the header says |
   |---|---|
-  | The newest is published, or is a file you uploaded | Piloti antwortet aus dieser Fassung. |
-  | The newest waits, an older one is published | Piloti antwortet weiter aus Fassung 1. |
-  | The newest waits, nothing published yet | Piloti antwortet erst daraus, wenn sie veröffentlicht ist. |
-  | The newest was refused, nothing published | Piloti antwortet nicht daraus. |
-  | You opened an older document a newer one replaced | Piloti antwortet aus der neueren Fassung 2; diese bleibt lesbar, auch für Vergleiche. |
-  | Stillgelegt | Stillgelegt. Nicht mehr in der Dateiliste, Piloti zitiert sie nicht mehr. |
+  | The newest is published, or is a file you uploaded, and ARCHOS has read it | ARCHOS antwortet aus dieser Fassung. |
+  | The newest waits, an older one is published | ARCHOS antwortet weiter aus Fassung 1. |
+  | You uploaded a new Fassung and ARCHOS is still reading it, or could not read it | ARCHOS antwortet weiter aus Fassung 1. |
+  | The newest waits, nothing published yet | ARCHOS antwortet erst daraus, wenn sie freigegeben ist. |
+  | Your first upload is still being read | ARCHOS antwortet daraus, sobald sie gelesen ist. |
+  | The newest was refused, or could not be read, and nothing stands behind it | ARCHOS antwortet nicht daraus. |
+  | You opened an older document a newer one replaced | ARCHOS antwortet aus der neueren Fassung 2; diese bleibt lesbar, auch für Vergleiche. |
+  | Stillgelegt | Stillgelegt. Nicht mehr in der Dateiliste, ARCHOS zitiert sie nicht mehr. |
 
   Only a **published** Fassung is read into the knowledge base, so a draft or a
-  round in review never replaces the Fassung answers come from.
+  round in review never replaces the Fassung answers come from. When you upload
+  a new Fassung of a file, the previous one keeps answering until the new one
+  has been read, and goes on answering if the reading fails; „aktuell“ stays on
+  it until then. A document ARCHOS wrote has no such overlap: publishing removes
+  the previous Fassung from the knowledge base first.
 
 When a decision is yours, **Freigeben** and **Änderungen anfordern** sit under
-the header; **Piloti überarbeiten lassen** and **Ablehnen** are behind the ⋯
+the header; **ARCHOS überarbeiten lassen** and **Ablehnen** are behind the ⋯
 beside them. The section opens itself when something is asked of you: a decision
-is yours to take, Piloti has a suggestion to answer, or the file is an older
+is yours to take, ARCHOS has a suggestion to answer, or the file is an older
 Fassung. Once you close it, it stays closed.
+
+When Anmerkungen are still open on the document, **Freigeben** says so before
+you sign, and ARCHOS's proposals nobody took over apart from them: „2 offene
+Anmerkungen und 12 Vorschläge von ARCHOS – trotzdem freigeben?“, with **In der
+Prüfansicht öffnen** beside it. If the Anmerkungen are still loading, or
+could not be read, it says that instead, so silence always means nothing is
+open. It does not stop you: whether an open point stands in the way of a
+release is yours to decide.
 
 ### The timeline
 
 Open it and there is **one list, newest first, numbered „Fassung 3“, „Fassung
 2“, „Fassung 1“**. It merges two kinds of history:
 
-- **Uploads under the same name.** Uploading a corrected file under the name
-  that already exists makes it the next Fassung; the earlier one stays readable.
+- **Uploads under the same name.** Uploading a corrected file into the folder
+  that holds its name, with „Ersetzen“, makes it the next Fassung; the earlier
+  one stays readable.
   Only Fassungen that were published can be opened as files; a draft opens as
   text.
 - **Older documents under other names.** Offices name every state with its index
@@ -445,16 +632,30 @@ Open it and there is **one list, newest first, numbered „Fassung 3“, „Fass
   number. When you open an older document, the newer one is the first row.
 
 A row carries its index („Index C“) or date as a tag, and **aktuell** only on
-the Fassung Piloti answers from. Each fact appears once: who did what and when
+the Fassung ARCHOS answers from. Each fact appears once: who did what and when
 on one line („Hochgeladen von Anna Berger · 14.08.2026“), what changed in it (a
-summary by Piloti, read from both Fassungen; check dimensions and values in the
+summary by ARCHOS, read from both Fassungen; check dimensions and values in the
 document itself), and the reviewer's words. Each row has one visible action,
 **Öffnen**; the rest is behind its ⋯: **Herunterladen**, **Text mit Fassung 2
 vergleichen** (what changed line by line), **Vergleichen** (beside the current
 Fassung: side by side, overlaid or swiped) and **Verknüpfung lösen** (for people
 who may edit the folder; only for the document this one replaces directly).
 
-Above the timeline, **Piloti's suggestion.** When Piloti thinks a document is a
+**Vergleichen** opens both Fassungen at once, in the view that shows the drawing
+largest for its format: a landscape plan on a wide screen opens **Überlagert**,
+a portrait sheet **Nebeneinander**, and on a phone the two sheets stand one
+above the other. Once you choose a view yourself, the comparison opens in it
+from then on. The list beside them can be folded away with the button at its
+top or the key **L**; the numbered markers stay on the plan, a slim strip with
+the count opens the list again, and the comparison remembers whether you
+folded it. The list starts with the changes that matter, numbered as on
+the sheet; title-block changes and the like sit under „Vermutlich keine
+Planänderung“. Open marks of the older Fassung follow the changes. When ARCHOS
+shows a comparison in the chat, the card names the plan and the page, lists the
+changes that matter first and counts the minor ones in one line; a click on the
+card opens the same comparison at that page.
+
+Above the timeline, **ARCHOS's suggestion.** When ARCHOS thinks a document is a
 newer Fassung of another, it asks „Ist das eine neuere Fassung von …?“ and says
 why: the drawing number and index in the title block (Plankopf), the index and
 date in the names, or what it read in both documents. This works when the names
@@ -462,22 +663,95 @@ differ. „Ja, neuere Fassung“ links them, „Nein“ is remembered. Anyone wh
 edit the folder can answer.
 
 People assigned to the older document, and whoever uploaded it, get a note in the
-inbox when a newer Fassung is linked or uploaded under the same name, if they
+inbox when a newer Fassung is linked or uploaded over it, if they
 may open the newer one (see „The inbox“ in the chat guide).
+
+### ARCHOS notices a new Fassung
+
+When a document becomes the newer Fassung of another, ARCHOS can compare the
+pages that changed on its own and leave **proposed marks** where something
+moved, in the name of the person whose upload or link made the Fassung. Each
+mark waits for a person to take it over or dismiss it. That person gets one
+message in the document's chat and one inbox row, which opens the Prüfansicht at
+the first mark. Your organization's operator switches this on; with it off, nothing is compared
+until someone opens
+**Vergleichen**
+([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md)).
+
+### Anmerkungen from an earlier Fassung, and the Protokoll
+
+In the Prüfansicht of the current Fassung, the list keeps what is still open
+from before: „Offen aus früheren Fassungen“ for marks set on an earlier upload
+under the same name, and „Aus Fassung „…““ for marks of the document this one
+replaces. Each can be carried on to the current Fassung, one by one or all at
+once.
+
+**ARCHOS prüfen lassen, was behoben ist** sits under both. ARCHOS reads those
+marks, looks at the same place in the current Fassung, and answers in each
+mark's thread: „In Fassung 3 behoben: …“ or „Weiterhin offen: …“, with what it
+saw. It only answers; it never closes a mark. You decide: **Erledigt** in the
+mark's thread, or, for a mark of the replaced document, **Erledigen** on its row,
+where ARCHOS's answer is shown too. ARCHOS checks only when you ask, never on its
+own when a new Fassung arrives. The question and ARCHOS's summary stay in your
+conversation about the document (**Gespräch** in the header).
+
+**Anmerkungen exportieren** in the ⋯ menu downloads the Anmerkungen as PDF, Word
+or Markdown. **Im Projekt ablegen** in the same menu, there when you may add
+files to the document's folder, files it as a document of the project instead, with the choices you made (open only, or resolved ones
+too), named „Anmerkungen – Grundriss EG – 2026-10-18.pdf“ and put in the folder of
+the document it is about, so it is as restricted as that document. The notice
+that says so has **Öffnen**. Filing it again on the same day makes a new Fassung
+of that Protokoll rather than a second file. A Protokoll too long for a PDF is
+filed as Word.
+
+### Revisions in the drawing view
+
+The header of a drawing names the revision you are looking at: **Revision 4 ▾**.
+It opens **Revisions**, newest first. Each row says when that revision was issued
+(the date its title block prints, else the day it was uploaded) and the code its
+title block carries, who uploaded it, its review („review until 22 Dec“, „review
+closed 20 Nov“ or „no review“) and what it brought: the note it was uploaded
+with, the changes found in it and the corrections marked done while it was
+current („8 changes · 4 corrections done“); the oldest says „First issue“. A
+check marks the revision on screen. Pointing at an older row offers **Show
+changes since Revision N**; **Upload new revision** at the bottom picks a file
+that lands as the next revision of this drawing, whatever its name.
+
+**An older revision opens read-only.** A bar at the top says so („You are
+viewing Revision 2, issued 6 Nov. Current is Revision 4.“) with **Go to
+Revision 4**. Annotate is off („Annotate only on the current revision“);
+measuring still works. The list shows the review of that time and nothing to act
+on: the items raised on that revision, and those still open from before, as
+they stood once the next revision had dealt with them. A closed one shows a
+check and says in which revision it closed („No. 1 · closed in Revision 3“).
+Under them, everyone who was in that review and what each answered.
+
+**An older file waits for a yes.** When the file you upload as the next revision
+prints an older title block than the current one, a lower code or, with the
+same code, an earlier date, nothing is stored yet: „This file’s title block reads
+B, issued 6 Nov: older than Revision 3 (C, 27 Nov).“ **Upload anyway** stores
+it, **Cancel** keeps the drawing as it is. When either title block cannot be
+read, there is no warning.
+
+**The receipt.** Right after the upload the top of the drawing says „Revision 4
+uploaded · 15 Dec. Review runs until 22 Dec.“, or without an open review only
+„Revision 4 uploaded · 15 Dec.“ The same file again says so and stores nothing.
+
+How it works underneath: [Revisions in the drawing review](../architecture/revisions.md#revisions-in-the-drawing-review).
 
 ### The approval process
 
 For a file you uploaded there is none: your upload is published the moment it
-lands, because you put it there. Approval matters for reports Piloti wrote and
+lands, because you put it there. Approval matters for reports ARCHOS wrote and
 for Fassungen that need a second pair of eyes. The steps are in
 [Fassungen und Freigabe](agent-authored-reports.md#fassungen-und-freigabe): the
 buttons sit under the header, which is about the Fassung they decide.
 
-Where there are no review rights (the Büroablage, a citation preview) the
+Where there are no review rights (the Bürobibliothek, a citation preview) the
 same section shows the timeline and the suggestion, without decision buttons.
 
 How it works underneath, from upload to answer:
-[Fassungen](../architecture/fassungen.md). Why a link and not a merge:
+[Fassungen](../architecture/revisions.md). Why a link and not a merge:
 [ADR-0099](../adr/0099-fassungen-across-file-names-are-a-confirmed-link-not-a-merge.md).
 
 ---
@@ -496,7 +770,7 @@ The **Document List** component (`document-list.tsx`) renders all tracked files 
 ### Word, Excel and PowerPoint files
 
 Office files (`.docx`, `.xlsx`, `.pptx`, their older and OpenDocument
-counterparts, and `.rtf`) open in the preview as a **PDF preview**. Piloti
+counterparts, and `.rtf`) open in the preview as a **PDF preview**. ARCHOS
 converts the file to a PDF and shows that in the same viewer as any other PDF,
 so a citation to an office file opens the document instead of only offering a
 download. The pane says that it is showing a PDF preview of the original.
@@ -517,7 +791,7 @@ What to expect:
 - If conversion is not set up for your installation, or fails for a file, the
   pane shows the placeholder and the Download button as before.
 
-**Pictures in Word and PowerPoint files are read.** Piloti indexes these files
+**Pictures in Word and PowerPoint files are read.** ARCHOS indexes these files
 from the PDF, the same way it reads a PDF you upload: a photo, a pasted drawing or
 a rendering on a slide gets a description, and a question about it can find it
 and cite it. PowerPoint speaker notes are still read from the original file,
@@ -531,9 +805,10 @@ tables.
 - Files uploaded before this change keep their old index: their text is
   searchable, their pictures are not, and a Word citation opens at page 1.
   Choose „Erneut lesen“ in the file's ⋯ menu to have it read the new way.
-  Uploading the same file again does not: identical bytes are skipped as
-  „Unverändert“. Until the new reading finishes, answers use the old one.
-- A diagram drawn with Office shapes or SmartArt is not a picture to Piloti.
+  Uploading the same file again does not: identical bytes of a file that was
+  read are skipped as „Unverändert“. Until the new reading finishes, answers use
+  the old one.
+- A diagram drawn with Office shapes or SmartArt is not a picture to ARCHOS.
   Its labels are text and are found; its layout is not described.
 - If the PDF cannot be made, the file shows „Lesen fehlgeschlagen“ with the
   reason, and „Erneut lesen“ tries again. It stays stored and downloadable.
@@ -543,61 +818,131 @@ Why it works this way: [ADR-0070](../adr/0070-office-files-are-viewed-through-a-
 for viewing, [ADR-0071](../adr/0071-word-and-presentation-files-are-indexed-from-their-rendition.md)
 for indexing.
 
+### DXF files (Katasterauszüge and other CAD drawings)
+
+A `.dxf` opens in the preview as a PDF sheet drawn **to scale**: the most
+detailed standard scale that fits on A4 or A3 (larger sheets for larger
+drawings), in a frame with a scale bar and a title block. A Katasterauszug of
+150 × 100 m comes out at 1:500 on A3. **„Als PDF herunterladen“** in the file's
+⋯ menu, in the list and in the preview, gives you that PDF to print or attach;
+Download still gives the original DXF. The same entry gives the PDF of a Word,
+Excel or PowerPoint file.
+
+**A Katasterauszug is read, not only shown.** After the drawing comes a page
+„Grundstücke“ listing every parcel in the file: its number, Katastralgemeinde,
+whether it is in the Grenz- or the Grundsteuerkataster, its area as drawn in the
+map, and the parcels it borders. You can ask about them in the chat („Wie groß
+ist 123/4, und wer grenzt an?“) and the answer cites that page. The area is
+computed from the drawn boundary: in the Grundsteuerkataster it is graphic, and
+it is never the Flächenausmaß in the Grundbuch, which the page says too.
+
+**And measured.** The agent reads the drawing's geometry, not the picture of it,
+so it can answer what a page of text cannot: how long the boundary to 123/5 is,
+how far each house stands from each boundary, what remains buildable after 3 m
+on every side and 4 m towards a neighbour, and what a coverage of 40 % or a
+floor-area ratio of 1.2 allows. The setbacks and limits are the ones you give or
+the agent looks up in the Bebauungsplan or the building code; the drawing holds
+none. Each answer carries the same caveat as the page: in the
+Grundsteuerkataster a distance is as drawn, not as surveyed. For any other DXF
+the agent finds labels and says what each layer holds („wie viel Fläche liegt
+auf GRÜNFLÄCHE?“); buildings there are the closed outlines on the layers you
+name.
+
+What to expect:
+
+- The scale comes from the unit the file names. A file that names none is drawn
+  to fit the sheet, and the title block says „Nicht maßstäblich“.
+- The text in the drawing (parcel numbers, street names, labels) is searchable
+  in the viewer and is what the file is indexed by, so a question about a parcel
+  number finds the file.
+- A Katastralmappe from BEV is drawn in BEV's own plot colours (parcel
+  boundaries black, buildings red, land use green), and the title block names
+  the Katastralgemeinde and the coordinate system. Where parcels are in the
+  Grundsteuerkataster it says that their boundaries are graphic and not legally
+  binding: a distance to the boundary for a submission needs a surveyor's plan.
+- Any other DXF is drawn in black, with its own line weights, as a CAD plot is.
+- Boundary points are marked in a simplified form; land-use symbols are not
+  drawn. Only the model space is drawn, not paper-space layouts. DWG files are
+  not shown yet.
+- A file that cannot be read („Diese DXF-Datei ließ sich nicht lesen“) needs to
+  be exported again from the CAD program; reading it again will not help.
+- A whole Katastralgemeinde takes up to a minute; the parcel list covers about
+  4,000 parcels and says how many it left out beyond that.
+
+Why it works this way: [ADR-0152](../adr/0152-dxf-drawings-are-viewed-through-a-pdf-the-backend-draws-to-scale.md) (the PDF) and [ADR-0153](../adr/0153-a-dxf-drawing-is-a-site-the-agent-measures.md) (the measuring).
+
 ---
 
 ## Project-Scoped vs Session-Scoped Documents
 
 | Scope | Collection Pattern | Visibility | TTL Cleanup |
 |-------|--------------------|------------|-------------|
-| **Büroablage (org-wide)** | `archiv_{orgId}` | Every project in the organization | Never (persistent) |
+| **Bürobibliothek (org-wide)** | `archiv_{orgId}` | Every project in the organization | Never (persistent) |
 | **Project** | `proj_{projectId}` | All project members | Never (persistent) |
-| **Session** | `s_{conversationId}` | Only within that conversation | Deleted after 24 hours (configurable via `AIQ_COLLECTION_TTL_HOURS`) |
+| **Session** | `s_{conversationId}` | Only within that conversation | Deleted after 24 hours (configurable via `COLLECTION_TTL_HOURS`) |
 
-Session-scoped collections are prefixed with `s_` and are automatically reaped by the `TTLCleanupMixin` background thread that runs periodically (every `AIQ_TTL_CLEANUP_INTERVAL_SECONDS`, default 3600s).
+Session-scoped collections are prefixed with `s_` and are automatically reaped by the `TTLCleanupMixin` background thread that runs periodically (every `TTL_CLEANUP_INTERVAL_SECONDS`, default 3600s).
 
-### The Büroablage (ADR-0024)
+### The Bürobibliothek (ADR-0024)
 
-The **Büroablage** (English UI: *Office filing*) is a top-level document store
-that lives above projects, reachable from the navigation (Büroablage). Until
-October 2026 it was called „Archiv“; the URL `/app/archiv`, the permission
-`org:archiv:manage` and the collection `archiv_{orgId}` keep that name. It is a
+The **Bürobibliothek** (English UI: *Office library*) is a top-level document store
+that lives above projects, reachable from the navigation (Bürobibliothek). It is a page
+like the Ablage, beside the sidebar, with the same head: the office's name over the
+title, the search („In der Bürobibliothek suchen …“), „Auswählen“, the bin, „Hochladen“ and ⋯,
+and the places **Dateien** and, where your office has them, **Normen & Richtlinien**. Until
+October 2026 it was called „Archiv“; the URL `/app/office-shelf`, the permission
+`org:office_shelf:manage` and the collection `archiv_{orgId}` keep that name. It is a
 different thing from the „Stilllegen“ action on a project document. Anything uploaded there is shared with **every
 project in your organization** — every project's chat automatically searches the
-Büroablage alongside its own documents and the base corpus, with no per-project
-re-upload. Any member can browse, preview, and download Büroablage documents;
-uploading and deleting require the **`org:archiv:manage`** permission (org admins
+Bürobibliothek alongside its own documents and the base corpus, with no per-project
+re-upload. Any member can browse, preview, and download Bürobibliothek documents;
+uploading and deleting require the **`org:office_shelf:manage`** permission (org admins
 have it). It is the same workspace as the project Files tab — upload, ingestion, preview and folders. Every organization has one.
 
-The Büroablage is the project Files workspace over the office's shelf: **one
+The Bürobibliothek is the project Files workspace over the office's shelf: **one
 component, two shelves** (`FileWorkspace`; see
 [`docs/ux/file-upload-and-explorer.md`](../ux/file-upload-and-explorer.md#one-workspace-two-shelves)).
-Everything described for a project's Dateien above — folders, moving files by
+Everything described for a project's Ablage above — folders, moving files by
 menu or drag, uploading a whole folder, the cards/list toggle, filters and sort,
 search, the preview and its `?doc=` link — works the same here, with the same
-words. It keeps the gold office mark (the Büroablage provenance signal used
-across the app) and what is specific to the office:
+words, and it looks the same: the header of a project section, the same cards and
+rows. What is specific to the office:
 
 - **Folders** — the office's own tree, separate from every project's. Members
-  with `org:archiv:manage` create, rename, move and delete folders and re-file
-  documents; deleting a folder never deletes documents, it re-files them into the
-  parent. Everyone else can open folders, search, filter, preview and download
+  with `org:office_shelf:manage` create, rename, move and delete folders and re-file
+  documents. Everyone else can open folders, search, filter, preview and download
   but sees no upload, drag, create, rename, move or delete.
-- **Gold kind chip and provenance footer** — a card shows the document's kind
-  (floor plan, notice, …) on a gold chip, and cards whose documents carry
-  ingestion tags show them as an "Aus: …"/"From: …" line. Documents without
-  tags show none, and there is no "verified" marker — the Büroablage has no review
-  workflow.
+- **The Papierkorb** (ADR-0195) — deleting a folder or a document in the
+  Bürobibliothek moves it, with its subfolders and documents, to the Bürobibliothek's
+  own bin, exactly as in a project: *"Move the folder 'Leitfäden' to the bin? …"*,
+  the toast says until when it can be restored, and it is gone from every listing,
+  search and answer at once. The bin glyph in the head opens the bin as a window
+  (`?bin=1`), listing what was deleted, by whom and until when it stays; for 14 days
+  it can be restored to where it was, and read again, then it is deleted for good.
+  Every member sees the bin; restoring and „Endgültig löschen“ need
+  `org:office_shelf:manage`. A folder or document under a legal hold cannot be
+  deleted. In every Papierkorb (a project's, the Bürobibliothek's and Meine
+  Ablage's) you can tick several entries and **„Wiederherstellen“** them together,
+  and whoever may delete for good there finds **„Papierkorb leeren“**, which first
+  asks how many entries go for good; both run on the server and report in one toast,
+  naming what stays (a legal hold, a missing right, a folder name already taken). Normen & Richtlinien keep their own way out: deleting a topic moves its
+  norms up a level as before, and a norm is removed with its own „Entfernen“ there,
+  not through the bin (a deleted norm's project reference reads „entfernt“ while it
+  lies in the bin).
+- **Cards as in a project** — a Bürobibliothek card is a project's card: no kind
+  chip and no provenance line of its own. There is no "verified" marker — the
+  Bürobibliothek has no review workflow.
 - **Category filter** — the filter menu offers „Kategorie“, derived from the
   controlled ingestion tags actually present on the loaded documents (document
   type + OIB discipline). Categories come from the documents themselves;
   creating custom categories is not (yet) supported. This filter is on every
-  shelf, not only the Büroablage.
+  shelf, not only the Bürobibliothek.
 - **Search** — as in a project: typing filters the listing by file name, ingestion
   tags and the AI description, across every folder; Enter runs the semantic
-  search over the whole Büroablage. A semantic search that cannot RUN says so and
+  search over the whole Bürobibliothek. A semantic search that cannot RUN says so and
   offers to run the same query again — it is never reported as "no matches".
 - **No assignments and no „Frage zur Datei“** — collaboration is project-scoped
-  and the Büroablage has no project chat to ask in.
+  and the Bürobibliothek has no project chat to ask in.
 - **A document that failed to index** carries the reason on its card, and the
   card's ⋯ menu offers „Erneut lesen“ for it, the same retry the preview
   has, where the failure is actually read. An indexed document gets the same
@@ -614,7 +959,7 @@ Ingestion turns raw files into a searchable knowledge base:
 2. **Optional multimodal extraction** — PDFs can have tables extracted (pdfplumber) and images/charts extracted (pypdfium2) with VLM-generated captions (NVIDIA nemotron-nano-12b)
 3. **Chunking** — Text is split into overlapping segments (default: 1024 tokens, 128 overlap)
 4. **Embedding** — Each chunk is vectorized using NVIDIA's `llama-nemotron-embed-vl-1b-v2` model
-5. **Storage** — Vectors are stored in ChromaDB under the target collection
+5. **Storage** — Vectors are stored in Qdrant under the target collection
 6. **Summarization** — Optionally, a one-sentence summary is generated for each document (configured via `generate_summary` + `summary_model`)
 
 At query time, the AI searches across all collections in scope (see [Knowledge Search](knowledge-search.md) and [Collection Scoping](../technical-reference/collection-scoping.md)).

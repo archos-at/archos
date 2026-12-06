@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-15
 features:
   - >
     Automation shows a week timetable: each scheduled run is a block in its

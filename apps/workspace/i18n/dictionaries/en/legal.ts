@@ -1,0 +1,10 @@
+export const legal = {
+  nav: {
+    home: 'Go to home page',
+    backHome: 'Back to home',
+    otherDocuments: 'Other legal documents',
+    footerNote:
+      'These pages are provided for legal transparency. For questions, contact the operator named in the imprint.',
+  },
+  updatedLabel: 'Last updated:',
+}

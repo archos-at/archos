@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from ..jobs.job_status import _update_status_if_not_terminal
+from ..jobs.outcome_notify import notify_job_outcome_from_access
+
+logger = logging.getLogger(__name__)
+
+
+KILL_REASON = "killed by platform operator"
+
+
+KILL_BATCH = 1000
+
+
+async def stop_interrupted_job(db_url: str, job_id: str, *, reason: str) -> None:
+    from ..jobs import research_workflow
+    from ..jobs.event_store import EventStore
+
+    loop = asyncio.get_running_loop()
+
+    def _record_cancellation_event() -> None:
+        EventStore(db_url, job_id).store({"type": "job.cancellation_requested", "data": {"reason": reason}})
+
+    await loop.run_in_executor(None, _record_cancellation_event)
+    await research_workflow.cancel(db_url, job_id)
+
+    await notify_job_outcome_from_access(job_id=job_id, db_url=db_url, status="interrupted")
+
+
+def _find_active_job_ids(db_url: str, statuses: tuple[str, ...], limit: int) -> list[str]:
+    from sqlalchemy import bindparam
+    from sqlalchemy import inspect
+    from sqlalchemy import text
+
+    from ..jobs.event_store import EventStore
+
+    engine = EventStore._get_or_create_sync_engine(db_url)
+    if not inspect(engine).has_table("job_info"):
+        return []
+    query = text(
+        "SELECT job_id FROM job_info WHERE status IN :statuses ORDER BY created_at, job_id LIMIT :limit"
+    ).bindparams(bindparam("statuses", expanding=True))
+    with engine.connect() as conn:
+        rows = conn.execute(query, {"statuses": list(statuses), "limit": limit})
+        return [row[0] for row in rows]
+
+
+async def kill_every_active_job(job_store, db_url: str) -> dict:
+    from nat.front_ends.fastapi.async_jobs.job_store import JobStatus
+
+    loop = asyncio.get_running_loop()
+    statuses = (JobStatus.RUNNING.value, JobStatus.SUBMITTED.value)
+    job_ids = await loop.run_in_executor(None, _find_active_job_ids, db_url, statuses, KILL_BATCH)
+
+    killed: list[str] = []
+    already_finished = 0
+    failed: list[dict[str, str]] = []
+    for job_id in job_ids:
+        try:
+            written = await _update_status_if_not_terminal(job_store, job_id, JobStatus.INTERRUPTED, error=KILL_REASON)
+            if not written:
+                already_finished += 1
+                continue
+            await stop_interrupted_job(db_url, job_id, reason=KILL_REASON)
+            killed.append(job_id)
+        except Exception as exc:
+            logger.warning("kill-active: job %s could not be killed: %s", job_id, exc)
+            failed.append({"job_id": job_id, "error": str(exc)})
+
+    logger.warning(
+        "kill-active: killed %d job(s), %d had already finished, %d failed", len(killed), already_finished, len(failed)
+    )
+    return {
+        "found": len(job_ids),
+        "killed": killed,
+        "already_finished": already_finished,
+        "failed": failed,
+        "truncated": len(job_ids) >= KILL_BATCH,
+    }

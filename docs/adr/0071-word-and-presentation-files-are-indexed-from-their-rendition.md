@@ -37,6 +37,8 @@ the thumbnail only. Retrieval kept reading the original through
 * A chunk's `file_name` is the join key every purge and every citation uses.
   Changing where the bytes come from must not change what a chunk is attributed
   to.
+  (Amended by [ADR-0200](0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md), 2026-11-26: a user document's chunks are joined by their
+  `document_id`; `file_name` is the label they carry.)
 * One component owns format policy. Two lists of "which formats" drift, as the
   preview lists already did twice.
 * A converter outage must not cost a document its index.
@@ -119,7 +121,7 @@ What that means in practice:
   indexed from a real PDF instead of the raw-bytes fallback.
 * Bad, because captions cost a VLM call per picture. Every embedded raster of at
   least 100 x 100 px is captioned, with duplicates removed by content hash, when
-  `extract_images` is on (`AIQ_EXTRACT_IMAGES`, on in the deployed stacks). The
+  `extract_images` is on (`GRID_EXTRACT_IMAGES`, on in the deployed stacks). The
   BFF keeps at most 64 of the rasters per document
   (`MAX_STORED_IMAGES_PER_DOCUMENT`); that bounds storage, not captioning. A
   picture-heavy deck costs more to ingest than it did.
@@ -144,7 +146,7 @@ What that means in practice:
   BFF refuses office files as `office_rendition_required`; the reverse is
   harmless. The runbooks are in
   [`cd.md`](../deployment/cd.md#rolling-out-adr-0071) and
-  [`coolify.md`](../deployment/coolify.md#rolling-out-adr-0071).
+  `coolify.md` (deleted 2026-11-11 with the Coolify target, ADR-0150).
 * Bad, because LibreOffice's layout is not Word's. A page number is the
   rendition's page, correct in the viewer and possibly different from the page a
   person sees in Word.

@@ -1,0 +1,427 @@
+import {
+  CheckSquare,
+  Copy,
+  CopyPlus,
+  Download,
+  FileDown,
+  FolderInput,
+  FolderOpen,
+  FolderTree,
+  MessageSquareText,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  Ban,
+  Eye,
+  ExternalLink,
+  Link2,
+  Lock,
+  Tag,
+} from 'lucide-react'
+import type { ActionMenuEntry } from '@/components/ui/action-menu'
+import { isRenditionSource } from '@/lib/documents/preview-types'
+import { isCitableStatus, isFailedStatus, isSettlingStatus } from '../document-status'
+import { sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
+import type { ActionableDocument } from './use-document-actions'
+
+export type DocumentActionKind =
+  | 'readOnly'
+  | 'open'
+  | 'ask'
+  | 'select'
+  | 'download'
+  | 'downloadPdf'
+  | 'rename'
+  | 'move'
+  | 'duplicate'
+  | 'copyTo'
+  | 'copyOriginPath'
+  | 'copyLink'
+  | 'openNewTab'
+  | 'tags'
+  | 'showInFolder'
+  | 'delete'
+  | 'reingest'
+  | 'cancel'
+
+export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
+  'open',
+  'openNewTab',
+  'showInFolder',
+  'ask',
+  'select',
+  'download',
+  'downloadPdf',
+  'rename',
+  'move',
+  'duplicate',
+  'copyTo',
+  'tags',
+  'copyLink',
+  'copyOriginPath',
+  'delete',
+  'reingest',
+  'cancel',
+]
+
+export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
+  'readOnly',
+  'open',
+  'openNewTab',
+  'showInFolder',
+  'ask',
+  'download',
+  'downloadPdf',
+  'copyTo',
+  'copyLink',
+  'copyOriginPath',
+]
+
+export interface DocumentActionLabels {
+  readOnly?: string
+  open: string
+  ask: string
+  select: string
+  download: string
+  downloadPdf: string
+  rename: string
+  move: string
+  duplicate?: string
+  copyTo?: string
+  copyOriginPath: string
+  copyLink?: string
+  openNewTab?: string
+  tags?: string
+  showInFolder?: string
+  delete: string
+  reingest: string
+  reingesting: string
+  cancel: string
+  cancelling: string
+}
+
+export interface DocumentActionEntriesInput {
+  document: ActionableDocument & { originPath?: string | null }
+  labels: DocumentActionLabels
+  actions?: readonly DocumentActionKind[]
+  canManage?: boolean
+  folders?: readonly PathFolder[]
+  destinations?: readonly FolderDestination[]
+  isDownloading?: boolean
+  isReingesting?: boolean
+  isCancelling?: boolean
+  isMoving?: boolean
+  onOpen?: () => void
+  onAsk?: () => void
+  onSelect?: () => void
+  onPickMoveTarget?: () => void
+  onDuplicate?: () => void
+  onPickCopyTarget?: () => void
+  onDownload: () => void
+  onDownloadPdf?: () => void
+  onRename: () => void
+  onDelete: () => void
+  onReingest: () => void
+  onCancel: () => void
+  onCopyOriginPath?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
+  onEditTags?: () => void
+  onShowInFolder?: () => void
+}
+
+export type ReingestOffer = 'retry' | 'reread'
+
+export function offersKeyedAction(
+  kind: 'rename' | 'delete',
+  actions: readonly DocumentActionKind[],
+  canManage: boolean
+): boolean {
+  return canManage && actions.includes(kind)
+}
+
+export function reingestOffer(
+  document: Pick<ActionableDocument, 'status' | 'authoredBy'>
+): ReingestOffer | null {
+  const status = document.status
+  if (isFailedStatus(status) || status === 'uploaded') return 'retry'
+  if (isSettlingStatus(status)) return status === 'uploading' ? null : 'retry'
+  if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user') return 'reread'
+  return null
+}
+
+export function cancelOffer(document: Pick<ActionableDocument, 'status'>): boolean {
+  return isSettlingStatus(document.status) && document.status !== 'uploading'
+}
+
+export function documentActionEntries({
+  document,
+  labels,
+  actions = DEFAULT_DOCUMENT_ACTIONS,
+  canManage = true,
+  folders,
+  destinations: sortedDestinations,
+  isDownloading = false,
+  isReingesting = false,
+  isCancelling = false,
+  isMoving = false,
+  onOpen,
+  onAsk,
+  onSelect,
+  onPickMoveTarget,
+  onDuplicate,
+  onPickCopyTarget,
+  onDownload,
+  onDownloadPdf,
+  onRename,
+  onDelete,
+  onReingest,
+  onCancel,
+  onCopyOriginPath,
+  onCopyLink,
+  onOpenNewTab,
+  onEditTags,
+  onShowInFolder,
+}: DocumentActionEntriesInput): ActionMenuEntry[] {
+  const destinations = sortedDestinations ?? (folders ? sortedFolderDestinations(folders) : undefined)
+  const offers = (kind: DocumentActionKind): boolean => {
+    if (!actions.includes(kind)) return false
+    if (kind === 'download') return true
+    if (kind === 'readOnly') return Boolean(labels.readOnly)
+    if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
+    if (kind === 'open') return Boolean(onOpen)
+    if (kind === 'tags') return canManage && Boolean(onEditTags && labels.tags)
+    if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
+    if (kind === 'openNewTab') return Boolean(onOpenNewTab && labels.openNewTab)
+    if (kind === 'showInFolder') return Boolean(onShowInFolder && labels.showInFolder)
+    if (kind === 'ask') return Boolean(onAsk)
+    if (kind === 'select') return canManage && Boolean(onSelect)
+    if (kind === 'copyOriginPath') {
+      return Boolean(document.originPath && onCopyOriginPath)
+    }
+    if (kind === 'reingest') return canManage && reingestOffer(document) !== null
+    if (kind === 'cancel') return canManage && cancelOffer(document)
+    if (kind === 'move') return canManage && Boolean(onPickMoveTarget && destinations && destinations.length > 0)
+    if (kind === 'duplicate') return canManage && Boolean(onDuplicate && labels.duplicate)
+    if (kind === 'copyTo') return Boolean(onPickCopyTarget && labels.copyTo && destinations)
+    return canManage
+  }
+
+  const offersReadAction = offers('reingest') || offers('cancel')
+
+  const entries: ActionMenuEntry[] = []
+  const pushSep = (): void => {
+    if (entries.length > 0 && entries[entries.length - 1]?.type !== 'separator') {
+      entries.push({ type: 'separator' })
+    }
+  }
+
+  if (offers('readOnly') && labels.readOnly) {
+    entries.push({
+      type: 'item',
+      id: 'read-only',
+      label: labels.readOnly,
+      icon: Lock,
+      disabled: true,
+      onSelect: () => undefined,
+      testId: 'document-action-read-only',
+    })
+    pushSep()
+  }
+
+  if (offers('open') && onOpen) {
+    entries.push({
+      type: 'item',
+      id: 'open',
+      label: labels.open,
+      icon: Eye,
+      onSelect: onOpen,
+      testId: 'document-action-open',
+    })
+  }
+  if (offers('openNewTab') && onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'openNewTab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: 'document-action-open-new-tab',
+    })
+  }
+  if (offers('showInFolder') && onShowInFolder && labels.showInFolder) {
+    entries.push({
+      type: 'item',
+      id: 'showInFolder',
+      label: labels.showInFolder,
+      icon: FolderOpen,
+      onSelect: onShowInFolder,
+      testId: 'document-action-show-in-folder',
+      attr: 'files-show-in-folder',
+    })
+  }
+  if (offers('ask') && onAsk) {
+    entries.push({
+      type: 'item',
+      id: 'ask',
+      label: labels.ask,
+      icon: MessageSquareText,
+      onSelect: onAsk,
+      testId: 'document-action-ask',
+    })
+  }
+
+  if (offers('select') && onSelect) {
+    entries.push({
+      type: 'item',
+      id: 'select',
+      label: labels.select,
+      icon: CheckSquare,
+      onSelect,
+      testId: 'document-action-select',
+    })
+  }
+
+  if (offersReadAction) pushSep()
+
+  if (offers('reingest')) {
+    entries.push({
+      type: 'item',
+      id: 'reingest',
+      label: isReingesting ? labels.reingesting : labels.reingest,
+      icon: RotateCcw,
+      disabled: isReingesting,
+      onSelect: onReingest,
+      testId: 'document-action-reingest',
+    })
+  }
+
+  if (offers('cancel')) {
+    entries.push({
+      type: 'item',
+      id: 'cancel',
+      label: isCancelling ? labels.cancelling : labels.cancel,
+      icon: Ban,
+      disabled: isCancelling,
+      onSelect: onCancel,
+      testId: 'document-action-cancel',
+    })
+  }
+
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
+    pushSep()
+  }
+
+  if (offers('download')) {
+    entries.push({
+      type: 'item',
+      id: 'download',
+      label: labels.download,
+      icon: Download,
+      disabled: isDownloading,
+      onSelect: onDownload,
+      testId: 'document-action-download',
+      attr: 'document-download',
+    })
+  }
+  if (offers('downloadPdf') && onDownloadPdf) {
+    entries.push({
+      type: 'item',
+      id: 'downloadPdf',
+      label: labels.downloadPdf,
+      icon: FileDown,
+      disabled: isDownloading,
+      onSelect: onDownloadPdf,
+      testId: 'document-action-download-pdf',
+      attr: 'document-download-pdf',
+    })
+  }
+  if (offers('rename')) {
+    entries.push({
+      type: 'item',
+      id: 'rename',
+      label: labels.rename,
+      icon: Pencil,
+      onSelect: onRename,
+      testId: 'document-action-rename',
+    })
+  }
+  if (offers('move') && onPickMoveTarget) {
+    entries.push({
+      type: 'item',
+      id: 'move',
+      label: labels.move,
+      icon: FolderInput,
+      disabled: isMoving,
+      onSelect: onPickMoveTarget,
+      testId: 'document-action-move',
+    })
+  }
+  if (offers('duplicate') && onDuplicate && labels.duplicate) {
+    entries.push({
+      type: 'item',
+      id: 'duplicate',
+      label: labels.duplicate,
+      icon: CopyPlus,
+      onSelect: onDuplicate,
+      testId: 'document-action-duplicate',
+      attr: 'files-duplicate',
+    })
+  }
+  if (offers('copyTo') && onPickCopyTarget && labels.copyTo) {
+    entries.push({
+      type: 'item',
+      id: 'copyTo',
+      label: labels.copyTo,
+      icon: Copy,
+      onSelect: onPickCopyTarget,
+      testId: 'document-action-copy-to',
+      attr: 'files-copy-to',
+    })
+  }
+  if (offers('tags') && onEditTags && labels.tags) {
+    entries.push({
+      type: 'item',
+      id: 'tags',
+      label: labels.tags,
+      icon: Tag,
+      onSelect: onEditTags,
+      testId: 'document-action-tags',
+    })
+  }
+  if (offers('copyLink') && onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: 'document-action-copy-link',
+    })
+  }
+  if (offers('copyOriginPath') && onCopyOriginPath) {
+    entries.push({
+      type: 'item',
+      id: 'copy-origin',
+      label: labels.copyOriginPath,
+      icon: FolderTree,
+      onSelect: onCopyOriginPath,
+      testId: 'document-action-copy-origin',
+    })
+  }
+
+  if (offers('delete')) {
+    pushSep()
+    entries.push({
+      type: 'item',
+      id: 'delete',
+      label: labels.delete,
+      icon: Trash2,
+      variant: 'destructive',
+      onSelect: onDelete,
+      testId: 'document-action-delete',
+    })
+  }
+
+  return entries
+}

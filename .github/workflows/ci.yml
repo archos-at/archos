@@ -1,101 +1,73 @@
 name: CI
 
-# The one pipeline, with two jobs to do:
-#
-#   pull_request  The merge gate. Prove the change, applied to its base, keeps
-#                 every check a change of its shape can break. `CI OK` is the
-#                 single required status check.
-#   push          The release gate, on develop and release/**. Prove the merged
-#                 result, build the images for exactly that tree, and tag them
-#                 for the commit only once every check has passed. Deploy
-#                 (deploy.yml) follows a green push run and nothing else, so a
-#                 commit with `sha-<commit>` images is a commit CI passed.
-#
-# Three rules decide how much runs, and each exists because its absence cost
-# something measurable. docs/contributing/ci.md has the numbers.
-#
-#   1. Run what the change can break. `changes` diffs a pull request against its
-#      base, and a push against the LAST COMMIT CI PASSED on that branch
-#      (ci/last_green.py), never against the previous push. A red commit's tier
-#      therefore keeps running until something makes it green.
-#   2. Never test the same thing twice. A push whose tree a green pull request
-#      run already tested, on top of a green parent, skips every check
-#      (ci/reuse_green_run.py). An image whose inputs GHCR already has is
-#      re-tagged, not rebuilt (ci/image_inputs.py).
-#   3. Spend runner slots like they are scarce, because they are. Runs queue for
-#      a free runner, so a job that saves thirty seconds of work but costs a
-#      slot makes everyone slower. Work that shares a toolchain shares a job.
 on:
   push:
     branches: [develop, "release/**"]
   pull_request:
-    # `claude/**`: a PR stacked on another PR's branch gets the same gate as
-    # one that targets develop, instead of nothing until the PR below merges.
     branches: [develop, "release/**", "claude/**"]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 concurrency:
-  # One group per pull request and one per branch.
-  #
-  # A pull request's newer push cancels its older run: every run diffs the
-  # whole PR, so the newer one owes everything the older one did.
-  #
-  # A branch's runs are never cancelled mid-flight, and a run that is still
-  # QUEUED is replaced by a newer push (GitHub keeps one pending run per group).
-  # That is what makes a merge train cheap: nine quick merges cost the run in
-  # progress plus one more, not nine. It is safe only because a push diffs
-  # against the last green commit (rule 1), so the run that survives covers
-  # every commit that was dropped. Deploy reads a dropped run as superseded.
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Image references must be lowercase, and nothing lowercases this one for us.
-  REGISTRY: ghcr.io/grid-check
+  REGISTRY: ghcr.io/archos-at
 
 jobs:
   changes:
     name: Plan
     runs-on: ubuntu-latest
-    # Every job has a timeout of a few times its measured run. GitHub's
-    # default is 360 minutes, and a hung job holds one of the capped runner
-    # slots for all of them while every queued run waits behind it.
     timeout-minutes: 10
     permissions:
       contents: read
       actions: read # the last green run, and a pull request run's green marker
       packages: read # whether GHCR already has an image with these inputs
+      pull-requests: read # the `ci:full` label as it is now, not when the event fired
     outputs:
-      # 'true' when this push's tree already passed in full on its pull request.
-      # The filter then does not run, every tier reads 'false', every check
-      # skips. Images are still planned: a pull request builds, never pushes.
+      depth: ${{ steps.depth.outputs.depth || 'full' }}
       reused: ${{ steps.reuse.outputs.hit || 'false' }}
       backend: ${{ steps.filter.outputs.backend || 'false' }}
-      frontend: ${{ steps.filter.outputs.frontend || 'false' }}
-      web: ${{ steps.filter.outputs.web || 'false' }}
+      workspace: ${{ steps.filter.outputs.workspace || 'false' }}
+      site: ${{ steps.filter.outputs.site || 'false' }}
+      cms: ${{ steps.filter.outputs.cms || 'false' }}
       infra: ${{ steps.filter.outputs.infra || 'false' }}
       packages: ${{ steps.filter.outputs.packages || 'false' }}
+      migrations: ${{ steps.filter.outputs.migrations || 'false' }}
       sast: ${{ steps.filter.outputs.sast || 'false' }}
-      # The images this run builds (a matrix), and all three with their hashes.
+      runner_e2e: ${{ steps.filter.outputs.runner_e2e || 'false' }}
+      skills: ${{ steps.filter.outputs.skills || 'false' }}
       build: ${{ steps.images.outputs.build }}
       images: ${{ steps.images.outputs.images }}
-      # Third-party image pins this change adds or moves, for trivy.
       pins: ${{ steps.pins.outputs.pins || '[]' }}
+      backend_mode: ${{ steps.pysel.outputs.py_mode || 'full' }}
+      py_reference: ${{ steps.pysel.outputs.reference || 'base' }}
+      py_extra: ${{ steps.pysel.outputs.py_extra || '[]' }}
+      ui_mode: ${{ steps.pysel.outputs.ui_mode || 'full' }}
+      ui_files: ${{ steps.pysel.outputs.ui_files || '[]' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          # synchronize checks out the PR head. The default PR checkout is a
-          # merge commit, which would mix develop into the diff.
+          filter: blob:none
           ref: ${{ github.event.action == 'synchronize' && (github.event.pull_request.head.sha || github.sha) || github.sha }}
 
-      # Push only. Not continue-on-error on purpose: the script falls back to
-      # the root commit (everything runs) on any lookup failure, so a failure
-      # of the step itself is a broken checkout, and it should say so loudly
-      # rather than leave the filter without a base.
+      - name: How much this run owes
+        id: depth
+        continue-on-error: true
+        env:
+          EVENT: ${{ github.event_name }}
+          LIGHT_RUNS: ${{ vars.CI_LIGHT_RUNS }}
+          BASE_REF: ${{ github.base_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ci/ci_depth.py
       - name: Last commit CI passed on this branch
         id: green
         if: github.event_name == 'push'
@@ -103,11 +75,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 ci/last_green.py
 
-      # A squash merge onto a base that has not moved lands exactly the tree the
-      # PR's last run tested. That result counts only on top of a green parent:
-      # a PR run that skipped the backend because it did not touch it proves
-      # nothing about a backend that was already red on develop. A miss, or a
-      # failure of this step, runs everything.
       - name: Reuse the pull request's green result for this tree
         id: reuse
         if: steps.green.outputs.parent-is-green == 'true'
@@ -120,43 +87,52 @@ jobs:
         id: filter
         if: steps.reuse.outputs.hit != 'true'
         with:
-          # What each tier means and why it is wide: .github/filters.yml
           filters: .github/filters.yml
-          # Empty token -> git diff, so `base` is honoured on pull_request too.
           token: ''
-          base: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
 
-      # A pull request builds an image when it changes what goes into it. A push
-      # builds one when GHCR has no image with these inputs yet, whatever the
-      # diff, so a dropped run, a failed build or a new week costs a rebuild and
-      # never a missing image.
       - name: Images this run must build
         id: images
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
+          . ci/git_auth.sh
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python3 ci/image_inputs.py plan --base "$BASE"
           else
             python3 ci/image_inputs.py plan --registry "$GITHUB_REPOSITORY_OWNER"
           fi
 
+      - name: Tests this change reaches
+        id: pysel
+        if: github.event_name == 'pull_request' && (steps.filter.outputs.backend == 'true' || steps.filter.outputs.workspace == 'true')
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 ci/pr_selection.py "$BASE"
+
       - name: Image pins this change adds
         id: pins
         if: steps.reuse.outputs.hit != 'true'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
-        run: python3 ci/pinned_images.py new "$BASE"
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
+        run: |
+          . ci/git_auth.sh
+          python3 ci/pinned_images.py new "$BASE"
 
-      # A skipped job reads as passed, so the run page says what was decided
-      # and why: the diff base, reuse, tiers, images, pins.
       - name: Summary
         if: always()
         continue-on-error: true
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || steps.green.outputs.sha }}
+          DEPTH: ${{ steps.depth.outputs.depth }}
+          DEPTH_REASON: ${{ steps.depth.outputs.reason }}
+          PY_MODE: ${{ steps.pysel.outputs.py_mode }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || steps.green.outputs.sha }}
           BASE_REASON: ${{ steps.green.outputs.reason }}
           REUSED: ${{ steps.reuse.outputs.hit }}
           TIERS: ${{ toJSON(steps.filter.outputs) }}
@@ -165,63 +141,113 @@ jobs:
           PINS: ${{ steps.pins.outputs.pins }}
         run: python3 ci/plan_summary.py >> "$GITHUB_STEP_SUMMARY"
 
-  # Whole-repo checks, deliberately behind no path filter: they lint every file,
-  # so gating them on a tier would let a deploy/-only PR land drift that stays
-  # invisible until an unrelated PR trips over it. Whoever introduces the drift
-  # is the one who sees it. One job, because every step needs the same Python
-  # environment and none is slow enough to be worth a runner slot of its own.
   repo:
-    name: Repo checks (lint, release notes, secrets)
+    name: Repo checks (lint, secrets)
     needs: changes
     if: needs.changes.outputs.reused != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+      - name: Fetch down to the merge base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          . ci/git_auth.sh
+          ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"
+      - uses: ./.github/actions/setup-python-env
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/prek
+          key: prek-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
+          restore-keys: |
+            prek-${{ runner.os }}-${{ env.pythonLocation }}-
+      - name: Pre-commit hooks (prek, all files)
+        env:
+          SKIP: ruff-check,ruff-format
+        run: |
+          . .venv/bin/activate
+          prek run --all-files
+      - uses: ./.github/actions/setup-task
+      - name: Backend lint (ruff)
+        run: task be:lint -- --output-format=github
+      - name: Secret scan (gitleaks)
+        if: ${{ !vars.CI_RUNNER }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          range="--full-history HEAD"
+          if [ -n "$BASE_SHA" ]; then range="$BASE_SHA..HEAD"; fi
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
+            zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v \
+            --log-opts="$range"
+      - name: Secret scan (gitleaks, the runner image's binary)
+        if: ${{ vars.CI_RUNNER }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          range="--full-history HEAD"
+          if [ -n "$BASE_SHA" ]; then range="$BASE_SHA..HEAD"; fi
+          gitleaks detect --source "$GITHUB_WORKSPACE" --redact -v --log-opts="$range"
+
+
+  repo-tests:
+    name: Repo checks (CI machinery tests)
+    needs: changes
+    if: needs.changes.outputs.reused != 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-env
+      - uses: ./.github/actions/setup-task
+      - name: Repository machinery tests (CI, release notes)
+        run: task be:test:harness
+
+  release-notes:
+    name: Repo checks (release notes, skills, migrations)
+    needs: changes
+    if: needs.changes.outputs.reused != 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
       pull-requests: read # the no-release-note label, read when the job runs
     steps:
-      # No persisted checkout token: this job runs repository-defined pre-commit
-      # hooks, which never need a credential (hook repos clone anonymously).
-      # Full history: reno walks each note back to its commit, the release-note
-      # rule diffs against the merge base, and gitleaks reads every commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-python-env
-      # pre-commit builds an isolated env per hook repo, and they only change
-      # when a `rev:` does: ~25s of env building becomes ~0.3s warm. The
-      # interpreter path is in the key because pre-commit rebuilds an env whose
-      # pyvenv.cfg names another one, and setup-python floats the patch version.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
-          restore-keys: |
-            pre-commit-${{ runner.os }}-${{ env.pythonLocation }}-
-      - name: Pre-commit (all hooks, all files)
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+      - name: Fetch down to the merge base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          . .venv/bin/activate
-          pre-commit run --all-files
+          . ci/git_auth.sh
+          ci/fetch_merge_base.sh "$BASE_SHA" "$HEAD_SHA"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
       - uses: ./.github/actions/setup-task
-      # `skills/` is the source, `.claude/` and `.agents/` are generated and
-      # gitignored, and apm.lock.yaml hashes both, so a skill edit that was
-      # never re-locked appears in no diff at all. `apm audit` exits 0 on
-      # drift; `task agents:audit` is the wrapper that does not.
       - name: Agent-skill lockfile (apm)
+        if: needs.changes.outputs.skills == 'true'
         run: task agents:audit
-      # `github` output makes each finding an annotation on the diff.
-      - name: Backend lint (ruff)
-        run: task be:lint -- --output-format=github
-      # The notes are published verbatim to piloti.at, so their prose is linted
-      # on every run, a push straight to release/** included.
       - name: Release notes (lint)
         run: task release:lint
-      # AGENTS.md: a change a customer can notice ships with its note. The
-      # escape hatch is the `no-release-note` label, read from the PR as it is
-      # NOW rather than from the event payload: a re-run replays the payload, so
-      # a label added after the push used to need another commit. Add the
-      # label, then re-run this job.
       - name: Release notes (required for user-visible changes)
         if: github.event_name == 'pull_request'
         env:
@@ -235,211 +261,312 @@ jobs:
             exit 0
           fi
           python3 ci/require_release_note.py "$BASE_SHA" "$HEAD_SHA"
-      # The full history of the commit under test, so a secret is caught in the
-      # commit that added it. Not `--all`, gitleaks' default: a full-depth
-      # checkout fetches every branch, and an open PR's fixture then failed
-      # every other PR's run. Exceptions: CONTRIBUTING.md "Secret scanning".
-      - name: Secret scan (gitleaks)
+      - name: Migrations stay rollback-safe (expand/contract)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/repo" \
-            zricethezav/gitleaks:v8.30.1 detect --source /repo --redact -v \
-            --log-opts="--full-history HEAD"
+          if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.labels[].name' | grep -qx 'migration:contract'; then
+            echo "Labelled migration:contract: a contract migration, on purpose."
+            exit 0
+          fi
+          python3 ci/migration_contract.py "$BASE_SHA" "$HEAD_SHA"
+      - name: A switch merges only once prod runs its expand
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- deploy/rollout/switches/; then
+            echo "This pull request declares no switch."
+            exit 0
+          fi
+          . ci/git_auth.sh
+          ci/unshallow.sh --filter=blob:none
+          git fetch -q --filter=blob:none origin prod:refs/remotes/origin/prod
+          python3 ci/expand_switch.py pr "$BASE_SHA" "$HEAD_SHA" origin/prod
 
-  # Diff-aware: `semgrep ci` on a pull request reports only findings the change
-  # introduces, so it blocks a new finding without failing on the backlog. A
-  # push has nothing new to find that its pull request did not, and the
-  # full-tree report is advisory, so it lives in the weekly Security run.
   semgrep:
     name: SAST (Semgrep, new findings)
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.sast == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     container:
-      # Pinned: an unpinned scanner image changes the rules under a PR that
-      # did not change, and nobody can tell which version said what.
-      image: semgrep/semgrep:1.177.0
+      image: ${{ !vars.CI_RUNNER && 'semgrep/semgrep:1.177.0' || '' }}
     steps:
-      # Full history: diff-aware scanning needs the merge base with the PR's base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      # p/github-actions includes the mutable-action-tag rule, so an action
-      # referenced by tag instead of commit SHA is a new finding here.
       - name: Semgrep scan
         run: >-
           semgrep ci --json-output=semgrep.json
           --exclude-rule javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
         env:
           SEMGREP_RULES: p/default p/javascript p/typescript p/python p/secrets p/github-actions
+          GH_TOKEN: ${{ github.token }}
       - name: Findings summary
         if: always()
         continue-on-error: true
         run: python3 ci/semgrep_summary.py semgrep.json "new findings this pull request introduces" >> "$GITHUB_STEP_SUMMARY"
 
-  # Core suite (coverage-gated), the aiq_api plugin suite and the sources/
-  # suites, in one job: they share the environment, and the plugin suites
-  # (~1 min) fit inside the time the frontend lane takes anyway, so a second
-  # job bought no wall clock and cost a queued runner slot.
   backend:
-    name: Backend tests
+    name: Backend core (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      pull-requests: write # coverage sticky comment
+    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      qdrant:
+        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        options: --tmpfs /qdrant/storage
+        env:
+          QDRANT__LOG_LEVEL: WARN
+        ports:
+          - 6333:6333
+    env:
+      QDRANT_TEST_URL: http://localhost:6333
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # ONE interpreter, the one the backend image ships (deploy/Dockerfile).
+      - name: Start Qdrant from its binary
+        if: ${{ vars.CI_RUNNER }}
+        run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
       - uses: ./.github/actions/setup-task
-      - name: Core suite (coverage-gated)
-        run: task be:test:ci
-      - name: aiq_api plugin suite
-        run: task be:test:api:ci
-      - name: sources/ package suites
-        run: task be:test:sources
-      - name: Coverage comment (backend)
-        if: github.event_name == 'pull_request'
-        continue-on-error: true # never fail CI on a comment hiccup
-        uses: MishaKav/pytest-coverage-comment@9ee59af31bd7bcada1cc496f086b407122602dbd # v1.12.3
+      - name: Core suite, shard ${{ matrix.shard }}/4
+        run: task be:test:shard SHARD=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          pytest-xml-coverage-path: coverage.xml
-          # The whole-tree table passed GitHub's 65,536-character comment
-          # limit, and the action then posted only the badge.
-          report-only-changed-files: true
-          title: Backend coverage (src/aiq_agent)
-          unique-id-for-comment: backend-coverage
+          name: backend-coverage-${{ matrix.shard }}
+          path: .coverage.shard${{ matrix.shard }}
+          include-hidden-files: true
+          retention-days: 1
 
-  # Everything on the UI's toolchain except the test shards. The production
-  # build is NOT here: the frontend image build (`image`) runs the same
-  # `bun run build` inside the Dockerfile whenever the UI's inputs change, so a
-  # second build here only duplicated two minutes of work.
-  #
-  # Tenant isolation is the only check that proves row-level security holds
-  # (ADR-0041): `tenant-isolation.integration.spec.ts` self-skips without a
-  # database, so the unit shards are green whether the policies work or not.
-  # It also runs the migrations as a non-superuser owner, which is what catches
-  # a privilege mistake a superuser hides.
-  frontend:
-    name: Frontend (cards, lint, types, tenant isolation)
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  backend-coverage:
+    name: Backend coverage gate
+    needs: [changes, backend]
+    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      # These jobs run PR-controlled code (`bun install` runs lifecycle scripts,
-      # the suite runs the app), so no repository credential is left in
-      # .git/config for them to find. Nothing here needs authenticated git.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Node is the RUNTIME (Turbopack's PostCSS step spawns a real `node`);
-      # Bun is only the installer and script runner.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: "22"
-      - uses: ./.github/actions/setup-bun
+          pattern: backend-coverage-*
+          merge-multiple: true
+      - name: Combine the shards and apply the gate
+        run: |
+          coverage="coverage==$(uv export --frozen --only-group dev --no-hashes --no-emit-workspace | sed -n 's/^coverage==\([^ ;]*\).*/\1/p')"
+          # The shards' interpreter: coverage re-parses every source file, and
+          # the runner's own 3.12 cannot read 3.14 syntax (`except A, B:`).
+          uvx --python 3.14 --from "$coverage" coverage combine --keep .coverage.shard*
+          uvx --python 3.14 --from "$coverage" coverage report --skip-covered --fail-under=65
+          echo "Backend coverage (packages/agent/src/agent): $(uvx --python 3.14 --from "$coverage" coverage report --format=total)%" >> "$GITHUB_STEP_SUMMARY"
+
+  backend-suites:
+    name: Backend suites (${{ matrix.suite }})
+    needs: changes
+    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || needs.changes.outputs.backend_mode == 'full')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [agent_host, sources, claim queues]
+    services:
+      qdrant:
+        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        options: --tmpfs /qdrant/storage
+        env:
+          QDRANT__LOG_LEVEL: WARN
+        ports:
+          - 6333:6333
+    env:
+      QDRANT_TEST_URL: http://localhost:6333
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Qdrant from its binary
+        if: ${{ vars.CI_RUNNER }}
+        run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
       - uses: ./.github/actions/setup-task
-      - run: task fe:install
-      - run: task fe:cards:check
-      # Findings become annotations on the pull request's diff.
-      - run: task fe:lint -- --format=github
-      - run: task fe:types
-      # ubuntu-latest ships PostgreSQL server binaries but runs no cluster; the
-      # script builds a throwaway one and tears it down.
+      - name: agent_host plugin suite
+        if: matrix.suite == 'agent_host'
+        run: task be:test:api
+      - name: Python package suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
+        if: matrix.suite == 'sources'
+        run: task be:test:sources
+      - name: Claim queues on real Postgres
+        if: matrix.suite == 'claim queues'
+        run: task be:test:postgres
+        env:
+          TEST_POSTGRES_REQUIRED: "1"
+
+  backend-affected:
+    name: Backend affected tests (${{ matrix.suite }}${{ matrix.shard && format(' {0}/4', matrix.shard) || '' }})
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_mode == 'select'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: core, shard: 1 }
+          - { suite: core, shard: 2 }
+          - { suite: core, shard: 3 }
+          - { suite: core, shard: 4 }
+          - { suite: api }
+          - { suite: sources }
+    services:
+      qdrant:
+        image: ${{ !vars.CI_RUNNER && 'qdrant/qdrant:v1.19.2' || '' }}
+        options: --tmpfs /qdrant/storage
+        env:
+          QDRANT__LOG_LEVEL: WARN
+        ports:
+          - 6333:6333
+    env:
+      QDRANT_TEST_URL: http://localhost:6333
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Qdrant from its binary
+        if: ${{ vars.CI_RUNNER }}
+        run: QDRANT_HTTP_PORT=6333 bash scripts/qdrant-test-server.sh --start
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/setup-task
+      - name: Restore this pull request's test database
+        id: own-db
+        if: ${{ !matrix.shard && needs.changes.outputs.py_reference == 'green' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .testmondata-${{ matrix.suite }}
+          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+          restore-keys: |
+            testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-
+      - name: Restore develop's test database
+        if: steps.own-db.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .testmondata-*
+          key: testmon-develop-${{ github.event.pull_request.base.sha }}
+          restore-keys: |
+            testmon-develop-
+      - name: The ${{ matrix.suite }} tests this change reaches
+        id: affected
+        env:
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard && format('{0}/4', matrix.shard) || '' }}
+          EXTRA_JSON: ${{ needs.changes.outputs.py_extra }}
+        run: |
+          # The named test files that belong to this suite, in its first shard.
+          case "$SUITE" in core) root='^(tests|evals|packages/agent/tests)/' ;; api) root='^apps/agent-host/tests/' ;; sources) root='^packages/(knowledge-layer|public-sources|ris-adapter|tavily-web-search)/' ;; esac
+          extra=""
+          if [ -z "$SHARD" ] || [ "${SHARD%%/*}" = 1 ]; then
+            extra="$(jq -r --arg root "$root" '[.[] | select(test($root))] | join(" ")' <<<"$EXTRA_JSON")"
+          fi
+          task be:test:affected SUITE="$SUITE" SHARD="$SHARD" EXTRA="$extra"
+      - name: Keep this pull request's database for its next push
+        if: always() && steps.affected.outcome != 'skipped' && !matrix.shard
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .testmondata-${{ matrix.suite }}
+          key: testmon-pr-${{ github.event.pull_request.number }}-${{ matrix.suite }}-${{ github.sha }}
+      - name: Claim queues on real Postgres
+        if: matrix.suite == 'api'
+        run: task be:test:postgres
+        env:
+          TEST_POSTGRES_REQUIRED: "1"
+
+  workspace:
+    name: Workspace (cards, lint, types)
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          save-cache: "true"
+      - run: task workspace:cards:check
+      - run: task workspace:lint -- --format=github
+      - run: task workspace:types
+      - run: task workspace:blast-radius
+
+  workspace-rls:
+    name: Tenant isolation (row-level security, real Postgres)
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
       - name: Tenant isolation (row-level security, real Postgres)
         run: task db:test:rls
         env:
-          # Turns "the suite skipped" into a failure for THIS step only: the
-          # unit shards legitimately have no database.
-          GRID_RLS_SUITE_REQUIRED: "1"
+          RLS_SUITE_REQUIRED: "1"
+          RLS_MIGRATION_CHECKS: ${{ needs.changes.outputs.migrations == 'true' && '1' || '0' }}
 
-  frontend-test:
-    name: Frontend tests (shard ${{ matrix.shard }}/4)
+  workspace-test:
+    name: Workspace tests (shard ${{ matrix.shard }}/4)
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.depth == 'full' && needs.changes.outputs.workspace == 'true' && (github.event_name == 'push' || needs.changes.outputs.ui_mode != 'none')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
-      # One shard's failure should not hide the others' results.
       fail-fast: false
-      # Four, not six: under a runner cap each shard is a slot a queued run
-      # waits for. The price, measured on 2026-10-09:
-      # the test step took 2:05, 2:45, 2:33 and 4:04 per shard, so shard 4 is
-      # the run's critical path, about a minute behind the backend lane (3:16).
-      # vitest shards by FILE, so one shard carries the heavy files
-      # (InputArea.spec.tsx alone was 46s of 210s). Split the heavy files to
-      # balance it; adding shards back trades slots for that minute.
       matrix:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-task
-      - run: task fe:install
-      - run: task fe:test:shard SHARD=${{ matrix.shard }}/4
-      # Coverage is collected per shard and merged below: a shard only loads
-      # its own slice of the app. Uploaded even when the shard failed, because
-      # the merged report is where a reviewer looks.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && github.event_name == 'pull_request'
-        with:
-          name: vitest-blob-${{ matrix.shard }}
-          path: frontends/ui/.vitest-reports
-          include-hidden-files: true
-          retention-days: 1
+      - uses: ./.github/actions/setup-workspace
+      - name: All specs, shard ${{ matrix.shard }}/4
+        if: github.event_name == 'push' || needs.changes.outputs.ui_mode == 'full'
+        run: task workspace:test:shard SHARD=${{ matrix.shard }}/4
+      - name: The specs this change reaches, shard ${{ matrix.shard }}/4
+        if: github.event_name == 'pull_request' && needs.changes.outputs.ui_mode == 'select'
+        env:
+          SHARD: ${{ matrix.shard }}/4
+          FILES_JSON: ${{ needs.changes.outputs.ui_files }}
+        run: task workspace:test:related SHARD="$SHARD" FILES="$(jq -r 'join(" ")' <<<"$FILES_JSON")"
 
-  # The coverage comment, and nothing else: correctness is gated by the shards.
-  # Not in `CI OK`, so a slow merge never holds the gate open, and pull request
-  # only, because on a push there is nobody to comment to.
-  frontend-coverage:
-    name: Frontend coverage
-    needs: [changes, frontend-test]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.frontend == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write # coverage sticky comment
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-      - uses: ./.github/actions/setup-bun
-      - uses: ./.github/actions/setup-task
-      - run: task fe:install
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: vitest-blob-*
-          merge-multiple: true
-          path: frontends/ui/.vitest-reports
-      - run: task fe:test:merge
-      - name: Coverage comment (frontend)
-        continue-on-error: true
-        uses: davelosert/vitest-coverage-report-action@c4bbc33a89b7ace0e63d35f1f7d4bcee31155a73 # v2.13.0
-        with:
-          working-directory: frontends/ui
-
-  web:
-    name: Web (Astro check + build)
+  site:
+    name: Website (Astro check, tests, build, a11y)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -447,27 +574,23 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontends/web/package-lock.json
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-task
-      # Astro reprocesses every blog image on a cold cache. Keyed on the image
-      # sources, with `restore-keys` turning a miss into a partial hit. Outside
-      # node_modules, where `npm ci` would delete it. The web image build
-      # restores the same entry into its build context.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          path: frontends/web/.astro-cache
-          key: astro-cache-${{ runner.os }}-${{ hashFiles('frontends/web/src/content/blog/_images/**', 'frontends/web/src/assets/**') }}
-          restore-keys: |
-            astro-cache-${{ runner.os }}-
-      - run: task web:verify
+          enable-cache: false
+      - if: ${{ !vars.CI_RUNNER }}
+        run: >-
+          npx --yes playwright@1.63.0 install-deps chromium
+          || echo "::warning::playwright install-deps failed; website:verify fails if Chromium cannot start"
+      - run: task website:verify
 
-  infra:
-    name: Infra (Pulumi typecheck + manifest tests)
+  cms:
+    name: CMS (typecheck, lint, tests, Postgres suite)
     needs: changes
-    if: needs.changes.outputs.infra == 'true'
-    runs-on: ubuntu-latest
+    if: needs.changes.outputs.cms == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -475,29 +598,88 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            deploy/pulumi/package-lock.json
-            deploy/pulumi/policy/package-lock.json
-      - run: npm ci
-        working-directory: deploy/pulumi
-      # The policy pack is its own Node program with its own lockfile; a rule
-      # that no longer compiles would otherwise surface only at deploy time.
-      - run: npm ci
-        working-directory: deploy/pulumi/policy
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-task
-      # What can run on an untrusted PR: the types (every CRD `spec`, and the
-      # policy pack) and the manifests under `pulumi.runtime.setMocks` (a
-      # renamed flag, a Service missing a port, a probe on the wrong endpoint).
-      # `pulumi preview`, CRD schema validation and CrossGuard need stack
-      # credentials and run in deploy.yml.
+      - run: task cms:verify
+
+  infra:
+    name: Infra (Pulumi typecheck + manifest tests)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-task
+      - run: task infra:install
       - run: task infra:types
+      - name: Install otelcol-contrib (config validation)
+        env:
+          OTELCOL_VERSION: "0.165.0"
+          OTELCOL_SHA256: "bd6e73d94bf3359ad6fac25529a8ee308adb9b0b8a0e8af034ed3891fbe5aa33"
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/otelcol.tar.gz" \
+            "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}/otelcol-contrib_${OTELCOL_VERSION}_linux_amd64.tar.gz"
+          echo "${OTELCOL_SHA256}  $RUNNER_TEMP/otelcol.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/otelcol.tar.gz" -C "$RUNNER_TEMP" otelcol-contrib
+          echo "OTELCOL_BIN=$RUNNER_TEMP/otelcol-contrib" >> "$GITHUB_ENV"
+      - name: Fetch agentgateway's config schema (config validation)
+        env:
+          AGENTGATEWAY_VERSION: "v1.7.0"
+          AGENTGATEWAY_SCHEMA_SHA256: "8d757c092bc30a5ed5fd38a07a47d72602941c8344203c2d1f86e02d6dbb2bd3"
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/agentgateway-config.schema.json" \
+            "https://raw.githubusercontent.com/agentgateway/agentgateway/${AGENTGATEWAY_VERSION}/schema/config.json"
+          echo "${AGENTGATEWAY_SCHEMA_SHA256}  $RUNNER_TEMP/agentgateway-config.schema.json" | sha256sum -c -
+          echo "AGENTGATEWAY_SCHEMA=$RUNNER_TEMP/agentgateway-config.schema.json" >> "$GITHUB_ENV"
+          echo "AGENTGATEWAY_SCHEMA_VERSION=${AGENTGATEWAY_VERSION}" >> "$GITHUB_ENV"
       - run: task infra:test
 
-  # packages/ sits outside both workspaces (own package-lock.json, own uv.lock),
-  # so neither tier's install can run it. ~4 minutes, nearly all of it
-  # ifc-spatial-py, which is why it is filtered at all.
+  infra-preview:
+    name: Infra (pulumi preview against staging)
+    needs: changes
+    if: >-
+      needs.changes.outputs.infra == 'true' && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: infra-preview-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
+      - name: Install program and policy-pack deps
+        working-directory: deploy/pulumi
+        run: bun install --frozen-lockfile && bun install --frozen-lockfile --cwd policy
+      - name: Install Pulumi
+        working-directory: deploy/pulumi
+        run: |
+          version="$(node -p "require('@pulumi/pulumi/package.json').version")"
+          curl -fsSL https://get.pulumi.com -o "$RUNNER_TEMP/install-pulumi.sh"
+          sh "$RUNNER_TEMP/install-pulumi.sh" --version "$version"
+      - name: Preview against staging
+        working-directory: deploy/pulumi
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          ALLOW_STATE_LOSS: ${{ contains(github.event.pull_request.labels.*.name, 'infra:destroys-state') && '1' || '' }}
+        run: |
+          export PATH="$HOME/.pulumi/bin:$PATH"
+          scripts/preview-pull-request.sh
+
   packages:
     name: Standalone packages (packages/)
     needs: changes
@@ -508,35 +690,90 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: packages/ifc-spatial/package-lock.json
-      # Keyed on the package's OWN uv.lock: the root one would restore an
-      # environment this suite never uses (IfcOpenShell + shapely wheels).
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: packages/ifc-spatial-py/uv.lock
       - uses: ./.github/actions/setup-task
-      - name: Install the packages' own toolchains
+      - name: Install the package's own toolchain
         run: task pkg:install
-      # Two steps, not `task pkg:test`, so the summary names the package.
-      - name: ifc-spatial (tests + typecheck)
-        run: task pkg:test:ts
       - name: ifc-spatial-py (pytest)
         run: task pkg:test:py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
+      - name: Install the code runner's own toolchain
+        run: task runner:install
+      - name: browser-renderer (allowlist and hardened container suites)
+        run: task browser:test
+      - name: code-runner (workerd isolate suite)
+        run: task runner:test
 
-  # The third-party images deploy/pulumi pins by digest (ADR-0029) are built by
-  # nobody here, so nothing else scans them. Only the pins this change adds or
-  # moves: an untouched pin with a CVE disclosed this morning is not this
-  # change's to fix, and the weekly Security run scans every pin.
+  runner-e2e:
+    name: Code runner end to end (execute tool)
+    needs: changes
+    if: needs.changes.outputs.runner_e2e == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/setup-bun
+      - uses: ./.github/actions/setup-task
+      - name: Install the code runner's own toolchain
+        run: task runner:install
+      - name: execute and file_draft against the real runner
+        run: task runner:e2e
+
+  agent-engine:
+    name: Agent to engine tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.depth != 'light'
+      && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.packages == 'true')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      UV_LINK_MODE: copy # setup-python-env says why
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-suffix: agent-engine
+      - name: Install the root environment and the engine
+        run: |
+          uv venv --python 3.14 .venv
+          uv sync --group dev
+          uv pip install -e './packages/ifc-spatial-py[ids]'
+      - name: Agent on the engine
+        run: >-
+          .venv/bin/python -m pytest -q -rsxX
+          packages/agent/tests/core/test_grounding.py
+          packages/agent/tests/knowledge/test_ifc_spatial_client_concurrency.py
+          packages/agent/tests/tools/bim/test_ifc_measure_tool.py
+          packages/agent/tests/tools/bim/test_question_battery.py
+          --junitxml="$RUNNER_TEMP/agent-engine.xml"
+      - name: Every suite ran, none skipped
+        run: bash ci/hatchet_engine.sh require-ran "$RUNNER_TEMP/agent-engine.xml"
   trivy:
     name: Image vulns (trivy, changed pins)
     needs: changes
     if: needs.changes.outputs.pins != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     env:
       TRIVY_VERSION: "0.61.1"
@@ -552,6 +789,8 @@ jobs:
           path: .trivy-cache/fanal
           key: trivy-layers-${{ env.TRIVY_VERSION }}-${{ hashFiles('pins.txt') }}
       - run: bash ci/trivy_scan.sh pins.txt
+        env:
+          NO_DOCKER: ${{ vars.CI_RUNNER != '' }}
       - name: Save the layer analysis
         if: always() && hashFiles('.trivy-cache/fanal/**') != ''
         continue-on-error: true
@@ -560,13 +799,10 @@ jobs:
           path: .trivy-cache/fanal
           key: trivy-layers-${{ env.TRIVY_VERSION }}-${{ hashFiles('pins.txt') }}
 
-  # A pull request proves each image it changes still builds, and pushes
-  # nothing: the token is read-only, so no build here can reach the registry
-  # or the layer cache the next publish imports.
   image:
     name: Image build (${{ matrix.name }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
+    if: needs.changes.outputs.depth == 'full' && github.event_name == 'pull_request' && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -580,6 +816,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        with:
+          enable-cache: false
+      - name: Release notes, with the translations already cached
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish --no-translate
       - uses: ./.github/actions/build-image
         with:
           name: ${{ matrix.name }}
@@ -589,17 +832,51 @@ jobs:
           repository: ${{ matrix.repository }}
           hash: ${{ matrix.hash }}
           registry: ${{ env.REGISTRY }}
+          next-cache: ${{ matrix.name == 'frontend' }}
 
-  # A push builds each image GHCR does not have yet and pushes it under its
-  # content tag only. It runs beside the checks rather than after them: the
-  # content tag claims nothing about the commit, so building early costs
-  # nothing if a check later fails, and saves the build time when none does.
+  release-notes-publish:
+    name: Release notes (translate for the images)
+    needs: changes
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'merge_group')
+      && (contains(fromJSON(needs.changes.outputs.build).*.name, 'frontend') || contains(fromJSON(needs.changes.outputs.build).*.name, 'web'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ github.event_name == 'push' && secrets.RELEASE_PAT || github.token }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Translate what is new, then build both artifacts
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          RELEASE_NOTES_TRANSLATION_MODEL: ${{ vars.RELEASE_NOTES_TRANSLATION_MODEL || 'openai/gpt-6-luna' }}
+          REQUIRE: ${{ secrets.OPENROUTER_API_KEY != '' && '--require-translations' || '' }}
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/release_notes.py publish $REQUIRE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          retention-days: 1
+          path: |
+            apps/workspace/bff/release-notes/release-notes.generated.json
+            apps/website/src/data/changelog.json
+            releasenotes/translations/de.json
+      - name: Keep the new translations on develop
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: bash ci/commit_release_note_translations.sh
+
   image-push:
     name: Image build + push (${{ matrix.name }})
-    needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.build != '[]'
+    needs: [changes, release-notes-publish]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && needs.release-notes-publish.result != 'failure'
+      && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.changes.outputs.build != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -611,6 +888,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Release notes, as the translate job built them
+        if: matrix.name == 'frontend' || matrix.name == 'web'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
       - uses: ./.github/actions/build-image
         with:
           name: ${{ matrix.name }}
@@ -621,26 +903,21 @@ jobs:
           hash: ${{ matrix.hash }}
           registry: ${{ env.REGISTRY }}
           push: "true"
-          # Source maps for PostHog error tracking. Only here, never in the pull
-          # request `image` job above: a PR build must not write release data
-          # into the PostHog project, and a fork has neither value. Both empty
-          # (the secret/variable is not set up) builds exactly as before.
-          # docs/contributing/ci.md#posthog-releases-and-source-maps
-          posthog-api-key: ${{ secrets.POSTHOG_CLI_API_KEY }}
-          posthog-project-id: ${{ vars.POSTHOG_PROJECT_ID }}
+          export-sourcemaps: ${{ matrix.name == 'frontend' }}
+          next-cache: ${{ matrix.name == 'frontend' }}
 
-  # The commit's tags, `sha-<commit>` for all three images (and `latest` on
-  # develop), go on only after every check on this push passed. That is the
-  # contract deploy.yml and a prod promotion rely on: every commit CI passed
-  # has all three images, and no commit CI failed has any.
   publish:
     name: Tag images for this commit
-    needs: [changes, repo, backend, frontend, frontend-test, web, infra, packages, trivy, image-push]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, backend, backend-coverage, backend-suites, workspace, workspace-rls, workspace-test, site, cms, infra, packages, agent-engine, runner-e2e, trivy, image-push]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One commit's sha- tag is written once: runs of the same commit on two branches publish in turn.
+    concurrency:
+      group: publish-${{ github.sha }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -650,42 +927,46 @@ jobs:
         with:
           cleanup: false # the runner is discarded; see build-image/action.yml
       - name: Log in to GHCR
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # A registry-side manifest copy: seconds, and no layer moves.
       - name: Tag sha-${{ github.sha }}
         env:
           IMAGES: ${{ needs.changes.outputs.images }}
           LATEST: ${{ github.ref == 'refs/heads/develop' }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, subprocess, sys
           registry, sha = os.environ["REGISTRY"], os.environ["GITHUB_SHA"]
+          def digest(ref):
+              out = subprocess.run(["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest.Digest}}"],
+                                   capture_output=True, text=True)
+              if out.returncode == 0:
+                  return json.loads(out.stdout)
+              if "not found" in out.stderr.lower():
+                  return None
+              sys.exit(f"::error::could not read {ref}: {out.stderr.strip()}")
           for image in json.loads(os.environ["IMAGES"]):
               repo = f"{registry}/{image['repository']}"
-              tags = ["-t", f"{repo}:sha-{sha}"]
+              source = digest(f"{repo}:inputs-{image['hash']}") or sys.exit(f"::error::{repo}:inputs-{image['hash']} is not in the registry")
+              tagged = digest(f"{repo}:sha-{sha}")
+              tags = [] if tagged else ["-t", f"{repo}:sha-{sha}"]
+              if tagged and tagged != source:
+                  print(f"::warning::{repo}:sha-{sha} already names {tagged}; a sha- tag never moves: prod pins it, and it must name the bytes this commit first published")
               if os.environ["LATEST"] == "true":
                   tags += ["-t", f"{repo}:latest"]
-              print(f"{repo}:inputs-{image['hash']} -> sha-{sha}", flush=True)
-              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}:inputs-{image['hash']}"], check=True)
+              if not tags:
+                  continue
+              print(f"{repo}@{source} (inputs-{image['hash']}) -> {' '.join(tags[1::2])}", flush=True)
+              subprocess.run(["docker", "buildx", "imagetools", "create", *tags, f"{repo}@{source}"], check=True)
           PY
 
   ci-ok:
     name: CI OK
     if: always()
-    # `frontend-coverage` is deliberately NOT here: it produces a comment,
-    # correctness is gated by the shards, and requiring it held the gate open
-    # for a minute after the last shard.
-    #
-    # `retrieval-eval` used to be here. It read the real OIB Richtlinien, which
-    # are now operator-provided and gitignored (data/oib/README.md), so no CI
-    # checkout can hold a corpus to measure, and a job that can only pass
-    # vacuously is worse than none. It survives as `task be:eval:retrieval`;
-    # ADR-0058 "Update (2026-09-09)" says what restoring the gate would take.
-    needs: [changes, repo, semgrep, backend, frontend, frontend-test, web, infra, packages, trivy, image, image-push, publish]
+    needs: [changes, repo, repo-tests, release-notes, release-notes-publish, semgrep, backend, backend-coverage, backend-suites, backend-affected, workspace, workspace-rls, workspace-test, site, cms, infra, infra-preview, packages, agent-engine, runner-e2e, trivy, image, image-push, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -701,14 +982,9 @@ jobs:
               sys.exit(f"Failing jobs: {failed}")
           print("All required jobs passed or were skipped.")
           PY
-      # A green pull_request run leaves a marker named for the tree it tested
-      # (GITHUB_SHA is the merge commit every job checked out), so the push
-      # that lands this exact tree on a green parent can skip its checks. After
-      # the check above and without always(), so a failing gate uploads nothing.
-      # Best effort: a hiccup costs the push a full run, never this gate.
       - name: Name the tree this run tested
         id: tree
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push' && needs.changes.outputs.depth == 'full'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -718,7 +994,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/green-run.txt"
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
       - name: Record this tree as green
-        if: github.event_name == 'pull_request' && steps.tree.outputs.tree != ''
+        if: github.event_name != 'push' && steps.tree.outputs.tree != ''
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

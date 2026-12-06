@@ -1,0 +1,181 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { AnnotationView } from '@/lib/annotations/types'
+import { isMeasurement } from '@/lib/annotations/types'
+import { changeMeeting, readMeeting, readMeetingProposal, recordItem, startMeeting } from '@/lib/review-meetings/client'
+import { itemTitle } from '@/lib/review-meetings/minutes'
+import { hidesOfficeOnly, isOfficeOnly, walkOf, type Walk } from '@/lib/review-meetings/walk'
+import type {
+  DocumentMeetingResponse,
+  MeetingRecordView,
+  MinutesSummary,
+  RecordItemRequest,
+  StartMeetingRequest,
+  WalkSheet,
+} from '@/lib/review-meetings/wire'
+import type { useDocumentRoom } from './use-document-room'
+
+type Room = Pick<ReturnType<typeof useDocumentRoom>, 'onAnnotationsChanged' | 'peerId'>
+
+interface Held {
+  documentId: string
+  response: DocumentMeetingResponse
+}
+
+type Recorded = Pick<AnnotationView, 'id' | 'status' | 'assigneeUserId'> & Partial<Pick<AnnotationView, 'doneAt' | 'sentAt'>>
+
+export function recordedLine(annotation: Recorded, record: MeetingRecordView | undefined): MeetingRecordView | null {
+  if (!record || record.closed || !record.decision) return null
+  if (annotation.status !== 'open' || annotation.doneAt || annotation.sentAt) return null
+  return annotation.assigneeUserId === record.assigneeId ? record : null
+}
+
+const walkable = (annotation: Pick<AnnotationView, 'status' | 'shape' | 'kind'>) =>
+  (annotation.status === 'open' || annotation.status === 'proposed') && !isMeasurement(annotation) && annotation.kind !== 'change'
+
+export function liveSheets(sheets: readonly WalkSheet[], documentId: string, annotations: readonly AnnotationView[]): WalkSheet[] {
+  return sheets.map((sheet) =>
+    sheet.documentId !== documentId
+      ? sheet
+      : {
+          ...sheet,
+          items: annotations
+            .filter((annotation) => annotation.documentId === documentId && walkable(annotation))
+            .map((annotation) => ({
+              annotationId: annotation.id,
+              number: annotation.number,
+              title: itemTitle(annotation),
+              officeOnly: isOfficeOnly(annotation),
+            })),
+        }
+  )
+}
+
+export function useReviewMeeting({
+  documentId,
+  enabled,
+  room,
+  afterItems,
+}: {
+  documentId: string
+  enabled: boolean
+  room: Room
+  afterItems: () => Promise<unknown>
+}) {
+  const [held, setHeld] = useState<Held | null>(null)
+  const ticket = useRef(0)
+
+  const read = useCallback(async () => {
+    const mine = ++ticket.current
+    const response = await readMeeting(documentId)
+    if (mine === ticket.current) setHeld({ documentId, response })
+  }, [documentId])
+
+  useEffect(() => {
+    if (!enabled) return
+    setHeld(null)
+    void read().catch(() => {})
+  }, [enabled, read])
+
+  const { onAnnotationsChanged, peerId } = room
+  useEffect(() => {
+    if (!enabled) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const unsubscribe = onAnnotationsChanged((event) => {
+      if (event.actor.peerId && event.actor.peerId === peerId) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void read().catch(() => {}), 150)
+    })
+    return () => {
+      unsubscribe()
+      if (timer) clearTimeout(timer)
+    }
+  }, [enabled, onAnnotationsChanged, peerId, read])
+
+  const current = held?.documentId === documentId ? held.response : null
+  const meeting = current?.meeting ?? null
+  const records = current?.records
+  const minutes = current?.minutes
+  const hiding = meeting !== null && hidesOfficeOnly(meeting.people)
+  const keepMeeting = useCallback(
+    (next: DocumentMeetingResponse['meeting']) =>
+      setHeld((was) => (was?.documentId === documentId ? { documentId, response: { ...was.response, meeting: next } } : was)),
+    [documentId]
+  )
+
+  const proposal = useCallback(() => readMeetingProposal(documentId), [documentId])
+  const start = useCallback(
+    async (input: StartMeetingRequest) => keepMeeting(await startMeeting(documentId, input, { peerId })),
+    [documentId, peerId, keepMeeting]
+  )
+  const setPresent = useCallback(
+    async (present: readonly string[]) => keepMeeting(await changeMeeting(documentId, { present: [...present] }, { peerId })),
+    [documentId, peerId, keepMeeting]
+  )
+  const end = useCallback(async () => {
+    await changeMeeting(documentId, { end: true }, { peerId })
+    keepMeeting(null)
+    await read().catch(() => {})
+  }, [documentId, peerId, keepMeeting, read])
+  const record = useCallback(
+    async (input: RecordItemRequest) => {
+      const recorded = await recordItem(documentId, input, { peerId })
+      setHeld((was) =>
+        was?.documentId === documentId
+          ? {
+              documentId,
+              response: {
+                ...was.response,
+                records: [recorded, ...was.response.records.filter((row) => row.annotationId !== recorded.annotationId)],
+              },
+            }
+          : was
+      )
+      await afterItems().catch(() => {})
+      return recorded
+    },
+    [documentId, peerId, afterItems]
+  )
+
+  const byItem = useMemo(() => new Map((records ?? []).map((row) => [row.annotationId, row])), [records])
+  const shows = useCallback(
+    (annotation: Pick<AnnotationView, 'sharedWith' | 'createdBy' | 'assigneeUserId'>) => !hiding || !isOfficeOnly(annotation),
+    [hiding]
+  )
+  const walk = useCallback(
+    (annotations: readonly AnnotationView[], selectedId: string | null): Walk | null =>
+      meeting ? walkOf(liveSheets(meeting.sheets, documentId, annotations), { documentId, annotationId: selectedId }, hiding) : null,
+    [meeting, documentId, hiding]
+  )
+  const recordOf = useCallback((annotationId: string) => byItem.get(annotationId) ?? null, [byItem])
+  const lineOf = useCallback((annotation: Recorded) => recordedLine(annotation, byItem.get(annotation.id)), [byItem])
+  const minutesOfReview = useCallback(
+    (reviewId: string): MinutesSummary | null => (minutes ?? []).find((row) => row.reviewId === reviewId) ?? null,
+    [minutes]
+  )
+
+  return useMemo(
+    () => ({
+      loaded: current !== null,
+      meeting,
+      hiding,
+      lastMinutes: minutes?.[0] ?? null,
+      minutes: minutes ?? [],
+      reload: read,
+      proposal,
+      start,
+      setPresent,
+      end,
+      record,
+      shows,
+      walk,
+      recordOf,
+      lineOf,
+      minutesOfReview,
+    }),
+    [current, meeting, hiding, minutes, read, proposal, start, setPresent, end, record, shows, walk, recordOf, lineOf, minutesOfReview]
+  )
+}
+
+export type ReviewMeeting = ReturnType<typeof useReviewMeeting>

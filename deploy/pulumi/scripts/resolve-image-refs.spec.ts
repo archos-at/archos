@@ -4,25 +4,11 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/**
- * The staging image resolver and its downgrade guard, run as the workflow runs
- * them: bash, a real git history, and stubs for everything that would touch the
- * network (`pulumi`, the GHCR lookup, `curl`).
- *
- * On 09-28 the deploy resolved the backend from the Actions run index, which
- * returned a list without the newest build, and pinned a 09-11 image. Nothing
- * compared that to what was running. These cases pin both halves: resolution
- * from git + registry, and the refusal to move a service backwards.
- */
-
 const SCRIPTS = __dirname;
 const ROOT = mkdtempSync(join(tmpdir(), "resolve-image-refs-"));
 const REPO = join(ROOT, "repo");
 const BIN = join(ROOT, "bin");
 
-// Commits by name. Develop's first-parent line is c1 c2 c3 m4 c5; `side` was
-// merged by m4 and is on develop's history but NOT its first-parent line, so
-// CI never published images for it.
 const C: Record<string, string> = {};
 
 const GIT_ENV = {
@@ -64,37 +50,38 @@ beforeAll(() => {
   C.m4 = git("rev-parse", "HEAD");
   commit("c5");
 
-  // `pulumi stack output --json` prints $STUB_OUTPUTS, or fails on demand.
   stub(
     "pulumi",
     [
+      'if [ "$1 $2 $3" = "config get cmsEnabled" ]; then [ -n "${STUB_CMS_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CMS_ENABLED"; exit 0; fi',
+      'if [ "$1 $2 $3" = "config get browserRendererEnabled" ]; then [ -n "${STUB_BROWSER_RENDERER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_BROWSER_RENDERER_ENABLED"; exit 0; fi',
+      'if [ "$1 $2 $3" = "config get codeRunnerEnabled" ]; then [ -n "${STUB_CODE_RUNNER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CODE_RUNNER_ENABLED"; exit 0; fi',
       '[ "$1 $2" = "stack output" ] || exit 64',
       '[ -z "${STUB_PULUMI_FAIL:-}" ] || exit 1',
       'out="${STUB_OUTPUTS:-}"; [ -n "$out" ] || out="{}"',
       "printf '%s' \"$out\"",
     ].join("\n"),
   );
-  // The registry: $STUB_PUBLISHED holds "service tag" lines. Same contract as
-  // find-published-tag.sh — first published tag in argument order, exit 1 for
-  // none, exit 2 when the registry "fails".
   stub(
     "find-published-tag",
     [
       '[ -z "${STUB_REGISTRY_DOWN:-}" ] || exit 2',
       'service="$2"; shift 2',
       'for tag in "$@"; do',
-      '  if printf \'%s\\n\' "${STUB_PUBLISHED:-}" | grep -qxF "$service $tag"; then echo "$tag"; exit 0; fi',
+      '  if printf \'%s\\n\' "${STUB_PUBLISHED:-}" | grep -qxF "$service $tag"; then',
+      '    [ -n "${WITH_DIGEST:-}" ] || { echo "$tag"; exit 0; }',
+      '    d="$(printf \'%s\\n\' "${STUB_DIGESTS:-}" | awk -v k="$service $tag" \'$1 " " $2 == k { print $3 }\')"',
+      '    echo "$tag ${d:-sha256:$(printf %s "$service $tag" | sha256sum | cut -c1-64)}"; exit 0',
+      "  fi",
       "done",
       "exit 1",
     ].join("\n"),
   );
-  // curl, for find-published-tag.sh itself: the token endpoint answers a
-  // token, a manifest HEAD answers the code listed in $STUB_CURL_CODES
-  // ("<image path>:<tag> <code>" lines), 404 when unlisted.
   stub(
     "curl",
     [
-      'url=""; for a in "$@"; do case "$a" in https://*) url="$a" ;; esac; done',
+      'url=""; headers=""; prev=""; for a in "$@"; do case "$a" in https://*) url="$a" ;; esac; [ "$prev" != "-D" ] || headers="$a"; prev="$a"; done',
+      '[ -z "$headers" ] || printf "HTTP/2 200\\r\\ndocker-content-digest: sha256:%064d\\r\\n\\r\\n" 7 >"$headers"',
       'case "$url" in',
       '  *"/token?"*) echo \'{"token":"t"}\' ;;',
       '  *"/manifests/"*)',
@@ -119,8 +106,8 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
     env: {
       ...GIT_ENV,
       PATH: `${BIN}:${process.env.PATH ?? ""}`,
-      GITHUB_REPOSITORY_OWNER: "GRID-check",
-      GITHUB_REPOSITORY: "GRID-check/grid-oib-agent",
+      GITHUB_REPOSITORY_OWNER: "archos-at",
+      GITHUB_REPOSITORY: "archos-at/archos",
       GITHUB_ACTOR: "ci",
       GH_TOKEN: "token",
       FIND_PUBLISHED_TAG: join(BIN, "find-published-tag"),
@@ -132,13 +119,14 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-const ref = (service: string, commitName: string) =>
-  `ghcr.io/grid-check/grid-oib-${service}:sha-${C[commitName]}`;
+const repository = (service: string) => (["cms", "code-runner", "browser-renderer"].includes(service) ? service : `grid-oib-${service}`);
 
-/** Every service published at `commitName`, as "service tag" lines. */
+const ref = (service: string, commitName: string) =>
+  `ghcr.io/archos-at/${repository(service)}:sha-${C[commitName]}`;
+
 const publishedAt = (...commitNames: string[]) =>
   commitNames
-    .flatMap((n) => ["backend", "frontend", "web"].map((s) => `${s} sha-${C[n]}`))
+    .flatMap((n) => ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"].map((s) => `${s} sha-${C[n]}`))
     .join("\n");
 
 const deployed = (refs: Record<string, string>) => JSON.stringify({ deployedImages: refs });
@@ -164,12 +152,13 @@ describe("resolve-image-refs.sh", () => {
       BACKEND_IMAGE_REF: ref("backend", "c5"),
       FRONTEND_IMAGE_REF: ref("frontend", "c5"),
       WEB_IMAGE_REF: ref("web", "c5"),
+      CMS_IMAGE_REF: ref("cms", "c5"),
+      CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
+      BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
     });
   });
 
   it("walks past a commit whose publish failed to the newest tagged one", () => {
-    // c5 and m4 have no tags: their publish failed (the PyPI timeout of run
-    // 36411247085) or built nothing for this service.
     const out = resolve({ STUB_PUBLISHED: publishedAt("c3") });
     expect(out.status, out.stderr).toBe(0);
     expect(pinned(out).BACKEND_IMAGE_REF).toBe(ref("backend", "c3"));
@@ -182,21 +171,19 @@ describe("resolve-image-refs.sh", () => {
   });
 
   it("pins every service to the deploy commit when a green CI run triggered it, without asking the registry", () => {
-    // CI tags all three images for a commit only once every check passed, so
-    // a green run means the tags exist (the workflow verifies them before
-    // this runs). An older commit in the registry must not win.
     const out = resolve({ RUN_ID: "123", STUB_PUBLISHED: publishedAt("c3") });
     expect(out.status, out.stderr).toBe(0);
     expect(pinned(out)).toEqual({
       BACKEND_IMAGE_REF: ref("backend", "c5"),
       FRONTEND_IMAGE_REF: ref("frontend", "c5"),
       WEB_IMAGE_REF: ref("web", "c5"),
+      CMS_IMAGE_REF: ref("cms", "c5"),
+      CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
+      BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
     });
   });
 
   it("refuses to move a service to a commit older than the one deployed", () => {
-    // The 09-28 incident: c5's backend is running, and resolution came back
-    // with an older image.
     const out = resolve({
       STUB_PUBLISHED: [publishedAt("c3"), `frontend sha-${C.c5}`, `web sha-${C.c5}`].join("\n"),
       STUB_OUTPUTS: deployed({
@@ -210,7 +197,6 @@ describe("resolve-image-refs.sh", () => {
     expect(out.stderr).toContain("::error::backend: refusing to downgrade");
     expect(out.stderr).toContain(ref("backend", "c5"));
     expect(out.stderr).toContain(ref("backend", "c3"));
-    // Every service is still reported, so the log shows the whole picture.
     expect(out.stderr).toContain(`frontend: ${ref("frontend", "c3")} -> ${ref("frontend", "c5")}`);
   });
 
@@ -233,14 +219,14 @@ describe("resolve-image-refs.sh", () => {
     const out = resolve({
       STUB_PUBLISHED: publishedAt("c3"),
       STUB_OUTPUTS: deployed({
-        backend: "ghcr.io/grid-check/grid-oib-backend:latest",
-        frontend: "ghcr.io/grid-check/grid-oib-frontend:latest",
-        web: "ghcr.io/grid-check/grid-oib-web:latest",
+        backend: "ghcr.io/archos-at/grid-oib-backend:latest",
+        frontend: "ghcr.io/archos-at/grid-oib-frontend:latest",
+        web: "ghcr.io/archos-at/grid-oib-web:latest",
       }),
     });
     expect(out.status, out.stderr).toBe(0);
-    expect(out.stderr).toContain("::warning::backend: deployed ref 'ghcr.io/grid-check/grid-oib-backend:latest'");
-    expect(out.stderr).toContain(`backend: ghcr.io/grid-check/grid-oib-backend:latest -> ${ref("backend", "c3")}`);
+    expect(out.stderr).toContain("::warning::backend: deployed ref 'ghcr.io/archos-at/grid-oib-backend:latest'");
+    expect(out.stderr).toContain(`backend: ghcr.io/archos-at/grid-oib-backend:latest -> ${ref("backend", "c3")}`);
   });
 
   it("allows, with a warning, before the stack has ever recorded its images", () => {
@@ -255,7 +241,7 @@ describe("resolve-image-refs.sh", () => {
     const out = resolve({
       STUB_PUBLISHED: publishedAt("c3"),
       STUB_OUTPUTS: deployed({
-        backend: `ghcr.io/grid-check/grid-oib-backend:sha-${stranger}`,
+        backend: `ghcr.io/archos-at/grid-oib-backend:sha-${stranger}`,
         frontend: ref("frontend", "c3"),
         web: ref("web", "c3"),
       }),
@@ -282,22 +268,182 @@ describe("resolve-image-refs.sh", () => {
     const out = resolve({
       RESOLVE_DEPTH: "2",
       STUB_PUBLISHED: publishedAt("c1"),
-      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1") }),
+      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1"), cms: ref("cms", "c1") }),
     });
     expect(out.status, out.stderr).toBe(0);
     expect(pinned(out).BACKEND_IMAGE_REF).toBe(keep);
     expect(out.stderr).toContain("::warning::backend: no image in the last 2 develop commits");
   });
+
+  it("looks the CMS up in its own repository, `cms`, not under the prefixed names", () => {
+    const out = resolve({ STUB_PUBLISHED: publishedAt("c3") });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CMS_IMAGE_REF).toBe("ghcr.io/archos-at/cms:sha-" + C.c3);
+  });
+
+  it("keeps the running CMS when an operator rolls back to a tag from before the CMS had an image", () => {
+    const tag = `sha-${C.c2}`;
+    const out = resolve({
+      EXPLICIT_TAG: tag,
+      STUB_PUBLISHED: ["backend", "frontend", "web"].map((s) => `${s} ${tag}`).join("\n"),
+      STUB_OUTPUTS: deployed({
+        backend: ref("backend", "c5"),
+        frontend: ref("frontend", "c5"),
+        web: ref("web", "c5"),
+        cms: ref("cms", "c5"),
+      }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).BACKEND_IMAGE_REF).toBe(ref("backend", "c2"));
+    expect(pinned(out).CMS_IMAGE_REF).toBe(ref("cms", "c5"));
+    expect(out.stderr).toContain(`::warning::cms: ${tag} has no CMS image`);
+  });
+
+  it("leaves the CMS unpinned, with a warning, on a rollback before any CMS ran while it is off", () => {
+    const tag = `sha-${C.c2}`;
+    const out = resolve({ EXPLICIT_TAG: tag, STUB_OUTPUTS: deployed({ backend: ref("backend", "c5") }) });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CMS_IMAGE_REF).toBe("");
+    expect(out.stderr).toContain("::warning::cms: " + tag + " has no CMS image and none is deployed; the CMS is off");
+  });
+
+  it("fails that rollback when the CMS is on, rather than deploy it with an image GHCR never had", () => {
+    const tag = `sha-${C.c2}`;
+    const out = resolve({ EXPLICIT_TAG: tag, STUB_CMS_ENABLED: "true", STUB_OUTPUTS: deployed({ backend: ref("backend", "c5") }) });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("::error::cms: " + tag + " has no CMS image and none is deployed. Set cmsImage");
+  });
+
+  it("rolls the CMS back too when the tag has a CMS image", () => {
+    const tag = `sha-${C.c3}`;
+    const out = resolve({
+      EXPLICIT_TAG: tag,
+      STUB_PUBLISHED: publishedAt("c3"),
+      STUB_OUTPUTS: deployed({ backend: ref("backend", "c5"), frontend: ref("frontend", "c5"), web: ref("web", "c5"), cms: ref("cms", "c5") }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CMS_IMAGE_REF).toBe(ref("cms", "c3"));
+  });
+});
+
+describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
+  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"];
+  const digest = (service: string, commitName: string) => {
+    return `sha256:${execFileSync("sha256sum", { input: `${service} sha-${C[commitName]}`, encoding: "utf8" }).slice(0, 64)}`;
+  };
+  const at = (service: string, d: string) => `ghcr.io/archos-at/${repository(service)}@${d}`;
+  const pin = (env: Record<string, string>) => resolve({ PIN_DIGESTS: "1", RUN_ID: "123", STUB_PUBLISHED: publishedAt("c5"), ...env });
+
+  it("pins each service to its image's digest and names the commit it was built at", () => {
+    const out = pin({});
+    expect(out.status, out.stderr).toBe(0);
+    const env = pinned(out);
+    for (const service of SERVICES) {
+      const v = service.toUpperCase().replace(/-/g, "_");
+      expect(env[`${v}_IMAGE_REF`]).toBe(at(service, digest(service, "c5")));
+      expect(env[`${v}_IMAGE_COMMIT`]).toBe(C.c5);
+    }
+    expect(JSON.parse(env.IMAGE_COMMITS)).toEqual(Object.fromEntries(SERVICES.map((s) => [s, C.c5])));
+  });
+
+  it("leaves an unchanged image exactly as deployed, with the commit it was built at", () => {
+    const same = "sha256:" + "a".repeat(64);
+    const out = pin({
+      STUB_DIGESTS: `cms sha-${C.c5} ${same}`,
+      STUB_OUTPUTS: JSON.stringify({ deployedImages: { cms: at("cms", same) }, deployedCommits: { cms: C.c2 } }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CMS_IMAGE_REF).toBe(at("cms", same));
+    expect(pinned(out).CMS_IMAGE_COMMIT).toBe(C.c2);
+    expect(pinned(out).BACKEND_IMAGE_COMMIT).toBe(C.c5);
+    expect(out.stderr).toContain(`cms: unchanged at ${at("cms", same)}`);
+  });
+
+  it("still refuses a downgrade when the deployed ref is a digest, reading the commit from deployedCommits", () => {
+    const out = resolve({
+      PIN_DIGESTS: "1",
+      STUB_PUBLISHED: publishedAt("c3"),
+      STUB_OUTPUTS: JSON.stringify({
+        deployedImages: { backend: at("backend", "sha256:" + "b".repeat(64)) },
+        deployedCommits: { backend: C.c5 },
+      }),
+    });
+    expect(out.status).toBe(1);
+    expect(out.stdout).toBe("");
+    expect(out.stderr).toContain("::error::backend: refusing to downgrade");
+  });
+
+  it("fails rather than pin a tag whose digest the registry did not name", () => {
+    const out = pin({ STUB_REGISTRY_DOWN: "1" });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toContain("could not read the digest");
+  });
+});
+
+describe("resolve-image-refs.sh, the code runner", () => {
+  const older = () => ["backend", "frontend", "web", "cms"].map((s) => `${s} sha-${C.c2}`).join("\n");
+
+  it("looks the code runner up in its own repository and prints CODE_RUNNER_IMAGE_REF", () => {
+    const out = resolve({ STUB_PUBLISHED: publishedAt("c3") });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CODE_RUNNER_IMAGE_REF).toBe("ghcr.io/archos-at/code-runner:sha-" + C.c3);
+  });
+
+  it("keeps the running code runner when a rollback tag has no code-runner image", () => {
+    const out = resolve({
+      EXPLICIT_TAG: `sha-${C.c2}`,
+      STUB_PUBLISHED: older(),
+      STUB_OUTPUTS: deployed({ backend: ref("backend", "c5"), "code-runner": ref("code-runner", "c5") }),
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CODE_RUNNER_IMAGE_REF).toBe(ref("code-runner", "c5"));
+    expect(out.stderr).toContain(`::warning::code-runner: sha-${C.c2} has no code-runner image`);
+  });
+
+  it("leaves the code runner unpinned while it is off and no commit in the walk has its image", () => {
+    const out = resolve({ STUB_PUBLISHED: older() });
+    expect(out.status, out.stderr).toBe(0);
+    expect(pinned(out).CODE_RUNNER_IMAGE_REF).toBe("");
+    expect(out.stderr).toContain("::warning::code-runner: no image in the last 200 develop commits and none is deployed; it is off");
+  });
+
+  it("fails that walk when the code runner is on, rather than deploy it with no image", () => {
+    const out = resolve({ STUB_PUBLISHED: older(), STUB_CODE_RUNNER_ENABLED: "true" });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toContain("::error::code-runner: no image in the last 200 develop commits and no deployed ref to keep.");
+  });
+
+  it("fails a rollback with the code runner on and no image to keep, naming codeRunnerImage", () => {
+    const out = resolve({
+      EXPLICIT_TAG: `sha-${C.c2}`,
+      STUB_PUBLISHED: older(),
+      STUB_CODE_RUNNER_ENABLED: "true",
+      STUB_OUTPUTS: deployed({ backend: ref("backend", "c5") }),
+    });
+    expect(out.status).toBe(1);
+    expect(out.stderr).toContain("Set codeRunnerImage to a published code-runner image (ghcr.io/archos-at/code-runner:sha-<commit>)");
+  });
 });
 
 describe("find-published-tag.sh", () => {
   const find = (codes: string, ...tags: string[]) =>
-    run("find-published-tag.sh", { STUB_CURL_CODES: codes }, ["GRID-check", "backend", ...tags]);
+    run("find-published-tag.sh", { STUB_CURL_CODES: codes }, ["archos-at", "backend", ...tags]);
 
   it("prints the first tag GHCR answers 200 for, stepping over 404s", () => {
-    const out = find("grid-check/grid-oib-backend:sha-b 200\ngrid-check/grid-oib-backend:sha-c 200", "sha-a", "sha-b", "sha-c");
+    const out = find("archos-at/grid-oib-backend:sha-b 200\narchos-at/grid-oib-backend:sha-c 200", "sha-a", "sha-b", "sha-c");
     expect(out.status, out.stderr).toBe(0);
     expect(out.stdout.trim()).toBe("sha-b");
+  });
+
+  it("prints the tag and the digest GHCR serves for it with WITH_DIGEST=1", () => {
+    const out = run("find-published-tag.sh", { STUB_CURL_CODES: `archos-at/${repository("backend")}:sha-a 200`, WITH_DIGEST: "1" }, [
+      "archos-at",
+      "backend",
+      "sha-a",
+    ]);
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.trim()).toBe(`sha-a sha256:${"7".padStart(64, "0")}`);
   });
 
   it("exits 1 when every tag is a 404", () => {
@@ -305,7 +451,7 @@ describe("find-published-tag.sh", () => {
   });
 
   it("exits 2 on any other status, so a registry error never reads as 'not built'", () => {
-    const out = find("grid-check/grid-oib-backend:sha-a 503", "sha-a", "sha-b");
+    const out = find("archos-at/grid-oib-backend:sha-a 503", "sha-a", "sha-b");
     expect(out.status).toBe(2);
     expect(out.stderr).toContain("HTTP 503");
   });
@@ -313,17 +459,35 @@ describe("find-published-tag.sh", () => {
 
 describe("verify-image-tag.sh", () => {
   const all = (tag: string, code: string) =>
-    ["backend", "frontend", "web"].map((s) => `grid-check/grid-oib-${s}:${tag} ${code}`).join("\n");
+    ["backend", "frontend", "web"].map((s) => `archos-at/grid-oib-${s}:${tag} ${code}`).join("\n");
 
   it("passes when all three images carry the tag", () => {
-    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200") }, ["GRID-check", "sha-a"]);
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200") }, ["archos-at", "sha-a"]);
     expect(out.status, out.stdout + out.stderr).toBe(0);
   });
 
   it("fails when one image lacks it", () => {
     const codes = all("sha-a", "200").replace("grid-oib-web:sha-a 200", "grid-oib-web:sha-a 404");
-    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: codes }, ["GRID-check", "sha-a"]);
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: codes }, ["archos-at", "sha-a"]);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("not published for grid-oib-web");
+  });
+
+  it("checks the CMS image as well when the stack runs the CMS", () => {
+    const withCms = `${all("sha-a", "200")}\narchos-at/cms:sha-a 200`;
+    expect(run("verify-image-tag.sh", { STUB_CURL_CODES: withCms, CMS_ENABLED: "true" }, ["archos-at", "sha-a"]).status).toBe(0);
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200"), CMS_ENABLED: "true" }, ["archos-at", "sha-a"]);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("not published for cms");
+    expect(run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200") }, ["archos-at", "sha-a"]).status).toBe(0);
+  });
+
+  it("checks the code-runner image as well when the stack runs the code runner", () => {
+    const withRunner = `${all("sha-a", "200")}\narchos-at/code-runner:sha-a 200`;
+    const env = { CODE_RUNNER_ENABLED: "true" };
+    expect(run("verify-image-tag.sh", { STUB_CURL_CODES: withRunner, ...env }, ["archos-at", "sha-a"]).status).toBe(0);
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200"), ...env }, ["archos-at", "sha-a"]);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("not published for code-runner");
   });
 });

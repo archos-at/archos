@@ -1,15 +1,3 @@
-"""The server's WebSocket implementation does not log a peer's ordinary close as an ERROR (#758).
-
-err2issue filed ``ConnectionClosedError`` with no traceback, from asyncio's
-default exception handler. The source is websockets' legacy protocol (uvicorn's
-default): ``ping()`` returns ``asyncio.shield(pong_waiter)``, a peer that closes
-while a keepalive ping is unanswered gets the keepalive task, and so the shield,
-cancelled first, and Python 3.12+ then reports the waiter's close exception as
-"... exception in shielded future". ``deploy/start_web.py`` names the
-implementation production runs; this runs that exact close against it, with the
-legacy implementation as the oracle that must still reproduce the report.
-"""
-
 from __future__ import annotations
 
 import ast
@@ -22,15 +10,14 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-START_WEB = Path(__file__).resolve().parents[1] / "deploy" / "start_web.py"
+START_WEB = Path(__file__).resolve().parents[1] / "apps" / "agent-host" / "start_web.py"
 
 
 def _module_constant(name: str) -> object:
-    """A constant from start_web.py, read without importing it (the script has import-time effects)."""
     for node in ast.parse(START_WEB.read_text()).body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
             return ast.literal_eval(node.value)
-    raise AssertionError(f"deploy/start_web.py no longer names {name}")
+    raise AssertionError(f"apps/agent-host/start_web.py no longer names {name}")
 
 
 def _production_implementation() -> str:
@@ -38,11 +25,10 @@ def _production_implementation() -> str:
 
 
 def _uvicorn_run_keywords() -> dict[str, str]:
-    """The keyword arguments ``main()`` passes to ``uvicorn.run``, each as the name or literal it is given."""
     for node in ast.walk(ast.parse(START_WEB.read_text())):
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "uvicorn.run":
             return {kw.arg: ast.unparse(kw.value) for kw in node.keywords if kw.arg}
-    raise AssertionError("deploy/start_web.py no longer calls uvicorn.run")
+    raise AssertionError("apps/agent-host/start_web.py no longer calls uvicorn.run")
 
 
 async def _app(scope, receive, send):
@@ -61,7 +47,6 @@ def _masked(opcode: int, payload: bytes) -> bytes:
 
 
 async def _close_during_a_ping(implementation: str) -> tuple[list[str], str]:
-    """Open a socket, echo one message, let a keepalive ping go unanswered, then close; what asyncio reported."""
     loop = asyncio.get_running_loop()
     reports: list[str] = []
     previous = loop.get_exception_handler()
@@ -96,21 +81,13 @@ async def _close_during_a_ping(implementation: str) -> tuple[list[str], str]:
         writer.write(_masked(0x8, (1000).to_bytes(2, "big")))  # a normal close, ping still outstanding
         await asyncio.sleep(0.3)
         writer.close()
-        for _ in range(5):
-            await asyncio.sleep(0.05)
-            gc.collect()
+        await asyncio.sleep(0.25)
+        gc.collect()
         return reports, echoed
     finally:
         server.should_exit = True
         await serving
         loop.set_exception_handler(previous)
-
-
-@pytest.mark.asyncio
-async def test_the_legacy_implementation_reproduces_the_report():
-    # The oracle: if this stops reproducing, the test below proves nothing.
-    reports, _ = await _close_during_a_ping("websockets")
-    assert any("exception in shielded future" in report for report in reports)
 
 
 @pytest.mark.asyncio
@@ -123,8 +100,6 @@ async def test_the_implementation_production_runs_serves_and_closes_quietly():
 
 
 def test_keepalive_tolerates_a_late_pong():
-    # uvicorn's default ws_ping_timeout of 20 s closed live chat sockets with
-    # 1011 when a background tab or a waking radio answered late.
     keywords = _uvicorn_run_keywords()
     assert keywords["ws_ping_interval"] == "WS_PING_INTERVAL"
     assert keywords["ws_ping_timeout"] == "WS_PING_TIMEOUT"

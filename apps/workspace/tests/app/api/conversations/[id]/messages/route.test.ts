@@ -1,0 +1,138 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/auth/require-auth', () => ({
+  requireAuthorizedSession: vi.fn(),
+}))
+
+vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+
+vi.mock('@/lib/sharing/repository', () => ({
+  findGrantForSubject: vi.fn(),
+  countGrantsForResource: vi.fn(),
+}))
+
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
+  lockedConversationIds: vi.fn(async () => new Set<string>()),
+}))
+
+vi.mock('@/lib/sharing/directory', () => ({
+  resolvePeople: vi.fn(async () => new Map()),
+}))
+
+vi.mock('@/lib/conversations/repository', () => ({
+  deleteConversationInOrg: vi.fn(),
+  findConversationInOrg: vi.fn(),
+  findConversationRead: vi.fn(),
+  findConversationTenancy: vi.fn(),
+  findMessageInConversation: vi.fn(),
+  insertConversation: vi.fn(),
+  insertMessages: vi.fn(),
+  listMessagePage: vi.fn(),
+  listMessagesForConversation: vi.fn(),
+  listVisibleConversations: vi.fn(),
+  mergeMessageMetadata: vi.fn(),
+  updateConversationMetaInOrg: vi.fn(),
+  updateConversationTitleInOrg: vi.fn(),
+  upsertConversationRead: vi.fn(),
+}))
+
+import { GET } from '@/app/api/conversations/[id]/messages/route'
+import { requireAuthorizedSession } from '@/lib/auth/require-auth'
+import { requireProjectAccess } from '@/lib/authz/projects'
+import { findConversationTenancy, listMessagePage } from '@/lib/conversations/repository'
+import { findGrantForSubject } from '@/lib/sharing/repository'
+
+const PROJECT_ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
+
+const session = {
+  userId: 'user_1',
+  email: 'a@b.com',
+  name: null,
+  accessToken: 'tok',
+  organizationId: 'org_1',
+  organizationMembershipId: 'om_1',
+  role: 'member' as const,
+  permissions: [] as string[],
+  featureFlags: null,
+}
+
+function makeParams(id: string): { params: Promise<{ id: string }> } {
+  return { params: Promise.resolve({ id }) }
+}
+
+describe('/api/conversations/[id]/messages', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(requireAuthorizedSession).mockResolvedValue(session)
+    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor' } as never)
+    vi.mocked(findConversationTenancy).mockResolvedValue({
+      organizationId: 'org_1',
+      projectId: PROJECT_ID,
+      visibility: 'private',
+      createdBy: 'user_1',
+      deletedAt: null,
+    })
+    vi.mocked(findGrantForSubject).mockResolvedValue(null)
+  })
+
+  it('lists messages for a conversation', async () => {
+    vi.mocked(listMessagePage).mockResolvedValue({ hasMore: true, rows: [
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        organizationId: 'org_1',
+        conversationId: 's_conv_1',
+        role: 'user',
+        authorUserId: null,
+        runId: null,
+        content: 'hello',
+        metadata: null,
+        createdAt: new Date(),
+        receivedSeq: 1,
+      },
+      {
+        id: '550e8400-e29b-41d4-a716-446655440001',
+        organizationId: 'org_1',
+        conversationId: 's_conv_1',
+        role: 'assistant',
+        authorUserId: null,
+        runId: null,
+        content: 'hi there',
+        metadata: null,
+        createdAt: new Date(),
+        receivedSeq: 1,
+      },
+    ] })
+
+    const res = await GET(
+      new Request('http://localhost:3000/api/conversations/s_conv_1/messages'),
+      makeParams('s_conv_1'),
+    )
+
+    expect(res.status).toBe(200)
+    const json = await res.json()
+    expect(json.messages).toHaveLength(2)
+    expect(json.nextCursor).toBe('550e8400-e29b-41d4-a716-446655440000')
+    expect(json.messages[0].role).toBe('user')
+    expect(json.messages[0]).not.toHaveProperty('metadata')
+    expect(listMessagePage).toHaveBeenCalledWith('s_conv_1', { limit: 50, before: undefined })
+    expect(json.messages[0].authorUserId).toBe('user_1')
+    expect(json.messages[1].authorUserId).toBeNull()
+  })
+
+  it('returns 404 when conversation does not exist', async () => {
+    vi.mocked(findConversationTenancy).mockResolvedValue(null)
+
+    const res = await GET(
+      new Request('http://localhost:3000/api/conversations/nonexistent/messages'),
+      makeParams('nonexistent'),
+    )
+
+    expect(res.status).toBe(404)
+    expect(listMessagePage).not.toHaveBeenCalled()
+  })
+})

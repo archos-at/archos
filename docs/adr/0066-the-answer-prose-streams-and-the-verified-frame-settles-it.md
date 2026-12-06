@@ -122,7 +122,7 @@ verified original (`_adopt_if_better`), and after an adopted rewrite a card's
 `[N]` was carried through the numbers both source lists shared. ADR-0067
 replaced that repair, guard included: the whole-answer rewrite is gone, and the
 repair corrects a misremembered quote in place (weighed in
-`docs/architecture/repair-pass-alternatives-2026-09.md`). One defect found
+`docs/audit/repair-pass-alternatives-2026-09.md`). One defect found
 along the way still stands fixed: the settled snapshot checked citations but
 not quotes, so a quote no passage holds read as real until the terminal frame
 marked it; it is now marked at settle. The answer suite counts each terminal
@@ -207,3 +207,5 @@ Amends `docs/design/streaming-chat-answer.md`, whose buffered orchestration
 this replaces for the prose; its wire contract stands for the terminal frame,
 and the live frames (snapshot, masthead, cards) are fields on `in_progress`
 messages (`docs/api/websocket-protocol.md`).
+
+> Superseded in part by ADR-0201 (2026-12-01): the answer has no envelope, and the escalation is the `deep_research` tool, not an envelope field.

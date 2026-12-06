@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-24
+improvements:
+  - >
+    Menus and selection lists now have the same corners as the cards around
+    them, so they no longer look rounder than the rest of the page.

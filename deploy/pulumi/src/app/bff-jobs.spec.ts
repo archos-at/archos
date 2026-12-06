@@ -1,29 +1,16 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { load } from "js-yaml";
+import ts from "typescript";
 import { baseStackConfig } from "../test-support/stack-config";
-import { BFF_QUEUE_DEPTH_QUERY } from "./bff-jobs";
+import { WORKFLOW } from "./bff-jobs";
+import { hatchetBacklogQuery } from "./keda-scaling";
 
-// src/app -> src -> deploy/pulumi -> deploy -> repo root
 const repoRoot = join(__dirname, "..", "..", "..", "..");
 const read = (...parts: string[]) => readFileSync(join(repoRoot, ...parts), "utf8");
-
-/**
- * The BFF's background pool (ADR-0079).
- *
- * It crosses three boundaries this program cannot see into, and each one plans
- * and applies clean when it drifts:
- *   - the runner reads its env (`frontends/ui/workers/jobs/index.js`), and a
- *     renamed knob leaves the pool on its defaults;
- *   - KEDA counts the queue's table, and a table or status that moves leaves
- *     the pool at its floor with work waiting (or up forever for dead rows);
- *   - nothing may route to the pod: its internal route runs a job's work as
- *     whoever the queue row names, and its only legitimate caller is the loop
- *     on its own loopback.
- */
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, any> }> = [];
 
@@ -55,8 +42,7 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
 
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SCALED_OBJECT = "kubernetes:keda.sh/v1alpha1:ScaledObject";
-const TRIGGER_AUTH = "kubernetes:keda.sh/v1alpha1:TriggerAuthentication";
-const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
+const SERVICE = "kubernetes:core/v1:Service";
 
 type ComposeService = {
   extends?: { service: string };
@@ -68,28 +54,73 @@ function composeServices(file: string): Record<string, ComposeService> {
   return (load(read("deploy", "compose", file)) as { services: Record<string, ComposeService> }).services;
 }
 
+function backendNames(spec: { rules?: Array<{ backendRefs?: Array<{ name: string }> }> }): string[] {
+  return (spec.rules ?? []).flatMap((rule) => (rule.backendRefs ?? []).map((ref) => ref.name));
+}
+
+function isProductionSource(file: string): boolean {
+  return /\.(ts|js)$/.test(file) && !/\.spec\.ts$/.test(file);
+}
+
+function isEnvObject(expression: ts.Expression): boolean {
+  if (ts.isIdentifier(expression)) return expression.text === "env";
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    expression.name.text === "env" &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "process"
+  );
+}
+
+function envNamesIn(node: ts.Node, found: (name: string) => void): void {
+  if (ts.isPropertyAccessExpression(node) && isEnvObject(node.expression)) found(node.name.text);
+  if (
+    ts.isElementAccessExpression(node) &&
+    isEnvObject(node.expression) &&
+    ts.isStringLiteralLike(node.argumentExpression)
+  ) {
+    found(node.argumentExpression.text);
+  }
+  ts.forEachChild(node, (child) => envNamesIn(child, found));
+}
+
+function envReads(...dirs: string[]): Map<string, string> {
+  const reads = new Map<string, string>();
+  for (const dir of dirs) {
+    for (const file of readdirSync(dir, { recursive: true }) as string[]) {
+      if (!isProductionSource(file)) continue;
+      const kind = file.endsWith(".js") ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+      const source = ts.createSourceFile(file, readFileSync(join(dir, file), "utf8"), ts.ScriptTarget.Latest, true, kind);
+      envNamesIn(source, (name) => reads.set(name, relative(repoRoot, join(dir, file))));
+    }
+  }
+  return reads;
+}
+
 describe("the bff-jobs pool", () => {
   let env: k8s.types.input.core.v1.EnvVar[] = [];
   let drainSeconds = 0;
   let concurrency = 0;
+  let langfuseEnabled = false;
   const dsnRequests: Array<{ db: string; clusterWide?: boolean }> = [];
 
   beforeAll(async () => {
     pulumi.runtime.setAllConfig({
       ...baseStackConfig(),
-      // The pool logs under its own name only where the collector runs, and the
-      // collector counts as deployed once something consumes it: PostHog logs here.
       "grid-oib:posthogHost": "https://eu.i.posthog.com",
       "grid-oib:posthogProjectToken": "phc_test_token", // pragma: allowlist secret
       "grid-oib:posthogLogsEnabled": "true",
     });
     const { loadConfig } = await import("../config");
     const { installBffJobs } = await import("./bff-jobs");
-    const { buildSecrets, bffJobsEnv } = await import("./config");
+    const { buildSecrets } = await import("./config");
+    const { bffJobsEnv } = await import("./bff-jobs-env");
     const { installNetworkPolicies } = await import("../platform/network-policies");
+    const { installHttpRoutes } = await import("./httproutes");
     const cfg = loadConfig();
     drainSeconds = cfg.bffJobs.drainSeconds;
     concurrency = cfg.bffJobs.concurrency;
+    langfuseEnabled = cfg.langfuse.enabled;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
     const wiring = {
       cfg,
@@ -98,7 +129,7 @@ describe("the bff-jobs pool", () => {
       redisUrl: pulumi.output("redis://dragonfly:6379"),
       seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
       seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
-      chromaUrl: pulumi.output("http://chroma:8000"),
+      qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
       dsn: (opts: { db: string; clusterWide?: boolean }) => {
         dsnRequests.push({ db: opts.db, clusterWide: opts.clusterWide });
         return pulumi.output(`postgresql://x/${opts.db}`);
@@ -109,7 +140,10 @@ describe("the bff-jobs pool", () => {
     const secrets = buildSecrets(wiring);
     const pool = installBffJobs(wiring, cfg, secrets, []);
     installNetworkPolicies(cfg, provider, "grid");
-    await new Promise((done) => pool.deployment.id.apply(done));
+    const routes = installHttpRoutes(cfg, provider, "grid", []);
+    await Promise.all(
+      [pool.deployment, ...Object.values(routes)].map((r) => new Promise((done) => r.id.apply(done))),
+    );
   });
 
   it("runs the supervisor, which owns the BFF, in ONE container with no Service in front", async () => {
@@ -118,42 +152,75 @@ describe("the bff-jobs pool", () => {
 
     expect(pod.containers).toHaveLength(1);
     expect(pod.containers[0].command).toEqual(["node", "workers/jobs/index.js"]);
-    // A path that moves leaves a pod that crash-loops with a green plan.
-    expect(existsSync(join(repoRoot, "frontends", "ui", "workers", "jobs", "index.js"))).toBe(true);
-    // The image copies `workers/` whole; a second COPY line per file is how
-    // `purger/` once shipped without a module it required.
-    expect(read("frontends", "ui", "deploy", "Dockerfile")).toMatch(/COPY .*\/app\/workers \.\/workers/);
+    const entry = join(repoRoot, "apps", "workspace", ...pod.containers[0].command.slice(1));
+    expect(existsSync(entry), entry).toBe(true);
     expect(pod.securityContext).toMatchObject({ runAsNonRoot: true });
-    expect(RESOURCES.filter((r) => r.type === "kubernetes:core/v1:Service" && r.name === "bff-jobs")).toEqual([]);
+    expect(RESOURCES.filter((r) => r.type === SERVICE && r.name.startsWith("bff-jobs"))).toEqual([]);
   });
 
   it("is never routed to: no HTTPRoute names it", () => {
-    expect(read("deploy", "pulumi", "src", "app", "httproutes.ts")).not.toMatch(/bff-jobs/);
-    // And this module creates no Service: the runner reaches the BFF on loopback.
-    expect(read("deploy", "pulumi", "src", "app", "bff-jobs.ts")).not.toMatch(/core\.v1\.Service/);
+    const routes = RESOURCES.filter((r) => r.inputs.kind === "HTTPRoute");
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.flatMap((r) => backendNames(r.inputs.spec))).not.toContain("bff-jobs");
   });
 
   it("gives a pod its drain budget plus time to stop the BFF it supervises", async () => {
     const spec = await resolve(find(DEPLOYMENT, "bff-jobs").inputs.spec);
 
-    // The runner drains for `drainSeconds`, then stops the BFF: SIGKILL before
-    // that would cost every claim in hand its stale window and an attempt.
     expect(spec.template.spec.terminationGracePeriodSeconds).toBe(drainSeconds + 30);
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
     expect(spec.template.spec.containers[0].readinessProbe.httpGet.path).toBe("/api/healthz");
   });
 
-  it("emits only GRID_BFF_JOBS_ names the runner reads, and the ones it needs", async () => {
-    const readByRunner = new Set(
-      [...read("frontends", "ui", "workers", "jobs", "index.js").matchAll(/(GRID_BFF_JOBS_[A-Z_]+)/g)].map((m) => m[1]),
+  it("emits only BFF_JOBS_ names the job code reads, and the ones it needs", async () => {
+    const readByJobCode = envReads(
+      join(repoRoot, "apps", "workspace", "bff", "jobs-queue"),
+      join(repoRoot, "apps", "workspace", "workers", "jobs"),
     );
-    const emitted = env.map((e) => e.name as string).filter((name) => name.startsWith("GRID_BFF_JOBS_"));
+    expect(readByJobCode.has("BFF_JOBS_MAX_ATTEMPTS")).toBe(true);
+    const emitted = env.map((e) => e.name as string).filter((name) => /^(GRID_)?BFF_JOBS_/.test(name));
 
     expect(emitted.length).toBeGreaterThan(2);
-    expect(emitted.filter((name) => !readByRunner.has(name))).toEqual([]);
-    // What the runner and the BFF in its pod cannot start without.
+    expect(
+      emitted.filter((name) => !readByJobCode.has(name)),
+      "each BFF_JOBS_ name the pool emits must be read under bff/jobs-queue or workers/jobs",
+    ).toEqual([]);
     const names = env.map((e) => e.name);
-    expect(names).toEqual(expect.arrayContaining(["GRID_APP_DATABASE_URL", "GRID_INTERNAL_API_TOKEN"]));
+    expect(names).toEqual(expect.arrayContaining(["APP_DATABASE_URL", "HATCHET_CLIENT_TOKEN", "HATCHET_CLIENT_HOST_PORT"]));
+  });
+
+  it("carries every variable the scheduling tasks read", () => {
+    const readBySchedule = envReads(join(repoRoot, "apps", "workspace", "bff", "scheduling"));
+    expect(readBySchedule.has("SKILL_RUNS_RETENTION_DAYS")).toBe(true);
+    const carried = new Set(env.map((e) => e.name as string));
+    const missing = [...readBySchedule]
+      .filter(([name]) => !carried.has(name))
+      .map(([name, file]) => `${name} (read in ${file})`);
+    expect(missing, "the bff-jobs pool must carry every variable the scheduling code reads").toEqual([]);
+  });
+
+  it("carries Langfuse's API names and trace retention exactly when Langfuse is deployed", () => {
+    const names = env.map((e) => e.name);
+    for (const name of ["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "TRACE_RETENTION_DAYS"]) {
+      expect(names.filter((n) => n === name), name).toHaveLength(langfuseEnabled ? 1 : 0);
+    }
+  });
+
+  it("sets no host mode: the pod runs the Hatchet worker in process, always (ADR-0150)", () => {
+    expect(env.find((e) => e.name === "BFF_JOBS_MODE")).toBeUndefined();
+  });
+
+  it("carries the Web Push key pair and contact: this pool is the one that sends (ADR-0112)", async () => {
+    const names = env.map((e) => e.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "WEB_PUSH_VAPID_PUBLIC_KEY",
+        "WEB_PUSH_VAPID_PRIVATE_KEY",
+        "WEB_PUSH_SUBJECT",
+      ]),
+    );
+    const privateKey = env.find((e) => e.name === "WEB_PUSH_VAPID_PRIVATE_KEY");
+    expect(privateKey).toMatchObject({ valueFrom: { secretKeyRef: { key: "WEB_PUSH_VAPID_PRIVATE_KEY" } } });
   });
 
   it("names no variable twice, and logs under its own service name", async () => {
@@ -161,97 +228,58 @@ describe("the bff-jobs pool", () => {
 
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
     expect(env.find((e) => e.name === "OTEL_SERVICE_NAME")?.value).toBe("grid-bff-jobs");
-    // Stopped after the runner has drained, so it needs no long WebSocket drain.
-    expect(env.find((e) => e.name === "GRID_SHUTDOWN_DRAIN_MS")?.value).toBe("5000");
+    expect(env.find((e) => e.name === "SHUTDOWN_DRAIN_MS")?.value).toBe("5000");
   });
 
-  it("scales on the table the queue is written to, leaving dead rows out", () => {
-    const migration = read("frontends", "ui", "drizzle", "0104_bff_job_queue.sql");
-    const table = migration.match(/CREATE TABLE IF NOT EXISTS "([a-z_]+)"/)?.[1];
-
-    expect(table).toBe("bff_job_queue");
-    expect(read("frontends", "ui", "workers", "job-queue.js")).toContain(`FROM ${table}`);
-    expect(BFF_QUEUE_DEPTH_QUERY).toBe(`SELECT COUNT(*) FROM ${table} WHERE status <> 'dead'`);
-    // The status the query excludes is one the schema allows.
-    expect(migration).toMatch(/"status" IN \('queued', 'claimed', 'dead'\)/);
-  });
-
-  it("asks KEDA for one replica per `concurrency` open jobs, within the configured bounds", async () => {
+  it("asks KEDA for one replica per `concurrency` open `bff-job` runs, within the configured bounds", async () => {
     const spec = await resolve(find(SCALED_OBJECT, "bff-jobs").inputs.spec);
 
     expect(spec.triggers).toHaveLength(1);
     expect(spec.triggers[0].type).toBe("postgresql");
     expect(spec.triggers[0].metadata).toMatchObject({
-      query: BFF_QUEUE_DEPTH_QUERY,
+      query: hatchetBacklogQuery("test", WORKFLOW),
       targetQueryValue: String(concurrency),
       activationTargetQueryValue: "0",
     });
     expect(spec.maxReplicaCount).toBeGreaterThanOrEqual(spec.minReplicaCount);
-    // In slowly and a pod at a time: each one drains for up to its budget.
     expect(spec.advanced.horizontalPodAutoscalerConfig.behavior.scaleDown.policies[0]).toMatchObject({
       type: "Pods",
       value: 1,
     });
   });
 
-  it("gives KEDA the read-only scaler's DSN, from the scaler's own Secret, built for KEDA's namespace", async () => {
-    const auth = await resolve(find(TRIGGER_AUTH, "bff-jobs-queue-auth").inputs.spec);
-    const { buildScalerSecret, SCALER_SECRET_NAME } = await import("./config");
-    const { loadConfig } = await import("../config");
-    const requests: Array<Record<string, any>> = [];
-    buildScalerSecret({
-      cfg: loadConfig(),
-      namespace: "grid",
-      provider: new k8s.Provider("test-scaler", { kubeconfig: "apiVersion: v1" }),
-      dsn: (opts: Record<string, any>) => {
-        requests.push(opts);
-        return pulumi.output(`postgresql://x/${opts.db}`);
-      },
-    } as never);
-
-    // The operator runs in `keda`; a bare `grid-pg-rw` resolves there to
-    // nothing, the scaler errors on every poll, and the pool never scales out.
-    expect(auth.secretTargetRef).toEqual([
-      { parameter: "connection", name: SCALER_SECRET_NAME, key: "KEDA_BFF_QUEUE_DB_URL" },
-    ]);
-    // Not the schema owner: the read-only login `queue-scaler-grants.ts` grants.
-    expect(requests).toContainEqual(
-      expect.objectContaining({ db: "grid_app", clusterWide: true, as: expect.objectContaining({ user: "grid_keda_scaler" }) }),
-    );
-    expect(requests.every((r) => r.as?.user === "grid_keda_scaler" && r.clusterWide === true)).toBe(true);
-  });
-
-  it("lets KEDA reach Postgres even when the ingest tier is off", async () => {
-    // The ingest tier is off here: this policy is only there for the bff-jobs pool.
-    const pol = await resolve(find(NETPOL, "allow-keda-to-postgres").inputs.spec);
-
-    expect(pol.policyTypes).toEqual(["Ingress"]);
-    expect(pol.ingress[0].ports).toEqual([{ protocol: "TCP", port: 5432 }]);
+  it("counts its backlog through the TriggerAuthentication every worker tier shares", async () => {
+    const spec = await resolve(find(SCALED_OBJECT, "bff-jobs").inputs.spec);
+    expect(WORKFLOW).toBe("bff-job");
+    expect(spec.triggers[0].authenticationRef.name).toBe("hatchet-queue-auth");
+    expect(RESOURCES.find((r) => r.name === "bff-jobs-queue-auth")).toBeUndefined();
   });
 
   it("matches the Compose services: same command, nothing published", () => {
-    for (const file of ["docker-compose.yaml", "docker-compose.coolify.yaml"]) {
+    for (const file of ["docker-compose.yaml"]) {
       const services = composeServices(file);
       const svc = services["bff-jobs"];
       expect(svc, file).toBeDefined();
       expect(svc.command, file).toEqual(["node", "workers/jobs/index.js"]);
-      // Internal only: a published port would put the pod's BFF on the host.
       expect(svc.ports, file).toBeUndefined();
     }
-    // The dev file shares the frontend's environment by alias, so the two
-    // cannot disagree; the Coolify one inherits it. Either way it is the
-    // frontend's, in full, because a job calls the same services a route does.
     const dev = composeServices("docker-compose.yaml");
     expect(dev["bff-jobs"].environment).toEqual(dev.frontend.environment);
-    expect(composeServices("docker-compose.coolify.yaml")["bff-jobs"].extends).toEqual({ service: "frontend" });
   });
 
-  it("sets its knobs per stack: a floor of zero in dev, a pool in prod", () => {
+  it("sets its knobs per stack: a floor of one in both, a pool in prod", () => {
     const prod = read("deploy", "pulumi", "Pulumi.prod.yaml");
     const dev = read("deploy", "pulumi", "Pulumi.dev.yaml");
 
     expect(prod).toMatch(/grid-oib:bffJobsMinReplicas: "1"/);
     expect(prod).toMatch(/grid-oib:bffJobsMaxReplicas: "4"/);
-    expect(dev).toMatch(/grid-oib:bffJobsMinReplicas: "0"/);
+    expect(dev).toMatch(/grid-oib:bffJobsMinReplicas: "1"/);
+  });
+
+  it("refuses a plan with no replica to run the scheduling crons on", async () => {
+    const { assertBffJobsRunsSchedules } = await import("../config/workers");
+    expect(() => assertBffJobsRunsSchedules(true, 1)).not.toThrow();
+    expect(() => assertBffJobsRunsSchedules(true, 0)).toThrow(/bffJobsMinReplicas must be at least 1.*scheduled automations/);
+    expect(() => assertBffJobsRunsSchedules(false, 1)).toThrow(/bffJobsEnabled=false is refused.*maintenance sweeps/);
   });
 });

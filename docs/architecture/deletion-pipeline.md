@@ -1,19 +1,23 @@
 # Deletion Pipeline: Projects, Folders, Documents, Conversations, Organizations
 
 **Date:** 2026-07-05
-**Status:** Phase 1 implemented
+**Status:** Built: projects, folders (the Papierkorb, a project's and the Bürobibliothek's) and conversations go
+through the purger (`apps/workspace/purger/index.js`); documents are hard-deleted
+in the request. Not built: organization and user erasure (phases 4 and 5; the
+purger has no purger for either), so the organization and user sections below
+are design, not behaviour (checked 2026-10-22).
 **Branch:** feature/applicable-oib-standards (or follow-up branch)
 
 ## Problem
 
-GRID has no working deletion story. Today:
+The platform has no working deletion story. Today:
 
-- `DELETE /api/projects/[id]` exists but no UI calls it, and it leaks: SeaweedFS objects (no S3 delete code exists anywhere in the repo), the project's Chroma collection, `document_metadata` rows, `aiq_jobs` rows, and LangGraph checkpoints. `conversations.projectId` is `ON DELETE SET NULL`, so chats become permanent orphans and their checkpoints become unreachable.
+- `DELETE /api/projects/[id]` exists but no UI calls it, and it leaks: SeaweedFS objects (no S3 delete code exists anywhere in the repo), the project's Chroma collection, `document_metadata` rows, `jobs` rows, and LangGraph checkpoints. `conversations.projectId` is `ON DELETE SET NULL`, so chats become permanent orphans and their checkpoints become unreachable.
 - There is no way to delete a single document (no DB delete endpoint, no SeaweedFS delete). The only existing path (`deleteFiles` → `DELETE /v1/collections/{name}/documents`) removes Chroma chunks only.
 - Session/conversation deletion leaks LangGraph checkpoints.
 - There is no organization offboarding at all.
 
-Enterprise customers (~40 target orgs) require reliable data deletion (GDPR Art. 17 / security questionnaires). Deletion must span five stores that cannot be updated atomically: `grid_app` Postgres, `aiq_jobs` Postgres, `aiq_checkpoints` Postgres, SeaweedFS, Chroma, plus WorkOS (FGA resources / orgs).
+Enterprise customers (~40 target orgs) require reliable data deletion (GDPR Art. 17 / security questionnaires). Deletion must span five stores that cannot be updated atomically: `app` Postgres, `jobs` Postgres, `checkpoints` Postgres, SeaweedFS, the vector store (Chroma then, Qdrant since ADR-0115), plus WorkOS (FGA resources / orgs).
 
 ## Design principles
 
@@ -24,7 +28,7 @@ Enterprise customers (~40 target orgs) require reliable data deletion (GDPR Art.
 
 ## Architecture
 
-### Central deletion queue (grid_app Postgres)
+### Central deletion queue (`app` Postgres)
 
 New table `deletion_queue` — simultaneously tombstone, work queue, and surviving audit record:
 
@@ -44,11 +48,11 @@ New table `deletion_queue` — simultaneously tombstone, work queue, and survivi
 | `last_error` | text nullable | |
 | `payload` | jsonb | pointers snapshot (collection name, SeaweedFS prefix, conversation ids) captured at enqueue time as a fallback |
 
-Rationale for a central table (vs per-table columns only): organizations have **no DB row** in grid_app (ADR-0007 — they live in WorkOS), so there is nothing to put a `deleted_at` column on. The queue also gives one audit trail and one poller for all entity types.
+Rationale for a central table (vs per-table columns only): organizations have **no DB row** in `app` (ADR-0007 — they live in WorkOS), so there is nothing to put a `deleted_at` column on. The queue also gives one audit trail and one poller for all entity types.
 
 Entities that do have rows additionally get a `deleted_at timestamptz` column (`projects`, `conversations`) used **only** for query filtering — the reaper never scans entity tables. `documents` had one too (migration 0009) but never soft-deleted — every document delete is a hard DELETE — and migration 0077 dropped the column, because a filter over a column nothing writes hides rows the day something does.
 
-### Legal holds (grid_app Postgres)
+### Legal holds (`app` Postgres)
 
 New table `legal_holds`: `id`, `entity_type`, `entity_id`, `organization_id`, `reason`, `created_by`, `created_at`, `released_at` (nullable). A hold is **active** while `released_at IS NULL`.
 
@@ -56,7 +60,7 @@ Semantics: a hold does **not** block soft delete (a folder still goes to the Pap
 
 This doubles as GDPR **Art. 18 (restriction of processing)** support: restricted data is preserved but not actively processed.
 
-**What a hold covers, and who asks (migration 0093).** "Covered" is one database function, `grid_legal_hold_blocks(entity_type, entity_id, organization_id)`, and every reader calls it rather than restating it. An entity is covered by an active hold of its own organization on: the organization; the entity itself; what contains it (a document's project and conversation, a conversation's project); what it contains, since erasing it erases that too (a conversation's attachments; a project's documents, chats and the chats' attachments; for an organization, any hold in it at all); and the user who created it (a custodian hold: `documents.created_by`, `conversations.created_by`). Since migration 0115 a **folder** is covered by a hold on the folder, on a folder above it (which contains it) or below it, on a document in its subtree, on the project, on the creator of a document in it, or on the organization; a document is also covered by a hold on any folder on its path, and a project by a hold on any of its folders (`grid_folder_subtree`, `grid_folder_ancestry`). Three readers:
+**What a hold covers, and who asks (migration 0093).** "Covered" is one database function, `legal_hold_blocks(entity_type, entity_id, organization_id)`, and every reader calls it rather than restating it. An entity is covered by an active hold of its own organization on: the organization; the entity itself; what contains it (a document's project and conversation, a conversation's project); what it contains, since erasing it erases that too (a conversation's attachments; a project's documents, chats and the chats' attachments; for an organization, any hold in it at all); and the user who created it (a custodian hold: `documents.created_by`, `conversations.created_by`). Since migration 0115 a **folder** is covered by a hold on the folder, on a folder above it (which contains it) or below it, on a document in its subtree, on the project, on the creator of a document in it, or on the organization; a document is also covered by a hold on any folder on its path, and a project by a hold on any of its folders (`folder_subtree`, `folder_ancestry`). Three readers:
 
 - **The purger** — its claim query and the TOCTOU re-checks in `purge-project.js` and `purge-conversation.js`. The predicate used to be written out in `purger/db.js` and saw only the project and the organization, so a held document inside a deleted project was purged with it.
 - **The BFF's immediate deletes** — documents, Archiv documents, conversations and chat attachments are hard-deleted in the request, not queued, and a folder is purged in the request by „Endgültig löschen", so each calls `assertNoActiveHold` (`lib/compliance/holds.ts`) after its access check and before its first destructive step. A covered entity answers **409** `{ code: 'CONFLICT', details: { reason: 'legal_hold' } }` and nothing is erased; the chat is not even marked deleting. The response never names the hold or its reason.
@@ -74,8 +78,9 @@ All list/get queries for projects and conversations gain `WHERE deleted_at IS NU
 
 | Entity | Confirm UX | Grace period | Restorable |
 |---|---|---|---|
-| Folder | simple confirm; „Endgültig löschen" (project admins) confirms again | 14 days (config `FOLDER_PURGE_GRACE_DAYS`) in the Papierkorb | yes, with its access, subfolders and documents |
-| Document | simple confirm dialog | 0 (purged on next reaper tick, ≤~60s) | no |
+| Folder (a project's, or the Bürobibliothek's since ADR-0195) | simple confirm; „Endgültig löschen" (project admins; in the Bürobibliothek its curators, `org:office_shelf:manage`) confirms again | 14 days (config `FOLDER_PURGE_GRACE_DAYS`) in the Papierkorb | yes, with its access, subfolders and documents |
+| Document, deleted (`DELETE /api/documents/[id]`: a file the content check holds back (ADR-0086: binning it would name it in the bin), a document of a person's own shelf (ADR-0193), a norm removed from Normen & Richtlinien, and the agent's own delete) | simple confirm dialog | 0 (purged on next reaper tick, ≤~60s) | no |
+| Document, to the bin (`POST /api/documents/[id]/bin`): what „Dokument löschen“ does for a project or Bürobibliothek document in Files, the preview and the model stage; refused under a legal hold (409 `legal_hold`, `assertNoActiveHold` before the holder folder is made), as the permanent delete is | a confirm („… löschen?“) whose text names the bin; restorable | the folder grace period: it goes to the Papierkorb in a folder of its own, made in its folder and named after it (as „Ausmisten" does, ADR-0092), and the entry records the document | yes, to the folder it came from (`POST /api/documents/[id]/restore`) |
 | Conversation | simple confirm (existing modal flow, upgraded) | 0 | no |
 | Project | **type-to-confirm** (project name) | 7 days (config `PROJECT_PURGE_GRACE_DAYS`) | yes |
 | Organization | **type-to-confirm** (org name), org owner only | 14 days (config `ORG_PURGE_GRACE_DAYS`) | yes |
@@ -85,7 +90,7 @@ Grace periods are config values; the architecture is identical at 0. All grace p
 
 ### Purger service
 
-New docker-compose service `purger`: **same image as the frontend, different command** (`node purger/index.js`). *(Revised from the original `aiq_api`-image idea during implementation planning: `grid_app` Postgres is owned by the frontend — single-writer rule — so the purger is plain-JS in `frontends/ui/purger/`, and the Python backend instead exposes one internal maintenance endpoint for its stores.)* No new codebase, no inbound ports. It holds all credentials (grid_app DB, aiq_jobs DB, aiq_checkpoints DB, SeaweedFS, Chroma dir/API, WorkOS API key) — acceptable as a privileged internal service. "Spawn on demand" was rejected: it requires docker-socket access from an app container (root-equivalent, fails enterprise security review). A sleeping poll loop costs ~zero.
+New docker-compose service `purger`: **same image as the frontend, different command** (`node purger/index.js`). *(Revised from the original `agent_host`-image idea during implementation planning: `app` Postgres is owned by the frontend — single-writer rule — so the purger is plain-JS in `apps/workspace/purger/`, and the Python backend instead exposes one internal maintenance endpoint for its stores.)* No new codebase, no inbound ports. It holds all credentials (`app` DB, jobs DB, checkpoints DB, SeaweedFS, the vector store's API, WorkOS API key) — acceptable as a privileged internal service. "Spawn on demand" was rejected: it requires docker-socket access from an app container (root-equivalent, fails enterprise security review). A sleeping poll loop costs ~zero.
 
 Loop, every 60s:
 
@@ -107,18 +112,28 @@ LIMIT 10;
 
 The hold guard lives in the claim query itself — same database, same transaction — so there is no failure mode where an external check being unavailable lets a held entity get purged.
 
-For each row: set `status='purging'`, run the entity's step list, then set `purged_at`/`status='purged'`. Any step throws → record `last_error`, increment `attempts`, reset `status='pending'` → retried next tick from step 1 (all steps idempotent). After 10 consecutive failures → `status='failed'` + loud log; failed rows are surfaced, not retried forever. Restore (project/org, within grace) → `status='restored'`, clear entity `deleted_at`.
+For each row: set `status='purging'`, run the entity's step list, then set `purged_at`/`status='purged'`. Any step throws → record `last_error`, reset `status='pending'` (the attempt was counted when the row was claimed; a release for a legal hold refunds it) → retried next tick from step 1 (all steps idempotent). After 10 consecutive failures → `status='failed'` + loud log; failed rows are surfaced, not retried forever. Restore (project/org, within grace, and only a row that was never claimed) → `status='restored'`, clear entity `deleted_at`.
+
+The status and its moves are declared once (`DELETION_LIFECYCLE` in `apps/workspace/bff/db/schema/deletion-queue.ts`, ADR-0179; migration 0223 adds the CHECK on the five values), and five rules keep a row from saying something untrue:
+
+- **The purged mark is written in the purge's own transaction** (`markPurged(tx, id)`), so a purge that committed is `purged`. One case remains: a chat or folder is erased through the BFF over HTTP, and if the purger's transaction then fails on its final attempt, `reapStranded` records `failed` for something already erased. The next two rules close such a row: `closeErased` for a folder, the trace sweep for a chat.
+- **A claim is a token.** Every claim writes a fresh `claimed_at`, and every closing write (finish, release, fail), the purger's and a request's alike, matches the `claimed_at` it took. A request's claim has no deadline and the purger takes a claim over after 15 minutes, so two holders can run the same idempotent purge; a holder whose claim was taken over changes nothing. A final attempt that was reaped to `failed` while still alive closes its own row `purged` when it finishes.
+- **A folder already purged is closed `purged`** (`closeErased`, every tick before the reap): a folder row that is `failed`, or stranded at the cap, whose `project_folders.purged_at` is set and whose payload owes no trace erasure. A chat's `failed` row is closed by the scheduler instead (`conversation-trace-erasure`, see **Langfuse traces**): the chat's `conversations` row being gone is the durable record that the chat is erased, and `payload.langfuseTracesErasedAt` the record for its traces, which only that sweep writes. So it erases the traces, stamps the row and closes it `purged` in one transaction. A folder whose removal owes trace erasure still stays `failed`, for a person.
+- **A request that releases its claim applies the purger's rule**: `failed` at the attempt cap, `pending` below it. A request that purged the folder and hands the trace erasure to the purger resets the attempts.
+- **A `pending` row always has an attempt left, and the database refuses one that has none** (CHECK `deletion_queue_pending_has_attempts`, migration 0227, `NOT VALID` like 0223's). The purger claims only below the cap, so a `pending` row at it would wait for ever. No writer leaves one: a failed attempt at the cap is `failed` (`markFailed`, `releaseBinEntry`), a hold's release refunds its attempt, and the hand-over to the purger starts the attempts again. The purger's per-tick repair of such rows (`reofferExhausted`) is gone: the migration did it once, for the rows from before these rules.
+
+The purger is plain JavaScript with no build step and cannot import the declaration; `purger/deletion-lifecycle.spec.mjs` runs every writer in `purger/db.js` and holds its literals, its moves and its attempt cap to it.
 
 ### Purge step lists
 
 **Document** (`documents` row still present; pointers from row):
 1. Delete SeaweedFS object at `storage_key`
-2. Delete Chroma chunks for that file (existing backend `DELETE /v1/collections/{collection}/documents`)
-3. Delete `document_metadata` row (`aiq_jobs`) for (collection, filename)
+2. Delete the file's vector chunks (existing backend `DELETE /v1/collections/{collection}/documents`)
+3. Delete `document_metadata` row (`jobs`) for (collection, filename)
 4. Delete `documents` row
 
-A re-upload under the same name is not a deletion and takes none of these
-steps. The ingestor retires the previous version's chunks, by the ids it
+A re-upload under the same name into the same folder (a new version of the
+same document) is not a deletion and takes none of these steps. The ingestor retires the previous version's chunks, by the ids it
 collected before reading the file, only after the new version has indexed, and
 keeps the `document_metadata` row with the Dokumentart, title and folder a
 person set on it. A re-upload that fails to index leaves the previous version in
@@ -142,15 +157,21 @@ conversation delete below) purges the chunks once more after the row (logged,
 never surfaced; the orphaned-vector sweep is the net)
 ([a document deleted while it indexed](../technical-reference/document-ingestion.md#a-document-deleted-while-it-indexed-takes-its-chunks-back-out)).
 
-**Folder** (the Papierkorb, migration 0115, ADR-0088). A project folder only: an Archiv folder has no bin, and its delete re-files what it holds into its parent and removes the row in the request (ADR-0078). Deleting a project folder takes its subfolders and their documents with it, as one bin entry: `moveFolderToBin` (`lib/projects/folder-bin.ts`) needs write on the folder and on every folder below it (a subtree holding a folder the person may not read, or may only read, is refused with one generic 403, `folder-contents-protected`, that names nothing), takes the project's bin lock, marks every folder of the subtree `deleted_at` with `bin_root_id` = the deleted folder, and inserts the queue row (`purge_after` = now + `FOLDER_PURGE_GRACE_DAYS`, default 14, at most 23) in one transaction. The documents keep their `folder_id`: a deleted folder hides itself and what is filed in it from every listing, document read and the agent's internal routes, for everyone, admins included (`folder-access-rule.ts`, the restricted-folder enforcement). In the same request each document's chunks are purged from the vector store (`purgeIngestedChunks`); when the backend does not confirm one, the bin entry is undone (its documents are read again, as on a restore) and the request answers 502, so a folder is never in the bin while its content is searchable. A request can die half way (a rollout drains a frontend in 30 s), so the transaction that bins the folder also queues a `purge_binned_chunks` job on the `bff-jobs` pool (ADR-0079), held back `BIN_PURGE_TAKEOVER_MS` (2 minutes) by `not_before`. A request that confirmed every purge records `payload.chunksPurgedAt` on the queue row and withdraws the job. When it did not get that far, the job takes over as the system, whoever deleted: it pages through the entry's documents purging their chunks, records `chunksPurgedAt` at the end, retries a refused purge with the queue's backoff, and on its last attempt undoes the delete as the request would have. It ends without touching anything once the entry is restored, claimed for a purge, or already says `chunksPurgedAt` (`lib/projects/folder-bin-jobs.ts`). An interrupted delete is therefore searchable for minutes, not for the 14 days until the purge. An ingest still running asks `document-exists`, which answers `false` for a document in a deleted folder, and takes its chunks back out. Placement never moves a document in the bin. Migration 0115's triggers refuse an insert or a move of a document or folder into a deleted folder (SQLSTATE `GFD01`, answered 404) under the same lock, so nothing lands in a folder between its check and its deletion.
+**Folder** (the Papierkorb, migration 0115, ADR-0088; the Bürobibliothek's since migration 0264, ADR-0195). A folder of a project, of the Bürobibliothek or, since migration 0283, of a person's own shelf (ADR-0193); a Thema of Normen & Richtlinien (a folder under „Grundlagen des Büros“) has no bin, and its delete re-files what it holds into the parent and removes the row in the request (ADR-0078). **One bin, three shelves**: every function of the bin takes a `DocumentShelf`, and what differs is one policy per shelf (`binPolicyOf`, `bff/projects/bin-shelf.ts`): who deletes, restores and purges, how a subtree is checked, how a document's holder folder is made, which collection a restored document goes back into, the audit actions. The rest of this section is the project's; the Bürobibliothek's differences follow it. Deleting a project folder takes its subfolders and their documents with it, as one bin entry: `moveFolderToBin` (`lib/projects/folder-bin.ts`) needs write on the folder and on every folder below it (a subtree holding a folder the person may not read, or may only read, is refused with one generic 403, `folder-contents-protected`, that names nothing), takes the project's bin lock, marks every folder of the subtree `deleted_at` with `bin_root_id` = the deleted folder, and inserts the queue row (`purge_after` = now + `FOLDER_PURGE_GRACE_DAYS`, default 14, at most 23) in one transaction. The documents keep their `folder_id`: a deleted folder hides itself and what is filed in it from every listing, document read and the agent's internal routes, for everyone, admins included (`folder-access-rule.ts`, the restricted-folder enforcement). In the same request each document's chunks are purged from the vector store (`purgeIngestedChunks`); when the backend does not confirm one, the bin entry is undone (its documents are read again, as on a restore) and the request answers 502, so a folder is never in the bin while its content is searchable. A request can die half way (a rollout drains a frontend in 30 s), so the transaction that bins the folder also queues a `purge_binned_chunks` job on the `bff-jobs` pool (ADR-0079), held back `BIN_PURGE_TAKEOVER_MS` (2 minutes) by `not_before`. A request that confirmed every purge records `payload.chunksPurgedAt` on the queue row and withdraws the job. When it did not get that far, the job takes over as the system, whoever deleted: it pages through the entry's documents purging their chunks, records `chunksPurgedAt` at the end, retries a refused purge with the queue's backoff, and on its last attempt undoes the delete as the request would have. It ends without touching anything once the entry is restored, claimed for a purge, or already says `chunksPurgedAt` (`lib/projects/folder-bin-jobs.ts`). An interrupted delete is therefore searchable for minutes, not for the 14 days until the purge. An ingest still running asks `document-exists`, which answers `false` for a document in a deleted folder, and takes its chunks back out. Placement never moves a document in the bin. Migration 0115's triggers refuse an insert or a move of a document or folder into a deleted folder (SQLSTATE `GFD01`, answered 404) under the same lock, so nothing lands in a folder between its check and its deletion.
 
-Restoring (`restoreFolderFromBin`, within the grace period, while the purger has not claimed the row) needs what deleting needed. It closes the row as `restored`, takes the entry's folders out of the bin, puts the folder under its old parent or, when that is gone, at the project root (the answer says `restoredTo: 'root'`), refuses (409 `folder-name-taken`) while a living sibling holds its name. In the same transaction it marks the entry's documents `processing` (all but a `quarantined` file, an upload still `uploading`, and a machine's document with no published version, none of which had chunks to restore), stamped with the id of a `restore_folder_bin` job it queues there too (`metadata.bffJobId`). Nothing is dispatched in the request. The job runs on the `bff-jobs` pool as the person who restored, their access asked again every slice: a page of 25 documents per slice, each dispatched at `bulk` priority into the collection its folder puts it in now, a person's document as its stored bytes and a Piloti document as its published version with its provenance. A row there is nothing to read from is marked `failed`, never left reading indexed with its chunks gone. A row the job never reaches (it went dead, or the requester lost the project and the walk stopped) is still `processing` with no live job, which the stuck-processing sweep (`reconcile-background-work`) re-dispatches after 15 minutes, or fails with a reason when the job died.
+**The Bürobibliothek's bin** differs in this, and only this. Deleting, restoring and „Endgültig löschen" need `org:office_shelf:manage`, the right that deleted for good before; every member sees the bin, a non-curator's entry says `restoreBlocked: 'no_write'`. A legal hold refuses the delete (`assertNoActiveHold` on the folder, which covers a held document or creator in its subtree, and on a single document before its holder folder is made: 409 `legal_hold`, nothing moved), where a project folder's delete goes ahead and only its purge waits. The bin lock is the office shelf's (`shelf_bin_lock_key`, keyed by the organization; the project's key is unchanged). A binned document is hidden by `outsideTheBin` in `shelfDocumentWhere` (every shelf read), by `getAccessibleDocument` and `findOfficeShelfDocument` (a read by id), and in search and the BIM model list; its chunks leave the office shelf's collection in the request and a restore reads it back into the same collection. Normen & Richtlinien keeps its own removal: a Thema re-files its norms upward as before, and a norm (a document under „Grundlagen des Büros“, or a listed edition), or a folder holding a listed one, answers 409 `norm-has-no-bin`; a project's reference to an office copy that lies in the bin (`office_shelf_references`, ADR-0185) reads as `removed` until it is restored. What a project's answers drew from a Bürobibliothek document is not marked at its purge: the setting „Inhalte aus gelöschten Ordnern" is a project folder's (step 2 and 3 below are skipped), as the permanent delete never had it. Audited as `office_shelf.folder.binned`, `.restored`, `.purged` on the organization.
+
+**Meine Ablage's bin** (migration 0283) is the Bürobibliothek's with its owner as the curator: only the owner, through the personal shelf door (`requireShelfRead` / `requireShelfWrite`), deletes, restores and purges, and a legal hold refuses the delete as there. Nobody else reads any of it, at the database: the folders and documents are owner-only since 0263, and the queue row carries `owner_user_id` under the same clause, so a colleague's or an administrator's query matches no entry. The bin lock is keyed by organization and owner (`shelf_bin_lock_key` with four arguments). The jobs payloads carry `ownerUserId`; the requester-run jobs (`restore_folder_bin`, the bin runs) work as the owner (`asBinRequester`), and the paths that act for no person, `purge_binned_chunks` and the purger's `POST /api/internal/folders/{id}/purge`, read as the system reader `bin-purge`. Audited as `personal_shelf.folder.binned`, `.restored`, `.purged` on the organization.
+
+**Restoring or emptying many entries** is a run (`bin_entry_runs`, migration 0283; the BFF jobs `restore_bin_entries` and `purge_bin_entries`, `apps/workspace/bff/projects/bin-entry-runs/`): the start checks the shelf's restore or purge right and snapshots the entries the reader may read (at most 1,000), and the job takes each through the single restore or `purgeFolderFromBinNow`, so a legal hold refuses that entry and the run records it.
+
+Restoring (`restoreFolderFromBin`, within the grace period, while the purger has not claimed the row) needs what deleting needed. It closes the row as `restored`, takes the entry's folders out of the bin, puts the folder under its old parent or, when that is gone, at the project root (the answer says `restoredTo: 'root'`), refuses (409 `folder-name-taken`) while a living sibling holds its name. In the same transaction it marks the entry's documents `processing` (all but a `quarantined` file, an upload still `uploading`, and a machine's document with no published version, none of which had chunks to restore), stamped with the id of a `restore_folder_bin` job it queues there too (`metadata.bffJobId`). Nothing is dispatched in the request. The job runs on the `bff-jobs` pool as the person who restored, their access asked again every slice: a page of 25 documents per slice, each dispatched at `bulk` priority into the collection its folder puts it in now, a person's document as its stored bytes and a document the agent wrote as its published version with its provenance. A row there is nothing to read from is marked `failed`, never left reading indexed with its chunks gone. A row the job never reaches (it went dead, or the requester lost the project and the walk stopped) is still `processing` with no live job, which the stuck-processing sweep (`reconcile-background-work`) re-dispatches after 15 minutes, or fails with a reason when the job died.
 
 Purge steps (`purger/purge-folder.js` → `POST /api/internal/folders/[id]/purge` → `purgeBinnedFolder`; „Endgültig löschen" runs the same function in the request after claiming the row, and puts the row back to `pending` for the purger when anything fails). „Endgültig löschen" never erases traces itself: the BFF has neither Langfuse's keys nor a network path to it (only the purger and the scheduler do, `deploy/pulumi/src/app/langfuse-api-callers.spec.ts`). When step 3 touched conversations it hands the row to the purger, due at once and never claimed, with the counts in `payload.purged`; the purger's call finds the folder purged, takes the conversations from the answer, erases their traces in step 6 and closes the row. Without derived conversations it closes the row itself.
-1. Re-check the legal hold (409 `legal_hold` defers the row, like a held project).
-2. Find the answers that drew on the folder's documents (stored cited and read sources, by document id or collection and file name), record the folder on their conversations (`conversation_restricted_folders`), mark them `metadata.sourceDeleted`, and mark the reports Piloti filed from them.
+1. Re-check the legal hold (409 `legal_hold` defers the row, like a held project). It is asked once more right before step 4, the first storage erase.
+2. Find the answers that drew on the folder's documents (stored cited and read sources, by document id or collection and file name), record the folder on their conversations (`conversation_restricted_folders`), mark them `metadata.sourceDeleted`, and mark the reports the agent filed from them.
 3. When the organization's setting is „Mit dem Ordner entfernen": the derived-content removal (below), its ids merged into the row's payload (`payload.derivedRemoval`).
-4. Erase each document by the document delete's own steps (`eraseProjectDocument`: chunks, every version's objects, renditions, thumbnails and extracted images, grants and assignments, the row, the chunks once more).
+4. Erase each document by the document delete's own steps (`eraseShelfDocument`: chunks, every version's objects, renditions, thumbnails and extracted images, grants and assignments, the row, the chunks once more).
 5. Mark the entry's folders `purged_at`, last: they stay as permanent tombstones with their access list (ADR-0088): `access_mode` and `everyone_reads` on the row, and a folder with its own list keeps its WorkOS `folder` resource and the folder roles on it (ADR-0097).
 6. The purger erases the Langfuse traces of the conversations step 3 touched and merges the counts into the payload.
 
@@ -163,12 +184,12 @@ Every step is idempotent; a retry after any failure finishes the work, and a fol
 **GDPR, without a GDPR button.** There is no separate erasure action, and no user-facing copy names the GDPR (product owner, 6 Oct 2026). The ordinary pipeline meets Art. 17: a deleted folder is out of every listing, search and answer at once, and its purge removes the files, every version, renditions and previews, the index entries and (under „Mit dem Ordner entfernen") the derived content and its traces once `FOLDER_PURGE_GRACE_DAYS` is over, which is capped at 23 days so grace plus retries stay inside the one-month response window of Art. 12(3). A request that cannot wait is „Endgültig löschen" by a project admin. A legal hold (Art. 18) stops the purge and nothing else.
 
 **Conversation**:
-1. Delete LangGraph checkpoints (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes` in `aiq_checkpoints`) for `thread_id = conversation id`
+1. Delete LangGraph checkpoints (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes` in `checkpoints`) for `thread_id = conversation id`
 2. Delete the chat's `answer_feedback` rows (a down-vote's `comment` and `expected_answer` quote the chat; no FK) and the `conversations` row (`messages` cascade)
 3. Delete the chat's Langfuse traces (below): in the purger's retry after the BFF's erasure, or, for a chat the delete request erased itself, by the scheduler afterwards; see **Langfuse traces**
 
 What `DELETE /api/conversations/[id]` does today is immediate, with the queue
-as its retry (`deleteConversation`, `lib/conversations/service.ts`), and every
+as its retry (`deleteConversation`, `lib/conversations/conversation-erasure.ts`), and every
 step after the hold check is safe to repeat:
 
 1. `owner` on the conversation (or the creator of one already marked deleting, so a failed erase can be retried).
@@ -178,6 +199,21 @@ step after the hold check is safe to repeat:
 5. `deleteSessionCollection`: the chat's whole `s_` collection through the backend's `DELETE /v1/collections/{name}`. This covers chunks no row names, such as attachments uploaded before session files were rows. A collection that does not exist (404), or a deployment with no knowledge layer (503), counts as erased. Any other failure keeps the conversation.
 6. Delete the votes cast on the chat (`answer_feedback`, which has no foreign key: found by the conversation id they carry or by the message id of an answer the chat holds, so before the messages cascade away) and the `conversations` row (`messages` and the remaining document rows cascade) in one transaction, so a refused row keeps its votes; then the record of restricted folders and source projects, then the collaboration rows; close the queue row (`pending` or `failed` → `purged`, never a row the purger has claimed); then the agent's drafts.
 
+**„Alle Chats löschen“ is one request, not one per chat:** `DELETE /api/conversations?place=personal`
+or `?place=project&projectId=…` (`deleteOwnConversations`). It touches only chats the caller
+started (`created_by`), on that side only: Persönlich takes the chats started there (`started_in_personal`), a
+project only its own; a job's chats and chats others started, shared ones included, stay. In one
+transaction it asks `legal_hold_blocks` of each, marks the rest `deleted_at` with one timestamp and
+inserts their `deletion_queue` rows (step 3 for many), and answers `{ deleted, held }`: a held chat
+is left as it is and named. The erasure (steps 4 to 6) runs on a BFF job, `erase_conversations`
+(`runEraseConversationsSlice`), ten chats a slice, which reads back the chats marked at that
+timestamp; a chat whose erase fails is counted and left to its queue row like a single delete's.
+When the job cannot be stored after the marking committed, the request still answers what it
+marked: the chats are hidden, and their queue rows erase them once due.
+Before this, the browser sent one DELETE per chat it had loaded, all at once; on Persönlich that was
+every chat it knew, project chats and colleagues' included, and the mutation limit answered most of
+the burst with 429 while the list had already emptied (2026-11-24).
+
 Steps 4 to 6 are one function (`eraseMarkedConversation`). When step 4 or 5
 fails, typically because the agent service is down, the request answers 502 and
 the chat stays marked, and the queue row is what brings it back. The purger
@@ -185,7 +221,7 @@ claims it like any other row (`FOR UPDATE SKIP LOCKED`, backoff from
 `claimed_at`, `failed` after 10 attempts, `reapStranded`) and runs
 `purger/purge-conversation.js`, which re-checks the hold and calls
 `POST /api/internal/conversations/[id]/erase` on the BFF (`FRONTEND_INTERNAL_URL`,
-`GRID_INTERNAL_API_TOKEN`, the queue row's organization as the tenant scope).
+`INTERNAL_API_TOKEN`, the queue row's organization as the tenant scope).
 That route calls `retryConversationErasure`, which runs the same
 `eraseMarkedConversation`. The steps are not copied into the purger: they need
 the BFF's tenant scope, the session-document ledger and its backend clients, and
@@ -229,7 +265,9 @@ finishes cleanly. Three outcomes, by design:
 - **Langfuse unreachable, a 429 or a 5xx**: the step throws, the attempt is
   recorded and the queue row retries with its usual backoff. It runs after the
   BFF's erasure, so the retry finds the chat gone (`already-gone`) and goes
-  straight back to the traces.
+  straight back to the traces. When it fails on every attempt up to the cap,
+  the row ends `failed` with the chat erased and its traces still at Langfuse;
+  the scheduler's sweep below goes back for them and closes the row.
 - **Langfuse answers something that is not the session's data** (a row of another
   session): the step throws before deleting anything. The client deletes what it
   is shown, and a filter Langfuse ignores returns everything.
@@ -241,17 +279,34 @@ A project purge runs the same step for every chat the project holds (step 2b of
 Only a retry or a project purge goes through the purger. A
 `DELETE /api/conversations/[id]` that finishes erases in the BFF
 (`eraseMarkedConversation`), closes its own queue row as `purged`, and the
-purger never sees it. So the scheduler (`scheduler/index.js`,
-`sweepConversationTraces`, on every tick) reads those rows
-(`findConversationsAwaitingTraceErasure`, `scheduler/db.js`): `entity_type =
+purger never sees it. So the `conversation-trace-erasure` Hatchet task of the `bff-jobs` worker
+(`sweepConversationTraces`, `apps/workspace/bff/scheduling/sweeps.ts`, every
+minute) reads those rows (`findConversationsAwaitingTraceErasure`,
+`workers/maintenance-sql.js`): `entity_type =
 'conversation'`, `status = 'purged'`, `purged_at` within the last 35 days and at
 least 15 minutes ago (a turn that was still streaming exports spans for a
 little after the delete), no `payload.langfuseTracesErasedAt` yet, and not
-blocked by `grid_legal_hold_blocks`. For each it asks the hold predicate once
+blocked by `legal_hold_blocks`. For each it asks the hold predicate once
 more, deletes the chat's traces with the same client, and stamps
 `payload.langfuseTracesErasedAt` on the row (a jsonb merge; no column). A chat
 under a hold keeps its traces and is looked at again, inside the 35 days, after
-the hold is released. A chat the purger erased itself is in the same set and is
+the hold is released.
+
+The same sweep takes a row that ended `failed` although the chat itself was
+erased: the purger's trace step failed on every attempt (Langfuse down for the
+hours the ten attempts span), or the purger's closing write failed on the last
+one. It reads `status = 'failed'` rows with no `conversations` row of that id,
+whose last attempt (`claimed_at`) is within the same 35 days and at least the
+same 15 minutes ago, unstamped and not held. The missing row is what says the
+chat is erased, so nothing new is stored. A `failed` row whose chat still
+exists (the BFF's erasure itself failed, or the row names a live chat) is never
+selected and keeps its traces, and the sweep asks for the row once more right
+before it deletes. After the traces are deleted it stamps the row and closes it
+`purged` in the same transaction (`markConversationTracesErased`; the
+lifecycle's `close` from `failed`), so the row leaves the failed list of
+`GET /api/deletions`. `pending` and `purging` rows stay the purger's. A row
+that failed more than 35 days ago is not reached: by then the retention sweep
+has removed the traces, and the row stays `failed`. A chat the purger erased itself is in the same set and is
 simply repeated: the list finds nothing. Same failure semantics as the purger's
 step: not configured is a no-op, a 429, a 5xx, a timeout or a database outage
 stops the run and retries on the next tick (a WARN streak, one ERROR after about
@@ -262,9 +317,9 @@ such a chat go within the hour, not at once; a span that arrives after the stamp
 is removed by the retention sweep.
 
 **Trace retention.** Langfuse's own retention is Enterprise-only, so the
-scheduler (`scheduler/index.js`, `sweepTraceRetention`) does it once a day, the
-first run on its first tick: it lists root observations that started before
-`now - GRID_LANGFUSE_TRACE_RETENTION_DAYS` (default 30, never below Langfuse's
+daily `trace-retention` Hatchet task (`sweepTraceRetention`,
+`apps/workspace/bff/scheduling/sweeps.ts`) does it: it lists root observations that started before
+`now - TRACE_RETENTION_DAYS` (default 30, never below Langfuse's
 own minimum of 3) and deletes their traces in batches of 1,000. A run sends at
 most 50 batches, reads at most 100 pages and stops after two minutes, so a
 backlog drains over days; it logs how many it asked Langfuse to delete. A failed
@@ -276,7 +331,8 @@ removes them. A trace whose root observation was never recorded is not found by
 it.
 
 A row that reaches `failed` stays in `GET /api/deletions` with its `last_error`
-(the Recently deleted panel shows only projects). A person who deletes the chat
+(the Recently deleted panel shows only projects), unless the chat is gone and
+the trace sweep closes it (above). A person who deletes the chat
 again gets a new pending row, and a successful erase closes both.
 Migration 0095 queued the chats that were already stuck deleting before this
 existed.
@@ -287,11 +343,12 @@ the row went first that request was refused and the collection was left behind.
 
 **Project**:
 1. Gather pointers: `collectionName`, SeaweedFS prefix `org/{orgId}/project/{projectId}/`, all conversation ids for the project, and every other distinct `documents.collection_name` of the project — the restricted folders' collections, `<collectionName>_r<12 hex>` (ADR-0087), which hold chunks the project's own collection does not
-2. Delete Chroma collection (existing `DELETE /v1/collections/{name}`; also clears its `document_metadata` rows), then each chat's `s_` collection and each restricted folder's collection, one backend call each with the legal hold re-checked before each; a failure aborts the purge before any row is deleted
+2. Delete the project's vector collection (existing `DELETE /v1/collections/{name}`; also clears its `document_metadata` rows), then each chat's `s_` collection and each restricted folder's collection, one backend call each with the legal hold re-checked before each; a failure aborts the purge before any row is deleted
 2b. Delete the Langfuse traces of every gathered conversation id, one chat at a time with the hold re-checked before each; a failure aborts the purge before any row is deleted. A logged no-op without Langfuse configured
-3. Delete `aiq_jobs` rows (`job_info`, `job_access`, `job_events`) for jobs referencing that collection
+3. Delete `jobs` rows (`job_info`, `job_access`, `job_events`) for jobs referencing that collection
 4. Delete LangGraph checkpoints for all gathered conversation ids
 5. Delete all SeaweedFS objects under the prefix (paginated `ListObjectsV2` + batched `DeleteObjects` — first S3 delete code in the repo)
+   The buckets to sweep are asked of the rows, never derived (ADR-0043): `documents.storage_bucket` UNION `mail_imports.staging_bucket` for the project, plus the shared bucket, read before step 7 deletes the rows (`purger/purge-project.js`). A new table that stages objects for a project must join that UNION and get an assertion in `purge-project.spec.mjs`, or a project whose only rows are in that table never has its bucket swept. Stage under `org/<org>/project/<project>/…` and record the bucket on the row.
 6. Delete WorkOS FGA resource (`deleteResourceByExternalId`, `cascadeDelete: true`)
 7. Delete `conversations` rows explicitly, then the `projects` row (cascades `documents`, `project_folders`, project-scoped `project_memory`; org-scoped memory untouched)
 
@@ -312,16 +369,20 @@ Content deletion (their messages' *text*, files they uploaded) stays with the ow
 3. Delete the WorkOS organization (and remaining FGA resources)
 4. Finalize queue row
 
-Python-side steps (Chroma collection + summaries, `aiq_jobs` rows, LangGraph checkpoints) are performed by the backend's internal `POST /v1/maintenance/purge-project-resources` endpoint, guarded by `GRID_INTERNAL_API_TOKEN`; the purger calls it as its first step. WorkOS calls use the same `@workos-inc/node` SDK and API key the UI uses.
+Python-side steps (vector collection + summaries, `jobs` rows, LangGraph checkpoints) are performed by the backend's internal `POST /v1/maintenance/purge-project-resources` endpoint, guarded by `INTERNAL_API_TOKEN`; the purger calls it as its first step. WorkOS calls use the same `@workos-inc/node` SDK and API key the UI uses.
 
-Beside it, `POST /v1/maintenance/reconcile-summaries` (same guard) forgets summary rows — the agent's document inventory — whose file holds no chunks in the vector store, the rows a per-document delete orphaned before `delete_file` learned to forget both together. Body: `{ collections?: string[], dry_run?: boolean }`; answer: `{ status, dry_run, collections_scanned, orphans_found, orphans_forgotten, forgotten: [{ collection, file_name }], failures: [{ collection, error }] }`. It fails per collection, treats a file that is tracked in any status or still in flight as held, and refuses (503) rather than guesses when the vector store cannot be listed. The BFF's orphaned-vector sweep (`lib/platform/vector-reconcile.ts`, Platform → Vector maintenance) calls it as its second half over the collections it just chunk-reconciled, so the OIB corpus is never in scope from there. The same sweep runs on a clock: `POST /api/internal/maintenance/reconcile-vectors` (token-guarded `internalApiRoute`, cross-tenant by declaration) is called by the `vector-reconcile` CronJob in `deploy/pulumi/src/app/workers.ts` — the `storage-alerts` shape, weekly on Sunday 03:00 UTC by default (`vectorReconcileSchedule`, `vectorReconcileEnabled`; rows in `deploy/pulumi/README.md`). The manual run on the page and the scheduled one are the same function, so the page stays the place to run it now and read the counts. Compose has no scheduler for either sweep; an operator there points `cron` at the internal route.
+Beside it, `POST /v1/maintenance/reconcile-summaries` (same guard) forgets summary rows — the agent's document inventory — whose file holds no chunks in the vector store, the rows a per-document delete orphaned before `delete_file` learned to forget both together. Body: `{ collections?: string[], dry_run?: boolean }`; answer: `{ status, dry_run, collections_scanned, orphans_found, orphans_forgotten, forgotten: [{ collection, file_name }], failures: [{ collection, error }], collections_absent: string[] }`. It judges files only inside collections the store holds points of: a collection with none is listed in `collections_absent` and keeps every row, because Qdrant lists no empty collection and absence is what a collection the import from Chroma has not reached, or a restore has not brought back, looks like (a whole collection's rows go with the purge route above, `clear_collection_summaries`). It fails per collection, treats a file that is tracked in any status or still in flight as held, and refuses (503) rather than guesses when the vector store cannot be listed or holds no point at all. The BFF's orphaned-vector sweep (`lib/platform/vector-reconcile.ts`, Platform → Vector maintenance) calls it as its second half over the collections it just chunk-reconciled, so the OIB corpus is never in scope from there. Its third half copies every project's facts onto its chunks (`syncAllProjectFacts`), and its fourth sends the same collections, 25 per call, to `POST /v1/maintenance/refresh-document-facts` (same guard; body `{ collections: string[] }`, 1–100; answer `{ status, collections_scanned, files_refreshed, failures: [{ collection, error }] }`, `409` without a Qdrant store), which copies every document's person-set facts (tags, Dokumentart, the superseded mark, the folder) onto its points again with `writes.copy_facts`: the copy after an edit never raises, so this is what repairs one that failed. A chunk counts as an orphan when its `document_id` names no live document, or, without one, when no live document's `filename` has its name's match key (`documentNameMatchKey`: NFC, trimmed, lower-cased; the stored name and its percent-decoded form), so a name that drifted only by case or whitespace is never deleted. Last, the sweep asks `GET /v1/maintenance/tenant-scopes` (same guard; answer `{ status, scopes: string[] }`, every office scope, `proj_…`, `s_…`, `archiv_…`, that holds chunks, never the base corpus; `409` without a Qdrant store, `503` when the store cannot be listed) for the scopes no `documents` row names, the chunks a removed project or an erased conversation left behind. It re-reads each such scope's rows immediately before deleting, spares the scope when the re-read finds any row, and otherwise deletes all its chunks the same way (`scopesWithoutDocuments` counts them); it asks nothing when the catalog reads no row at all. A conversation scope (`s_…`) also holds chunks no `documents` row names: the law texts `law_lookup` and `ris_fetch_document` ingest into the conversation so `read_passage` and `knowledge_search` can reopen them later. So in both passes, once a conversation scope's chunks are listed and its rows re-read, the sweep reads its `conversations` row; while a row exists under the scope or under its bare id (`sessionCollectionName` maps both to the same scope; a chat marked for deletion included, whose erasure drops the whole collection) it deletes only orphans that carry a `document_id`, with `by_id_only: true` on the `DELETE …/documents` body so the backend takes only the chunks, job records and summaries stamped with that id and never an unstamped namesake, and counts the rest in `sparedInLiveConversations`. An erased conversation's scope is purged whole. The same sweep runs on a clock: `POST /api/internal/maintenance/reconcile-vectors` (token-guarded `internalApiRoute`, cross-tenant by declaration) is called by the `vector-reconcile` CronJob in `deploy/pulumi/src/app/workers.ts` — the `storage-alerts` shape, weekly on Sunday 03:00 UTC by default (`vectorReconcileSchedule`, `vectorReconcileEnabled`; rows in `deploy/pulumi/README.md`). The manual run on the page and the scheduled one are the same function, so the page stays the place to run it now and read the counts. Compose has no scheduler for either sweep; an operator there points `cron` at the internal route.
 
 ### API surface (Next.js BFF)
 
 - `DELETE /api/projects/[id]` — reworked: permission check → set `projects.deleted_at` → insert `deletion_queue` row. No hard deletes, no WorkOS call here.
 - `POST /api/projects/[id]/restore` — org admin; within grace; clears `deleted_at`, sets queue row `restored`.
 - `DELETE /api/projects/[id]/folders/[folderId]` — the folder, its subfolders and documents to the Papierkorb; enqueue (grace `FOLDER_PURGE_GRACE_DAYS`).
-- `GET /api/projects/[id]/bin`, `POST /api/projects/[id]/bin/[folderId]/restore`, `DELETE /api/projects/[id]/bin/[folderId]` („Endgültig löschen", `project:manage`).
+- `GET /api/projects/[id]/bin` (paged: `limit`, `cursor`; an entry made for one document names it in `document`), `POST /api/projects/[id]/bin/[folderId]/restore`, `DELETE /api/projects/[id]/bin/[folderId]` („Endgültig löschen", `project:manage`).
+- `GET /api/office-shelf/bin`, `POST /api/office-shelf/bin/[folderId]/restore`, `DELETE /api/office-shelf/bin/[folderId]` — the Bürobibliothek's (`org:office_shelf:manage` to restore and purge); `DELETE /api/office-shelf/folders/[folderId]` puts a folder there.
+- `GET /api/personal-shelf/bin`, `POST /api/personal-shelf/bin/[folderId]/restore`, `DELETE /api/personal-shelf/bin/[folderId]` — Meine Ablage's, its owner's only; `DELETE /api/personal-shelf/folders/[folderId]` puts a folder there.
+- `POST /api/documents/bin-entry-runs`, `GET /api/documents/bin-entry-runs/[runId]` — restore several entries of one bin, or empty it.
+- `POST /api/documents/[id]/bin` and `POST /api/documents/[id]/restore` — one project, Bürobibliothek or Meine Ablage document to its shelf's Papierkorb and back (`lib/projects/document-bin.ts`). A document that went with its folder is restored with the folder (409 `binned-with-folder` names it).
 - `POST /api/internal/folders/[id]/purge` — token-guarded; the purger's purge of a bin entry, in the queue row's organization.
 - `GET`/`PUT /api/organization/deleted-folder-content` — the setting; `PUT` needs `org:settings:manage`.
 - `DELETE /api/documents/[id]` — new; soft-delete + enqueue (grace 0).
@@ -336,7 +397,7 @@ Beside it, `POST /v1/maintenance/reconcile-summaries` (same guard) forgets summa
 - **Delete project** action in project settings; **delete document** in the documents list/file views; conversation delete wired through the upgraded flow; **delete organization** in org settings (owner only).
 - **Recently deleted** (org admins): lists pending project/org deletions with time-remaining and a **Restore** button. Without this, the grace period would require DB surgery to be useful.
 
-### Migrations (grid_app)
+### Migrations (`app`)
 
 1. `deletion_queue` table.
 2. `deleted_at` on `projects`, `documents`, `conversations` (the `documents` one was never written and is dropped again by 0077).
@@ -352,7 +413,7 @@ How the design satisfies the articles enterprise DPAs and security questionnaire
 | **Art. 17** — right to erasure "without undue delay" | Deletion pipeline for all five entity types; grace + retry bounded within the Art. 12(3) one-month response window; `purged_at` timestamps are the evidence of completion |
 | **Art. 17** — erasing a folder and what was derived from it | The folder's purge after at most 23 days (or at once by „Endgültig löschen"): the documents by the document delete's steps, and under „Mit dem Ordner entfernen" the memory notes drawn from it, the answers that drew on it (replaced), the conversations' Langfuse traces; the queue row (ids, counts, who, when; no content) is the proof. A legal hold defers it |
 | **Art. 5(1)(e)** — derived content outliving a deleted folder | The organization's setting „Inhalte aus gelöschten Ordnern": unchanged, project, admins only, or removed with the folder; keeping derived personal data longer than its source is the organization's decision |
-| **Art. 17 / Art. 5(1)(e)** — the prompts and answers in LLM traces | Langfuse traces are deleted by conversation id when the purger erases a chat or a project (native delete API, every edition; asynchronous, usually within about 15 minutes), and by the scheduler's daily sweep once older than `GRID_LANGFUSE_TRACE_RETENTION_DAYS` (default 30, minimum 3). A chat deleted by the request itself is picked up by a scheduler job from its closed queue row, within about the hour (legal-held chats keep theirs); the 30-day sweep is the net behind it. Langfuse does not remove copies saved into datasets; Piloti creates none |
+| **Art. 17 / Art. 5(1)(e)** — the prompts and answers in LLM traces | Langfuse traces are deleted by conversation id when the purger erases a chat or a project (native delete API, every edition; asynchronous, usually within about 15 minutes), and by the scheduler's daily sweep once older than `TRACE_RETENTION_DAYS` (default 30, minimum 3). A chat deleted by the request itself is picked up by a scheduler job from its closed queue row, within about the hour (legal-held chats keep theirs); the same job goes back for an erased chat whose trace deletion failed on every purger attempt; the 30-day sweep is the net behind it. Langfuse does not remove copies saved into datasets; the agent creates none |
 | **Art. 12(3)** — respond within one month | Grace periods capped at ≤ 23 days; `attempts`/`failed` status surfaces stuck purges before the deadline |
 | **Art. 18** — restriction of processing | Legal hold: data preserved, hidden from active use, purge blocked until release |
 | **Art. 5(2) / Art. 30** — accountability, records of processing | `deletion_queue` rows survive purge as the record of what was erased, when, by whose request; `legal_holds` records restriction events |
@@ -372,7 +433,7 @@ One caution for honest positioning: this makes the *product capable of* GDPR-con
 
 ## Testing (static verify workflow — no local docker runs)
 
-- Unit: reaper claim query semantics **including the legal-hold guard (entity-level and org-level holds block purge; release resumes it)**; each step's idempotency with mocked stores (S3 client, Chroma adapter, DBs); org fan-out waiting logic; enqueue idempotency; user-erasure anonymization leaves org data coherent.
+- Unit: reaper claim query semantics **including the legal-hold guard (entity-level and org-level holds block purge; release resumes it)**; each step's idempotency with mocked stores (S3 client, vector-store adapter, DBs); org fan-out waiting logic; enqueue idempotency; user-erasure anonymization leaves org data coherent.
 - Component: `TypeToConfirmDialog` (button disabled until exact match), Recently-deleted list + restore.
 - Route tests: soft-delete endpoints set `deleted_at` + enqueue and never hard-delete; permission checks (org admin / owner).
 - Migration reviewed statically; verify `notDeleted` filter applied to all list queries.
@@ -382,14 +443,14 @@ One caution for honest positioning: this makes the *product capable of* GDPR-con
 1. **Phase 1:** queue + `legal_holds` tables + migrations + reaper skeleton (incl. hold guard) + purger compose service + **project** deletion end-to-end (dialog, endpoints, purge steps, restore, Recently deleted).
 2. **Phase 2:** **documents** (delete endpoint, dialog, purge steps — fixes SeaweedFS/Chroma leak).
 3. **Phase 3:** **conversations** (fixes checkpoint leak in session delete).
-4. **Phase 4:** **organizations** (offboarding; fan-out + WorkOS org delete) + hold APIs.
-5. **Phase 5:** **user erasure** (account delete + anonymization).
+4. **Phase 4:** **organizations** (offboarding; fan-out + WorkOS org delete) + hold APIs. The offboarding is not built; the hold API is (`app/api/holds`).
+5. **Phase 5:** **user erasure** (account delete + anonymization). Not built.
 
 ## Out of scope
 
 - Scheduled retention policies ("auto-delete after X days") — the queue supports it later via `purge_after`.
 - Retention periods per folder („aufbewahren bis"); a deletion before it ends would be refused (later phase).
-- LangGraph checkpoints of chats whose answers a folder purge replaced: the agent's per-thread state keeps the original answer until the checkpoint reaper removes the idle thread (`GRID_CHAT_CHECKPOINT_RETENTION_SECONDS`, default 14 days) or the chat is deleted; no per-thread checkpoint delete exists yet.
+- LangGraph checkpoints of chats whose answers a folder purge replaced: the agent's per-thread state keeps the original answer until the checkpoint reaper removes the idle thread (`CHAT_CHECKPOINT_RETENTION_SECONDS`, default 14 days) or the chat is deleted; no per-thread checkpoint delete exists yet.
 - Legal-hold management UI (API only for now; holds are rare, deliberate events).
 - Data export / portability (Art. 20) and export-before-delete — separate feature.
 - Backup scrubbing — deleted data persists in backups until rotation; document the rotation window in the DPA (see GDPR section).

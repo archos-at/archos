@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-10-22
+improvements:
+  - >
+    An assistant connected to your workspace that asks Piloti a question can now
+    show that Piloti is still working on the answer, or come back for it later
+    without waiting.

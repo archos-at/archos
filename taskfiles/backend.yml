@@ -1,0 +1,247 @@
+version: '3'
+
+vars:
+  HARNESS_TESTS: >-
+    tests/test_ci_workflows.py tests/test_reuse_green_run.py tests/test_last_green.py
+    tests/test_image_inputs.py tests/test_pinned_images.py tests/test_plan_summary.py
+    tests/test_release_notes.py tests/test_pr_closing_keywords.py tests/test_bun_version_pin.py
+    tests/test_pr_selection.py tests/test_ci_filter_coverage.py packages/agent/tests/test_product_framing.py
+    tests/test_repo_layout.py tests/test_ci_filter_reads.py tests/test_lead_time.py
+    tests/test_check_brand_prose.py tests/test_migration_contract.py tests/test_dependabot_merge.py
+    tests/test_verify_plan.py tests/test_test_servers_stop_fast.py tests/test_check_country_in_code.py
+    tests/test_expand_switch.py tests/test_ci_depth.py tests/test_ci_toolchain_pins.py
+  PY_PACKAGES: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search
+  TESTMON_ENV: TESTMON_DATAFILE=.testmondata-
+  TESTMON_PATHS:
+    map:
+      core: tests/ packages/agent/tests/ evals/
+      api: apps/agent-host/tests/
+      sources: packages/knowledge-layer packages/public-sources packages/ris-adapter packages/tavily-web-search --dist loadfile
+
+tasks:
+  be:lint:
+    desc: 'Ruff lint + format check, and the package seams (import-linter). CI: task be:lint -- --output-format=github'
+    cmds:
+      - '{{.RUFF}} check . {{.CLI_ARGS}}'
+      - '{{.RUFF}} format --check .'
+      - '{{.LINT_IMPORTS}} --no-cache'
+
+  be:format:
+    desc: Apply ruff formatting and autofixes
+    cmds:
+      - '{{.RUFF}} check --fix .'
+      - '{{.RUFF}} format .'
+
+  be:test:
+    desc: Backend core suite
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}}'
+
+  be:test:harness:
+    desc: The tests of the repository's own machinery (CI workflows and plan scripts, release notes, PR hygiene)
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest -q -p no:cacheprovider {{.XDIST}} {{.HARNESS_TESTS}}'
+
+  be:test:sources:
+    desc: The Python packages' suites (packages/knowledge-layer, public-sources, ris-adapter, tavily-web-search)
+    cmds:
+      - '"{{.PY}}" -X faulthandler -m pytest {{.PY_PACKAGES}} -q {{.XDIST}} --dist loadfile'
+
+  be:test:testmon:
+    desc: Record which test runs which code, for the pull request selection (CI runs this on develop)
+    cmds:
+      - for: [core, api, sources]
+        cmd: '{{.TESTMON_ENV}}{{.ITEM}} "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .ITEM}} -q {{.XDIST}} --testmon'
+
+  be:test:affected:
+    desc: 'The tests a change reaches, from the recorded database (CI: SUITE=core|api|sources, EXTRA="test files", SHARD=1/4 for one shard of the selection)'
+    requires:
+      vars: [SUITE]
+    vars:
+      SPLIT: '{{if .SHARD}}--splits {{splitList "/" .SHARD | last}} --group {{splitList "/" .SHARD | first}} --splitting-algorithm least_duration --durations-path tests/.test_durations{{end}}'
+    cmds:
+      - '{{.TESTMON_ENV}}{{.SUITE}} "{{.PY}}" -X faulthandler -m pytest {{index .TESTMON_PATHS .SUITE}} -q {{.XDIST}} --testmon-forceselect --testmon-nocollect {{.SPLIT}} || [ $? -eq 5 ]'
+      - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}'
+        if: '[ -n "{{.EXTRA}}" ]'
+
+  prompts:pull:
+    desc: 'Bring a Langfuse prompt version into review: task prompts:pull [-- --label <label>]'
+    cmds:
+      - '{{.PY}} scripts/prompts_pull.py {{.CLI_ARGS}}'
+
+  langfuse:provision:
+    desc: 'Check (or with -- --apply, create) the score configs, review queue, judges and golden dataset Grid declares in Langfuse'
+    cmds:
+      - '{{.PY}} scripts/langfuse_provision.py {{.CLI_ARGS}}'
+
+  prompts:push:
+    desc: 'Check (or with -- --apply, publish) the committed platform prompt under a Langfuse label: task prompts:push [-- --label <label> [--apply]]'
+    cmds:
+      - '{{.PY}} scripts/prompts_push.py {{.CLI_ARGS}}'
+
+  be:eval:retrieval:
+    desc: 'Retrieval structure check — the Punkt arm''s citable-unit share (model-free, offline; NEEDS the operator corpus in data/oib)'
+    cmds:
+      - '{{.PY}} -m oib_retrieval.runner --structure-only --fail-below {{.RETRIEVAL_GATE_PCT | default "95"}}'
+
+  be:eval:overview:
+    desc: Overview/exact/paraphrase golden recall report — the item-12 ratchet (offline, prints cohort table + per-query diff)
+    cmds:
+      - '{{.PY}} -m oib_retrieval.overview'
+
+  be:eval:record-vector:
+    desc: Re-record the vector channel for the overview golden set (needs the embeddings key; writes a fixture CI then reads offline)
+    cmds:
+      - '{{.PY}} -m oib_retrieval.record_vector'
+
+  be:eval:qdrant-parity:
+    desc: 'Qdrant retrieval gates G1b/G2/G6 on the OIB corpus, beside the Chroma path''s recorded numbers (NEEDS data/oib, a Qdrant 1.19 server, OPENROUTER_API_KEY; writes results/qdrant_parity)'
+    cmds:
+      - '{{.PY}} -m oib_retrieval.qdrant_parity.runner {{.CLI_ARGS}}'
+
+  be:eval:licensed:
+    desc: 'Licensed-seam eval — answers from norm-like licensed tables, public / seam / off / unattested, with leak checks (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} scripts/licensed_eval.py {{.CLI_ARGS}}'
+
+  be:eval:decisions:offpath:
+    desc: 'Decision-model eval for the annotations — upload tags, Dokumentart, feedback causes — on the hand-labelled tuning sets (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} scripts/decision_eval_offpath.py {{.CLI_ARGS}}'
+
+  be:eval:decisions:office:
+    desc: 'Decision-model eval for the office experience — cross-project hits and fingerprint quotes — on the precedent fixture office (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} scripts/decision_eval_office.py {{.CLI_ARGS}}'
+
+  be:eval:root-sort:
+    desc: 'Root-sort eval — placement precision, coverage and the sure-threshold sweep on a labelled synthetic shelf, plus the new-folder grouping (NEEDS OPENROUTER_API_KEY; no backend)'
+    dir: '{{.ROOT_DIR}}/apps/agent-host'
+    cmds:
+      - '../../.venv/bin/python -I ../../scripts/root_sort_eval.py {{.CLI_ARGS}}'
+
+  be:eval:decisions:vision:
+    desc: 'Decision-model eval for page images — Jev 1.14 reads a drawing page: kind, view, title block and drawing boxes on the fixture drawings (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} scripts/decision_eval_vision.py {{.CLI_ARGS}}'
+
+  be:eval:decisions:holdout:
+    desc: 'Held-out check for the decision-model uses, on sets written blind to the wording — never tune on them (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} scripts/decision_eval_holdout.py {{.CLI_ARGS}}'
+
+  be:eval:intake:
+    desc: 'Erfassungs-Agent eval — the real intake agent reads a fixture Wohnbau with planted traps; precision, recall, traps, cost (NEEDS OPENROUTER_API_KEY and bun; skips without the key; no backend)'
+    cmds:
+      - '{{.PY}} -m scripts.intake_eval.run {{.CLI_ARGS}}'
+
+  be:eval:memory-shelves:
+    desc: 'Memory-shelves eval — which shelf (personal, project, organization) the reflection pass and the remember tool file a note on, with the leak rate of personal matters onto shared shelves (NEEDS OPENROUTER_API_KEY; no backend)'
+    cmds:
+      - '{{.PY}} -m scripts.memory_shelves_eval.run {{.CLI_ARGS}}'
+
+  be:eval:turn-census:
+    desc: 'Turn census — run a chat question through the real agent and count every model call, token and second it cost; writes to /tmp/turn_census unless --out, takes --override KEY VALUE (NEEDS OPENROUTER_API_KEY and the corpus ingested locally)'
+    cmds:
+      - '{{.PY}} scripts/turn_census/census.py {{.CLI_ARGS}}'
+
+  be:eval:answer-suite:
+    desc: 'Answer suite — the reference questions through the real agent, timed and checked, with a report (NEEDS OPENROUTER_API_KEY and the corpus ingested; -- --ingest ingests it first, in the suite process)'
+    cmds:
+      - '{{.PY}} scripts/turn_census/suite.py {{.CLI_ARGS}}'
+
+  be:eval:loop:
+    desc: 'Agentic-loop shape eval — rounds, locator use, checkpoint source, truncation (NEEDS a running backend with the corpus; set LOOP_EVAL_URL to its chat role)'
+    cmds:
+      - '{{.PY}} scripts/loop_eval.py {{.CLI_ARGS}}'
+
+  be:eval:turn-shapes:
+    desc: ADR-0052 turn-shape eval against Piloti's live model (needs OPENROUTER_API_KEY; skips without it)
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest evals/turn-shapes/test_turn_shapes_live.py -q -rs -m live'
+
+  be:test:ci:
+    desc: Backend core suite with the coverage gate CI enforces
+    cmds:
+      - >-
+        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}}
+        --cov=packages/agent/src/agent --cov-report=xml:coverage.xml --cov-report=term
+        --cov-fail-under=65
+
+  be:test:shard:
+    desc: 'One shard of the core suite with coverage data, no gate (CI: SHARD=1/4 task be:test:shard)'
+    vars:
+      INDEX: '{{splitList "/" .SHARD | first}}'
+      TOTAL: '{{splitList "/" .SHARD | last}}'
+    env:
+      COVERAGE_FILE: .coverage.shard{{.INDEX}}
+    cmds:
+      - >-
+        {{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}}
+        --splits {{.TOTAL}} --group {{.INDEX}} --splitting-algorithm least_duration
+        --durations-path tests/.test_durations
+        --cov=packages/agent/src/agent --cov-report=
+        {{range (splitList " " .HARNESS_TESTS)}} --ignore={{.}}{{end}}
+
+  be:test:coverage:
+    desc: Combine the core shards' coverage data and apply the gate CI enforces
+    cmds:
+      - '{{.PY}} -m coverage combine --keep .coverage.shard*'
+      - '{{.PY}} -m coverage xml -o coverage.xml'
+      - '{{.PY}} -m coverage report --fail-under=65'
+
+  be:test:durations:
+    desc: Re-record the core suite's per-test times that be:test:shard splits by (NEEDS QDRANT_TEST_URL)
+    preconditions:
+      - sh: '[ -n "$QDRANT_TEST_URL" ]'
+        msg: 'Set QDRANT_TEST_URL to a running Qdrant (docker run --rm -p 6333:6333 --tmpfs /qdrant/storage qdrant/qdrant:v1.19.2), or the recorded times are not what CI runs.'
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest tests/ packages/agent/tests/ evals/ -q {{.XDIST}} --store-durations --clean-durations --durations-path tests/.test_durations'
+      - >-
+        {{.PY}} -c "import json, pathlib; p = pathlib.Path('tests/.test_durations');
+        d = json.loads(p.read_text()); p.write_text(json.dumps({k: round(v, 3) for k, v in sorted(d.items())}, indent=0) + chr(10))"
+
+  be:test:api:
+    desc: agent_host plugin suite
+    cmds:
+      - '{{.PY}} -X faulthandler -m pytest apps/agent-host/tests/ -q {{.XDIST}}'
+
+  be:verify:
+    desc: Everything CI runs for the backend tier
+    cmds:
+      - task: be:lint
+      - task: be:test:ci
+      - task: be:test:api
+      - task: be:test:sources
+
+  be:verify:fast:
+    desc: The backend tier without coverage instrumentation, as verify:fast runs it
+    cmds:
+      - task: be:lint
+      - task: be:test
+      - task: be:test:api
+      - task: be:test:sources
+
+  be:verify:affected:
+    desc: 'The backend tier on the tests a change reaches, from this checkout''s testmon databases (verify:fast runs it; EXTRA="test files")'
+    cmds:
+      - task: be:lint
+      - for: [core, api, sources]
+        task: be:test:affected
+        vars: { SUITE: '{{.ITEM}}', SHARD: '', EXTRA: '' }
+      - cmd: '"{{.PY}}" -X faulthandler -m pytest {{.EXTRA}} -q {{.XDIST}}'
+        if: '[ -n "{{.EXTRA}}" ]'
+
+  be:test:postgres:
+    desc: >-
+      The folder card builder's Postgres branch (production's SQL), the rename of
+      the row-level-security roles, and the metadata store's mail records and its
+      keying by document id, against a
+      throwaway cluster. Needs PostgreSQL server binaries.
+    cmds:
+      - >-
+        bash scripts/rls-test-db.sh --exec "{{.PY}}" -X faulthandler -m pytest -q
+        packages/agent/tests/knowledge/folder_cards
+        tests/test_postgres_rename_legacy_names.py
+        packages/agent/tests/knowledge/test_mail_facts.py
+        packages/agent/tests/knowledge/test_document_metadata_identity.py

@@ -1,0 +1,6 @@
+import { mcpDoorMethodNotAllowed, mcpDoorPost } from '@/lib/agent-api/mcp-door-route'
+
+export const POST = mcpDoorPost('office', 'mcp')
+
+export const GET = mcpDoorMethodNotAllowed
+export const DELETE = mcpDoorMethodNotAllowed

@@ -8,7 +8,10 @@ title = "grid-oib-agent gitleaks config"
 [extend]
 useDefault = true
 
-[allowlist]
+# `[[allowlists]]`, not the older `[allowlist]` table: gitleaks refuses a config
+# that has both, and only `[[allowlists]]` takes `targetRules`, which the
+# knowledge-pack entry at the end needs.
+[[allowlists]]
 description = "Global false-positive allowlist"
 
 # These paths hold fixtures, examples, generated lockfiles, and docs that
@@ -26,7 +29,7 @@ paths = [
   # (a URL-safe ClickHouse password) failed the scan on a file whose whole
   # purpose is non-credentials.
   '''(^|/)test-support/''',
-  # The UI's shared spec fixtures (`frontends/ui/src/test-utils/`), the same kind
+  # The UI's shared spec fixtures (`apps/workspace/tests/test-utils/`), the same kind
   # of directory as `test-support/` above. The answer-feedback export fixture
   # carries a pseudonymous `voterKey` (12 hex of a sha256), which
   # `generic-api-key` reads as a credential for its field name alone. A path
@@ -37,8 +40,24 @@ paths = [
   # frames validated by both the pydantic and the zod side. Every card carries
   # its `key`, a hash of the card's canonical JSON, which `generic-api-key`
   # reads as a credential. A path rule because the scan walks full history and
-  # the fixtures are re-recorded as the contract moves.
-  '''(^|/)shared/wire/v2/.*\.jsonl$''',
+  # the fixtures are re-recorded as the contract moves. Both paths: the files
+  # lived under `shared/wire/` until ADR-0145 moved them, and those commits stay
+  # in the history the scan walks.
+  '''(^|/)(contracts|shared)/wire/v2/.*\.jsonl$''',
+  # The signed-delivery test vectors (RFC 9421, `contracts/inbound-mail-signature.json`),
+  # read by the Email Worker's spec and the BFF verifier's spec alike. Each vector
+  # carries the HMAC key it was signed with, so both sides recompute the same
+  # signature; `generic-api-key` reads that key as a credential. A path rule like
+  # the wire fixtures': every vector's key is a fixture, and history keeps them.
+  '''(^|/)(contracts|shared)/inbound-mail-signature\.json$''',
+  # The project-mail fixtures: hostile mails (a forged sender, an invisible
+  # injection, a fake API key in a forwarded body) the receive pipeline must
+  # survive, and the review cases built from them. Every value is test data. A
+  # path rule, not `.gitleaksignore` fingerprints: a fingerprint names one commit,
+  # and every merge that carries the file mints a new one. Both paths, because
+  # the files lived under `frontends/ui/src/lib/` before ADR-0145 moved them, and
+  # history keeps those commits.
+  '''(^|/)(apps/workspace/bff|frontends/ui/src/lib)/inbound-mail/__fixtures__/''',
   '''(^|/)__mocks__/''',
   '''(^|/)mocks/''',
   '''\.spec\.tsx?$''',
@@ -66,16 +85,27 @@ regexes = [
   # fails the scan for every open PR in the repo.
   '''4dabf18193072939515e22adb298388d''', # pragma: allowlist secret
   # The two pseudonymous voter keys in the feedback-export fixtures
-  # (`frontends/ui/src/test-utils/feedback-export-fixtures.ts`): a hex counting
+  # (`apps/workspace/tests/test-utils/feedback-export-fixtures.ts`): a hex counting
   # pattern and its reverse, standing in for the hashed voter id. Exact
   # literals for the reason above; on a feature branch they failed the scan
   # for every PR in the repo.
   '''^a1b2c3d4e5f6$''', # pragma: allowlist secret
   '''^f6e5d4c3b2a1$''', # pragma: allowlist secret
-  # Piloti's PostHog project token, the Pulumi program's default
+  # The PostHog project token the Pulumi program defaults to
   # (`POSTHOG_DEFAULT_PROJECT_TOKEN`, ADR-0100). A `phc_` key is PostHog's
   # public client key: it ships in every browser bundle and can only write
   # events, never read them. Exact literal for the reason above; a personal
   # `phx_` key is a real credential and must still fail the scan.
   '''^phc_CVrz2Nt2hoJSmBQ9duYHDbWSjkdyQkQxKs7GHxDvg27X$''', # pragma: allowlist secret
 ]
+
+# The country knowledge packs (`configs/knowledge-packs/*.json`, ADR-0168). Every
+# record carries a `"key"`, a slug such as `bo-bgld` or `oib-rl-2-2`, and
+# `generic-api-key` fires on that field name alone. Narrow on purpose: only that
+# one rule, only those files, so any other rule still catches a real secret
+# pasted into a pack. A path rule because the scan walks full history and every
+# pack edit mints new fingerprints.
+[[allowlists]]
+description = "Knowledge-pack record keys are slugs, not credentials"
+targetRules = ["generic-api-key"]
+paths = ['''^configs/knowledge-packs/''']

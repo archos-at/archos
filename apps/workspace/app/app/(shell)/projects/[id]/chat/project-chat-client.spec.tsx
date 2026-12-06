@@ -1,0 +1,202 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { render } from '@/test-utils'
+import { ProjectChatClient } from './project-chat-client'
+import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
+import type { ChatStoreWithHydration } from '@/features/chat/store'
+import type { Conversation } from '@/features/chat/types'
+
+let mockSearchParams = new URLSearchParams()
+const mockReplace = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockReplace, push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/app/projects/p1/chat',
+  useSearchParams: () => mockSearchParams,
+}))
+
+vi.mock('@/adapters/auth', () => ({
+  useAuth: () => ({ isAuthenticated: true, signIn: vi.fn() }),
+}))
+
+vi.mock('@/features/layout', () => ({
+  MainLayout: () => <div data-testid="main-layout-stub" />,
+}))
+
+vi.mock('@/features/documents/hooks/use-citation-peek', () => ({
+  useCitationPeek: vi.fn(),
+}))
+
+vi.mock('@/features/documents/stores/file-preview-store', () => ({
+  useFilePreviewStore: Object.assign(
+    (selector: (state: { file: null }) => unknown) => selector({ file: null }),
+    { getState: () => ({ file: null, close: vi.fn() }) }
+  ),
+}))
+
+const showDocumentBeside = vi.fn(async () => true)
+vi.mock('@/features/documents/lib/open-review', () => ({
+  REVIEW_PARAM: 'review',
+  showDocumentBeside: (...args: unknown[]) => showDocumentBeside(...(args as [])),
+}))
+
+const conversation = (overrides: Partial<Conversation> = {}): Conversation => ({
+  id: 'conv-1',
+  userId: 'user-1',
+  projectId: 'p1',
+  jobId: null,
+  title: 'Fluchtwege prüfen',
+  messages: [],
+  createdAt: new Date('2026-09-01T10:00:00Z'),
+  updatedAt: new Date('2026-09-01T10:00:00Z'),
+  ...overrides,
+})
+
+const chatState = {
+  currentConversation: null as Conversation | null,
+  currentUserId: 'user-1' as string | null,
+  conversations: [] as Conversation[],
+  serverConversationsLoaded: true as boolean,
+  pendingMessagesFor: null as string | null,
+  composerSubject: null as { resourceId: string } | null,
+  setProjectId: vi.fn(),
+  enterSide: vi.fn(),
+  loadServerConversations: vi.fn(async () => {}),
+  setComposerPrefill: vi.fn(),
+  startNewSessionDraft: vi.fn(),
+  selectConversation: vi.fn(),
+  setPendingMessagesFor: vi.fn((id: string | null) => {
+    chatState.pendingMessagesFor = id
+  }),
+} satisfies DeepPartial<ChatStoreWithHydration>
+
+vi.mock('@/features/chat/store', () => ({
+  useChatStore: Object.assign(
+    (selector?: StoreSelector<ChatStoreWithHydration>) =>
+      selector ? selector(asStoreState<ChatStoreWithHydration>(chatState)) : chatState,
+    { getState: () => chatState }
+  ),
+}))
+
+const clientProps = {
+  projectId: 'p1',
+  projectName: 'Lacknergasse',
+}
+
+describe('ProjectChatClient ?session= hydration', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    chatState.currentConversation = null
+    chatState.currentUserId = 'user-1'
+    chatState.conversations = []
+    chatState.serverConversationsLoaded = true
+    chatState.composerSubject = null
+    chatState.pendingMessagesFor = null
+  })
+
+  test('the chat page itself enters its project, and gives the scope back when it leaves', () => {
+    const { unmount } = render(<ProjectChatClient {...clientProps} />)
+    expect(chatState.enterSide).toHaveBeenCalledWith('p1')
+    expect(chatState.loadServerConversations).toHaveBeenCalledWith('p1', 'project')
+
+    unmount()
+    expect(chatState.setProjectId).toHaveBeenCalledWith(null)
+  })
+
+  test('selects a job-output conversation the sessions panel hides', () => {
+    const jobThread = conversation({ id: 'conv-job', jobId: 'job-1' })
+    chatState.conversations = [jobThread]
+    mockSearchParams = new URLSearchParams('session=conv-job')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-job')
+  })
+
+  test('selects an ordinary same-project conversation', () => {
+    const thread = conversation({ id: 'conv-3' })
+    chatState.conversations = [thread]
+    mockSearchParams = new URLSearchParams('session=conv-3')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-3')
+  })
+
+  test('never activates another project’s session (UX-8)', () => {
+    chatState.conversations = [conversation({ id: 'conv-other', projectId: 'p2' })]
+    mockSearchParams = new URLSearchParams('session=conv-other')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.selectConversation).not.toHaveBeenCalled()
+  })
+
+  test('waits for the server list, then resolves a never-seen id', () => {
+    mockSearchParams = new URLSearchParams('session=conv-late')
+    chatState.conversations = []
+    chatState.serverConversationsLoaded = false
+
+    const { rerender } = render(<ProjectChatClient {...clientProps} />)
+    expect(chatState.selectConversation).not.toHaveBeenCalled()
+    expect(chatState.pendingMessagesFor).toBe('conv-late')
+
+    chatState.conversations = [conversation({ id: 'conv-late' })]
+    chatState.serverConversationsLoaded = true
+    rerender(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-late')
+  })
+
+  test('leaves a genuinely unknown id alone for stale handling', () => {
+    chatState.conversations = [conversation({ id: 'conv-1' })]
+    chatState.serverConversationsLoaded = true
+    mockSearchParams = new URLSearchParams('session=conv-gone')
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.selectConversation).not.toHaveBeenCalled()
+    expect(chatState.pendingMessagesFor).toBeNull()
+  })
+})
+
+describe('ProjectChatClient review links', () => {
+  const DOC = '00000000-0000-4000-8000-0000000000d1'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    chatState.composerSubject = null
+    chatState.currentConversation = null
+    chatState.conversations = []
+  })
+
+  test('opens the document beside the chat and asks nothing', () => {
+    mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}&review=1&mark=ann-7`)
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(showDocumentBeside).toHaveBeenCalledWith(DOC, expect.objectContaining({ projectId: 'p1' }))
+    expect(chatState.setComposerPrefill).not.toHaveBeenCalled()
+    expect(mockReplace).not.toHaveBeenCalled()
+  })
+
+  test('drops doc once the pane has taken the link, still without an ask', () => {
+    mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}&review=1&mark=ann-7`)
+    const { rerender } = render(<ProjectChatClient {...clientProps} />)
+
+    mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}`)
+    rerender(<ProjectChatClient {...clientProps} />)
+
+    expect(mockReplace).toHaveBeenCalledWith('/app/projects/p1/chat?session=s1', { scroll: false })
+    expect(chatState.setComposerPrefill).not.toHaveBeenCalled()
+  })
+
+  test('still treats a plain ?doc= as the subject of an ask', () => {
+    mockSearchParams = new URLSearchParams(`doc=${DOC}`)
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.setComposerPrefill).toHaveBeenCalled()
+    expect(showDocumentBeside).not.toHaveBeenCalled()
+  })
+})

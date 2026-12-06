@@ -1,27 +1,12 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "../test-support/stack-config";
-import { fallbackReplicas, queueDepthQuery } from "./keda-scaling";
-
-/**
- * KEDA across every ScaledObject (ADR-0079, phase 3).
- *
- * Four tiers are scaled by it (`ingest-worker`, `agent-worker`, `bff-jobs` on
- * their queues, `aiq-agent` on running turns). What goes wrong here plans clean
- * and deploys green, and shows up as a tier that does not scale and an alert
- * that says nothing:
- *   - a trigger that cannot be read and no `fallback`, so the tier sits at
- *     whatever count it had while its queue grows;
- *   - a scaler credential that is the schema owner's, held by an operator in
- *     another namespace;
- *   - a scaler that reads a table which does not exist yet on a fresh stack;
- *   - a grace period shorter than the drain, so the release-on-drain path never
- *     runs before SIGKILL;
- *   - a chart nobody pinned, validated against CRDs of another release.
- */
+import { fallbackReplicas, hatchetBacklogQuery } from "./keda-scaling";
 
 type Resource = { type: string; name: string; inputs: Record<string, any> };
 const RESOURCES: Resource[] = [];
@@ -42,9 +27,8 @@ pulumi.runtime.setMocks(
   false,
 );
 
-// src/app -> src -> deploy/pulumi -> deploy -> repo root
 const repoRoot = join(__dirname, "..", "..", "..", "..");
-const read = (...parts: string[]) => readFileSync(join(repoRoot, ...parts), "utf8");
+const SCRIPT = join(repoRoot, "deploy", "postgres", "rename-legacy-names.sh");
 
 function find(type: string, name: string): Resource {
   const hit = RESOURCES.find((r) => r.type === type && r.name === name);
@@ -62,11 +46,10 @@ const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SECRET = "kubernetes:core/v1:Secret"; // pragma: allowlist secret (a Pulumi resource type)
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const RELEASE = "kubernetes:helm.sh/v3:Release";
-const JOB = "kubernetes:batch/v1:Job";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
 const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
-const ALL_TIERS = [...QUEUE_TIERS, "aiq-agent"];
+const ALL_TIERS = [...QUEUE_TIERS, "chat"];
 
 const STACK = {
   "grid-oib:allowPlaintextJobPayloads": "true",
@@ -80,7 +63,6 @@ let cfg: Awaited<ReturnType<typeof import("../config")["loadConfig"]>>;
 const dsnRequests: Array<Record<string, any>> = [];
 let scalerPassword = "";
 
-// A Secret's `stringData` is wrapped whole when any value in it is secret.
 const SECRET_SIGNATURE = "4dabf18193072939515e22adb298388d"; // pragma: allowlist secret (Pulumi's public secret marker)
 async function stringData(name: string): Promise<Record<string, string>> {
   const data = await resolve(find(SECRET, name).inputs.stringData as Record<string, any>);
@@ -91,6 +73,47 @@ async function scaled(name: string): Promise<Record<string, any>> {
   return resolve(find(SCALED, name).inputs.spec);
 }
 
+const FAKE_PSQL = String.raw`#!${process.execPath}
+const { appendFileSync, readFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+const flag = args.indexOf("-c");
+const sql = flag === -1 ? readFileSync(0, "utf8") : args[flag + 1];
+appendFileSync(process.env.FAKE_PSQL_LOG, sql.split("\n").join(" ") + "\n");
+const present = (process.env.FAKE_PSQL_PRESENT || "").split(" ");
+const named = /(?:rolname|datname) = '([^']+)'/.exec(sql);
+let answer = "";
+if (named) answer = present.includes(named[1]) ? "1" : "";
+else if (sql === "SELECT 1") answer = "1";
+else if (sql === "SELECT current_user") answer = "postgres";
+process.stdout.write(answer + "\n");
+`;
+
+function writeExecutable(path: string, body: string): void {
+  writeFileSync(path, body);
+  chmodSync(path, 0o755);
+}
+
+function renameStatements(mode: string[], env: Record<string, string>, present: string[] = []): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "keda-rename-"));
+  try {
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeExecutable(join(bin, "psql"), FAKE_PSQL);
+    writeExecutable(join(bin, "pg_isready"), "#!/bin/sh\nexit 0\n");
+    const log = join(dir, "statements.log");
+    execFileSync("sh", [SCRIPT, ...mode], {
+      env: { PATH: `${bin}:${process.env.PATH ?? ""}`, FAKE_PSQL_LOG: log, FAKE_PSQL_PRESENT: present.join(" "), ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return readFileSync(log, "utf8").split("\n").filter((line) => line !== "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const scalerCreates = (statements: string[]): string[] =>
+  statements.filter((s) => s.startsWith("CREATE ROLE ") && s.includes("keda_scaler"));
+
 describe("the program's ScaledObjects", () => {
   beforeAll(async () => {
     pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...STACK });
@@ -98,14 +121,15 @@ describe("the program's ScaledObjects", () => {
     const { installKeda } = await import("../platform/keda");
     const { installNetworkPolicies } = await import("../platform/network-policies");
     const { installPostgres } = await import("../data/postgres");
-    const { buildScalerSecret, buildSecrets } = await import("./config");
-    const { installJobsQueueAuth } = await import("./jobs-queue-auth");
+    const { buildSecrets } = await import("./config");
+    const { installHatchetQueueAuth } = await import("./hatchet-queue-auth");
+    const { installBackgroundWorkPostgres } = await import("../data/background-work-pg");
+    const { installHatchetNetworkPolicies } = await import("../platform/hatchet-network-policies");
     const { installIngestWorker } = await import("./ingest-worker");
     const { installAgentWorker } = await import("./agent-worker");
     const { installBffJobs } = await import("./bff-jobs");
     const { installBackend } = await import("./backend");
     const { installBackendScaling } = await import("./backend-scaling");
-    const { installQueueScalerGrants } = await import("./queue-scaler-grants");
 
     cfg = loadConfig();
     scalerPassword = await resolve(cfg.postgres.scalerPassword);
@@ -117,7 +141,7 @@ describe("the program's ScaledObjects", () => {
       redisUrl: pulumi.output("redis://dragonfly:6379"),
       seaweedInternalEndpoint: pulumi.output("http://seaweedfs:8333"),
       seaweedPublicEndpoint: pulumi.output("https://s3.example.test"),
-      chromaUrl: pulumi.output("http://chroma:8000"),
+      qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
       dsn: (opts: Record<string, any>) => {
         dsnRequests.push(opts);
         return pulumi.output(`postgresql://x/${opts.db}`);
@@ -128,16 +152,16 @@ describe("the program's ScaledObjects", () => {
     installKeda(provider);
     installPostgres(cfg, provider, "grid");
     const secrets = buildSecrets(wiring as never);
-    buildScalerSecret(wiring as never);
-    const grants = installQueueScalerGrants(wiring as never, cfg, []);
-    installJobsQueueAuth(wiring as never, [grants]);
+    const bgPg = installBackgroundWorkPostgres(cfg, provider, []);
+    const grants = bgPg.grants([]);
+    installHatchetQueueAuth(wiring as never, bgPg.scalerDsn, [grants]);
+    installHatchetNetworkPolicies(cfg, provider, "grid", []);
     const ingest = installIngestWorker(wiring as never, cfg, secrets, [grants]);
     const agent = installAgentWorker(wiring as never, cfg, secrets, [grants]);
     const bff = installBffJobs(wiring as never, cfg, secrets, [grants]);
     const backend = installBackend(wiring as never, cfg, secrets, []);
     const chat = installBackendScaling(wiring as never, cfg, backend.statefulSet, []);
     installNetworkPolicies(cfg, provider, "grid");
-    // Pulumi registers resources asynchronously: wait for each one the tests read.
     const registered = [ingest, agent, bff].flatMap((t) => [t.deployment, t.scaledObject]);
     for (const r of [...registered, chat.scaledObject, chat.auth, backend.service, grants]) {
       await new Promise((done) => r.id.apply(done));
@@ -160,8 +184,6 @@ describe("the program's ScaledObjects", () => {
     });
 
     it("leaves it off only where a cpu trigger forbids it, which is the chat tier alone", async () => {
-      // KEDA refuses `fallback` beside a cpu trigger. The rule is stated as a
-      // property, not a list, so a fifth tier cannot quietly be the exception.
       const withoutFallback: string[] = [];
       for (const r of RESOURCES.filter((x) => x.type === SCALED)) {
         const spec = await resolve(r.inputs.spec as Record<string, any>);
@@ -170,11 +192,10 @@ describe("the program's ScaledObjects", () => {
         if (hasCpu) expect(spec, r.name).not.toHaveProperty("fallback");
         else expect(spec, r.name).toHaveProperty("fallback");
       }
-      expect(withoutFallback).toEqual(["aiq-agent"]);
+      expect(withoutFallback).toEqual(["chat"]);
     });
 
     it("sizes the blind count from the tier's own floor and ceiling", () => {
-      // A third of the ceiling, at least one pod and the floor, never above the ceiling.
       expect(fallbackReplicas(0, 3)).toBe(1);
       expect(fallbackReplicas(1, 8)).toBe(3);
       expect(fallbackReplicas(0, 20)).toBe(7);
@@ -190,7 +211,6 @@ describe("the program's ScaledObjects", () => {
       for (const spec of rest) {
         expect(spec.pollingInterval).toBe(first.pollingInterval);
         expect(spec.cooldownPeriod).toBe(first.cooldownPeriod);
-        // The policy, not the HPA's name: a tier that adopts a pre-KEDA HPA names it.
         expect(spec.advanced.horizontalPodAutoscalerConfig.behavior).toEqual(
           first.advanced.horizontalPodAutoscalerConfig.behavior,
         );
@@ -198,81 +218,94 @@ describe("the program's ScaledObjects", () => {
       expect(first.pollingInterval).toBe(15);
       const behavior = first.advanced.horizontalPodAutoscalerConfig.behavior;
       expect(behavior.scaleUp.stabilizationWindowSeconds).toBe(0);
-      // A pod at a time on the way in: each one drains for up to its budget.
       expect(behavior.scaleDown.policies).toEqual([{ type: "Pods", value: 1, periodSeconds: 60 }]);
     });
 
-    it("count their own table, leave dead rows out and ask for one replica per `concurrency` jobs", async () => {
-      const tables: Record<string, [string, number]> = {
-        "ingest-worker": ["ingest_job_queue", cfg.ingestWorker.concurrency],
-        "agent-worker": ["research_job_queue", cfg.agentWorker.concurrency],
-        "bff-jobs": ["bff_job_queue", cfg.bffJobs.concurrency],
+    it("count the Hatchet workflow each worker registers, and ask for one replica per `concurrency` runs", async () => {
+      const workflows: Record<string, [string, number]> = {
+        "ingest-worker": [(await import("./ingest-worker")).WORKFLOW, cfg.ingestWorker.concurrency],
+        "agent-worker": [(await import("./agent-worker")).WORKFLOW, cfg.agentWorker.concurrency],
+        "bff-jobs": [(await import("./bff-jobs")).WORKFLOW, cfg.bffJobs.concurrency],
       };
-      for (const [tier, [table, concurrency]] of Object.entries(tables)) {
-        const [trigger] = (await scaled(tier)).triggers;
+      for (const [tier, [workflow, concurrency]] of Object.entries(workflows)) {
+        const triggers = (await scaled(tier)).triggers;
+        expect(triggers, tier).toHaveLength(1);
+        const [trigger] = triggers;
         expect(trigger.type, tier).toBe("postgresql");
-        // The type `fallback` requires, and the one that reads as jobs per replica.
         expect(trigger.metricType, tier).toBe("AverageValue");
+        expect(trigger.authenticationRef, tier).toEqual({ name: "hatchet-queue-auth" });
         expect(trigger.metadata, tier).toEqual({
-          query: queueDepthQuery(table),
+          query: hatchetBacklogQuery("test", workflow),
           targetQueryValue: String(concurrency),
           activationTargetQueryValue: "0",
         });
-        expect(trigger.metadata.query, tier).toBe(`SELECT COUNT(*) FROM ${table} WHERE status <> 'dead'`);
+        expect(trigger.metadata.query, tier).toContain(`starts_with(action_id, 'test_${workflow}:')`);
       }
     });
 
-    it("explain what the cooldown does, which is one step", () => {
-      // `cooldownPeriod` is 1 -> 0 only; the comment used to say it delayed every scale-in.
-      expect(read("deploy", "pulumi", "src", "app", "keda-scaling.ts")).toMatch(
-        /ONE step only: how long after the last\s+\*\s+active trigger a tier is held before it is taken from 1 replica to 0/,
+    it("count queued and held runs through Hatchet's tables, and escape a quote", () => {
+      expect(hatchetBacklogQuery("Prod", "ingest-document")).toBe(
+        "SELECT (SELECT COUNT(*) FROM v1_queue_item WHERE starts_with(action_id, 'prod_ingest-document:')) + " +
+          "(SELECT COUNT(*) FROM v1_task_runtime r JOIN v1_task t ON t.id = r.task_id AND t.inserted_at = r.task_inserted_at " +
+          "WHERE starts_with(t.action_id, 'prod_ingest-document:'))",
       );
-      for (const tier of QUEUE_TIERS) {
-        expect(read("deploy", "pulumi", "src", "app", `${tier}.ts`), tier).not.toMatch(/Scale-in waits this long/);
-      }
+      expect(hatchetBacklogQuery("x", "a'b")).toContain("'x_a''b:'");
     });
   });
 
   describe("the chart", () => {
-    it("is pinned to the release the plan's CRDs are validated against, from one constant", async () => {
+    it("is installed at KEDA_CHART_VERSION, one pinned constant", async () => {
       const { KEDA_CHART_VERSION } = await import("../platform/keda");
       const release = find(RELEASE, "keda").inputs;
 
       expect(release.version).toBe(KEDA_CHART_VERSION);
       expect(KEDA_CHART_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-      // The validator reads the constant instead of repeating it.
-      const validator = read("deploy", "pulumi", "scripts", "validate-crs.mjs");
-      expect(validator).toContain("KEDA_CHART_VERSION");
-      expect(validator).not.toMatch(/keda\/releases\/download\/v\d/);
     });
   });
 
   describe("the scaler's credential", () => {
-    it("is a read-only login of its own, declared with the other roles and holding nothing but LOGIN", async () => {
+    it("is kept out of the Cluster's managed roles and given to the rename Job from its own Secret", async () => {
       const { KEDA_SCALER_ROLE } = await import("../constants");
       const spec = await resolve(find(CLUSTER, "grid-pg").inputs.spec as Record<string, any>);
-      const role = spec.managed.roles.find((r: { name: string }) => r.name === KEDA_SCALER_ROLE);
+      const managed = spec.managed.roles.map((r: { name: string }) => r.name);
+      expect(managed).not.toContain(KEDA_SCALER_ROLE);
+      expect(managed).not.toContain("grid_keda_scaler");
 
-      expect(role).toMatchObject({
-        ensure: "present",
-        login: true,
-        superuser: false,
-        createdb: false,
-        createrole: false,
-        replication: false,
-        // Not the attribute: its one read of a tenant table is a policy of its own.
-        bypassrls: false,
-        inherit: false,
-      });
-      expect(role.inRoles).toBeUndefined();
-      expect(role.connectionLimit).toBeGreaterThan(0);
-      expect(role.passwordSecret.name).toBe("grid-pg-keda-scaler-credentials");
+      const env = await resolve(
+        find("kubernetes:batch/v1:Job", "pg-rename-legacy-names").inputs.spec.template.spec.containers[0].env as Array<
+          Record<string, any>
+        >,
+      );
+      const byName = Object.fromEntries(env.map((e) => [e.name, e]));
+      expect(byName.SCALER_PASSWORD.valueFrom.secretKeyRef.name).toBe("grid-pg-keda-scaler-credentials");
+      expect(Number(byName.SCALER_CONNECTION_LIMIT.value)).toBeGreaterThan(0);
+      expect(byName.ENSURE_RLS_ROLES.value).toBe("1");
+    });
+
+    it("is created as a login with a connection cap and no other right, when the Job is given its password", () => {
+      const created = scalerCreates(
+        renameStatements([], { ENSURE_RLS_ROLES: "1", SCALER_PASSWORD: scalerPassword, SCALER_CONNECTION_LIMIT: "7" }),
+      );
+      expect(created).toHaveLength(1);
+      expect(created[0]).toMatch(/^CREATE ROLE \S*keda_scaler LOGIN NOINHERIT NOBYPASSRLS CONNECTION LIMIT 7$/);
+    });
+
+    it("is not created where no password is given for it", () => {
+      expect(scalerCreates(renameStatements([], { ENSURE_RLS_ROLES: "1" }))).toEqual([]);
+    });
+
+    it("is renamed to keda_scaler by the after-migrate run, from the name the install created it under", () => {
+      const [installed] = scalerCreates(renameStatements([], { ENSURE_RLS_ROLES: "1", SCALER_PASSWORD: scalerPassword })).map(
+        (s) => s.split(" ")[2],
+      );
+      const statements = renameStatements(["after-migrate"], { SCALER_PASSWORD: scalerPassword }, [installed]);
+      expect(statements).toContain(`ALTER ROLE ${installed} RENAME TO keda_scaler`);
     });
 
     it("has a password that is neither the owner's nor the runtime role's, and is stable", async () => {
       const secret = await stringData("pg-keda-scaler-credentials");
 
-      expect(secret.username).toBe("grid_keda_scaler");
+      expect(secret.username).toBe("keda_scaler");
       expect(secret.password).toBe(scalerPassword);
       expect(scalerPassword).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect([scalerPassword]).not.toContain(await resolve(cfg.postgres.appPassword));
@@ -286,132 +319,53 @@ describe("the program's ScaledObjects", () => {
       expect(await resolve(loadConfig().postgres.scalerPassword)).toBe("chosen-scaler-secret");
       pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...STACK });
     });
-
-    it("is what KEDA connects with: the scaler's login on each database, by FQDN, never the owner", () => {
-      const scalerRequests = dsnRequests.filter((r) => r.as?.user === "grid_keda_scaler");
-
-      expect(scalerRequests.map((r) => r.db).sort()).toEqual(["aiq_jobs", "grid_app"]);
-      expect(scalerRequests.every((r) => r.clusterWide === true)).toBe(true);
-    });
-
-    it("lives in a Secret no pod reads, so a rotation rolls nothing", async () => {
-      const scaler = await stringData("grid-keda-scaler");
-      const shared = await stringData("grid-secrets");
-
-      expect(Object.keys(scaler).sort()).toEqual(["KEDA_BFF_QUEUE_DB_URL", "KEDA_JOBS_QUEUE_DB_URL"]);
-      expect(Object.keys(shared).filter((k) => k.startsWith("KEDA_"))).toEqual([]);
-      // Every TriggerAuthentication names a Secret that holds the key it asks for.
-      const holds: Record<string, string[]> = {
-        "grid-keda-scaler": Object.keys(scaler),
-        "grid-secrets": Object.keys(shared),
-      };
-      for (const auth of RESOURCES.filter((r) => r.type === AUTH)) {
-        const { secretTargetRef } = await resolve(auth.inputs.spec as Record<string, any>);
-        for (const ref of secretTargetRef) expect(holds[ref.name], `${auth.name}: ${ref.name}`).toContain(ref.key);
-      }
-    });
   });
 
-  describe("the tables the scaler reads", () => {
-    const grants = () => find("kubernetes:core/v1:ConfigMap", "keda-scaler-grants-sql").inputs.data as Record<string, string>;
-
-    it("get SELECT on the status column for the scaler and no other right", () => {
-      const { "jobs.sql": jobs, "app.sql": app } = grants();
-
-      expect(jobs).toBe(
-        "REVOKE SELECT ON ingest_job_queue, research_job_queue FROM grid_keda_scaler;\n" +
-          "GRANT SELECT (status) ON ingest_job_queue, research_job_queue TO grid_keda_scaler;\n",
+  describe("the backlog the scaler reads", () => {
+    it("is read as the read-only login on background-work-pg, from a Secret no pod reads", async () => {
+      const secret = await stringData("background-work-keda-scaler");
+      expect(Object.keys(secret)).toEqual(["KEDA_BACKGROUND_WORK_DB_URL"]);
+      expect(secret.KEDA_BACKGROUND_WORK_DB_URL).toMatch(
+        /^postgresql:\/\/keda_scaler:[^@]+@background-work-pg-rw\.background-work\.svc\.cluster\.local:5432\/hatchet\?sslmode=require$/,
       );
-      expect(app).toContain("REVOKE SELECT ON bff_job_queue FROM grid_keda_scaler;");
-      expect(app).toContain("GRANT SELECT (status) ON bff_job_queue TO grid_keda_scaler;");
-      for (const sql of [jobs, app]) {
-        expect(sql).not.toMatch(/INSERT|UPDATE|DELETE|TRUNCATE|ALL PRIVILEGES|BYPASSRLS/i);
-        // Never table-wide: a payload (reports, requester emails, presigned URLs) must stay unreadable to the scaler.
-        expect(sql).not.toMatch(/GRANT SELECT ON/);
-      }
+      const auth = await resolve(find(AUTH, "hatchet-queue-auth").inputs.spec as Record<string, any>);
+      expect(auth.secretTargetRef).toEqual([
+        { parameter: "connection", name: "background-work-keda-scaler", key: "KEDA_BACKGROUND_WORK_DB_URL" },
+      ]);
+      const shared = await stringData("grid-secrets");
+      expect(Object.keys(shared).filter((k) => k.startsWith("KEDA_"))).toEqual([]);
     });
 
-    it("cover the column every depth query filters on, and no other", async () => {
-      const { SCALER_READABLE_COLUMNS } = await import("./queue-scaler-grants");
-      const { queueDepthQuery } = await import("./keda-scaling");
-
-      expect(SCALER_READABLE_COLUMNS).toEqual(["status"]);
-      expect(queueDepthQuery("any_queue")).toBe("SELECT COUNT(*) FROM any_queue WHERE status <> 'dead'");
-    });
-
-    it("cross the organisation boundary by a policy of their own, for SELECT and for that role only", () => {
-      const { "app.sql": app } = grants();
-
-      expect(app).toContain("CREATE POLICY grid_keda_scaler_count ON bff_job_queue FOR SELECT TO grid_keda_scaler USING (true);");
-      // Replaced, not stacked, on a re-run, and the tenant policy is left alone.
-      expect(app).toContain("DROP POLICY IF EXISTS grid_keda_scaler_count ON bff_job_queue;");
-      expect(app).not.toContain("grid_tenant_isolation");
-    });
-
-    it("are the tables the queues write", () => {
-      const table = (path: string[]) => read(...path).match(/^TABLE = "([a-z_]+)"$/m)?.[1];
-      expect(table(["src", "aiq_agent", "knowledge", "ingest_queue.py"])).toBe("ingest_job_queue");
-      expect(table(["frontends", "aiq_api", "src", "aiq_api", "jobs", "queue.py"])).toBe("research_job_queue");
-      expect(read("frontends", "ui", "drizzle", "0104_bff_job_queue.sql")).toContain('CREATE TABLE IF NOT EXISTS "bff_job_queue"');
-    });
-
-    it("exist before anything is granted: the grants Job creates them with the queues' own code, then grants", async () => {
-      const { ensureTablesPython } = await import("./queue-scaler-grants");
-      const spec = await resolve(find(JOB, "keda-scaler-grants").inputs.spec as Record<string, any>);
-      const pod = spec.template.spec;
-      const [init] = pod.initContainers;
-      const psql = pod.containers[0];
-      const script: string = psql.args[0];
-
-      // Python first (an init container), psql after: a GRANT on a table that is
-      // not there fails, and so does a scaler that polls one.
-      expect(init.image).toMatch(/grid-oib-backend/);
-      expect(init.command.slice(0, 2)).toEqual(["python", "-c"]);
-      expect(init.command[2]).toBe(ensureTablesPython());
-      expect(psql.image).toMatch(/^postgres:/);
-      expect(script).toMatch(/pg_roles WHERE rolname = 'grid_keda_scaler'/);
-      expect(script.indexOf("pg_roles")).toBeLessThan(script.indexOf("/sql/jobs.sql"));
-      expect(script).toContain("-v ON_ERROR_STOP=1 -f /sql/app.sql");
-      expect(spec.template.spec.restartPolicy).toBe("OnFailure");
-
-      // Every name the snippet calls is one the Python modules define.
-      const ingest = read("src", "aiq_agent", "knowledge", "ingest_queue.py");
-      const research = read("frontends", "aiq_api", "src", "aiq_api", "jobs", "queue.py");
-      expect(ingest).toMatch(/^def db_url\(\)/m);
-      expect(ingest).toMatch(/^def ensure_table\(/m);
-      expect(research).toMatch(/^def ensure_research_queue_table\(/m);
-      expect(research).toMatch(/^TABLE = "research_job_queue"/m);
-      expect(read("frontends", "aiq_api", "src", "aiq_api", "jobs", "worker.py")).toContain('"NAT_JOB_STORE_DB_URL"');
-    });
-
-    it("are created for both Python queues", async () => {
-      const { ensureTablesPython, jobsDatabaseTables } = await import("./queue-scaler-grants");
-
-      expect(jobsDatabaseTables()).toEqual(["ingest_job_queue", "research_job_queue"]);
-      expect(ensureTablesPython()).toContain("ingest_queue.ensure_table(ingest_queue.db_url())");
-      expect(ensureTablesPython()).toContain("queue.ensure_research_queue_table(");
-    });
-
-    it("are in place before any ScaledObject exists, by the program's own ordering", () => {
-      const index = read("deploy", "pulumi", "index.ts");
-
-      // The grants Job follows the cluster (the role) and the migrations (the BFF table)...
-      expect(index).toMatch(/installQueueScalerGrants\(wiring, cfg, \[postgres\.cluster, postgres\.initJob, migrations\]\)/);
-      // ...and every tier that owns a ScaledObject waits for it.
-      expect(index).toMatch(/const queueScalerDeps = \[[\s\S]*?scalerGrants/);
-      expect(index).toMatch(/installBffJobs\(wiring, cfg, secrets, \[[\s\S]*?scalerGrants/);
-      // The TriggerAuthentication that points existing scalers at the new login moves
-      // after the grants too, or they read through a login that can read nothing yet.
-      expect(index).toMatch(/installJobsQueueAuth\(wiring, \[[\s\S]*?scalerGrants/);
-      // The queue-driven ScaledObjects are built from `dependsOn` by one helper.
-      expect(read("deploy", "pulumi", "src", "app", "keda-scaling.ts")).toMatch(
-        /dependsOn: \[tier\.deployment, \.\.\.tier\.dependsOn\]/,
+    it("is granted the columns the count reads and no other right, and the owner a statement timeout", async () => {
+      const { backgroundWorkGrantsSql } = await import("../data/background-work-pg");
+      const sql = backgroundWorkGrantsSql();
+      expect(sql).toBe(
+        [
+          "ALTER ROLE hatchet SET statement_timeout = '5min';",
+          "REVOKE ALL ON ALL TABLES IN SCHEMA public FROM keda_scaler;",
+          "GRANT SELECT (action_id) ON v1_queue_item TO keda_scaler;",
+          "GRANT SELECT (id, inserted_at, action_id) ON v1_task TO keda_scaler;",
+          "GRANT SELECT (task_id, task_inserted_at) ON v1_task_runtime TO keda_scaler;",
+          "",
+        ].join("\n"),
       );
+      expect(sql).not.toMatch(/\bGRANT (INSERT|UPDATE|DELETE|TRUNCATE|ALL)\b|GRANT SELECT ON/i);
+      const query = hatchetBacklogQuery("x", "y");
+      for (const column of ["action_id", "task_id", "task_inserted_at", "inserted_at"]) expect(query).toContain(column);
+      expect(query).not.toMatch(/\binput\b/);
+    });
+
+    it("leaves no claim-queue grant behind on the app cluster", () => {
+      expect(RESOURCES.find((r) => r.name === "keda-scaler-grants")).toBeUndefined();
+      expect(RESOURCES.find((r) => r.name === "jobs-queue-auth")).toBeUndefined();
+      expect(RESOURCES.find((r) => r.name === "grid-keda-scaler")).toBeUndefined();
     });
   });
 
   describe("the grace period", () => {
-    it("is the drain plus 30 s on both Python worker tiers and the BFF pool, so the release path runs before SIGKILL", async () => {
+    it("is the drain plus DRAIN_GIVE_BACK_SECONDS (30 s) on every queue tier, so the release runs before SIGKILL", async () => {
+      const { DRAIN_GIVE_BACK_SECONDS } = await import("../platform/rollout");
+      expect(DRAIN_GIVE_BACK_SECONDS).toBe(30);
       const drains: Record<string, number> = {
         "ingest-worker": cfg.ingestWorker.drainSeconds,
         "agent-worker": cfg.agentWorker.drainSeconds,
@@ -419,15 +373,7 @@ describe("the program's ScaledObjects", () => {
       };
       for (const [tier, drain] of Object.entries(drains)) {
         const spec = await resolve(find(DEPLOYMENT, tier).inputs.spec as Record<string, any>);
-        expect(spec.template.spec.terminationGracePeriodSeconds, tier).toBe(drain + 30);
-      }
-    });
-
-    it("is one rule in one place", async () => {
-      const { DRAIN_GIVE_BACK_SECONDS } = await import("../platform/rollout");
-      expect(DRAIN_GIVE_BACK_SECONDS).toBe(30);
-      for (const tier of QUEUE_TIERS) {
-        expect(read("deploy", "pulumi", "src", "app", `${tier}.ts`), tier).not.toMatch(/\+ (GIVE_BACK|EXIT)_SLACK_SECONDS/);
+        expect(spec.template.spec.terminationGracePeriodSeconds, tier).toBe(drain + DRAIN_GIVE_BACK_SECONDS);
       }
     });
   });
@@ -446,17 +392,15 @@ describe("the program's ScaledObjects", () => {
         }
       }
 
-      // Postgres for the queues, the backend for the occupancy route: nothing more.
-      expect(kedaPolicies.map((p) => p.name).sort()).toEqual(["allow-keda-to-aiq-agent", "allow-keda-to-postgres"]);
+      expect(kedaPolicies.map((p) => p.name).sort()).toEqual(["allow-keda-to-chat", "background-work-allow-keda-to-postgres"]);
       const byName = Object.fromEntries(kedaPolicies.map((p) => [p.name, p.spec]));
-      expect(byName["allow-keda-to-postgres"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
-      expect(byName["allow-keda-to-postgres"].podSelector.matchLabels).toEqual({ "cnpg.io/cluster": "grid-pg" });
-      expect(byName["allow-keda-to-aiq-agent"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 8000 }] }]);
+      const pg = byName["background-work-allow-keda-to-postgres"];
+      expect(pg.ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
+      expect(pg.podSelector.matchLabels).toEqual({ "cnpg.io/cluster": "background-work-pg" });
+      expect(byName["allow-keda-to-chat"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 8000 }] }]);
     });
 
     it("selects the operator by the label the pinned chart gives its pods", () => {
-      // chart keda-2.21.0, templates/manager/deployment.yaml: pod labels
-      // `app.kubernetes.io/name: {{ .Values.operator.name }}`, default `keda-operator`.
       return import("../platform/keda").then(({ KEDA_OPERATOR_LABEL }) => {
         expect(KEDA_OPERATOR_LABEL).toEqual({ "app.kubernetes.io/name": "keda-operator" });
       });

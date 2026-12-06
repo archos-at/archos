@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-08-23
 operators:
   - >
     Admin activity logging now ships switched off by default. Operators who want

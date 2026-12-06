@@ -2,61 +2,116 @@
 
 The chat talks to the agent over a WebSocket, for real-time interaction with full HITL (human-in-the-loop) support.
 
-On small screens (below the `md` breakpoint) the chat is mobile-first: the sessions and data-sources panels open as full-width overlays capped at their desktop width, and the project sidebar is replaced by a top bar with a navigation drawer.
+On small screens (below the `md` breakpoint) the chat is mobile-first: the navigation rail opens as a drawer from the **menu** button at the top left, and the chat fills the rest of the screen. Round buttons float over the top of the chat: the menu at the left, **Neuer Chat** at the right, and between them the chat's title with its **…** menu (in an empty chat, the project's name, or **Persönlich**). The drawer is the same rail as on a desktop: the **Persönlich | Projekt** switch, the project selector, the project's places (Chat, Ablage, Projekteinstellungen), **Letzte Chats**, the Bürobibliothek, the search beside the wordmark, and your account with the Postfach bell. Tapping a place or a chat in it closes it. A dot on the menu button means something new waits in the Postfach or in your feedback. Off the chat, the place you are in floats beside the menu as a pill that opens the drawer too, and the search sits at the right.
+
+## Finding past chats
+
+Every chat you had in a project is kept, and there are two ways back to one:
+
+- **In the sidebar, under Chat**, your five most recent chats in this project are listed by title, newest activity first; the one you have open is highlighted. **Alle Chats** below them opens the chat-history panel with every chat, the search and the research runs. A project with no chats yet shows nothing there. In the collapsed (icon) sidebar the list is hidden; **Chat** still opens the chat.
+- **In the thread header**, the **Chats** button at its left opens the same panel. It is labelled on every screen size; on a phone the word sits under its icon, beside the chat's title.
+
+## Persönlich and Projekt: chats without a project
+
+The switch at the top of the rail, **„Persönlich | Projekt“**, chooses which side
+it shows. **Projekt** opens the chat of the project of this office you opened
+last, or the project overview when there is none. Under **Projekt** the project picker sits below it, then **„Neuer
+Chat“**, **„Ablage“** and the project's other sections. Under **Persönlich** it
+lists **„Neuer Chat“** and **„Meine Ablage“**; a new chat started there has no
+project, and it does not read any project's files (ADR-0193).
+
+**„Letzte Chats“** lists the side you are on: under Persönlich your chats
+without a project, under Projekt that project's chats: at most eight, newest
+first and always with the chat you have open, with a people mark when you share
+one. A new chat appears at the top the moment you send its first message,
+titled by that message's first line in a lighter grey until ARCHOS names it;
+the name then takes its place in the same row. While the list loads, grey
+placeholder rows stand in. When the side has more, **„Alle Chats“** ends the list and opens that
+side's history. Switching between Persönlich and Projekt moves the rail at once;
+the page follows when it has loaded. The chat you had open stays on its side:
+the other side reopens the chat you last had open there (a new one if there
+is none), never the one you left. A chat opens only on its own side: a link to a
+project's chat on the personal page, or to a personal chat in a project, takes you to
+where that chat lives (to a new chat, if it is not yours to see). A chat without a project has no `@`: to bring someone in, share it
+through **Teilen**. Opening a side's chat fresh shows the greeting at once when no
+chat will be picked up there, and the outline of a conversation only when one will:
+your browser keeps a `chat_resume.<side>` cookie (scoped to `/app`, the value `1`, no
+content) for each side that will pick one up, and it expires when that chat would.
 
 ## Starting a conversation
 
-Click **New chat** in the chat-history panel (left) or the quiet **New chat** button in the thread header to start a fresh conversation. On an empty thread the chat shows a time-of-day greeting (with your first name when available). Type your message in the composer at the bottom of the screen and press Enter. The first user message sets the conversation title (truncated to 50 characters).
+Click **New chat** in the sidebar or in the chat-history panel (on a phone it is the first entry of the header's **…** menu) to start a fresh conversation. The sidebar's **Chat** entry also always opens an empty draft, never the last thread you left. On an empty thread the chat shows a time-of-day greeting (with your first name when available) and, under it, „Nur Sie sehen diesen Chat.“; mail waiting to be filed in the project is named under the composer. Type your message in the composer at the bottom of the screen and press Enter. The first user message sets the conversation title (truncated to 50 characters).
 
-While Piloti answers, the composer stays open, so you can write the next question as you read (the placeholder says *Type your next question …*). Enter does nothing until the answer has settled: the button is **Stop** until then and turns back into **Send** when it is done. Esc stops the answer and keeps whatever you have typed. While a colleague's question is being answered in a shared chat, the composer stays locked.
+The glasses in the composer's row switch the chat to **temporary**: ARCHOS keeps nothing from it. Switched on, the button fills with ink and says „Temporär“, the composer's edge becomes a dashed line, and on an empty chat the greeting gives way to „Temporärer Chat“ and what it means. Press it again to switch back; nothing else on the page moves. On a new chat the choice is kept until you send the first message, and only then does the chat appear under „Letzte Chats“. Only whoever owns the chat can switch it.
+
+You do not have to wait for an answer before asking something else. While ARCHOS answers in one chat, open another chat or start a new one: the first keeps working and its answer is complete when you come back. The chat-history panel and the sidebar's **Recent chats** show what each chat is doing: a spinner while ARCHOS works on it, a question mark while it waits for your answer, and a mark with the title in bold once the answer is ready, or a warning mark if the answer failed, until you open the chat. A chat that is still answering cannot be renamed or deleted. The marks belong to the open browser tab: after a reload the answer is still there, the mark is not.
+
+While ARCHOS answers, the composer stays open, so you can write the next question as you read (the placeholder says „Nächste Frage schon eingeben …“). Enter does nothing until the answer has settled: the button is **Stop** until then and turns back into **Send** when it is done. Where the server can take a note into a running answer, the placeholder says „ARCHOS lenken …“ instead and a small „lenkt“ chip sits above the field: Enter then adds what you typed to the answer that is running, and ARCHOS reads it before its next step. Esc stops the answer and keeps whatever you have typed. While a colleague's question is being answered in a shared chat, the composer stays locked.
 
 ## Thread header
 
 The header is two floating pills, split by what they are for.
 
-**Left — where you are.** The chat-history toggle (the door to past chats) and a breadcrumb **{project} / {session title}**. Click the session title to rename it inline — Enter or clicking away commits, Escape cancels; this uses the same rename action as the chat-history panel. The project name truncates before the session title does, because the project is already named by the composer's scope chip and the navigation rail, while the session title is the only place this thread is named at all. On a phone the project segment is dropped entirely.
+**Left — where you are.** The session title (your past chats are in the rail, or on a phone in the drawer). Click the session title to rename it inline — Enter or clicking away commits, Escape cancels; this uses the same rename action as the chat-history panel. The project is not repeated here, because the navigation rail already names it; on a phone the title may take two lines, and the empty chat names the project in its place.
 
 **Right — what is true about this chat, then what you can do to it,** separated by a hairline.
 
-Before the line is *status*, and none of it is clickable. Who can read the chat is answered in **one** of two forms, never both, depending on what kind of audience it has:
+Who can read the chat stands on the right, in one form:
 
-- **shared with named people** → their **faces**. The audience was listed person by person, so the faces are the whole answer.
-- **shared with the whole project or organization** → an **access chip** (`Projekt`, `Organisation`) and *no* faces. That audience is a rule, not a list — it changes as people join the project — so avatars would show a handful of people and imply only they can read it.
-- **private, just you** → neither. There is nothing to report.
+- **shared**, with named people or with the whole project or organization → their **faces**, at most three, and a **+n** for the rest. A click opens the sharing surface, which lists everyone and the rule.
+- **shared with the whole project or organization, and nobody else is in yet** → an **access chip** (`Projekt`, `Organisation`).
+- **private, just you** → **„Nur Sie“** with a lock. A click shows the sentence behind it: only you see this chat until you share it. On a phone the same sentence stands under the composer.
 
 Alongside it, while deep research is running, a spinner — so the "still working" signal survives scrolling past the run block in the thread.
 
-Either way the full picture (the rule *and* anyone individually invited) is in the sharing surface, one click away in the menu. On small screens the faces and the access chip are hidden below the `sm` breakpoint, so the same picture also lives at the top of the **…** menu, where it is never further than one tap away.
+Either way the full picture (the rule *and* anyone individually invited) is in the sharing surface, one click away in the menu. Below the `sm` breakpoint there is no room for the status beside the actions, so the faces or the access chip, and the research spinner, move to the end of the title's row in the left pill.
 
-After the line is *action*. **New chat** is the only one kept in the open. The rest live in the **…** menu, and each appears only when it is real:
+The left pill names the chat: its **title**, the **…** menu and, from a tablet's width up, the date of the last change („Geändert am …“). The right pill says who sees the chat and, when it can be shared, carries **Share**. The sidebar lists the chats and starts a new one, so the header has neither „Chats“ nor „New chat“ on a desktop; a phone has no sidebar and keeps the „Chats“ door.
 
 | Menu entry | Appears when |
 |---|---|
-| **Rename chat** | there is a chat to rename — it opens the same in-place editor a click on the title opens (the menu entry is how you find it; the click is the shortcut). Enter or clicking away commits, Escape cancels — the same rename action as the chat-history panel |
-| **Share** | collaboration is enabled and this thread is reachable — the one door to the sharing surface, for every participant, not only owners. On a brand-new chat the thread only reaches the server with its first message, so this entry arrives a moment after you send it rather than being there from the first keystroke |
+| **New chat** | on a phone only |
+| **Rename** | there is a chat to rename — it opens the same in-place editor a click on the title opens. Enter or clicking away commits, Escape cancels |
+| **Share** | on a phone only, when collaboration is enabled and this thread is reachable; a desktop has the button in the right pill. On a brand-new chat the thread only reaches the server with its first message, so it arrives a moment after you send it |
+| **Delete** | there is a chat to delete — it asks first |
 
-Everything in this pill comes and goes during a conversation — the participants resolve a moment after the chat opens, research starts and finishes, the menu appears with the first thing worth listing — so arrivals animate: the pill grows into its new width and the buttons slide rather than jumping. If your system is set to reduce motion, they simply appear.
+The same **…** menu (Rename, Delete) stands at each chat under the sidebar's **Recent chats**, when the pointer is over the row.
 
-If none of them applies, there is no menu button either. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
+Everything in this pill comes and goes during a conversation — the participants resolve a moment after the chat opens, research starts and finishes, the menu appears with the first thing worth listing — so arrivals fade in rather than blinking into place, and the controls already there keep their position instead of sliding sideways.
+
+If neither **Rename chat** nor **Share** applies, a desktop shows no menu button either. There is no report entry here: a research report is read in the run block of the thread that commissioned it (see [Deep research vs simple chat](#deep-research-vs-simple-chat) below).
 
 The whole header is hidden on an empty chat that has not started yet, apart from the sessions and navigation doors.
 
 ## The composer
 
-The composer is a white card with the message field on top and a control row below, separated by a hairline:
+The composer is a translucent card floating over the thread, with the message field on top and a control row below:
 
-- **Asking about … bar**: when this turn is about a project file (**Besprechen**, a surfaced card, or a cited drawing), a bar at the top of the composer names that file and the file stays open as a peek. Sidebar **Frag Piloti** (`?new=1` alone) is an empty draft and closes the previous peek. **Besprechen** lands on `?new=1&doc=` — a new chat *about that file* — and must keep the peek. The **×** on the bar stops asking about the file. The next send searches that document, not the Büroablage.
-- **Datengrundlage chip**: shows how many data sources are currently enabled and opens the existing Data Sources panel.
-- **Scope chip**: shows the current project with a lock icon. Retrieval is always scoped to this project; the popover lists a disabled "All projects" option — cross-project search is not available yet.
-- **Deep Research pill**: an on/off *preference*. Piloti escalates to deep research automatically when a question calls for it; the pill records your intent and shows an honest hint — it does not force a deep-research run.
-- **Attach / file counter / send**: unchanged file-upload and send affordances.
+- **„Frage zu …“ bar**: when this turn is about a project file (**Mit ARCHOS besprechen**, a surfaced card, a cited drawing, or a document picked with `#`), a bar at the top of the composer names that file and the file stays open as a peek. The sidebar's **Chat** entry (`?new=1` alone) is an empty draft and closes the previous peek. **Mit ARCHOS besprechen** lands on `?new=1&doc=` — a new chat *about that file* — and must keep the peek. The **×** on the bar stops asking about the file, with **Rückgängig** to take that back. The next send searches that document, not the Bürobibliothek.
+- **A part of an answer**: select text in an answer and **Dazu fragen** appears at the selection. It puts that part above the field, where **×** removes it again. Your next message is asked about exactly that part, and the sent message quotes it. On a touch screen the button sits below the selection. A part can be up to 2000 characters; a longer selection is cut there. It is offered once the answer has finished, and it travels with one message only.
+- **`#` for a document**: typing `#` opens a search over this project's documents (the office's, in a chat outside a project); ↑↓ choose, Enter inserts, Esc closes. Picking one writes its name into the message and makes it the subject of the turn, the same as **Mit ARCHOS besprechen** on that file.
+- **Attached files**: each file added to this chat shows as a chip above the field, with its reading status, a retry when the upload failed and **×** to remove it; a click opens it read-only and makes it the subject of the turn. The file count at the start of the control row (on a phone the „… Dateien verwalten“ link under the chips) opens **Dateien verwalten**, the full list. A message sent while a file is still being read waits for it — „Wird gesendet, sobald die Datei gelesen ist.“ — and „Jetzt ohne die Datei fragen“ sends it at once.
+- **„Aufwand“**: a chip beside the paperclip names how long ARCHOS thinks before it answers, for this chat (it starts at the organization's default). It opens a slider from „Schneller“ to „Intelligenter“ over five levels (Minimal, Niedrig, Mittel, Hoch, Maximal); at „Maximal“ it warns that ARCHOS rarely answers better and costs far more tokens. While ARCHOS is waiting for your reply to its own question the chip is hidden.
+- **Attach / dictation / send**: with a mouse the paperclip opens the file picker. On a touch screen it opens a menu: **Foto aufnehmen** (the camera, directly), **Aus Mediathek** and **Datei auswählen**, and it says that what you add stays in this chat; for the project's files, upload under **Ablage**, whose upload menu offers the same two photo entries. Adding a file whose name the chat already holds is refused only while that file is on its way or ready; one that failed or was cancelled never reached ARCHOS, so adding it again replaces it. Photos are accepted where the office has image upload switched on and a vision model is configured; otherwise the two entries stay visible, disabled, with the reason. A photo is named after the moment it was taken (`Foto 2026-10-15 14-32-05.jpg`), because a file uploaded under a name the chat or folder already holds replaces that file. The microphone sits beside Send; on a touch screen a recording shows a full-width bar with the time against the 45-second limit, and a tap anywhere on it inserts the text. A microphone this browser cannot use says why when you press it.
 
-Under the composer a **Shortcuts** row offers three source presets — *Baurecht & Richtlinien* (base corpus + RIS), *Projektunterlagen* (this project's files, not the Büroablage), and *Büroablage* (the office's own files, not project files). They stay available after the first message. A pressed preset also tells retrieval which knowledge shelves to keep; it is not only an external-source toggle. Any manual change in the Data Sources panel takes you off the preset again. Uploading a file into the chat binds the next send to that file — "Fass den Inhalt zusammen" does not walk the rest of the project or the Büroablage.
+On a phone the control row stays one line. The `@` list keeps the keyboard open when you pick a name.
+
+Under the composer of a running chat, from your first message on, one line reads „ARCHOS ist ein KI-System — Antworten können falsch sein; prüfen Sie sie anhand der zitierten Unterlagen.“ (see [AI Act](ai-act.md)).
+
+**Above the composer, a usage notice** appears when a budget that applies to you is close to stopping chat: the office's, your own limit, or the project's, daily or monthly. It shows one budget, the one that matters most:
+
+- **On pace to run out** (blue): a monthly budget is at least half used and, at this month's pace, would run out a day or more before it renews. It names the date.
+- **80 %** (amber) and **95 %** (amber, red meter): how much is used and when it renews. At 95 % it adds that a long research run may stop before it finishes.
+- **Used up** (red): no new message goes out until the budget renews (a day at 00:00 UTC, a month on the 1st, shown in your local time).
+
+Whoever can raise the limit (an organization budget admin, or for a project budget a project admin) gets **Limit erhöhen**, straight to where it is set; everyone else is told an admin can, and gets a link to their usage. Amounts appear only to people who may already read them: whoever can change the limit, and you for your own limit. Everyone else sees the percentage. Each level can be closed with **×** and stays closed for that budget window; the next level, or the next window, shows again. **Used up** cannot be closed.
+
+There is no control in the composer for which sources a question may use (see [Data sources](#data-sources)). Uploading a file into the chat binds the next send to that file — "Fass den Inhalt zusammen" does not walk the rest of the project or the Bürobibliothek.
 
 Documents sit on four nested shelves. Asking **which files** sit where is answered from that shelf only:
 
 - **Basiswissen** — always on the request (OIB / law corpus).
-- **Büroablage** — on every project in the organization. Not OIB, not this project's files.
+- **Bürobibliothek** — on every project in the organization. Not OIB, not this project's files.
 - **Projektwissen** — on every session of this project.
 - **This chat** — only the current session.
 
@@ -80,7 +135,7 @@ in this field — `12/05`, `OIB-RL 2/3`, `und/oder` — and an invocation applie
 the whole message anyway, so it belongs at the front.
 
 Each entry shows a name and a one-line description and nothing more. That is
-exactly what Piloti itself is told about each skill: the full instructions are
+exactly what ARCHOS itself is told about each skill: the full instructions are
 loaded only when the skill is actually used. So a description that does not say
 *when* a skill applies is as unhelpful to the assistant as it looks to you —
 which is the signal to go and improve it on the **Skills** tab of the
@@ -91,7 +146,7 @@ text it is.
 
 **Which skills were used.** An answer that loaded skill instructions carries a
 quiet *Skills used* line underneath. Opening it names them and explains the
-mechanism: every skill contributes its name and description to Piloti's
+mechanism: every skill contributes its name and description to ARCHOS's
 catalogue on every turn, and only the ones listed there had their full
 instructions loaded for this answer.
 
@@ -99,41 +154,42 @@ instructions loaded for this answer.
 
 When collaboration is enabled (ADR-0032…0036), a chat can have a named audience, and a message can address a person or the agent explicitly. Everything in this section is off unless an administrator switched collaboration on — without it the chat behaves exactly as described above.
 
-**Sharing.** The **Share** entry in the **…** menu opens the sharing dialog for every participant, not only owners. It shows the audience as a rule or a list: a visibility choice (*Only me / Everyone in this project / Everyone in this organization*), then the people with access grouped by role (*Owners / Can contribute / Can view*), each row stating why they are there (for example "invited by {name}"). Owners can change roles, remove people, or take ownership — with a confirmation step, because ownership changes are audited. Invite search covers the whole organization; a colleague who is not in the project yet is listed as blocked with the reason, because sharing a chat never grants access to the project itself. Anyone can **Leave** the conversation — owners too, as long as another owner remains; the last owner is protected server-side. If the sharing settings fail to load, the dialog opens with a retry rather than the Share entry silently disappearing.
+**Sharing.** The **Share** entry in the **…** menu opens the sharing dialog for every participant, not only owners. It shows the audience as a rule or a list: a visibility choice (*Only me / Everyone in this project / Everyone in this organization*), then the people with access grouped by role (*Owners / Can contribute / Can view*), each row stating why they are there (for example "invited by {name}"). Owners can change roles, remove people, or take ownership — with a confirmation step, because ownership changes are audited. Invite search covers the whole organization; a colleague who is not in the project yet is listed as blocked with the reason, because sharing a chat never grants access to the project itself. Anyone can **Leave** the conversation — owners too, as long as another owner remains; the last owner is protected server-side. If the sharing settings fail to load, the dialog opens with a retry rather than the Share entry silently disappearing. A chat without a project, such as one under Persönlich, reaches only the people it is shared with by name: nobody else in the office can read it, its messages or its attachments, and the database holds that even if the application asked otherwise.
 
-**Mentions.** Typing `@` in the composer opens the person picker: Piloti (the agent) pinned first, then the people in this conversation, then colleagues elsewhere in the project who would need an invitation. ↑↓ choose, Enter inserts, Esc closes — and the picker works from the very first message of a chat. Below the composer an addressee line states truthfully who the next message goes to — *Goes to Piloti*, *Goes to {name}*, or *Goes to everyone in the chat* — and doubles as the discoverable way to mention someone.
+**Mentions.** In a project's chat, typing `@` in the composer opens the person picker (a chat without a project has none): ARCHOS (the agent) pinned first, then the people in this conversation, then colleagues elsewhere in the project who would need an invitation. Within each group, a name that starts with what you typed (any part of it: `@Le` finds Lena Fuchs and Anna Lehner) comes before a name that merely contains it, and someone found only by their e-mail address comes last; Enter takes the best match. ↑↓ choose, Enter inserts, Esc closes — and the picker works from the very first message of a chat. On its own line under the composer's controls, an addressee line states who the next message goes to whenever that is not simply ARCHOS — „Geht an {name}“ or „Geht an alle im Chat“ — and carries „Kollegin oder Kollegen erwähnen“, the discoverable way to mention someone (it types the `@` for you). When the message goes to ARCHOS, as it does by default, the line says nothing and only that offer stands.
 
-**Waiting for a person.** A message that addresses a person by name hands the thread over to them: the agent deliberately stays silent until they answer, and a banner says who is being waited for — with, per person, the question they were asked and who asked it, so a thread waiting on two colleagues still shows both. The banner always offers an escape — **Continue without waiting**, **Ask Piloti instead** (pre-fills an agent mention), or **Ask {name} back** (re-mentions the asker) — and those offers really route as mentions, so the agent is asked rather than the text sitting in the chat. When the awaited person answers, a transient offer appears — "{name} replied — let Piloti carry on?" — which pre-fills the composer with an agent mention so Piloti actually picks the thread back up. In a thread with several people talking, a plain message is a remark for everyone, and the addressee line says so; an offer can switch the thread to *answer only when mentioned* mode.
+**Waiting for a person.** A message that addresses a person by name hands the thread over to them: the agent deliberately stays silent until they answer, and a banner says who is being waited for — with, per person, the question they were asked and who asked it, so a thread waiting on two colleagues still shows both. The banner always offers an escape — **Continue without waiting**, **Ask ARCHOS instead** (pre-fills an agent mention), or **Ask {name} back** (re-mentions the asker) — and those offers really route as mentions, so the agent is asked rather than the text sitting in the chat. When the awaited person answers, a transient offer appears — "{name} replied — let ARCHOS carry on?" — which pre-fills the composer with an agent mention so ARCHOS actually picks the thread back up. In a thread with several people talking, a plain message is a remark for everyone, and the addressee line says so; an offer can switch the thread to *answer only when mentioned* mode.
 
-**Watching a colleague's turn.** When somebody else in a shared chat asks Piloti a question, you do not wait at a spinner: the answer streams in as it is written and the *Herleitung* builds alongside it, the same reasoning chain the person who asked is looking at. If Piloti puts a question back to them, you are told that the chat is waiting on an answer — the question is theirs to answer, so no control appears for you. You see the asker's own answer as it is written: its title, its sources and its cards, in the same layout they get. Only the feedback, copy and card-decision controls are theirs, so those do not appear for you. Where live delivery is not available in your deployment, this falls back to a short "Piloti is answering {name}'s question" strip and the finished answer, exactly as before.
+**Watching a colleague's turn.** When somebody else in a shared chat asks ARCHOS a question, you do not wait at a spinner: the answer streams in as it is written and the *Herleitung* builds alongside it, the same reasoning chain the person who asked is looking at. If ARCHOS puts a question back to them, you are told that the chat is waiting on an answer — the question is theirs to answer, so no control appears for you. You see the asker's own answer as it is written: its title, its sources and its cards, in the same layout they get. Only the feedback, copy and card-decision controls are theirs, so those do not appear for you. Where live delivery is not available in your deployment, this falls back to a short "ARCHOS is answering {name}'s question" strip and the finished answer, exactly as before.
 
-**Who is writing.** While one or more colleagues are composing, their names and three dots appear at the foot of the chat — deliberately a different shape from Piloti's own status, so a pause is legible at a glance as a person thinking rather than the assistant working. It survives a pause mid-sentence on purpose, rather than blinking off the moment someone stops to think or to check a document; it disappears when they send, clear the box or switch chats, and otherwise after about 45 seconds without a keystroke. A closed tab or a dropped connection takes a few seconds longer, because nothing can announce that on the way out — the claim simply expires. Nothing about it is stored.
+**Who is writing.** While one or more colleagues are composing, their names and three dots appear at the foot of the chat — deliberately a different shape from ARCHOS's own status, so a pause is legible at a glance as a person thinking rather than the assistant working. It survives a pause mid-sentence on purpose, rather than blinking off the moment someone stops to think or to check a document; it disappears when they send, clear the box or switch chats, and otherwise after about 45 seconds without a keystroke. A closed tab or a dropped connection takes a few seconds longer, because nothing can announce that on the way out — the claim simply expires. Nothing about it is stored.
 
-**Read-only and revoked access.** Someone with view-only access reads along but cannot send; the composer says so instead of silently rejecting, and everything on the composer that would write to the shared chat goes with it — attachments, drag-and-drop, the shortcut chips and every route to the *Datengrundlage*. Opening a file that is already attached still works: reading along is the point. If access to a shared chat is revoked while it is open, a notice explains that what remains is a local copy that no longer updates. While a colleague's turn is running, the composer is locked with a hint rather than letting two people write into one thread at once.
+**Read-only and revoked access.** Someone with view-only access reads along but cannot send; the composer says so instead of silently rejecting, and everything on the composer that would write to the shared chat goes with it — attachments, drag-and-drop, managing the attached files, the `/` and `#` pickers, the mention offer, the „Aufwand“ dial and dictation. Opening a file that is already attached still works: reading along is the point. If access to a shared chat is revoked while it is open, a notice explains that what remains is a local copy that no longer updates. While a colleague's turn is running, the composer is locked with a hint rather than letting two people write into one thread at once.
 
-**The inbox.** The inbox (nav entry with a live count badge, and an "Inbox" pill on org-level pages) lists everything that needs a person: mention requests, answers, and shares. It also tells you when a document you follow has a newer Fassung (see below). Items deep-link into the right chat, highlight the message, and are marked read as you open them; resolved items carry an *Answered* chip, the list can be filtered or archived, and the badge count also rides on the chat's own navigation on phones. The page lives above projects, so it has the same back control Organisation and Platform do: it returns you to the project you came from, not to a settings tab you clicked through on the way.
+**The inbox.** The inbox (Postfach) holds everything that needs a person: mention requests, answers, and shares. It also tells you when a document you follow has a newer Fassung (see below). It opens from the **bell beside your name** at the foot of the sidebar (on a phone it is in the tab bar); the bell carries the count of what waits. A click on the bell opens a small window with the four newest entries that wait on you, the number of news, and **Postfach öffnen**. An entry there, or **Postfach öffnen**, opens the page **Postfach**. The page has three tabs: **Wartet auf Sie** (requests still waiting on you), **Neuigkeiten** (everything else that is not archived) and **Archiviert**, where an archived entry can be restored. The list is on the left and the entry you opened on the right; on a narrow screen the opened entry stands under the list. Overdue entries stay on top, otherwise the newest comes first. With nothing picked, the first entry of the list stands on the right, still unread; picking an entry marks it read. Each entry shows what it is about in two lines at most, then who asks and why, then the project and the document with the age at its end. A tab with nothing in it says so across the whole page. An entry about an annotation opens on the place it marks: a cut of the plan around the mark, with the document's name and the page under it (a click opens it in the Prüfansicht), then the whole annotation as its title, its replies, and a field to answer it right there when you may answer it there. An annotation set on an older Fassung says so instead of showing the plan. Under the opened entry stand its actions: **Als erledigt markieren** for an annotation assigned to you, **In der Prüfansicht öffnen** (**In der Prüfansicht beantworten** where the answer belongs there, **Öffnen** for anything that is not an annotation), and **Archivieren** (key E). When you answer a question of ARCHOS or a mention, mark an annotation as done or archive an entry, it leaves the list and the next entry opens: first the next one on the same document, else the one that moves into its place; marking as done and archiving can be undone from the message that says so. **Noch 3 in diesem Dokument** steps to the next entry on the same document. J and K move through the list, R jumps into the answer field. **Alle archivieren** empties the Postfach: every entry, open requests included, is marked read and moves to **Archiviert**, and the bell drops to zero; the annotations, reviews and threads they point to stay as they are, and anything new on one of them brings its entry back. The message that confirms it offers to undo it. The button keeps its place on every tab, so the tabs do not move. An entry that belongs to no project carries „Persönlich“ where the others name their project. A resolved entry carries an *Answered* chip. The opened entry's menu marks it read or unread again and archives it (with Undo for a few seconds), and older entries load at the end of the list. An entry about an annotation opens it with *Go to annotation*, and an annotation assigned to you, or the agent's question, can be answered (and an assigned one resolved) right in the opened entry. Someone who never opens the inbox is offered device notifications once, the first time something waits on them. The page lives above projects: its back control, and the bell while you are on the page, return you to where you came from.
 
-**A new Fassung of a document you follow.** When a newer Fassung appears, the people assigned to the older document and the person who uploaded it get an inbox item that says who did it: „Sabine Gruber hat eine neue Fassung von „Grundriss EG Index B“ hochgeladen“, with the first line of what changed below it when Piloti has written it. The item opens the newer document. When the newer Fassung has another name, **Fassungen vergleichen** opens it with the visual comparison against the one you follow already open; **Besprechen** asks Piloti about it. It appears when someone confirms „Ja, neuere Fassung“, when an upload is linked to the document it replaces while it is read, and when a new upload or a published Fassung replaces a document under the same name; for an upload, once it has been read and has passed the content check, because until then only its uploader may see it. The person who made the change is not told about their own change. Nobody is told who may not open the newer document, whether through the project or through a restricted folder, and a document held back by the content check tells nobody anything. „Verknüpfung lösen“ tells nobody. Whoever already has the item for that Fassung is not told twice, so reading it once is enough.
+**A new Fassung of a document you follow.** When a newer Fassung appears, the people assigned to the older document and the person who uploaded it get an inbox item that says who did it: „Sabine Gruber hat eine neue Fassung von „Grundriss EG Index B“ hochgeladen“, with the first line of what changed below it when ARCHOS has written it. The item opens the newer document. When the newer Fassung has another name, **Fassungen vergleichen** opens it with the visual comparison against the one you follow already open; **Besprechen** asks ARCHOS about it. It appears when someone confirms „Ja, neuere Fassung“, when an upload is linked to the document it replaces while it is read, and when a new upload or a published Fassung replaces a document under the same name; for an upload, once it has been read and has passed the content check, because until then only its uploader may see it. The person who made the change is not told about their own change. Nobody is told who may not open the newer document, whether through the project or through a restricted folder, and a document held back by the content check tells nobody anything. „Verknüpfung lösen“ tells nobody. Whoever already has the item for that Fassung is not told twice, so reading it once is enough.
 
 ## Chat history panel
 
-The history panel slides in from the left edge and covers the navigation rail for as long as it is open — it spans the full height of the window, because the chat route has no top bar for it to dock beneath. Close it with its **✕** or Escape; focus returns to the control that opened it.
+The history panel opens from **Chats** in the thread header, or from **Alle Chats** under Chat in the sidebar, as a sheet that rises over the chat (with a sliver of the chat left visible above it), and is this project's whole record of past chats and research runs. Close it with its **✕** or Escape; focus returns to the control that opened it.
 
-Its heading names the panel and its size (**Chat history · 12 chats**). Below that, two controls stay pinned while the list scrolls:
+Its heading names the panel and its size (**Chat history · 12 chats**). Below that, the controls stay pinned while the list scrolls:
 
-- **New chat** — starts a fresh conversation. Disabled while Piloti is still answering, and the panel then says so rather than leaving you to discover it.
+- **New chat** — starts a fresh conversation. Disabled while ARCHOS is still answering, and the panel then says so rather than leaving you to discover it.
 - **Search chats** — filters by title, and by the "Untitled chat" placeholder for chats that never got one, so what you see is what you can search. A live **n of N chats** count sits under the field and a **✕** inside it restores the full list; a query that matches nothing gets an empty state that quotes the query and offers the way back. On desktop the field takes focus when the panel opens, so you can open the panel and type. The field is hidden entirely in a project with no chats.
+- **All / Chats / Deep Research** — in a project with deep research, a filter: **Deep Research** shows only the chats that hold a research run (with their count), **Chats** the others. It works together with the search.
 
 The list groups chats by day (Today, Yesterday, then the date) with sticky day headings. A row in **Today** carries a relative time ("4 minutes ago"); every other row carries the time of day ("14:32"), because its day is already on the heading above it. Each row shows a status icon, and the row's accessible name says the same thing in words:
 
-- **Spinner**: a deep research job is running for this chat
-- **Document checkmark**: the chat has a finished research report
-- **Ellipse**: the chat's research report has expired
-- **Chat bubble**: a plain chat with no deep research
+- **Spinner**: a deep research run is going in this chat
+- **Document checkmark**: the chat's newest research run has its report
+- **Warning mark**: the chat's newest research run failed
+- **Chat bubble**: any other chat
 
-Rename and delete appear on the row on hover or keyboard focus. A **Deep Research** section above the day groups lists this project's research runs — including headless/CLI ones that never touched this browser — each stating its status in words (*Running*, *Report ready*, *Failed*, *Cancelled*).
+Rename and delete appear on the row on hover or keyboard focus; on a touch screen each row has a visible menu at its end instead. A chat that holds a deep research run, started in it or by a scheduled task, carries a **Deep Research** mark beside its title; there is no separate list of runs, because a run is a message in its chat. A run is stopped from its block in the chat. An office without deep research sees no filter and no marks; reading a project's documents after an upload is not a research run.
 
-The footer explains that chats live in this browser and that research reports may expire on the server, warns when browser storage is nearly full (and says what to do about it), and holds **Delete all chats** — the destructive bulk action, kept at the far end of the panel rather than above the list it deletes. It is scoped to the current project.
+The footer explains that chats are saved in your workspace and available on every device, and that research reports may expire on the server, and holds **Delete all chats** — the destructive bulk action, kept at the far end of the panel rather than above the list it deletes. It deletes the chats you started on the side you are on: under **Persönlich** the chats you started there (chats without a project from before Persönlich existed are kept but listed nowhere, and this does not delete them), in a project your chats in that project. The confirmation says which. Chats in other projects, your personal chats when you are in a project, and chats others started stay. A chat under a legal hold is kept, and a message names it. If the deletion fails, nothing disappears from the list and a message says why.
 
 Switching chats is blocked during shallow thinking (WebSocket stream) or a HITL prompt; deep research runs server-side and does not block navigation.
 
@@ -151,12 +207,14 @@ keeps the answer so far, marked as stopped.
 
 A dropped connection reopens on its own (jittered backoff, the sign-in cookie
 refreshed first) and picks the running answer up where it left off; a reload
-does the same from the answer's start. After a Piloti update the page asks to
+does the same from the answer's start. After an ARCHOS update the page asks to
 be reloaded.
 
 ## Deep research vs simple chat
 
 Simple chat sends a single message over the WebSocket and streams the assistant response back.
+
+There is no switch for deep research in the composer. ARCHOS escalates to it when a question calls for it; when it asks first, the Rechercheplan card described below is where you decide (**Recherche starten**, **Kurz beantworten** or **Abbrechen**).
 
 Deep research commissions a run, and the run is one block in the thread that
 asked for it: a stand naming where the run is (Planen · Recherchieren · Prüfen
@@ -170,7 +228,7 @@ dialog over the thread.
 
 **You choose what the run reads.** The Rechercheplan card before a deep
 research lists the sections and, under „Unterlagen“, lets you pick documents
-from the project and the Büroablage: „Lesen“ means read in full whatever
+from the project and the Bürobibliothek: „Lesen“ means read in full whatever
 else the research finds, „Ausschließen“ means never used, not even when a
 search returns it. The chips under „Rahmen“ show which data sources the
 research will search. Once the run goes, „Dokument hinzufügen“ on its block
@@ -182,41 +240,123 @@ whether it was read and where. A report that never reached one says so under
 asking, and a follow-up runs in the same thread: „Bericht fortschreiben“ on a
 finished block commissions the next run with the last report's findings as its
 brief, and „Klären“ on a single finding commissions a run about that one point.
-The thread's history row shows a run going or a report ready; stopping a run is
-done from its block, or from the run's row in the history.
+The thread's history row shows a run going, a report ready or a run that failed;
+stopping a run is done from its block.
 
-## Herleitung: folding a search step
+## Herleitung: what ARCHOS looked up, and what the answer stands on
 
-Above the answer sits the *Herleitung* — a one-line bar that opens into the
-graph of how the turn got there. A turn that searched once draws a single fan of
-sources. A turn that searched **more than once** draws a spine instead: the
-conclusion that caused each fetch, the files *that* fetch returned, then the
-next conclusion. A step's body is always the model's own sentence, never the
-search query.
+Above the answer sits the *Herleitung*. Folded, it is one line: how many steps
+the turn took, how many sources the answer cites, and at most one warning, the
+worst there is. A cited source that says something else than the answer comes
+first („1 Aussage widerspricht der Quelle“), then „1 Abruf fehlgeschlagen“,
+then „1 Punkt offen“; the glyph then turns into a warning triangle. Nothing
+else the check found reaches the header: a source that says nothing about a
+statement, or a statement of law without a citation, is named in the
+confidence chip under the answer, which also says what was checked („3 zitierte
+Quellen geprüft“, or „Keine Quelle zitiert. Die Stufe ist die Einschätzung des
+Assistenten.“). What the answer says about you, your office or the project,
+from memory or from earlier in the chat, is not checked against a source and
+never shows as a finding. An
+answer that cites nothing and ends by asking you something reads „Rückfrage“ on
+the right, with a question mark for its glyph; a cited answer that closes by
+inviting you to correct its assumption („Liegt das Projekt in einem anderen
+Bundesland?“) is a complete answer and keeps its check. Opened, it
+is the graph of how the turn got there: the question, each step with its calls,
+the sources each step returned, and a last card, „Grundlagen · Entwurf“.
 
-**A step says what Piloti set out to do, then what it read.** The sentence under
-the step number is Piloti's own: why this fetch happened. Under it stands one
-card per document, listing the Punkte or pages that step read in it. Five
-Punkte of the OIB-Richtlinie 2 are one card with five addresses, not five cards.
-„bereits abgerufen“ marks a passage the step fetched again: either that exact
-page or Punkt had already come back, or the step went back into a file an
-earlier step had opened. A file an earlier search merely *listed* does not
-count. Opening it is new work, and carries no marker.
+**A step says what ARCHOS set out to do, then shows each call as a row.** The
+sentence under „Schritt 1 · Suchen“ is ARCHOS's own, when it wrote one. Under it
+stands one row per call: the verb muted, then what it was done to, then what came
+back on the right — „Sucht wörtlich im Projekt · 14 Treffer in 3 Dokumenten“,
+„Liest Einreichplan EG, S. 2–3 · 2 Stellen“. A document is named by its title and
+edition („Liest OIB-Richtlinie 2, Ausgabe Mai 2023, S. 2“), never by its stored
+file, and with the pages actually read. What a search asked for stands whole on
+a muted line under its row, never as its heading: the row says where ARCHOS
+searched („Sucht im Basiswissen“, „Sucht im RIS: Arbeitsstättenverordnung“), the
+line under it „„Welche Bestimmungen …““. A search that found nothing says where
+it looked: „Sucht in OIB-RL 2 · kein Treffer“. A query of the building model or a
+call in the workspace says what it worked on („Fragt das Gebäudemodell ab“,
+„Arbeitet im Arbeitsbereich“), never the operation it ran. While the turn runs,
+the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
+OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
+hit, a triangle for a failed call with what that means for the answer on a line
+under it, a quiet dot for a call still running, a hollow one and „abgebrochen“
+for a call the turn ended under); colour is kept for where a source comes from.
+A look („Betrachtet …“) shows the crop it read, marked „abgelesen, nicht
+gemessen“, and holds its place while it runs. Three or more calls of one kind
+fold into one row („Liest 7 Dokumente ×7“; searches carry no verb: „4 Suchen
+im RIS ×4“); a step of more than five rows shows the worst three and „+N
+weitere“. No row carries a time: no one checks an answer by its seconds.
 
-**Every step folds.** Clicking a step (or reaching it with Tab and pressing
-Enter — it is a real button and reports its state through `aria-expanded`)
-replaces its fan of file cards with the count of what that fetch returned,
-"3 Dateien". Clicking again brings the cards back. A step that fetched nothing
-has no fold: there is nothing to put away.
+**Rows over your documents name the folder, never a path.** When ARCHOS opens a
+folder, looks for files by name, searches the wording or reads a document, the
+row names the place as you do: „Öffnet 03 Einreichung · 12 Dateien, 2 Ordner“,
+„Sucht im Projekt nach PDF-Dateien · 7 Dateien“, „Durchsucht 03 Einreichung
+wörtlich nach „Brandabschnitt“ · 14 Treffer in 3 Dateien“, „Liest
+Baubeschreibung, S. 4–6 · 3 Stellen“ (the document by the name its source card
+gives it, and the pages it actually read). A folder of the Bürobibliothek or of this
+chat carries its place first („Durchsucht die Bürobibliothek › Vorlagen …“); a
+search everywhere says „alle Ablagen“. A simple file-name pattern reads as words
+(„Dateien mit „Brandschutz“ im Namen“), any other as written. These rows count
+files, and a folder counts everything in it, its subfolders too. A wording
+search without a hit says how many files it searched („kein Treffer in 41
+Dateien“), the same number „Öffnet alle Ablagen · 3 Ablagen, 41 Dateien“ shows.
+One that could not search everything (a part of the documents did not answer in
+time, or it stopped at its limit) is marked with a dashed ring, and the line
+under it says what that means: there may be more hits, or a missing hit is no
+proof that the wording is absent; „Offen“ lists it. A folder or document that is
+not there reads „nicht gefunden“; a folder you may not open reads exactly the
+same, so the Herleitung never confirms it exists. A folder that is there and
+holds nothing, such as a new project or a chat without uploads, reads „leer“.
+A listing or a search for file names returns no source card, so its row is no
+button. What ARCHOS writes into its drafts or reads from a skill draws no row.
 
-**Three or more steps arrive folded**, all but the newest. Two steps are a
-comparison and folding half of one hides it; from the third the graph stops
-being a shape and starts being a scroll, so the older steps arrive as counts and
-the reader opens the one they want. A step opened by hand stays open as later
-steps stream in. The choice lives for as long as the panel is open — it is a
-reading preference for one Herleitung, not a saved setting.
+**The automatic first search has no row.** When ARCHOS searches before it
+starts thinking (the prefetch), what it found joins the first step's sources
+like any other.
 
-Rendered evidence: capture `/dev/herleitung`.
+**Sources fan out under the step that found them.** Each card carries its kind
+(OIB-Richtlinie, Projektwissen …), the name, the edition when the title states
+one („Ausgabe Mai 2023“), the place („Pkt. 3.1.1“, „S. 7“) and the answer's
+marker („[1]“). What a step retrieved and the answer did not cite folds into one
+dashed card marked „Nicht zitiert“, „+2 abgerufen“; tapping it opens those cards. While
+the answer is still being written nothing is cited yet, so it reads „+2
+weitere“. „bereits abgerufen“ still marks a passage a step fetched again.
+
+**Tap a row and its sources stay bright; tap a source and its row lights up.**
+Everything else steps back until you tap again. Rows and cards are real buttons,
+reachable with Tab. A card still opens its document as before. Turns stored
+before calls carried an id link nothing; there a row about a document opens it.
+
+**„Grundlagen · Entwurf“ closes the graph.** „Rechtsgrundlage“ lists the cited
+law with its edition and place, named by the records it was read as rather than
+by its file: „OIB-Richtlinie 4, Ausgabe April 2019 (verbindlich über StBTV 2020 seit
+01.09.2020, laut Plattformdaten, noch nie an der Quelle geprüft), Tabelle 3 · S. 4, 10“. The act in brackets, and the day from which it
+makes that edition binding where the project is, are what the records say; law read live in its own
+territory carries none. When the platform's check of that record is due, the line says whether it was never
+made („noch nie an der Quelle geprüft“) or when the last one was („zuletzt am … geprüft“), and a record read
+from an official source nobody curated says that too. The place is what a reader would write down, a point,
+a paragraph, a table, an annex, and the pages to open; a source card shows the same, and its hover lists
+each citation's page and the heading around it. „Belegt durch“ the cited project and office
+documents with theirs, and „Offen“ every call that failed or found nothing:
+„Nicht beurteilbar, weil die Suche in OIB-RL 2 nach „Brandabschnitt
+Tiefgarage“ keine Fundstelle ergab.“ It is the basis of a draft, never a proof.
+
+**Two turns need no graph.** A turn that looked nothing up says „Ohne Recherche
+beantwortet“ in one line, with a contradicted source beside it when there is
+one („Ohne Recherche beantwortet · 1 Aussage widerspricht der Quelle“); if it only asked you
+something back, the line says „Rückfrage gestellt“ instead. A turn whose record
+names documents it read is never „Ohne Recherche“, even when its steps were not
+kept. A turn of a single call is that call, in the past: „Gelesen:
+Brandschutzkonzept · S. 7 · zitiert [1]“, but only while no cited source
+says something else; with such a finding or a Rückfrage it gets the full header, where the glyph
+and the pill have room. Neither one-liner opens.
+
+**Older turns fold by step.** A turn stored before the calls had rows draws its
+steps as before; clicking one (or Enter on it — a real button reporting
+`aria-expanded`) folds its fan to a count and back.
+
+Rendered evidence: capture `/dev/derivation`.
 
 ## After a long answer: "Als Aktenvermerk schreiben"
 
@@ -233,12 +373,12 @@ the person presses send, so the draft is written under their permissions and
 their audit actor, exactly as if they had typed it.
 
 The empty chat in a project says the same thing in one sentence, because
-otherwise the only people who find out that Piloti writes are the ones who
+otherwise the only people who find out that ARCHOS writes are the ones who
 happen to phrase a request as a commission.
 
 ## How an answer arrives
 
-Piloti writes the answer on screen while the model writes it. Nothing waits for
+ARCHOS writes the answer on screen while the model writes it. Nothing waits for
 the end.
 
 - **Text streams.** Each paragraph appears as it is written.
@@ -251,7 +391,7 @@ the end.
 - **The finished answer stays**, except that a corrected quotation takes the
   source's wording (see below). It is not otherwise replaced when the stream
   ends.
-- **Text written before a lookup can be withdrawn.** When Piloti starts writing
+- **Text written before a lookup can be withdrawn.** When ARCHOS starts writing
   and then decides to look something up, that first text goes and the answer
   continues from the lookup.
 - **Quotes are checked against the source.** A slightly misquoted passage is
@@ -263,21 +403,65 @@ the end.
 - **Relations are drawn.** A process or decision path, a tree or outline of a
   Regelwerk, a handoff between parties, a schedule of dated phases, and the
   shares of one whole each become a diagram.
+- **A drawing can be reworked by hand.** Inside a project, a drawn process or
+  outline offers „Als Skizze bearbeiten". It opens a drawing canvas
+  (Excalidraw) with ARCHOS's drawing as the starting point: move boxes, add
+  steps, notes and freehand lines, then „Im Projekt ablegen" files your version
+  as an SVG and a PDF. Both files say „Von ARCHOS entworfen, von einer Person
+  bearbeitet" and „nicht maßstäblich, ohne Maßangabe". A sketch is never a
+  measured drawing, whatever is drawn on it. Each save files a new document;
+  a filed sketch cannot be reopened yet. Closing with unsaved changes asks
+  first.
 - **Your question stays at the top.** A sent question is anchored near the top
   of the view and the answer grows below it. A short answer does not drop when
   it finishes.
 - **Wide content scrolls sideways.** A wide table or diagram scrolls inside
   its own frame. The frame can take keyboard focus, so arrow keys scroll it.
 
+## What if: changing a value on a card that computes
+
+Some answers carry a card that works a number out by a named rule: a U-value
+from the component's layers (ÖNORM EN ISO 6946, against OIB-RL 6 Pkt. 4.4.1),
+the Schrittmaßregel 2s + a and the stair table (OIB-RL 4 Pkt. 3.2.1), an escape
+route's Gehweglänge (OIB-RL 2 Pkt. 5.1.1 and 5.1.2), or the Lichteintrittsfläche
+against the Bodenfläche (OIB-RL 3 Pkt. 9.1.1 to 9.1.4). The card is headed
+**Was wäre, wenn**.
+
+- **Every input says where it comes from**: the Einreichplan, the Raumbuch, a
+  product data sheet, a norm.
+- **The limit is the Richtlinie's, for your case.** A Wohnungstreppe is held to
+  its own row of Tabelle 3, a ceiling over a passage to its own row of the
+  U-value table (a renovation without a Sanierungskonzept 24 % under it,
+  Pkt. 4.5 b; a größere Renovierung is measured by energy figures, Pkt. 4.3, so
+  the card computes the U-value and does not judge it), a balcony or a deep
+  room raises the required
+  Lichteintrittsfläche. Each limit names its Punkt and row, and it cannot be
+  changed.
+- **Change an input and the card is recomputed**: the Rechenweg, the result and
+  the verdict, as soon as you pause, leave the field or press Enter. The arrow
+  keys step the value at once. Type a comma or a point, either works. Nothing is
+  sent to ARCHOS and no new answer is written.
+- **A changed value is marked „Ihre Annahme"** beside the field with the
+  source's value, beside every verdict resting on it, and beside the verdict at
+  the top of the card. **Zurücksetzen** restores every source value.
+- **A value the source does not give stays empty**, and the card says it cannot
+  judge without it. A value the field does not accept (outside its range,
+  λ = 0) is said as such.
+- **What the card does not check is said on it**: the free light angle of 45°
+  for a window, a Wintergarten or a verglaste Loggia in front of it, a
+  renovation with a Sanierungskonzept, the other parts of OIB-RL 2.
+- **Nothing is saved.** A reload, a copy or an export shows the source's values
+  again, never your what-if.
+
 ## Answer sources ("Belegt durch")
 
 Answers that already carry source data show a provenance block: structured citations from shallow/deep research (`origin` plus optional `file_name`/`page`/`number`, with `[KB]`/`[RIS]`/`[Web]` tokens and URL heuristics as fallback) and the laws named by `legal_basis` cards. Sources are tinted by origin (law / project / web) and always pair icon + label with the color; web and RIS sources link out. Answers without source data show no block — sources are never fabricated.
 
-**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
+**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. Hovering a marker shows its preview; clicking it opens the source at the cited passage, as „An dieser Stelle öffnen“ in the preview does (a web source opens in a new tab). A source with nothing to open keeps its preview pinned instead, and on a touch screen a tap opens the preview as a sheet. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
 
 ### Citing a source elsewhere
 
-A source's preview popover (or document dialog) carries a copy button that yields a **German Fachtext citation** — the form a Befund, Gutachten or Einreichung uses (e.g. `OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).`). The **Zitieren / Cite** menu at the end of the chip row copies *all* of the answer's sources in one of:
+A source's preview popover (or document dialog) carries a copy button that yields a **German Fachtext citation** — the form a Befund, Gutachten or Einreichung uses (e.g. `OIB-Richtlinie 2 – Brandschutz, Ausgabe Mai 2023, S. 18 (Österreichisches Institut für Bautechnik, Wien).`). The copy button under the answer (**Kopieren / Copy**) opens a menu: **Mit Quellen / With sources** copies the answer with its sources written out, **Nur Antwort / Answer only** copies the prose alone, and its last section copies *all* of the answer's sources in one of:
 
 | Format | For |
 |---|---|
@@ -293,23 +477,34 @@ Note the name collision: "RIS" is both the Austrian Rechtsinformationssystem (a 
 
 ### Source preview (clicking a chip)
 
-When a finished answer cites **exactly one** project or Büroablage file, that
+When a finished answer cites **exactly one** project or Bürobibliothek file, that
 file opens beside the chat on its own (the same peek used by "Ask about this
 file"). Law, RIS and web citations never auto-open, and neither do answers
 that cite two or more project files — picking would be a guess. Dismissing
 the peek drops the retrieval focus; it does not come back on the next render
 of the same answer.
 
+**An open file is a hint, not a limit.** While you ask about a file, „dieses
+Dokument“ means that file and its passages come first, but ARCHOS still reads
+the project's other documents, the Bürobibliothek, the building law and the web:
+„Vergleiche das mit dem Brandschutzkonzept“ works over an open Baubeschreibung.
+Opening a file changes none of the chat's [data sources](#data-sources). To keep
+an answer to one document, say so in the question („nur in der
+Baubeschreibung“); to stop asking about it, close the *Asking about …* bar.
+
 **Sizing the peek.** The seam between the conversation and the file is a drag
 handle: pull it to give the document as much of the row as you want, between
 280px and 960px, and the chat column keeps its own floor (40% of the row), so on
 a smaller window that floor is what stops you first. The width you set is
-remembered — per browser, in `localStorage` (`grid.filePeek.width`) — so the next
+remembered — per browser, in `localStorage` (`filePeek.width`) — so the next
 file opens at the width you read the last one at. Double-click the seam to put
 it back at its default. The seam is also keyboard operable (Tab to it, then the
 arrow keys). Drag it all the way shut and the peek is dismissed exactly as the
 **×** dismisses it: the viewer goes away, the composer keeps *Asking about …*,
-and **Show file** brings it back.
+and **Show file** brings it back. **Show file** opens the file the composer is
+asking about whether or not a viewer held it before: after a page change, or
+when the chat chose the file for you, it opens it fresh, and says so if the
+file cannot be read.
 
 **Dismissing it, and getting it back.** The **×**, **Escape** (pressed with
 focus inside the pane — the peek sits beside the conversation rather than over
@@ -331,9 +526,9 @@ viewer you were looking at stays on screen while the conversation loads, and
 hands over to the peek when it arrives. It never blinks out and leaves you
 looking at the file grid mid-move.
 
-**What is in the peek.** The document, and under it what Piloti made of it —
+**What is in the peek.** The document, and under it what ARCHOS made of it —
 the indexed summary, clamped to a few lines with the rest one click away. That
-is the answer to "does Piloti understand this file, and as what", which is the
+is the answer to "does ARCHOS understand this file, and as what", which is the
 question worth asking before you ask it anything else; it used to live only in
 the enlarged view. A document with no summary yet shows only itself.
 
@@ -346,7 +541,7 @@ clears the composer's subject (with an undo, like every other ending here).
 **When the file is not ready.** The peek exists because that document is what
 your next question is about, so it says when it cannot be one: a document still
 being indexed (or one whose indexing failed) carries a line under its name
-saying that Piloti cannot cite it. It clears itself the moment indexing
+saying that ARCHOS cannot cite it. It clears itself the moment indexing
 finishes — the peek re-asks while the status can still change — so the strip is
 never stale. A failure will not clear itself, so that one carries **Details**,
 which opens the enlarged view where the ingestion error and its retry live.
@@ -358,11 +553,67 @@ Clicking a source chip opens a preview of the source instead of doing nothing:
 - **The rail lists every passage of this document the turn read**, in page order, each with its `[N]` marker, its page and its text; the one you are reading is tinted with the source's own colour and quoted in full. Passages retrieval surfaced but the answer did not lean on are in the list too, marked **Gelesen / Read** instead of `[N]` — hiding them would make the document look thinner than the research was. Click one to jump there, or step through with the arrows. A document read at a single page gets the rail too (without the stepper): it is the standing answer to "which passage am I checking", which matters most once you have scrolled away from it. A passage that names no page — a document-level snippet — is shown in a tinted band above the document instead, since there is nowhere to point at.
 - **The document is text, not a picture of one.** Select a sentence with the mouse and copy it; the browser's own find works on the page as well. (Scans with no text layer have nothing to select, here as anywhere.)
 - **A passage you select yourself can be copied as a citation.** Selecting text in the viewer offers **Als Zitat kopieren / Copy as citation**: the clipboard gets the quotation plus the document and the page it is on — the same Zitiertext form the answer's own copy actions produce, so a quote taken from the source and one taken from the chat arrive in your Stellungnahme looking alike. Plain ⌘/Ctrl-C still copies the bare words.
+- **Im Büro nachsehen / Check your projects: has the office dealt with this before?** The viewer's header offers it for the cited passage, and a selection offers it next to the copy action (the Files preview offers it for a selection too). A panel beside the document answers in one line first, for example **In 3 Projekten und der Bürobibliothek gefunden**, then lists the places: this project, your other projects you may read (closed ones marked *abgeschlossen*), and the Bürobibliothek last. Each passage is shown as a quotation with the document, its Fassung and the page; the list is ordered by how close the passage is, and no score is shown. Click one and its document opens in the same viewer at that passage, marked; **Zurück zur Fundstelle** brings back the document you started from. The document you started from is never listed, nor a replaced Fassung, nor a file still held by the content check. A document still being checked offers no search until its check is done.
 - **The toolbar says which page you are on**, not how long the file is, and it follows you as you scroll — so a passage you have scrolled away from still has an address. **Zur Fundstelle / Go to passage** takes you back to the marked one.
 - **The cited passage is marked in the document itself.** When the citation carries passage text, the viewer finds that passage in the page's text layer, scrolls to it, and lights it up — a short pulse on arrival that settles into a highlighter mark in the source's own tint. A **Zur Fundstelle / Go to passage** button in the viewer toolbar brings you back to it after scrolling away or after jumping to another Fundstelle on the rail. Matching is deliberately conservative: it tolerates line-break hyphenation, ligatures, punctuation and German inflection, but when a page offers two passages that fit equally well it marks neither and simply opens at the page — a mark on the wrong sentence is worse than no mark. When the cited page does not hold the passage at all, the page either side is searched as well, because the page number counts sheets and a document with a cover page numbers itself differently; when those come up empty too, one more page out in each direction, for a title sheet plus a table of contents. Further than that is a different passage that happens to read alike, and is not looked at. Scanned pages with no text layer open at the page without a mark. Whenever the search comes up empty on every page it could have looked at, the viewer says so in the toolbar rather than leaving you to guess whether the passage is missing, the page is wrong, or the feature is broken.
-- **A citation of an older Fassung says so.** When the cited document is a Fassung a person has since replaced by a newer one (a link confirmed in Dateien, ADR-0099), the source's preview popover adds one muted line, **Ältere Fassung – aktuell: \<Name\>** (English: *Older revision. Current:*). The name is a button: it opens the current Fassung beside the conversation. The citation itself is unchanged, because an older Fassung is still read when you ask for it; the line only keeps you from relying on a replaced Fassung unawares. It names only a Fassung you may open yourself: a newer file held back by the content check or filed in a folder you cannot open is not named. A document nobody replaced, and a suggestion Piloti made that nobody confirmed, show no line.
-- **Ask for a document's history.** „Welche Fassungen gibt es vom EG-Grundriss?“ and „Was hat sich zwischen Index B und C geändert?“ are answered from the whole chain of Fassungen, newest first, with each one's Index and date (read from the file name and, where there is one, the Plankopf), upload date and the line saying what changed. Answers otherwise use the newest Fassung and name an older one only when you ask for it or Piloti compares; opening an older one by name says in the first line that it is the older and which one is current. The change lines are Piloti's summaries, not a comparison of the files: for a detail it reads both Fassungen.
+- **A citation of an older Fassung says so.** When the cited document is a Fassung a person has since replaced by a newer one (a link confirmed in the Ablage, ADR-0099), the source's preview popover adds one muted line, **Ältere Fassung – aktuell: \<Name\>** (English: *Older revision. Current:*). The name is a button: it opens the current Fassung beside the conversation. The citation itself is unchanged, because an older Fassung is still read when you ask for it; the line only keeps you from relying on a replaced Fassung unawares. It names only a Fassung you may open yourself: a newer file held back by the content check or filed in a folder you cannot open is not named. A document nobody replaced, and a suggestion ARCHOS made that nobody confirmed, show no line.
+- **Ask for a document's history.** „Welche Fassungen gibt es vom EG-Grundriss?“ and „Was hat sich zwischen Index B und C geändert?“ are answered from the whole chain of Fassungen, newest first, with each one's Index and date (read from the file name and, where there is one, the Plankopf), upload date and the line saying what changed. Answers otherwise use the newest Fassung and name an older one only when you ask for it or ARCHOS compares; opening an older one by name says in the first line that it is the older and which one is current. The change lines are ARCHOS's summaries, not a comparison of the files: for a detail it reads both Fassungen.
+- **Ask for two files to be compared.** „Vergleiche die Raumliste Entwurf mit dem Raumprogramm des Bauherrn“ compares exactly the two files you name, whether or not one is a Fassung of the other; pick them with `#` so the names are exact. Two lists (Excel, CSV, a table in a PDF) are compared row by row: which rows differ and in which column, and which rows only one of the files has, each with where it stands in both files. `12,50` and `12.5` count as the same number. The answer names both files as its basis. A comparison is always two files; a licensed standard is read and cited passage by passage instead of being compared line by line.
 - **Anything unresolvable** (unknown document, non-previewable file type) shows a light popover with the source's origin, title, and passage instead — never a broken viewer. Chips with nothing beyond their label stay plain.
+- **Neben dem Chat öffnen / Open beside the chat.** The viewer dialog of a project or Bürobibliothek document offers to open the same place in the peek beside the conversation instead: the page, with the passage or the box marked. It is the same move ARCHOS makes on its own (below), so it opens nothing you could not open from the Ablage. It is offered only while there is room beside the chat; the platform corpus and a file attached to the chat have no peek and do not offer it.
+
+## ARCHOS takes you to the place
+
+When an answer rests on one place in a document, „Laut Baubeschreibung S. 4 …“,
+ARCHOS can take you there: once the answer has arrived, the document opens in
+the peek beside the chat at that page, with the passage or the box marked
+(ADR-0144). Under the answer a short row says what it opened.
+**Zurücknehmen / Undo** puts the viewer back as it was; if nothing was open, it
+closes. If you have opened another document since, it leaves yours alone and
+says so.
+
+What ARCHOS may do is a short, fixed list: open a document at a page, mark a
+passage on a page, mark a box on a page, offer the comparison of two Fassungen,
+and offer a building model with one element selected. Nothing else moves, and
+at most one place opens on its own per answer.
+
+- **It never opens what you could not open yourself.** Before anything moves,
+  your page reads the document in your own session, the way the Ablage does. If
+  you may not see it, nothing moves and the row says only that the document is
+  not available.
+- **Not before the answer.** Nothing moves while ARCHOS is still working. If the
+  answer fails or you stop it, nothing moves at all.
+- **Only your own screen, only while you are here.** It moves the viewer of the
+  person who asked, in the tab they asked in. Someone watching a shared
+  conversation sees the answer without the row, and so does the same answer
+  after a reload: the row described a moment on your screen.
+- **The comparison and the model only offer themselves.** A Fassung comparison
+  covers the conversation and the model view leaves it, so those two wait for
+  **Anzeigen / Show**. A comparison opens only for two Fassungen a person has
+  linked as Fassungen of one document.
+- **Not while you are typing.** A place that is ready while you type in a field
+  waits for a pause; if none comes, the row offers it instead.
+- **You can turn it off.** The switch **Automatisch öffnen / Open automatically**
+  under the answer, and the same switch on your profile page (**Stellen im
+  Viewer / Places in the viewer**), decide whether ARCHOS opens places on its
+  own; off, the row offers each one with **Anzeigen / Show**. The choice is kept
+  in this browser. With reduced motion set in your system, it starts off.
+- **On a phone** there is no room beside the chat, so ARCHOS does not propose
+  places there at all. A place offered on a wider screen that you show after
+  the window became narrow opens over the chat instead.
+- **A file attached to the chat** never opens this way; cite it, or open it from
+  the composer.
+
+Other agents connected to your office cannot do this: the agent door does not
+offer your screen to anyone.
+
+## What ARCHOS noted ("ARCHOS hat sich gemerkt")
+
+When an answer added something to the project's memory, its footer says so on the answer itself, on the row with the copy actions and **Details**, never inside them: a small chip, **ARCHOS hat sich gemerkt · 2** (*ARCHOS noted*). One tap or Enter opens the list of what this turn wrote, each note verbatim with its kind (Entscheidung, Vorgabe, Fakt …) and when it was written: *während der Antwort notiert* for a note you accepted while ARCHOS answered, *nach der Antwort ergänzt* for one ARCHOS added after the answer was finished. The chip counts only this answer's notes, not the conversation's, and an answer that noted nothing shows none.
+
+When a note **corrected** an earlier one, the chip reads **Gedächtnis aktualisiert** (*Memory updated*) with its own symbol. The list then shows the correction first, marked *Korrigiert*, with the note it replaced quoted and struck through (*Ersetzt: …*), because something you may have relied on is gone. You manage and delete notes in the project memory.
+
+The chip shows what an answer wrote, not what it read: ARCHOS does not yet report which remembered notes an answer drew on.
 
 ## Human-in-the-loop (HITL)
 
@@ -378,20 +629,17 @@ When the agent needs input — clarification, approval, or a choice — it sends
 
 The user responds through the chat UI; the response is sent back via the WebSocket's `sendInteractionResponse()` method. Pending interactions survive page refreshes through localStorage persistence and `pendingInteraction` state restoration.
 
-The answered prompt flips to "received" immediately (optimistic, before any server round-trip), and once the reply is on the wire a "Piloti antwortet …" cue appears at the bottom of the thread until the next thing streams in — a clarifying follow-up, the plan's answer, or the final response — so an answered prompt never sits there looking finished while the agent is still working on it.
+The answered prompt flips to "received" immediately (optimistic, before any server round-trip), and once the reply is on the wire a "ARCHOS antwortet …" cue appears at the bottom of the thread until the next thing streams in — a clarifying follow-up, the plan's answer, or the final response — so an answered prompt never sits there looking finished while the agent is still working on it.
 
-## Data source toggles
+## Data sources
 
-Open the **Data Sources** panel (right sidebar) to enable or disable knowledge connections. The panel has two tabs:
-
-- **Connections**: Toggle individual data sources (web search, knowledge base, etc.) on/off. A master "Disable / Enable All" switch controls all available sources. Some sources require authentication.
-- **Files**: Uploaded files attached to the current session.
+The chat has no control for its data sources at the moment: the picker is withheld, and every question goes out with every available source enabled. A conversation that saved a narrower selection while the picker existed still restores it. When no source and no file is available at all, a warning above the composer says so.
 
 Enabled data source IDs are tracked per conversation in `enabledDataSourceIds` and sent with every chat message as `enabledDataSources` metadata.
 
 ## Searching other projects
 
-Piloti knows the office's finished projects and looks into them on its own
+ARCHOS knows the office's finished projects and looks into them on its own
 when your question calls for it: „Wie haben wir die Fluchttreppe beim letzten
 GK4-Holzbau gelöst?“, „Was hat die Behörde bei ähnlichen Projekten verlangt?“,
 or a question this project's own documents do not answer. You do not have to
@@ -404,7 +652,7 @@ project's brief. What it states from a brief (address, start, Bauweise) is
 cited as „Projektdaten · ‹Projekt›“, like any other source. While it searches, the status line says „in anderen
 Projekten“; once the answer is done, the Herleitung keeps an „Andere Projekte“
 step. The same list, with what each project shares with this one, is the
-project's [Ähnliche Projekte](projects.md#similar-projects) page. Piloti also finds what other projects **decided**: the decisions and
+project's [Ähnliche Projekte](projects.md#similar-projects) page. ARCHOS also finds what other projects **decided**: the decisions and
 constraints their project memory recorded while they ran („Stiegenhaus in
 Stahlbeton, weil das Gutachten nur so die Abweichung zuließ“). These often
 say why, which a document rarely does. They come first in the answer, cited
@@ -413,10 +661,10 @@ that project on its chip
 („Detail Traufe · Wohnbau Graz“), and opens the document in that project. Its
 preview labels it „Präzedenzfall“ rather than „Projektwissen“, with that project's
 status („laufend“ or „abgeschlossen“) and its Bundesland, and warns when the Land
-is not this project's. Piloti treats such a source as a precedent, not as a
+is not this project's. ARCHOS treats such a source as a precedent, not as a
 rule, and says when the regulations may have changed since.
 
-What it may look at is decided by Piloti's server, never by the model, and by
+What it may look at is decided by ARCHOS's server, never by the model, and by
 **everyone who reads the chat**, not just by you:
 
 - in a chat only you can see: every project you may chat in, and inside each,
@@ -425,10 +673,10 @@ What it may look at is decided by Piloti's server, never by the model, and by
 - in a chat shared with colleagues: the closed projects, and the running ones
   every one of them may open; no folder with its own access list;
 - in a chat the whole project can see: the closed projects;
-- never the project this chat belongs to (Piloti searches that one anyway);
-- one search covers up to eight projects; Piloti continues when it needs to.
+- never the project this chat belongs to (ARCHOS searches that one anyway);
+- one search covers up to forty projects; ARCHOS continues when it needs to.
 
-So everything Piloti shows in a chat is something everyone already in it may
+So everything ARCHOS shows in a chat is something everyone already in it may
 read.
 
 **Closed projects change nothing about your chat.** The whole office may read a
@@ -457,17 +705,17 @@ Set a `projectId` on the store to scope the conversation context to a specific p
 
 ## File upload
 
-Drag and drop or select files to attach them to the current session. Uploaded files are ingested into a session-scoped Milvus collection (`s_<sessionId>`) and become part of the conversation context. File upload status is shown via `file_upload_status` system messages. File uploads trigger a `maybeDiscardAbandonedUploadOnlySession` check: sessions with only uploaded files and no user chat messages are cleaned up on navigation.
+Drop files anywhere over the chat, paste them, or pick them with the paperclip to attach them to the current session (see [The composer](#the-composer) for the chips and **Dateien verwalten**). Uploaded files are ingested into a session-scoped Milvus collection (`s_<sessionId>`) and become part of the conversation context. File upload status is shown via `file_upload_status` system messages. File uploads trigger a `maybeDiscardAbandonedUploadOnlySession` check: sessions with only uploaded files and no user chat messages are cleaned up on navigation.
 
 ## Session persistence
 
-Conversations persist to `localStorage` via the Zustand `persist` middleware (`features/chat/stores/chat-storage.ts`), one key per conversation's messages (`aiq-chat-store:messages:<id>`) and a small index (`aiq-chat-store:index`) for the conversation list, the open conversation's id, the composer drafts and the open question. The storage layer:
+Conversations are saved on the server; the browser keeps a cache of them in `localStorage` via the Zustand `persist` middleware (`features/chat/stores/chat-storage.ts`), one key per conversation's messages (`chat-store:messages:<id>`) and a small index (`chat-store:index`) for the conversation list, the open conversation's id, the composer drafts and the open question. The storage layer:
 
 - Writes only what changed: a send or a settled answer writes that conversation and the index, a switch or a draft the index alone
 - Prunes message content (thinking-step payloads, long citation text) before writing
 - Strips interrupted streaming answers and connection error messages on hydration (transient state should not survive reloads)
 - Reconstructs the current conversation from its ID
 - Past its budget or on a `QuotaExceededError`, evicts the messages of the least recently updated conversations (the server holds them, and opening the conversation fetches them); the index, and with it the list, the titles and the drafts, is never evicted
-- Moves the old single key `aiq-chat-store` into this shape on the first load after the change
+- Moves the old single key into this shape on the first load after the change, and the keys of the store's former name, `aiq-chat-store`, to `chat-store`
 
 On page load, `loadServerConversations()` fetches conversations from the BFF and merges server metadata (title, dates) with local messages. Deep research job statuses are refreshed via `refreshDeepResearchSessionStatuses()` after rehydration.

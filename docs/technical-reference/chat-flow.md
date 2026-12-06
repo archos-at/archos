@@ -10,22 +10,33 @@ not this socket.
 The wire is chat wire v2 ([`chat-wire-v2.md`](../design/chat-wire-v2.md),
 the contract in [`websocket-protocol.md`](../api/websocket-protocol.md)).
 
-1. `createTurnSocket` (`frontends/ui/src/adapters/api/turn-socket.ts`) opens
+1. `createTurnSocket` (`apps/workspace/ui/adapters/api/turn-socket.ts`) opens
    `ws://<host>/websocket?v=2&conversationId=<id>&projectId=<id>`, refreshing
    the auth cookie before every attempt. The socket is open, and sends, only
    once the server's first frame, `hello`, says it speaks wire v2; a server
    that stays silent or opens with anything else fails the attempt.
 2. `server.js` upgrade handler resolves auth and scope (see [WebSocket Gateway](websocket-gateway.md)).
-3. The client sends four messages: `user_message` (its `message_id` is the
+3. The client sends five messages: `user_message` (its `message_id` is the
    question's id, which becomes the turn id), `interaction_response`,
-   `cancel_turn` (Stop) and `attach{turn_id, after_seq}` (resume).
+   `cancel_turn` (Stop), `attach{turn_id, after_seq}` (resume) and `steer`
+   (a note typed into the asker's own running turn, read before its next
+   round; never a turn of its own).
 4. Every server event carries `turn_id` and `seq`. The driver in
-   `features/chat/hooks/use-websocket-chat.ts` hands them to the store's
+   `features/chat/lib/turn-driver.ts` hands them to the store's
    `applyTurnEvents`, which folds them with `foldTurnEvent`
-   (`features/chat/lib/turn-fold.ts`) and draws the view into the thread
+   (`bff/turns/turn-fold.ts`) and draws the view into the thread
    (`features/chat/lib/turn-projection.ts`). Answer deltas wait for a 100 ms
    flush; anything else is folded at once.
-5. `RUN_STARTED` acknowledges the question; until it arrives the question is
+5. There is one driver, and one socket, per conversation with something open:
+   the conversation on screen, and every conversation the reader left while
+   its turn still runs (`features/chat/lib/turn-driver-pool.ts`). A left
+   conversation's frames keep folding into its own thread; its driver closes
+   once its turn and stages have landed. Leaving the chat page closes them
+   all, and coming back opens one for each turn still running.
+   A left conversation's socket that gives up ends its turns, which then
+   settle from the stored answer; opening or leaving a conversation dials a
+   given-up socket again.
+6. `RUN_STARTED` acknowledges the question; until it arrives the question is
    resent on every reopen. A question not acknowledged within 15 s reopens the
    socket, and a second miss ends the turn with an error card and its Retry.
    A running turn, and a finished one whose stages have not landed, is
@@ -35,7 +46,7 @@ the contract in [`websocket-protocol.md`](../api/websocket-protocol.md)).
 
 ## Chat store
 
-`frontends/ui/src/features/chat/store.ts`
+`apps/workspace/ui/features/chat/store.ts`
 
 The `useChatStore` Zustand store is three slices (`stores/`); `ChatStore` is
 their union.
@@ -52,7 +63,13 @@ their union.
 | `respondToPrompt(messageId, response)` | Mark the open question answered |
 
 `isStreaming`, `isLoading` and `pendingInteraction` are derived from the
-running turn's view (`turnStateFor`), never set by hand.
+running turn's view (`turnStateFor`), never set by hand, and speak of the
+conversation on screen only. What any conversation is doing, for the chat list
+and the rail, is `conversationActivity` (`bff/turns/conversation-activity.ts`): `working`,
+`waiting` (the agent asked the reader), `answered` (its turn ended while
+another chat was open) or `failed` (its turn failed there, or an error card
+landed in it, and the server held no answer after all). The last two are the
+marks in `unseenAnswers`, cleared by `selectConversation`.
 
 ### Session management
 
@@ -62,8 +79,8 @@ running turn's view (`turnStateFor`), never set by hand.
 | `createConversation()` | Create new conversation with default data sources |
 | `startNewSessionDraft()` | Clear current conversation for a fresh draft |
 | `ensureSession()` | Return current conversation ID, creating one if needed |
-| `deleteConversation(id)` | Remove conversation, cancel the live runs in it |
-| `deleteAllConversations()` | Clear the user's conversations in the current project, cancel their live runs |
+| `deleteConversation(id)` | Delete on the server, then remove the row and cancel the live runs in it; rejects with the server's reason and keeps the row when it is refused |
+| `deleteAllConversations({ projectId })` | One `DELETE /api/conversations` for that side (`null` is Persönlich); removes exactly the ids the server answers as deleted and returns `{ deleted, held }` |
 | `updateConversationTitle(id, title)` | Rename conversation |
 | `saveDataSourcesToConversation(ids)` | Persist enabled data source IDs to conversation |
 | `loadServerConversations()` | Fetch and merge server-side conversation metadata |

@@ -1,0 +1,25 @@
+version: '3'
+
+tasks:
+  infra:install:
+    desc: Install the Pulumi program's and its policy pack's dependencies (two lockfiles)
+    cmds:
+      - bun install --frozen-lockfile --cwd deploy/pulumi
+      - bun install --frozen-lockfile --cwd deploy/pulumi/policy
+
+  infra:types:
+    desc: Typecheck the Pulumi program and its policy pack
+    cmds:
+      - bun run --cwd deploy/pulumi typecheck
+      - bun run --cwd deploy/pulumi/policy typecheck
+
+  infra:test:
+    desc: Manifest tests for the Pulumi program (no cluster, no stack credentials)
+    cmds:
+      - bun run --cwd deploy/pulumi test
+
+  infra:preview:
+    desc: 'Pulumi preview (needs stack credentials)'
+    dir: deploy/pulumi
+    cmds:
+      - bun run preview

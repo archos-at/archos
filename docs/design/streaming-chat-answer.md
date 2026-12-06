@@ -10,11 +10,12 @@ events by [chat wire v2](chat-wire-v2.md) (ADR-0068): the sections
 describe that wire. The settle and verify rules, the paced reveal and the
 storage rules are unchanged by it. Streaming is the default delivery; there is
 no runtime flag beyond the platform switch below.
-**Related:** the per-turn chat path (`agents/piloti/conversation_register.py`,
-`note_settled_replaced`), the chat socket (`frontends/aiq_api/src/aiq_api/chat_socket.py`),
-the turn fold (`frontends/ui/src/features/chat/lib/turn-fold.ts`) and the chat
-store. Live prose: `common/answer_prose_stream.py` and
-`agents/piloti/answer_pipeline.py` (`LiveAnswer`, `settle_streamed_citations`).
+**Related:** the per-turn chat path (`core/conversation_register.py`,
+`note_settled_replaced`), the chat socket (`apps/agent-host/src/agent_host/chat_socket.py`),
+the turn fold (`apps/workspace/bff/turns/turn-fold.ts`) and the chat
+store. Live prose: `common/answer_markdown_stream.py` and
+`core/live_answer.py` (`LiveAnswer`) and `core/answer_pipeline.py`
+(`settle_streamed_citations`).
 The events themselves: [`websocket-protocol.md`](../api/websocket-protocol.md).
 What the reader sees at every phase and edge of a turn, with the fixture and
 check for each: [`lifecycles/chat-turn.md`](lifecycles/chat-turn.md).
@@ -24,7 +25,7 @@ check for each: [`lifecycles/chat-turn.md`](lifecycles/chat-turn.md).
 The transport can already carry many chunks, but two layers assume **one content
 frame per turn**:
 
-1. **Rendering** — `frontends/ui/.../messages-store.ts` appends a *brand-new*
+1. **Rendering** — `apps/workspace/.../turn-actions.ts` appends a *brand-new*
    assistant bubble for every content frame; it never merges deltas. N streamed
    frames ⇒ N bubbles.
 2. **Persistence** — on a client disconnect, the terminal message is persisted
@@ -95,13 +96,13 @@ For the answer that means:
 - **`RUN_ERROR`.** The turn failed and nothing was persisted.
 
 No frame's size depends on the prompt's length: the recorded answered turn
-(`shared/wire/v2/turn-answered.jsonl`) is 22 events and 8.5 KB, the terminal
+(`contracts/wire/v2/turn-answered.jsonl`) is 22 events and 8.5 KB, the terminal
 its largest at about 2 KB.
 
 ### The platform switch
 
 Platform → Abruf carries one on/off setting, `chat.answer_streaming` (catalog:
-`frontends/ui/src/lib/retrieval-settings/catalog.ts`, on by default). The
+`apps/workspace/bff/retrieval-settings/catalog.ts`, on by default). The
 backend reads it once per turn through the retrieval-settings pull
 (`answer_streaming_enabled`, TTL 60 s). Off, the answering call is buffered: no
 prose, snapshot, masthead or card event goes out, the Herleitung steps still
@@ -130,7 +131,7 @@ call that put nothing on the wire is not retracted.
 
 The settle runs the terminal's shape pass as well. A mindmap whose words are
 at least 70% a table's in the same answer (`drop_restated_mindmaps`,
-`agents/piloti/answer_shape.py`, `MINDMAP_TABLE_COVERAGE`) goes when the prose
+`core/answer_shape.py`, `MINDMAP_TABLE_COVERAGE`) goes when the prose
 settles rather than at the terminal; the reader may still see it while the
 prose streams.
 
@@ -147,7 +148,7 @@ prose streams.
   their stored shape (`StoredThinkingStep`). At `RUN_FINISHED` it calls the
   store's `settleTurn`.
 - Diagrams: only the fence the text still ends inside is streaming
-  (`isOpenFence` in `MarkdownRenderer.tsx`), and it holds its place with a
+  (`isOpenFence` in `MarkdownRenderer/streaming-markdown.ts`), and it holds its place with a
   skeleton (`DrawingSkeleton`) in the frame the drawing will be drawn in,
   guessed from the fence's first keyword until the parse says. Every closed
   fence is drawn while the answer streams. The skeleton grows into the drawing
@@ -248,6 +249,11 @@ all. The rule it is held to, `streaming-markdown-equivalence.spec.tsx`: for
 every prefix of the recorded answers, the blocks render the same HTML as the
 whole text rendered at once, at the default size and with a cut at every
 permitted place. A cut, once made, stays where it is while the text grows.
+In CI the long recorded answers are checked at every prefix that ends at or
+next to punctuation or a line break, and every eighth one inside a run of
+letters, which cannot move a cut; the constructs that reach across blocks are
+checked at every prefix. `STREAM_EQUIVALENCE_EVERY_PREFIX=1` checks every
+prefix of everything (84 s against 20 s, measured 2026-10-22).
 
 Why a minimum size: every parse has a fixed cost. When the minimum was set,
 every block was parsed again at the end of the turn, because the chat's
@@ -401,6 +407,27 @@ stamped event to the conversation's stream on Dragonfly (`conv:<id>:stream`,
 ADR-0028), also when no socket is attached. The fold drops an event with
 `seq ≤ lastSeq`, so an event that arrives both replayed and live counts once.
 
+**A page away is not a server down** (2026-10). A locked phone, or a reader
+who switched to the camera, freezes the page: iOS kills the socket and runs
+no timer until the page is back, then fires every due one at once. The
+reconnect ladder (12 rungs, 1 s doubling to 30 s) used to spend itself on the
+frozen page in two to four minutes, and the give-up ended every running turn.
+Now (`adapters/api/page-lifecycle.ts`, `turn-socket.ts`): while the page is
+hidden (`suspended`) or the browser is offline (`offline`) nothing is tried
+and the ladder keeps its budget; `visibilitychange` to visible, `online` and
+`pageshow` from the back/forward cache reopen the socket at once, from the
+first rung. A ready socket that heard nothing while the page was away for
+longer than a beat is reopened too, since its close may never have been
+delivered. A watchdog, hello or acknowledgement deadline that fired late,
+having slept through a freeze, counts nothing against the turn or the server.
+A socket that gives up on the network (`failed`, explained as
+`connection.failed`) ends no turn either: the turn keeps its words and its
+cursor, the status dock says „Verbindung unterbrochen · Der Agent macht weiter,
+sobald sie wieder steht", and the socket that reopens attaches it. Only a
+give-up waiting cannot cure (a budget, an expired session, another wire) ends
+the turns, by asking the server for each answer. The tab's realtime stream
+(`features/realtime/connection.ts`) reopens on the page's return the same way.
+
 **A reconnect.** The socket client reconnects with backoff and an auth refresh,
 and on open sends `attach{turn_id, after_seq: lastSeq}` for every turn still
 open. The server registers the socket, buffers live events for it, replays the
@@ -415,7 +442,11 @@ question's own id is the turn id (the `user_message`'s `message_id`), so
 socket sends `attach{turn_id, after_seq: 0}` once it is up: the whole turn is
 folded again from its first event. `rejected{turn_not_found}`
 (the stream no longer holds the turn) ends it by asking for the persisted
-answer, and shows the banner only if there is none.
+answer, and shows the banner only if there is none. A turn that has drawn
+words keeps them on screen while it asks (`endInterruptedTurn` in `turn-endings.ts`): the stored
+answer, under the same id, replaces them in their row in one frame; a server
+with no finished answer gets the wait below, and only once it confirms there
+is none are the words put back, dimmed (`failed`), above the banner.
 
 **A switch.** Opening another conversation mid-turn takes the socket with it,
 but not the turn: its view stays in the store (`turns`), and the partial answer
@@ -449,8 +480,8 @@ socket or not. Only a turn silent for 70 s (two minutes when there is no
 stream to ask, 40 minutes at most) ends with the banner. The reader meanwhile
 sees „prüfe auf fertige Antwort".
 
-**Bounds.** `GRID_CONV_STREAM_MAXLEN` (2000 events, many turns) and
-`GRID_CONV_STREAM_TTL_SECONDS` (an hour since the last event). A reader away
+**Bounds.** `CONV_STREAM_MAXLEN` (2000 events, many turns) and
+`CONV_STREAM_TTL_SECONDS` (an hour since the last event). A reader away
 longer than that gets the finished answer from Postgres, or the banner.
 
 ## The reveal is paced, not typed
@@ -510,7 +541,9 @@ in `features/chat/lib/stream-pace.ts`):
   fade it painted every frame (330/s). The veil keeps fps at 57–58, long
   tasks at 2–4 and main thread at 550 ms/s (2026-09).
 - It cuts only at a word gap outside an open `**`, link, code span, fence or
-  table row; a table row appears whole. The search for the next clean cut is
+  table cell; a table row fills cell by cell, each cell whole, and the cells
+  of a table that streams here stand at the top of their row, so a row still
+  filling moves none of its cells. The search for the next clean cut is
   one forward walk that keeps running counts of what `isCleanCut` reads
   (`cleanCutsAfter`): asked position by position, it re-read the whole prefix
   per character inside an open fence, 6.9 ms a frame on a desktop for 3.5k of
@@ -525,7 +558,16 @@ in `features/chat/lib/stream-pace.ts`):
   the first row comes. A row with no cell written yet (`| `) is not a clean
   cut either: it drew as a blank row whose cells then grew one by one, each
   step pushing everything below it down (64 → 84 → 87 → 90 px on a phone,
-  stream audit 2026-10). A check table reserves its status tally's line from
+  stream audit 2026-10). The shape that header and first row decide is the
+  table's for as long as it stays on the page (`table-renderers.tsx`): its
+  stacking (`data-stack`, which `table-shape.ts` would otherwise switch to
+  `always` the moment a later row brings a sentence, restacking the whole
+  table from 420 to 775 px in one frame) and its columns (`useStreamedColumns`:
+  a `<colgroup>` measured before the first paint, and `table-layout: fixed`,
+  so a long cell in a later row cannot narrow the others and rewrap every
+  row). Together they were CLS 0.093 of 0.109 on
+  `/dev/stream-replay?fixture=varianten` at 1280 (2026-11). A table opened
+  already written keeps the automatic layout and its own stacking. A check table reserves its status tally's line from
   its header on and draws no tally while rows arrive, so the chips fade into
   that line when the table closes. One that closes with no tally keeps the
   empty line where it streamed; dropping it pulled the rows up the moment the
@@ -586,7 +628,7 @@ streaming rate after the reasoning had collapsed made the end jump twice
 2. Only when all of it is on screen is the answer `settled`, and everything
    that belongs to a finished answer follows that, not `isStreaming`: the
    caret goes, the footer fades in and becomes operable, the citation pills
-   turn real, the role tab's dot becomes a check, and the Herleitung's header
+   turn real, and the Herleitung's header
    (folded since the answer's first word) swaps its glyph and freezes its
    timer. The Herleitung lives in `ChatArea`, outside the answer, so the
    answer publishes that it is still revealing
@@ -668,7 +710,7 @@ Three rules hold across all of them:
   first, then changes height in one frame while it is invisible. Only a block
   arriving below the reading point, a card slot growing and a panel the
   reader opened animate their height
-  ([design language, Height](grid-design-language.md#motion-vocabulary)).
+  ([design language, Height](design-language.md#motion-vocabulary)).
 - **What you saw is kept.** A stop, an error, a remount or a replay never takes
   away text the reader has seen, and never types it out again.
 
@@ -677,8 +719,13 @@ Three rules hold across all of them:
 **One object from the send.** The question's Herleitung header mounts with the
 question row and is the working cue from the first frame: „Denkt nach…" with
 the label's shimmer, a timer from the question's timestamp once it passes two
-seconds (`useElapsedSeconds`, in a reserved `3.5ch` with tabular digits), and
-no typing bubble that a panel later replaces. The steps grow into the same
+seconds (`useElapsedSeconds`, in a slot `4ch` wide that stands for the whole
+live turn, tabular digits read from the left), and no typing bubble that a
+panel later replaces. The parts right of the label (the wide panel's summary,
+the ending word, the clock, the chevron) have no box of their own, and the ones
+that come, go or change stand left of the ones that stay, so none of them
+pushes another; the summary fades to a new line when its count changes. In a
+box of their own they slid left whenever the clock arrived or the summary grew. The steps grow into the same
 object. The header's icon slot holds a spinner while the turn works; the
 screen reader hears the phase, never the per-step phrase, at most once every 3 s.
 
@@ -752,8 +799,8 @@ view puts it back above. A masthead that arrives after the prose fades in
 alone; one gated out by a snapshot or the terminal fades out first and loses
 its height in one frame once invisible. The turn's self-assessment, which
 arrives with the terminal, lives in the answer details, not above the prose.
-The role tab carries a quiet dot while the answer arrives and its check from
-the settle.
+The answer wears no role tab (Notion #38, topic 9): the Herleitung header's
+check and the footer's arrival say it is complete.
 
 **A terminal that does not continue what was shown.** A settled snapshot or a
 terminal that rewrites or shortens the text replaces the body in one frame;
@@ -769,9 +816,9 @@ keep arriving are never clipped.
 
 Stop keeps what was on screen at the press. The rule of what that is has one
 copy per language and three writers (the agent tier, the asker's browser and
-the BFF), held to the same cases by `shared/wire/v2/stopped-cases.jsonl`:
+the BFF), held to the same cases by `contracts/wire/v2/stopped-cases.jsonl`:
 [chat wire v2, Cancel](chat-wire-v2.md#c-the-route-and-the-handler) and
-`features/chat/lib/stopped-answer.ts`. In short: the shown code points, a
+`bff/turns/stopped-answer.ts`. In short: the shown code points, a
 marker cut in half dropped, a streamed `[N]` dropped and a settled one kept
 with its source, and only the cards whose place was shown.
 
@@ -812,21 +859,21 @@ Accepted residuals:
 - Between the terminal and the settle (the 300 to 500 ms finish) the composer
   already shows Send, so Stop is not offered there.
 - The server names `cancel_turn.shown` in its hello's `accepts` only while
-  `GRID_WIRE_V2_ADDITIVE_FIELDS` is on, and it is off in this release so that
-  tabs of the previous bundle keep parsing frames
+  `WIRE_V2_ADDITIVE_FIELDS` is on. It is on by default; `off` is the
+  rollback to the release that kept tabs of the strict bundle parsing frames
   ([chat wire v2, Compatibility](chat-wire-v2.md#compatibility-additive-changes-are-safe)).
-  Without it the page sends no `shown`, and the agent stores everything
+  With it off the page sends no `shown`, and the agent stores everything
   streamed so far; the same holds for a socket on an older agent during a
   rolling deploy. The browser stores its cut under the same id, and whichever
   write reaches the BFF first wins the row, so a reload may show more than the
   reader saw. A Stop that crossed the finished answer is still cut by the BFF,
-  which needs neither field. The next release turns the flag on by default.
+  which needs neither field.
 
 ### When a turn fails
 
 `RUN_ERROR` under a written answer keeps the words: frozen at what was shown,
 as for Stop, and dimmed on a transition, with the error card under them. The
-role tab gets no check and the footer stays inert, because a cut-off fragment
+footer stays inert, because a cut-off fragment
 is not an answer to copy or rate. The header reads „Fehlgeschlagen", never
 „Unterbrochen": `ChatArea` notes a failed turn as the fold marks it, because
 the store drops the view before the error card is added, and with neither on
@@ -902,7 +949,7 @@ every flush: 25 programmatic scrolls in one switch and back (motion audit,
 ### The status dock and the composer
 
 **The status dock** is one quiet line just above the composer, positioned out
-of the thread's flow: a dropped connection („Verbindung unterbrochen · Piloti
+of the thread's flow: a dropped connection („Verbindung unterbrochen · Der Agent
 verbindet sich neu …", then „Wieder verbunden" for 2.4 s), or in a shared thread a colleague typing. Both used to
 live in the thread: the connection error as a card that collapsed out on
 reconnect, the typing line at the list's end, which bobbed the thread every
@@ -977,17 +1024,17 @@ as it does on a desk.
 
 ## Tests
 
-- Contract: every recorded turn in `shared/wire/v2/` is valid and is byte for
-  byte the frame the server writes (`tests/aiq_agent/common/test_wire_v2.py`,
-  `frontends/ui/src/adapters/api/wire-v2.spec.ts`).
+- Contract: every recorded turn in `contracts/wire/v2/` is valid and is byte for
+  byte the frame the server writes (`packages/agent/tests/common/test_wire_v2.py`,
+  `apps/workspace/ui/adapters/api/wire-v2.spec.ts`).
 - Producers and handler: prose deltas are coalesced, the snapshot and the
   retraction are emitted from the streamed call, `RUN_FINISHED` is persisted
   from `TurnResult`, and a cancelled turn persists its partial marked stopped
-  (`tests/aiq_agent/turn/`, `frontends/aiq_api/tests/test_chat_socket.py`).
+  (`packages/agent/tests/turn/`, `apps/agent-host/tests/test_chat_socket.py`).
 - Fold: every fixture turn folds to the expected view; a duplicate `seq` keeps
   identity and a gap is flagged; snapshot, retraction and terminal
   replacement; a card before its marker; a spectator starting mid-turn
-  (`frontends/ui/src/features/chat/lib/turn-fold.spec.ts`).
+  (`apps/workspace/bff/turns/turn-fold.spec.ts`).
 - Frontend: the whole-answer affordances (copy, unclaimed cards) wait for
   `isStreaming` to clear (`AgentResponse.spec.tsx`, "a streaming answer");
   `stable-overrides.spec.tsx` (a drawn diagram and an arrived card survive the

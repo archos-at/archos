@@ -1,0 +1,405 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { renderHook, act } from '@testing-library/react'
+import { useSessionUrl } from './use-session-url'
+import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
+import type { ChatStoreWithHydration } from '@/features/chat/store'
+import type { ChatMessage, Conversation } from '@/features/chat/types'
+
+const mockRouter = {
+  replace: vi.fn(),
+  push: vi.fn(),
+}
+
+const replacedUrl = vi.spyOn(window.history, 'replaceState')
+
+const mockPathname = '/'
+let mockSearchParams = new URLSearchParams()
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => mockRouter,
+  usePathname: () => mockPathname,
+  useSearchParams: () => mockSearchParams,
+}))
+
+const conversation = (overrides: Partial<Conversation> = {}): Conversation => ({
+  id: 'c-1',
+  userId: 'user-1',
+  title: 'Rettungswege',
+  messages: [],
+  createdAt: new Date('2026-07-29T08:00:00Z'),
+  updatedAt: new Date('2026-07-29T08:00:00Z'),
+  ...overrides,
+})
+
+const message = (): ChatMessage => ({
+  id: 'm-1',
+  role: 'user',
+  content: 'Wie breit muss der Fluchtweg sein?',
+  timestamp: new Date('2026-07-29T08:00:00Z'),
+})
+
+const mockChatStore = {
+  currentConversation: null as Conversation | null,
+  currentUserId: null as string | null,
+  conversations: [] as Conversation[],
+  serverConversationsLoaded: true as boolean,
+  selectConversation: vi.fn((id: string) => {
+    mockChatStore.currentConversation = mockChatStore.getUserConversations().find((c) => c.id === id) ?? null
+  }),
+  getUserConversations: vi.fn((): Conversation[] => []),
+} satisfies DeepPartial<ChatStoreWithHydration>
+
+vi.mock('@/features/chat/store', () => ({
+  useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) =>
+    selector ? selector(asStoreState<ChatStoreWithHydration>(mockChatStore)) : mockChatStore
+  ),
+}))
+
+describe('useSessionUrl', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSearchParams = new URLSearchParams()
+    mockChatStore.currentConversation = null
+    mockChatStore.currentUserId = null
+    mockChatStore.conversations = []
+    mockChatStore.serverConversationsLoaded = true
+    mockChatStore.getUserConversations.mockReturnValue([])
+  })
+
+  describe('initialization', () => {
+    test('returns updateSessionUrl and clearSessionUrl functions', () => {
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: false }))
+
+      expect(result.current.updateSessionUrl).toBeInstanceOf(Function)
+      expect(result.current.clearSessionUrl).toBeInstanceOf(Function)
+    })
+  })
+
+  test('writes the session into the URL without a server render, so the route skeleton never covers a chat that just began', () => {
+    mockChatStore.currentUserId = 'user-1'
+    mockChatStore.currentConversation = conversation({ id: 'just-created', messages: [message()] })
+    mockChatStore.getUserConversations.mockReturnValue([mockChatStore.currentConversation])
+
+    renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+    expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=just-created')
+    expect(mockRouter.replace).not.toHaveBeenCalled()
+    expect(mockRouter.push).not.toHaveBeenCalled()
+  })
+
+  describe('updateSessionUrl', () => {
+    test('adds session parameter to URL', () => {
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      act(() => {
+        result.current.updateSessionUrl('session-123')
+      })
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=session-123')
+    })
+
+    test('removes session parameter when null', () => {
+      mockSearchParams = new URLSearchParams('session=old-session')
+
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      act(() => {
+        result.current.updateSessionUrl(null)
+      })
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+
+    test('preserves other query parameters', () => {
+      mockSearchParams = new URLSearchParams('other=param')
+
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      act(() => {
+        result.current.updateSessionUrl('session-123')
+      })
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?other=param&session=session-123')
+    })
+  })
+
+  describe('clearSessionUrl', () => {
+    test('removes session parameter from URL', () => {
+      mockSearchParams = new URLSearchParams('session=old-session')
+
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      act(() => {
+        result.current.clearSessionUrl()
+      })
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+  })
+
+  describe('initial URL sync', () => {
+    test('selects conversation when session exists in URL', async () => {
+      mockSearchParams = new URLSearchParams('session=session-123')
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 'session-123', title: 'Test Session' }),
+      ])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('session-123')
+    })
+
+    test('a deep link keeps its session while its chat is being opened', () => {
+      mockSearchParams = new URLSearchParams('session=session-123')
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([conversation({ id: 'session-123' })])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('session-123')
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('clears invalid session from URL', async () => {
+      mockSearchParams = new URLSearchParams('session=invalid-session')
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 'session-123', title: 'Test Session' }),
+      ])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+
+    test('holds an unknown session id until the server list has been fetched', () => {
+      mockSearchParams = new URLSearchParams('session=s_shared_1')
+      mockChatStore.currentUserId = 'user-anna'
+      mockChatStore.serverConversationsLoaded = false
+      mockChatStore.getUserConversations.mockReturnValue([])
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(replacedUrl).not.toHaveBeenCalled()
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+
+      mockChatStore.conversations = [conversation({ id: 's_shared_1' })]
+      mockChatStore.serverConversationsLoaded = true
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 's_shared_1', title: 'Brandschutz Halle 3' }),
+      ])
+      rerender()
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('s_shared_1')
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('still clears a genuinely stale id once the server has answered', () => {
+      mockSearchParams = new URLSearchParams('session=s_deleted')
+      mockChatStore.currentUserId = 'user-anna'
+      mockChatStore.serverConversationsLoaded = false
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(replacedUrl).not.toHaveBeenCalled()
+
+      mockChatStore.serverConversationsLoaded = true
+      mockChatStore.conversations = [conversation({ id: 'other' })]
+      rerender()
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+
+    test('does nothing when not authenticated', async () => {
+      mockSearchParams = new URLSearchParams('session=session-123')
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 'session-123', title: 'Test Session' }),
+      ])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: false }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+    })
+
+    test('does nothing when no currentUserId', async () => {
+      mockSearchParams = new URLSearchParams('session=session-123')
+      mockChatStore.currentUserId = null
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 'session-123', title: 'Test Session' }),
+      ])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+    })
+
+    test('does nothing when no session in URL', async () => {
+      mockSearchParams = new URLSearchParams()
+      mockChatStore.currentUserId = 'user-1'
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('resuming the last session when the URL carries none', () => {
+    const conv = (over: Partial<Conversation> = {}): Conversation =>
+      conversation({ updatedAt: new Date(Date.now() - 60_000), messages: [message()], ...over })
+
+    test('opens the most recent session and puts it back in the URL', () => {
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'recent' })])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('recent')
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=recent')
+    })
+
+    test('a bare chat link reopens the chat open on this side, not the newest one (the phone’s Chat tab)', () => {
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.currentConversation = conv({ id: 'left', userId: 'u-1', updatedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) })
+      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'newer', userId: 'u-1' }), mockChatStore.currentConversation])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).toHaveBeenCalledWith('left')
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=left')
+    })
+
+    test('never reopens a chat of another side or another person', () => {
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.currentConversation = conv({ id: 'theirs', userId: 'u-2' })
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalledWith('theirs')
+
+      vi.clearAllMocks()
+      mockChatStore.currentConversation = conv({ id: 'project-chat', userId: 'u-1', projectId: 'p1' })
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalledWith('project-chat')
+    })
+
+    test('a person with no chat on this side gets an empty one', () => {
+      mockChatStore.currentUserId = 'u-1'
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('leaves a stale session alone — a new day starts fresh', () => {
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.getUserConversations.mockReturnValue([
+        conv({ id: 'stale', updatedAt: new Date(Date.now() - 36 * 60 * 60 * 1000) }),
+      ])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('does not resume for a signed-out visitor', () => {
+      mockChatStore.currentUserId = null
+      mockChatStore.getUserConversations.mockReturnValue([conv({ id: 'recent' })])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: false }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('„Neuer Chat“ (?new=1) wins over resuming the last chat', () => {
+    const recent = (): Conversation =>
+      conversation({ id: 'recent', updatedAt: new Date(Date.now() - 60_000), messages: [message()] })
+
+    test('arriving with ?new=1 neither resumes the last chat nor writes the URL', () => {
+      mockSearchParams = new URLSearchParams('new=1')
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.getUserConversations.mockReturnValue([recent()])
+
+      renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('once the new-chat flow drops ?new=1, the empty draft stays and the old chat is not reopened', () => {
+      mockSearchParams = new URLSearchParams('new=1')
+      mockChatStore.currentUserId = 'u-1'
+      mockChatStore.getUserConversations.mockReturnValue([recent()])
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      mockSearchParams = new URLSearchParams()
+      rerender()
+
+      expect(mockChatStore.selectConversation).not.toHaveBeenCalled()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('never writes ?new=1 back next to a session, so the next „Neuer Chat“ link is a real change', () => {
+      mockSearchParams = new URLSearchParams('new=1&tab=files')
+      const { result } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      act(() => result.current.updateSessionUrl('s-1'))
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?tab=files&session=s-1')
+    })
+  })
+
+  describe('URL sync on conversation change', () => {
+    test('updates URL when current conversation changes', async () => {
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.currentConversation = conversation({ id: 'session-123' })
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      rerender()
+
+      mockChatStore.currentConversation = conversation({ id: 'session-456' })
+      rerender()
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/?session=session-456')
+    })
+
+    test('Back to another chat leaves the URL to the page, which opens that chat (the #185 loop)', () => {
+      const a = conversation({ id: 'chat-a' })
+      const b = conversation({ id: 'chat-b' })
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.getUserConversations.mockReturnValue([a, b])
+      mockSearchParams = new URLSearchParams('session=chat-b')
+      mockChatStore.currentConversation = b
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      rerender()
+      replacedUrl.mockClear()
+
+      mockSearchParams = new URLSearchParams('session=chat-a')
+      rerender()
+      expect(replacedUrl).not.toHaveBeenCalled()
+
+      mockChatStore.currentConversation = a
+      rerender()
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
+    test('clears URL when conversation is cleared', async () => {
+      mockSearchParams = new URLSearchParams('session=session-123')
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.currentConversation = conversation({ id: 'session-123' })
+      mockChatStore.getUserConversations.mockReturnValue([
+        conversation({ id: 'session-123', title: 'Test Session' }),
+      ])
+
+      const { rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+
+      rerender()
+
+      mockChatStore.currentConversation = null
+      rerender()
+
+      expect(replacedUrl).toHaveBeenCalledWith(null, '', '/')
+    })
+  })
+})

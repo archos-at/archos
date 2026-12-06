@@ -1,6 +1,6 @@
 # LLM providers — the OpenAI-compatible, agnostic model
 
-> GRID is not tied to any LLM vendor. Any OpenAI-compatible endpoint is a valid
+> The agent is not tied to any LLM vendor. Any OpenAI-compatible endpoint is a valid
 > provider, selected entirely by configuration. See also
 > [ADR-0010](../adr/0010-llm-agnostic-openai-compatible.md).
 
@@ -9,7 +9,7 @@
 No vendor is hard-coded in application logic. The active LLM and embedding
 provider is chosen in the **workflow config** (`configs/*.yml`) by setting an
 OpenAI-compatible `base_url`, a `model_name`, and an API-key env var. Because the
-NeMo Agent Toolkit's LLM/embedder providers speak the OpenAI wire format, this
+agent runtime's LLM/embedder providers (NeMo Agent Toolkit) speak the OpenAI wire format, this
 covers a wide range of backends with **no code change**:
 
 - Managed aggregators (OpenRouter)
@@ -55,29 +55,17 @@ Every agent names its models by `llms:` key, never by model id, so pointing a
 role at another model is a config edit and never a Python one. Each key must
 exist under `llms:`.
 
-Deep research (`deep_research_agent`, `src/aiq_agent/agents/deep_researcher/register.py`)
-binds one model per role:
-
-| Config field | `LLMRole` | Agent group an admin re-points |
-|---|---|---|
-| `orchestrator_llm` (required) | `ORCHESTRATOR`, and the default for every role left unset | `deep_research` |
-| `source_router_llm` | `ROUTER` | `deep_research_router` |
-| `researcher_llm` | `RESEARCHER` | `deep_research` |
-| `planner_llm` | `PLANNER` | `deep_research` |
-| `writer_llm` | `REPORT_WRITER` | `deep_research` |
-
-There is no generic `llm` field on deep research, so changing
-`orchestrator_llm` moves every role you did not set. Piloti reads `llm:`
-(`research_llm`). The clarify step is configured by the `clarifier:` block on
-`chat_deepresearcher_agent` (`ClarifierSettings` in
-`src/aiq_agent/agents/piloti/clarify.py`): `llm` asks the questions and
-`planner_llm` writes the plan, falling back to `llm` when unset.
+The chat agent and the background job read `llm:` (`research_llm`) on the `shallow_research`
+agent group, and `claim_judge_llm` (`follow_ups_llm`) for the answer check
+that grades each answer against everything its turn registered (ADR-0139),
+resolved per turn on the `follow_ups` agent group and bound to temperature 0.
+The clarify step and deep research are retired (ADR-0201); their agent groups stay stored
+and unread.
 
 ## Runtime per-org model overrides (ADR-0014)
 
 The YAML remains the *default* layer. On top of it, org admins can re-point
-each **agent group** (clarifier, research, deep research,
-deep-research router, memory reflection) at a different OpenRouter model at
+each **model slot** (agent, small, vision) at a different OpenRouter model at
 runtime — per tenant, versioned, validated against the OpenRouter catalog,
 no restart. The BFF forwards the active configuration as the
 `x-grid-model-overrides` header on the WS upgrade; the backend applies it
@@ -90,6 +78,22 @@ Every generation's cost is metered into the `llm_usage_events` ledger and
 bounded by per-org/member/project budgets — see
 [`usage-budgets.md`](usage-budgets.md) (ADR-0015).
 
+## Where a call is processed (ADR-0167)
+
+Every model call is routed and recorded by `common/residency.py`, called from both seams: the httpx
+transport in `common/openrouter.py` (embeddings, vision, reranking, summaries, titles, decisions, the
+distiller, dictation) and the chat-request contract in `common/llm_factory.py` (every chat model).
+The data-flow register places each host (`endpoints` in `configs/subprocessors/openrouter.yaml`:
+`eu.openrouter.ai` in `EU`, `openrouter.ai` in `US`), and every generation carries
+`processing_location`, `subprocessor` and `processing_location_compliant` as observation metadata.
+
+With `RESIDENCY_CELL` unset (the default) nothing is rewritten or refused. With a cell
+(`configs/residency/cells.yaml`) the transport rewrites `openrouter.ai` to `eu.openrouter.ai`, refuses
+any host outside the zone before sending, and zero data retention cannot be switched off. The chat
+models cannot be rewritten per call (their client is built at boot), so a cell sets
+`OPENROUTER_BASE_URL=https://eu.openrouter.ai/api/v1`, which every `llms` entry of
+`configs/config_oib_openrouter.yml` reads; the boot check refuses a cell without it.
+
 ## Caveats
 
 - Prompts are tuned against the reference model; very different models may need
@@ -97,23 +101,71 @@ bounded by per-org/member/project budgets — see
 - A blank or `${VAR}`-literal key (a common `env_file` interpolation mistake) is
   treated as **unset** by the config-validation guard, failing fast rather than
   sending unauthenticated requests.
-- The legacy Kimi config (`config_grid_oib.yml`) is **unmaintained/broken** — do
+- The legacy Kimi config is **unmaintained/broken** — do
   not use it as a starting point; base new configs on the OpenRouter reference.
-- No call site sets provider prompt-caching hints on static prompt prefixes
-  (orchestrator/planner/researcher/writer system prompts, tool registry,
-  source registry) — every LLM call resends them in full. See
-  [`scaling-review-2026-07.md`](scaling-review-2026-07.md) §6.1 for the cost
-  impact. On the deep-research graph specifically, provider caching used to
-  be further undercut by `ToolResultPruningMiddleware` shifting message
-  bytes on nearly every model call; that truncation is now monotonic
-  (2026-07-16, `0b5d29d`), removing that specific defeat — see
-  `src/aiq_agent/agents/deep_researcher/README.md` "Known limitations" — but
-  no provider caching hints are actually set yet, so this remains an open
-  cost lever regardless.
+- **Prompt caching** is set per call in `common/prompt_caching.py`, through
+  `llm_factory.prepare_request`, on every OpenRouter call of an agent: a
+  `session_id` + `prompt_cache_key` so a turn's calls land on the endpoint that
+  holds the cache, and for `anthropic/*` models a top-level `cache_control`,
+  because Claude caches nothing unless asked. A chat turn (`ChatAgent.run`
+  opens the scope with `begin_stable_prefix`) is keyed by the org, the model
+  and the static system prompt alone, never the tools or the turn, and its
+  `session_id` is the conversation id, so every round and every turn of a
+  conversation routes to the same endpoint and every conversation of an org
+  shares the key. Its requests carry block `cache_control` breakpoints on the
+  system prompt, on the conversation context and on the last message (moved
+  each round; `with_tail_breakpoint`, and `keep_tool_breakpoint` puts it back on
+  a tool result after langchain-openai's sanitizer drops it), three of
+  Anthropic's four; OpenRouter translates them per provider. They go to every
+  OpenRouter family and are stripped only off OpenRouter; the top-level marker is
+  left out where the last message carries one. Until 2026-10-27 that field was
+  missing and 60 M Claude prompt tokens in 30 days were all billed at full
+  price; the OpenAI models, which cache on their own, were at 51 %. Read the
+  share per model from `llm_usage_hourly` (`cached_tokens / prompt_tokens`);
+  the „Costs and budgets (prod)" alert fires when Claude's drops to near zero.
+- **Where the chat cache misses (measured 2026-11-04, production, 10 days of
+  `openai/gpt-6.1-terra`).** A chat turn makes 3.65 calls on average; the first
+  sends about 37 k prompt tokens and each later round adds about 8.3 k. If the
+  first call of every turn is cold and every later round re-reads all but its
+  new tokens, the miss share is (37 k + 2.65 × 8.3 k) / 197 k ≈ 30 %, which
+  is the 70 % cache share the ledger shows. That share fits a conversation
+  whose cache carries little or nothing across turns, but it does not say which
+  calls hit. Two more signals point the same way: hours with five or more turns
+  by one person reached a 72 % share where a carried prefix would give about
+  86 %, though 87 of 101 follow-up turns came within 30 minutes of the previous
+  one (median 129 s); and driven through the code that builds the requests, a
+  follow-up repeats 31 % of what the previous turn last sent
+  (the agent's `test_cross_turn_prefix_deep.py`), because the turn context
+  is not stored and the history window moves every turn. OpenAI bills a cache
+  write at 1.25x input from GPT-5.6 on, so a cold first call costs more than an
+  uncached one used to. The per-answer carry is measured from the first agent
+  call of each answer (`chat_cross_turn_cache_carry` in PostHog).
+- **What closed the cross-turn miss (2026-11-10, slice Q1, not yet measured in
+  production).** No cache entry was ever written at the end of the bytes every
+  turn shares, because a provider writes only at a breakpoint and the only one
+  was the automatic marker at each request's tail. The chat system prompt now
+  carries a block breakpoint (`common/prompt_caching.py`), which is why
+  `research_llm` runs on Chat Completions: the Responses API drops per-block
+  `cache_control`. The project and office context sits right after it with a
+  breakpoint of its own, and history is pruned and trimmed in steps (ADR-0177);
+  `test_cross_turn_prefix_deep.py` measures the request builders, and the ledger's
+  `cache_write_tokens` says what each call wrote.
+- **What zero data retention leaves open on price (2026-11-04,
+  `/api/v1/endpoints/zdr`).** Only Azure serves `openai/gpt-6.1-terra` and
+  `openai/gpt-6-luna` with zero data retention; `azure/eu` lists 20 % above
+  the global `azure` endpoint (terra $1.20 vs $1.00 per M input), and the EU
+  Claude endpoints 10 % above global. `openai/flex` (half price) and OpenAI's
+  own endpoint are not ZDR, so `service_tier: "flex"` cannot serve a ZDR call.
+  OpenRouter's Batch API (2026-09-22, about half price) keeps inputs and
+  results for 30 days, which ZDR rules out too. The cheaper routes are therefore
+  data-residency decisions, not request flags.
 - **LLM request timeouts — fixed 2026-07-16 (`590ba1a`).** Every `llms.*`
   block in `configs/config_oib_openrouter.yml` now sets `request_timeout`
   (60–180 s depending on role) and `max_retries: 2`, so an unresponsive
   upstream call can no longer hang a run indefinitely at the HTTP layer.
+  `deep_orchestrator_llm` is the exception at `request_timeout: 600` and
+  `max_retries: 1`: it writes the report, and a 180 s bound ended exactly the
+  long German reports with a generic provider error.
   This is in addition to, not a replacement for, card generation's 30 s
   app-level timeout. `DeepResearcherAgent` additionally gained a wall-clock
   `max_run_seconds` budget (config key, default 2400 s; `0` disables) around
@@ -123,74 +175,51 @@ bounded by per-org/member/project budgets — see
   client-level `max_retries` in the YAML dropped from 5–10 to a uniform `2`
   across every role (`configs/config_oib_openrouter.yml`). The deep-research
   middleware retry predicates were also narrowed: `ModelRetryMiddleware`
-  (`agents/deep_researcher/factory.py`) now retries only rate limits,
+  (the retired deep researcher's factory) now retries only rate limits,
   timeouts, transport errors, and 5xx (`_is_transient_model_error`) instead
   of any exception, and `SelectiveToolRetryMiddleware`
-  (`agents/deep_researcher/custom_middleware.py`) retries on anything except
+  (its custom middleware) retries on anything except
   `ValueError` — the model's own "invalid input" signal, which a retry can
   never fix. Retries across the three layers (client, model middleware, tool
   middleware) are still independent and uncoordinated (no shared budget or
   deadline), but the worst case per logical turn is now on the order of a
   handful of attempts, not ~33. See
-  [`scaling-review-2026-07.md`](scaling-review-2026-07.md) §6.3 for the
+  [`docs/audit/scaling-review-2026-07.md`](../audit/scaling-review-2026-07.md) §6.3 for the
   cross-run multiplication this still doesn't address (bounded fan-out, not
   a shared retry budget).
-- **`api_type: responses` is a per-ROLE opt-in, not a fleet default
-  (ADR-0048).** `LLMBaseConfig.api_type` (`chat_completion` | `responses`) is
-  already understood by NAT: `nat.plugins.langchain.llm.openai_langchain`
-  builds `ChatOpenAI(use_responses_api=True, use_previous_response_id=True)`
-  when it is `responses`. The one app-side adjustment is `llm_factory.disable_previous_response_id`, which turns the response handle off for OpenRouter targets: its Responses API is stateless and rejects a non-null `previous_response_id` with a 400. Only roles
-  that require a Responses-only capability set it — today that is
-  `research_llm` when `shallow_research_agent.deferred_tool_loading` is
-  enabled, because OpenRouter's server-side tool search has no Chat
-  Completions equivalent. Enabling that feature without this line fails the
-  workflow build deliberately (`verify_deferred_tool_loading`) rather than
-  sending the tool schemas anyway. Every other role stays on the default;
-  `configs/config_grid_oib.yml` (Kimi, Chat Completions) cannot use either.
-- **`api_type: responses` is necessary but NOT sufficient — deferral is gated
-  per MODEL (ADR-0048).** The endpoint decides whether the *client* can express
-  OpenRouter's `tool_search` + `namespace` shape; whether the model on the other
-  end accepts it is a separate question, and the per-org override seam
-  (ADR-0014, `model_overrides`) changes that model per request — after the
-  build-time probe has run. So `bind_tools_deferred` also consults
-  `model_supports_deferred_tool_loading`, which requires two independent
-  conditions: the model is cleared for the shape (`deferred_tool_loading.models`
-  — `deny`, then `allow`, then `provisional`, then a cached probe verdict), and
-  it clears `deferred_tool_loading.min_intelligence_index` (default 50, from
-  Artificial Analysis's `intelligence_index`; an unscored model fails it).
-  Measured facts worth not re-deriving:
-  - **Capability tracks neither vendor nor quality.** `anthropic/claude-sonnet-4.5`
-    and Claude generally carry the shape; `openai/gpt-4o-mini` 400s. `x-ai/grok-4.6`
-    scores 60.9 and cannot defer; `google/gemini-3.5-flash` at 52.0 can. A
-    vendor-prefix or "use the best model" rule is wrong in both directions.
-  - **`supported_parameters` cannot answer it.** No `tool_search` /
-    `defer_loading` / `namespace` token exists in that vocabulary across all 411
-    models, and every model measured advertises `tools` — including the ones
-    that reject the shape.
-  - **Some models have no stable answer.** `meta-llama/llama-3.3-70b-instruct`
-    returned 200-and-defers 5 times in 6 and 422 once; OpenRouter spreads it
-    over provider endpoints that disagree. Denied for unreliability, not
-    incapacity.
-  - **A transient error is not a verdict.** Only 400/422 caches "unsupported";
-    5xx/408/429/timeouts leave the model re-probable. A 403 account gate
-    (`meta/muse-spark-1.1`: "requires 18+ age confirmation") must never be cached
-    as a capability answer.
-  None of this can fail a request or a build — every "no" means *bind the full
-  schemas*, i.e. the pre-ADR-0048 behaviour. The gate is scoped to
-  `shallow_research_agent` and lives on its per-agent settings object, never in
-  module scope: it is not, and must not become, a fleet-wide model policy.
-  Since ADR-0052 Piloti binds its full tool set on every turn,
-  greetings included, so this gate is what keeps the per-turn schema floor
-  from growing with the tool list.
+- **`api_type: responses` is a per-ROLE opt-in, not a fleet default.**
+  `LLMBaseConfig.api_type` (`chat_completion` | `responses`) is already
+  understood by the agent runtime: `nat.plugins.langchain.llm.openai_langchain` builds
+  `ChatOpenAI(use_responses_api=True, use_previous_response_id=True)` when it
+  is `responses`. The one app-side adjustment is
+  `llm_factory.disable_previous_response_id`, which turns the response handle
+  off for OpenRouter targets: its Responses API is stateless and rejects a
+  non-null `previous_response_id` with a 400. Today only `research_llm` sets
+  it. It was switched on for OpenRouter's deferred tool loading (ADR-0048),
+  which was off from 2026-09-25 and whose code was removed on 2026-10-27; a
+  standards-based tool search replaces it in its own change. The line stays
+  until the answer suite has measured Chat Completions for this role, because
+  the transport of every research call is not a change to make as a side
+  effect. Every other role stays on the default.
+- **Deferral did not save tokens on any model measured (ADR-0048,
+  2026-09-23).** Every model probed echoed `defer_loading` and billed the
+  deferred schemas in full; capability tracked neither vendor nor quality, and
+  OpenRouter's `supported_parameters` has no token for it. The measurements
+  are in the ADR; a new tool search starts from them rather than re-deriving
+  them. Since ADR-0052 the agent binds its full tool set on every turn, greetings
+  included, and since 2026-11-30 scope no longer narrows it: a tool the turn
+  cannot use (`ifc_*` without a project or model) stays bound and its call is
+  refused with the reason (`turn_tools.scope_refusals`), so every turn of an
+  org sends byte-identical tools.
 - `reasoning_effort` is a **native** `ChatOpenAI` field
   (`langchain_openai`'s `BaseChatOpenAI.reasoning_effort`), not something
-  routed through `extra_body`: NAT's `OpenAIModelConfig` allows extra YAML
+  routed through `extra_body`: the runtime's `OpenAIModelConfig` allows extra YAML
   keys (`model_config = ConfigDict(..., extra="allow")`) and the LangChain
   client picks the field up directly, translating it to the provider's
   native `reasoning` payload shape where needed (e.g. OpenRouter). No app
   code shuttles it manually — worth knowing so it isn't mistaken for one of
   the `extra_body`-routed OpenRouter-specific knobs (see
-  `aiq_agent.common.llm_factory`).
+  `agent.common.llm_factory`).
 - **Reasoning-effort contract (2026-07-16, `590ba1a`).** Every shipped
   config's `reasoning_effort` value is now drawn from OpenRouter's *standard*
   vocabulary — `none`/`minimal`/`low`/`medium`/`high`/`xhigh` (the reference config

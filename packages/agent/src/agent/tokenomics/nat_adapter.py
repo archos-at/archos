@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import ast
+import json
+import logging
+from dataclasses import dataclass
+from dataclasses import field
+from typing import Any
+
+from .pricing import PricingRegistry
+from .profile import PHASE_ORCHESTRATOR
+from .profile import PHASE_PLANNER
+from .profile import PHASE_RESEARCHER
+from .profile import PhaseStats
+from .profile import RequestProfile
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class _TaskWindow:
+    uuid: str
+    subagent_type: str  # "planner-agent" | "researcher-agent"
+    start_ts: float
+    end_ts: float = field(default=0.0)
+
+    @property
+    def phase(self) -> str:
+        if self.subagent_type == "planner-agent":
+            return PHASE_PLANNER
+        return PHASE_RESEARCHER  # any other subagent_type → researcher-phase
+
+
+def _extract_subagent_type(raw_input: Any) -> str | None:
+    if isinstance(raw_input, dict):
+        return raw_input.get("subagent_type")
+    if isinstance(raw_input, str):
+        try:
+            parsed = ast.literal_eval(raw_input)
+            if isinstance(parsed, dict):
+                return parsed.get("subagent_type")
+        except Exception:
+            pass
+        for candidate in ("planner-agent", "researcher-agent"):
+            if candidate in raw_input:
+                return candidate
+    return None
+
+
+def _build_task_windows(steps: list[dict]) -> list[_TaskWindow]:
+    open_windows: dict[str, _TaskWindow] = {}
+    closed: list[_TaskWindow] = []
+
+    for step in steps:
+        payload = step["payload"]
+        event_type = payload["event_type"]
+        name = payload.get("name", "")
+        uuid = payload["UUID"]
+        ts = payload["event_timestamp"]
+
+        if event_type == "TOOL_START" and name == "task":
+            raw_input = (payload.get("data") or {}).get("input")
+            subagent_type = _extract_subagent_type(raw_input)
+            if subagent_type:
+                open_windows[uuid] = _TaskWindow(uuid=uuid, subagent_type=subagent_type, start_ts=ts)
+            else:
+                logger.debug("task TOOL_START missing subagent_type, uuid=%s", uuid)
+
+        elif event_type == "TOOL_END" and name == "task":
+            win = open_windows.pop(uuid, None)
+            if win is not None:
+                win.end_ts = ts
+                closed.append(win)
+
+    if open_windows:
+        logger.warning("%d task windows never closed (truncated trace?)", len(open_windows))
+
+    return closed
+
+
+def _infer_phase(ts: float, windows: list[_TaskWindow]) -> str:
+    for win in windows:
+        if win.start_ts <= ts <= win.end_ts:
+            return win.phase
+    return PHASE_ORCHESTRATOR
+
+
+def _parse_request(request_index: int, steps: list[dict], pricing: PricingRegistry) -> RequestProfile:
+
+    wf_start_ts = wf_end_ts = 0.0
+    question = ""
+    for step in steps:
+        payload = step["payload"]
+        et = payload["event_type"]
+        if et == "WORKFLOW_START":
+            wf_start_ts = payload["event_timestamp"]
+            question = (payload.get("data") or {}).get("input") or ""
+        elif et == "WORKFLOW_END":
+            wf_end_ts = payload["event_timestamp"]
+
+    duration_s = max(0.0, wf_end_ts - wf_start_ts)
+
+    task_windows = _build_task_windows(steps)
+
+    phase_model_stats: dict[tuple[str, str], PhaseStats] = {}
+    model_call_counters: dict[str, int] = {}
+    llm_call_events: list[dict] = []
+    tool_call_events: list[dict] = []
+    tool_calls: dict[str, int] = {}
+    tool_start_times: dict[str, tuple[str, float]] = {}  # uuid -> (name, start_ts)
+
+    for step in steps:
+        payload = step["payload"]
+        et = payload["event_type"]
+        uuid = payload["UUID"]
+        ts = payload["event_timestamp"]
+
+        if et == "TOOL_START":
+            name = payload.get("name") or "unknown"
+            tool_start_times[uuid] = (name, ts)
+
+        elif et == "TOOL_END":
+            name = payload.get("name") or "unknown"
+            tool_calls[name] = tool_calls.get(name, 0) + 1
+            dur_s = 0.0
+            if uuid in tool_start_times:
+                _, start_ts = tool_start_times.pop(uuid)
+                dur_s = max(0.0, ts - start_ts)
+            tool_price = pricing.get_tool(name)
+            tool_call_events.append(
+                {
+                    "tool": name,
+                    "dur_s": round(dur_s, 3),
+                    "cost_usd": tool_price.cost_per_call,
+                }
+            )
+
+        elif et == "LLM_END":
+            span_ts = payload.get("span_event_timestamp", ts)
+            model = payload.get("name") or "unknown"
+            usage = (payload.get("usage_info") or {}).get("token_usage") or {}
+
+            prompt_tokens = usage.get("prompt_tokens", 0)
+            cached_tokens = usage.get("cached_tokens", 0)
+            completion_tokens = usage.get("completion_tokens", 0)
+            reasoning_tokens = usage.get("reasoning_tokens", 0)
+
+            dur_s = max(0.0, ts - span_ts)
+            tps = completion_tokens / dur_s if dur_s > 0 else 0.0
+
+            phase = _infer_phase(ts, task_windows)
+            key = (phase, model)
+
+            if key not in phase_model_stats:
+                phase_model_stats[key] = PhaseStats(phase=phase, model=model)
+
+            try:
+                price = pricing.get(model)
+                cost = price.cost(prompt_tokens, cached_tokens, completion_tokens)
+                savings = price.cache_savings(cached_tokens)
+            except KeyError:
+                logger.warning("No price for model %r — cost will be 0", model)
+                cost = savings = 0.0
+
+            ps = phase_model_stats[key]
+            ps.llm_calls += 1
+            ps.prompt_tokens += prompt_tokens
+            ps.cached_tokens += cached_tokens
+            ps.completion_tokens += completion_tokens
+            ps.cost_usd += cost
+            ps.cache_savings_usd += savings
+
+            call_idx = model_call_counters.get(model, 0)
+            model_call_counters[model] = call_idx + 1
+
+            llm_call_events.append(
+                {
+                    "uuid": uuid,
+                    "isl": prompt_tokens,
+                    "osl": completion_tokens,
+                    "cached": cached_tokens,
+                    "reasoning": reasoning_tokens,
+                    "dur_s": round(dur_s, 3),
+                    "tps": round(tps, 2),
+                    "model": model,
+                    "phase": phase,
+                    "call_idx": call_idx,
+                }
+            )
+
+    phases = list(phase_model_stats.values())
+    total_tool_cost_usd = sum(ev["cost_usd"] for ev in tool_call_events)
+    return RequestProfile(
+        request_index=request_index,
+        question=question,
+        duration_s=duration_s,
+        phases=phases,
+        tool_calls=tool_calls,
+        llm_call_events=llm_call_events,
+        tool_call_events=tool_call_events,
+        total_llm_calls=sum(p.llm_calls for p in phases),
+        total_prompt_tokens=sum(p.prompt_tokens for p in phases),
+        total_cached_tokens=sum(p.cached_tokens for p in phases),
+        total_completion_tokens=sum(p.completion_tokens for p in phases),
+        total_cost_usd=sum(p.cost_usd for p in phases),
+        total_tool_cost_usd=total_tool_cost_usd,
+        total_cache_savings_usd=sum(p.cache_savings_usd for p in phases),
+    )
+
+
+def parse_trace(path: str, pricing: PricingRegistry) -> list[RequestProfile]:
+    with open(path) as f:
+        data = json.load(f)
+
+    profiles = []
+    for item in data:
+        idx = item.get("request_number", len(profiles))
+        steps = item.get("intermediate_steps", [])
+        try:
+            profiles.append(_parse_request(idx, steps, pricing))
+        except Exception:
+            logger.exception("Failed to parse request %d — skipping", idx)
+
+    return profiles

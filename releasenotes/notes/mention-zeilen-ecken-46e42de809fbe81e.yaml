@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-24
+fixes:
+  - >
+    The rows in the @-mention and /-command lists now round their corners to
+    match the list around them.

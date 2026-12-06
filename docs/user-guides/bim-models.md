@@ -1,12 +1,12 @@
 # IFC models: the building in your project
 
-> For architects and Bauträger using Piloti. What happens when you upload an IFC
+> For architects and Bauträger using ARCHOS. What happens when you upload an IFC
 > file, what the model gives you, and — just as important — what it does not
 > cover.
 
 ## Uploading a model
 
-Drop a `.ifc` (or `.ifczip`) into **Files**, exactly like a PDF. Piloti does not
+Drop a `.ifc` (or `.ifczip`) into **Files**, exactly like a PDF. ARCHOS does not
 treat it like a PDF: it reads the model, indexes every element with its
 properties, quantities, materials and classifications, and writes a summary of
 the building into the knowledge base.
@@ -34,7 +34,7 @@ refused by name rather than one of them being picked for you.
 
 ## Opening a model from Files
 
-An `.ifc` opens like every other file — click it in **Dateien** and the preview
+An `.ifc` opens like every other file — click it in **Ablage** and the preview
 shows the **building**, turnable, in the pane where a PDF shows its pages.
 
 The column beside it leads with **Aus dem Modell**: storeys, Bauteile, Räume,
@@ -51,14 +51,14 @@ the page would default to) in the model page below.
 While the model is still being read the preview says so, and a file whose
 extraction failed says that instead — the two are never the same message.
 
-## Models in the Büroablage
+## Models in the Bürobibliothek
 
-The same preview opens in the org-wide **Büroablage**: an `.ifc` uploaded there
+The same preview opens in the org-wide **Bürobibliothek**: an `.ifc` uploaded there
 shows the building and its **Aus dem Modell** figures exactly as it does in a
-project's Dateien. Only **Im Modellbereich öffnen** is missing, because the
-model page belongs to a project and the Büroablage sits above all of them — a
-Büroablage model is reachable from any project's Dateien through `?model=`, since
-the Büroablage is shared by every project.
+project's Ablage. Only **Im Modellbereich öffnen** is missing, because the
+model page belongs to a project and the Bürobibliothek sits above all of them — a
+Bürobibliothek model is reachable from any project's Ablage through `?model=`, since
+the Bürobibliothek is shared by every project.
 
 ## The model page
 
@@ -67,7 +67,7 @@ below lives behind one button in the dock — **Details & Prüfung** — which o
 a drawer on the right holding five tabs. The building stays on screen behind
 it; the drawer is a panel over the model, not a page beside it.
 
-The top-right chrome is the same file chrome as Dateien: **Ask Piloti** (the
+The top-right chrome is the same file chrome as the Ablage: **Ask ARCHOS** (the
 building is the chat subject), and — when collaboration is on — who is
 responsible, with the same assign popover as a PDF. Rename and delete stay in
 the ⋯ menu next to those.
@@ -146,7 +146,7 @@ Three details that matter in practice:
   open, and the comment says so — a signature does not silently follow the
   building into its next version.
 
-There is no snapshot image in the file. Piloti renders your model in the
+There is no snapshot image in the file. ARCHOS renders your model in the
 browser, so the server has no camera to take one with, and a blank thumbnail
 would read as "nothing to see here".
 
@@ -304,6 +304,77 @@ something you send, not something you talk someone through. **Ansicht kopieren**
 copies the current one. That is what makes "the third wall on the left in the
 ground floor" unnecessary: you send the wall.
 
+### Annotations on the model
+
+The 3D view has **Annotations**. On a phone it is in **More**. Turn and cut the
+model to what you want to point out, select the elements it is about, and
+choose **Annotate this view**. ARCHOS keeps the camera, the section, what is
+selected and what is hidden, and a picture of the view. You then write the
+annotation as on a drawing: kind, text, Zuständige and Frist.
+
+It is the same Anmerkung as on a plan. It has the same inbox row, Frist
+reminder, mentions, thread and Protokoll, and it appears in the project's
+Offene Punkte. Its number pin sits in the model. **Go to view** brings back
+the camera, the cut and the selection. If the model no longer has some of the
+elements, ARCHOS says how many are missing instead of hiding it. A link to
+one annotation (`?mark=`) opens the model at that view.
+
+When the model gets a new Fassung, an open annotation can go on with it, the
+same way as on a drawing. Its view keeps the camera and the cut, but only the
+elements the new model still has. The earlier view stays in the annotation's
+history.
+
+### Annotations as BCF
+
+**BCF** in the annotation list exchanges the annotations with Revit, ArchiCAD,
+Solibri, BIMcollab and any other tool that reads BCF.
+
+- **Download** writes the open annotations, or all of them, as a `.bcfzip`.
+  Choose BCF 2.1, which most tools read, or 3.0. Each annotation becomes a
+  topic with its replies as comments, its views with their pictures, its
+  Zuständige by email and its Frist. Annotations the agent only proposed stay in
+  the office.
+- **Import a BCF file …** brings a file back. A topic ARCHOS already has, one
+  it exported or one imported before, gets only the comments and views it
+  lacks. It also closes the annotation if the file closed the topic after the
+  last change here. A file never reopens an annotation: if the other tool still
+  says open, ARCHOS keeps its own status and says so. A new topic
+  becomes a new annotation. Nothing is imported twice, so importing the same
+  file again changes nothing. The summary says how many topics are new,
+  updated, unchanged or skipped, and names the annotations worth a look: a
+  status kept here, an assignee or due date not taken, elements the model
+  lacks, something shortened or a picture left out. It also warns when the
+  file was made for another IFC model.
+- The scope shows how many annotations it holds. When none is open, choose
+  all annotations to download the closed ones.
+
+**A BCF file in the project's files.** BCF files usually arrive by mail or get
+dropped into **Files**. A `.bcfzip` (or `.bcf`) is kept there like any file,
+under the same flag as IFC models, but ARCHOS does not read it as a document:
+it is stored, not indexed. Opened, it shows as a BCF file with
+**Bring onto _model_**. With one model in the project, that button brings the
+topics straight onto it; with several, you choose the model; with none, ARCHOS
+says to upload the model first. It is the same import as **Import a BCF file …**
+in the annotation list, with the same summary, and **Open annotations** in the
+summary opens the model at the first annotation the file made or added to.
+The agent can do the same: it proposes the import, and it runs when you accept.
+
+**What does not come across:**
+
+- A topic without a view is skipped, because an annotation on the model needs
+  a place.
+- Someone who is not in the office, or who may not open the model, is not made
+  the Zuständige. Their name is shown under the annotation's first message,
+  with any type, status or due date ARCHOS could not take as the file had it.
+  Topics and comments come in under the name of whoever imported them, with
+  the original author and date shown as „Name (BCF)“.
+- A file brings at most 500 topics, and each topic its newest 10 views.
+- BCF 2.1 allows a field of view only from 45 to 60 degrees. A wider view goes
+  out narrower, and 3.0 keeps it.
+- ARCHOS has not yet opened its own files in ArchiCAD, Revit or Solibri. The
+  files follow the buildingSMART schemas, and every export is checked against
+  them.
+
 ## Asking questions in chat
 
 Once a model is readable, an empty chat in that project offers two questions
@@ -358,7 +429,7 @@ silent. Elements assigned to no storey are missing from every per-storey figure.
 Rooms with no published area make an area total quietly short. None of that stops
 an answer from appearing; it stops the answer from being true.
 
-So Piloti checks the model once and reports what it finds, grouped into five
+So ARCHOS checks the model once and reports what it finds, grouped into five
 stages:
 
 | Stage | Looks for |
@@ -382,7 +453,7 @@ it appears only when it applies.
 ## Revisions
 
 Upload `Haus-A_V2.ifc` next to `Haus-A.ifc` and the **Revisionen** tab shows them
-as one series rather than two files. Piloti reads the revision marker out of the
+as one series rather than two files. ARCHOS reads the revision marker out of the
 file name — `_V2`, `-rev3`, `(2)`, a trailing date stamp — so the sequence
 appears without anyone maintaining it. Names that are merely similar are *not*
 merged: `Bauteil 2.ifc` and `Bauteil 3.ifc` stay two buildings, because reporting
@@ -419,7 +490,7 @@ every internal number in the file is different. What you get is:
 This is the question two file versions cannot answer: a drawing redone from a changed
 model looks different everywhere and identical where it matters.
 
-## What Piloti does not do with your model
+## What ARCHOS does not do with your model
 
 - **It never changes it.** There is no authoring, no repair and no migration
   path. The file you uploaded is the file that stays.

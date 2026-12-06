@@ -1,0 +1,513 @@
+import base64
+import json
+from pathlib import Path
+
+import pytest
+from agent_testing.envelope import SECRET
+from agent_testing.envelope import signed_envelope
+from agent_testing.envelope import signed_headers
+
+from agent import project_context as pc
+from agent_host.legacy_headers import with_legacy_names
+
+FIXTURE_PATH = (
+    Path(__file__).resolve().parents[3] / "apps" / "workspace" / "tests" / "fixtures" / "request_context.json"
+)
+
+_INPUT_FIELD_MAP = {
+    "organizationId": "organization_id",
+    "userId": "user_id",
+    "projectId": "project_id",
+    "collectionScope": "collection_scope",
+    "projectContext": "project_context",
+    "projectMemory": "project_memory",
+    "orgInstructions": "org_instructions",
+    "modelOverrides": "model_overrides",
+    "budget": "budget",
+    "disabledSources": "disabled_sources",
+    "memoryReflectionEnabled": "memory_reflection_enabled",
+    "federalState": "federal_state",
+    "conversationId": "conversation_id",
+    "issuedAt": "issued_at",
+    "contextTransport": "context_transport",
+    "requester": "requester",
+}
+
+
+def _b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+@pytest.fixture
+def signed_context(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+
+    def bind(payload: dict) -> pc.RequestContext:
+        headers = signed_headers(SECRET, **payload)
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        return pc.RequestContext.from_context()
+
+    return bind
+
+
+class TestUserMessageId:
+    class _Ctx:
+        def __init__(self, user_message_id):
+            self.user_message_id = user_message_id
+
+    def _patch(self, monkeypatch, value):
+        from nat.plugin_api import Context
+
+        monkeypatch.setattr(Context, "get", classmethod(lambda cls: self._Ctx(value)))
+
+    def test_reads_the_ws_parent_id(self, monkeypatch):
+        self._patch(monkeypatch, "msg_1755600000000_3")
+        assert pc.get_user_message_id_from_context() == "msg_1755600000000_3"
+
+    def test_nats_placeholder_is_not_an_identity(self, monkeypatch):
+        self._patch(monkeypatch, "default_id")
+        assert pc.get_user_message_id_from_context() is None
+
+    def test_absent_off_the_websocket_path(self, monkeypatch):
+        self._patch(monkeypatch, None)
+        assert pc.get_user_message_id_from_context() is None
+
+
+class TestMemoryReflectionFlag:
+    def test_the_signed_envelope_enables_it(self, signed_context):
+        signed_context({"memoryReflectionEnabled": True})
+        assert pc.get_memory_reflection_enabled_from_context() is True
+
+    def test_absent_from_the_envelope_fails_closed(self, signed_context):
+        signed_context({"organizationId": "org_1"})
+        assert pc.get_memory_reflection_enabled_from_context() is False
+
+    def test_a_plain_header_never_enables_it(self, monkeypatch):
+        monkeypatch.setattr(pc, "_read_header", lambda name: "true")
+        assert pc.get_memory_reflection_enabled_from_context() is False
+
+
+class TestComposeProjectContext:
+    def test_combines_profile_and_memory(self):
+        assert pc.compose_project_context("PROFILE", "MEMORY") == "PROFILE\n\nMEMORY"
+
+    def test_profile_only(self):
+        assert pc.compose_project_context("PROFILE", None) == "PROFILE"
+
+    def test_memory_only(self):
+        assert pc.compose_project_context(None, "MEMORY") == "MEMORY"
+
+    def test_neither(self):
+        assert pc.compose_project_context(None, None) is None
+
+
+class TestRequestContextFromContext:
+    def test_plain_headers_alone_read_as_an_empty_context(self, monkeypatch):
+        headers = {
+            pc.ORGANIZATION_ID_HEADER: "org_1",
+            pc.USER_ID_HEADER: "user_1",
+            pc.PROJECT_ID_HEADER: "proj_1",
+            pc.PROJECT_CONTEXT_HEADER: _b64("ctx text"),
+            pc.MEMORY_REFLECTION_FEATURE_HEADER: "true",
+        }
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        assert pc.RequestContext.from_context() == pc.RequestContext()
+        assert pc.RequestContext.from_headers(headers) == pc.RequestContext()
+
+    def test_empty_context(self, monkeypatch):
+        monkeypatch.setattr(pc, "_read_header", lambda name: None)
+        assert pc.RequestContext.from_context() == pc.RequestContext()
+
+    def test_a_blank_collection_name_is_dropped_not_projected(self, signed_context):
+        scope = [{"collection": "proj_proj_1", "shelf": "project"}, {"collection": "  "}, ""]
+        ctx = signed_context({"collectionScope": scope})
+        assert ctx.collection_scope == ["proj_proj_1"]
+        assert ctx.collection_scope_entries == scope
+
+    def test_malformed_json_headers_degrade_to_none_not_an_exception(self, monkeypatch):
+        monkeypatch.setattr(pc, "_read_header", lambda name: "not-valid-base64url-json!!!")
+        ctx = pc.RequestContext.from_context()
+        assert ctx.collection_scope is None
+        assert ctx.model_overrides is None
+        assert ctx.budget is None
+        assert ctx.disabled_sources is None
+
+    def test_accessors_delegate_to_from_context(self, signed_context):
+        ctx = signed_context(
+            {
+                "organizationId": "org_9",
+                "projectId": "proj_9",
+                "projectContext": "profile blob",
+                "projectMemory": "memory blob",
+                "memoryReflectionEnabled": True,
+            }
+        )
+        assert pc.get_organization_id_from_context() == ctx.organization_id == "org_9"
+        assert pc.get_project_id_from_context() == ctx.project_id == "proj_9"
+        assert pc.get_profile_context_from_context() == ctx.project_context == "profile blob"
+        assert pc.get_memory_digest_from_context() == ctx.project_memory == "memory blob"
+        assert pc.get_memory_reflection_enabled_from_context() == ctx.memory_reflection_enabled is True
+        assert pc.get_project_context_from_context() == "profile blob\n\nmemory blob"
+
+
+class TestRequestContextContractFixture:
+    @staticmethod
+    def _load_fixture() -> dict:
+        with FIXTURE_PATH.open(encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_fixture_has_cases(self):
+        fixture = self._load_fixture()
+        assert len(fixture["cases"]) >= 2
+
+    @staticmethod
+    def _as_received(headers: dict[str, str]) -> dict[str, str]:
+        pairs = [(name.lower().encode("ascii"), value.encode("utf-8")) for name, value in headers.items()]
+        return {name.decode("ascii"): value.decode("utf-8") for name, value in with_legacy_names(pairs)}
+
+    def test_the_plain_header_cases_are_no_longer_read(self):
+        for case in self._load_fixture()["cases"]:
+            ctx = pc.RequestContext.from_headers(self._as_received(case["headers"]), secret="any-secret")
+            assert ctx == pc.RequestContext(), case["name"]
+
+
+class TestRequestContextEnvelopeContractFixture:
+    @staticmethod
+    def _load_fixture() -> dict:
+        with FIXTURE_PATH.open(encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_fixture_has_envelope_cases(self):
+        fixture = self._load_fixture()
+        assert len(fixture["envelopeCases"]) >= 2
+
+    def test_each_envelope_case_round_trips(self):
+        fixture = self._load_fixture()
+        for case in fixture["envelopeCases"]:
+            ctx = pc.RequestContext.from_envelope(case["header"], case["signature"], case["secret"])
+            assert ctx is not None, f"case {case['name']!r}: valid signature must not be treated as absent"
+            expected_input = case["input"]
+
+            for json_field, attr_name in _INPUT_FIELD_MAP.items():
+                expected = expected_input.get(json_field)
+                actual = getattr(ctx, attr_name)
+                assert actual == expected, (
+                    f"case {case['name']!r}: field {json_field!r} -> expected {expected!r}, got {actual!r}"
+                )
+
+    def test_each_envelope_case_json_matches_decoded_header(self):
+        fixture = self._load_fixture()
+        for case in fixture["envelopeCases"]:
+            decoded = pc._base64url_decode_text(case["header"])
+            assert decoded == case["envelopeJson"], f"case {case['name']!r}: header does not decode to envelopeJson"
+
+
+class TestRequestContextFromEnvelope:
+    SECRET = "unit-test-secret"  # noqa: S105 - test fixture value, not a real credential
+
+    @staticmethod
+    def _sign(raw_json: str, secret: str) -> str:
+        import hashlib
+        import hmac
+
+        return hmac.new(secret.encode("utf-8"), raw_json.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def _envelope(self, payload: dict) -> tuple[str, str]:
+        raw = json.dumps(payload)
+        header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+        sig = self._sign(raw, self.SECRET)
+        return header, sig
+
+    def test_none_header_is_absent(self):
+        assert pc.RequestContext.from_envelope(None, "sig", self.SECRET) is None
+
+    def test_empty_header_is_absent(self):
+        assert pc.RequestContext.from_envelope("", "sig", self.SECRET) is None
+
+    def test_valid_signature_parses_fields(self):
+        header, sig = self._envelope({"organizationId": "org_1", "userId": "user_1", "memoryReflectionEnabled": True})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.organization_id == "org_1"
+        assert ctx.user_id == "user_1"
+        assert ctx.memory_reflection_enabled is True
+
+    def test_missing_signature_treated_as_absent_when_secret_configured(self):
+        header, _sig = self._envelope({"organizationId": "org_1"})
+        assert pc.RequestContext.from_envelope(header, None, self.SECRET) is None
+
+    def test_tampered_signature_treated_as_absent(self):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        tampered_sig = ("0" if sig[0] != "0" else "1") + sig[1:]
+        assert pc.RequestContext.from_envelope(header, tampered_sig, self.SECRET) is None
+
+    def test_wrong_secret_treated_as_absent(self):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        assert pc.RequestContext.from_envelope(header, sig, "a-different-secret") is None
+
+    def test_tamper_logs_a_warning(self, caplog):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        tampered_sig = ("0" if sig[0] != "0" else "1") + sig[1:]
+        with caplog.at_level("WARNING", logger="agent.project_context"):
+            pc.RequestContext.from_envelope(header, tampered_sig, self.SECRET)
+        assert any("signature" in record.message.lower() for record in caplog.records)
+
+    def test_no_secret_configured_refuses_every_envelope(self):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        assert pc.RequestContext.from_envelope(header, sig, None) is None
+        assert pc.RequestContext.from_envelope(header, None, None) is None
+
+    def test_malformed_base64_is_absent_not_an_exception(self):
+        assert pc.RequestContext.from_envelope("not-valid-base64!!!", "sig", None) is None
+
+    def test_non_object_json_is_absent(self):
+        raw = json.dumps(["not", "an", "object"])
+        header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+        assert pc.RequestContext.from_envelope(header, None, None) is None
+
+    def test_defaults_missing_fields_to_none_or_false(self):
+        header, sig = self._envelope({})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx == pc.RequestContext(envelope_header=header, envelope_signature=sig)
+
+    def test_the_raw_envelope_is_retained_byte_for_byte(self):
+        header, sig = self._envelope({"organizationId": "org_1", "userId": "user_1", "conversationId": "conv_1"})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.envelope_header == header
+        assert ctx.envelope_signature == sig
+        assert ctx.conversation_id == "conv_1"
+
+    def test_an_unverified_envelope_leaves_nothing_to_echo(self):
+        header, _ = self._envelope({"organizationId": "org_1"})
+        assert pc.RequestContext.from_envelope(header, "deadbeef", self.SECRET) is None
+
+    def test_issued_at_is_read_as_an_int_and_never_from_a_bool(self):
+        header, sig = self._envelope({"issuedAt": 1_757_500_000_000})
+        assert pc.RequestContext.from_envelope(header, sig, self.SECRET).issued_at == 1_757_500_000_000
+        header, sig = self._envelope({"issuedAt": True})
+        assert pc.RequestContext.from_envelope(header, sig, self.SECRET).issued_at is None
+
+    @pytest.mark.parametrize("transport", ["bff", None, "BFF", " bff ", "inline", 1, {}, True])
+    def test_only_the_supported_transport_marker_is_recognized(self, transport):
+        header, sig = self._envelope({"contextTransport": transport})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.context_transport == ("bff" if transport == "bff" else None)
+        assert (ctx.envelope_header, ctx.envelope_signature) == (header, sig)
+
+
+class TestRequestContextEnvelopePrecedence:
+    SECRET = "precedence-secret"  # noqa: S105 - test fixture value, not a real credential
+
+    def _envelope_headers(self, payload: dict) -> dict[str, str]:
+        raw = json.dumps(payload)
+        header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+        sig = TestRequestContextFromEnvelope._sign(raw, self.SECRET)
+        return {
+            pc.REQUEST_CONTEXT_ENVELOPE_HEADER: header,
+            pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: sig,
+        }
+
+    def test_from_context_prefers_valid_envelope_over_individual_headers(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", self.SECRET)
+        envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
+        individual_headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header"}
+        merged = {**individual_headers, **envelope_headers}
+        monkeypatch.setattr(pc, "_read_header", lambda name: merged.get(name))
+
+        ctx = pc.RequestContext.from_context()
+        assert ctx.organization_id == "org_from_envelope"
+
+    def test_from_context_reads_nothing_when_the_envelope_is_invalid(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", self.SECRET)
+        envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
+        sig = envelope_headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER]
+        envelope_headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER] = ("0" if sig[0] != "0" else "1") + sig[1:]
+        individual_headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header"}
+        merged = {**individual_headers, **envelope_headers}
+        monkeypatch.setattr(pc, "_read_header", lambda name: merged.get(name))
+
+        assert pc.RequestContext.from_context() == pc.RequestContext()
+
+    def test_from_headers_prefers_valid_envelope(self):
+        envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
+        headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header", **envelope_headers}
+
+        ctx = pc.RequestContext.from_headers(headers, secret=self.SECRET)
+        assert ctx.organization_id == "org_from_envelope"
+
+    def test_from_headers_without_secret_reads_nothing(self):
+        envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
+        headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header", **envelope_headers}
+
+        assert pc.RequestContext.from_headers(headers) == pc.RequestContext()
+
+    def test_compact_context_is_parsed_by_both_header_entry_points(self, monkeypatch):
+        monkeypatch.setenv("INTERNAL_API_TOKEN", self.SECRET)
+        headers = self._envelope_headers(
+            {
+                "organizationId": "org_1",
+                "userId": "user_1",
+                "projectId": "513",
+                "conversationId": "conv_text",
+                "contextTransport": "bff",
+                "collectionScope": ["base_corpus"],
+                "modelOverrides": {"chat": "vendor/model"},
+                "budget": {"remainingOrgUsd": 1.5},
+                "disabledSources": ["web_search"],
+                "memoryReflectionEnabled": True,
+                "federalState": "lower_austria",
+                "issuedAt": 1_757_500_000_000,
+            }
+        )
+        headers[pc.PROJECT_CONTEXT_HEADER] = base64.urlsafe_b64encode(b"stale profile").decode("ascii")
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        context = pc.RequestContext.from_context()
+        assert pc.RequestContext.from_headers(headers, secret=self.SECRET) == context
+        assert context.context_transport == "bff"
+        assert (context.organization_id, context.user_id, context.project_id) == ("org_1", "user_1", "513")
+        assert context.conversation_id == "conv_text"
+        assert context.collection_scope == ["base_corpus"]
+        assert context.model_overrides == {"chat": "vendor/model"}
+        assert context.budget == {"remainingOrgUsd": 1.5}
+        assert context.disabled_sources == ["web_search"]
+        assert context.memory_reflection_enabled is True
+        assert context.federal_state == "lower_austria"
+        assert context.issued_at == 1_757_500_000_000
+        assert (context.project_context, context.project_memory, context.org_instructions) == (None, None, None)
+        assert context.envelope_header == headers[pc.REQUEST_CONTEXT_ENVELOPE_HEADER]
+        assert context.envelope_signature == headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER]
+
+    def test_unsigned_transport_header_does_not_opt_in(self, monkeypatch):
+        headers = {"x-grid-context-transport": "bff"}
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        assert pc.RequestContext.from_context().context_transport is None
+        assert pc.RequestContext.from_headers(headers).context_transport is None
+
+
+class TestFederalStateField:
+    SECRET = "bundesland-test-secret"  # noqa: S105 - test fixture value, not a real credential
+
+    def _envelope(self, payload: dict) -> tuple[str, str]:
+        raw = json.dumps(payload)
+        header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
+        sig = TestRequestContextFromEnvelope._sign(raw, self.SECRET)
+        return header, sig
+
+    def test_valid_token_round_trips(self):
+        header, sig = self._envelope({"organizationId": "org_1", "federalState": "tyrol"})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state == "tyrol"
+
+    def test_the_field_name_and_tokens_an_older_bff_signed_are_read_as_the_english_ones(self):
+        header, sig = self._envelope({"organizationId": "org_1", "bundesland": "wien"})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state == "vienna"
+        header, sig = self._envelope({"federalState": "tirol"})
+        assert pc.RequestContext.from_envelope(header, sig, self.SECRET).federal_state == "tyrol"
+
+    def test_outside_austria_token_round_trips_literally(self):
+        header, sig = self._envelope({"federalState": "outside_austria"})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state == "outside_austria"
+
+    def test_unknown_token_treated_as_absent(self, caplog):
+        header, sig = self._envelope({"organizationId": "org_1", "federalState": "atlantis"})
+        with caplog.at_level("DEBUG", logger="agent.project_context"):
+            ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state is None
+        assert any("federal_state" in record.message.lower() for record in caplog.records)
+
+    def test_non_string_token_treated_as_absent(self):
+        header, sig = self._envelope({"federalState": 42})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state is None
+
+    def test_case_and_whitespace_insensitive(self):
+        header, sig = self._envelope({"federalState": "  VIENNA  "})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state == "vienna"
+
+    def test_absent_field_defaults_to_none(self):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
+        assert ctx is not None
+        assert ctx.federal_state is None
+
+    def test_from_context_legacy_individual_headers_never_populate_federal_state(self, monkeypatch):
+        headers = {pc.ORGANIZATION_ID_HEADER: "org_1"}
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        ctx = pc.RequestContext.from_context()
+        assert ctx.federal_state is None
+
+    def test_from_headers_legacy_individual_headers_never_populate_federal_state(self):
+        ctx = pc.RequestContext.from_headers({pc.ORGANIZATION_ID_HEADER: "org_1"})
+        assert ctx.federal_state is None
+
+
+class TestOrgInstructions:
+    def _read(self, signed_context, text: str | None) -> pc.RequestContext:
+        return signed_context({} if text is None else {"orgInstructions": text})
+
+    def test_the_header_name_is_the_one_the_bff_sends(self):
+        assert pc.ORG_INSTRUCTIONS_HEADER == "x-grid-org-instructions"
+
+    def test_a_multi_line_block_decodes_verbatim(self, signed_context):
+        text = "Antworten kurz halten.\nImmer die Wiener Bauordnung zuerst prüfen."
+        ctx = self._read(signed_context, text)
+        assert ctx.org_instructions == text
+
+    def test_an_absent_or_blank_block_is_no_instruction_at_all(self, signed_context):
+        assert self._read(signed_context, None).org_instructions is None
+        assert self._read(signed_context, "   \n  ").org_instructions is None
+
+    def test_a_block_past_the_cap_is_cut_and_says_so(self, signed_context):
+        text = "A" * (pc.ORG_INSTRUCTIONS_MAX_CHARS + 500)
+        value = self._read(signed_context, text).org_instructions
+
+        assert value is not None
+        head, marker = value.rsplit("\n", 1)
+        assert len(head) == pc.ORG_INSTRUCTIONS_MAX_CHARS
+        assert marker == pc.ORG_INSTRUCTIONS_TRUNCATED_MARKER
+        assert str(pc.ORG_INSTRUCTIONS_MAX_CHARS) in marker
+
+    def test_a_block_at_the_cap_is_left_alone(self, signed_context):
+        text = "A" * pc.ORG_INSTRUCTIONS_MAX_CHARS
+        assert self._read(signed_context, text).org_instructions == text
+
+    def test_the_cap_is_the_number_the_prompt_budget_was_written_for(self):
+        assert pc.ORG_INSTRUCTIONS_MAX_CHARS == 1500
+
+    def test_from_headers_reads_the_envelope_case_insensitively(self):
+        header, sig = signed_envelope(SECRET, orgInstructions="Kurz antworten.")
+        headers = {pc.REQUEST_CONTEXT_ENVELOPE_HEADER: header, pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: sig}
+        assert pc.RequestContext.from_headers(headers, secret=SECRET).org_instructions == "Kurz antworten."
+
+    def test_the_accessor_returns_what_the_parse_bounded(self, signed_context):
+        signed_context({"orgInstructions": "Kurz antworten."})
+        assert pc.get_org_instructions_from_context() == "Kurz antworten."
+
+
+def test_an_envelope_less_job_still_names_its_organization_from_the_identity_its_worker_binds():
+    import contextvars
+
+    from agent.common import residency
+    from agent.project_context import bind_worker_identity
+
+    def run():
+        assert pc.RequestContext.from_context().organization_id is None
+        bind_worker_identity(organization_id="org_1", user_id=" user_1 ", project_id="")
+        bound = pc.RequestContext.from_context()
+        assert (bound.organization_id, bound.user_id, bound.project_id) == ("org_1", "user_1", None)
+        assert bound.collection_scope is None
+        assert residency._current_organization() == "org_1"
+
+    contextvars.copy_context().run(run)
+    assert pc.RequestContext.from_context().organization_id is None

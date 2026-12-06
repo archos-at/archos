@@ -1,0 +1,201 @@
+from typing import Any
+
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import field_validator
+from pydantic import model_validator
+
+from agent.tools.bim.measure_vocab import _CASE_FOLDED
+from agent.tools.bim.measure_vocab import _LEGACY_TOKENS
+from agent.tools.bim.measure_vocab import DISTANCE_MODES
+from agent.tools.bim.measure_vocab import ENVELOPE_ASPECTS
+from agent.tools.bim.measure_vocab import FIRE_ASPECTS
+from agent.tools.bim.measure_vocab import KINDS
+from agent.tools.bim.measure_vocab import MAX_BATCH
+from agent.tools.bim.measure_vocab import MEASURES
+from agent.tools.bim.measure_vocab import OPERATIONS
+from agent.tools.bim.measure_vocab import PROFILE_KINDS
+from agent.tools.bim.measure_vocab import RELATIONS
+from agent.tools.bim.measure_vocab import ROOM_KINDS
+from agent.tools.bim.measure_vocab import VIEW_MODES
+from agent.tools.bim.measure_vocab import _canonical
+from agent.tools.bim.measure_vocab import _enum_lines
+from agent.tools.bim.measure_vocab import _literal
+from agent.tools.bim.measure_vocab import _record_misses
+
+
+class IfcMeasureInput(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"description": "The arguments of one ``ifc_measure`` call, as the model sees them."}
+    )
+
+    operation: _literal(OPERATIONS) = Field(
+        description=(
+            "WHICH question to ask. The only required argument — every other field is scoped by this "
+            "one. On a model you have not looked at yet, 'briefing'."
+        )
+    )
+    global_id: str | list[str] = Field(
+        default="",
+        description=(
+            "The element's IFC GlobalId, from 'find_elements', 'element' or an ifc_query result in THIS "
+            "turn; an invented id is refused. Usually ONE id. "
+            "A list (or one comma-separated string) where the question is about a set: 'measure' over "
+            f"an already-known selection (at most {MAX_BATCH}, each element keeping its own answer, "
+            "tolerance and refusal), 'view' to mark several at once, 'fire' with kind='compartmentArea' "
+            "for the rooms of the compartment, exactly two rooms for kind='separatingElements'. "
+            "The selecting and whole-model operations ('find_elements', 'survey', 'draw', 'envelope') "
+            "take none."
+        ),
+    )
+    other_global_id: str | list[str] = Field(
+        default="",
+        description=(
+            "The SECOND element, and it means a different thing per operation. 'distance' and "
+            "'clearance': the element to measure against. 'overhang': the element whose outer face is "
+            "the REFERENCE plane, while global_id is the projecting one (get it from "
+            "relations/hostedIn on the window). 'light_incidence': the elements EXCLUDED from the test "
+            "— a list, or several ids separated by commas. Unused by every other operation."
+        ),
+    )
+    relation: _literal(RELATIONS) | None = Field(
+        default=None,
+        description=(
+            f"'relations' only — which topological question to ask about global_id:\n{_enum_lines(RELATIONS)}"
+        ),
+    )
+    measure: _literal(MEASURES) | None = Field(
+        default=None,
+        description=(
+            f"'measure' (one element) and 'survey' (a whole selection) — WHICH quantity:\n{_enum_lines(MEASURES)}"
+        ),
+    )
+    mode: _literal(DISTANCE_MODES, VIEW_MODES) | None = Field(
+        default=None,
+        description=(
+            "Two vocabularies on one field, scoped by operation.\n"
+            "  'distance' (default 'min'):\n"
+            f"{_enum_lines(DISTANCE_MODES, indent='    ')}\n"
+            "  NONE of those four is a clear dimension: use operation='clearance' for the smallest "
+            "surface-to-surface gap.\n"
+            "  'view' (default 'highlight'):\n"
+            f"{_enum_lines(VIEW_MODES, indent='    ')}\n"
+            "Unused by every other operation."
+        ),
+    )
+    ifc_type: str = Field(
+        default="",
+        description=(
+            "'find_elements', 'survey' and 'draw' — the IFC CLASS, e.g. IfcSpace, IfcWindow, IfcDoor. "
+            "The spatial role goes in 'kind' instead."
+        ),
+    )
+    name_contains: str = Field(
+        default="",
+        description=(
+            "'find_elements' and 'survey' — a substring of the element's name. Take it from the "
+            "briefing or from an earlier result; an invented fragment matches nothing."
+        ),
+    )
+    storey: str = Field(
+        default="",
+        description=(
+            "'find_elements', 'survey', 'draw' and 'view' — the storey name EXACTLY as the briefing spells it."
+        ),
+    )
+    kind: _literal(KINDS, FIRE_ASPECTS, ENVELOPE_ASPECTS, PROFILE_KINDS) | None = Field(
+        default=None,
+        description=(
+            "Three vocabularies on one field, scoped by operation.\n"
+            "  'find_elements' and 'survey' — the spatial ROLE, not the IFC type (a room is 'space'): "
+            f"{', '.join(KINDS)}.\n"
+            "  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n"
+            f"{_enum_lines(FIRE_ASPECTS, indent='    ')}\n"
+            "  'envelope' — which OIB 6 (Wärmeschutz) geometry of the WHOLE building, default "
+            "'thermalEnvelope':\n"
+            f"{_enum_lines(ENVELOPE_ASPECTS, indent='    ')}\n"
+            "  'element_profile' — 'expensive' to include escape route, reachability, turning circle "
+            "and door approach, which are left out otherwise.\n"
+            "Unused by every other operation."
+        ),
+    )
+    room_kind: _literal(ROOM_KINDS) | None = Field(
+        default=None,
+        description=("'room_inventory' only — which SUSPECTED use to group the rooms by."),
+    )
+    model_name: str = Field(
+        default="",
+        description=(
+            "A substring of the file name, to pick one model when the project has several. Leave it "
+            "empty when there is only one."
+        ),
+    )
+    limit: int = Field(
+        default=0,
+        description=("How many rows: 'find_elements' up to 500, 'survey' up to 50. 0 leaves the server's default."),
+    )
+    angle_deg: float | None = Field(
+        default=None,
+        gt=0.0,
+        lt=90.0,
+        description=(
+            "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. "
+            "It is a fact about the BESTIMMUNG, not the model (OIB 3: 45, with swivel_deg 30), so the "
+            "tool refuses without it rather than defaulting."
+        ),
+    )
+    swivel_deg: float | None = Field(
+        default=None,
+        ge=0.0,
+        lt=90.0,
+        description=(
+            "'light_incidence' only — the lateral Verschwenkung in degrees, from 0 to under 90. From "
+            "the Bestimmung as well (OIB 3: 30)."
+        ),
+    )
+    when: str = Field(
+        default="",
+        description=(
+            "'sun_position' only — an ISO 8601 instant WITH a time zone, e.g. "
+            "'2026-06-21T12:00:00+02:00' or '2026-06-21T10:00:00Z'. A timestamp without a zone is "
+            "refused rather than read as UTC."
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fold_case(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for name, vocabulary in _CASE_FOLDED.items():
+            asked = data.get(name)
+            if isinstance(asked, str) and asked.strip():
+                legacy = _LEGACY_TOKENS.get(name, {}).get(asked.strip().lower())
+                data[name] = legacy or _canonical(asked, vocabulary)
+        _record_misses(data)
+        return data
+
+    @field_validator("ifc_type", "name_contains", "storey", "model_name", "when", mode="after")
+    @classmethod
+    def _stripped(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("global_id", "other_global_id", mode="after")
+    @classmethod
+    def _ids_on_one_line(cls, value: str | list[str]) -> str:
+        parts = value if isinstance(value, list) else str(value).split(",")
+        return ",".join(str(part).strip() for part in parts if str(part).strip())
+
+    @model_validator(mode="after")
+    def _a_batch_fits_in_one_call(self) -> IfcMeasureInput:
+        if self.operation == "measure":
+            count = len([part for part in str(self.global_id).split(",") if part])
+            if count > MAX_BATCH:
+                raise ValueError(
+                    f"operation='measure' takes at most {MAX_BATCH} GlobalIds in one call — "
+                    f"{count} were given. Measure in several calls, or narrow the selection with "
+                    "operation='survey', which selects and measures in one."
+                )
+        return self

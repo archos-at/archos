@@ -1,47 +1,23 @@
-"""Verify the norm registry's RIS pointers live against OGD-RIS and merge them back.
-
-The registry is a FLAT catalog (``configs/norms/<country>/registry.yml``): one entry
-per legal norm. Entries that carry a ``verify`` seed are re-checked against the live
-OGD-RIS search API; only the machine-derived pointer fields
-(``application``/``document_number``/``citation_url``/``full_law_url``/``verified_at``)
-are written back. Every curated field (title/short/rank/bundesland/topics/relevance/
-aliases/binding_note/review_note/verify) is left untouched. Entries WITHOUT a verify
-seed are skipped with a logged note.
-
-Merge semantics:
-
-- The file's header comment block is preserved verbatim.
-- Key order within each entry is preserved (``yaml.safe_dump(sort_keys=False)``);
-  the five pointer keys already exist on verified entries, so their positions do
-  not move.
-- ``verify_entry(client, entry)`` verifies exactly ONE entry and returns the merged
-  pointer dict — factored out so a future admin verify API can reuse it.
-
-Fails loudly: any entry whose verify seed has no unambiguous live hit aborts the
-build (non-zero exit) and the registry file is left untouched.
-
-Run (no project env needed):
-
-    uv run --no-project --with httpx --with pydantic --with beautifulsoup4 \
-        --with pyyaml python scripts/build_ris_catalog.py
-"""
-
 from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "sources" / "ris_adapter" / "src"))
+sys.path.insert(0, str(REPO_ROOT / "packages" / "ris-adapter" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 import importlib.util  # noqa: E402
 
+import httpx  # noqa: E402
 import yaml  # noqa: E402
+from public_sources.engines import RIS_IN_FORCE_UNTIL  # noqa: E402
 from ris_adapter.client import RisClient  # noqa: E402
+from ris_adapter.client import federal_state_param  # noqa: E402
 
 
 def _standalone_module(module_name: str, module_path: Path):
@@ -53,49 +29,29 @@ def _standalone_module(module_name: str, module_path: Path):
 
 
 def _load_norm_registry_module():
-    """Import norm_registry.py standalone (the package __init__ pulls langgraph/nat).
-
-    The flat module only needs pydantic + yaml at import time (``resolve_bundesland``
-    imports project_context lazily), so stubbing the aiq_agent package chain is enough.
-    """
     import types
 
-    common_dir = REPO_ROOT / "src" / "aiq_agent" / "common"
-    for package in ("aiq_agent", "aiq_agent.common"):
+    common_dir = REPO_ROOT / "packages" / "agent" / "src" / "agent" / "common"
+    for package in ("agent", "agent.common"):
         if package not in sys.modules:
             stub = types.ModuleType(package)
             stub.__path__ = []  # package marker: no real __init__ is executed
             sys.modules[package] = stub
-    # norm_registry imports source_kinds, which is stdlib-only; loaded the same
-    # way, or the builder dies on import before it verifies anything.
-    _standalone_module("aiq_agent.common.source_kinds", common_dir / "source_kinds.py")
-    return _standalone_module("aiq_agent.common.norm_registry", common_dir / "norm_registry.py")
+    _standalone_module("agent.common.brand", common_dir / "brand.py")
+    _standalone_module("agent.common.source_kinds", common_dir / "source_kinds.py")
+    _standalone_module("agent.common.legacy_lane_names", common_dir / "legacy_lane_names.py")
+    _standalone_module("agent.common.oib_file_names", common_dir / "oib_file_names.py")  # stdlib-only too
+    _standalone_module("agent.profile_names", common_dir.parent / "profile_names.py")
+    _standalone_module("agent.common.family_query", common_dir / "family_query.py")
+    return _standalone_module("agent.common.norm_registry", common_dir / "norm_registry.py")
 
 
 _nr = _load_norm_registry_module()
 
 NORMS_ROOT = REPO_ROOT / "configs" / "norms"
 
-# Canonical Bundesland name -> OGD-RIS Landesrecht search parameter.
-_BUNDESLAND_PARAMS: dict[str, str] = {
-    "Wien": "SucheInWien",
-    "Niederösterreich": "SucheInNiederoesterreich",
-    "Oberösterreich": "SucheInOberoesterreich",
-    "Steiermark": "SucheInSteiermark",
-    "Kärnten": "SucheInKaernten",
-    "Salzburg": "SucheInSalzburg",
-    "Tirol": "SucheInTirol",
-    "Vorarlberg": "SucheInVorarlberg",
-    "Burgenland": "SucheInBurgenland",
-}
-
 
 def _pick_hit(entry_id: str, verify, hits):
-    """Select the currently-in-force whole-law anchor (the '§ 0' document).
-
-    Applies the verify seed's expect/exclude/gesetzesnummer guards and fails loud
-    (SystemExit) when the number of surviving candidates is not exactly one.
-    """
     candidates = []
     for hit in hits:
         kurztitel = hit.metadata.get("Kurztitel") or hit.title or ""
@@ -107,10 +63,10 @@ def _pick_hit(entry_id: str, verify, hits):
             continue
         if not hit.full_law_url:
             continue
-        if verify.gesetzesnummer and f"Gesetzesnummer={verify.gesetzesnummer}" not in hit.full_law_url:
+        if verify.statute_number and f"Gesetzesnummer={verify.statute_number}" not in hit.full_law_url:
             continue
         candidates.append(hit)
-    in_force = [h for h in candidates if not h.metadata.get("Außer Kraft seit")]
+    in_force = [h for h in candidates if not h.metadata.get(RIS_IN_FORCE_UNTIL)]
     selected = in_force or candidates
     if len(selected) != 1:
         raise SystemExit(
@@ -121,18 +77,15 @@ def _pick_hit(entry_id: str, verify, hits):
 
 
 async def verify_entry(client: RisClient, entry) -> dict:
-    """Live-verify ONE registry entry and return its merged pointer fields.
-
-    ``entry`` is a NormEntry (or any object exposing ``id``/``application``/
-    ``bundesland``/``verify``). Reused by the build loop below and by the future
-    admin verify API. Raises SystemExit on an ambiguous/missing hit.
-    """
     verify = entry.verify
     if verify is None:
         raise ValueError(f"entry '{entry.id}' has no verify seed")
     params: dict[str, str] = {"Titel": verify.title_query}
-    if entry.bundesland:
-        params[f"Bundesland.{_BUNDESLAND_PARAMS[entry.bundesland]}"] = "true"
+    if entry.federal_state:
+        flag = federal_state_param(entry.federal_state)
+        if not flag:
+            raise ValueError(f"entry '{entry.id}' names an unknown Bundesland {entry.federal_state!r}")
+        params[flag] = "true"
     hits = []
     page = 1
     while True:
@@ -154,7 +107,6 @@ async def verify_entry(client: RisClient, entry) -> dict:
 
 
 def _split_header(text: str) -> tuple[str, str]:
-    """Split the leading comment block from the YAML body (both re-joinable)."""
     lines = text.splitlines(keepends=True)
     for idx, line in enumerate(lines):
         stripped = line.strip()
@@ -164,10 +116,6 @@ def _split_header(text: str) -> tuple[str, str]:
 
 
 async def _process_registry(client: RisClient, registry_path: Path, *, dry_run: bool) -> int:
-    """Verify every seeded entry in one registry file; merge and write unless dry-run.
-
-    Returns the number of entries verified.
-    """
     text = registry_path.read_text(encoding="utf-8")
     header, body = _split_header(text)
     data = yaml.safe_load(body) or {}
@@ -194,11 +142,20 @@ async def _process_registry(client: RisClient, registry_path: Path, *, dry_run: 
     return verified_count
 
 
-async def _main(norms_root: Path, *, dry_run: bool) -> None:
+def _client(proxy_from_env: bool) -> RisClient:
+    if not proxy_from_env:
+        return RisClient()
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    if not proxy:
+        raise SystemExit("ERROR: --proxy-from-env, but HTTPS_PROXY is not set")
+    return RisClient(transport=httpx.AsyncHTTPTransport(proxy=proxy))
+
+
+async def _main(norms_root: Path, *, dry_run: bool, proxy_from_env: bool = False) -> None:
     registry_files = sorted(norms_root.glob("*/registry.yml"))
     if not registry_files:
         raise SystemExit(f"ERROR: no registry files under {norms_root}/*/registry.yml")
-    client = RisClient()
+    client = _client(proxy_from_env)
     try:
         total = 0
         for registry_path in registry_files:
@@ -206,7 +163,6 @@ async def _main(norms_root: Path, *, dry_run: bool) -> None:
     finally:
         await client.aclose()
 
-    # Sanity reload (fail-open loader): confirms the merged files still parse.
     if not dry_run:
         _nr.reset_registry_cache()
         registry = _nr.load_registry(str(norms_root))
@@ -215,7 +171,10 @@ async def _main(norms_root: Path, *, dry_run: bool) -> None:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description="Verify the norm registry's RIS pointers live against OGD-RIS and merge them back.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument(
         "--norms-dir",
         type=Path,
@@ -227,9 +186,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Verify against the live API but do not write the registry files.",
     )
+    parser.add_argument(
+        "--proxy-from-env",
+        action="store_true",
+        help="Reach RIS through $HTTPS_PROXY (the client ignores environment proxies otherwise).",
+    )
     return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
     args = _parse_args()
-    asyncio.run(_main(args.norms_dir, dry_run=args.dry_run))
+    asyncio.run(_main(args.norms_dir, dry_run=args.dry_run, proxy_from_env=args.proxy_from_env))

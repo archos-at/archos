@@ -1,38 +1,5 @@
 #!/usr/bin/env python3
 
-"""Bring a Langfuse project in line with what Grid declares, or say what that would change.
-
-What it provisions (``aiq_agent.observability.langfuse_catalog``, ADR-0089):
-
-* a **score config** for every score Grid, a reviewer or a judge writes
-  (``langfuse_scores.SCORE_DEFINITIONS``), so Langfuse validates the values and
-  the UI offers the categories;
-* the **annotation queue** ``answer-review``, which every down-voted answer
-  lands in, with the two reviewer scores;
-* the **LLM-as-a-judge evaluators** and the rule that runs them on answered
-  chat turns. The rule is created DISABLED, always: enabling it sends answers
-  to the project's evaluation model and costs money per turn, so a person does
-  that in the Langfuse UI after checking the model's data policy (ADR-0074);
-* the **dataset** ``golden-questions`` from the answer suite's questions, so
-  experiments compare prompt and model versions on the same items.
-
-It never deletes and never changes what exists. A score config whose type or
-categories differ from the declaration is reported as drift for a person to
-resolve, because Langfuse cannot change a config's type and an archived one
-keeps its scores.
-
-Usage
------
-
-::
-
-    task langfuse:provision                 # CHECK: prints the plan, writes nothing
-    task langfuse:provision -- --apply      # WRITES what is missing
-
-It reads ``LANGFUSE_HOST``, ``LANGFUSE_PUBLIC_KEY`` and ``LANGFUSE_SECRET_KEY``.
-Checking is read-only and safe anywhere; ask before running ``--apply``
-against a project other people use (AGENTS.md, "Ask first").
-"""
 
 from __future__ import annotations
 
@@ -44,23 +11,27 @@ from dataclasses import field
 from pathlib import Path
 from typing import Any
 
-from aiq_agent.observability.langfuse_catalog import GOLDEN_DATASET_NAME
-from aiq_agent.observability.langfuse_catalog import JUDGES
-from aiq_agent.observability.langfuse_catalog import QUEUES
-from aiq_agent.observability.langfuse_catalog import RULES
-from aiq_agent.observability.langfuse_catalog import JudgeDefinition
-from aiq_agent.observability.langfuse_catalog import golden_dataset_items
-from aiq_agent.observability.langfuse_scores import SCORE_DEFINITIONS
-from aiq_agent.observability.langfuse_scores import ScoreDefinition
+from agent.common.residency import active_cell
+from agent.observability.langfuse_catalog import GOLDEN_DATASET_NAME
+from agent.observability.langfuse_catalog import JUDGES
+from agent.observability.langfuse_catalog import QUEUES
+from agent.observability.langfuse_catalog import JudgeDefinition
+from agent.observability.langfuse_catalog import RuleDefinition
+from agent.observability.langfuse_catalog import golden_dataset_items
+from agent.observability.langfuse_catalog import judge_rules
+from agent.observability.langfuse_scores import SCORE_DEFINITIONS
+from agent.observability.langfuse_scores import ScoreDefinition
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _DEFINITIONS = {definition.name: definition for definition in SCORE_DEFINITIONS}
 
 
+def _rules() -> tuple[RuleDefinition, ...]:
+    return judge_rules(active_cell() is not None)
+
+
 @dataclass
 class Plan:
-    """What applying would do, and what a person has to resolve."""
-
     score_configs: list[ScoreDefinition] = field(default_factory=list)
     queues: list[str] = field(default_factory=list)
     judges: list[str] = field(default_factory=list)
@@ -76,13 +47,7 @@ class Plan:
         )
 
 
-# ---------------------------------------------------------------------------
-# Reading what the project holds
-# ---------------------------------------------------------------------------
-
-
 def _paged(fetch: Any) -> list[Any]:
-    """Every row of a page-numbered listing."""
     rows: list[Any] = []
     page = 1
     while True:
@@ -94,7 +59,6 @@ def _paged(fetch: Any) -> list[Any]:
 
 
 def _cursored(fetch: Any) -> list[Any]:
-    """Every row of a cursor listing."""
     rows: list[Any] = []
     cursor = None
     while True:
@@ -110,7 +74,6 @@ def _category_labels(config: Any) -> tuple[str, ...]:
 
 
 def config_drift(definition: ScoreDefinition, config: Any) -> str | None:
-    """Why an existing score config does not match its declaration, or None. Pure."""
     data_type = str(getattr(config, "data_type", ""))
     if data_type != definition.data_type:
         return f"score config {definition.name}: type {data_type}, declared {definition.data_type}"
@@ -124,12 +87,6 @@ def config_drift(definition: ScoreDefinition, config: Any) -> str | None:
 
 
 def plan_against(state: dict[str, Any]) -> Plan:
-    """Compare the declarations with a project's ``state``. Pure, so the tests need no Langfuse.
-
-    ``state`` holds ``score_configs`` (objects with name/data_type/categories),
-    ``queues``, ``evaluators`` and ``rules`` (objects with ``name``),
-    ``llm_connections`` (a count), ``dataset`` (bool) and ``dataset_item_ids``.
-    """
     plan = Plan()
     configs = {config.name: config for config in state["score_configs"]}
     for definition in SCORE_DEFINITIONS:
@@ -145,7 +102,7 @@ def plan_against(state: dict[str, Any]) -> Plan:
     evaluator_names = {evaluator.name for evaluator in state["evaluators"]}
     plan.judges = [judge.name for judge in JUDGES if judge.name not in evaluator_names]
     rule_names = {rule.name for rule in state["rules"]}
-    plan.rules = [rule.name for rule in RULES if rule.name not in rule_names]
+    plan.rules = [rule.name for rule in _rules() if rule.name not in rule_names]
     if not state["llm_connections"] and (plan.judges or plan.rules):
         plan.notes.append(
             "No LLM connection in this project: the judges are created but cannot run until one is added "
@@ -158,7 +115,6 @@ def plan_against(state: dict[str, Any]) -> Plan:
 
 
 def read_state(api: Any) -> dict[str, Any]:
-    """What the project holds, through the Langfuse public API."""
     from langfuse.api.core.api_error import ApiError
 
     try:
@@ -179,11 +135,6 @@ def read_state(api: Any) -> dict[str, Any]:
         "dataset": dataset,
         "dataset_item_ids": item_ids,
     }
-
-
-# ---------------------------------------------------------------------------
-# Writing what is missing
-# ---------------------------------------------------------------------------
 
 
 def _create_score_config(api: Any, definition: ScoreDefinition) -> None:
@@ -244,7 +195,7 @@ def _create_rule(api: Any, name: str) -> None:
     )
     from pydantic import TypeAdapter
 
-    rule = next(rule for rule in RULES if rule.name == name)
+    rule = next(rule for rule in _rules() if rule.name == name)
     evaluator_ids = {evaluator.name: evaluator.id for evaluator in _cursored(api.evaluators.list)}
     api.evaluation_rules.create(
         name=rule.name,
@@ -268,7 +219,6 @@ def _create_queue(api: Any, name: str) -> None:
 
 
 def apply(api: Any, plan: Plan) -> None:
-    """Create what ``plan`` names, in dependency order: configs before the queue, judges before the rule."""
     for definition in plan.score_configs:
         _create_score_config(api, definition)
     for name in plan.queues:
@@ -280,19 +230,13 @@ def apply(api: Any, plan: Plan) -> None:
     if plan.dataset:
         api.datasets.create(
             name=GOLDEN_DATASET_NAME,
-            description="The answer suite's golden questions (tests/fixtures/herleitung/loop_eval_questions.yaml).",
+            description="The answer suite's golden questions (tests/fixtures/derivation/loop_eval_questions.yaml).",
         )
     for item in plan.dataset_items:
         api.dataset_items.create(dataset_name=GOLDEN_DATASET_NAME, **item)
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
-
-
 def render(plan: Plan) -> str:
-    """The plan as a person reads it."""
     lines = []
     lines += [f"+ score config {definition.name} ({definition.data_type})" for definition in plan.score_configs]
     lines += [f"+ annotation queue {name}" for name in plan.queues]
@@ -319,7 +263,9 @@ def _client() -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        description="Bring a Langfuse project in line with what Grid declares, or say what that would change."
+    )
     parser.add_argument("--apply", action="store_true", help="create what is missing (default: only print the plan)")
     args = parser.parse_args(argv)
     api = _client()

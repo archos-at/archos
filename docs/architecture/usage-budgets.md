@@ -24,7 +24,15 @@ Usage, limits, the seeded allowance and the model-picker hint all follow that
 unit; an own-key organization is seeded with no limit and sets its own, in
 tokens.
 
-There is no currency conversion anywhere. The old `GRID_BUDGET_EUR_PER_USD`
+**The same numbers, elsewhere.** A platform operator opens one organization's
+Budgets view read-only from Platform → Übersicht (`/app/platform/organizations/[id]`,
+`platform:usage:view`), drawn by the components the office's own card uses
+(`features/budgets/components/usage-overview.tsx`) from the same assembly
+(`getOrganizationUsageOverview`). PostHog receives the ledger as hourly
+aggregates and each organization's limits as an hourly snapshot:
+[`org-spend-in-posthog.md`](../observability/org-spend-in-posthog.md).
+
+There is no currency conversion anywhere. The old `BUDGET_EUR_PER_USD`
 rate is gone: a hand-set rate was neither the bank's nor OpenRouter's, and a
 figure nobody is charged is not worth showing. What a credit costs a tenant in
 euros is the contract's business.
@@ -69,7 +77,9 @@ reference (https://openrouter.ai/docs/api_reference/overview):
   deprecated and a no-op).
 - Fields consumed here: `cost` (**USD**), `prompt_tokens`,
   `completion_tokens`, `total_tokens`,
-  `prompt_tokens_details.cached_tokens`,
+  `prompt_tokens_details.cached_tokens` (read from the cache),
+  `prompt_tokens_details.cache_write_tokens` (written to it, billed at 1.25x
+  on Claude and GPT-5.6+; ledger column `cache_write_tokens`, migration 0220),
   `completion_tokens_details.reasoning_tokens`, `is_byok`;
   `cost_details.upstream_inference_cost` applies to BYOK only.
 - **Streaming**: the usage object arrives on the **final SSE chunk**.
@@ -92,7 +102,9 @@ reference (https://openrouter.ai/docs/api_reference/overview):
   answer itself was never charged in credits and its details showed only the
   post-answer stages. A reply without `cost` is still recorded as
   `costSource: missing`; reconcile those by `generation_id` against
-  `GET /api/v1/generation?id=`.
+  `GET /api/v1/generation?id=`. That id is the provider's `gen-…`, read from
+  `response_metadata["id"]` (a streamed call's carrier copies it from the
+  final chunk), never the `lc_run-…` id LangChain gives the message.
 
 ### ⚠️ Dry-run verification status
 
@@ -100,12 +112,12 @@ This repo's CI/dev environment cannot reach openrouter.ai, so the contract
 above is **verified against the official documentation and replayed as test
 fixtures**, not against the live API:
 
-- `tests/aiq_agent/common/test_cost_tracking.py` replays a
+- `packages/agent/tests/common/test_cost_tracking.py` replays a
   documentation-exact usage object end-to-end: extraction → budget math →
   the exact JSON batch POSTed to the ledger endpoint.
-- `frontends/ui/src/app/api/internal/usage/route.spec.ts` accepts exactly
+- `apps/workspace/app/api/internal/usage/route.spec.ts` accepts exactly
   that batch shape into the ledger.
-- **Live-Postgres integration tests** (opt-in via `GRID_TEST_DATABASE_URL`,
+- **Live-Postgres integration tests** (opt-in via `TEST_DATABASE_URL`,
   auto-skipped in CI): `src/lib/budgets/service.integration.spec.ts` and
   `src/lib/model-config/service.integration.spec.ts` apply migrations
   0012/0013 to a real Postgres 16 and exercise the actual queries — ledger
@@ -121,19 +133,19 @@ fixtures**, not against the live API:
 
 ## Capture: one handler, zero per-agent code
 
-`src/aiq_agent/common/cost_tracking.py`:
+`packages/agent/src/agent/common/cost_tracking.py`:
 
 ```
-track_llm_costs()  ──sets──▶  grid_cost_tracker_var (ContextVar)
+track_llm_costs()  ──sets──▶  cost_tracker_var (ContextVar)
                                    │ register_configure_hook(…, inheritable=True)
                                    ▼
               EVERY LangChain callback manager configured in-context
-              gets GridCostTracker — all agents, all groups, automatically
+              gets CostTracker — all agents, all groups, automatically
 ```
 
 - **Activation points (the only wiring, 4 total)**:
-  - sync chat turn — `piloti/conversation_register.py` around `agent.run(...)`
-  - async research job — `aiq_api/jobs/runner.py` around `_run_agent(...)`
+  - sync chat turn — `core/conversation_register.py` around `agent.run(...)`
+  - async research job — `agent_host/jobs/agent_run.py` around `_run_agent(...)`
     (identity + budget captured at submit time via `capture_usage_context()`)
   - background memory reflection — `project_memory/reflection.py` (own
     activation; the turn's tracker is already flushed when it fires)
@@ -142,8 +154,8 @@ track_llm_costs()  ──sets──▶  grid_cost_tracker_var (ContextVar)
     uploader (the BFF sends both with the dispatch) and stamped
     `activity = 'ingest'`. It carries an unlimited budget: a half-indexed
     document is worse than an overspent day, so ingestion is never stopped
-    mid-job; its spend lands in the same rollups, so the *next* chat turn sees
-    it against the organization's limit.
+    mid-job. Its spend never counts against the daily and monthly limits; it
+    has an allowance of its own (see [The ingest allowance](#the-ingest-allowance)).
 - **Calls that are not LangChain**: the ingest VLM and OCR calls use the raw
   `openai` client and the embedder is llama-index's, so no callback ever sees
   them. `meter_openai_client(client, role=…)` wraps `chat.completions.create`
@@ -151,7 +163,16 @@ track_llm_costs()  ──sets──▶  grid_cost_tracker_var (ContextVar)
   tracker (a no-op outside one), and each event carries its role
   (`ingest_vision`, `ingest_transcription`, `embedding`) into `agent_group`.
   Query-time embeddings in a chat turn are metered by the same wrapper.
-- **Voice dictation** (`aiq_api/routes/dictation.py`) is a single
+- **Direct vision calls over `httpx`**: `look`'s second reader
+  (`tools/look/reading.py`, role `look_reading`) and the Fassung comparison
+  (`agent_host/routes/revision_compare.py`, role `revision_compare`) post to
+  `/chat/completions` themselves and book the reply's `usage` with
+  `record_completion_usage(body, role=…)`. A look reads the turn's tracker; the
+  comparison opens its own for the organization and person the BFF names in
+  `x-grid-organization-id` / `x-grid-user-id`. A tool call through the agent
+  door (`routes/internal_tools.py`) opens a tracker for the person the envelope
+  verified, so a door `document-look` or search is booked like a turn's.
+- **Voice dictation** (`agent_host/routes/dictation.py`) is a single
   transcription call per recording, outside any turn. It opens its own
   tracker, books one event with `activity = 'dictation'`, the provider's cost
   and `audio_seconds`, and flushes it in the background. The BFF prices it at
@@ -175,7 +196,7 @@ track_llm_costs()  ──sets──▶  grid_cost_tracker_var (ContextVar)
   degrade to "not metered"; the endpoint being down loses telemetry, not
   answers.
 
-## Storage (grid_app, migration `0013_budgets.sql`)
+## Storage (`app`, migration `0013_budgets.sql`)
 
 **`budget_policies`** — append-only limit configuration, supersede idiom:
 `(organization_id, scope['organization'|'member'|'project'], subject_id,
@@ -199,7 +220,9 @@ CHECK-constrained), `audio_seconds` (since 0107, for transcription calls), `requ
 **`llm_usage_rollups`** (ADR-0019) — the write-through daily aggregate per
 `(org, day, user, project)`, carrying `cost_usd`, `own_key_cost_usd`,
 `price_usd`, `credits`, `tokens` and `events`, incremented in the same
-transaction as the ledger insert. Unbilled activities (`dictation`) never
+transaction as the ledger insert. Since 0247 it also carries
+`ingest_credits`, `ingest_tokens` and `ingest_events`: the part of each total
+that came from `activity = 'ingest'` rows. Unbilled activities (`dictation`) never
 reach it, which is what keeps them out of every budget.
 
 ## Limits & enforcement
@@ -224,6 +247,59 @@ reach it, which is what keeps them out of every budget.
   inverse of pricing) for a credit organization, `remaining*Tokens` for a
   token organization — and `BudgetSnapshot.exhausted_scope` checks both.
 
+### The ingest allowance
+
+An office that sets a project up uploads its whole folder at once, and reading
+it in used to spend the day's allowance before the first question (KAN-53). So
+reading documents in is paid from an allowance of its own:
+
+- **What counts as ingestion**: every ledger row with `activity = 'ingest'`.
+  That is the indexing of any upload (OCR, vision, embeddings), first or later,
+  and the project intake reading that an upload starts
+  (`project-intake/run.ts`, trigger `upload`). An intake reading a person
+  clicks is day-to-day work.
+- **Work limits leave it out**: `consumed()` in `budgets/spend-windows.ts` is
+  the one place a limit reads spend, and it subtracts the ingest share. Org,
+  member and project limits all go through it.
+- **Its ceiling**: per organization and UTC month, the amount a platform
+  operator set for the organization's current budget unit, or by default
+  10,000 credits a month (`DEFAULT_CREDIT_INGEST_ALLOWANCE`), or three times
+  the monthly limit in tokens for an own-key office
+  (`defaultIngestAllowance` in `budgets/ingest-allowance-contract.ts`,
+  ADR-0199). The amount
+  lives in the platform-owned setting `ingestMonthlyAllowance`
+  (`{ credit?, token? }`). It is written only through
+  `PUT /api/platform/organizations/:id/ingest-allowance`, and the office cannot
+  write it. The credit default does not follow the monthly limit; the token
+  default does. A set amount stays put when the monthly limit changes, and an amount for one
+  unit never applies to the other: an office that moves to its own key falls
+  back to its token amount, or the default. 0 stops new readings. Every office
+  is run with a monthly limit (product decision, KAN-53, 2026-11-18); the code
+  still reads a missing token limit, with no amount set, as "no ceiling".
+- **Enforced at the start of a job, never inside one**: `dispatchIngest`
+  refuses to start a new ingestion once the allowance is spent and fails the
+  row with `INGEST_ALLOWANCE_SPENT_MESSAGE` (the file stays stored; "read
+  again" works after the limit is raised). A running job always finishes, and the
+  check runs per document before that upload's spend lands, so one batch
+  admitted just under the ceiling can overshoot it. A lookup failure reads as
+  "not spent".
+- **The intake reading**: the BFF sends it a budget snapshot holding what is
+  left of the ingest allowance and `activity: 'ingest'`
+  (`ingestBudgetSnapshot`); `BudgetSnapshot.from_header` carries the activity
+  onto the job's tracker, so its rows are booked as ingestion. When the
+  allowance cannot be read, the snapshot still carries the activity and no cap.
+- **What the office sees**: the ingest meter of the usage overview is always
+  the whole office against the office's ceiling (`getIngestAllowance`), also
+  for a member and under an admin's member or project filter, because the
+  refusal is office-wide.
+  The sentence under it says the allowance is the office's own; when an
+  operator set the amount (`ingest.explicit`), it says that too.
+- **What the operator sees**: the platform console's "Kontingent" dialog
+  (`platform-org-budget-dialog.tsx`) shows this month's ingestion and the
+  amount, with the default it replaces as the placeholder. "Standard
+  verwenden" clears it back to the default. `GET .../budgets` carries it as
+  `ingest`.
+
 Enforcement points:
 
 1. **WS upgrade** (`/api/auth/websocket-scope`): exhausted budget → upgrade
@@ -234,7 +310,7 @@ Enforcement points:
    (ADR-0019, `getSpendTotals`), maintained transactionally with every
    ledger insert — the upgrade never scans the month's ledger. Per-model /
    per-member breakdowns (admin views) still read the ledger.
-2. **In-flight** (`GridCostTracker`): cumulative turn spend ≥ remaining →
+2. **In-flight** (`CostTracker`): cumulative turn spend ≥ remaining →
    `BudgetExceededError` **before the next LLM call starts**; the sync path
    catches it and returns a friendly "budget exhausted" chat response; an
    async job fails with the same message. A call already in flight always
@@ -248,12 +324,14 @@ Enforcement points:
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/organization/usage` | member (own) / admin (org-wide, `?userId`/`?projectId`) | `unit` plus day+month totals, per-model breakdown, budget status as `{amount, events}` **in that unit only** — cost, price and the other unit never leave the tenant projection |
+| GET | `/api/organization/usage/notice` | member (`project:view` for `?projectId`) | `{ notice }`: the one window worth a notice in the composer, or `null` (see the chat UI section) |
 | GET | `/api/organization/budgets` | member (org limits + own); admin (+ all active policies) | `unit` and the limits in it |
 | PUT | `/api/organization/budgets` | org admin; project scope also project admin | set a policy (supersede), bare `dailyLimit` / `monthlyLimit`; the unit follows the key mode, never the caller |
 | GET | `/api/organization/model-config/models` | org models admin | model search; `creditsPerRequest` (the reference request priced at the active list) for a credit organization, `null` on an own key; never per-token USD |
 | POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker); rows are priced here |
 | GET/PUT | `/api/platform/pricing` | `platform:settings:view` / `manage` | the price list, its bounds, the version trail |
-| GET/PUT | `/api/platform/organizations/:organizationId/budgets` | `platform:organizations:view` / `manage` | view usage and effective daily/monthly limits, or supersede the org policy in its current unit; a stale unit is rejected with 409 |
+| GET/PUT | `/api/platform/organizations/:organizationId/budgets` | `platform:organizations:view` / `manage` | view usage, effective daily/monthly limits and the ingest allowance (`ingest`), or supersede the org policy in its current unit; a stale unit is rejected with 409 |
+| PUT | `/api/platform/organizations/:organizationId/ingest-allowance` | `platform:organizations:manage` | `{ unit, monthlyAllowance }`: set the ingest allowance for the current unit, `null` back to the default; a stale unit is rejected with 409; audited as `org.ingest_allowance.updated` |
 | GET | `/api/platform/overview` | `platform:organizations:view` | cost (with the own-key share apart), revenue (price), credits and tokens per organization and in total, plus the active price list; the UI shows `costUsd − ownKeyCostUsd` as the platform's cost |
 
 ## UI (org page → "Usage & budgets")
@@ -262,11 +340,15 @@ Everything on this page is in the organization's unit — credits
 (`formatCredits`, "credits" / "Punkte") or tokens (`formatTokens`,
 compact above a thousand) — with the unit word from the dictionary. No cost,
 no currency, never the other unit. An own-key organization gets one note
-saying its usage is on its own bill and Piloti charges no credits.
+saying its usage is on its own bill and the agent charges no credits.
 
 - **Two budget meters** (today / this month): stacked segments per model as
   share of the limit, 2px surface gaps, muted remaining track; exhausted →
   destructive badge ("new requests are blocked").
+- **Reading documents in**: a third meter under its own label, this month's
+  ingestion against the ingest allowance, with one sentence saying it does not
+  count against the two limits above. The meters, the member table, the trend
+  and the model table above it are day-to-day work only.
 - **Color**: the validated 8-slot categorical palette (dataviz reference
   instance), separate light/dark steps under the `.dark` class; slots are
   assigned to model ids **alphabetically** (stable per entity, never by
@@ -280,6 +362,41 @@ saying its usage is on its own bill and Piloti charges no credits.
   (set / remove). Project limits are managed the same way from a project
   picker. Mobile-first: rows and forms stack under the `sm` breakpoint and
   stats carry their own micro-labels.
+
+## UI (chat → the usage notice)
+
+The composer carries one notice about the budget before it stops the person
+typing (`features/chat/components/UsageNotice.tsx`, decided in
+`lib/budgets/usage-notice.ts`, served by `GET /api/organization/usage/notice`).
+It reads the same cached limits and rollup as enforcement
+(`getBudgetUtilisation`), so it cannot disagree with what blocks a turn.
+
+- **Levels**: `forecast` (a monthly window ≥ 50 % used whose month-to-date pace
+  runs it out ≥ 24 h before it renews; days are never forecast, one long run is
+  not a pace), `warning` ≥ 80 %, `critical` ≥ 95 % (adds that a long research
+  run may stop, ADR-0015's call-granular stop), `exhausted` ≥ 100 % (an alert,
+  not dismissible).
+- **One window**: the highest level wins; among exhausted windows the one that
+  renews last (it decides when chat works again); among forecasts the one that
+  runs out first; otherwise the fullest.
+- **The viewer's rights**: a project counts only with `project:view` on it, and
+  is dropped (not refused) otherwise. `canChange` = `canManageBudgets`, or
+  `project:manage` for a project window, and decides between "Raise the limit"
+  (to the project's usage settings, or Organization → budgets) and "an admin
+  can raise it". `used`/`limit` travel only to `canChange` viewers and to a
+  member for their own limit; everyone else gets the percentage.
+- **Freshness**: nothing pushes spend to the browser, so the client re-reads
+  on open and project switch, 3 s after a turn ends (the tracker's final
+  flush), when a tab returns after ≥ 60 s, and when the window renews.
+- **Dismissal**: per `key` = scope, project, window id and level, in
+  `localStorage` (`piloti.usage-notice.dismissed`, the last 20). The next level
+  or window shows again.
+- **PostHog**: `usage_notice_shown` (once per key per page view) and
+  `usage_notice_dismissed`.
+
+The socket refusal and its banner (`budget.exhausted`, via
+`/api/auth/connection-diagnostics`) stay: the notice is advice read ahead of
+time, the refusal is what actually stops a turn.
 
 ## UI (Platform → Overview)
 
@@ -326,6 +443,6 @@ same limits; this is not a separate platform-only commercial ceiling.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GRID_INTERNAL_API_TOKEN` | dev token | guards `/api/internal/usage` (both services) |
+| `INTERNAL_API_TOKEN` | dev token | guards `/api/internal/usage` (both services) |
 | `OPENROUTER_API_KEY` | — | frontend: catalog listing (model config); backend: LLM calls |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | catalog override for tests/self-hosting |

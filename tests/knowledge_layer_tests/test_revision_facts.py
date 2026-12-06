@@ -1,15 +1,3 @@
-"""The title block (Plankopf) read during ingestion: index and date from the sheet, not from the name.
-
-feld72 asked for exactly this („Index und Datum aus dem Plankopf auslesen"). The drawing analysis
-carries ``document.title_block`` in the SAME vision call as everything else; the first drawing page
-with a title block gives the document its ``revision_facts``; the store keeps them in an optional
-column; the collection listing, ``list_files`` and the Fassung judge read them.
-
-Covered here: the reply parsing (with and without a title block, through a fake client), the
-chunk round trip and the page rule, the store round trip and its migration, the Fassung suggestion
-decided by the number, and the ``list_files`` row and marks.
-"""
-
 from __future__ import annotations
 
 import json
@@ -20,17 +8,21 @@ from unittest.mock import MagicMock
 from unittest.mock import patch
 
 import pytest
-from knowledge_layer.llamaindex import adapter
-from knowledge_layer.llamaindex import fassungen
-from knowledge_layer.llamaindex import visual_analysis as va
-from knowledge_layer.llamaindex import visual_domains as vd
+from knowledge_layer.browse import file_row
+from knowledge_layer.browse import file_rows
+from knowledge_layer.browse import render_listing
+from knowledge_layer.browse import select_files
+from knowledge_layer.ingest import revisions
+from knowledge_layer.ingest import vision_reads
+from knowledge_layer.ingest import visual_analysis as va
+from knowledge_layer.ingest import visual_domains as vd
+from knowledge_layer.ingest import visual_prompt
+from knowledge_layer.ingest import visual_rendering
+from knowledge_layer.ingest import visual_schema
 
-from aiq_agent.knowledge.document_metadata_store import DocumentMetadataStore
-from aiq_agent.knowledge.schema import AvailableDocument
-from sources.knowledge_layer.src.browse import file_row
-from sources.knowledge_layer.src.browse import file_rows
-from sources.knowledge_layer.src.browse import render_listing
-from sources.knowledge_layer.src.browse import select_files
+from agent.knowledge.document_metadata_constants import DocumentRef
+from agent.knowledge.document_metadata_store import DocumentMetadataStore
+from agent.knowledge.schema import AvailableDocument
 
 
 @pytest.fixture
@@ -48,7 +40,6 @@ FULL_BLOCK = {
 
 
 def _reply(title_block=None, *, document=None):
-    """A model reply: one floor plan, and the document facts with the given title block (or none at all)."""
     body = {
         "segments": [{"domain": "architecture", "segment_type": "floor_plan", "title": "EG", "summary": "Grundriss."}],
         "document": {"title": "Wohnbau Nord", "summary": "Ein Plan.", **(document or {})},
@@ -58,14 +49,9 @@ def _reply(title_block=None, *, document=None):
     return json.dumps(body)
 
 
-# ---------------------------------------------------------------------------
-# The vision call: one schema, one prompt, one response
-# ---------------------------------------------------------------------------
-
-
 class TestTheSchemaAndPrompt:
     def test_the_title_block_is_part_of_the_one_document_object_in_the_strict_subset(self, registry):
-        document = va.json_schema(registry)["properties"]["document"]
+        document = visual_schema.json_schema(registry)["properties"]["document"]
         block = document["properties"]["title_block"]
 
         assert list(block["properties"]) == ["document_number", "revision", "revision_date", "scale", "title"]
@@ -73,7 +59,7 @@ class TestTheSchemaAndPrompt:
         assert all(prop["type"] == ["string", "null"] for prop in block["properties"].values())
 
     def test_the_prompt_asks_for_it_in_the_same_call_and_forbids_guessing(self, registry):
-        prompt = va.build_prompt(registry)
+        prompt = visual_prompt.build_prompt(registry)
 
         for token in ("title_block", "document_number", "revision_date", "PLANKOPF", "LAST (newest) row"):
             assert token in prompt
@@ -128,20 +114,19 @@ class TestParsingTheReply:
         assert "page" not in parsed
 
     def test_an_old_reply_without_the_key_still_parses(self, registry):
-        # A weaker model, or a cached v4 reading: the document object just has no title_block.
         analysis = va.parse_visual_analysis(_reply(document={"summary": "x"}), registry)
         assert analysis["segments"] and analysis["document"]["title_block"] is None
 
     def test_the_title_block_is_indexed_text_so_a_plan_number_can_be_found(self, registry):
         analysis = va.parse_visual_analysis(_reply(FULL_BLOCK), registry)
 
-        text = va.segment_payloads(analysis, registry)[0]["text"]
+        text = visual_rendering.segment_payloads(analysis, registry)[0]["text"]
 
         assert "Title block: Nr. A-101, Index C, Stand 14.08.2026, Scale 1:100, Grundriss Erdgeschoss" in text
 
     def test_no_title_block_adds_no_line(self, registry):
         analysis = va.parse_visual_analysis(_reply(), registry)
-        assert "Title block" not in va.render_analysis_text(analysis, registry)
+        assert "Title block" not in visual_rendering.render_analysis_text(analysis, registry)
 
 
 class _FakeCompletions:
@@ -176,11 +161,10 @@ class TestThroughTheVisionCall:
 
         completions = _FakeCompletions(_reply(FULL_BLOCK))
         with patch.object(openai, "OpenAI", _fake_openai(completions)):
-            content_type, _, fields = adapter.analyze_visual(b"title-block-page", vlm_api_key="k")
+            content_type, _, fields = vision_reads.analyze_visual(b"title-block-page", vlm_api_key="k")
 
         assert content_type == "drawing"
         assert fields["analysis"]["document"]["title_block"] == FULL_BLOCK
-        # The cost note: the facts ride the call that was made anyway.
         assert len(completions.calls) == 1
         prompt = completions.calls[0]["messages"][0]["content"][0]["text"]
         assert "document_number" in prompt
@@ -190,20 +174,15 @@ class TestThroughTheVisionCall:
 
         completions = _FakeCompletions(_reply())
         with patch.object(openai, "OpenAI", _fake_openai(completions)):
-            _, _, fields = adapter.analyze_visual(b"detail-page", vlm_api_key="k")
+            _, _, fields = vision_reads.analyze_visual(b"detail-page", vlm_api_key="k")
 
         assert fields["analysis"]["document"]["title_block"] is None
         assert len(completions.calls) == 1
 
 
-# ---------------------------------------------------------------------------
-# From pages to the document's facts: the first page with a title block wins
-# ---------------------------------------------------------------------------
-
-
 def _chunk(page: int, title_block, registry):
     analysis = va.parse_visual_analysis(_reply(title_block), registry)
-    (payload,) = va.segment_payloads(analysis, registry)
+    (payload,) = visual_rendering.segment_payloads(analysis, registry)
     return SimpleNamespace(metadata={"page_label": str(page), "drawing_data": payload["drawing_data"]})
 
 
@@ -216,16 +195,16 @@ class TestTheDocumentsFacts:
         later = {**FULL_BLOCK, "revision": "D"}
         chunks = [_chunk(3, later, registry), _chunk(2, FULL_BLOCK, registry), _chunk(1, None, registry)]
 
-        assert fassungen.revision_facts_from_documents(chunks) == {**FULL_BLOCK, "page": 2}
+        assert revisions.revision_facts_from_documents(chunks) == {**FULL_BLOCK, "page": 2}
 
     def test_a_cover_with_only_a_title_does_not_beat_the_sheet_that_names_the_number(self, registry):
         cover = {"title": "Deckblatt"}
         chunks = [_chunk(1, cover, registry), _chunk(2, FULL_BLOCK, registry)]
 
-        assert fassungen.revision_facts_from_documents(chunks)["document_number"] == "A-101"
+        assert revisions.revision_facts_from_documents(chunks)["document_number"] == "A-101"
 
     def test_a_title_only_block_is_better_than_none(self, registry):
-        assert fassungen.revision_facts_from_documents([_chunk(1, {"title": "Deckblatt"}, registry)]) == {
+        assert revisions.revision_facts_from_documents([_chunk(1, {"title": "Deckblatt"}, registry)]) == {
             "title": "Deckblatt",
             "page": 1,
         }
@@ -235,20 +214,15 @@ class TestTheDocumentsFacts:
             _chunk(1, {"document_number": "A-101"}, registry),
             _chunk(2, {"revision": "C", "revision_date": "14.08.2026"}, registry),
         ]
-        assert fassungen.revision_facts_from_documents(chunks) == {"document_number": "A-101", "page": 1}
+        assert revisions.revision_facts_from_documents(chunks) == {"document_number": "A-101", "page": 1}
 
     def test_a_document_without_a_title_block_has_no_facts(self, registry):
         text_chunk = SimpleNamespace(metadata={"page_label": "1"})
         broken = SimpleNamespace(metadata={"page_label": "2", "drawing_data": "{not json"})
         no_page = SimpleNamespace(metadata={"drawing_data": _chunk(1, FULL_BLOCK, registry).metadata["drawing_data"]})
-        assert fassungen.revision_facts_from_documents([text_chunk, broken, no_page]) is None
-        assert fassungen.revision_facts_from_documents([_chunk(1, None, registry)]) is None
-        assert fassungen.revision_facts_from_documents([]) is None
-
-
-# ---------------------------------------------------------------------------
-# Storage: an optional column, migrated like the others
-# ---------------------------------------------------------------------------
+        assert revisions.revision_facts_from_documents([text_chunk, broken, no_page]) is None
+        assert revisions.revision_facts_from_documents([_chunk(1, None, registry)]) is None
+        assert revisions.revision_facts_from_documents([]) is None
 
 
 @pytest.fixture
@@ -355,11 +329,11 @@ class TestStorage:
             DocumentMetadataStore.dispose_engine(db_url)
 
     def test_the_factory_seam_writes_and_the_available_documents_carry_it(self):
-        from aiq_agent.knowledge import configure_summary_db
-        from aiq_agent.knowledge import factory
-        from aiq_agent.knowledge import get_available_documents
-        from aiq_agent.knowledge import register_summary
-        from aiq_agent.knowledge import set_document_revision_facts
+        from agent.knowledge import configure_summary_db
+        from agent.knowledge import factory
+        from agent.knowledge import get_available_documents
+        from agent.knowledge import register_summary
+        from agent.knowledge import set_document_revision_facts
 
         with tempfile.TemporaryDirectory() as tmpdir:
             url = f"sqlite:///{Path(tmpdir) / 'factory_facts.db'}"
@@ -375,16 +349,11 @@ class TestStorage:
                 DocumentMetadataStore.dispose_engine(url)
 
 
-# ---------------------------------------------------------------------------
-# Fassung detection: the same number is the same document
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture
 def job_store(monkeypatch):
-    from aiq_agent.knowledge import ingest_status_store
+    from agent.knowledge import ingest_status_store
 
-    monkeypatch.setattr(ingest_status_store, "in_flight_files", lambda collections: {})
+    monkeypatch.setattr(ingest_status_store, "in_flight_documents", lambda collections: {})
     monkeypatch.setattr(ingest_status_store, "collection_jobs", lambda collection, within: [])
 
 
@@ -397,10 +366,12 @@ def _row(name, facts=None, **kwargs) -> AvailableDocument:
 class TestSuggestionByNumber:
     @pytest.fixture
     def stored(self, monkeypatch):
-        from aiq_agent import knowledge
+        from agent import knowledge
 
         calls = []
-        monkeypatch.setattr(knowledge, "set_document_revision_suggestion", lambda *args: calls.append(args) or True)
+        monkeypatch.setattr(
+            knowledge, "set_document_revision_suggestion", lambda *args, document_id=None: calls.append(args) or True
+        )
         return calls
 
     def test_a_candidate_with_the_same_number_is_found_though_the_names_share_nothing(self, job_store, stored):
@@ -410,7 +381,7 @@ class TestSuggestionByNumber:
         ]
         llm = MagicMock()
 
-        suggestion = fassungen.suggest_revision(
+        suggestion = revisions.suggest_revision(
             "coll",
             "Entwurf neu.pdf",
             rows=rows,
@@ -424,13 +395,12 @@ class TestSuggestionByNumber:
         assert (suggestion["of"], suggestion["basis"]) == ("Zeichnung 7.pdf", "title_block")
         assert suggestion["dismissed"] is False and "Index C statt B" in suggestion["reason"]
         assert stored == [("coll", "Entwurf neu.pdf", suggestion)]
-        # Decided by the sheets: no model call, no cost.
         llm.invoke.assert_not_called()
 
     def test_the_index_on_the_sheet_beats_the_index_in_the_name(self, job_store, stored):
         rows = [_row("Grundriss_Index_C.pdf", {"document_number": "A-101", "revision": "B"})]
 
-        suggestion = fassungen.suggest_revision(
+        suggestion = revisions.suggest_revision(
             "coll",
             "Grundriss_Index_B.pdf",
             rows=rows,
@@ -448,7 +418,7 @@ class TestSuggestionByNumber:
         llm = MagicMock()
 
         assert (
-            fassungen.suggest_revision(
+            revisions.suggest_revision(
                 "coll",
                 "alt.pdf",
                 rows=rows,
@@ -464,14 +434,18 @@ class TestSuggestionByNumber:
         assert stored == []
 
     def test_a_held_file_with_the_same_number_is_not_a_candidate(self, monkeypatch, stored):
-        from aiq_agent.knowledge import ingest_status_store
+        from agent.knowledge import ingest_status_store
 
-        monkeypatch.setattr(ingest_status_store, "in_flight_files", lambda collections: {"coll": ["gehalten.pdf"]})
+        monkeypatch.setattr(
+            ingest_status_store,
+            "in_flight_documents",
+            lambda collections: {"coll": [DocumentRef("gehalten.pdf", None)]},
+        )
         monkeypatch.setattr(ingest_status_store, "collection_jobs", lambda collection, within: [])
         rows = [_row("gehalten.pdf", {"document_number": "A-101", "revision": "A"})]
 
         assert (
-            fassungen.suggest_revision(
+            revisions.suggest_revision(
                 "coll",
                 "neu.pdf",
                 rows=rows,
@@ -489,7 +463,7 @@ class TestSuggestionByNumber:
             _row("A.pdf", {"document_number": "A-101", "revision": "A"}, superseded_by="B.pdf"),
             _row("B.pdf", {"document_number": "A-101", "revision": "B"}),
         ]
-        suggestion = fassungen.suggest_revision(
+        suggestion = revisions.suggest_revision(
             "coll",
             "C.pdf",
             rows=rows,
@@ -502,15 +476,10 @@ class TestSuggestionByNumber:
         assert suggestion["of"] == "B.pdf"
 
     def test_candidates_carry_the_stored_facts_to_the_judge(self):
-        (candidate,) = fassungen.candidate_documents(
-            "neu.pdf", [_row("alt.pdf", {"document_number": "A-101"})], held=set()
+        (candidate,) = revisions.candidate_documents(
+            "neu.pdf", [_row("alt.pdf", {"document_number": "A-101"})], held=revisions.Held()
         )
         assert candidate.revision_facts == {"document_number": "A-101"}
-
-
-# ---------------------------------------------------------------------------
-# What the agent reads: list_files
-# ---------------------------------------------------------------------------
 
 
 def _doc(name, facts=None, **kwargs):
@@ -529,7 +498,7 @@ def _line(text: str, name: str) -> str:
 
 
 class TestListFiles:
-    def test_a_row_names_number_index_and_stand_from_the_title_block(self):
+    def test_a_row_names_number_index_and_state_from_the_title_block(self):
         rows = file_rows([_doc("Zeichnung 7.pdf", {**FULL_BLOCK, "page": 1}), _doc("Bericht.pdf")])
 
         text = render_listing(select_files(rows, shelf="project"))
@@ -541,7 +510,7 @@ class TestListFiles:
         text = render_listing(select_files(file_rows([_doc("a.pdf", FULL_BLOCK)]), shelf="project"))
         assert "1:100" not in _line(text, "a.pdf") and "Grundriss Erdgeschoss" not in _line(text, "a.pdf")
 
-    def test_a_title_only_block_adds_no_plankopf_bit(self):
+    def test_a_title_only_block_adds_no_title_block_bit(self):
         text = render_listing(select_files(file_rows([_doc("a.pdf", {"title": "Deckblatt"})]), shelf="project"))
         assert "Plankopf" not in _line(text, "a.pdf")
 
@@ -562,12 +531,12 @@ class TestListFiles:
         listing = select_files(rows, shelf="project")
         text = render_listing(listing)
 
-        assert "aktuelle Fassung laut Plankopf (Index C; 1 ältere)" in _line(text, "Entwurf neu.pdf")
+        assert "current Fassung by Plankopf (Index C; 1 older)" in _line(text, "Entwurf neu.pdf")
         older = _line(text, "Zeichnung 7.pdf")
-        assert "ältere Fassung laut Plankopf (Index B)" in older and "aktuell laut Plankopf: Entwurf neu.pdf" in older
-        assert "laut Plankopf" not in _line(text, "Zeichnung 9.pdf")
+        assert "older Fassung by Plankopf (Index B)" in older and "current by Plankopf: Entwurf neu.pdf" in older
+        assert "by Plankopf" not in _line(text, "Zeichnung 9.pdf")
         assert listing.title_block_series == 1
-        assert "Fassungen (Plankopf): 1 Dokument(e)" in text
+        assert "Fassungen (Plankopf): 1 document(s)" in text
 
     def test_the_title_block_outranks_the_name_in_which_is_current(self):
         rows = file_rows(
@@ -578,9 +547,9 @@ class TestListFiles:
         )
         text = render_listing(select_files(rows, shelf="project"))
 
-        assert "aktuelle Fassung laut Plankopf" in _line(text, "Grundriss Index B.pdf")
-        assert "laut Plankopf" in _line(text, "Grundriss Index C.pdf")
-        assert "dem Namen nach" not in text
+        assert "current Fassung by Plankopf" in _line(text, "Grundriss Index B.pdf")
+        assert "by Plankopf" in _line(text, "Grundriss Index C.pdf")
+        assert "by file name" not in text
 
     def test_the_same_number_and_the_same_state_twice_is_a_copy_not_a_series(self):
         rows = file_rows(
@@ -590,7 +559,7 @@ class TestListFiles:
             ]
         )
         listing = select_files(rows, shelf="project")
-        assert listing.title_block_series == 0 and "laut Plankopf" not in render_listing(listing)
+        assert listing.title_block_series == 0 and "by Plankopf" not in render_listing(listing)
 
     def test_a_series_never_crosses_collections(self):
         rows = file_rows(
@@ -616,25 +585,20 @@ class TestListFiles:
         )
         text = render_listing(select_files(rows, shelf="project"))
 
-        assert "ersetzt durch neu.pdf (bestätigt)" in _line(text, "alt.pdf")
-        assert "laut Plankopf" not in _line(text, "alt.pdf")
+        assert "replaced by neu.pdf (confirmed)" in _line(text, "alt.pdf")
+        assert "by Plankopf" not in _line(text, "alt.pdf")
         assert "Fassungen (Plankopf)" not in text
 
 
-# ---------------------------------------------------------------------------
-# Wired into the ingest: the facts are stored beside the summary and decide the suggestion
-# ---------------------------------------------------------------------------
-
-from tests.knowledge_layer_tests.test_fassung_ingestion import _documents  # noqa: E402
-from tests.knowledge_layer_tests.test_fassung_ingestion import _ingest  # noqa: E402
-from tests.knowledge_layer_tests.test_fassung_ingestion import live_ingestor  # noqa: E402, F401
-from tests.knowledge_layer_tests.test_fassung_ingestion import model  # noqa: E402, F401
-from tests.knowledge_layer_tests.test_fassung_ingestion import stores  # noqa: E402, F401
+from knowledge_layer_testing.revision_ingestion import _documents  # noqa: E402
+from knowledge_layer_testing.revision_ingestion import _ingest  # noqa: E402
+from knowledge_layer_testing.revision_ingestion import live_ingestor  # noqa: E402, F401
+from knowledge_layer_testing.revision_ingestion import model  # noqa: E402, F401
+from knowledge_layer_testing.revision_ingestion import stores  # noqa: E402, F401
 
 
 @pytest.fixture
 def ingest(request, tmp_path):
-    """``ingest(collection, name)`` over a real SQLite store and Chroma collection; ``.model`` is the summary model."""
     request.getfixturevalue("stores")
     ingestor = request.getfixturevalue("live_ingestor")
     summary_model = request.getfixturevalue("model")
@@ -654,7 +618,7 @@ class TestIngestWiring:
             seen.append(len(documents))
             return facts
 
-        monkeypatch.setattr(fassungen, "revision_facts_from_documents", read)
+        monkeypatch.setattr(revisions, "revision_facts_from_documents", read)
         return seen
 
     def test_the_facts_read_from_the_pages_are_stored_on_the_documents_row(self, ingest, monkeypatch):

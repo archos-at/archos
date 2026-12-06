@@ -44,8 +44,8 @@ down-vote (existing WS-7 capture: verdict + reason chip + comment)
                  new + flagged  → CANDIDATE, held for a human
   active lessons ──► bounded digest (≤20 lessons / 1600 chars, cached 5 min) + the ids of the lessons in it
     └─ GET /api/internal/platform-lessons/digest   [token-guarded, cross-tenant]  { digest, lessonIds }
-         └─ aiq_agent.common.platform_lessons      [60 s TTL, fail-open to None]
-              └─ piloti.j2 §PLATFORM_LESSONS   [meta-framing, everything outranks it]
+         └─ agent.common.platform_lessons      [60 s TTL, fail-open to None]
+              └─ system.j2 §PLATFORM_LESSONS   [meta-framing, everything outranks it]
 ```
 
 One code path serves both the event-driven kick (3 reports per vote) and the
@@ -112,7 +112,7 @@ model read a menu of short prose descriptions.
 ## Data model
 
 Three global tables (no `organization_id`), secured with
-`grid_secure_platform_table` and then **tightened past the platform-table
+`secure_platform_table` and then **tightened past the platform-table
 norm**: migration `0068` revokes even the tenant-role read grant, because
 nothing tenant-facing queries these tables (the digest is built under the
 platform role behind the internal route) and a candidate lesson is exactly
@@ -138,7 +138,7 @@ construction, and crossing back to raw is a privileged act.
 Before any of them, a down-vote on an answer that drew on a folder with
 restricted access is never read: its question and answer may quote a folder
 some of the tenant's own members may not read, and a lesson reaches every
-tenant. The database decides, from one rule (`grid_feedback_restricted_use`,
+tenant. The database decides, from one rule (`feedback_restricted_use`,
 migration 0124, ADR-0093): the vote's message is marked in
 `message_restricted_use`, or the voted message's conversation, or the one the
 vote names, holds a `conversation_restricted_folders` record (written when the
@@ -188,6 +188,13 @@ automatic; the supervision is a held-back state, not a required click):
 - the active set is hard-capped (20 lessons / 1600-char digest — a prompt
   budget, paid on every turn of every tenant). Past the cap the
   least-recently-reported lesson is auto-retired (`evicted_capacity`).
+  Precisely: the active set is ordered by `last_reported_at`, then
+  `report_count`, and the tail beyond 20 is retired, each with its own event.
+  An automatic promotion competes like any lesson. An operator's activation
+  does not: the activation, the eviction and their event rows are one
+  transaction (`activateLessonWithCapacity`), the lesson activated by that
+  request is never the one evicted, the stalest OTHER lesson gives way, and
+  the response is the row as stored. The rule is `selectCapacityEvictions`.
 - **candidates expire too** (45 days without a repeat report, or beyond a cap
   of 40 — `candidate_expired`, reversible, evented). Without this, flagged
   singletons nobody reviews would accumulate, crowd the bounded matcher
@@ -223,7 +230,7 @@ meta-only rule and the everything-outranks-lessons framing.
 - **Injection is O(1) in feedback volume.** The digest is capped whatever the
   table holds; per-turn cost never grows with reports. This is the deliberate
   contrast with project memory's known walls
-  ([`memory-system-audit-2026-07.md`](memory-system-audit-2026-07.md) F2/F3).
+  ([`docs/audit/memory-system-audit-2026-07.md`](../audit/memory-system-audit-2026-07.md) F2/F3).
 - **Serving is cached twice** (BFF Dragonfly 5 min, Python in-process 60 s):
   one internal GET per worker per minute, independent of fleet size.
 - **The pipeline is linear in down-votes and embarrassingly parallel.** Each
@@ -346,23 +353,28 @@ means anything.
   the matcher linking the repeat report to the right lesson — a recurrence the
   matcher files as a NEW lesson is invisible to the flag.
 
-- **There is no scheduler container, on purpose.** Sweeps are event-driven
-  (every down-vote kicks one) and the kick widens from 3 to 12 reports when a
-  backlog has formed, so the pipeline is self-healing while anyone is voting —
-  and a deployment where nobody votes is also one where no backlog forms. An
-  operator who wants a clock anyway points it at
-  `POST /api/internal/platform-lessons/sweep`.
+- **A vote kicks a sweep, and a clock backs it up.** Every down-vote kicks one
+  from the request's `after()`, and the kick widens from 3 to 12 reports when a
+  backlog has formed. That alone left two gaps: a pod that dies loses the kick,
+  and the report then waits for the next vote anywhere; and the upkeep at the
+  head of every sweep (retiring an addressed lesson after its quiet days,
+  expiring old candidates, re-embedding) is due by date, so a quiet fleet never
+  did it. The `platform-lessons-sweep` Hatchet cron task therefore runs one
+  sweep an hour on the `bff-jobs` worker, bounded like the dashboard's button
+  (25 reports; `runScheduledLessonSweep`, ADR-0150). The internal route
+  `POST /api/internal/platform-lessons/sweep` it replaces had no caller and is
+  removed.
 
 ## Where things are
 
 | Concern | Path |
 |---|---|
-| Pipeline service + digest | `frontends/ui/src/lib/platform-lessons/service.ts` |
-| Repository (all SQL) | `frontends/ui/src/lib/platform-lessons/repository.ts` |
-| Distiller/auditor route | `frontends/aiq_api/src/aiq_api/routes/lesson_distill.py` |
-| PII scrub | `frontends/ui/src/lib/text/redact-pii.ts` |
-| Schema | `frontends/ui/src/lib/db/schema/platform-lessons.ts`, migration `0068` |
-| Trigger | `frontends/ui/src/app/api/feedback/answers/route.ts` (`after()`) |
-| Internal pull | `frontends/ui/src/app/api/internal/platform-lessons/digest/route.ts` → `src/aiq_agent/common/platform_lessons.py` |
-| Prompt section | `src/aiq_agent/agents/piloti/prompts/piloti.j2` §PLATFORM_LESSONS |
-| Dashboard | `frontends/ui/src/app/app/(shell)/platform/lessons/` |
+| Pipeline service + digest | `apps/workspace/bff/platform-lessons/service.ts` |
+| Repository (all SQL) | `apps/workspace/bff/platform-lessons/repository.ts` |
+| Distiller/auditor route | `apps/agent-host/src/agent_host/routes/lesson_distill.py` |
+| PII scrub | `apps/workspace/bff/text/redact-pii.ts` |
+| Schema | `apps/workspace/bff/db/schema/platform-lessons.ts`, migration `0068` |
+| Trigger | `apps/workspace/app/api/feedback/answers/route.ts` (`after()`) |
+| Internal pull | `apps/workspace/app/api/internal/platform-lessons/digest/route.ts` → `packages/agent/src/agent/common/platform_lessons.py` |
+| Prompt section | `packages/agent/src/agent/core/prompts/system.j2` §PLATFORM_LESSONS |
+| Dashboard | `apps/workspace/app/app/(shell)/platform/lessons/` |

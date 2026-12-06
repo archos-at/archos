@@ -1,0 +1,42 @@
+import asyncio
+import logging
+
+from fastapi import APIRouter
+from fastapi import HTTPException
+from fastapi import Request
+
+from ..models.requests import ProjectFactsResult
+from ..models.requests import ProjectFactsUpdate
+from .document_search import _authorize_collection
+
+logger = logging.getLogger(__name__)
+
+PROJECT_COLLECTION_PREFIX = "proj_"
+
+
+def add_project_facts_routes(router: APIRouter):
+
+    @router.put(
+        "/v1/collections/{collection_name}/project-facts",
+        response_model=ProjectFactsResult,
+        tags=["collections"],
+        summary="Mirror a project's facts and status onto every chunk of one of its collections",
+    )
+    async def put_project_facts(
+        collection_name: str, request: ProjectFactsUpdate, http_request: Request
+    ) -> ProjectFactsResult:
+        _authorize_collection(http_request, collection_name)
+        if not collection_name.startswith(PROJECT_COLLECTION_PREFIX):
+            raise HTTPException(status_code=400, detail="project facts belong to a project collection")
+        try:
+            from knowledge_layer.vector_store import set_project_facts
+        except ImportError as e:  # the knowledge layer's store extra is not installed here
+            raise HTTPException(status_code=409, detail="this deployment has no Qdrant store") from e
+        try:
+            applied = await asyncio.to_thread(
+                set_project_facts, collection_name, request.facts.to_store(), request.status
+            )
+        except Exception as e:
+            logger.exception("Mirroring project facts onto %s failed", collection_name)
+            raise HTTPException(status_code=502, detail="the vector store refused the project facts") from e
+        return ProjectFactsResult(collection=collection_name, applied=applied)

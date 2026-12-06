@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-10-07
 operators:
   - >
     The backend no longer cleans up after itself in every replica. Three

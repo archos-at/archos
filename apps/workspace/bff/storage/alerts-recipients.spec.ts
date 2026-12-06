@@ -1,0 +1,29 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn() }))
+vi.mock('@/lib/inbox/repository', () => ({ archiveInboxItemsOfType: vi.fn(), findLiveInboxGroupKeys: vi.fn() }))
+vi.mock('./repository', () => ({ aggregateStorageUsageByOrganization: vi.fn() }))
+vi.mock('./service', () => ({ getStorageQuotaBytes: vi.fn() }))
+vi.mock('@/lib/organizations/service', () => ({ listOrganizationMembersWithRoles: vi.fn() }))
+vi.mock('@/lib/authz/org-role-permissions', () => ({ rolesHoldPermission: vi.fn() }))
+
+import { rolesHoldPermission } from '@/lib/authz/org-role-permissions'
+import { listOrganizationMembersWithRoles } from '@/lib/organizations/service'
+import { findStorageAlertRecipients, STORAGE_ALERT_PERMISSION } from './alerts'
+
+describe('findStorageAlertRecipients', () => {
+  it("asks WorkOS about each member's role within the organization, custom roles included", async () => {
+    vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
+      { id: 'u_gf', status: 'active', roleSlug: 'org-geschaeftsfuehrung' },
+      { id: 'u_intern', status: 'active', roleSlug: 'member' },
+      { id: 'u_left', status: 'inactive', roleSlug: 'org-geschaeftsfuehrung' },
+    ] as Awaited<ReturnType<typeof listOrganizationMembersWithRoles>>)
+    vi.mocked(rolesHoldPermission).mockImplementation(async (_org, roles) => roles.includes('org-geschaeftsfuehrung'))
+
+    await expect(findStorageAlertRecipients('org_1')).resolves.toEqual(['u_gf'])
+    expect(rolesHoldPermission).toHaveBeenCalledWith('org_1', ['org-geschaeftsfuehrung'], STORAGE_ALERT_PERMISSION)
+  })
+})

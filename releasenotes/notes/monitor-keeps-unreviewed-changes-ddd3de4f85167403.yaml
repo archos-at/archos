@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-11-10
+operators:
+  - >
+    A source that changes again while its monitor's change request is open is
+    no longer forgotten: the monitor keeps comparing against the page under
+    review, so once that request is closed, the later change opens the next
+    one.

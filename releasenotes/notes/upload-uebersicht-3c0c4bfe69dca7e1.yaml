@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 features:
   - >
     The upload summary now shows which files were a new version of a document

@@ -1,24 +1,10 @@
-"""Write the Plan job's decisions to the run summary, as Markdown on stdout.
-
-Every other job in ci.yml runs or skips on the Plan job's answers, and a skipped
-job reads as passed. So the run page states those answers and the reason for
-each: which commit the change was diffed against and why, whether a green pull
-request run was reused, which tiers run, which images are built and which are
-re-tagged, which pins trivy scans. A reviewer asking "why did the backend not
-run?" reads it here instead of in a step log.
-
-Reads the Plan job's step outputs from the environment (ci.yml passes them):
-EVENT, BASE, BASE_REASON, REUSED, TIERS (JSON object), BUILD, IMAGES, PINS
-(JSON lists).
-"""
-
 from __future__ import annotations
 
 import json
 import os
 import sys
 
-TIER_ORDER = ("backend", "frontend", "web", "infra", "packages", "sast")
+TIER_ORDER = ("backend", "workspace", "site", "infra", "packages", "sast")
 
 
 def _short(sha: str) -> str:
@@ -34,6 +20,19 @@ def render(env: dict[str, str]) -> str:
     pins = json.loads(env.get("PINS") or "[]")
 
     lines = ["## Plan", ""]
+    if env.get("DEPTH") == "light":
+        lines += [
+            f"**Light run** ({env.get('DEPTH_REASON')}). The test shards, suites and image "
+            "builds run on the push to develop. Label the pull request `ci:full`, then push or use "
+            "Re-run all jobs, to run them here.",
+            "",
+        ]
+        if tiers.get("backend") == "true" and env.get("PY_MODE") == "full":
+            lines += [
+                "**No Python tests in this run:** testmon could not select tests for this change. "
+                "Label it `ci:full` to run the backend suite before the merge.",
+                "",
+            ]
     if event == "pull_request":
         base = _short(env.get("BASE", ""))
         lines.append(f"Diffed against the pull request's base, {base}: the whole PR, every push.")

@@ -1,0 +1,206 @@
+'use client'
+
+import type { ComponentProps, ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { useLocale, useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import { formatAbsoluteTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
+import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
+import { DECISION_BUTTON, DECISION_ROW } from './card-chrome'
+import { ProposalShell } from './ProposalShell'
+import { StackedLabel } from '@/components/ui/stacked-label'
+
+type ProposalTone = ComponentProps<typeof ProposalShell>['tone']
+
+const STATUS_TONE: Record<ProposedChangeStatus, ProposalTone> = {
+  proposed: 'pending',
+  applied: 'accepted',
+  partially_applied: 'accepted',
+  failed: 'dismissed',
+  dismissed: 'dismissed',
+}
+
+const HEADLINE_CLASS: Record<ProposedChangeStatus, string> = {
+  proposed: 'text-foreground text-sm',
+  applied: 'text-foreground text-sm',
+  partially_applied: 'text-foreground text-sm',
+  failed: 'text-destructive text-sm',
+  dismissed: 'text-muted-foreground text-sm',
+}
+
+export interface ProposalReceiptProps<K extends ProposedChangeKind> {
+  server: ServerProposal<K>
+  eyebrow?: ReactNode
+  title?: string
+  open: ReactNode
+  headline: (proposal: ProposalOfKind<K>) => string
+  decidedBody?: (proposal: ProposalOfKind<K>) => ReactNode
+  alternative?: { label: string; working: string; body: ApplyProposalRequest }
+  acceptBlocked?: string
+  accept?: { label: string; working: string } | null
+  prompt?: string | null
+  footnote?: string
+}
+
+export function ProposalReceipt<K extends ProposedChangeKind>({
+  server,
+  eyebrow,
+  title,
+  open,
+  headline,
+  decidedBody,
+  alternative,
+  acceptBlocked,
+  accept,
+  prompt,
+  footnote,
+}: ProposalReceiptProps<K>) {
+  const t = useTranslations(chatCopy)
+  const { locale } = useLocale()
+  const { proposal, problem, refusalCode, busy, overtaken, decide } = server
+
+  if (proposal && proposal.status !== 'proposed') {
+    const { status } = proposal
+    return (
+      <ProposalShell tone={STATUS_TONE[status]}>
+        <p className={HEADLINE_CLASS[status]} data-testid="proposal-status" data-status={status}>
+          {headline(proposal)}
+        </p>
+        {decidedBody?.(proposal)}
+        {overtaken && (
+          <p className="card-caption text-muted-foreground" data-testid="proposal-overtaken">
+            {t('cards.proposalReceipt.overtaken')}
+          </p>
+        )}
+        {proposal.decidedAt && (
+          <p className="card-caption text-muted-foreground" data-testid="proposal-decided-by">
+            {t(`cards.proposalReceipt.decidedBy.${status}`, {
+              name: proposal.decidedByName ?? t('cards.proposalReceipt.someone'),
+              when: formatAbsoluteTime(proposal.decidedAt, locale),
+            })}
+          </p>
+        )}
+      </ProposalShell>
+    )
+  }
+
+  const pressed = busy !== null
+  const applyWaits = pressed || acceptBlocked !== undefined
+  return (
+    <ProposalShell tone="pending">
+      {eyebrow}
+      {title && <p className="text-foreground text-sm font-medium">{title}</p>}
+      {open}
+
+      {/* Why there is nothing to press, stated where the buttons would be:
+          the object could not be read, or the server says this reader may not
+          decide it (no write access to the project). */}
+      {problem === 'load' && (
+        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
+          {t('cards.proposalReceipt.loadError')}
+        </p>
+      )}
+      {proposal && !proposal.canDecide && (
+        <p className="card-caption text-muted-foreground" data-testid="proposal-unavailable">
+          {t('cards.proposalReceipt.readOnly')}
+        </p>
+      )}
+
+      {/* A refusal the server named is said in its own words, in ink: it is a
+          rule holding (a temporary chat keeps nothing), not something that broke. */}
+      {problem === 'apply' && refusalCode === 'TEMPORARY_CONVERSATION' ? (
+        <p className="text-foreground text-sm" role="status" data-testid="proposal-refused" data-code={refusalCode}>
+          {t('cards.proposalReceipt.temporaryConversation')}
+        </p>
+      ) : (
+        (problem === 'apply' || problem === 'dismiss') && (
+          <p className="text-destructive text-sm">
+            {problem === 'apply' ? t('cards.proposalReceipt.applyError') : t('cards.proposalReceipt.dismissError')}
+          </p>
+        )
+      )}
+
+      {/* THE DECISION ROW. „Übernehmen“ comes FIRST, in the DOM and on screen:
+          the reader meets the decision before the alternatives, and a screen
+          reader announces it first. On a phone the three stack, each full
+          width and one height (44px under a coarse pointer, set by the button
+          itself), so the primary is a target the thumb cannot miss and sits in
+          the same place on every proposal card instead of wherever a wrapped
+          row happened to drop it. From `sm` they are one row, right-aligned
+          beside the question.
+
+          BUSY, NOT DISABLED, while a press is in flight: `disabled` on the
+          button the reader just pressed dropped their focus to <body>.
+          `aria-disabled` keeps it, the handler ignores a second press, and
+          `StackedLabel` keeps the button as wide as its longer label. */}
+      {proposal?.canDecide && accept !== null && acceptBlocked && (
+        <p className="card-caption text-muted-foreground" data-testid="proposal-accept-blocked">
+          {acceptBlocked}
+        </p>
+      )}
+
+      {proposal?.canDecide && (
+        <div className={DECISION_ROW}>
+          {prompt !== null && (
+            <p className="text-muted-foreground text-sm sm:mr-auto">{prompt ?? t('cards.proposalReceipt.prompt')}</p>
+          )}
+          {accept !== null && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (!applyWaits) void decide('apply')
+              }}
+              aria-disabled={applyWaits || undefined}
+              aria-busy={(busy?.action === 'apply' && !busy.withBody) || undefined}
+              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default', acceptBlocked && 'aria-disabled:opacity-50')}
+            >
+              <StackedLabel
+                busy={busy?.action === 'apply' && !busy.withBody}
+                idle={accept?.label ?? t('cards.proposalReceipt.accept')}
+                working={accept?.working ?? t('cards.proposalReceipt.applying')}
+              />
+            </Button>
+          )}
+          {alternative && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (!applyWaits) void decide('apply', alternative.body)
+              }}
+              aria-disabled={applyWaits || undefined}
+              aria-busy={(busy?.action === 'apply' && busy.withBody) || undefined}
+              className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
+            >
+              <StackedLabel
+                busy={busy?.action === 'apply' && busy.withBody}
+                idle={alternative.label}
+                working={alternative.working}
+              />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void decide('dismiss')}
+            aria-disabled={pressed || undefined}
+            aria-busy={busy?.action === 'dismiss' || undefined}
+            className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+          >
+            {t('cards.proposalReceipt.reject')}
+          </Button>
+        </div>
+      )}
+      {proposal?.canDecide && footnote && (
+        <p className="card-caption text-muted-foreground sm:text-right" data-testid="proposal-footnote">
+          {footnote}
+        </p>
+      )}
+    </ProposalShell>
+  )
+}

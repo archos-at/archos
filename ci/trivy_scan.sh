@@ -2,7 +2,8 @@
 # Scan pinned third-party images with trivy; fail on a fixable HIGH or CRITICAL.
 #
 # Usage: trivy_scan.sh <file with one image@sha256:... per line>
-# Environment: TRIVY_VERSION (the aquasec/trivy image tag).
+# Environment: TRIVY_VERSION (the aquasec/trivy image tag); NO_DOCKER=true runs the
+# trivy on the PATH instead, as a runner without a Docker daemon must (ADR-0184).
 # Reads .trivyignore.yaml from the working directory, and caches in .trivy-cache.
 #
 # Used twice: CI scans the pins a change adds (ci/pinned_images.py new), the
@@ -13,6 +14,13 @@
 # GCR returns 429 and fails the job. The layer analysis under .trivy-cache/fanal
 # is safe to cache across runs (a digest cannot change); the DB is not, because
 # the advisories about a digest do.
+#
+# Vulnerabilities only (--scanners vuln). trivy's default also runs its secret
+# scanner, which this script never gated on by intent: a key inside a vendor's
+# image is theirs to rotate, not ours. On the Langfuse web image that scanner
+# walks 14 MB source maps and hit trivy's 5-minute deadline (`semaphore
+# acquire: context deadline exceeded`) on every promotion PR, which scans all
+# pins (#1102, #1104), so the check failed without reporting anything.
 set -euo pipefail
 
 pins="${1:?usage: trivy_scan.sh <pins file>}"
@@ -21,16 +29,22 @@ pins="${1:?usage: trivy_scan.sh <pins file>}"
 
 cache="$PWD/.trivy-cache"
 mkdir -p "$cache"
-trivy() {
-  docker run --rm \
-    --user "$(id -u):$(id -g)" \
-    --env HOME=/tmp \
-    -v "$cache:/cache" \
-    -v "$PWD/.trivyignore.yaml:/config/.trivyignore.yaml:ro" \
-    "aquasec/trivy:${TRIVY_VERSION}" \
-    --cache-dir /cache \
-    "$@"
-}
+ignorefile=/config/.trivyignore.yaml
+if [ "${NO_DOCKER:-false}" = true ]; then
+  ignorefile="$PWD/.trivyignore.yaml"
+  trivy() { command trivy --cache-dir "$cache" "$@"; }
+else
+  trivy() {
+    docker run --rm \
+      --user "$(id -u):$(id -g)" \
+      --env HOME=/tmp \
+      -v "$cache:/cache" \
+      -v "$PWD/.trivyignore.yaml:/config/.trivyignore.yaml:ro" \
+      "aquasec/trivy:${TRIVY_VERSION}" \
+      --cache-dir /cache \
+      "$@"
+  }
+fi
 
 downloaded=0
 for attempt in 1 2 3 4 5; do
@@ -49,8 +63,9 @@ while read -r image; do
   [ -n "$image" ] || continue
   echo "=== trivy: $image"
   trivy image \
+    --scanners vuln \
     --skip-db-update \
-    --ignorefile /config/.trivyignore.yaml \
+    --ignorefile "$ignorefile" \
     --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image" || failed=1
 done < "$pins"
 exit "$failed"

@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-08-27
 improvements:
   - >
     Project memory now takes your feedback into account: when a thumbs-down

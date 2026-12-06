@@ -1,8 +1,8 @@
 # OIB Richtlinien Sync
 
-How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and ingested into the `oib_knowledge` ChromaDB collection. ADR-0082 step A2.
+How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and ingested into the `base_corpus` collection in Qdrant (named `oib_knowledge` until 2026-11; the sync moves points still filed under the old name before each cycle, `move_legacy_base_corpus`). ADR-0082 step A2.
 
-There is one design and no switch: the corpus lives in object storage, one table says what is in it, and every file that is not indexed yet becomes one job on the durable ingest queue (ADR-0076), run by the ingest workers. Nothing is ingested in the web process. The code is `src/aiq_agent/corpus_store.py` (storage, table, cache), `src/aiq_agent/oib_sync.py` (ingestion), `src/aiq_agent/oib_status.py` (the status view) and `frontends/aiq_api/src/aiq_api/routes/oib.py` (the routes).
+There is one design and no switch: the corpus lives in object storage, one table says what is in it, and every file that is not indexed yet becomes one job on the durable ingest queue (ADR-0076), run by the ingest workers. Nothing is ingested in the web process. The code is `packages/agent/src/agent/corpus_store.py` (storage, table, cache), `packages/agent/src/agent/oib_sync.py` (ingestion), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
 
 ---
 
@@ -10,9 +10,9 @@ There is one design and no switch: the corpus lives in object storage, one table
 
 | Piece | Where |
 |-------|-------|
-| A PDF | The object `base-corpus/<file name>` in `SEAWEED_BUCKET`. Written through the BFF (`POST /api/internal/base-corpus/upload-url`, then a presigned `PUT` as `application/pdf`; `DELETE /api/internal/base-corpus/<name>`, header `x-grid-internal-token`), because the backend's S3 credential is read-only. Read with that credential (`aiq_agent.common.seaweed_s3`, shared with `view_knowledge_image`) |
-| The list of PDFs and what ingestion knows about each | One table in the knowledge database (`AIQ_SUMMARY_DB`), `oib_corpus_files`, created on first use |
-| A copy on a replica's disk | A cache in `GRID_BASE_CORPUS_CACHE_DIR` (default `/tmp/base-corpus`), filled one file at a time |
+| A PDF | The object `base-corpus/<file name>` in `SEAWEED_BUCKET`. Written through the BFF (`POST /api/internal/base-corpus/upload-url`, then a presigned `PUT` as `application/pdf`; `DELETE /api/internal/base-corpus/<name>`, header `x-grid-internal-token`), because the backend's S3 credential is read-only. Read with that credential (`agent.common.seaweed_s3`, shared with `look`) |
+| The list of PDFs and what ingestion knows about each | One table in the knowledge database (`SUMMARY_DB`), `oib_corpus_files`, created on first use |
+| A copy on a replica's disk | A cache in `BASE_CORPUS_CACHE_DIR` (default `/tmp/base-corpus`), filled one file at a time |
 
 ```
 oib_corpus_files
@@ -24,9 +24,24 @@ oib_corpus_files
   ingested_sha256        text null          -- the bytes the index was last built from
   chunk_format_version   int null           -- the chunking pipeline's version at that ingestion
   failed_job_id          text null          -- the ingest job that ran for these bytes and gave up
+  mark_generation        int not null default 0  -- how often the file was marked (set_mark bumps it)
+  job_mark_generation    int null           -- the mark_generation the job for these bytes was prepared at
 ```
 
-Without `AIQ_SUMMARY_DB` the store fails with an error. It does not fall back to a local SQLite file, which would recreate the per-replica state it exists to remove.
+The last two were added after the table (`_ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
+
+```
+oib_corpus_marks                            -- ADR-0173: the platform record a file is the text of
+  file_name    text pk
+  country_id   text null                    -- its pack's country (ISO 3166-1); ZZ on a row a rollback withdrew before `released`
+  edition_id   text null                    -- its knowledge edition's record id
+  released     boolean null                 -- a release writes true, a rollback false; NULL (a row from before it) reads by country
+  marked_at    timestamptz not null default now()
+```
+
+The platform's indexing job (`platform_text_index`, `bff/base-knowledge/platform/indexing.ts`) sends a published text's country and edition with its re-ingest (`marks` on `POST /v1/admin/oib/reingest`); every ingest job of the file carries them, and each chunk gets `country_id` and `knowledge_edition_id`. Every base-corpus read filters by the countries its request may see (`vector_store.scope.scope_filter`): the turn's gate, or the office's entitled countries signed onto the base corpus's scope entry. A chunk without `country_id` is read by nobody: a base-corpus ingest job that names no country writes `released: false`, and the first sync after the deploy marks the corpus that predates the field as Austrian and released, once (`backfill_legacy_marks`, recorded by a marker row). A rollback that leaves a text unreleased marks its chunks and its row `released: false` and keeps their country (`platform_text_deindex`, through `PUT …/knowledge-mark` with `released` alone, which leaves the licence fields as they are; the BFF checks the answer echoes it), so a re-ingest keeps it unread until a re-release marks it released again. A chunk or row from before the flag has none and is read by its country alone, so the flag hides nothing that was readable; a rollback before it marked the country `ZZ`, which no office is entitled to. `released` (`ADDED_MARK_COLUMNS`) is added to an older mark table on first use, like the file table's columns. While an image from before the flag still serves (a rolling deploy, a revert), the BFF refuses its answers so the job retries on the new one: a withdrawal must echo `released: false` and may not answer 404 (the new route writes the row and answers 200 with 0 chunks), and a re-index with release marks must list each marked file under `released`, since the old upsert leaves a withdrawn row withdrawn. What the flag does not hold across a revert: an image from before it reads a withdrawn text by its country. The prod revert target named in the rollover predates the country filter altogether, so `ZZ` held nothing there either.
+
+Without `SUMMARY_DB` the store fails with an error. It does not fall back to a local SQLite file, which would recreate the per-replica state it exists to remove.
 
 There are no files on the backend that matter. A replica that loses its cache downloads again what it needs; nothing is pulled speculatively. The backend image ships no PDFs and reads no bind mount.
 
@@ -49,24 +64,24 @@ OR chunk_format_version IS DISTINCT FROM CHUNK_FORMAT_VERSION
 | An upload that replaces a file | `sha256` changed, `ingested_sha256` is still the old one |
 | A failed ingestion | Nothing was recorded as ingested, so the rule keeps firing, but no new job is queued: the file reads `failed` (see below) until its bytes change or an admin re-indexes it |
 | A change to chunking or to what a chunk carries | Bump `CHUNK_FORMAT_VERSION` in `oib_sync.py`; every file's recorded version differs (and its job id changes), so the next cycle queues the whole corpus again. The ingestor replaces a document's chunks by name once the new version is indexed, so the re-ingest is not additive |
-| A Chroma server that was wiped or repointed | The cycle sees rows claiming ingestion while the collection is empty, forgets every `ingested_sha256` and re-ingests |
+| A Qdrant cluster that was wiped or repointed (`QDRANT_URL`) | The cycle sees rows claiming ingestion while the collection is empty, forgets every `ingested_sha256` and re-ingests |
 | An admin's "re-index" | `POST /v1/admin/oib/reingest` clears `ingested_sha256` and `failed_job_id` for the named files, drops their finished or failed job and queues a new one |
 
-The hash and version are written only after the file's job reached `FileStatus.SUCCESS`, and only if the row still holds the bytes that were ingested (`mark_ingested` is a conditional update), so a file replaced while it was being ingested still needs ingestion afterwards. The worker never writes the table; whoever reads the job's status next does (`oib_sync.settle`, called by the sync cycle and by the status view).
+The hash and version are written only after the file's job reached `FileStatus.SUCCESS`, and only if the row still holds the bytes that were ingested (`mark_ingested` is a conditional update), so a file replaced while it was being ingested still needs ingestion afterwards. The same update takes only a job prepared at the file's current mark (`job_mark_generation = mark_generation`): `begin_job` records the generation when a job is prepared, `set_mark` bumps it, and a job a mark overtook wrote chunks without that mark, so `settle` drops it and the next cycle queues one that carries it (ADR-0165). No timestamp decides this. The worker never writes the table; whoever reads the job's status next does (`oib_sync.settle`, called by the sync cycle and by the status view).
 
 ---
 
 ## Who runs ingestion
 
-**The ingest workers do.** A file that needs ingestion becomes exactly one job on the `ingest_job_queue` table, the queue `POST /v1/ingest` uses (`aiq_agent.knowledge.ingest_queue`), in the platform lane (no organisation) at `bulk` priority. It is claimed by the ingest-worker tier, and by nothing else: the `chat` and `api` roles only enqueue (ADR-0082 step B). Kubernetes runs it as the `ingest-worker` Deployment and both Compose files as the `ingest-worker` service, with the queue's heartbeat, stale-claim reclaim, attempt limit, dead rows and drain behaviour. The queue is on whenever `AIQ_SUMMARY_DB` is set, which the corpus needs anyway.
+**The ingest workers do.** A file that needs ingestion becomes exactly one ingest job, an `ingest-document` run on Hatchet (ADR-0150, [`hatchet.md`](../deployment/hatchet.md)) with no organisation and `bulk` priority. It runs on the ingest-worker tier, and on nothing else: the `chat` and `api` roles only dispatch (ADR-0082 step B). Kubernetes runs it as the `ingest-worker` Deployment and both Compose files as the `ingest-worker` service.
 
-**There is no in-process path.** `oib_sync` never calls `upload_file`, `submit_job` or `run_prepared`, and has no thread pool (a test greps for it). If the queue is off or cannot take the job (`GRID_INGEST_QUEUE=off`, no database, a write error), `ingest_dispatch.enqueue_only` (reached through the agent tier's one seam into the API tier, `aiq_agent.turn.api_seam.enqueue_ingest_job`) raises `QueueUnavailable`: the upload route answers 500, the sync cycle fails loudly, and the next cycle queues the file once the queue is back.
+**There is no in-process path.** `oib_sync` never calls `upload_file`, `submit_job` or `run_prepared`, and has no thread pool (a test greps for it). If the queue is off or cannot take the job (no database, a write error), `ingest_dispatch.enqueue_only` (the API tier's own enqueue, which its routes hand to `oib_sync` as `enqueue`, so the agent tier never imports the API tier) raises `QueueUnavailable`: the upload route answers 500, the sync cycle fails loudly, and the next cycle queues the file once the queue is back.
 
 **The job** is built like `POST /v1/ingest` builds one: `ingestor.prepare_job(...)` records a `PENDING` status and `ingest_dispatch.enqueue_only(prepared)` stores it. Its pieces:
 
 | Piece | Value |
 |-------|-------|
-| Job id | `oib-` plus the first 32 hex characters of `sha256(name \0 sha256 \0 CHUNK_FORMAT_VERSION)` (`oib_sync.job_id_for`). The queue's primary key is what keeps one job per (name, bytes, pipeline version): `ClaimQueue.enqueue` is `INSERT ... ON CONFLICT (job_id) DO NOTHING` and returns whether it stored the row |
+| Job id | `oib-` plus the first 32 hex characters of `sha256(name \0 sha256 \0 CHUNK_FORMAT_VERSION)` (`oib_sync.job_id_for`). The job id is what keeps one job per (name, bytes, pipeline version): `ingest_workflow.trigger` starts no second run while one for the id is live |
 | File | `corpus_store.CorpusObjectDownload(storage_key, sha256)`: a deferred download in the job payload. The worker downloads the object with its own read-only S3 credential, into a temp file, and checks the hash (a mismatch fails the job). No presigned URL goes into the payload, so a job that waits in the queue longer than a URL would live is not a problem. The key must start with `base-corpus/`; a payload naming anything else is refused when it is decoded |
 | Config | `cleanup_files`, `original_filenames=[name]`, `priority=bulk`, and `doc_class` when an admin chose one |
 | What the ingestor does with it | The same as for any file: summary, the Dokumentart (the admin's choice, else the one a person set on the replaced version, else the file-name guess), the display title seeded from the file name, and the replacement of the previous version's chunks |
@@ -75,7 +90,7 @@ The hash and version are written only after the file's job reached `FileStatus.S
 
 **A sync cycle** (`oib_sync.sync()`) is housekeeping. It runs
 
-- every ten minutes, as the base-corpus housekeeping route `POST /v1/maintenance/housekeeping/base-corpus` (internal token). On Kubernetes that is the `housekeeping-base-corpus` CronJob (`deploy/pulumi/src/app/workers.ts`, `*/10 * * * *`, `concurrencyPolicy: Forbid`); in Compose it is the housekeeping clock (`frontends/ui/workers/housekeeping-clock.js`);
+- every ten minutes, as the base-corpus housekeeping route `POST /v1/maintenance/housekeeping/base-corpus` (internal token). On Kubernetes that is the `housekeeping-base-corpus` CronJob (`deploy/pulumi/src/app/workers.ts`, `*/10 * * * *`, `concurrencyPolicy: Forbid`); each Kubernetes deploy also runs one cycle as soon as the api tier has rolled out, the Job `housekeeping-base-corpus-deploy` (`syncBaseCorpusAfterRollout`, same Job spec, not awaited by the deploy); in Compose it is the housekeeping clock (`apps/workspace/workers/housekeeping-clock.js`);
 - on demand, as `POST /v1/admin/oib/sync`, the admin's "run it now". It calls the same function.
 
 There is no sync at boot and no boot thread. A cycle does bookkeeping and queues; it ingests nothing:
@@ -96,7 +111,7 @@ sync()
   returns {enqueued, ingested_recorded, failed, total}
 ```
 
-Run twice, the second cycle queues nothing: the job exists, waiting or running. A job that dies (every claim lost, so the queue row is `dead`) or that ran and failed shows as `failed`; the cycle counts it in `failed`, records the job id in `failed_job_id` (the status row is pruned after an hour and a ran-and-failed job leaves no dead queue row, so the table is the memory), and does not queue the file again until the bytes change (a new job id) or an admin re-indexes it.
+Run twice, the second cycle queues nothing: the job exists, waiting or running. A job whose Hatchet run failed shows as `failed`; the cycle counts it in `failed`, records the job id in `failed_job_id` (the status row is pruned after an hour, so the table is the memory), and does not queue the file again until the bytes change (a new job id) or an admin re-indexes it.
 
 ---
 
@@ -107,7 +122,7 @@ Run twice, the second cycle queues nothing: the job exists, waiting or running. 
 - A name the table does not list returns `None`, and any copy this process still holds is deleted: the table says what exists.
 - A listed file that cannot be fetched (the object is gone, the hash does not match) raises `CorpusStoreError`; a table that cannot be read raises too. Neither is "not in the corpus", and nothing is deleted on a guess.
 
-What calls it: ingestion, `GET /v1/oib/documents/{file_name}` (the PDF viewer; 404 for a name the table does not list, 503 for a listed one the store cannot serve), the corpus export (`GET /v1/admin/oib/corpus.tar.gz`, which fails rather than ship half a corpus) and the chat tool `view_knowledge_image`.
+What calls it: ingestion, the two PDF reads (`GET /v1/corpus/documents/{file_name}` for an office, which serves a file only to a reader of a country its release marked it with and answers 404 otherwise, and `GET /v1/admin/corpus/documents/{file_name}` for the platform operator, which serves any listed file; both 404 for a name the table does not list and 503 for a listed one the store cannot serve), the corpus export (`GET /v1/admin/oib/corpus.tar.gz`, which fails rather than ship half a corpus) and the chat tool `look`.
 
 ---
 
@@ -119,7 +134,7 @@ What calls it: ingestion, `GET /v1/oib/documents/{file_name}` (the PDF viewer; 4
 
 ## The status view
 
-`GET /v1/oib/status` merges the table with the Chroma file listing and with the file's job in the ingest status store, one entry per file. It calls `oib_sync.settle` first, so a file whose job has just finished reads `ingested` at once instead of at the next cycle:
+`GET /v1/oib/status` merges the table with the Qdrant file listing and with the file's job in the ingest status store, one entry per file. It calls `oib_sync.settle` first, so a file whose job has just finished reads `ingested` at once instead of at the next cycle:
 
 | State | Meaning |
 |-------|---------|
@@ -130,7 +145,7 @@ What calls it: ingestion, `GET /v1/oib/documents/{file_name}` (the PDF viewer; 4
 | `inconsistent` | The table says ingested, the collection holds no chunks for it |
 | `removed` | The collection holds chunks for it, the table does not list it. Delete the document to clear them |
 
-The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `ingested_sha256`, `current_sha256`, `ingested_at`, `summary`, `doc_class`, `doc_class_suggestion` and `display_title`; the summary carries a count per state (`ingested`, `stale`, `pending`, `failed`, `removed`, `inconsistent`) and `total_chunks`.
+The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `ingested_sha256`, `current_sha256`, `ingested_at`, `summary`, `doc_class`, `doc_class_suggestion` and `display_title`; the summary carries a count per state (`ingested`, `stale`, `pending`, `failed`, `removed`, `inconsistent`) and `total_chunks`. `ingested_at` is the ingest job's completion while its record lasts (24 hours), then when the collection's chunks for the file were last written (`indexed_at`, `ingest/listing.py`), so it never goes blank on an older file.
 
 ---
 
@@ -139,7 +154,7 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 | Lock | Protects |
 |------|----------|
 | `keyed_lock("oib-sync")` | One sync cycle at a time, across replicas |
-| `keyed_lock("oib-file:<name>")` | The decision to queue a job for **one** document, an upload's store plus its enqueue, and `remove_document`. Held for milliseconds, never for an ingestion. Different documents stay fully concurrent |
+| `keyed_lock("oib-file:<name>")` | The decision to queue a job for **one** document, an upload's store plus its enqueue, `mark_for_reingest` (so a job is prepared wholly before a mark or wholly after it) and `remove_document`. Held for milliseconds, never for an ingestion. Different documents stay fully concurrent |
 
 `keyed_lock` waits, in this process and, on Postgres, across replicas (a Postgres advisory lock); without Postgres only the process lock holds. The ingestor also serialises the replacement of one document's previous version, under its own key. Two workers cannot run one job: the queue claim is exclusive and the job id is unique.
 
@@ -147,7 +162,7 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 
 ## Collection management
 
-`_ensure_collection(ingestor)` creates `OIB_COLLECTION_NAME` (default `oib_knowledge`) with the description `"Persistent OIB Richtlinien knowledge base."` if it is missing, and is safe to call repeatedly. Base and project collections like `oib_knowledge` are **never** subject to TTL auto-deletion (only `s_`-prefixed session collections are reaped).
+`_ensure_collection(ingestor)` creates `base_corpus` (`BASE_CORPUS_COLLECTION`) with the description `"Persistent OIB Richtlinien knowledge base."` if it is missing, and is safe to call repeatedly. Base and project collections like `base_corpus` are **never** subject to TTL auto-deletion (only `s_`-prefixed session collections are reaped).
 
 ---
 
@@ -155,13 +170,11 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GRID_BASE_CORPUS_CACHE_DIR` | `/tmp/base-corpus` | This process's cache of corpus files. May be lost at any restart |
-| `AIQ_SUMMARY_DB` | none | The knowledge database; holds `oib_corpus_files`. Required |
-| `FRONTEND_INTERNAL_URL`, `GRID_INTERNAL_API_TOKEN` | none | How the backend reaches the BFF to write and delete objects |
+| `BASE_CORPUS_CACHE_DIR` | `/tmp/base-corpus` | This process's cache of corpus files. May be lost at any restart |
+| `SUMMARY_DB` | none | The knowledge database; holds `oib_corpus_files`. Required |
+| `FRONTEND_INTERNAL_URL`, `INTERNAL_API_TOKEN` | none | How the backend reaches the BFF to write and delete objects |
 | `SEAWEED_ENDPOINT`, `SEAWEED_ACCESS_KEY`, `SEAWEED_SECRET_KEY`, `SEAWEED_BUCKET` | none, none, none, `grid-documents` | The read-only credential and bucket the backend downloads with |
-| `GRID_INGEST_QUEUE` | on when a database is set | `off` turns the durable ingest queue off. The base corpus then cannot be ingested: uploads and sync cycles fail loudly |
-| `OIB_COLLECTION_NAME` | `oib_knowledge` | Target ChromaDB collection |
-| `AIQ_CHROMA_URL` / `AIQ_CHROMA_DIR` | none / `/tmp/chroma_data` | The shared Chroma server, or the embedded store's directory (Compose and local development only) |
+| `QDRANT_URL` | none (required) | The Qdrant cluster every chunk is stored in |
 
 ---
 
@@ -170,7 +183,7 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 Upload them in the platform-admin UI. A developer with a directory of PDFs runs
 
 ```bash
-GRID_ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib --url http://localhost:8000
+ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib --url http://localhost:8000
 ```
 
 which sends each PDF through `POST /v1/admin/oib/documents` (header `X-Admin-Token`). The upload queues one ingest job per file; watch `/v1/oib/status`.
@@ -179,37 +192,37 @@ which sends each PDF through `POST /v1/admin/oib/documents` (header `X-Admin-Tok
 
 ## Ingestor initialization
 
-`oib_sync` imports `knowledge_layer.llamaindex.adapter` lazily to register the ingestor backend with the factory, then obtains an ingestor, which it uses only to prepare jobs and to read and clean the collection, via:
+`oib_sync` imports `knowledge_layer.ingest.adapter` lazily to register the ingestor backend with the factory, then obtains an ingestor, which it uses only to prepare jobs and to read and clean the collection, via:
 
 ```python
-from aiq_agent.knowledge.factory import get_ingestor
+from agent.knowledge.factory import get_ingestor
 
-ingestor = get_ingestor("llamaindex", {"persist_dir": CHROMA_DIR})
+ingestor = get_ingestor("llamaindex")
 ```
 
-With `AIQ_CHROMA_URL` set (every Kubernetes and Coolify deployment) the adapter talks to the shared Chroma server and `persist_dir` is unused.
+The adapter reaches Qdrant at `QDRANT_URL`, in every deployment and in local development alike.
 
 ---
 
 ## Dependency graph
 
 ```
-frontends/aiq_api routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)
+apps/agent-host routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)
        │
        ▼
-src/aiq_agent/oib_sync.py ──────────► src/aiq_agent/corpus_store.py
-       │   │                              │ table: oib_corpus_files (AIQ_SUMMARY_DB)
+packages/agent/src/agent/oib_sync.py ──────────► packages/agent/src/agent/corpus_store.py
+       │   │                              │ table: oib_corpus_files (SUMMARY_DB)
        │   │                              │ writes: BFF presigned URLs / delete
-       │   │                              │ reads:  aiq_agent.common.seaweed_s3
-       │   │                              └ cache:  GRID_BASE_CORPUS_CACHE_DIR
-       │   └── turn/api_seam.enqueue_ingest_job ─► aiq_api.jobs.ingest_dispatch.enqueue_only ─► ingest_job_queue
-       │                                                          │ claimed by
+       │   │                              │ reads:  agent.common.seaweed_s3
+       │   │                              └ cache:  BASE_CORPUS_CACHE_DIR
+       │   └── enqueue (handed in by the route) ─► agent_host.jobs.ingest_dispatch.enqueue_only ─► Hatchet ingest run
+       │                                                          │ run by
        │                                                          ▼
-       │                                         ingest workers (QueueSource) ─► CorpusObjectDownload
-       ├── knowledge_layer.llamaindex.adapter   (prepare_job; the worker runs the job)
-       ├── aiq_agent.knowledge.ingest_status_store (job outcomes, read by settle)
-       ├── aiq_agent.knowledge.leader_lock
-       └── ChromaDB (oib_knowledge collection)
+       │                                         ingest workers ─► CorpusObjectDownload
+       ├── knowledge_layer.ingest.adapter   (prepare_job; the worker runs the job)
+       ├── agent.knowledge.ingest_status_store (job outcomes, read by settle)
+       ├── agent.knowledge.leader_lock
+       └── Qdrant (base_corpus scope)
 ```
 
 The OIB collection is included as the default `base_collection` in every query's scope (see [Collection Scoping](collection-scoping.md)).

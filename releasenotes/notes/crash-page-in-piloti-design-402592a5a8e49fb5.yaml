@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-10-11
 fixes:
   - >
     If Piloti itself fails to load, you now see a Piloti page in your language

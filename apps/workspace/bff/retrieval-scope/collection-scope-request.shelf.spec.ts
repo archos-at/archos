@@ -1,0 +1,166 @@
+/**
+ * @vitest-environment node
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/base-knowledge/context/corpus-countries', () => ({ corpusCountriesFor: vi.fn(async () => ['AT']) }))
+const contextForPage = vi.fn(async () => ({ retrieval: { countries: ['AT'] } }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ contextForPage: (...args: unknown[]) => contextForPage(...(args as [])) }))
+vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
+vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
+vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn(), personalConversationHidden: vi.fn(async () => false) }))
+vi.mock('@/lib/projects/repository', () => ({ findProjectCollectionName: vi.fn(), findProjectProfile: vi.fn(async () => null) }))
+vi.mock('@/lib/retrieval-scope/collection-scope', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/retrieval-scope/collection-scope')>()
+  return { ...actual, computeCollectionScope: vi.fn(actual.computeCollectionScope) }
+})
+
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { requireProjectAccess } from '@/lib/authz/projects'
+import { computeCollectionScope } from '@/lib/retrieval-scope/collection-scope'
+import { findConversationTenancy } from '@/lib/conversations/repository'
+import { findProjectCollectionName } from '@/lib/projects/repository'
+import {
+  buildCollectionScopeFromRequest,
+  type ScopedCollection,
+} from './collection-scope-request'
+
+const PROJECT_ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
+const CONVERSATION_ID = 'conv_abc'
+const ORG_ID = 'org_1'
+
+const session = {
+  userId: 'user_me',
+  organizationId: ORG_ID,
+  email: 'me@example.test',
+  featureFlags: null,
+} as unknown as AuthorizedSession
+
+function decodeHeader(headerValue: string): ScopedCollection[] {
+  return JSON.parse(Buffer.from(headerValue, 'base64url').toString()) as ScopedCollection[]
+}
+
+function shelfOf(payload: ScopedCollection[], collection: string): string | undefined {
+  const entry = payload.find((item) => item.collection === collection)
+  if (!entry) throw new Error(`no entry for ${collection} in ${JSON.stringify(payload)}`)
+  return entry.shelf
+}
+
+beforeEach(() => {
+  vi.stubEnv('REQUIRE_AUTH', 'true')
+  vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
+  vi.mocked(findConversationTenancy).mockResolvedValue(null)
+  vi.mocked(findProjectCollectionName).mockResolvedValue(null)
+})
+
+describe('X-Grid-Collection-Scope carries the shelf (ADR-0047)', () => {
+  it('is base64url(JSON) of {collection, shelf} objects, not bare strings', async () => {
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {
+      projectId: PROJECT_ID,
+      conversationId: CONVERSATION_ID,
+    })
+
+    expect(decodeHeader(headerValue)).toEqual([
+      { collection: 'base_corpus', shelf: 'base', countries: ['AT'] },
+      { collection: `archiv_${ORG_ID}`, shelf: 'office_shelf' },
+      { collection: `proj_${PROJECT_ID}`, shelf: 'project' },
+      { collection: `s_${CONVERSATION_ID}`, shelf: 'session' },
+    ])
+  })
+
+  it('emits shelf `project` for the project collection — even when its stored name has no proj_ prefix', async () => {
+    vi.mocked(findProjectCollectionName).mockResolvedValue('kb_custom_7')
+
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {
+      projectId: PROJECT_ID,
+    })
+
+    expect(shelfOf(decodeHeader(headerValue), 'kb_custom_7')).toBe('project')
+  })
+
+  it('emits shelf `office_shelf` for the org-wide Archiv collection', async () => {
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {})
+
+    expect(shelfOf(decodeHeader(headerValue), `archiv_${ORG_ID}`)).toBe('office_shelf')
+  })
+
+  it('emits shelf `session` for a private chat attachment collection', async () => {
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {
+      conversationId: CONVERSATION_ID,
+    })
+
+    expect(shelfOf(decodeHeader(headerValue), `s_${CONVERSATION_ID}`)).toBe('session')
+  })
+
+  it('emits shelf `session` for a conversation id that already carries the s_ prefix', async () => {
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {
+      conversationId: 's_already',
+    })
+
+    const payload = decodeHeader(headerValue)
+    expect(payload.map((entry) => entry.collection)).not.toContain('s_s_already')
+    expect(shelfOf(payload, 's_already')).toBe('session')
+  })
+
+  it('emits shelf `base` for the base knowledge corpus, named base_corpus whatever the environment says', async () => {
+    vi.stubEnv('BASE_COLLECTION_NAME', 'grid_base_corpus')
+
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {})
+
+    expect(shelfOf(decodeHeader(headerValue), 'base_corpus')).toBe('base')
+  })
+
+  it('OMITS the shelf for a collection it cannot attribute, rather than defaulting it', async () => {
+    vi.mocked(computeCollectionScope).mockReturnValueOnce([
+      'base_corpus',
+      'some_custom_corpus',
+    ])
+
+    const { headerValue } = await buildCollectionScopeFromRequest(session, {})
+    const payload = decodeHeader(headerValue)
+
+    expect(payload).toContainEqual({ collection: 'some_custom_corpus' })
+    expect(shelfOf(payload, 'some_custom_corpus')).toBeUndefined()
+    expect(Object.keys(payload[1])).toEqual(['collection'])
+    expect(shelfOf(payload, 'base_corpus')).toBe('base')
+  })
+
+  it('keeps the returned `scope` a bare id list for callers that echo it', async () => {
+    const { scope } = await buildCollectionScopeFromRequest(session, {
+      projectId: PROJECT_ID,
+      conversationId: CONVERSATION_ID,
+    })
+
+    expect(scope).toEqual([
+      'base_corpus',
+      `archiv_${ORG_ID}`,
+      `proj_${PROJECT_ID}`,
+      `s_${CONVERSATION_ID}`,
+    ])
+  })
+})
+
+describe('the base corpus is in every project scope, whatever its site (ADR-0173)', () => {
+  it.each([
+    ['unplaced', ['AT'], ['AT']],
+    ['placed in AT', ['AT'], ['AT']],
+    ['placed where the office holds no country', [], []],
+  ])('signs it, for a project %s, with the office countries its context reads', async (_site, reads, signed) => {
+    contextForPage.mockResolvedValueOnce({ retrieval: { countries: reads } })
+    const { scope, headerValue } = await buildCollectionScopeFromRequest(session, { projectId: PROJECT_ID })
+    expect(scope).toContain('base_corpus')
+    expect(decodeHeader(headerValue).find((entry) => entry.shelf === 'base')).toEqual({ collection: 'base_corpus', shelf: 'base', countries: signed })
+    expect(scope).toContain(`proj_${PROJECT_ID}`)
+  })
+
+  it('narrows a door or proxy read too: the signature holds where no context is bound', async () => {
+    contextForPage.mockResolvedValueOnce({ retrieval: { countries: ['DE'] } })
+    const { headerValue } = await buildCollectionScopeFromRequest(session, { projectId: PROJECT_ID })
+    expect(decodeHeader(headerValue).find((entry) => entry.shelf === 'base')?.countries).toEqual([])
+  })
+
+  it('keeps it for a turn without a project', async () => {
+    expect((await buildCollectionScopeFromRequest(session, {})).scope).toContain('base_corpus')
+  })
+})

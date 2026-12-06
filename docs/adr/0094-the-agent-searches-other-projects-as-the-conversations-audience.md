@@ -158,8 +158,19 @@ agent's `answer_message_id(conversation, turn)`) is marked in
 `message_restricted_use` when the conversation now drew on a restricted folder
 (ADR-0093), as the admission marks it for the conversation's own project. Open
 content of another project is not restricted use: `conversation_source_projects`
-stays outside `grid_conversation_restricted_use`, so a hand-out of projects
+stays outside `conversation_restricted_use`, so a hand-out of projects
 alone marks nothing.
+
+**The workspace door shares the reach and the record** (added 2026-10-21).
+Piloti's reads through its MCP door (ADR-0122) reach other projects by this
+rule, not one of their own: what a read names must lie in the audience's reach
+(`audienceReachAmong`, the function `audienceReach` is built on), and the read
+is recorded through `recordCrossProjectHandOut` before it runs, with the
+projects it touches and the restricted folders it may carry. A route answers as
+the asker, so a shared chat runs only the reads whose answer is what every
+reader of the place reads (a document's content, a project's facts), and a
+proposal there may name no project outside the reach
+([`agent-surface.md`](../architecture/agent-surface.md#reads-in-a-conversation)).
 
 **Judged at read time; a closed project restricts nobody.** Every judge reads
 `listRestrictingSourceProjects`, which leaves out a recorded project that is
@@ -202,8 +213,12 @@ shows none. (Clarified 2026-10-08: the notice first judged from the project
 status the citations carried at answer time, so it went stale when a project
 closed or reopened.)
 
-**Bounded cost.** One search call searches at most 8 projects, 4 at a time, and
-returns the offset of the next page. A shared chat's reach asks WorkOS at most
+**Bounded cost.** One search call searches one page of projects, authorized 4
+at a time, and returns the offset of the next page. A page is at most 40
+projects (`CROSS_PROJECT_PAGE_PROJECTS`) and at most 500 collections, the
+backend's cap on one search (`BACKEND_SEARCH_MAX_COLLECTIONS`); a project past
+the cap starts the next page. (Clarified 2026-10-14: the page was 8 projects,
+searched one by one, until ADR-0116 made it one grouped query.) A shared chat's reach asks WorkOS at most
 (other readers ≤ 10) × (active projects in the asker's reach) questions, cached
 a minute; beyond 10 readers it is the closed projects alone, asking nothing.
 The catalog is one bounded project read per turn, advisory: a failure answers

@@ -85,7 +85,7 @@ implementation, and the port uses it (and says so in the docstring).
 |---|---|---|---|
 | `briefing()` / `renderBriefing()` | composition + `util.selector` for the coverage counts | **derived** | the DIALEKT block is a `util.selector` aggregation; the BLIND block stays our judgment |
 | `storeyHeights()` | `IfcBuildingStorey.Elevation` + `get_bbox` | **direct** | |
-| `inventory('aufenthaltsraum')` | — | **not available** | a German room-name lexicon with umlaut folding and longest-match ranking. No geometry kernel has an opinion about whether *Waschküche* is an Aufenthaltsraum. Stays hand-written, stays `inferred` |
+| `inventory('habitable_room')` | — | **not available** | a German room-name lexicon with umlaut folding and longest-match ranking. No geometry kernel has an opinion about whether *Waschküche* is an Aufenthaltsraum. Stays hand-written, stays `inferred` |
 | `graph/build.ts` (CSR relation graph) | — | **not needed** | ~1 300 lines of parser and index replaced by inverse attributes. This is the single largest deletion the swap makes possible |
 | `geometry/pass.ts` | `geom.iterator` (8 threads) | **better than ours** | 74 products, float64, no triangle budget. The TS pass retains 24 494 triangles under a cap and degrades operators to bounding boxes when it truncates — a whole class of caveat that disappears |
 | `geometry/boundaries.ts` (derived 2nd-level boundaries) | `space_contacts()` over `tree.select` | **better than ours** | 30 cm box contact → 5 cm exact solid contact |
@@ -205,8 +205,20 @@ casts the same rays. `test/metric.spec.ts` asserts 2.2 m and carries the reason.
 
 Two caveats on the new operator, both stated in its own `caveat`: it samples a
 grid (a narrow downstand between two sample points can be missed — refine
-`samples` for a Nachweis), and it excludes `IfcFurnishingElement` by type,
-because a piano is not a Raumhöhe.
+`samples` for a Nachweis), and it excludes furniture, `IfcStair`,
+`IfcStairFlight`, `IfcRamp`, `IfcRampFlight` and `IfcRailing` by type, with the
+parts aggregated into them (a landing `IfcSlab`, a stringer `IfcMember`), and any
+body the ray starts inside (a floor build-up under the room is underfoot, not
+overhead), because neither a piano nor a spiral stair is a Raumhöhe. The
+underfoot test reads the crossings of two rays from the sample point, one up and
+one down: a body that both rays leave through their first face
+(`dot_product > 0`) holds the point; a face the ray down meets at the point
+itself is the one the point lies on and is passed over. The ray up alone cannot tell such a body
+from an open surface overhead that faces up, a suspended ceiling stored as
+`IfcShellBasedSurfaceModel`, which the ray down never meets. `tree.select(origin)`
+cannot decide this, since it reports no ArchiCAD `IfcFacetedBrep` as holding a
+point, and so read floor tiles laid on the room floor as a 0.010 m ceiling. Each
+ray keeps its nearest hit, since `select_ray` promises no order.
 
 ---
 

@@ -1,0 +1,35 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+
+import { errorConcernsTheThread } from './error-registry'
+
+
+describe('errorConcernsTheThread', () => {
+  it('publishes a turn that genuinely failed', () => {
+    for (const code of [
+      'agent.response_failed',
+      'agent.workflow_error',
+      'agent.response_interrupted',
+      'budget.exhausted',
+      'research.queue_full',
+      'system.unknown',
+    ] as const) {
+      expect(errorConcernsTheThread(code)).toBe(true)
+    }
+  })
+
+  it('keeps this browser’s own session trouble to itself', () => {
+    for (const code of [
+      'connection.lost',
+      'connection.failed',
+      'connection.timeout',
+      'connection.server_incompatible',
+      'auth.session_expired',
+      'auth.unauthorized',
+    ] as const) {
+      expect(errorConcernsTheThread(code)).toBe(false)
+    }
+  })
+})

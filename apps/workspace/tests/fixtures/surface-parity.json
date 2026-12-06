@@ -1,0 +1,628 @@
+{
+ "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__mark`, `look`).",
+ "capabilities": {
+  "look": {
+   "summary": "Look at a page or a box on it, then answer from what was seen",
+   "tool": "look",
+   "annotationOp": "look",
+   "operations": [
+    "document-look"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-page-layer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/components/reasoning/LookStepRow.tsx",
+    "card": "look",
+    "step": "look"
+   }
+  },
+  "point": {
+   "summary": "Move ARCHOS’s pointer to a place on a page for everyone in the document",
+   "tool": "canvas__point",
+   "annotationOp": "point",
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-page-layer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": "look",
+    "step": null
+   }
+  },
+  "highlight": {
+   "summary": "Show everyone a labelled box on a page for what the answer refers to",
+   "tool": "canvas__highlight",
+   "annotationOp": "highlight",
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-page-layer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": "look",
+    "step": null
+   }
+  },
+  "propose": {
+   "summary": "Propose marks a person takes over or dismisses",
+   "tool": "canvas__mark",
+   "annotationOp": "propose",
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/mark-row.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CanvasActivityCard.tsx",
+    "card": "canvas_activity",
+    "step": null
+   }
+  },
+  "createMark": {
+   "summary": "Set a mark open, in the person’s name, when they asked for exactly that mark",
+   "tool": "canvas__mark",
+   "annotationOp": "create",
+   "operations": [
+    "annotation-create"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/composer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CanvasActivityCard.tsx",
+    "card": "canvas_activity",
+    "step": null
+   }
+  },
+  "updateMark": {
+   "summary": "Change a mark: status, assignee, due date, kind, text",
+   "tool": "canvas__update",
+   "annotationOp": "update",
+   "operations": [
+    "annotation-update"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/mark-row.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CanvasActivityCard.tsx",
+    "card": "canvas_activity",
+    "step": null
+   }
+  },
+  "deleteMark": {
+   "summary": "Delete a mark a person set",
+   "tool": "canvas__delete",
+   "annotationOp": "delete",
+   "operations": [
+    "annotation-delete"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/mark-row.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CanvasActivityCard.tsx",
+    "card": "canvas_activity",
+    "step": null
+   }
+  },
+  "replyToMark": {
+   "summary": "Reply in a mark’s thread",
+   "tool": "canvas__reply",
+   "annotationOp": "reply",
+   "operations": [
+    "annotation-reply-create"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/thread-card.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CanvasActivityCard.tsx",
+    "card": "canvas_activity",
+    "step": null
+   }
+  },
+  "editReply": {
+   "summary": "Reword or remove a reply",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-reply-update",
+    "annotation-reply-delete"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/thread-card.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "ARCHOS has no tool to edit a reply: its own reply is final and a person’s is theirs to change"
+   }
+  },
+  "photosOnItems": {
+   "summary": "Add, look at or remove a photo on an item or a reply",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-photo-upload",
+    "annotation-photo-get",
+    "annotation-photo-delete"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/photos/photo-button.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "A photo comes from a person’s camera or disk into the item they write; the agent marks without one"
+   }
+  },
+  "moveTheBall": {
+   "summary": "Remind whoever holds an item, or hand the items marked done back for checking",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-remind",
+    "annotation-send-done"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "A person moves their own items in the review; the agent’s reply in the thread reaches the holder"
+   }
+  },
+  "readMarks": {
+   "summary": "Read the marks of a document or a project",
+   "tool": "canvas__marks",
+   "annotationOp": "list",
+   "operations": [
+    "annotation-list",
+    "annotation-get",
+    "project-annotation-list"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "A read whose result is the answer; the marks it quotes are cited as text"
+   }
+  },
+  "marksOnModels": {
+   "summary": "Read the view a mark on a building model was set in, and its picture",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-viewpoint-get",
+    "annotation-viewpoint-snapshot-get"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/bim/components/model-marks-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "A view is shown by the model viewer; the agent reads a mark’s elements by GlobalId and answers in words"
+   }
+  },
+  "exportMarks": {
+   "summary": "Export a document’s or a project’s marks as a file",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "document-annotations-export",
+    "project-annotations-export"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-export-menu.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "A file download for a person; the door offers it to agents, the chat has no card for a file of marks"
+   }
+  },
+  "room": {
+   "summary": "See who has the document open, on which page, and what they select",
+   "tool": "canvas__room",
+   "annotationOp": "room",
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/cursor-chat.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "Who is in a document has no meaning in a conversation; a read whose result is the answer"
+   }
+  },
+  "leave": {
+   "summary": "ARCHOS leaves the document’s room when its turn ends",
+   "tool": null,
+   "annotationOp": "leave",
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/review-page-layer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "exempt",
+    "reason": "The turn harness’s own clean-up, not a capability of the person or of ARCHOS"
+   }
+  },
+  "compareRevisions": {
+   "summary": "Compare two Fassungen of a document: what changed on a page, boxed",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "document-revision-compare",
+    "document-revision-candidates",
+    "document-revision-link-set"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/document-revisions.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/RevisionCompareCard.tsx",
+    "card": "revision_compare",
+    "step": null
+   }
+  },
+  "recheckMarks": {
+   "summary": "Say what became of each open mark of an older revision on the newer one, then resolve or carry it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-recheck"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/revision-compare/recheck-list.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
+  "sitePhotoCheck": {
+   "summary": "Say which open marks a site photo shows and whether each looks fixed, then close one or say not yet",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "site-photo-check",
+    "site-photo-check-get",
+    "site-photo-proposal-decide"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/thread-card/site-photo-lines.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
+  "planCheck": {
+   "summary": "Check plans against each other: a check plan a person starts, its findings set on the sheets",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "plan-check-create",
+    "plan-check-get",
+    "plan-check-list",
+    "plan-check-update",
+    "plan-check-start",
+    "plan-check-point-record",
+    "plan-check-finding-add",
+    "plan-check-finish",
+    "plan-check-cancel"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/plan-check-action.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/plan-checks/components/plan-check-card.tsx",
+    "card": "plan_check",
+    "step": null
+   }
+  },
+  "setFindingAside": {
+   "summary": "Set a finding aside with its reason, so a later check does not raise it again; and undo it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-set-aside",
+    "annotation-set-aside-undo"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/plan-checks/components/set-aside.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
+  "askAboutBox": {
+   "summary": "Draw a box on a page and ask about it; ARCHOS answers in context of that box",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/hooks/use-canvas-ask.ts",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/lib/canvas-bridge.ts",
+    "card": null,
+    "step": null
+   }
+  },
+  "askAboutAnswerPart": {
+   "summary": "Select part of an answer and ask about it; the next answer is about exactly that part",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "exempt",
+    "reason": "The canvas shows a document, not an answer; its form of this is the box drawn on a page (askAboutBox)"
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/components/AnswerExcerptAsk.tsx",
+    "card": null,
+    "step": null
+   }
+  },
+  "askFromView": {
+   "summary": "A view in an answer proposes a follow-up question; it lands in the composer, and the person sends it",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "exempt",
+    "reason": "The canvas shows documents, whose HTML is foreign and gets no back-channel"
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/view-ask.tsx",
+    "card": null,
+    "step": null
+   }
+  },
+  "readSelectedRegion": {
+   "summary": "ARCHOS reads what the person selected or points at when the question says \"here\"",
+   "tool": "canvas__room",
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/document-review.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/documents/lib/review-focus.ts",
+    "card": null,
+    "step": null
+   }
+  },
+  "referenceDocument": {
+   "summary": "Pick a document from the live workspace search into a message, which makes it the question’s subject",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "workspace-search"
+   ],
+   "canvas": {
+    "kind": "exempt",
+    "reason": "The canvas shows one document, which is already the subject of what is asked there"
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/search/components/composer-search-picker.tsx",
+    "card": null,
+    "step": null
+   }
+  },
+  "openAtPlace": {
+   "summary": "Open a document at a page, with a region glowing",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/document-review.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/knowledge/components/page-place-button.tsx",
+    "card": "look",
+    "step": null
+   }
+  },
+  "showInViewer": {
+   "summary": "Take the asker to a place: a page, a passage or a box on it, a Fassung comparison, a model element",
+   "tool": "show_in_viewer",
+   "annotationOp": null,
+   "operations": [
+    "document-get"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/file-preview-pane.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/chat/components/ViewerActionRow.tsx",
+    "card": null,
+    "step": null
+   }
+  },
+  "measureOnSheet": {
+   "summary": "Measure a distance, a path, an area or every room on a page of a PDF drawing, tied to its linework, and keep it on the sheet",
+   "tool": "drawing_measure",
+   "annotationOp": null,
+   "operations": [
+    "document-measure",
+    "drawing-measure",
+    "document-rooms-keep"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/measure/measure-layer.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  },
+  "findingsFromCount": {
+   "summary": "Turn every place a count of a symbol found into a finding on the sheet, in one step",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "annotation-batch-create"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/measure/count-findings.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/ProposalReceipt.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
+  "calibrateScale": {
+   "summary": "Calibrate a drawing’s scale: two points on a page, their true length and the region the scale holds for",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "drawing-calibration-list",
+    "drawing-calibration-set",
+    "drawing-calibration-withdraw"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/measure/scale-control.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": "features/cards/components/CalibrationProposalPreview.tsx",
+    "card": "operation_proposal",
+    "step": null
+   }
+  },
+  "roomScheduleCheck": {
+   "summary": "Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations",
+   "tool": null,
+   "annotationOp": null,
+   "operations": [
+    "project-room-schedule-compare"
+   ],
+   "canvas": {
+    "kind": "rendering",
+    "component": "features/documents/components/review/room-schedule/room-schedule-panel.tsx",
+    "card": null,
+    "step": null
+   },
+   "chat": {
+    "kind": "rendering",
+    "component": null,
+    "card": null,
+    "step": "action"
+   }
+  }
+ }
+}

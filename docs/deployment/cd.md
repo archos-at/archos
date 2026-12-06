@@ -8,9 +8,9 @@ prod    ──(promotion PR, reviewers)──▶ deploy.yml ──▶ pulumi up 
 ```
 
 CI builds each image only when GHCR has no image with the same inputs, and tags
-all three images `sha-<commit>` once every check on the commit has passed
+every image (backend, frontend, web, cms, code-runner, browser-renderer) `sha-<commit>` once every check on the commit has passed
 ([ci.md](../contributing/ci.md#images-and-deploys)). So every commit CI passed
-has all three images, every deploy pins all three to the commit it deploys, and
+has every image, every deploy pins every service to the commit it deploys, and
 a commit CI failed cannot be deployed by accident.
 
 - **State + secrets**: [Pulumi Cloud](https://app.pulumi.com). Stack state lives
@@ -22,8 +22,14 @@ a commit CI failed cannot be deployed by accident.
 - **The only GitHub secret** the pipeline needs is `PULUMI_ACCESS_TOKEN`.
   Optionally `POSTHOG_CLI_API_KEY` (with the variable `POSTHOG_PROJECT_ID`) adds
   a PostHog annotation `deploy <env> <sha>` after each `Pulumi up` and
-  uploads the frontend's source maps at build time; without them nothing
+  uploads the frontend's source maps after CI (Source maps workflow); without them nothing
   changes. [ci.md](../contributing/ci.md#posthog-releases-and-source-maps).
+  Optionally `INBOUND_MAIL_TEST_ADDRESS`, an environment secret holding a
+  project address of the test office, makes the post-deploy project-mail gates
+  run the signed route too (`signed --run`); without it they run the
+  Cloudflare check alone and say so ([`project-mail-runbook.md`](project-mail-runbook.md)).
+  Project mail's other post-deploy step, subaddressing, uses the stack's own
+  `cloudflareApiToken` and needs no secret here.
 - **Gating**: `deploy.yml` runs on `workflow_run` of **CI**, for a run that
   concluded `success`, was a `push` (not a pull request whose branch happens to
   be called `develop`) and came from this repository. A green push run of CI
@@ -36,8 +42,11 @@ a commit CI failed cannot be deployed by accident.
   environment, with the URL the stack reports (output `appUrl`), so the
   repository's Deployments page and each deployed commit link to the running
   app. The run summary lists the commit and the three image refs it pinned.
+  The Actions list names a `workflow_run` run after the branch's tip when it
+  started, not after the commit it deploys: read `IMAGE_TAG` in the
+  **Pulumi up (dev)** log or the summary's image refs for that.
 - **The Pulumi CLI** is the release of the `@pulumi/pulumi` SDK that
-  `deploy/pulumi/package-lock.json` pins, not `latest`. Dependabot bumps the
+  `deploy/pulumi/bun.lock` pins, not `latest`. Dependabot bumps the
   SDK, and the CLI follows in the same reviewed diff; staging and prod always
   run the same one.
 - **Reused PR results**: a push whose tree a green pull request run already
@@ -159,24 +168,62 @@ accepted residual (see
 
 ## Image pinning
 
+The prod job deploys whatever `imageTag` the merged `Pulumi.prod.yaml` names,
+after its downgrade guard (below); the vector-store floor only warns when it
+cannot find the commit. develop's copy of that line is not
+maintained (it pinned 2026-09-18 while prod ran 2026-10-28), so a promotion PR
+sets it and checks `git diff origin/prod -- deploy/pulumi/Pulumi.prod.yaml`.
+
 `deploy.yml` pins one ref per service
 ([`resolve-image-refs.sh`](../../deploy/pulumi/scripts/resolve-image-refs.sh)):
 
-- after a green CI run, all three are the commit's `sha-<40-hex>` tag, which
-  the workflow verifies GHCR has before it pins anything;
-- an operator rollback (dispatch with `imageTag`) pins all three to that tag,
+- after a green CI run, every service (the CMS's `cmsImage`, the code runner's
+  `grid-oib:codeRunnerImage` and the browser renderer's
+  `grid-oib:browserRendererImage` included) is the commit's `sha-<40-hex>` tag,
+  which the workflow verifies GHCR has before it pins anything;
+- an operator rollback (dispatch with `imageTag`) pins every service to that tag,
   verified the same way;
 - a bare dispatch (no `imageTag`) pins each service to the newest commit on
   develop's first-parent line whose `sha-<commit>` tag GHCR has (a manifest
   `HEAD` per commit, up to 200 back). That is the newest commit CI passed.
 
+Staging then pins each image by **digest** (`PIN_DIGESTS=1`): CI builds an image
+only when its inputs change and retags it `sha-<commit>` for every commit, so
+the tag moves on every commit while the digest stays. An unchanged service keeps
+the ref it runs, Pulumi sees no change and its pods do not roll. Each image's
+build commit goes to `grid-oib:imageCommits` (stack output `deployedCommits`);
+an unchanged image keeps its commit, which also keys the backend's PostHog
+release, so the release id does not roll every backend pod either. Prod keeps
+its `sha-` tags.
+
+The migrate Job is named for what it applies, a hash of
+`apps/workspace/migrations` and `drizzle.config.ts`
+([`migrations-job.ts`](../../deploy/pulumi/src/app/migrations-job.ts)), on both
+stacks: it runs when those change, not on every frontend image. The frontend
+image still runs `drizzle-kit migrate` as it starts, so a pod never serves a
+schema older than the migrations it carries.
+
 Then the **downgrade guard**: each resolved commit must be the deployed commit
-or a descendant of it, where "deployed" is the stack output `deployedImages`
-that every `pulumi up` records. A resolved image older than the running one
+or a descendant of it, where "deployed" is the stack output `deployedCommits`,
+or for a tag ref the commit in `deployedImages`, that every `pulumi up` records. A resolved image older than the running one
 fails the job with both refs named; only an operator rollback may go
 backwards, and it logs a warning. A deployed ref that is not a `sha-` tag, or a
 commit the checkout does not know, is a warning, not a failure. Each service's
 move is logged as `<service>: <deployed ref> -> <resolved ref>`.
+
+**Prod has the same guard** for the tag its `Pulumi.prod.yaml` pins, on a push
+to `prod` only (`deploy/pulumi/scripts/prod-downgrade-guard.sh`, step *Refuse a
+downgrade*, between the preview and the apply). Each service's pinned commit must be the one
+prod runs (stack output `deployedImages`) or a descendant of it. When the two
+are not on one history the checkout knows, it compares committer dates
+instead, from git or, for a commit the checkout lacks, from the GitHub API, and
+refuses an earlier pin. That case is real: prod ran
+`sha-331b9d9117661b201c762a7017f9c0d17ec21866`, the content of develop
+`8cb6cf646` on no branch after a history rewrite. A date it cannot read fails
+the job. Commit dates and not the images' `org.opencontainers.image.created`:
+images are named by their inputs, so a commit that changes nothing in an image
+reuses one built for an older commit. An operator rollback (a dispatch with
+`imageTag`) is not guarded.
 
 The committed stack file cannot say what is deployed: CI's `pulumi config set`
 never reaches git, so `pulumi config get grid-oib:backendImage` on a fresh
@@ -189,6 +236,48 @@ picking a different commit for each service. A merge train broke it: queued
 publishes were dropped, the survivor diffed only against its own parent, and
 the changes of five merged pull requests never reached an image. Images are now
 named by their inputs and tagged per green commit, so that state cannot arise.
+
+## Promoting to prod
+
+Actions → **Promote to prod** → *Run workflow* from `develop`
+(`.github/workflows/promote.yml`), or:
+
+```bash
+gh workflow run promote.yml --ref develop                 # the newest commit CI passed and staging ran
+gh workflow run promote.yml --ref develop -f sha=<40-hex> # a chosen develop commit
+```
+
+Without `sha` it takes the newest commit on develop's first-parent line (of the
+last 60) with a green `CI OK` check run and the commit status `deploy/staging`,
+which the staging job sets on a CI-triggered deploy once the smoke check
+passed. The status exists from the first staging deploy after it was added; for
+older commits pass `sha`. It refuses a commit that carries a switch whose expand
+prod does not run yet ([expand-and-switch.md](expand-and-switch.md)). Then it checks GHCR has the commit's images, branches
+`release/promote-<short>`, merges `origin/prod` with `-s ours`, writes
+`Pulumi.prod.yaml`, pushes and opens `chore(release): promote develop <short> to
+prod` with the migrations and release notes the commit brings over prod. A
+branch of that name that exists already stops it.
+
+`Pulumi.prod.yaml` is a three-way merge
+(`deploy/pulumi/scripts/promote-stack-file.sh`): develop's file, plus every
+line prod changed on its own branch since the last promotion (the base is
+develop's file at the commit prod's pin names, fetched by sha), with
+the `imageTag` line set to `sha-<commit>`. Neither file alone is right:
+develop's pins whatever the last promotion left there (in November 2026, a
+September build), and prod's lacks everything develop changed. A line both
+changed, or two neighbouring lines one each, stops the workflow: resolve it on
+the branch by hand.
+
+CI on the branch: `prod` is no `pull_request` target of `ci.yml`, so `CI OK`
+comes from the branch's push run (`release/**`). A push with `GITHUB_TOKEN`
+starts no workflow, so the workflow pushes with the secret `RELEASE_PAT`
+(Contents and Workflows: write; Pull requests: write to open the PR, else it
+opens it with `GITHUB_TOKEN`). Without that secret the branch and PR still
+appear, CI does not run, and the run summary gives the one command left: push
+an empty commit to the branch.
+
+Merging the PR pushes `prod`, which deploys behind the `production` reviewers
+and the downgrade guard above.
 
 ## Rolling out ADR-0071
 
@@ -215,18 +304,47 @@ Pick a quiet moment instead, or accept the retries.
 Gotenberg must be running (`gotenbergEnabled`, default on) before the new
 backend takes traffic. With it off, every Word and presentation upload fails.
 
+## Smoke check
+
+After `pulumi up`, both jobs ask the running app from outside, through DNS, TLS
+and the ingress: `GET <appUrl>/api/healthz` (the frontend process) and
+`GET <appUrl>/api/health` (the backend behind it), six tries ten seconds apart.
+The rollouts' readiness soaks only ever asked each pod about itself. A red smoke
+check means the deploy is **live and broken**: the job summary's "Rolling back"
+section names the tag the stack ran before this run and the command that puts it
+back. The check is inline in `deploy.yml` (`env.SMOKE_CHECK`), not a script,
+because both jobs run against checkouts that can predate a new file.
+
 ## Rolling back
 Deploys pin every service to an immutable `sha-<40-hex>` image tag, so a
 rollback is a deploy of an older tag — not a revert. It is also the only way a
 service moves to an older commit: an automatic deploy that resolves one fails
-the downgrade guard.
+the downgrade guard. **The step-by-step, for staging and production, is
+[rollback.md](rollback.md).** In short:
 
-1. Actions → **Deploy (staging)** → *Run workflow*.
+1. Actions → **Deploy (staging)** → *Run workflow*, or the command every deploy
+   prints in its summary.
 2. Set **`imageTag`** to the previous good build's tag: `sha-` + the full sha
-   of any `develop` commit whose CI push run passed. A rollback pins **all
-   three** services to that tag, after verifying GHCR has it for all three.
+   of any `develop` commit whose CI push run passed, and **`target`** to
+   `staging` or `prod`. A rollback pins **all three** services to that tag,
+   after verifying GHCR has it for all three. A prod rollback waits for the
+   `production` reviewers like any prod deploy.
 3. It goes through the identical gates and the identical gated rollout — surge,
-   readiness soak, drain. Nothing special-cases a rollback.
+   readiness soak, drain, smoke check. Nothing special-cases a rollback.
+4. Production only: the rollback lasts until the next push to `prod`, which
+   applies the tag `Pulumi.prod.yaml` pins. Pin the rollback tag (or the fix)
+   there in a PR to `prod`.
+
+The prod job always checks out the `prod` branch, so a dispatch from `develop`
+applies prod's program with the chosen images, never develop's program.
+
+**A rollback by tag deploys the current program with older images**, so it
+works only while the two still fit together. Across a change to what the
+program deploys, it does not. The one such change today is Chroma's removal
+(ADR-0115): a backend from before it, under a program without Chroma, answers
+from an empty per-pod store and loses every upload, and nothing refuses the tag
+any more. There is no way back across it:
+[`qdrant-runbook.md`, "Chroma, retired"](qdrant-runbook.md#chroma-retired).
 
 For a change to the deployment *program* itself (not just the image), check out
 the previous commit and `pulumi up` from there. `pulumi cancel` only abandons an
@@ -282,7 +400,32 @@ avoids them looks odd without the reason, so don't "simplify" it back.
   the owner must fold the case first — an uppercase ref reaches the cluster as
   an unpullable image, not as a workflow error.
 
+- **A deploy of exactly what staging runs is skipped.** A re-run CI run fires
+  `workflow_run` again: 19 of 78 commits were deployed twice in two weeks, each
+  holding `deploy-dev` three to four minutes. "Exactly" is the three image refs
+  and the program: the stack tag `deployed-commit`, written by a green apply, must
+  name the commit, because refs alone match after an operator rollback to this
+  commit's tag from a newer develop. A dispatch always applies, and the smoke
+  check runs on a skip too.
+- **The staging job checks the event and the repository, not only the branch.**
+  `workflow_run`'s `branches` filter matches a head branch by name, and a fork's
+  pull request from a branch called `develop` has that name too.
+- **The prod job checks out prod, never the dispatching ref.** A push applies
+  the pushed commit rather than the tip when the job starts, so a later push
+  cannot ride on this run's reviewer approval; a dispatch used to check out its
+  own ref, so `target=both` from develop applied develop's program to production.
+- **The Pulumi CLI is the release of the SDK `bun.lock` pins, not `latest`.**
+  Pulumi releases the two in lockstep; `latest` changed the CLI under a deploy
+  nobody changed.
+- **The timeout is generous on purpose.** Killing `pulumi up` mid-apply leaves
+  pending operations someone clears by hand, and the policy pack's progress
+  deadlines fail a stuck rollout long before it (a green deploy took 6 minutes
+  on 2026-10-09). Both jobs clone blobless with full history (the resolver and
+  the downgrade guards read ancestry): the full clone with every blob took 25 s
+  at the median and up to 414 s on staging, 158 s on prod.
+
 ## Day-to-day
 - Merge to `develop` → staging deploys automatically once green.
-- Fast-forward/merge `develop` → `prod` → production deploys after approval.
-- Roll back: see above.
+- Run **Promote to prod**, merge the PR it opens once `CI OK` is green →
+  production deploys after approval ([Promoting to prod](#promoting-to-prod)).
+- Roll back: [rollback.md](rollback.md), or the command in the failed deploy's summary.

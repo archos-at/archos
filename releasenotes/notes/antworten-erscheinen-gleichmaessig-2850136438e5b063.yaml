@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-26
 fixes:
   - >
     Answers now appear evenly, word by word, instead of jumping a sentence at a

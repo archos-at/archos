@@ -1,0 +1,138 @@
+import { describe, expect, test, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@/test-utils'
+
+import { AGENT_MENTION_ID } from '@/lib/mentions/types'
+import type { DraftMention } from '@/lib/mentions/mention-text'
+import { AddresseeIndicator } from './AddresseeIndicator'
+import { PRODUCT_NAME } from '@/lib/brand'
+
+const ANNA: DraftMention = { targetId: 'u-anna', display: 'Anna Weber' }
+const MARKUS: DraftMention = { targetId: 'u-markus', display: 'Markus Hofer' }
+const AGENT: DraftMention = { targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }
+
+const line = () => screen.getByTestId('composer-addressee')
+
+describe('AddresseeIndicator — the composer says where the message goes', () => {
+  test('says nothing in the default case — silence is what makes the rest legible', () => {
+    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} />)
+    expect(line()).toHaveAttribute('data-mode', 'agent')
+    expect(line()).toBeEmptyDOMElement()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  test('names the tagged person, with their avatar', () => {
+    render(<AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />)
+    expect(line()).toHaveTextContent('Goes to Anna Weber')
+    expect(line()).toHaveAttribute('data-mode', 'people')
+    expect(screen.getAllByTestId('person-avatar')).toHaveLength(1)
+  })
+
+  test('names several tagged people in the order they were tagged', () => {
+    render(<AddresseeIndicator mentions={[MARKUS, ANNA]} awaitingHuman={false} />)
+    expect(line()).toHaveTextContent('Goes to Markus Hofer, Anna Weber')
+  })
+
+  test('says the message goes to the CHAT while the thread awaits a person', () => {
+    render(<AddresseeIndicator mentions={[]} awaitingHuman />)
+    expect(line()).toHaveTextContent('Goes to everyone in the chat')
+    expect(line()).toHaveAttribute('data-mode', 'thread')
+  })
+
+  test('an explicit mention of the agent overrides the wait — that is the documented way back', () => {
+    render(<AddresseeIndicator mentions={[AGENT]} awaitingHuman />)
+    expect(line()).toHaveAttribute('data-mode', 'agent')
+    expect(line()).not.toHaveTextContent('everyone in the chat')
+  })
+
+  test('tagging a person AND the agent names both, because both are addressed (MN-1)', () => {
+    render(<AddresseeIndicator mentions={[ANNA, AGENT]} awaitingHuman={false} />)
+    expect(line()).toHaveTextContent(`Goes to Anna Weber, ${PRODUCT_NAME}`)
+  })
+
+  test('is a status region carrying the addressee in its accessible name', () => {
+    render(<AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />)
+    expect(screen.getByRole('status')).toHaveAccessibleName(
+      'Recipient of this message: Goes to Anna Weber',
+    )
+  })
+
+  test('is not interactive — it is a statement standing among buttons', () => {
+    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('AddresseeIndicator — teaching that @ exists', () => {
+  test('offers it in the default state', async () => {
+    const user = userEvent.setup()
+    const onMentionSomeone = vi.fn()
+    render(
+      <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={onMentionSomeone} />,
+    )
+
+    const hint = screen.getByTestId('composer-mention-offer')
+    expect(hint).toHaveTextContent('mention a colleague')
+
+    await user.click(hint)
+    expect(onMentionSomeone).toHaveBeenCalled()
+  })
+
+  test('is absent without the callback — a solo thread grows no furniture (NF-8)', () => {
+    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} />)
+    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
+  })
+
+  test('steps aside once somebody is already tagged', () => {
+    render(
+      <AddresseeIndicator
+        mentions={[{ targetId: 'u-anna', display: 'Anna Weber' }]}
+        awaitingHuman={false}
+        onMentionSomeone={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
+  })
+
+  test('steps aside while the thread waits on someone', () => {
+    render(
+      <AddresseeIndicator mentions={[]} awaitingHuman onMentionSomeone={vi.fn()} />,
+    )
+    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
+  })
+
+  test('steps aside when the agent is explicitly tagged', () => {
+    render(
+      <AddresseeIndicator
+        mentions={[{ targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }]}
+        awaitingHuman={false}
+        onMentionSomeone={vi.fn()}
+      />,
+    )
+    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
+  })
+
+  describe('placement in the composer row', () => {
+    test('the bare offer stands in the action row, not on a line of its own', () => {
+      render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
+      expect(line().className).toContain('order-1')
+      expect(line().className).not.toContain('basis-full')
+    })
+
+    test('a statement takes its own line beneath the row', () => {
+      render(<AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />)
+      expect(line().className).toContain('order-last')
+      expect(line().className).toContain('basis-full')
+    })
+
+    test('the offer folds to its `@` in a card under 28rem, and keeps its name', () => {
+      render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
+      const offer = screen.getByTestId('composer-mention-offer')
+      const label = within(offer).getByText('mention a colleague')
+      expect(label.className).toContain('sr-only')
+      expect(label.className).toContain('@md:not-sr-only')
+      expect(offer).toHaveAccessibleName('mention a colleague')
+      expect(offer).toHaveAttribute('title', 'mention a colleague')
+    })
+  })
+})

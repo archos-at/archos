@@ -113,7 +113,7 @@ Five primitives (matrix, sequence, disclosure, excerpt, chip) sit behind the nam
 
 - **`:::overview`** (Phase B)
   - *Renders:* a tile index of the parts of a Regelwerk, each with a "betrifft Ihr Projekt" badge and its `[N]`.
-  - *Relevance:* computed from `common/applicability.py` (mirrored in `lib/oib/applicable-standards.ts`), not claimed by the model.
+  - *Relevance:* computed from the platform's records (the turn's edition roles, ADR-0168, ADR-0175), not claimed by the model.
   - *Rule:* replaces the mindmap in the same answer, never sits beside it.
 
 **Disclosure and excerpt:**
@@ -184,7 +184,7 @@ A second block of the same type gets merged.
 
 ## 4. Project-aware and interactive features, ranked
 
-1. **`:project`, the strip and `cases{by}`.** No write path. A missing chip opens the existing `project_profile_patch` card, which stays under ADR-0030.
+1. **`:project`, the strip and `cases{by}`.** No write path. A missing chip opens the existing `project_profile_patch` card, which decides as a server proposal (ADR-0105, [`proposed-changes.md`](../architecture/proposed-changes.md)).
 2. **Row actions.**
    - "Dazu fragen" exists already.
    - "Als Aufgabe" pre-fills the composer, then the agent's `create_task` runs and a `task_created` card appears.
@@ -212,8 +212,8 @@ A second block of the same type gets merged.
 
 - **Registry.**
   - One file, `shared/answer/dialect.json`, with these fields per entry: name, kind, primitive, body roles, typed attrs, allowed markers and parents, status vocabulary, strip mode, `teach` text, since.
-  - Generated from it: the TS constants and Zod schemas (replacing `answer-directives.ts`), the Python tables, the RICH BLOCKS section of `piloti_static.md` (as a Jinja variable), the `catalog.py` refusal strings, and a docs page.
-  - CI: `fe:dialect:check`, next to `fe:cards:check`.
+  - Generated from it: the TS constants and Zod schemas (replacing `answer-directives.ts`), the Python tables, the RICH BLOCKS section of `chat_static_deep.md` (as a Jinja variable), the `catalog.py` refusal strings, and a docs page.
+  - CI: `workspace:dialect:check`, next to `workspace:cards:check`.
 - **Conformance corpus.**
   - `shared/answer/dialect-fixtures/`, run by both vitest and pytest.
   - It includes the adversarial cases (`10:30`, `Hinweis:Achtung`, `:::` inside code) and every streaming prefix of every fixture.
@@ -223,7 +223,7 @@ A second block of the same type gets merged.
   - Phase A does: unknown-name unwrap (a `[label]` becomes a bold line), the budget per kind (the excess unwrapped, never merged; a second diagram only logged), markers outside their block stripped, `:current` kept and logged, an unknown `:project[key]` turned into its text, an unknown `cases{by=…}` key logged. The census (`answer_dialect` in trace metadata) and `FinalAnswer.dialect_repairs` record it.
   - Both scanners read code fences by one rule (`lib/text/code-fence.ts`: a backtick info string holds no backtick, a closer is bare), repair `::: name` and `:::name free words` to the canonical opener, and unwrap blocks past a nesting depth of 4 or past 64 in one answer. The renderer also drops a closer with nothing open, and outlasts a line of colons inside a code block the block holds.
   - Copy, Word and PDF print a `:::check` or `:::metrics` row's Status as the page draws it (`MarkdownRenderer/check-rows.ts`, shared by both), and only a quote line stamped verbatim reaches the chat export's „Rechtsgrundlagen".
-  - A retired card type on the chat envelope is laid out as Markdown at its marker (`cards/catalog.retired_card_markdown`), never dropped.
+  - A retired card type on the chat envelope is laid out as Markdown at its marker (`cards/retired_cards.retired_card_markdown`), never dropped.
   - It unwraps unknown names and never deletes content.
   - It checks each body against its contract, and checks that every `[N]` inside a block resolves.
   - It strips markers without provenance and applies the budget.

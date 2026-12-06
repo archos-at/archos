@@ -1,10 +1,3 @@
-"""An image is named by what its Dockerfile copies, and a run builds what is not built yet.
-
-`ci/image_inputs.py` replaced two hand-written path lists that disagreed with
-the Dockerfiles, and an incremental publish that lost every change of a dropped
-run. Each test pins one way the name could stop meaning "these exact inputs".
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -23,13 +16,9 @@ def mod():
     spec = importlib.util.spec_from_file_location("image_inputs", ROOT / "ci" / "image_inputs.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
-    # @dataclass resolves its module through sys.modules.
     sys.modules["image_inputs"] = module
     spec.loader.exec_module(module)
     return module
-
-
-# --- Reading the Dockerfile ----------------------------------------------------
 
 
 def test_copy_sources_reads_every_context_copy_and_skips_stage_copies(mod):
@@ -40,8 +29,8 @@ COPY pyproject.toml uv.lock ./
 COPY --chown=app:app src/ ./src/
 COPY --from=builder /app /app
 ADD scripts/*.sh /usr/local/bin/
-COPY deploy/entrypoint.py \\
-     deploy/start_web.py ./deploy/
+COPY apps/agent-host/entrypoint.py \\
+     apps/agent-host/start_web.py ./deploy/
 COPY ["configs/a.yml", "/etc/a.yml"]
 copy lower/ ./lower/
 """
@@ -50,8 +39,8 @@ copy lower/ ./lower/
         "uv.lock",
         "src/",
         "scripts",
-        "deploy/entrypoint.py",
-        "deploy/start_web.py",
+        "apps/agent-host/entrypoint.py",
+        "apps/agent-host/start_web.py",
         "configs/a.yml",
         "lower/",
     ]
@@ -62,23 +51,33 @@ def test_copying_the_whole_context_makes_the_whole_context_an_input(mod):
 
 
 def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
-    # packages/ifc-spatial-py is copied into the backend image and was in
-    # neither hand-written list, so a change to it never reached a published
-    # image. Reading the real Dockerfile is the fix this pins.
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)
 
     assert "packages/ifc-spatial-py" in inputs
-    assert {"deploy/Dockerfile", "src", "uv.lock", "deploy/start_web.py"} <= set(inputs)
+    assert {"apps/agent-host/Dockerfile", "apps/agent-host", "packages/agent", "uv.lock"} <= set(inputs)
     assert "tests" not in inputs and "docs" not in inputs
+
+
+def test_every_image_names_only_inputs_this_commit_tracks(mod):
+    assert set(mod.hashes("HEAD", week=WEEK)) == {image.name for image in mod.IMAGES}
+
+
+def test_the_code_runner_image_is_published_where_the_stack_pulls_it(mod):
+    runner = next(image for image in mod.IMAGES if image.name == "code-runner")
+    assert runner.repository == "code-runner"
+    assert {"apps/code-runner/build", "apps/code-runner/src", "apps/code-runner/bin"} <= set(mod.inputs(runner))
+
+
+def test_the_browser_renderer_image_is_published_where_the_stack_pulls_it(mod):
+    renderer = next(image for image in mod.IMAGES if image.name == "browser-renderer")
+    assert renderer.repository == "browser-renderer"
+    assert {"apps/browser-renderer/src", "apps/browser-renderer/package.json"} <= set(mod.inputs(renderer))
 
 
 def test_a_copy_that_leaves_the_context_is_refused(mod):
     with pytest.raises(ValueError, match="leaves the build context"):
-        mod._normalise("frontends/ui", "../../etc/passwd")
-
-
-# --- Hashing, on a repository of our own ---------------------------------------
+        mod._normalise("apps/workspace", "../../etc/passwd")
 
 
 def git(repo: Path, *args: str) -> str:
@@ -107,14 +106,21 @@ def repo(mod, tmp_path, monkeypatch):
     write(
         tmp_path,
         {
-            "deploy/Dockerfile": "FROM debian\nCOPY src/ ./src/\nCOPY pyproject.toml ./\n",
+            "apps/agent-host/Dockerfile": "FROM debian\nCOPY src/ ./src/\nCOPY pyproject.toml ./\n",
             "src/app.py": "print(1)\n",
             "pyproject.toml": "[project]\n",
-            "frontends/ui/deploy/Dockerfile": "FROM node\nCOPY . .\n",
-            "frontends/ui/page.tsx": "export {}\n",
-            "frontends/web/Dockerfile": "FROM node\nCOPY . .\n",
-            "frontends/web/index.astro": "<p/>\n",
+            "apps/workspace/deploy/Dockerfile": "FROM node\nCOPY . .\n",
+            "apps/workspace/page.tsx": "export {}\n",
+            "apps/website/Dockerfile": "FROM node\nCOPY . .\n",
+            "apps/website/index.astro": "<p/>\n",
+            "apps/cms/Dockerfile": "FROM node\nCOPY . .\n",
+            "apps/cms/src/payload.config.ts": "export {}\n",
+            "apps/code-runner/Dockerfile": "FROM node\nCOPY src ./src\n",
+            "apps/code-runner/src/worker.js": "export {}\n",
+            "apps/browser-renderer/Dockerfile": "FROM node\nCOPY src ./src\n",
+            "apps/browser-renderer/src/server.mjs": "export {}\n",
             "docs/readme.md": "hi\n",
+            "deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 2\n",
         },
     )
     monkeypatch.setattr(mod, "ROOT", tmp_path)
@@ -129,7 +135,25 @@ def test_only_an_input_change_renames_the_image(mod, repo):
     write(repo, {"src/app.py": "print(2)\n"})
     after = mod.hashes("HEAD", week=WEEK)
     assert after["backend"] != before["backend"]
-    assert {k: after[k] for k in ("frontend", "web")} == {k: before[k] for k in ("frontend", "web")}
+    unchanged = ("frontend", "web", "cms", "code-runner", "browser-renderer")
+    assert {k: after[k] for k in unchanged} == {k: before[k] for k in unchanged}
+
+
+def test_the_website_is_built_for_the_domain_prod_serves(mod, repo):
+    web = next(image for image in mod.IMAGES if image.name == "web")
+    assert mod.build_args(web) == {"PUBLIC_SITE_URL": "https://live.example.org"}
+    assert all(mod.build_args(image) == {} for image in mod.IMAGES if image.name != "web")
+
+    before = mod.hashes("HEAD", week=WEEK)
+    write(
+        repo, {"deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: live.example.org\n  proj:replicas: 3\n"}
+    )
+    assert mod.hashes("HEAD", week=WEEK) == before, "another prod key does not rebuild the website"
+
+    write(repo, {"deploy/pulumi/Pulumi.prod.yaml": "config:\n  proj:baseDomain: moved.example.org\n"})
+    after = mod.hashes("HEAD", week=WEEK)
+    assert after["web"] != before["web"], "the domain move rebuilds the website with its new address"
+    assert {k: after[k] for k in ("frontend", "backend")} == {k: before[k] for k in ("frontend", "backend")}
 
 
 def test_a_new_week_renames_every_image_so_base_images_are_refreshed(mod, repo):
@@ -140,7 +164,7 @@ def test_a_new_week_renames_every_image_so_base_images_are_refreshed(mod, repo):
 
 
 def test_a_copied_path_the_commit_does_not_track_fails_loudly(mod, repo):
-    write(repo, {"deploy/Dockerfile": "FROM debian\nCOPY generated/ ./generated/\n"})
+    write(repo, {"apps/agent-host/Dockerfile": "FROM debian\nCOPY generated/ ./generated/\n"})
 
     with pytest.raises(ValueError, match="does not track"):
         mod.hashes("HEAD", week=WEEK)
@@ -149,8 +173,7 @@ def test_a_copied_path_the_commit_does_not_track_fails_loudly(mod, repo):
 def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     base = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "-q", "-b", "feature")
-    write(repo, {"frontends/ui/page.tsx": "export const x = 1\n"})
-    # develop moves on under the PR; its change is not the PR's to build.
+    write(repo, {"apps/workspace/page.tsx": "export const x = 1\n"})
     git(repo, "checkout", "-q", "develop")
     moved = write(repo, {"src/app.py": "print(3)\n"})
     git(repo, "checkout", "-q", "feature")
@@ -158,19 +181,106 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
     build, images = mod.plan_pull_request(moved, week=WEEK)
 
     assert [entry["name"] for entry in build] == ["frontend"]
-    assert [entry["name"] for entry in images] == ["backend", "frontend", "web"]
-    assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "frontends/ui"
+    assert [entry["name"] for entry in images] == [
+        "backend",
+        "frontend",
+        "web",
+        "cms",
+        "code-runner",
+        "browser-renderer",
+    ]
+    assert build[0]["repository"] == "grid-oib-frontend" and build[0]["context"] == "apps/workspace"
+    assert next(entry for entry in images if entry["name"] == "cms")["repository"] == "cms"
+    assert next(entry for entry in images if entry["name"] == "code-runner")["repository"] == "code-runner"
     assert mod.plan_pull_request(base, week=WEEK)[0] == build
+
+
+def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):
+    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes.py": "pass\n"})
+    base = git(repo, "rev-parse", "HEAD")
+    pushed = mod.hashes("HEAD", week=WEEK)
+    git(repo, "checkout", "-q", "-b", "note")
+    write(repo, {"releasenotes/notes/b.yaml": "fixes:\n  - two\n"})
+
+    after = mod.hashes("HEAD", week=WEEK)
+    assert [name for name in after if after[name] != pushed[name]] == ["frontend", "web"]
+    assert mod.plan_pull_request(base, week=WEEK)[0] == [], "a note alone builds no image on a pull request"
+
+    write(repo, {"scripts/release_notes.py": "print()\n"})
+    assert [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK)[0]] == ["frontend", "web"]
+
+
+def test_a_pull_request_that_moves_an_image_builds_it(mod, repo):
+    git(repo, "mv", "apps/website", "site-before-the-move")
+    git(repo, "commit", "-q", "-m", "the old layout")
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "move")
+    git(repo, "mv", "site-before-the-move", "apps/website")
+    git(repo, "commit", "-q", "-m", "the move")
+
+    build, _ = mod.plan_pull_request(base, week=WEEK)
+
+    assert [entry["name"] for entry in build] == ["web"]
 
 
 @pytest.mark.parametrize(
     ("answers", "expected"),
     [
-        ({"backend": True, "frontend": True, "web": True}, []),
-        ({"backend": True, "frontend": False, "web": True}, ["frontend"]),
-        # The registry could not say: build. An extra build costs minutes; a
-        # skipped one ships the wrong code.
-        ({"backend": None, "frontend": True, "web": True}, ["backend"]),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+            },
+            [],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": False,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+            },
+            ["frontend"],
+        ),
+        (
+            {
+                "backend": None,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": True,
+                "browser-renderer": True,
+            },
+            ["backend"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": False,
+                "code-runner": True,
+                "browser-renderer": True,
+            },
+            ["cms"],
+        ),
+        (
+            {
+                "backend": True,
+                "frontend": True,
+                "web": True,
+                "cms": True,
+                "code-runner": None,
+                "browser-renderer": True,
+            },
+            ["code-runner"],
+        ),
     ],
 )
 def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expected):
@@ -184,4 +294,7 @@ def test_a_push_builds_what_the_registry_does_not_have(mod, repo, answers, expec
 
     assert [entry["name"] for entry in build] == expected
     hashes = mod.hashes("HEAD", week=WEEK)
-    assert asked == [(name, f"inputs-{hashes[name]}") for name in ("backend", "frontend", "web")]
+    assert asked == [
+        (name, f"inputs-{hashes[name]}")
+        for name in ("backend", "frontend", "web", "cms", "code-runner", "browser-renderer")
+    ]

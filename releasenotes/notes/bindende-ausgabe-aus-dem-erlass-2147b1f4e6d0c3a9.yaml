@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-01
+improvements:
+  - >
+    When {productName} says which edition of an OIB-Richtlinie binds your
+    project and since when, it now looks up the Land's ordinance that makes it
+    binding in one step and cites that ordinance, instead of guessing where to
+    look. Where the platform has not yet checked a binding against its source,
+    the answer still tells you so.
