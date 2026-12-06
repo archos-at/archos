@@ -86,9 +86,8 @@ import { requireShareable } from '@/lib/drawing-reviews/service'
 import { attachOwnDraftPhotos, discardPhotoObjects, requireOwnDraftPhotos } from '@/lib/annotation-photos/attach'
 import { discardObject } from '@/lib/storage/discard'
 import { SET_ASIDE_REFUSALS, type NotRaisedView } from './set-aside-wire'
-import { requireModelDocument } from './viewpoint-service'
-import { insertViewpoint, snapshotObjectsOf } from './viewpoint-repository'
-import { viewpointValues } from './viewpoint-values'
+import { insertMarkViews, requireMarkPlaces } from './view-place'
+import { snapshotObjectsOf } from './viewpoint-repository'
 
 export async function listAnnotations(session: AuthorizedSession, documentId: string): Promise<AnnotationListResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
@@ -124,7 +123,7 @@ export async function createAnnotation(
   if (parsed.sharedWith?.length) await requireShareable(session, doc, parsed.sharedWith)
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, parsed.photoIds)
   const mentions = await keepMentions(session, doc, parsed.body, parsed.mentions ?? [], { agent: false, sharedWith: parsed.sharedWith })
-  if (parsed.viewpoint) await requireModelDocument(session, doc)
+  await requireMarkPlaces(session, doc, [parsed.viewpoint])
   const reading = await keptReadingFor(session, doc, parsed)
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), false)
   const values = {
@@ -136,16 +135,13 @@ export async function createAnnotation(
     marks: [{ ...toMark({ ...parsed, mentions, reading }), ...(parsed.viewpoint ? { anchor: 'view' as const } : {}) }],
   }
   const afterInsert = async (tx: DbTransaction, [created]: DocumentAnnotationRow[]) => {
-    if (parsed.viewpoint) {
-      await insertViewpoint(tx, viewpointValues(parsed.viewpoint, {
-        organizationId: session.organizationId,
-        documentId: doc.id,
-        annotationId: created.id,
-        versionId: doc.publishedVersionId ?? null,
-        createdBy: session.userId,
-        origin: 'captured',
-      }))
-    }
+    await insertMarkViews(tx, [created], [parsed.viewpoint], {
+      organizationId: session.organizationId,
+      documentId: doc.id,
+      versionId: doc.publishedVersionId ?? null,
+      createdBy: session.userId,
+      origin: 'captured',
+    })
     if (photoIds.length > 0) {
       await attachOwnDraftPhotos(tx, {
         organizationId: session.organizationId,
@@ -175,6 +171,7 @@ export async function createAnnotationBatch(
 ): Promise<{ annotations: AnnotationView[]; notRaised: NotRaisedView[] }> {
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
+  await requireMarkPlaces(session, doc, parsed.annotations.map(() => undefined))
   const held = await holdBackSetAside(
     session,
     doc,
@@ -231,20 +228,36 @@ async function insertAgentMarks(
   const held = await holdBackSetAside(session, doc, proposals.map((proposal) => annotationProposalSchema.parse(proposal)))
   const parsed = held.kept
   if (parsed.length === 0) return { annotations: [], notRaised: held.notRaised }
+  const views = parsed.map((mark) => mark.viewpoint)
+  await requireMarkPlaces(session, doc, views)
   const readings = await Promise.all(parsed.map((mark) => keptReadingFor(session, doc, mark)))
-  const rows = await insertDocumentAnnotations({
-    organizationId: session.organizationId,
-    documentId: doc.id,
-    versionId: doc.publishedVersionId ?? null,
-    authorKind: AGENT_KIND,
-    createdBy: session.userId,
-    acceptedBy,
-    marks: parsed.map((mark, index) => toMark({ ...mark, reading: readings[index] })),
-  }).catch(limitReached)
+  const versionId = doc.publishedVersionId ?? null
+  const rows = await insertDocumentAnnotations(
+    {
+      organizationId: session.organizationId,
+      documentId: doc.id,
+      versionId,
+      authorKind: AGENT_KIND,
+      createdBy: session.userId,
+      acceptedBy,
+      marks: parsed.map((mark, index) => ({
+        ...toMark({ ...mark, reading: readings[index] }),
+        ...(mark.viewpoint ? { anchor: 'view' as const } : {}),
+      })),
+    },
+    (tx, created) =>
+      insertMarkViews(tx, created, views, {
+        organizationId: session.organizationId,
+        documentId: doc.id,
+        versionId,
+        createdBy: session.userId,
+        origin: 'captured',
+      })
+  ).catch(limitReached)
   const ids = rows.map((row) => row.id)
   announce(session, doc.id, ids, 'created', AGENT)
   for (const row of rows) {
-    markEvent(session, 'annotation_created', doc.id, { author_kind: AGENT_KIND, kind: row.kind, status: row.status })
+    markEvent(session, 'annotation_created', doc.id, { author_kind: AGENT_KIND, kind: row.kind, status: row.status, anchor: row.anchor })
   }
   if (acceptedBy) {
     traceSet(

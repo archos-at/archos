@@ -96,7 +96,8 @@ DESCRIPTIONS = {
         "`finding`: `deviation`, `undecidable`, `met` or `not_read` (an area you could not read, always a `region`); "
         "its `basis` is then the evidence to check against the sheet: the measured value with its tolerance, "
         "the printed figure, the schedule row, the clause. The same finding on several documents: one call per "
-        "document, one shared `link` label. "
+        "document, one shared `link` label. On a building model a mark sits on its elements: `elements` (GlobalIds "
+        "`ifc_query` or `ifc_measure` gave this turn) instead of `page` and a place; no `finding` there. "
         f"At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
         f"The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
     ),

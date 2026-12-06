@@ -7,8 +7,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { findBimModelByDocument } from '@/lib/bim/model-queries'
-import { internalRead } from '@/lib/documents/document-reader'
 import { s3Client } from '@/lib/s3'
 import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { requireWritableDocument } from './annotation-access'
@@ -25,12 +23,6 @@ const IMAGE_HEADERS = {
 }
 
 const noView = () => new NotFoundError('This annotation has no view of a model.')
-
-/** The caller has read the document already; only one a model was read from takes a view. */
-export async function requireModelDocument(session: AuthorizedSession, doc: Document): Promise<void> {
-  const model = await findBimModelByDocument(doc.id, session.organizationId, internalRead('reloaded'))
-  if (!model) throw new UnprocessableError('Only a building model takes an annotation on a view.', { field: 'viewpoint', reason: 'not-a-model' })
-}
 
 async function markOnView(session: AuthorizedSession, doc: Document, annotationId: string) {
   const record = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)

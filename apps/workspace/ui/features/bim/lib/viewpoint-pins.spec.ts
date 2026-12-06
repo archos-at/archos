@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notifyFrame, onFrameOf, pinPoints, placePins, unionCentre } from './viewpoint-pins'
+import { notifyFrame, onFrameOf, pinPoints, placePins, unionBox, unionCentre } from './viewpoint-pins'
 
 const SIZE = { width: 800, height: 600 }
 
@@ -33,6 +33,15 @@ describe('unionCentre', () => {
 
   it('is nothing for no boxes', () => {
     expect(unionCentre([])).toBeNull()
+  })
+})
+
+describe('unionBox', () => {
+  it('is the box around the elements the scene has a box for', () => {
+    expect(
+      unionBox([{ min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 2, z: 2 } }, null, { min: { x: 8, y: -1, z: 0 }, max: { x: 10, y: 4, z: 3 } }])
+    ).toEqual({ min: { x: 0, y: -1, z: 0 }, max: { x: 10, y: 4, z: 3 } })
+    expect(unionBox([null])).toBeNull()
   })
 })
 

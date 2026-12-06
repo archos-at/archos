@@ -2136,6 +2136,13 @@
       "when": 1795606300000,
       "tag": "0304_annotation_viewpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1795606400000,
+      "tag": "0305_viewpoint_framed_on_elements",
+      "breakpoints": true
     }
   ]
 }

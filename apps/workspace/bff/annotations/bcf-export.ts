@@ -25,7 +25,10 @@ export const BCF_EXPORT_SCOPES = ['open', 'all'] as const
 
 export const bcfExportQuerySchema = z
   .object({
-    version: z.enum(BCF_WRITE_VERSIONS).default('2.1').describe('2.1 is read by most tools.'),
+    version: z
+      .enum(BCF_WRITE_VERSIONS)
+      .default('2.1')
+      .describe('2.1 is read by most tools. 3.0 needs a camera on every view, so a view that frames its elements without one stays out of it.'),
     scope: z.enum(BCF_EXPORT_SCOPES).default('open').describe('open: the open marks; all: resolved and dismissed too.'),
   })
   .strict()
@@ -74,7 +77,7 @@ export async function exportAnnotationsBcf(
   const topics: BcfTopic[] = []
   for (const mark of marks) {
     const rows = (await viewpointsOf(session.organizationId, mark.id)).reverse()
-    const viewpoints = await Promise.all(rows.map(viewpointOf))
+    const viewpoints = (await Promise.all(rows.map(viewpointOf))).filter((viewpoint) => query.version !== '3.0' || viewpoint.view.camera)
     snapshots += viewpoints.filter((viewpoint) => viewpoint.snapshot).length
     topics.push(topicOf(mark, viewpoints, people, file))
   }
