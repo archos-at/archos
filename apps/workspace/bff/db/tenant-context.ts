@@ -14,6 +14,7 @@ export const SYSTEM_READERS = {
   'agent-host': 'the agent host writes the answer, steps, stages, admissions and outcome of the turn it runs into that turn’s chat, for no reader',
   'conversation-erasure': 'a chat marked for deletion is erased with its attachments and grants, for no reader',
   'run-ledger': 'a background run writes and reads its ledger and report in the message it owns in its chat, for no reader',
+  'bin-purge': 'a binned folder’s chunks, and once its restore-until date has passed its files, are erased for good, on whichever shelf it lies, for no reader',
   'conversation-memory': 'whether a chat keeps memory, and what it drew on, is read before a memory is written from it, for no reader',
 } as const
 

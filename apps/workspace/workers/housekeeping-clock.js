@@ -78,7 +78,7 @@ function start(config, fetchImpl = fetch) {
     const streak = createFailureStreak({ label: `${LOG} ${job.route}`, escalateAfter: escalationTicks(job.everyMs) })
     const tick = async () => {
       await runOnce(config, fetchImpl, streak, job)
-      setTimeout(tick, job.everyMs)
+      setTimeout(() => void tick(), job.everyMs)
     }
     void tick()
   }

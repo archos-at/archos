@@ -12,6 +12,7 @@ import { FileOperationProposalCard } from './FileOperationProposalCard'
 import { CanvasActivityCard } from './CanvasActivityCard'
 import { LookCard } from './LookCard'
 import { RevisionCompareCard } from './RevisionCompareCard'
+import { PlanCheckCard } from '@/features/plan-checks'
 import { CalculationCard } from './CalculationCard'
 import { FormulaCard } from './FormulaCard'
 import { BuildingSectionCard } from '../schematics/BuildingSectionCard'
@@ -25,6 +26,7 @@ import { FireAccessPlanCard } from '../schematics/FireAccessPlanCard'
 import { DocumentAnswerCard } from './DocumentAnswerCard'
 import { DocumentDraftCard } from './DocumentDraftCard'
 import { FileDraftCard } from './FileDraftCard'
+import { ViewDraftCard } from './ViewDraftCard'
 import { isMarkdownDraft } from '@/lib/conversations/draft-media'
 import { TaskCreatedCard } from './TaskCreatedCard'
 import { IfcViewerCard } from './IfcViewerCard'
@@ -259,6 +261,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
     )
   }
 
+  if (card.type === 'document_draft' && card.view) {
+    return (
+      <FadeIn distance={6}>
+        <ViewDraftCard title={card.title} path={card.path} version={card.version} removed={card.removed} />
+      </FadeIn>
+    )
+  }
+
   if (card.type === 'document_draft' && !isMarkdownDraft(card.path, card.media_type)) {
     return (
       <FadeIn distance={6}>
@@ -443,6 +453,14 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
     )
   }
 
+  if (card.type === 'plan_check') {
+    return (
+      <FadeIn distance={6}>
+        <PlanCheckCard projectId={card.project_id} checkId={card.plan_check_id} title={card.title} />
+      </FadeIn>
+    )
+  }
+
   if (card.type === 'revision_compare') {
     return (
       <FadeIn distance={6}>
@@ -452,6 +470,7 @@ export const AnswerCardView: FC<AnswerCardViewProps> = ({
           olderName={card.older_name}
           newerName={card.newer_name}
           page={card.page}
+          alignment={card.alignment}
           changes={card.changes}
           summary={card.summary}
         />

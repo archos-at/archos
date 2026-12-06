@@ -85,13 +85,13 @@ describe('resolveSlashInvocation', () => {
     })
   })
 
-  it('resolves the old name of a renamed builtin to the skill it now is, and keeps the typed token', () => {
-    expect(resolveSlashInvocation('/einreichcheck bis Freitag', ['submission-check', 'hygiene'])).toEqual({
-      skillName: 'submission-check',
-      token: 'einreichcheck',
+  it('resolves a retired skill name to the skill that replaced it, and keeps the typed token', () => {
+    expect(resolveSlashInvocation('/office-pdf-charts bis Freitag', ['office-pdf', 'hygiene'])).toEqual({
+      skillName: 'office-pdf',
+      token: 'office-pdf-charts',
       argument: 'bis Freitag',
     })
-    expect(resolveSlashInvocation('/einreichcheck', ['hygiene'])).toBeNull()
+    expect(resolveSlashInvocation('/office-pdf-charts', ['hygiene'])).toBeNull()
   })
 
   it('never invents a skill from text that merely starts with a slash', () => {
@@ -114,12 +114,12 @@ describe('resolveSlashInvocation', () => {
 })
 
 describe('filterSlashCommands', () => {
-  it('finds a renamed builtin by the name it had', () => {
+  it('finds a skill by a retired name it replaced', () => {
     const renamed = [
-      { name: 'submission-check', description: 'Was diesem Bauansuchen noch fehlt.' },
+      { name: 'office-pdf', description: 'PDFs und Diagramme.' },
       { name: 'hygiene', description: 'Aufenthaltsraum.' },
     ]
-    expect(filterSlashCommands(renamed, 'einreich').map((skill) => skill.name)).toEqual(['submission-check'])
+    expect(filterSlashCommands(renamed, 'office-html').map((skill) => skill.name)).toEqual(['office-pdf'])
   })
 
   it('returns everything for an empty fragment', () => {

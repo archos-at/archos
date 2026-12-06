@@ -157,6 +157,12 @@ env:
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
     - 'js:d3-array'
+    - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extensions'
+    - 'js:@tiptap/markdown'
+    - 'js:@tiptap/pm'
+    - 'js:@tiptap/react'
+    - 'js:@tiptap/starter-kit'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
@@ -248,6 +254,7 @@ packages:
     - 'js:remark-gfm'
     - 'js:remark-math'
     - 'js:roughjs'
+    - 'js:saxes'
     - 'js:server-only'
     - 'js:sonner'
     - 'js:structured-headers'
@@ -285,6 +292,11 @@ packages:
     - 'js:pdfjs-dist'
     - 'js:@react-pdf/renderer'
     - 'js:geist'
+  'served from our own host to sandboxed HTML views (scripts/copy-view-libs.mjs, public/view-libs); opens no flow':
+    - 'js:chart.js'
+    - 'js:d3'
+    - 'js:lucide'
+    - 'js:three'
   'a client that connects only to the address we give it: a service in the cluster (in-cluster.yaml), our own routes, or a host a row names':
     - 'js:@payloadcms/db-postgres'
     - 'js:@payloadcms/storage-s3'

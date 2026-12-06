@@ -1,19 +1,10 @@
 from __future__ import annotations
 
-from langchain_core.messages import AIMessage
-from langchain_core.messages import HumanMessage
-from langchain_core.messages import SystemMessage
-from langchain_core.messages import ToolMessage
-
 from agent.common.steering import MAX_STEERS_PER_TURN
-from agent.common.steering import AppliedSteer
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
 from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
-from agent.common.steering import render_note
-from agent.common.steering import with_steering
-from agent.common.wire_v2 import FocusRegion
 
 
 def _note(steer_id: str, text: str = "die Treppe") -> SteerNote:
@@ -52,59 +43,7 @@ class TestTheInbox:
         assert current_steer_inbox() is None
 
 
-class TestTheSplice:
-    def _request(self) -> list:
-        return [
-            SystemMessage(content="sys"),
-            HumanMessage(content="Frage"),
-            AIMessage(content="", tool_calls=[{"name": "look", "args": {}, "id": "l"}]),
-            ToolMessage(content="Seite", tool_call_id="l"),
-        ]
-
-    def test_a_note_sits_after_the_messages_that_existed_when_it_arrived(self):
-        applied = [AppliedSteer(steer_id="a", content="NOTE", at=3, round=2)]
-
-        spliced = with_steering(self._request(), applied)
-
-        assert [getattr(m, "content", None) for m in spliced][-1] == "NOTE"
-        assert spliced[:4] == self._request()
-
-    def test_a_later_round_keeps_the_note_where_it_was(self):
-        applied = [AppliedSteer(steer_id="a", content="NOTE", at=1, round=1)]
-        later = [*self._request(), AIMessage(content="Antwort")]
-
-        spliced = with_steering(later, applied)
-
-        assert [m.content for m in spliced[:3]] == ["sys", "Frage", "NOTE"]
-        assert spliced[3:] == later[2:]
-
-    def test_notes_at_one_index_keep_the_order_they_were_taken_in(self):
-        applied = [
-            AppliedSteer(steer_id="a", content="erste", at=3, round=2),
-            AppliedSteer(steer_id="b", content="zweite", at=3, round=2),
-        ]
-
-        spliced = with_steering(self._request(), applied)
-
-        assert [m.content for m in spliced[-2:]] == ["erste", "zweite"]
-
-    def test_without_notes_the_request_is_unchanged(self):
-        request = self._request()
-
-        assert with_steering(request, []) == request
-
-
 class TestWhatTheModelReads:
-    def test_the_note_says_who_when_and_where(self):
-        region = FocusRegion(page=3, x=0.41, y=0.22, w=0.17, h=0.18)
-        note = SteerNote(steer_id="a", text="  nicht die Tür, die Treppe ", author="Anna", focus_region=region)
-
-        rendered = render_note(note, 3)
-
-        assert rendered.startswith('<user_update author="Anna" during="round 3">\nnicht die Tür, die Treppe\n')
-        assert "[Region: p. 3, x 0.41–0.58, y 0.22–0.40]" in rendered
-        assert "takes precedence over the" in rendered
-
     def test_writes_are_told_apart_from_reads_by_basename(self):
         assert is_write_call({"name": "canvas__mark"})
         assert is_write_call({"name": "canvas__reply"})

@@ -1,12 +1,13 @@
 'use client'
 
+import { undoAction } from '../lib/last-undo'
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { FileItem, FolderItem } from '../file-types'
-import { refusalOf, shelfRefusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
+import { refusalOf, throwUnlessOk, type ShelfRefusal } from '../lib/move-refusal'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import {
   moveConflictRow,
@@ -154,10 +155,7 @@ export function useDocumentMoves(
           return
         }
         toast.success(t('actions.moved', { name, folder: folderLabel(folderId) }), {
-          action: {
-            label: t('folders.moveUndo'),
-            onClick: () => void undo.current(documentId, previousFolderId),
-          },
+          action: undoAction(t('folders.moveUndo'), () => undo.current(documentId, previousFolderId)),
         })
       } catch (error) {
         moved(documentId, previousFolderId)
@@ -171,71 +169,5 @@ export function useDocumentMoves(
   )
   undo.current = (documentId, folderId) => dropInFolder(documentId, folderId, { undoable: false })
 
-  const moveMany = useCallback(
-    async (documentIds: readonly string[], folderId: string | null, folderName: string): Promise<number> => {
-      const targets = files.filter((file) => documentIds.includes(file.id) && (file.folderId ?? null) !== folderId)
-      if (targets.length === 0) return 0
-      const previous = new Map(targets.map((file) => [file.id, file.folderId ?? null]))
-      for (const file of targets) moved(file.id, folderId)
-
-      const outcome = { moved: 0, refused: 0, skipped: 0 }
-      let held: HeldName[] = []
-      const narrowed: HeldName[] = []
-      const send = async (batch: readonly FileItem[], choices?: ReadonlyMap<string, SentConflictChoice>): Promise<void> => {
-        const queue = [...batch]
-        const worker = async (): Promise<void> => {
-          for (let file = queue.shift(); file; file = queue.shift()) {
-            const restore = (): void => moved(file.id, previous.get(file.id) ?? null)
-            const choice = choices?.get(file.id)
-            try {
-              const response = await patchFolder(file.id, folderId, choice)
-              if (response.ok) {
-                outcome.moved += 1
-                const resolved = choice ? held.find((entry) => entry.file.id === file.id) : undefined
-                if (choice && resolved) settleResolved(file, folderId, choice, await storedFilename(response, resolved.conflict))
-                continue
-              }
-              restore()
-              const asked = choice ? held.find((entry) => entry.file.id === file.id) : undefined
-              const offered = asked ? await replaceUnavailableOfResponse(response) : null
-              const conflict = askConflicts && !choice ? await nameConflictOfResponse(response) : null
-              if (asked && offered) narrowed.push({ file, conflict: { ...asked.conflict, choices: offered } })
-              else if (conflict) held.push({ file, conflict })
-              else if ((await shelfRefusalOf(response)) === 'ifcRestricted') outcome.refused += 1
-            } catch {
-              restore()
-            }
-          }
-        }
-        await Promise.all(Array.from({ length: Math.min(MOVE_CONCURRENCY, batch.length) }, worker))
-      }
-      inFlight.current += 1
-      try {
-        await send(targets)
-        while (held.length > 0) {
-          const chosen = await askAbout(held, folderId)
-          outcome.skipped += held.length - chosen.size
-          const resend = held.map((entry) => entry.file).filter((file) => chosen.has(file.id))
-          for (const file of resend) moved(file.id, folderId)
-          narrowed.length = 0
-          await send(resend, chosen)
-          held = [...narrowed]
-        }
-      } finally {
-        inFlight.current -= 1
-      }
-
-      if (outcome.moved > 0) toast.success(t('selection.moved', { count: outcome.moved, folder: folderName }))
-      const failed = targets.length - outcome.moved - outcome.skipped
-      if (failed > 0) {
-        toast.error(outcome.refused === failed ? t('folders.access.ifcRefused') : t('selection.moveFailed', { count: failed }))
-      }
-      return outcome.moved
-    },
-    [files, moved, askConflicts, askAbout, settleResolved, t]
-  )
-
-  return { moved, dropInFolder, moveMany, isMoving }
+  return { moved, dropInFolder, isMoving }
 }
-
-const MOVE_CONCURRENCY = 4

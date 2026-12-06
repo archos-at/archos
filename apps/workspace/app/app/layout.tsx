@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import { type ReactNode } from 'react'
 import { getUserSession } from '@/lib/auth/session'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
-import { isInboundMailEnabled, isProjectKnowledgePageEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isAutomationEnabled, isInboundMailEnabled, isProjectKnowledgePageEnabled } from '@/lib/authz/feature-flags'
 import { getNavFlags } from '@/lib/authz/nav'
 import { KeyboardShortcuts } from '@/components/shell'
 import { isAuthRequired } from '@/lib/auth/auth-required'
@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: AppLayoutProps): Promise<J
             authRequired={isAuthRequired()}
             canViewOrganization
             showKnowledge={isProjectKnowledgePageEnabled(session)}
-            showSkills={isSkillsEnabled(session)}
+            showAutomation={isAutomationEnabled(session)}
             canAccessOfficeShelf={navFlags.canAccessOfficeShelf}
             canAccessOfficeStandards={navFlags.canAccessOfficeStandards}
             canCollaborate={navFlags.canCollaborate}

@@ -102,7 +102,9 @@ reference (https://openrouter.ai/docs/api_reference/overview):
   answer itself was never charged in credits and its details showed only the
   post-answer stages. A reply without `cost` is still recorded as
   `costSource: missing`; reconcile those by `generation_id` against
-  `GET /api/v1/generation?id=`.
+  `GET /api/v1/generation?id=`. That id is the provider's `gen-…`, read from
+  `response_metadata["id"]` (a streamed call's carrier copies it from the
+  final chunk), never the `lc_run-…` id LangChain gives the message.
 
 ### ⚠️ Dry-run verification status
 

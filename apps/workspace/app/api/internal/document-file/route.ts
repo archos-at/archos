@@ -14,6 +14,7 @@ import {
   findDocumentStorageKeyById,
 } from '@/lib/documents/document-storage-keys'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
+import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
 import { hasHeader } from '@/lib/http/legacy-header-names'
 import { isPersonalShelfCollectionName } from '@/lib/personal-shelf/collection'
@@ -126,13 +127,13 @@ type Found = Awaited<ReturnType<typeof lookUp>>
 
 async function withCalibrations(found: Found, page: number | undefined, context: VerifiedRequestContext | null) {
   if (page === undefined) return found
-  if (!context || !('documentId' in found) || !found.versionId) return { ...found, calibrations: [] }
-  const calibrations = await activeCalibrationsOfPage(context.organizationId, {
-    documentId: found.documentId,
-    versionId: found.versionId,
-    page,
-  })
-  return { ...found, calibrations }
+  if (!context || !('documentId' in found) || !found.versionId) return { ...found, calibrations: [], symbolSorting: null }
+  const target = { documentId: found.documentId, versionId: found.versionId, page }
+  const [calibrations, symbolSorting] = await Promise.all([
+    activeCalibrationsOfPage(context.organizationId, target),
+    symbolSortingOfPage(context.organizationId, target),
+  ])
+  return { ...found, calibrations, symbolSorting }
 }
 
 export const GET = internalApiRoute(

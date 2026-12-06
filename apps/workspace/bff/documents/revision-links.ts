@@ -1,4 +1,4 @@
-export const REVISION_BASES = ['title_block', 'name', 'content'] as const
+export const REVISION_BASES = ['title_block', 'name', 'content', 'sheet'] as const
 export type RevisionBasis = (typeof REVISION_BASES)[number]
 
 export interface RevisionRef {

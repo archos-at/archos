@@ -105,7 +105,7 @@ VOCABULARIES: Vocabularies = (
     (
         "LEGACY_SKILL_NAMES",
         LEGACY_SKILL_NAMES,
-        "Each builtin skill's name before the English names, with its current name: `LEGACY_SKILL_NAMES` in "
+        "Each retired platform skill name with the skill that replaced it: `LEGACY_SKILL_NAMES` in "
         "`packages/agent/src/agent/skills/legacy_names.py`.",
     ),
     (

@@ -10,7 +10,7 @@ import { DocumentVersionStateBadge } from './document-version-badge'
 import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
 import { documentBadgeState } from '../lib/document-lifecycle'
 import { approvalSubjectOf, listColumns, type FileListColumns } from './file-list-columns'
-import { FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
+import { FILE_LIST_CELL as CELL, FILE_LIST_DATE_CELL, FILE_LIST_META_LINE, FILE_LIST_PLACE_WIDTH as PLACE_WIDTH, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 
 export { FILE_LIST_CELL, FILE_LIST_DATE_CELL, FILE_LIST_SIZE_CELL, FileListLayoutContext } from './file-list-layout'
 export { FileListSkeleton } from './file-list-skeleton'
@@ -22,14 +22,20 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { CLAUSE_JOIN, formatAbsoluteTime, formatBytes, formatRelativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MailThreadFileFacts, listedFileName, useMailThreadFileFacts } from './mail-thread/mail-thread-file'
-import { documentDragProps } from '../hooks/use-document-drag'
+import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE_INSET } from '@/components/ui/highlight'
 import { ROW_REVEAL, TABLE_ROW_HAIRLINE } from '@/components/ui/row-hairline'
 import { FileName } from './file-name'
 import { OpenMarksChip } from './open-marks-chip'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
+import { RovingFocusContext, rovingKey, useRovingArea, useRovingItem } from '../hooks/use-roving-focus'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { FilePlace } from '../hooks/use-file-place'
+import { FolderPlace } from './folder-place'
+
+import { documentKey, type SelectionKey } from '../lib/selection-key'
+import type { FileBrowserSelection } from '../lib/file-browser-contract'
 
 export type FileListRow = FileItem & { snippet?: string; page?: number | null; rank?: number }
 
@@ -43,9 +49,10 @@ interface FileListViewProps {
   query?: string | null
   sort?: FileSort
   onSortChange?: (next: FileSort) => void
-  draggable?: boolean
-  selection?: { active: boolean; selectedIds: ReadonlySet<string>; onToggle: (id: string) => void }
+  draggable?: boolean | ((file: FileItem) => boolean)
+  selection?: Pick<FileBrowserSelection, 'active' | 'selectedKeys' | 'onToggle'>
   folderRows?: ReactNode
+  place?: FilePlace
 }
 
 export function FileListView({
@@ -61,6 +68,7 @@ export function FileListView({
   draggable = false,
   selection,
   folderRows,
+  place,
 }: FileListViewProps) {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -70,7 +78,6 @@ export function FileListView({
   const sort = semantic || !controlledSort ? uncontrolledSort : controlledSort
   const showRank = semantic && sort.key !== 'relevance'
   const setSort = semantic || !onSortChange ? setUncontrolledSort : onSortChange
-  const bodyRef = useRef<HTMLTableSectionElement>(null)
 
   const rows = useMemo(() => sortFiles(files, sort, locale), [files, sort, locale])
   const fileColumns = useMemo(() => listColumns(files), [files])
@@ -80,36 +87,31 @@ export function FileListView({
   const onToggle = selection?.onToggle
   const activate = useCallback(
     (id: string | null) => {
-      if (picking && id !== null) onToggle?.(id)
+      if (picking && id !== null) onToggle?.(documentKey(id))
       else onSelectFile(id)
     },
     [picking, onToggle, onSelectFile]
   )
 
-  const [focusedIndex, setFocusedIndex] = useState(0)
-  const tabStop = Math.min(focusedIndex, Math.max(0, rows.length - 1))
-
-  const rowsRef = useRef(rows)
+  const openRef = useRef(selectedFileId)
   useEffect(() => {
-    rowsRef.current = rows
-  }, [rows])
+    openRef.current = selectedFileId
+  }, [selectedFileId])
+  const follow = useCallback(
+    (from: HTMLElement, to: HTMLElement) => {
+      const following = !picking && openRef.current !== null && openRef.current === from.dataset.fileId
+      const nextId = to.hasAttribute('data-file-row') ? to.dataset.fileId : undefined
+      if (following && nextId) onSelectFile(nextId)
+    },
+    [picking, onSelectFile]
+  )
+  const area = useRovingArea<HTMLTableSectionElement>('rows', follow)
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTableRowElement>, index: number) => {
+    (event: KeyboardEvent<HTMLTableRowElement>, id: string) => {
       if (event.target !== event.currentTarget) return
-      const current = rowsRef.current
-      const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-      const absolute = event.key === 'Home' ? 0 : event.key === 'End' ? current.length - 1 : null
-      if (step !== 0 || absolute !== null) {
-        event.preventDefault()
-        const next = absolute ?? Math.min(current.length - 1, Math.max(0, index + step))
-        const target = bodyRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-file-row]')[next]
-        target?.focus()
-        return
-      }
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        const file = current[index]
-        if (file) activate(file.id)
+        activate(id)
       }
     },
     [activate]
@@ -133,9 +135,11 @@ export function FileListView({
           has left and the ellipsis finally engages. Desktop is unchanged in
           practice — there the name column was already taking the remainder. */}
       <FileListLayoutContext.Provider value={{ picking, showRank, columns, actions: renderActions !== undefined }}>
+      <RovingFocusContext.Provider value={area.store}>
       <Table
         scrollX={false}
         role="grid"
+        aria-multiselectable={picking || undefined}
         className="table-fixed border-separate border-spacing-0 text-left"
         data-testid="file-list-view"
       >
@@ -152,6 +156,11 @@ export function FileListView({
               onSort={setSort}
               className="w-auto [&>button]:pl-[50px]" /* over the names, past the 32px format column */
             />
+            {place && (
+              <TableHead scope="col" className={cn('h-auto px-2 py-1.5', PLACE_WIDTH)}>
+                {t('list.columns.place')}
+              </TableHead>
+            )}
             {/* Only while another column orders the rows: sorted by relevance the order IS the rank, and a column of
                 „1, 2, 3“, or an empty one under its header, only repeated it. Its header is the way back. */}
             {showRank && (
@@ -200,32 +209,31 @@ export function FileListView({
             {renderActions && <TableHead scope="col" className="h-auto w-10 p-0" />}
           </TableRow>
         </TableHeader>
-        <TableBody ref={bodyRef}>
+        <TableBody ref={area.ref} onKeyDown={area.onKeyDown}>
           {folderRows}
-          {rows.map((file, index) => (
+          {rows.map((file) => (
             <FileListRowItem
               key={file.id}
               file={file}
-              index={index}
               isSelected={selectedFileId === file.id}
-              isTabStop={index === tabStop}
               semantic={semantic}
               query={query}
               showRank={showRank}
               columns={columns}
-              draggable={draggable && !picking}
+              draggable={typeof draggable === 'function' ? draggable(file) : draggable}
               picking={picking}
-              checked={picking && selection?.selectedIds.has(file.id) === true}
+              checked={picking && selection?.selectedKeys.has(documentKey(file.id)) === true}
               onSelectFile={activate}
               onToggle={onToggle}
-              onFocusIndex={setFocusedIndex}
               onRowKeyDown={handleKeyDown}
               renderActions={renderActions}
               wrapRow={wrapRow}
+              place={place}
             />
           ))}
         </TableBody>
       </Table>
+      </RovingFocusContext.Provider>
       </FileListLayoutContext.Provider>
     </div>
   )
@@ -233,9 +241,7 @@ export function FileListView({
 
 interface FileListRowItemProps {
   file: FileListRow
-  index: number
   isSelected: boolean
-  isTabStop: boolean
   semantic: boolean
   query: string | null
   showRank: boolean
@@ -243,19 +249,17 @@ interface FileListRowItemProps {
   draggable: boolean
   picking: boolean
   checked: boolean
-  onToggle?: (id: string) => void
+  onToggle?: (key: SelectionKey) => void
   onSelectFile: (id: string | null) => void
-  onFocusIndex: (index: number) => void
-  onRowKeyDown: (event: KeyboardEvent<HTMLTableRowElement>, index: number) => void
+  onRowKeyDown: (event: KeyboardEvent<HTMLTableRowElement>, id: string) => void
   renderActions?: (file: FileItem) => ReactNode
   wrapRow?: (file: FileItem, row: ReactNode) => ReactNode
+  place?: FilePlace
 }
 
 const FileListRowItem = memo(function FileListRowItem({
   file,
-  index,
   isSelected,
-  isTabStop,
   semantic,
   query,
   showRank,
@@ -265,10 +269,10 @@ const FileListRowItem = memo(function FileListRowItem({
   checked,
   onToggle,
   onSelectFile,
-  onFocusIndex,
   onRowKeyDown,
   renderActions,
   wrapRow,
+  place,
 }: FileListRowItemProps): ReactNode {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -276,18 +280,22 @@ const FileListRowItem = memo(function FileListRowItem({
   const threadFacts = useMailThreadFileFacts(file)
   const approvalState = documentBadgeState(approvalSubject)
   const lit = useFilingHighlighted(file.id)
+  const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
+  const roving = useRovingItem(rovingKey('file', file.id), listedFileName(file))
   const row = (
     <TableRow
       data-file-row
+      data-file-id={file.id}
+      data-select-key={documentKey(file.id)}
       data-testid="file-list-row"
-      {...(draggable ? documentDragProps(file.id, file.folderId ?? null) : {})}
+      {...dragProps}
       data-state={isSelected || checked ? 'selected' : undefined}
       data-filled={isSelected || checked || undefined}
-      tabIndex={isTabStop ? 0 : -1}
+      tabIndex={-1}
+      {...roving}
       aria-selected={picking ? checked : isSelected}
       onClick={() => onSelectFile(file.id)}
-      onFocus={() => onFocusIndex(index)}
-      onKeyDown={(event) => onRowKeyDown(event, index)}
+      onKeyDown={(event) => onRowKeyDown(event, file.id)}
       className={cn(
         'group/row cursor-pointer border-b-0 focus-visible:outline-none [--row-end:8px] [--row-lead:50px]', TABLE_ROW_HAIRLINE,
         lit && HIGHLIGHT_OUTLINE_INSET,
@@ -300,7 +308,7 @@ const FileListRowItem = memo(function FileListRowItem({
         <TableCell className="w-11 p-0 text-center" data-row-skip onClick={(event) => event.stopPropagation()}>
           <Checkbox
             checked={checked}
-            onCheckedChange={() => onToggle?.(file.id)}
+            onCheckedChange={() => onToggle?.(documentKey(file.id))}
             aria-label={listedFileName(file)}
             data-testid="file-list-check"
           />
@@ -357,6 +365,16 @@ const FileListRowItem = memo(function FileListRowItem({
           </span>
         </div>
       </TableCell>
+      {place && (
+        <TableCell className={cn(PLACE_WIDTH, CELL, 'text-xs text-muted-foreground')}>
+          <FolderPlace
+            place={place.of(file.folderId)}
+            onOpen={place.open && !picking ? () => place.open?.(file) : undefined}
+            tabIndex={-1}
+            testId="file-list-place"
+          />
+        </TableCell>
+      )}
       {showRank && (
         <TableCell
           className={cn(

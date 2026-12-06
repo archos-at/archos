@@ -6,14 +6,8 @@ from .legacy_brand_names import LEGACY_METADATA_KEYS
 from .legacy_brand_names import LEGACY_PLATFORM_SKILL_NAMES
 
 LEGACY_SKILL_NAMES: dict[str, str] = {
-    "einreichcheck": "submission-check",
-    "brandschutz": "fire-safety",
-    "bestand": "existing-building",
-    "nutzungssicherheit": "safety-in-use",
-    "gebaeudeklasse": "building-class",
-    "waermeschutz": "thermal-protection",
-    "bebauung": "plot-development",
-    "pruefbericht-writer": "inspection-report-writer",
+    "office-pdf-charts": "office-pdf",
+    "office-html-pdf": "office-pdf",
 }
 
 _CURRENT_SKILL_NAME: dict[str, str] = {**LEGACY_SKILL_NAMES, **LEGACY_PLATFORM_SKILL_NAMES}

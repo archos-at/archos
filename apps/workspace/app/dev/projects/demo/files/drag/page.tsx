@@ -86,8 +86,20 @@ function useProjectFetch(store: React.RefObject<Store>): void {
         path.startsWith('/api/upload-batches') ||
         path === '/api/documents/name-matches' ||
         path === '/api/documents/revision-candidates' ||
-        path === '/api/v1/collections/demo'
+        path === '/api/v1/collections/demo' ||
+        path === '/api/documents/copy-targets' ||
+        path === '/api/personal-shelf/folders' ||
+        path === '/api/projects/kita/folders'
       if (!ours) return real(input, init)
+      if (path === '/api/documents/copy-targets') {
+        return json({ targets: [{ scope: 'project', projectId: 'kita', name: 'Kita Sonnenweg' }, { scope: 'personal' }] })
+      }
+      if (path === '/api/personal-shelf/folders') {
+        return json({ folders: [{ id: 'p1', name: 'Vorlagen', parentId: null, path: 'Vorlagen' }], rootAccess: 'write' })
+      }
+      if (path === '/api/projects/kita/folders') {
+        return json({ folders: [{ id: 'k1', name: 'Pläne', parentId: null, path: 'Pläne' }, { id: 'k2', name: 'Details', parentId: null, path: 'Details' }], rootAccess: 'write' })
+      }
       if (path === '/api/v1/collections/demo') return json({ name: 'demo', file_count: 6, chunk_count: 24, backend: 'harness', metadata: {} })
       if (path === '/api/organization/upload-screening') {
         return json({ policy: { ...SUGGESTED_SCREENING_POLICY, enabled: false }, suggested: false, suggestion: SUGGESTED_SCREENING_POLICY })

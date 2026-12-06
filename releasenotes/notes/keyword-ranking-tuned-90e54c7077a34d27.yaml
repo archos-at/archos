@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-10-21
 operators:
   - >
     A search index rebuild now measures how long the stored passages really

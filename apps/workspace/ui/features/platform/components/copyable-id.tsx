@@ -32,12 +32,13 @@ export function CopyableId({
   const [copied, setCopied] = useState(false)
 
   const copy = (): void => {
-    const write = navigator.clipboard?.writeText(id)
-    if (!write) {
+    const clipboard: Clipboard | undefined = navigator.clipboard
+    if (!clipboard) {
       toast.error(failedLabel)
       return
     }
-    write
+    clipboard
+      .writeText(id)
       .then(() => {
         setCopied(true)
         toast.success(copiedLabel)

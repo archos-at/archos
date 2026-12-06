@@ -16,7 +16,9 @@ passed, through the same gates, and it takes about as long as a deploy.
 ## The command
 
 Every deploy's job summary has a **Rolling back** section with the tag the stack
-ran before that run, as a ready command. Copy it. Without it, the tag is
+ran before that run, as a ready command. Copy it. On staging, which pins images
+by digest, that is the tag the last deploy pinned (stack output `deployedTag`):
+every image carries it, the ones that did not change included. Without it, the tag is
 `sha-` and the full sha of any `develop` commit whose CI push run passed.
 
 Staging:

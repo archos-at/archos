@@ -19,7 +19,7 @@ import { Ruler } from 'lucide-react'
 import { SourcePreviewChip } from '../SourcePreview'
 import { CitationMarkers } from '../CitationMarker'
 import { documentEdition, documentShortName } from '../../lib/document-names'
-import { documentLocation, documentLocationDetail } from '../../lib/derivation-basis'
+import { documentLocation, documentLocationDetail, locusLabel } from '../../lib/derivation-basis'
 
 const SIGNAL_ICON: Record<SourceSignal, LucideIcon> = {
   law: Scale,
@@ -34,6 +34,7 @@ const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }
   marked,
   repeatLabel,
 }) => {
+  const t = useTranslations(chatCopy)
   const named = loci.filter((locus) => locus.detail)
   if (named.length === 0) return null
   return (
@@ -41,7 +42,7 @@ const RoundLoci: FC<{ loci: RoundLocus[]; marked: boolean; repeatLabel: string }
       {named.map((locus, i) => (
         <Fragment key={`${locus.detail}-${i}`}>
           {i > 0 && ', '}
-          {locus.detail}
+          {locusLabel(t, locus.detail!)}
           {marked && locus.repeat && (
             <span className="text-muted-foreground italic"> ({repeatLabel})</span>
           )}
@@ -79,7 +80,7 @@ export const SourceCard: FC<{
   const edition = documentEdition(fileName, doc.title)
   const named = edition ? { ...doc, title: documentShortName(fileName, doc.title) } : doc
   const location = loci
-    ? loci.flatMap((locus) => (locus.detail ? [locus.detail] : [])).join(', ')
+    ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).join(', ')
     : (documentLocation(t, doc) ?? '')
   const locationDetail = loci ? undefined : documentLocationDetail(t, doc)
 

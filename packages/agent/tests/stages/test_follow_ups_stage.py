@@ -92,14 +92,14 @@ class TestDeclaration:
         assert FOLLOW_UPS.delivery == "frame"
 
     def test_it_runs_on_its_own_agent_group_and_flag(self):
-        assert FOLLOW_UPS.agent_group is AgentGroup.FOLLOW_UPS
+        assert FOLLOW_UPS.agent_group is AgentGroup.SMALL
         assert FOLLOW_UPS.flag_slug == "post-answer-follow-ups"
 
-    def test_no_two_stages_share_an_agent_group(self):
+    def test_each_stage_is_handed_its_own_model(self):
         from agent.stages import iter_stages
 
-        groups = [spec.agent_group for spec in iter_stages()]
-        assert len(set(groups)) == len(groups)
+        ids = [spec.id for spec in iter_stages() if spec.agent_group is not None]
+        assert len(set(ids)) == len(ids)
 
     def test_it_is_bounded_tighter_than_reflection(self):
         assert FOLLOW_UPS.timeout_s == 20.0

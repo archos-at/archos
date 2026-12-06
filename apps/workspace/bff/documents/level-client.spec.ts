@@ -60,6 +60,13 @@ describe('levelPageUrl', () => {
     expect(url).not.toContain('q=')
     expect(url).not.toContain('state=')
   })
+
+  it('asks for a folder with its subfolders when a search is kept to it, and never for the root', () => {
+    const inFolder = new URLSearchParams(levelPageUrl({ list: '/api/documents', folderId: 'f1', subtree: true, sort: 'added', dir: 'desc', q: 'Plan', limit: 1 }).split('?')[1])
+    expect(inFolder.get('folderId')).toBe('f1')
+    expect(inFolder.get('subtree')).toBe('true')
+    expect(levelPageUrl({ list: '/api/documents', folderId: null, subtree: true, sort: 'added', dir: 'desc', limit: 1 })).not.toContain('subtree')
+  })
 })
 
 describe('withQueryParam', () => {

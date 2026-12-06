@@ -1,5 +1,7 @@
 import { ApiRequestError } from './api-error'
 
+export type SkillScope = 'organization' | 'project' | 'user'
+
 export interface SkillListItem {
   id: string | null
   name: string
@@ -7,6 +9,10 @@ export interface SkillListItem {
   body: string
   metadata: Record<string, string>
   origin: 'org' | 'platform-clone' | 'platform'
+  scope: SkillScope | 'platform'
+  projectId: string | null
+  shadowedBy: SkillScope | 'platform' | null
+  canEdit: boolean
   enabled: boolean
   clonedFrom: string | null
   categoryId: string | null
@@ -32,6 +38,8 @@ export interface SkillSnapshot {
 }
 
 export interface CreateSkillInput {
+  scope?: SkillScope
+  projectId?: string
   name: string
   description: string
   body: string
@@ -41,7 +49,7 @@ export interface CreateSkillInput {
   categoryId?: string | null
 }
 
-export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId'> & {
+export type UpdateSkillInput = Omit<Partial<CreateSkillInput>, 'categoryId' | 'scope' | 'projectId'> & {
   categoryId?: string | null
 }
 
@@ -49,8 +57,14 @@ export class SkillApiError extends ApiRequestError {
   readonly code: string | null
   readonly serverMessage: string | null
 
-  constructor(message: string, status: number, code: string | null, serverMessage: string | null) {
-    super(message, status)
+  constructor(
+    message: string,
+    status: number,
+    code: string | null,
+    serverMessage: string | null,
+    details: Readonly<Record<string, unknown>> | null = null,
+  ) {
+    super(message, status, null, details)
     this.name = 'SkillApiError'
     this.code = code
     this.serverMessage = serverMessage
@@ -61,36 +75,45 @@ const skillsBase = '/api/skills'
 
 const parseErrorEnvelope = async (
   response: Response,
-): Promise<{ message: string | null; code: string | null }> => {
+): Promise<{ message: string | null; code: string | null; details: Record<string, unknown> | null }> => {
   const text = await response.text().catch(() => '')
-  if (!text) return { message: null, code: null }
+  if (!text) return { message: null, code: null, details: null }
   try {
-    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: unknown }
     const message = typeof parsed.error === 'string' ? parsed.error : null
     const code = typeof parsed.code === 'string' ? parsed.code : null
-    return { message, code: code ?? null }
+    const details =
+      parsed.details && typeof parsed.details === 'object' && !Array.isArray(parsed.details)
+        ? (parsed.details as Record<string, unknown>)
+        : null
+    return { message, code: code ?? null, details }
   } catch {
-    return { message: text, code: null }
+    return { message: text, code: null, details: null }
   }
 }
 
 const throwSkillApiError = async (response: Response, context: string): Promise<never> => {
-  const { message, code } = await parseErrorEnvelope(response)
+  const { message, code, details } = await parseErrorEnvelope(response)
   throw new SkillApiError(
     `${context}: ${response.status}${message ? ` - ${message}` : ''}`,
     response.status,
     code,
     message,
+    details,
   )
 }
 
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
-export const listSkills = async (): Promise<{
+function inReach(path: string, projectId?: string): string {
+  return projectId ? `${path}?projectId=${encodeURIComponent(projectId)}` : path
+}
+
+export const listSkills = async (projectId?: string): Promise<{
   skills: SkillListItem[]
   categories: SkillCategoryListItem[]
 }> => {
-  const response = await fetch(skillsBase, { headers: jsonHeaders })
+  const response = await fetch(inReach(skillsBase, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list skills')
   const data = (await response.json()) as
     | { skills?: SkillListItem[]; categories?: SkillCategoryListItem[] }
@@ -151,8 +174,8 @@ export interface InvocableSkill {
   origin: 'org' | 'platform-clone' | 'platform'
 }
 
-export const listInvocableSkills = async (): Promise<InvocableSkill[]> => {
-  const response = await fetch(`${skillsBase}/invocable`, { headers: jsonHeaders })
+export const listInvocableSkills = async (projectId?: string): Promise<InvocableSkill[]> => {
+  const response = await fetch(inReach(`${skillsBase}/invocable`, projectId), { headers: jsonHeaders })
   if (!response.ok) await throwSkillApiError(response, 'Failed to list invocable skills')
   const data = (await response.json()) as { skills?: InvocableSkill[] } | InvocableSkill[]
   return Array.isArray(data) ? data : (data.skills ?? [])
@@ -223,7 +246,7 @@ export const setCuratedSkillEnabled = async (
   return 'skill' in data && data.skill ? data.skill : (data as SkillListItem)
 }
 
-export type PlatformSkillDelivery = 'offer'
+export type PlatformSkillDelivery = 'offer' | 'always'
 
 export interface PlatformSkillItem {
   id: string
@@ -233,9 +256,32 @@ export interface PlatformSkillItem {
   metadata: Record<string, string>
   published: boolean
   delivery: PlatformSkillDelivery
+  revision?: string
+  fileCount?: number
   categoryId: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface PlatformSkillFile {
+  path: string
+  size: number
+  sha256: string
+  isText: boolean
+  text?: string
+  base64?: string
+}
+
+export interface PlatformSkillDetail extends PlatformSkillItem {
+  revision: string
+  files: PlatformSkillFile[]
+}
+
+export type PlatformSkillFileInput = { path: string; text: string } | { path: string; base64: string }
+
+export interface PlatformSkillFolderProblem {
+  path: string
+  message: string
 }
 
 export interface PlatformSkillInput {
@@ -338,6 +384,59 @@ export const deletePlatformSkill = async (skillId: string): Promise<void> => {
     headers: jsonHeaders,
   })
   if (!response.ok) await throwSkillApiError(response, 'Failed to delete platform skill')
+}
+
+export const getPlatformSkill = async (skillId: string): Promise<PlatformSkillDetail> => {
+  const response = await fetch(`${platformSkillsBase}/${encodeURIComponent(skillId)}`, { headers: jsonHeaders })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to read platform skill')
+  const data = (await response.json()) as { skill: PlatformSkillDetail }
+  return data.skill
+}
+
+export const putPlatformSkillFiles = async (
+  skillId: string,
+  input: { revision: string; files: PlatformSkillFileInput[] },
+): Promise<PlatformSkillItem> => {
+  const response = await fetch(`${platformSkillsBase}/${encodeURIComponent(skillId)}/files`, {
+    method: 'PUT',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to save platform skill files')
+  const data = (await response.json()) as { skill: PlatformSkillItem }
+  return data.skill
+}
+
+export const importPlatformSkill = async (input: {
+  zipBase64: string
+  replace?: boolean
+}): Promise<PlatformSkillItem> => {
+  const response = await fetch(`${platformSkillsBase}/import`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwSkillApiError(response, 'Failed to import platform skill')
+  const data = (await response.json()) as { skill: PlatformSkillItem }
+  return data.skill
+}
+
+export const platformSkillExportHref = (skillId: string): string =>
+  `${platformSkillsBase}/${encodeURIComponent(skillId)}/export`
+
+export function folderProblemsOf(error: unknown): PlatformSkillFolderProblem[] | null {
+  if (!(error instanceof SkillApiError) || error.status !== 422) return null
+  const problems = error.details?.problems
+  if (!Array.isArray(problems)) return null
+  return problems.flatMap((problem: unknown) => {
+    if (!problem || typeof problem !== 'object') return []
+    const { path, message } = problem as { path?: unknown; message?: unknown }
+    return typeof message === 'string' ? [{ path: typeof path === 'string' ? path : '', message }] : []
+  })
+}
+
+export function isStaleRevision(error: unknown): boolean {
+  return error instanceof SkillApiError && error.status === 409 && typeof error.details?.revision === 'string'
 }
 
 export const deleteSkill = async (skillId: string): Promise<void> => {

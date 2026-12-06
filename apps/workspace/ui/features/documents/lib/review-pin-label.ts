@@ -6,10 +6,13 @@ type Translate = ReturnType<typeof useTranslations>
 
 export function pinLabel(
   t: Translate,
-  annotation: Pick<AnnotationView, 'number' | 'kind' | 'status' | 'revisionNumber'> & { shape?: AnnotationView['shape'] },
+  annotation: Pick<AnnotationView, 'number' | 'kind' | 'status' | 'revisionNumber'> & {
+    shape?: AnnotationView['shape']
+    finding?: AnnotationView['finding']
+  },
   agentLine: string | undefined,
   openBy: readonly RoomPeerState[] | undefined,
-  { ghost = false, unread = false }: { ghost?: boolean; unread?: boolean } = {}
+  { ghost = false, unread = false, forYou = false }: { ghost?: boolean; unread?: boolean; forYou?: boolean } = {}
 ): string {
   const state =
     annotation.status === 'proposed'
@@ -31,8 +34,10 @@ export function pinLabel(
         ? t('annotations.measurement')
         : t(`annotations.kinds.${annotation.kind}`),
     }),
+    annotation.finding ? t(`review.finding.states.${annotation.finding}`) : null,
     earlier,
     state,
+    forYou ? t('review.pinState.forYou') : null,
     unread ? t('review.pinState.unread') : null,
     agentLine,
     openBy && openBy.length > 0

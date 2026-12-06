@@ -54,6 +54,8 @@ export const officeShelf = {
     open: 'Open',
     ask: 'Ask about this',
     select: 'Select',
+    copyLink: 'Copy link',
+    openNewTab: 'Open in new tab',
     copyOriginPath: 'Copy origin path',
     moved: '“{name}” moved to {folder}',
     moveError: 'The document could not be moved. Please try again.',

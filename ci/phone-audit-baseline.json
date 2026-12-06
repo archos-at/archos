@@ -489,8 +489,6 @@
   "/dev/project-setup-filing 390 target button \"Adjust for this project\"",
   "/dev/project-setup-filing 390 target button \"Choose another folder\"",
   "/dev/project-setup-filing 390 target button \"Restrict a folder\"",
-  "/dev/research-report 360 target a \"Quelle #\"",
-  "/dev/research-report 390 target a \"Quelle #\"",
   "/dev/save-to-project 360 target button \"Alle Dateien\"",
   "/dev/save-to-project 390 target button \"Alle Dateien\"",
   "/dev/schedule-wizard 360 target button \"wizard-advanced\"",

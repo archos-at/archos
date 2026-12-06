@@ -27,6 +27,7 @@ vi.mock('@/lib/documents/repository', () => ({
 }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/sharing/repository', () => ({ findGrantForSubject: vi.fn() }))
+vi.mock('@/lib/citations/style', () => ({ citationStylesFor: vi.fn(async () => null) }))
 
 vi.mock('@/i18n/server', async () => {
   const { translatorFor } = await import('@/i18n/namespace')

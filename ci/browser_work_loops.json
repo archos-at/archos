@@ -11,10 +11,6 @@
     "count": 1,
     "reason": "re-reads a selected set of documents, four requests in flight. ADR-0121 debt: move onto a server run (reingest_failed covers only the whole organization)"
   },
-  "ui/features/documents/hooks/use-document-moves.ts": {
-    "count": 2,
-    "reason": "multi-select move, a 4-wide browser pool of PATCH /api/documents/{id}/folder; tolerated for a hand-picked selection, ADR-0121 debt (moveMany)"
-  },
   "ui/features/documents/lib/content-digest.ts": {
     "count": 1,
     "reason": "hashes local files the browser holds before upload, two at a time; the server cannot read them, so not a loop over server items"

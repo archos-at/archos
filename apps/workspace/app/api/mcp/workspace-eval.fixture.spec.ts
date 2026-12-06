@@ -14,6 +14,7 @@ import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib
 import { annotationsOf } from '@/lib/agent-api/operation'
 import { visibleOperations } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const FILE = join(process.cwd(), 'tests/fixtures/workspace/catalog.json')
 const LIMIT = 10
@@ -27,8 +28,9 @@ const session = {
   organizationMembershipId: 'om_eval',
   role: 'admin' as const,
   permissions: [],
-  featureFlags: null,
+  featureFlags: [...REGISTRY_FLAG_SLUGS],
 }
+vi.stubEnv('REQUIRE_AUTH', 'true')
 const agent: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
 const ctx = { principal: agent, mode: 'search' as const }
 

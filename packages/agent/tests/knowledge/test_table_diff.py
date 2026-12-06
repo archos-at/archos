@@ -309,3 +309,18 @@ class TestFromTheStore:
 
     def test_a_text_chunk_is_no_table(self) -> None:
         assert table_chunk_from_store("x", {"content_type": "text", "page_label": "1"}) is None
+
+
+class TestTheRowNumberColumnOfASheet:
+    def test_is_no_column_and_never_the_key(self) -> None:
+        def numbered(rows: list[list[str]], first: int) -> TableChunk:
+            lines = ["| Row | Nr. | Raum | Fläche |", "|---|---|---|---|"]
+            lines += [f"| {first + index} | {' | '.join(row)} |" for index, row in enumerate(rows)]
+            return TableChunk(page="Raumliste", locator="Raumliste: Zeilen 4-6", text="\n".join(lines))
+
+        older = numbered(ROOMS, 4)
+        newer = numbered([ROOMS[1], ROOMS[0], ROOMS[2]], 4)
+
+        [table] = diff_tables([older], [newer]).tables
+        assert not table.differs
+        assert table.key_column == "Nr."

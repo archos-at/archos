@@ -25,8 +25,10 @@ import {
   paletteKindQuery,
   isPaletteHitValue,
   searchPageHref,
+  withSearchOrigin,
   usePaletteSearch,
   useRecentOpened,
+  UnderstoodChips,
   type PaletteKind,
 } from '@/features/search'
 import { useIsMobile } from '@/hooks/use-is-mobile'
@@ -144,7 +146,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
       remember(response, href)
       opening(href)
       onOpenChange(false)
-      router.push(href)
+      router.push(withSearchOrigin(href, window.location))
     },
     [remember, response, opening, onOpenChange, router],
   )
@@ -290,6 +292,17 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
             {tSearch('palette.scope.office')}
           </span>
         </div>
+        {words ? (
+          <UnderstoodChips
+            understood={search.response?.understood}
+            text={query}
+            onText={(next) => {
+              setQuery(next)
+              field.current?.focus()
+            }}
+            className="px-3 pb-2.5"
+          />
+        ) : null}
       </div>
       <CommandList
         ref={setListElement}

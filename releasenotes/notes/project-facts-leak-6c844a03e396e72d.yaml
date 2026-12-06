@@ -1,5 +1,6 @@
 ---
 # area: projects
+# date: 2026-10-27
 fixes:
   - >
     In some projects Piloti treated its saved notes as confirmed project facts.

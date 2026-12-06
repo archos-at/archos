@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-10-28
 fixes:
   - >
     A follow-up question now builds on the earlier question and answer, also

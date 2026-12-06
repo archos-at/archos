@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-03
 fixes:
   - >
     Uploading hundreds of files at once no longer makes a share of them fail to

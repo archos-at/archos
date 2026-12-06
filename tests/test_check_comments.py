@@ -196,13 +196,13 @@ def test_a_config_tool_directive_counts_as_prose_in_code(checker, repo):
     assert checker.measure(repo, ["a.py", "b.ts"]) == {"a.py": 3, "b.ts": 2}
 
 
-def test_the_area_line_is_free_only_in_a_release_note(checker, repo):
-    text = "---\n# area: projects\nfeatures:\n  - x\n"
+def test_the_area_and_date_lines_are_free_only_in_a_release_note(checker, repo):
+    text = "---\n# area: projects\n# date: 2026-12-03\nfeatures:\n  - x\n"
     _add(repo, "releasenotes/notes/a-0123456789abcdef.yaml", text)
     _add(repo, "other/a.yaml", text)
     assert checker.measure(repo, ["releasenotes/notes/a-0123456789abcdef.yaml", "other/a.yaml"]) == {
         "releasenotes/notes/a-0123456789abcdef.yaml": 0,
-        "other/a.yaml": 1,
+        "other/a.yaml": 2,
     }
 
 

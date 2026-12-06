@@ -9,13 +9,7 @@ from agent.common.answer_envelope import TOPIC_MAX_CHARS
 from agent.common.answer_envelope import AnswerMeta
 from agent.common.envelope_gates import ANATOMY_FIELDS
 from agent.common.envelope_gates import gate_answer_meta
-from agent.common.envelope_parsing import extract_answer_envelope
-from agent.common.envelope_parsing import resolve_callout_marker
-from agent.common.envelope_schema import MASTHEAD_FIELDS
-from agent.common.envelope_schema import render_envelope_response_format
-from agent.common.envelope_schema import render_envelope_schema
 from agent.common.wire_v2 import StatusStep
-from agent.core.markers import detect_and_strip_confidence_marker
 
 
 def _fenced(payload: dict) -> str:
@@ -31,121 +25,6 @@ _CALLOUT = {"kind": "deadline", "text": "Die Bauverhandlung ist binnen sechs Woc
 
 
 _PROSE = "Die Antwort [1].\n\n**Quellen:**\n- [1] OIB-Richtlinie 2 - https://example.com\n[CONFIDENCE:high]"
-
-
-class TestExtraction:
-    def test_plain_prose_passes_through(self):
-        content = "Die Antwort.\n[CONFIDENCE:high]"
-        prose, meta = extract_answer_envelope(content)
-        assert prose == content
-        assert meta is None
-
-    def test_the_contract_shape_splits_into_prose_and_anatomy(self):
-        content = _fenced({"answer": _PROSE, "verdict": _VERDICT})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is not None and meta.verdict is not None
-        assert meta.verdict.value == "REI 60"
-
-    def test_the_markers_survive_inside_the_answer_field(self):
-        content = _fenced({"answer": "Die Antwort [1].\n\n[CONFIDENCE:medium | Lücke]", "callout": _CALLOUT})
-        prose, meta = extract_answer_envelope(content)
-        assert meta is not None and meta.callout is not None
-        cleaned, level, reason = detect_and_strip_confidence_marker(prose)
-        assert level == "medium"
-        assert reason == "Lücke"
-        assert "[CONFIDENCE" not in cleaned
-
-    def test_a_bare_object_without_the_fence_still_splits(self):
-        content = json.dumps({"answer": _PROSE, "verdict": _VERDICT}, ensure_ascii=False)
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is not None and meta.verdict is not None
-
-    def test_the_trailer_form_keeps_the_outside_prose(self):
-        content = "Die Antwort [1].\n\n" + _fenced({"verdict": _VERDICT})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Die Antwort [1]."
-        assert meta is not None and meta.verdict is not None
-
-    def test_unparseable_json_never_loses_the_reply(self):
-        content = "```answer_json\n{not json]\n```"
-        prose, meta = extract_answer_envelope(content)
-        assert prose == content
-        assert meta is None
-
-    def test_a_break_after_the_answer_keeps_the_answer_and_drops_the_rest(self):
-        content = (
-            '```answer_json\n{"kind":"ruling","answer":"Die Außentreppe ist in A2 auszuführen [2].\\n\\n'
-            '[[card:1]]","cards":[{"type":"surface","components":[{"id":"t","component":"Text",'
-            '"text":"Tabelle [2]."}}},{"type":"legal_basis","law":"OIB-Richtlinie 2"}]}\n```'
-        )
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Die Außentreppe ist in A2 auszuführen [2].\n\n[[card:1]]"
-        assert meta is None
-
-    def test_a_break_inside_the_answer_recovers_nothing(self):
-        content = '```answer_json\n{"kind":"direct","answer":"Die Höhe gilt \\q nach Tabelle."}}\n```'
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_an_unclosed_answer_recovers_nothing(self):
-        content = '```answer_json\n{"kind":"direct","answer":"Die Höhe gilt nach Tab\n```'
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_trailing_junk_after_the_object_is_tolerated(self):
-        content = "```answer_json\n" + json.dumps({"answer": _PROSE}) + "\nDone.\n```"
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-
-    def test_anatomy_validation_failure_costs_the_anatomy_not_the_answer(self):
-        content = _fenced({"answer": _PROSE, "callout": {"kind": "not_a_kind", "text": "x"}})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is None
-
-    def test_unknown_fields_are_ignored_rather_than_fatal(self):
-        content = _fenced({"answer": _PROSE, "verdict": {**_VERDICT, "confidence": "high"}, "mood": "great"})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is not None and meta.verdict is not None
-
-    def test_an_envelope_with_only_an_answer_yields_no_anatomy(self):
-        prose, meta = extract_answer_envelope(_fenced({"answer": _PROSE}))
-        assert prose == _PROSE
-        assert meta is None
-
-    def test_a_fence_inside_the_answer_does_not_end_the_envelope(self):
-        answer = 'Der Ablauf [1].\n\n```mermaid\nflowchart TD\n  A["Einreichung"] --> B\n```\n\nDanach [1].'
-        prose, meta = extract_answer_envelope(_fenced({"answer": answer, "verdict": _VERDICT}))
-        assert prose == answer
-        assert meta is not None and meta.verdict is not None
-
-    def test_a_fence_written_with_raw_newlines_does_not_end_it_either(self):
-        content = (
-            '```answer_json\n{"answer": "Der Ablauf.\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\nEnde.", '
-            '"verdict": {"value": "REI 60", "subject": "Feuerwiderstand"}}\n```'
-        )
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Der Ablauf.\n\n```mermaid\nflowchart TD\n  A --> B\n```\n\nEnde."
-        assert meta is not None and meta.verdict is not None
-
-    def test_the_trailer_form_keeps_a_fenced_drawing_in_the_outside_prose(self):
-        outside = "Der Ablauf.\n\n```mermaid\nflowchart TD\n  A --> B\n```"
-        prose, meta = extract_answer_envelope(outside + "\n\n" + _fenced({"verdict": _VERDICT}))
-        assert prose == outside
-        assert meta is not None and meta.verdict is not None
-
-    def test_an_empty_fence_does_not_take_a_brace_from_the_prose_after_it(self):
-        content = 'Loose prose\n```answer_json\n\n```\nlater {"a":1}'
-        prose, meta = extract_answer_envelope(content)
-        assert "later" in prose
-        assert meta is None
-
-    def test_non_string_content_passes_through(self):
-        content = [{"type": "text", "text": "hi"}]
-        prose, meta = extract_answer_envelope(content)
-        assert prose is content
-        assert meta is None
 
 
 class TestGating:
@@ -323,53 +202,6 @@ class TestAVerdictNeverRestsOnADocumentAgentWrote:
         assert emitted == []
 
 
-class TestControlFields:
-    def test_confidence_rides_the_envelope(self):
-        content = _fenced({"answer": _PROSE, "confidence": {"level": "medium", "reason": "Lücke beim Bestand"}})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is not None and meta.confidence is not None
-        assert meta.confidence.level == "medium"
-        assert meta.confidence.reason == "Lücke beim Bestand"
-
-    def test_escalation_rides_the_envelope(self):
-        content = _fenced({"answer": _PROSE, "escalate_to_deep": True})
-        _, meta = extract_answer_envelope(content)
-        assert meta is not None
-        assert meta.escalate_to_deep is True
-
-    def test_control_fields_never_reach_the_wire_payload(self):
-        meta = AnswerMeta.model_validate(
-            {"confidence": {"level": "high"}, "escalate_to_deep": False, "callout": _CALLOUT}
-        )
-        payload = gate_answer_meta(meta, prose_chars=1_000)
-        assert payload is not None
-        assert set(payload) == {"v", "callout"}
-
-    def test_an_invalid_confidence_level_drops_the_whole_anatomy_not_the_answer(self):
-        content = _fenced({"answer": _PROSE, "confidence": {"level": "certain"}})
-        prose, meta = extract_answer_envelope(content)
-        assert prose == _PROSE
-        assert meta is None
-
-
-class TestRenderedSchema:
-    def test_the_taught_schema_names_every_field_the_validator_knows(self):
-        schema = render_envelope_schema()
-        for name in ("answer*", "confidence", "escalate_to_deep", "kind", "verdict", "takeaways", "callout"):
-            assert name in schema
-        assert '"note" | "warning" | "deadline" | "tip"' in schema
-        assert '"low" | "medium" | "high"' in schema
-        assert '"direct" | "walkthrough" | "ruling" | "handoff"' in schema
-        assert "kind=ruling" in schema
-
-    def test_the_renderer_injects_the_schema_by_default(self):
-        from agent.common.prompt_utils import render_prompt_template
-
-        rendered = render_prompt_template("{{ answer_envelope_schema }}")
-        assert "answer*" in rendered
-
-
 class TestWireCrossing:
     def test_the_gated_payload_matches_the_shared_fixture(self):
         import pathlib
@@ -394,84 +226,6 @@ class TestWireCrossing:
         }
         payload = gate_answer_meta(AnswerMeta.model_validate(envelope), prose_chars=1_200)
         assert payload == fixture
-
-
-class TestStrictResponseFormat:
-    def test_the_wrapper_is_openrouter_structured_outputs(self):
-        fmt = render_envelope_response_format()
-        assert fmt["type"] == "json_schema"
-        assert fmt["json_schema"]["name"] == "answer_envelope"
-        assert fmt["json_schema"]["strict"] is True
-
-    def test_strict_mode_invariants_hold_everywhere(self):
-
-        def walk(schema: dict) -> None:
-            if schema.get("type") == "object":
-                assert schema["additionalProperties"] is False
-                assert schema["required"] == list(schema["properties"])
-                for prop in schema["properties"].values():
-                    walk(prop)
-            for member in schema.get("anyOf", []):
-                walk(member)
-            if "items" in schema:
-                walk(schema["items"])
-
-        walk(render_envelope_response_format()["json_schema"]["schema"])
-
-    def test_the_masthead_leads_then_the_answer_and_the_enums_survive(self):
-        schema = render_envelope_response_format()["json_schema"]["schema"]
-        order = list(schema["properties"])
-        assert order[: len(MASTHEAD_FIELDS) + 1] == [*MASTHEAD_FIELDS, "answer"]
-        assert schema["properties"]["answer"]["type"] == "string"
-        callout = schema["properties"]["callout"]["anyOf"][0]
-        assert callout["properties"]["kind"]["enum"] == ["note", "warning", "deadline", "tip"]
-        confidence = schema["properties"]["confidence"]["anyOf"][0]
-        assert confidence["properties"]["level"]["enum"] == ["low", "medium", "high"]
-        assert "kind=ruling" in schema["properties"]["kind"]["description"]
-        kind = schema["properties"]["kind"]["anyOf"][0]
-        assert kind["enum"] == ["direct", "walkthrough", "ruling", "handoff", "work"]
-
-    def test_an_enforced_reply_parses_through_the_same_validator(self):
-        reply = json.dumps(
-            {
-                "answer": "Die Antwort [1].",
-                "kind": None,
-                "confidence": {"level": "medium", "reason": None},
-                "escalate_to_deep": None,
-                "verdict": {"value": "REI 60", "subject": "Feuerwiderstand", "reference": None},
-                "callout": None,
-                "takeaways": None,
-            }
-        )
-        prose, meta = extract_answer_envelope(reply)
-        assert prose == "Die Antwort [1]."
-        assert meta is not None
-        assert meta.confidence is not None and meta.confidence.level == "medium"
-        assert meta.verdict is not None and meta.verdict.value == "REI 60"
-        assert meta.callout is None and meta.takeaways is None
-
-
-class TestCalloutMarker:
-    def test_no_marker_passes_through_untouched(self):
-        prose = "Absatz eins.\n\nAbsatz zwei."
-        assert resolve_callout_marker(prose, has_callout=True) == prose
-
-    def test_the_first_own_line_marker_stays_and_the_rest_go(self):
-        prose = "Absatz eins.\n\n[[callout]]\n\nAbsatz zwei.\n\n[[callout]]\n\nEnde."
-        resolved = resolve_callout_marker(prose, has_callout=True)
-        assert resolved.count("[[callout]]") == 1
-        assert resolved.index("[[callout]]") < resolved.index("Absatz zwei.")
-
-    def test_every_marker_goes_when_no_callout_survived(self):
-        prose = "Absatz eins.\n\n[[callout]]\n\nAbsatz zwei mit [[callout]] mitten im Satz."
-        resolved = resolve_callout_marker(prose, has_callout=False)
-        assert "[[callout]]" not in resolved
-        assert "Absatz zwei mit  mitten im Satz." in resolved
-
-    def test_a_mid_sentence_marker_never_counts_as_placed(self):
-        prose = "Ein Satz mit [[callout]] darin.\n\n[[callout]]"
-        resolved = resolve_callout_marker(prose, has_callout=True)
-        assert resolved == "Ein Satz mit  darin.\n\n[[callout]]"
 
 
 class TestSummaryGate:
@@ -559,119 +313,10 @@ class TestTopicContextRegistry:
             "work",
         ]
 
-    def test_the_taught_schema_names_topic_and_context(self):
-        schema = render_envelope_schema()
-        assert "\n  topic: string (" in schema
-        assert "\n  context: string (" in schema
-
     def test_wire_payload_carries_topic_and_context(self):
         meta = AnswerMeta.model_validate({"topic": "Brandschutz", "context": "OIB-RL 2"})
         payload = gate_answer_meta(meta, prose_chars=100)
         assert payload == {"v": ENVELOPE_VERSION, "topic": "Brandschutz", "context": "OIB-RL 2"}
-
-    def test_strict_format_round_trips_topic_and_context(self):
-        fmt = render_envelope_response_format()
-        properties = fmt["json_schema"]["schema"]["properties"]
-        assert "topic" in properties
-        assert "context" in properties
-        reply = json.dumps(
-            {
-                "answer": "Die Antwort [1].",
-                "kind": None,
-                "summary": None,
-                "verdict": None,
-                "topic": "Brandschutz",
-                "context": "OIB-RL 2, Ausgabe Mai 2023 · Wien",
-                "confidence": None,
-                "escalate_to_deep": None,
-                "escalation_reason": None,
-                "callout": None,
-                "takeaways": None,
-            }
-        )
-        prose, meta = extract_answer_envelope(reply)
-        assert prose == "Die Antwort [1]."
-        assert meta is not None
-        assert meta.topic == "Brandschutz"
-        assert meta.context == "OIB-RL 2, Ausgabe Mai 2023 · Wien"
-        payload = gate_answer_meta(meta, prose_chars=100)
-        assert payload is not None
-        assert payload["topic"] == "Brandschutz"
-        assert payload["context"] == "OIB-RL 2, Ausgabe Mai 2023 · Wien"
-
-
-class TestSkillsApplied:
-    def test_it_parses_and_never_reaches_the_wire(self):
-        from agent.common.envelope_gates import gate_answer_meta
-
-        _content, meta = extract_answer_envelope(
-            _fenced({"answer": _PROSE, "kind": "walkthrough", "skills_applied": ["fire-safety"]})
-        )
-        assert meta is not None and meta.skills_applied == ["fire-safety"]
-        gated = gate_answer_meta(meta, prose_chars=len(_PROSE)) or {}
-        assert "skills_applied" not in json.dumps(gated)
-
-    def test_it_is_taught_and_enforced_as_an_array_of_strings(self):
-        assert "skills_applied: [string]" in render_envelope_schema()
-        prop = render_envelope_response_format()["json_schema"]["schema"]["properties"]["skills_applied"]
-        assert prop["items"] == {"type": "string"}
-
-
-class TestHeadlessSalvage:
-    def test_a_reply_that_lost_its_opening_is_salvaged(self):
-        content = 'Die Höhe beträgt 2,10 m [1].", "kind": "ruling"}\n```'
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Die Höhe beträgt 2,10 m [1]."
-        assert meta is not None and meta.kind == "ruling"
-
-    def test_a_headless_tail_is_cut_at_its_own_kind_not_a_nested_cards(self):
-        content = 'Die Antwort.", "kind":"ruling", "cards":[{"type":"callout", "kind":"note", "text":"Achtung"}]}\n```'
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Die Antwort."
-        assert meta is not None and meta.kind == "ruling"
-
-    def test_a_headless_tail_whose_only_kind_is_a_nested_cards_is_cut_at_the_cards(self):
-        content = 'Mehr Text hier.", "cards":[{"type":"callout", "kind":"note", "text":"Achtung"}]}\n```'
-        prose, meta = extract_answer_envelope(content)
-        assert prose == "Mehr Text hier."
-        assert meta is not None and meta.kind is None
-
-    def test_a_headless_tail_without_a_kind_is_salvaged(self):
-        content = (
-            "Für eine sichere Einordnung bräuchte es die Fensterbeschreibung [1].\n\n## Quellen\n"
-            '- [1] [KB] F18 Brandschutzfenster.pdf, p.1", "confidence":{"level":"medium",'
-            '"reason":"Das Schnittblatt zeigt den Anschluss."}}\n```'
-        )
-        prose, meta = extract_answer_envelope(content)
-        assert prose.endswith("F18 Brandschutzfenster.pdf, p.1")
-        assert "confidence" not in prose
-        assert meta is not None and meta.confidence is not None and meta.confidence.level == "medium"
-
-    def test_a_tail_with_a_key_the_envelope_does_not_have_is_not_salvaged(self):
-        content = 'Beispiel: {"a": "x", "confidence": 1, "rows": 3}'
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_a_json_example_in_the_prose_is_not_cut_at_its_own_keys(self):
-        content = 'Beispiel: {"name": "test", "confidence": {"level": "medium"}}'
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_a_tail_with_a_kind_that_is_no_answer_kind_is_not_salvaged(self):
-        content = 'Text.", "kind":"note", "summary":"x"}'
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_an_unparseable_object_with_its_opening_is_not_cut_at_a_nested_kind(self):
-        content = (
-            '{"kind":"direct","answer":"Die Höhe gilt \\q nach Tabelle.", '
-            '"callout":{"title":"T", "kind":"warning", "text":"x"}}'
-        )
-        assert extract_answer_envelope(content) == (content, None)
-
-    def test_an_unparseable_fenced_object_is_not_salvaged_either(self):
-        content = (
-            '```answer_json\n{"kind":"direct","answer":"Die Höhe gilt \\q nach Tabelle.", '
-            '"callout":{"title":"T", "kind":"warning", "text":"x"}}\n```'
-        )
-        assert extract_answer_envelope(content) == (content, None)
 
 
 class TestTheGermanCalloutKindsStillRead:

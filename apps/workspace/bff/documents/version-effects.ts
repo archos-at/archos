@@ -3,6 +3,7 @@ import type { Locale } from '@/i18n/config'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import { publishToUsers } from '@/lib/events/bus'
@@ -255,8 +256,23 @@ const EFFECT_REGISTRY: Record<DocumentVersionEffect, EffectRunner> = {
   },
 }
 
+const RELEASE_OPS: ReadonlySet<string> = new Set(['submit', 'approve', 'request_changes', 'reject', 'publish'])
+
 export async function runEffects(context: EffectContext): Promise<void> {
   for (const effect of context.transition.effects) {
     await EFFECT_REGISTRY[effect](context)
   }
+  const { session, document, transition } = context
+  if (!RELEASE_OPS.has(transition.op)) return
+  captureServer({
+    event: 'document_release_changed',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: {
+      document_id: document.id,
+      change: transition.op,
+      state: transition.to,
+      by: context.input.actingHuman === false ? 'agent' : 'person',
+    },
+  })
 }

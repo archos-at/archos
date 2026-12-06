@@ -114,6 +114,7 @@ export function RecentlyDeleted({ canManageCompliance = false }: RecentlyDeleted
                 size="sm"
                 className="min-w-24"
                 onClick={() => void handleRestore(entry)}
+                data-attr="project-bin-restore"
                 loading={restoringId === entry.id}
               >
                 {t('recentlyDeleted.restore')}

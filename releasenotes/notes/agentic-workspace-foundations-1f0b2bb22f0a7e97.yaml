@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-09-02
 features:
   - >
     When a scheduled task finishes or fails, you now hear about it in your

@@ -49,8 +49,17 @@ batch              bff/cross-project/decisions-repository.integration.spec.ts
 batch              bff/similar-passages/service.integration.spec.ts
 batch              bff/permits/repository.integration.spec.ts
 batch              bff/drawing-calibrations/repository.integration.spec.ts
+batch              bff/drawing-symbol-sorting/repository.integration.spec.ts
+batch              bff/sheets/repository.integration.spec.ts
 batch              bff/annotations/repository.integration.spec.ts
+batch              bff/person-inks/repository.integration.spec.ts
 batch              bff/annotations/project-repository.integration.spec.ts
+batch              bff/annotations/site-photo-repository.integration.spec.ts
+batch              bff/annotations/set-aside-repository.integration.spec.ts
+batch              bff/drawing-reviews/repository.integration.spec.ts
+batch              bff/review-meetings/repository.integration.spec.ts
+batch              bff/annotation-photos/repository.integration.spec.ts
+batch              bff/guest-review/guest-api.integration.spec.ts
 batch              bff/proposals/repository.integration.spec.ts
 batch              bff/agent-api/operation-proposals.integration.spec.ts
 batch              bff/agent-api/read-gate.integration.spec.ts
@@ -59,6 +68,7 @@ batch              bff/project-intake/setup-records.integration.spec.ts
 batch              bff/changes/repository.integration.spec.ts
 batch              bff/push/repository.integration.spec.ts
 batch              bff/agent-asks/repository.integration.spec.ts
+batch              bff/plan-checks/repository.integration.spec.ts
 batch              bff/turns/turn-steps.integration.spec.ts
 batch              bff/residency/processing-policy.integration.spec.ts
 batch              bff/inbox/repository.integration.spec.ts
@@ -99,6 +109,7 @@ batch              bff/base-knowledge/platform/approve-alone.integration.spec.ts
 batch              bff/base-knowledge/platform/single-operator.integration.spec.ts
 batch              bff/base-knowledge/platform/texts.integration.spec.ts
 batch              bff/base-knowledge/platform/organization-countries.integration.spec.ts
+batch              bff/skills/platform-folder.integration.spec.ts
 editions-in-time   bff/base-knowledge/time/time.integration.spec.ts
 onboarding-door    bff/agent-api/onboarding-door.integration.spec.ts
 synthetic-country  bff/agent-api/synthetic-country-door.integration.spec.ts
@@ -118,6 +129,7 @@ one-at-a-time      bff/projects/folder-bin-purge.integration.spec.ts
 one-at-a-time      bff/projects/folder-bin-queue.integration.spec.ts
 one-at-a-time      bff/projects/folder-service.bin.integration.spec.ts
 one-at-a-time      bff/projects/office-shelf-bin.integration.spec.ts
+one-at-a-time      bff/personal-shelf/personal-shelf-bin.integration.spec.ts
 one-at-a-time      bff/organizations/deleted-folder-content-service.integration.spec.ts
 not-yet-run        bff/model-config/bootstrap-defaults.integration.spec.ts
 not-yet-run        bff/model-config/platform-defaults.integration.spec.ts

@@ -113,7 +113,7 @@ describe("code-runner", () => {
 
   it("is off by default, from the registry the app images come from", async () => {
     const { loadCodeRunner } = await import("../config/code-runner");
-    const images = { registry: "ghcr.io/archos-at", tag: "sha-abc" };
+    const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {} };
     const config = (values: Record<string, string>) =>
       ({
         get: (k: string) => values[k],
@@ -195,7 +195,7 @@ describe("code-runner", () => {
     expect(pol.egress).toEqual([]);
     expect(pol.ingress).toEqual([
       {
-        from: ["aiq-agent", "chat", "agent-worker"].map((name) => ({
+        from: ["chat", "agent-worker"].map((name) => ({
           podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
         })),
         ports: [{ protocol: "TCP", port: 8080 }],

@@ -1,6 +1,6 @@
 
 
-import { Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Download, Maximize2, RotateCcw, ScanEye, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -30,9 +30,12 @@ import { ReaderActions, ReaderHeader } from './file-preview-reader'
 
 import type { FilePreviewController } from './use-file-preview-controller'
 import { MailProvenanceRow } from './mail-thread'
+import { RevisionCompareRow } from './revision-compare-row'
+import { usePreviewStepsFor } from './preview-steps'
 
 export function FilePreviewChrome({ controller }: { controller: FilePreviewController }) {
-  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, moveInSheet, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
+  const steps = usePreviewStepsFor(controller.file.id)
+  const { actions, canExpandPreview, canManage, closedProjectName, detailsOpen, discussHint, file, fileFacts, handleDeleted, inChat, isImage, isLargePreviewOpen, isOfficeRendition, mailThread, onClose, onRenamed, openReview, peeking, presenceSentence, previewGone, previewImageUrl, previewUrl, projectId, reader, readerAnnotate, review, reviewEnabled, scope, setDetailsOpen, setIsLargePreviewOpen, sideways, t } = controller
   return (
     <>
         {/* Peek chrome lives on the host — this header is the modal/expanded one,
@@ -108,7 +111,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                       actions={['download', 'downloadPdf', 'rename', 'delete']}
                       canManage={canManage}
                       surface="toolbar"
-                      moveInSheet={moveInSheet}
                       onRenamed={onRenamed}
                       onDeleted={handleDeleted}
                     />
@@ -255,6 +257,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
               className="pointer-coarse:min-w-11 @md:px-3 h-8 shrink-0 gap-1.5 px-2"
               onClick={() => void actions.download()}
               disabled={actions.isDownloading}
+              data-attr="document-download"
               aria-label={t('preview.download')}
               title={t('preview.download')}
             >
@@ -269,7 +272,6 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
               actions={['downloadPdf', 'rename', 'delete']}
               canManage={canManage}
               surface="toolbar"
-              moveInSheet={moveInSheet}
               onRenamed={onRenamed}
               onDeleted={handleDeleted}
             />
@@ -308,6 +310,34 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 <Maximize2 className="size-4" />
               </Button>
             )}
+            {steps.previous !== undefined || steps.next !== undefined ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.previous}
+                  disabled={!steps.previous}
+                  aria-label={t('preview.previousFile')}
+                  title={t('preview.previousFile')}
+                  data-testid="preview-previous-file"
+                >
+                  <ChevronUp className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  onClick={steps.next}
+                  disabled={!steps.next}
+                  aria-label={t('preview.nextFile')}
+                  title={t('preview.nextFile')}
+                  data-testid="preview-next-file"
+                >
+                  <ChevronDown className="size-4" />
+                </Button>
+              </>
+            ) : null}
             {onClose && (
               <Button
                 variant="ghost"
@@ -326,6 +356,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             header, so the header keeps its one shape on every document. A thread
             document's own mails are its „E-Mails“ tab. */}
         {projectId && !mailThread && <MailProvenanceRow key={file.id} projectId={projectId} documentId={file.id} />}
+        {!mailThread && <RevisionCompareRow key={`compare-${file.id}`} file={file} />}
 
         {actions.downloadFailed && (
           <div

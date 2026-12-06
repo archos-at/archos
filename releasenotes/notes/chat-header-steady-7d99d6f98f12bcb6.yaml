@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     When you send the first message of a new chat, the bar at the top now fades

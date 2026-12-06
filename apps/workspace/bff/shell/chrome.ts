@@ -6,7 +6,7 @@ import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
   isIfcModelsEnabled,
   isInboundMailEnabled,
-  isSkillsEnabled,
+  isAutomationEnabled,
 } from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
@@ -22,6 +22,8 @@ import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
+import { officeInks } from '@/lib/person-inks/repository'
+import type { PersonInks } from '@/lib/person-inks/wire'
 
 export interface ShellChrome {
   projects: OverviewProject[]
@@ -31,12 +33,13 @@ export interface ShellChrome {
   organizationName: string | null
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
-  showSkills: boolean
+  showAutomation: boolean
   showModels: boolean
   inboundMail: boolean
   authRequired: boolean
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
+  personInks: PersonInks
 }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
@@ -58,12 +61,13 @@ function emptyChrome(): ShellChrome {
     organizationName: null,
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
-    showSkills: false,
+    showAutomation: false,
     showModels: false,
     inboundMail: false,
     authRequired: isAuthRequired(),
     tours: NO_TOURS,
     whatsNew: null,
+    personInks: {},
   }
 }
 
@@ -103,6 +107,9 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     ? switchableOrganizations(session.organizationId, session.userId)
     : Promise.resolve([])
 
+  const { organizationId, userId } = session
+  const personInks = organizationId ? bestEffort('person inks', () => officeInks(organizationId, userId)) : Promise.resolve(null)
+
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
     : Promise.resolve<ShellProjects>({ projects: [], activity: {} })
@@ -138,11 +145,12 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizationName,
     organizations: await switchable,
     navFlags,
-    showSkills: isSkillsEnabled(session),
+    showAutomation: isAutomationEnabled(session),
     showModels: isIfcModelsEnabled(session),
     inboundMail: isInboundMailEnabled(session),
     authRequired,
     tours,
     whatsNew,
+    personInks: (await personInks) ?? {},
   }
 }

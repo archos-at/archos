@@ -105,8 +105,8 @@ describe.skipIf(!url)('platform default bootstrap against live Postgres', () => 
       await import('./platform-defaults')
 
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/owner-pick' },
-      modelSnapshot: { shallow_research: { id: 'vendor/owner-pick' } },
+      defaults: { agent: 'vendor/owner-pick' },
+      modelSnapshot: { agent: { id: 'vendor/owner-pick' } },
       note: 'owner choice',
       actorUserId: 'user_owner',
       actorEmail: 'owner@example.test',
@@ -114,7 +114,7 @@ describe.skipIf(!url)('platform default bootstrap against live Postgres', () => 
 
     expect(await bootstrapPlatformModelDefaults()).toEqual([])
     await invalidatePlatformModelDefaults()
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/owner-pick' })
+    expect(await getPlatformModelDefaults()).toEqual({ agent: 'vendor/owner-pick' })
   })
 
   it('writes nothing on a deployment pointed at another provider', async () => {

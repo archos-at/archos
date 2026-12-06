@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-17
 fixes:
   - >
     The content check now finds a term whose word is split once by a space or

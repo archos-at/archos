@@ -24,6 +24,15 @@ class Passage:
 
 
 @dataclass(frozen=True)
+class ProvisionLink:
+    instrument: str
+    provision: str
+    sign: str
+    terms: str
+    reference: str = ""
+
+
+@dataclass(frozen=True)
 class ParsedDocument:
     title: str
     uri: str
@@ -53,6 +62,9 @@ class Engine:
 
     def public_host(self, url: str) -> str:
         return url
+
+    def provision_link(self, url: str) -> ProvisionLink | None:
+        return None
 
     def text(self, markup: str) -> tuple[str, str]:
         parsed = self.document(markup.encode("utf-8"))

@@ -92,6 +92,7 @@ Reach for the narrow task rather than the whole gate:
 | Pulumi and the policy pack | `task infra:types` |
 | The public website (`apps/website`) and the riso kit | `task website:verify` |
 | A page behind a session, in the real app (click through, capture, Playwright) | `task local:up`, then `task local:session -- anna` ([local-stack.md](local-stack.md)) |
+| An area of the real app, explored at random against invariants | `task local:up`, then `task local:explore -- <path>` ([local-stack.md](local-stack.md#exploring-it-with-bombadil)) |
 
 Then run `task verify:fast` before you push.
 
@@ -123,14 +124,19 @@ things follow from the realm:
   past 1.2 GB. Without it the first full run lost eleven workers to the heap
   limit.
 
-**`next build` does not typecheck the specs; `task workspace:types` does.** The build
-reads `apps/workspace/tsconfig.build.json` (`typescript.tsconfigPath` in
-`next.config.ts`), which leaves specs and test helpers out of its roots, so a
-type error in a test fails `workspace:types` and never the production build.
+**`next build` does not typecheck; `task workspace:types` is the one type check.**
+`typescript.ignoreBuildErrors` in `next.config.ts` skips the build's own pass, which
+took 27 s of a 100 s build and caught nothing `workspace:types` misses: a page
+whose `params` is not a Promise passes both. `workspace:types` runs `next typegen`
+first, so it also checks Next's generated route types, and CI runs it before
+anything merges or deploys.
 
-**`task workspace:types` is `bun check`, which is TypeScript 7.** It checks the whole UI
-in about six seconds with no cache, and the pinned Bun version decides which
-TypeScript that is (`tests/test_bun_version_pin.py`). Your editor runs its own
+**`task workspace:types` is `tsrs --noEmit --fast`, TypeScript 7.1's checker ported to
+Rust (ADR-0209).** It checks the whole UI in about four seconds with no cache, and the
+`tsrs` pin, one exact version in every package (`tests/test_tsrs_pin.py`), decides which
+TypeScript that is. `task workspace:lint` runs oxlint's type-aware rules on the same
+tsrs. Lint cannot replace this check: it skips `.next/`, so it misses the errors of
+Next's generated route validator (a wrong `generateStaticParams`). Your editor runs its own
 TypeScript; without the TypeScript 7 extension it is 6 and the two can disagree
 ([gotchas](gotchas.md)). `next build` also runs TypeScript 7, through the
 `typescript` package. Five structural specs parse source with the compiler API,
@@ -150,6 +156,10 @@ specs). Each listed file carries a `RLS_SUITE_REQUIRED` guard so the CI job
 fails if the database goes missing instead of skipping green; CI sets that
 variable (`.github/workflows/ci.yml`), the script does not, so a local run can
 still skip green.
+The suites run in groups at once, each group that shares state with another
+(a territory it releases, a queue it sweeps) on its own `CREATE DATABASE … TEMPLATE grid_app`
+copy taken before any suite writes: 117 s serial became 63 s on 2026-12-03. A new
+suite that releases a territory or sweeps a whole table gets its own step there.
 The script takes the newest server binaries under `/usr/lib/postgresql` (or
 `PGBIN`): production runs 17, Ubuntu and `ubuntu-latest` ship 16, and the dev
 cluster's CI runners carry 17 (`deploy/ci-runner/Dockerfile`).
@@ -227,12 +237,12 @@ build in order instead.
 
 The mechanics behind those tasks, each a reason a flag is there:
 
-- **testmon** keeps one database per suite and never runs under coverage, since it switches itself off under pytest-cov. CI caches a database only from a green run, because a failed test is recorded as failed and re-runs every time. `--testmon-forceselect` is needed because `addopts` carries `-m`, which otherwise switches selection off; exit 5 (nothing selected) is a pass.
+- **testmon** keeps one database per suite and never runs under coverage, since it switches itself off under pytest-cov. CI caches a database only from a green run, because a failed test is recorded as failed and re-runs every time. `--testmon-forceselect` is needed because `addopts` carries `-m`, which otherwise switches selection off; exit 5 (nothing selected) is a pass. `be:test:affected` selects with `--testmon-nocollect` and writes nothing: under xdist, a worker that records a test it ran makes a slower worker deselect it, and the run fails with „Different tests were collected between gw0 and gw1“. Only `be:test:testmon` writes a database.
 - **pytest-split** deselects after testmon (both `trylast`, split second), so the shards together run exactly the selection, provided they start from the same database. A test missing from `tests/.test_durations` counts at the average, so a stale file unbalances shards and never drops a test. `be:test:durations` records with the ingest tests' server present, because a skipped test is stored at the milliseconds its skip took (on 2026-11-11 that file weighed a third of the suite at nothing), and with `--clean-durations`, without which the file only grows (1,086 of 20,206 entries were gone tests on 2026-11-11).
 - **The packages run with `--dist loadfile`**, so a file's Qdrant collections and module fixtures stay on one worker. The database suites run serially: every test drops and recreates the same tables in one scratch database.
 - **Coverage instrumentation** costs the core suite 30 s (168 s against 138 s, 2026-11-10) for a 65 % gate it clears at 93 %, so the fast paths leave it off.
 - **`be:test:harness`** runs on workers: 16 s serial against 9 s on four (2026-11-10).
-- **The UI shards** each write a blob report to an explicit `--outputFile` named for the shard (`.vitest-reports/blob-1-8.json` for the first of eight), so the shards of one local run sit side by side in one directory, where a fixed name would overwrite the rest. The default reporter and, on Actions, the `github-actions` reporter are named beside it, because Vitest adds the latter only when no reporter is named. CI runs each shard with `COVERAGE=false` and uploads and merges nothing, since nothing gates on UI coverage. Locally, coverage is collected per shard (a shard loads only its slice of the app) and `workspace:test:merge` stitches the blobs together with `--merge-reports=.vitest-reports`.
+- **The UI shards** each write a blob report to an explicit `--outputFile` named for the shard (`.vitest-reports/blob-1-4.json` for the first of four), so the shards of one local run sit side by side in one directory, where a fixed name would overwrite the rest. The default reporter and, on Actions, the `github-actions` reporter are named beside it, because Vitest adds the latter only when no reporter is named. CI runs each shard with `COVERAGE=false` and uploads and merges nothing, since nothing gates on UI coverage. Locally, coverage is collected per shard (a shard loads only its slice of the app) and `workspace:test:merge` stitches the blobs together with `--merge-reports=.vitest-reports`.
 - **`ifc-spatial-py` runs with `--dist loadfile`** too: its modules build their IFC models in module-scoped fixtures.
 
 What decides which jobs run (a pull request against its base, a push against the
@@ -474,6 +484,12 @@ the answering loop and quote the delta in the PR; the CSV and comparison logic,
 and the reading of a recorded wire v2 turn (`contracts/wire/v2/`), are covered
 offline by [`tests/test_loop_eval.py`](../../tests/test_loop_eval.py).
 
+A turn that stops to ask is answered so that it still ends as a chat answer,
+which keeps the comparison like for like across harnesses: a question gets the
+text `skip` (`CLARIFICATION_ANSWER`), and a deep-research plan is declined by
+its „Ohne Recherche antworten“ option (`PLAN_DECLINE`). Typing `skip` at a plan
+would not do: the deep harness reads free text there as an edit of the plan.
+
 ## Cross-service contract fixtures
 
 Where a wire format has a producer in one language and a consumer in another,
@@ -681,6 +697,15 @@ measured on dev, after it is deployed there: the AT golden run before and after.
    live asks on dev (`agent-ask-create`) for the questions the change was made
    for, where the golden cases hold none.
 
+A change to how the agent carries a conversation (memory, its graph, the move
+to deepagents) is read on the conversations among the cases (tag `multi-turn`):
+each is asked turn by turn in one conversation, and `turns` on its result says
+which turn broke, with that turn's trace. Run just them with
+`"caseKeys": ["at-m1-follow-up-next-storey", …]`. Three of them are asked in a
+project named `3d-testing-detail`, which the platform organization must hold
+with the files their notes name; without it they settle unanswered, before
+asking.
+
 The run asks through the real answer path with the platform organization's own
 model key, on the released records, and scores each answer in Langfuse
 (`golden-case-passed` and the rows beside it in
@@ -795,7 +820,14 @@ cases: platform records of type `golden_case` (ADR-0165, amendment "golden
 cases are records"), each a question with the site and facts it needs, the
 values, edition and citation a right answer gives, and what it must not do.
 `--cases` is a file in the records format, the pack an operator proposes from
-(`configs/knowledge-packs/at-golden-cases.json`). The suite runs with no stack
+(`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
+dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, each note naming
+the operation that produced its values). An expected value may carry `after`, the labels
+it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
+of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
+`rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`
+(to done); `secondsToFirstWord` is null with its reason in `unmeasured`, because the ask door
+detaches after the turn starts and reads no streamed text. The suite runs with no stack
 and reads no store, so released cases reach it as such a file; an export of a
 release from the door is not built yet. Each case is a row; its checks are its own
 (`value:<label>`, `edition:<key>`, `citation:<designation>`,
@@ -809,7 +841,10 @@ A run carries the law of the case's `territoryId` from the same fixture the
 other norm sets read; a case with no site, or a site that fixture does not
 hold, runs with none. A suite run has no citation objects, so the source rules
 read the answer's own source list, and it records no confidence, so a rule on
-the confidence reason is checked by the door's run only.
+the confidence reason is checked by the door's run only. A case with
+`followUps` is a conversation, which the suite cannot ask: it is listed as not
+applicable, and the door's run asks it. Its scorer is mirrored all the same
+(`score_conversation`), held by the fixture's `conversations`.
 
 **The precedent set** (`-- --set precedent`) asks whether the agent uses the
 office's other projects well (docs/roadmap/office-experience.md, step A). Each
@@ -845,8 +880,7 @@ around them.
 
 **The decision model's part of it** (`task be:eval:decisions:office`) needs
 no corpus: `scripts/decision_eval_office.py` asks Jev the production
-questions over the same fixture office — whether a turn should look
-(`precedent`), which catalog projects fit a question (`fit`), whether another
+questions over the same fixture office — whether another
 project's passage shows a solution or instructs an AI (`hits`), and whether a
 fingerprint quote states its value (`verify`) — and prints each sweep beside
 the threshold the code ships. Run it before and after changing a question's

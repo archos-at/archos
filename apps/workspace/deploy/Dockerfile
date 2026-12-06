@@ -136,6 +136,13 @@ RUN bun install --frozen-lockfile --production --ignore-scripts \
     && node -e "require('sharp')"
 
 # =============================================================================
+# Turbopack's build cache to start from: empty here, and CI replaces the stage
+# with the cache of the last push (`--build-context next-cache-seed=docker-image://…`,
+# `build-image`'s `next-cache` input).
+# =============================================================================
+FROM scratch AS next-cache-seed
+
+# =============================================================================
 # Stage 3: Builder
 # =============================================================================
 FROM base AS builder
@@ -159,39 +166,51 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # (docs/contributing/ci.md). The ids are UUIDv5 of the chunk's content, so an
 # unchanged chunk keeps its id.
 #
-# Maps and their chunks are copied to /sourcemaps, which only the `sourcemaps`
-# stage below reads; CI exports that stage and the Source maps workflow uploads
-# it after CI, linked to release `workspace-ui` at GIT_SHA. Uploading here took
-# ~232 s of every frontend build on the deploy's critical path, and an image
-# built with the key differed from one built without it; now both are the same
-# build. Then every map leaves the served trees, with the `sourceMappingURL`
-# comments that would point at them (Next serves `.next/static` to anyone, and
-# a map carries the original source), and the build fails if a map survives,
-# if no map-bearing chunk was kept, or if any kept chunk carries no id.
-# `.next/cache` is the build's own cache, never read at runtime.
+# Maps and their chunks are copied to /sourcemaps (by one `cp --parents` per batch:
+# a `cp` per file, ~7,300 of them, took 28 s of every CI build), which only the
+# `sourcemaps` stage below reads; CI exports that stage and the Source maps
+# workflow uploads it after CI, linked to release `workspace-ui` at GIT_SHA.
+# Then every map leaves the served trees, with the `sourceMappingURL` comments
+# that would point at them (Next serves `.next/static` to anyone, and a map
+# carries the original source), and the build fails if a map survives, if no
+# map-bearing chunk was kept, or if any kept chunk carries no id.
+#
+# `.next/cache` is Turbopack's persistent build cache, one directory per Next version
+# (~0.9 GB; a dead 8.5 GB 16.4.6 one rode along until 2026-12-03, ~140 s to pull):
+# warm, `next build` compiles in ~13 s instead of ~120 s. The build logs the sizes. It lives in a cache mount, never
+# in a layer, so neither the image nor the registry layer cache carries it. A
+# fresh BuildKit (every CI runner) starts it from the `next-cache-seed` build
+# context, which CI fills from the last push's cache and `next build` then
+# brings up to date; `docker build` without that context starts empty, and a
+# local BuildKit keeps the mount between builds on its own. The `next-cache`
+# stage below hands the updated cache back out.
 ARG GIT_SHA=""
 
-RUN EMIT_SOURCE_MAPS=1 bun run build \
+RUN --mount=type=cache,id=workspace-next-cache,target=/app/.next/cache,sharing=locked \
+    --mount=type=bind,from=next-cache-seed,target=/next-cache-seed \
+    du -h -d 2 /next-cache-seed | sort -h | tail -6 \
+    && if [ -z "$(ls -A .next/cache)" ] && [ -n "$(ls -A /next-cache-seed)" ]; then cp -a /next-cache-seed/. .next/cache/; fi \
+    && EMIT_SOURCE_MAPS=1 bun run build \
+    && du -h -d 2 .next/cache | sort -h | tail -6 \
     && export POSTHOG_CLI_API_KEY=phx_offline_inject POSTHOG_CLI_PROJECT_ID=0 \
     && node_modules/.bin/posthog-cli sourcemap inject --directory .next/static \
     && node_modules/.bin/posthog-cli sourcemap inject --directory .next/server \
     && mkdir -p /sourcemaps \
     && (cd .next && find static server -name '*.map' -type f | while read -r map; do \
-         mkdir -p "/sourcemaps/$(dirname "$map")" && cp "$map" "/sourcemaps/$map" || exit 1; \
-         if [ -f "${map%.map}" ]; then cp "${map%.map}" "/sourcemaps/${map%.map}" || exit 1; fi; \
-       done) \
+         echo "$map"; if [ -f "${map%.map}" ]; then echo "${map%.map}"; fi; \
+       done | xargs -d '\n' cp --parents -t /sourcemaps) \
     && find .next/static .next/server -name '*.map' -type f -delete \
     && find .next/static .next/server -name '*.js' -type f -exec sed -i '/^\/\/# sourceMappingURL=/d' {} + \
     && if find .next/static .next/server -name '*.map' | grep -q .; then echo "error: a source map would ship" >&2; exit 1; fi \
     && if [ ! -d /sourcemaps/static ] || grep -rL 'chunkId=' --include='*.js' /sourcemaps | grep -q .; then \
       echo "error: a source-mapped chunk carries no PostHog chunk id; its stack frames could not be matched" >&2; exit 1; fi \
-    && rm -rf .next/cache
+    && tar -C /sourcemaps -cf /sourcemaps.tar . && rm -rf /sourcemaps
 
 # The deploy-time WorkOS Jobs (deploy/pulumi/src/app/workos-authz-jobs.ts) run
 # TypeScript scripts, and the runner keeps neither bun nor tsx. Bundle each to
 # one plain ESM file here: `bff/` imports such as the authorization catalog are
 # inlined, packages stay imports and resolve from the production node_modules.
-RUN for script in provision-workos-authz migrate-folder-grants-to-workos; do \
+RUN for script in provision-workos-authz; do \
       bun build "scripts/$script.ts" --target=node --packages=external --format=esm \
         --outfile="dist-scripts/$script.mjs" || exit 1; \
     done
@@ -203,13 +222,36 @@ RUN for script in provision-workos-authz migrate-folder-grants-to-workos; do \
 RUN bun scripts/build-jobs-bundle.ts
 
 # =============================================================================
-# Source maps: the maps and chunks the builder kept aside, for CI to export
-# (`--target sourcemaps --output type=local`) and upload after the run. Never
+# Source maps: the maps and chunks the builder kept aside, as one tar, for CI
+# to export (`--target sourcemaps --output type=local`) and upload after the
+# run. One file, because exporting the ~7,000 loose files hung the local
+# exporter for 38 minutes (CI run 46665737292). Never
 # part of the runtime image; it sits before the runner so the runner stays the
 # default target.
 # =============================================================================
 FROM scratch AS sourcemaps
-COPY --from=builder /sourcemaps /
+COPY --from=builder /sourcemaps.tar /
+
+# =============================================================================
+# Turbopack's build cache after this build, for CI to export
+# (`--target next-cache`, pushed as an image) and keep for the next one. The
+# copy depends on the build's BUILD_ID, so it never comes from a layer cache.
+# When the builder stage itself came from the layer cache (a re-run), the
+# mount is empty and the seed goes back out unchanged instead of nothing.
+# Only the newest Turbopack version goes out, and none over 3 GB: the next
+# build then starts cold once and writes a fresh ~1 GB cache.
+# =============================================================================
+FROM base AS next-cache-copy
+COPY --from=builder /app/.next/BUILD_ID /next-cache-build-id
+RUN --mount=type=cache,id=workspace-next-cache,target=/next-cache,sharing=locked \
+    --mount=type=bind,from=next-cache-seed,target=/next-cache-seed \
+    if [ -n "$(ls -A /next-cache)" ]; then cp -a /next-cache /next-cache-out; \
+    else cp -a /next-cache-seed /next-cache-out; fi \
+    && ls -dt /next-cache-out/turbopack/*/ 2>/dev/null | tail -n +2 | xargs -r rm -rf \
+    && if [ "$(du -sm /next-cache-out | cut -f1)" -gt 3072 ]; then rm -rf /next-cache-out && mkdir /next-cache-out; fi
+
+FROM scratch AS next-cache
+COPY --from=next-cache-copy /next-cache-out /
 
 # =============================================================================
 # Stage 4: Production Runner
@@ -231,31 +273,36 @@ RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs nextjs \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/bun
 
+# Every COPY below is `--link`: its layer is built on its own, not on top of the
+# ones before it, so BuildKit stacks it without first pulling the 350 MB
+# node_modules layer out of the registry cache (30 s of every CI build). That
+# is also why the owner is numeric: `nextjs:nodejs` above, 1001:1001.
+#
 # The largest layer first, from prod-deps: unchanged while bun.lock is.
-COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --link --from=prod-deps --chown=1001:1001 /app/node_modules ./node_modules
+COPY --link --from=builder --chown=1001:1001 /app/public ./public
 # The MCP Apps views the agent door serves as ui:// resources (ADR-0142), built by `bun run build`.
-COPY --from=builder --chown=nextjs:nodejs /app/mcp-app-views ./mcp-app-views
-COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
-COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
-COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
-COPY --from=builder --chown=nextjs:nodejs /app/server.js ./server.js
-COPY --from=builder --chown=nextjs:nodejs /app/purger ./purger
-COPY --from=builder --chown=nextjs:nodejs /app/observability ./observability
+COPY --link --from=builder --chown=1001:1001 /app/mcp-app-views ./mcp-app-views
+COPY --link --from=builder --chown=1001:1001 /app/.next ./.next
+COPY --link --from=builder --chown=1001:1001 /app/package.json ./package.json
+COPY --link --from=builder --chown=1001:1001 /app/next.config.ts ./next.config.ts
+COPY --link --from=builder --chown=1001:1001 /app/server.js ./server.js
+COPY --link --from=builder --chown=1001:1001 /app/purger ./purger
+COPY --link --from=builder --chown=1001:1001 /app/observability ./observability
 # Shared by purger/ and the bff-jobs worker — both require workers/platform-scope
 # to step up to the BYPASSRLS role (ADR-0041). Without it neither worker starts.
-COPY --from=builder --chown=nextjs:nodejs /app/workers ./workers
-COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
-COPY --from=builder --chown=nextjs:nodejs /app/dist-scripts ./dist-scripts
-COPY --from=builder --chown=nextjs:nodejs /app/dist-jobs ./dist-jobs
+COPY --link --from=builder --chown=1001:1001 /app/workers ./workers
+COPY --link --from=builder --chown=1001:1001 /app/scripts ./scripts
+COPY --link --from=builder --chown=1001:1001 /app/dist-scripts ./dist-scripts
+COPY --link --from=builder --chown=1001:1001 /app/dist-jobs ./dist-jobs
 # The knowledge releases the promotion carries (ADR-0181): `node dist-jobs/knowledge-carry.mjs` reads them.
-COPY --from=builder --chown=nextjs:nodejs /app/config/knowledge-releases ./config/knowledge-releases
+COPY --link --from=builder --chown=1001:1001 /app/config/knowledge-releases ./config/knowledge-releases
 # The only source-tree files (besides those below) the runtime needs: the audit action+schema registry the
 # deploy-time provisioning script reconciles into WorkOS, `schemas.mjs` and the
 # family modules it imports (`schemas-*.mjs`). It is shared with the app (which
 # reaches it through the bundle, not from disk), so it lives in bff/audit rather
 # than being duplicated into scripts/.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/audit/schemas*.mjs ./bff/audit/
+COPY --link --from=builder --chown=1001:1001 /app/bff/audit/schemas*.mjs ./bff/audit/
 # `next.config.ts` imports these at server start (AVATAR_IMAGE_PATTERNS,
 # LOCAL_IMAGE_PATTERNS); Next transpiles the config to
 # `next.config.compiled.js`, which then requires the files from disk — missing
@@ -263,39 +310,40 @@ COPY --from=builder --chown=nextjs:nodejs /app/bff/audit/schemas*.mjs ./bff/audi
 # (avatar-hosts: update 67 CrashLoopBackOff; optimizable: update 83).
 # All three modules must stay import-free (see their file headers) — anything
 # they import needs a copy here too.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/images/avatar-hosts.ts ./bff/images/avatar-hosts.ts
-COPY --from=builder --chown=nextjs:nodejs /app/bff/images/optimizable.ts ./bff/images/optimizable.ts
+COPY --link --from=builder --chown=1001:1001 /app/bff/images/avatar-hosts.ts ./bff/images/avatar-hosts.ts
+COPY --link --from=builder --chown=1001:1001 /app/bff/images/optimizable.ts ./bff/images/optimizable.ts
+COPY --link --from=builder --chown=1001:1001 /app/bff/html-views/routes.ts ./bff/html-views/routes.ts
 # The renamed API paths' redirects (`redirects()`); import-free like the two above.
 # The request-body ceiling, which becomes `proxyClientMaxBodySize` and the
 # server-action body limit. It has to clear the largest file any route admits —
 # an `.ifc` at BIM_MAX_IFC_BYTES, not the 100 MB document limit — or a model is
 # cut off in front of the handler and `request.formData()` throws (issue #369).
-COPY --from=builder --chown=nextjs:nodejs /app/shared/config/request-body-limit.ts ./shared/config/request-body-limit.ts
+COPY --link --from=builder --chown=1001:1001 /app/shared/config/request-body-limit.ts ./shared/config/request-body-limit.ts
 # `server.js` requires these three at startup for WebSocket rate limiting
 # (ADR-0040 L2b). They are CommonJS precisely so the proxy can load them — the
 # same shared catalog the TypeScript side imports — which means they must be on
 # disk in the runtime image, not merely inside the Next bundle. Missing, the
 # gateway dies with MODULE_NOT_FOUND before it ever listens (the failure mode
 # that took the avatar-hosts copy above to learn).
-COPY --from=builder --chown=nextjs:nodejs /app/bff/limits/rules.js ./bff/limits/rules.js
-COPY --from=builder --chown=nextjs:nodejs /app/bff/limits/factory.js ./bff/limits/factory.js
-COPY --from=builder --chown=nextjs:nodejs /app/bff/limits/ws-frames.js ./bff/limits/ws-frames.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/limits/rules.js ./bff/limits/rules.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/limits/factory.js ./bff/limits/factory.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/limits/ws-frames.js ./bff/limits/ws-frames.js
 # Same reason: `server.js` requires it to strip client-sent x-grid-* headers from
 # the WebSocket upgrade. `server-js-runtime-copies.spec.ts` fails when a
 # `server.js` require has no COPY line here.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/proxy/ws-upgrade-headers.js ./bff/proxy/ws-upgrade-headers.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-upgrade-headers.js ./bff/proxy/ws-upgrade-headers.js
 # And this one to classify and log WebSocket teardown after the upgrade.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/proxy/ws-teardown.js ./bff/proxy/ws-teardown.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/ws-teardown.js ./bff/proxy/ws-teardown.js
 # And this one to pick which chat address a chat socket dials (ADR-0080).
-COPY --from=builder --chown=nextjs:nodejs /app/bff/proxy/backend-target.js ./bff/proxy/backend-target.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/proxy/backend-target.js ./bff/proxy/backend-target.js
 # And this one to build a chat turn's headers and signed envelope (ADR-0106).
-COPY --from=builder --chown=nextjs:nodejs /app/bff/turns/turn-headers.js ./bff/turns/turn-headers.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/turns/turn-headers.js ./bff/turns/turn-headers.js
 # And this one to open the shared rate-limit store's Dragonfly connection.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/redis/connect.js ./bff/redis/connect.js
+COPY --link --from=builder --chown=1001:1001 /app/bff/redis/connect.js ./bff/redis/connect.js
 # And this one to print the boot line once the gateway listens.
-COPY --from=builder --chown=nextjs:nodejs /app/bff/boot-line.js ./bff/boot-line.js
-COPY --from=builder --chown=nextjs:nodejs /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=builder --chown=nextjs:nodejs /app/migrations ./migrations
+COPY --link --from=builder --chown=1001:1001 /app/bff/boot-line.js ./bff/boot-line.js
+COPY --link --from=builder --chown=1001:1001 /app/drizzle.config.ts ./drizzle.config.ts
+COPY --link --from=builder --chown=1001:1001 /app/migrations ./migrations
 
 # The commit this image was built from. `--build-arg GIT_SHA=$(git rev-parse
 # HEAD)` in the image build (publish-images.yml / docker-build.yml); unset

@@ -28,6 +28,7 @@ def _settle_listing(row: Any, listing: Listing) -> None:
 @dataclass(frozen=True)
 class ReadRowFacts:
     target: str | None = None
+    title: str | None = None
     shelf: str | None = None
     missing: bool = False
     refused_pages: bool = False
@@ -43,7 +44,8 @@ def _settle_read(row: Any, output: ToolOutput, facts: ReadRowFacts, *, asked: st
     if facts.missing:
         row.finish("empty", missing=True, target=facts.target)
         return
-    fields: dict[str, Any] = {key: value for key, value in (("target", facts.target), ("shelf", facts.shelf)) if value}
+    named = (("target", facts.target), ("title", facts.title), ("shelf", facts.shelf))
+    fields: dict[str, Any] = {key: value for key, value in named if value}
     served = sorted({hit.page for hit in output.hits if getattr(hit, "page", None)})
     if asked and asked.startswith("Pkt."):
         fields["pages"] = asked

@@ -7,6 +7,7 @@ import {
   parseDocumentReferences,
   parseDossier,
   parseReadingCoverage,
+  withMappedDrawings,
 } from './dossier'
 
 describe('parseDossier', () => {
@@ -178,5 +179,22 @@ describe('parseReadingCoverage', () => {
     expect(parseReadingCoverage({ pages: 0 })).toBeNull()
     expect(parseReadingCoverage({ text: 3 })).toBeNull()
     expect(parseReadingCoverage(null)).toBeNull()
+  })
+})
+
+describe('withMappedDrawings', () => {
+  const vectorPlans = { pages: 4, text: 4, transcribed: 0, drawings: 0, drawingsRead: 0, notRead: 0, reasons: {} }
+
+  it('counts the vector pages the sheet index classes as drawings', () => {
+    expect(withMappedDrawings(vectorPlans, 4)).toEqual({ ...vectorPlans, drawings: 4 })
+  })
+
+  it('never lowers what the ingest counted, so drawings read stay within drawings', () => {
+    const rendered = { ...vectorPlans, drawings: 3, drawingsRead: 3 }
+    expect(withMappedDrawings(rendered, 1)).toBe(rendered)
+  })
+
+  it('leaves a document with no coverage without one', () => {
+    expect(withMappedDrawings(null, 2)).toBeNull()
   })
 })

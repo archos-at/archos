@@ -88,6 +88,26 @@ describe('acceptedTypesForOrganization', () => {
     expect(await acceptedTypesForOrganization('org_1')).not.toContain('.png')
   })
 
+  it('accepts a BCF file with the models flag, as a mail attachment is filed, and never without it', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.bcfzip')
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    vi.mocked(enabledFlagsForOrganization).mockResolvedValue([IFC])
+    const withModels = await acceptedTypesForOrganization('org_1')
+    expect(isAcceptedType('Koordination KW49.bcfzip', withModels)).toBe(true)
+    expect(isAcceptedType('clash.BCF', withModels)).toBe(true)
+    vi.mocked(enabledFlagsForOrganization).mockResolvedValue([])
+    expect(isAcceptedType('Koordination KW49.bcfzip', await acceptedTypesForOrganization('org_1'))).toBe(false)
+  })
+
+  it('lets a person upload a .bcfzip with the models flag', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '')
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    await expect(assertUploadTypeAllowed(session([IFC]), 'Koordination KW49.bcfzip')).resolves.toBeUndefined()
+    await expect(assertUploadTypeAllowed(session([]), 'Koordination KW49.bcfzip')).rejects.toThrow('File type ".bcfzip" is not permitted')
+  })
+
   it('throws when WorkOS cannot be read, so the job retries instead of refusing every picture', async () => {
     vi.mocked(enabledFlagsForOrganization).mockRejectedValue(new Error('WorkOS unavailable'))
     vi.mocked(isVlmConfigured).mockResolvedValue(true)

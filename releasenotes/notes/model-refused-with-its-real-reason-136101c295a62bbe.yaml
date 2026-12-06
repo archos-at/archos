@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-11
 fixes:
   - >
     When a building model is too large to measure or the file cannot be read,

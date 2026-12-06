@@ -11,6 +11,12 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import Source
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -195,6 +201,26 @@ def _in_flight(collections: Sequence[str]) -> list[str]:
     except Exception:  # noqa: BLE001 — a status read never costs the listing
         return []
     return list(dict.fromkeys(name for names in pending.values() for name in names))
+
+
+declare(
+    ToolDeclaration(
+        name="list_files",
+        nat_type="list_files",
+        chat=True,
+        evidence=Source(source="knowledge_layer"),
+        corpus="documents",
+        status=None,
+        step="documents",
+        writes_project_state=False,
+        needs=frozenset(),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.LISTS_NOTHING_RESTRICTED,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed",
+        ),
+    )
+)
 
 
 class ListFilesConfig(FunctionBaseConfig, name="list_files"):

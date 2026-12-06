@@ -88,6 +88,25 @@ export const search: typeof en.search = {
     pagesNotRead: '{count, plural, one {1 Seite nicht gelesen} other {# Seiten nicht gelesen}}',
     index: 'Index {index}',
   },
+  understood: {
+    label: 'Gelesen als',
+    fileType: 'Dateityp {value}',
+    pattern: 'Name wie {value}',
+    phrase: 'Genau „{value}“',
+    exclude: 'Ohne „{value}“',
+    project: 'Projekt {value}',
+    uploader: 'Hochgeladen von {value}',
+    remove: '„{token}“ aus der Suche nehmen',
+    none: 'Gesucht mit {parts}. Ohne eines davon findet die Suche vielleicht mehr.',
+    noFileTypeOffice: 'Im ganzen Büro liegt keine {type}-Datei.',
+    noFileTypeHere: 'Hier liegt keine {type}-Datei.',
+  },
+  similar: {
+    status: '{count, plural, one {# sinngemäß ähnlich} other {# sinngemäß ähnlich}}',
+    heading: 'Nur sinngemäß ähnlich',
+    hint: 'Diese Treffer enthalten die Wörter nicht, sagen aber Ähnliches.',
+    count: '{exact} · {similar} ähnlich',
+  },
   matchedOn: {
     label: 'Gefunden in',
     name: 'Dateiname',
@@ -100,7 +119,8 @@ export const search: typeof en.search = {
     kinds: {
       hint: 'Hinweis',
       question: 'Frage',
-      defect: 'Mangel',
+      defect: 'Korrektur',
+      change: 'Änderung',
     },
     statuses: {
       proposed: 'Vorgeschlagen',

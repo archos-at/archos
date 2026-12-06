@@ -16,12 +16,18 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.tool_errors import ReportedFailure
 from agent.knowledge.restricted_use import note_collections_read
+from agent.skills import RUN_SKILLS_ROOT
+from agent.skills import current_skills
 
 from ..canvas.calls import Refused
 from ..documents.draft_store import DRAFT_ROOT
 from ..documents.draft_store import DraftBackend
 from ..documents.draft_store import get_draft_backend
+from ..documents.draft_store import get_draft_store
+from ..documents.scratch import is_scratch_path
+from ..documents.scratch import read_scratch
 from ..look.resolve import resolve_document
 from .code_tools import CodeTools
 from .progress import FileRunProgress
@@ -30,8 +36,6 @@ from .runner_client import WORKSPACE
 from .runner_client import RunnerUnavailable
 from .runner_client import RunResult
 from .runner_client import run_code
-from .tool_data import DataRefused
-from .tool_data import hand_over
 from .tool_data import is_erased
 from .trace import KeptFile
 from .trace import RunFacts
@@ -43,10 +47,15 @@ from .workspace_files import derived_origin
 from .workspace_files import not_loaded_message
 from .workspace_files import over_budget_message
 from .workspace_files import oversize_file_message
+from .workspace_files import size_text
 
 logger = logging.getLogger(__name__)
 
 INPUT_DIR = f"{WORKSPACE}in/"
+
+SKILLS_DIR = RUN_SKILLS_ROOT
+
+READ_ONLY_DIRS = (INPUT_DIR, SKILLS_DIR)
 
 MAX_INPUT_BYTES = 50 * 1024 * 1024
 
@@ -175,10 +184,14 @@ class _Sent:
     origins: dict[str, dict[str, str]] = field(default_factory=dict)
     versions: dict[str, int] = field(default_factory=dict)
     data: list[tuple[str, str]] = field(default_factory=list)
+    skills: list[str] = field(default_factory=list)
+    skills_left_out: dict[str, str] = field(default_factory=dict)
 
 
 async def _inputs(backend: DraftBackend, documents: list[str]) -> _Sent:
-    drafts = {_to_runner(path): data for path, data in await backend.afiles()}
+    drafts = {
+        _to_runner(path): data for path, data in await backend.afiles() if not _to_runner(path).startswith(SKILLS_DIR)
+    }
     sent = _Sent(dict(drafts), existing={path: len(data) for path, data in drafts.items()})
     sent.versions = await backend.aversions([_to_drafts(path) for path in drafts])
     used = sum(len(data) for data in sent.files.values())
@@ -211,11 +224,21 @@ def dropped_inputs(sent: dict[str, bytes], result: RunResult) -> list[str]:
     ]
 
 
+def dropped_skill_changes(result: RunResult) -> str | None:
+    changed = [path for path in (*result.files, *result.deleted) if path.startswith(SKILLS_DIR)]
+    if not changed:
+        return None
+    return (
+        f"{len(changed)} change(s) under {SKILLS_DIR} were dropped: a skill's folder is read-only in a run. "
+        f"Write a changed copy elsewhere under {WORKSPACE}."
+    )
+
+
 async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[list[KeptFile], dict[str, str]]:
     kept: list[KeptFile] = []
     refused: dict[str, str] = {}
     for path, data in sorted(result.files.items()):
-        if path.startswith(INPUT_DIR):
+        if path.startswith(READ_ONLY_DIRS):
             continue
         draft_path = _to_drafts(path)
         origin = derived_origin(path, sent.origins)
@@ -228,7 +251,7 @@ async def _keep(backend: DraftBackend, sent: _Sent, result: RunResult) -> tuple[
 
 
 async def _remove(backend: DraftBackend, sent: _Sent, result: RunResult) -> list[str]:
-    gone = [path for path in result.deleted if path in sent.existing and not path.startswith(INPUT_DIR)]
+    gone = [path for path in result.deleted if path in sent.existing and not path.startswith(READ_ONLY_DIRS)]
     removed: list[str] = []
     for path in gone:
         draft = _to_drafts(path)
@@ -260,6 +283,7 @@ def _report(
     lines = [f"status: {result.status} ({result.duration_ms} ms)"]
     if tools is not None and tools.calls:
         lines.append(tools.summary())
+        lines.extend(tools.failed())
         lines.extend(tools.proposed())
     if sent.inputs:
         lines.append("documents read: " + ", ".join(f"'{name}' at {path}" for name, path in sent.inputs))
@@ -267,18 +291,29 @@ def _report(
         lines.append(not_loaded_message(sent.not_loaded, MAX_DOCUMENTS))
     if sent.data:
         lines.append("data read: " + ", ".join(f"{reference} at {path}" for reference, path in sent.data))
+    if sent.skills:
+        lines.append("skills in the run: " + ", ".join(f"{name} at {SKILLS_DIR}{name}/" for name in sent.skills))
+    lines.extend(f"skill not in the run: {name} ({reason})" for name, reason in sent.skills_left_out.items())
     if result.value is not None:
         lines.append("value: " + _clip(json.dumps(result.value, ensure_ascii=False, default=str)))
     if result.stdout:
         lines.append("stdout:\n" + _clip(result.stdout))
     if result.stderr:
         lines.append("stderr:\n" + _clip(result.stderr))
+    if tools is not None:
+        lines.extend(tools.cited())
     written = ", ".join(f"{file.path} ({_size(file.size)})" for file in kept)
     lines.append("files written: " + (written or "none"))
     lines.extend(f"not kept: {reason}" for reason in refused.values())
     lines.extend(f"not kept: {reason}" for reason in dropped_inputs(sent.files, result))
+    skill_changes = dropped_skill_changes(result)
+    if skill_changes:
+        lines.append(f"not kept: {skill_changes}")
     if kept:
-        lines.append("A written file stays in the working directory; file_draft puts it into the project when asked.")
+        lines.append(
+            "A written file stays in the working directory, unseen by the person: present_draft shows one they "
+            "asked for or will use; file_draft puts it into the project when asked."
+        )
     return "\n".join(lines)
 
 
@@ -291,28 +326,90 @@ async def execute(
     timeout_seconds: int = 0,
     tools: dict[str, Any] | None = None,
 ) -> str:
+    report, _ = await execute_reported(
+        runner_url, code, documents=documents, data=data, timeout_seconds=timeout_seconds, tools=tools
+    )
+    return report
+
+
+FAILED_RUNS = frozenset({"error", "timeout"})
+
+
+async def execute_or_raise(runner_url: str, code: str, **kwargs: Any) -> str:
+    report, failed = await execute_reported(runner_url, code, **kwargs)
+    if failed:
+        raise ReportedFailure(report)
+    return report
+
+
+async def execute_reported(
+    runner_url: str,
+    code: str,
+    *,
+    documents: list[str] | None = None,
+    data: list[str] | None = None,
+    timeout_seconds: int = 0,
+    tools: dict[str, Any] | None = None,
+) -> tuple[str, bool]:
     facts = RunFacts.of(code, documents, data)
     try:
-        return await _execute(
+        report = await _execute(
             facts, runner_url, code, list(documents or []), list(data or []), timeout_seconds, dict(tools or {})
         )
     finally:
         record_run(facts)
+    return report, facts.status in FAILED_RUNS
+
+
+MAX_DATA_PER_RUN = 10
+
+NO_SCRATCH_RESULT = "No result at {path} in this conversation. Pass the path exactly as the tool result printed it."
+
+
+async def _stage_scratch(sent: _Sent, conversation_id: str, paths: list[str]) -> None:
+    store = await get_draft_store()
+    for path in dict.fromkeys(paths):
+        body = await read_scratch(store, conversation_id, path)
+        if body is None:
+            raise _Refusal(NO_SCRATCH_RESULT.format(path=path), "unknown_data")
+        staged = unique_input_path(path, {**sent.existing, **sent.files})
+        sent.files[staged] = body
+        sent.data.append((path, staged))
 
 
 async def _with_data(sent: _Sent, conversation_id: str, data: list[str]) -> _Sent:
-    try:
-        handed = await hand_over(conversation_id, data, sent.files)
-    except DataRefused as refused:
-        raise _Refusal(str(refused), refused.code) from refused
-    for entry in handed:
-        sent.files[entry.path] = entry.data
-        sent.data.append((entry.reference, entry.path))
-        sent.documents.append((entry.about, None))
+    paths = [entry.strip() for entry in data if entry.strip()]
+    if len(dict.fromkeys(paths)) > MAX_DATA_PER_RUN:
+        raise _Refusal(
+            f"A run takes at most {MAX_DATA_PER_RUN} tool results; {len(paths)} were named. Name fewer.",
+            "too_many_data",
+        )
+    unknown = next((path for path in paths if not is_scratch_path(path)), None)
+    if unknown is not None:
+        raise _Refusal(NO_SCRATCH_RESULT.format(path=unknown), "unknown_data")
+    await _stage_scratch(sent, conversation_id, paths)
     if sum(len(body) for body in sent.files.values()) > MAX_INPUT_BYTES:
         raise _Refusal(
             "The files and data for this run exceed 50 MB. Hand over fewer or narrower results.", "too_large"
         )
+    return sent
+
+
+async def _with_skills(sent: _Sent) -> _Sent:
+    runtime = current_skills()
+    if runtime is None:
+        return sent
+    folders, failed = await asyncio.to_thread(runtime.run_folders)
+    used = sum(len(body) for body in sent.files.values())
+    for name, files in folders.items():
+        size = sum(len(body) for body in files.values())
+        if used + size > MAX_INPUT_BYTES:
+            sent.skills_left_out[name] = f"its {size_text(size)} do not fit beside this run's other inputs"
+            continue
+        sent.files.update({f"{SKILLS_DIR}{name}/{path}": body for path, body in files.items()})
+        sent.skills.append(name)
+        used += size
+    sent.skills_left_out.update(failed)
     return sent
 
 
@@ -324,7 +421,9 @@ def _unavailable(exc: RunnerUnavailable, tools: CodeTools) -> str:
             f"The run broke off: {exc}. Its tool calls before that did take place; run it again only for what is "
             "missing, and do not repeat a write listed here.",
             tools.summary(),
+            *tools.failed(),
             *tools.proposed(),
+            *tools.cited(),
         ]
     )
 
@@ -362,24 +461,24 @@ async def _execute(
     async with _lock(conversation_id):
         backend = await get_draft_backend(conversation_id)
         try:
-            sent = await _with_data(await _inputs(backend, documents), conversation_id, data)
+            sent = await _with_skills(await _with_data(await _inputs(backend, documents), conversation_id, data))
         except _Refusal as refusal:
             facts.stop("refused", refusal.code)
             return f"Nothing was run. {refusal}"
         facts.sent(sent.files, timeout_s)
         stale = await changed_in_project(backend, [_to_drafts(path) for path in sent.files if path in sent.existing])
         progress = FileRunProgress.begin(code, sent.existing, sent.documents)
-        callable_here = CodeTools(tools)
+        callable_here = CodeTools(tools, conversation_id)
         try:
             result = await _run(runner_url, code, sent, timeout_s, callable_here)
         except RunnerUnavailable as exc:
-            facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
+            facts.called(callable_here)
             logger.warning("execute: %s", exc)
             facts.stop("unavailable", exc.code)
             progress.finish("unavailable", kept=[], elapsed_ms=0)
             return _unavailable(exc, callable_here)
         facts.ran(result.status, result.duration_ms, result.stderr)
-        facts.called(callable_here.calls, callable_here.failures, len(callable_here.proposals))
+        facts.called(callable_here)
         if await is_erased(conversation_id):
             facts.stop("refused", "erased")
             return NO_CONVERSATION
@@ -390,8 +489,9 @@ async def _execute(
             facts.stop("refused", "erased")
             return NO_CONVERSATION
         facts.kept, facts.files_refused = kept, len(refused)
+        shown = await callable_here.after_the_run()
         progress.finish(
             result.status, kept=kept, elapsed_ms=result.duration_ms, value=result.value, refused=tuple(refused)
         )
-    later = [*(f"removed from the working directory: {path}" for path in removed), *stale]
+    later = [*shown, *(f"removed from the working directory: {path}" for path in removed), *stale]
     return "\n".join([_report(result, sent, kept, refused, callable_here), *later])

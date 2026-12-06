@@ -53,6 +53,7 @@ def emit_draft_card(
     filed_at_version: int = 0,
     derived_from: dict[str, str] | None = None,
     removed: bool = False,
+    view: bool = False,
 ) -> bool:
     registry = get_card_registry()
     if registry is None:
@@ -72,6 +73,7 @@ def emit_draft_card(
             derived_from_document_id=derived.get("document_id"),
             derived_from_name=derived.get("name"),
             removed=removed,
+            view=view,
         ),
     }
     try:

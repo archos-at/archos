@@ -6,7 +6,7 @@ export const FIXTURE: FileItem = {
   filename: 'Brandschutzkonzept_Wohnbau-Nord_Gebaeudeklasse-4.pdf',
   displayName: null,
   fileSize: 4_820_000,
-  contentType: 'image/png',
+  contentType: 'application/pdf',
   status: 'ready',
   folderId: null,
   createdAt: '2026-06-14T09:00:00Z',

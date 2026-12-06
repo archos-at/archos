@@ -19,6 +19,9 @@ from langgraph.store.base import Item
 from agent.common import is_postgres_dsn
 
 from .cards import emit_draft_card
+from .draft_legacy import DRAFT_ROOT
+from .draft_legacy import LEGACY_DRAFT_ROOT
+from .draft_legacy import rename_legacy_draft_keys
 from .draft_values import BASE64
 from .draft_values import DERIVED_FROM_KEY
 from .draft_values import derived_from_value
@@ -27,10 +30,6 @@ from .draft_values import stored_bytes
 from .draft_values import stored_size
 
 logger = logging.getLogger(__name__)
-
-DRAFT_ROOT = "/drafts/"
-
-LEGACY_DRAFT_ROOT = "/entwuerfe/"
 
 MAX_DRAFT_BYTES = 256 * 1024
 
@@ -54,7 +53,13 @@ FILED_AS_REVISION = "revision"
 
 MADE_BY_KEY = "made_by"
 
+PRESENTED_KEY = "presented"
+
+PRESENTED_TITLE_KEY = "presented_title"
+
 MADE_BY_RUN = "execute"
+
+MADE_BY_VIEW = "view"
 
 _DRAFT_ROOT_BARE = DRAFT_ROOT.rstrip("/")
 
@@ -113,8 +118,40 @@ def filing_from_value(value: dict) -> dict[str, str]:
 
 
 def own_keys(value: dict) -> dict:
-    keys = (*FILING_KEYS, FILED_AT_DRAFT_VERSION_KEY, FILED_KIND_KEY, MADE_BY_KEY, DERIVED_FROM_KEY)
+    keys = (
+        *FILING_KEYS,
+        FILED_AT_DRAFT_VERSION_KEY,
+        FILED_KIND_KEY,
+        MADE_BY_KEY,
+        DERIVED_FROM_KEY,
+        PRESENTED_KEY,
+        PRESENTED_TITLE_KEY,
+    )
     return {key: value[key] for key in keys if key in value}
+
+
+def is_presented(value: dict) -> bool:
+    return bool(value.get(PRESENTED_KEY)) or bool(filing_from_value(value))
+
+
+def show_draft(file_path: str, value: dict, *, removed: bool = False) -> bool:
+    if not is_presented(value):
+        return False
+    binary = value.get("encoding") == BASE64 or value.get(MADE_BY_KEY) == MADE_BY_RUN
+    raw = value.get("content")
+    text = "\n".join(raw) if isinstance(raw, list) else str(raw or "")
+    return emit_draft_card(
+        path=file_path,
+        content="" if binary else text,
+        version=int(value.get(VERSION_KEY) or 1),
+        filing=filing_from_value(value),
+        title=str(value.get(PRESENTED_TITLE_KEY) or "") or None,
+        size=stored_size(value) if binary else None,
+        filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
+        derived_from=derived_from_value(value),
+        removed=removed,
+        view=value.get(MADE_BY_KEY) == MADE_BY_VIEW,
+    )
 
 
 def filing_record(body: dict) -> dict[str, str]:
@@ -296,16 +333,8 @@ class DraftBackend(StoreBackend):
         if item is None:
             return
         value = {**item.value, **own, VERSION_KEY: version}
-        filing = filing_from_value(value)
         store.put(namespace, file_path, value)
-        emit_draft_card(
-            path=file_path,
-            content=str(value.get("content") or ""),
-            version=version,
-            filing=filing,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-        )
+        show_draft(file_path, value)
 
     async def _arecord(self, file_path: str, version: int, own: dict) -> None:
         store = self._get_store()
@@ -314,16 +343,8 @@ class DraftBackend(StoreBackend):
         if item is None:
             return
         value = {**item.value, **own, VERSION_KEY: version}
-        filing = filing_from_value(value)
         await store.aput(namespace, file_path, value)
-        emit_draft_card(
-            path=file_path,
-            content=str(value.get("content") or ""),
-            version=version,
-            filing=filing,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-        )
+        show_draft(file_path, value)
 
     async def arecord_filing(
         self,
@@ -457,20 +478,43 @@ class DraftBackend(StoreBackend):
             MADE_BY_KEY: MADE_BY_RUN,
         }
         await store.aput(namespace, file_path, value)
-        self._card(file_path, value, size=len(data))
+        show_draft(file_path, value)
         return None
 
-    def _card(self, file_path: str, value: dict, *, size: int, removed: bool = False) -> None:
-        emit_draft_card(
-            path=file_path,
-            content="",
-            version=int(value.get(VERSION_KEY) or 1),
-            filing=filing_from_value(value),
-            size=size,
-            filed_at_version=int(value.get(FILED_AT_DRAFT_VERSION_KEY) or 0),
-            derived_from=derived_from_value(value),
-            removed=removed,
-        )
+    async def ashow(self, file_path: str, content: str, title: str) -> str | None:
+        text = normalize_draft_text(content)
+        refusal = path_refusal(file_path) or _root_write_refusal(file_path)
+        if refusal is not None:
+            return refusal
+        usage = await self.ausage(file_path)
+        if usage.content is not None and usage.made_by != MADE_BY_VIEW:
+            return (
+                f"Cannot show a view at {file_path} because a file already exists there. "
+                "Pick another path for the view."
+            )
+        stored = draft_bytes(usage.content) if usage.content is not None else 0
+        refusal = ceiling_refusal(usage.total_bytes - stored + draft_bytes(text), file_path)
+        if refusal is not None:
+            return refusal
+        own = {**(await self._aown(file_path)), MADE_BY_KEY: MADE_BY_VIEW}
+        result = await super().awrite(file_path, text)
+        if result.error is not None:
+            return result.error
+        await self._arecord(file_path, usage.version + 1, {**own, PRESENTED_KEY: True, PRESENTED_TITLE_KEY: title})
+        return None
+
+    async def apresent(self, file_path: str, title: str = "") -> dict | None:
+        store = self._get_store()
+        namespace = self._get_namespace()
+        item = await store.aget(namespace, file_path)
+        if item is None:
+            return None
+        value = {**item.value, PRESENTED_KEY: True}
+        value.pop(PRESENTED_TITLE_KEY, None)
+        value.update({PRESENTED_TITLE_KEY: title} if title else {})
+        await store.aput(namespace, file_path, value)
+        show_draft(file_path, value)
+        return value
 
     async def aremove(self, file_path: str, *, version: int | None = None) -> bool:
         store = self._get_store()
@@ -481,7 +525,7 @@ class DraftBackend(StoreBackend):
         if version is not None and int(existing.value.get(VERSION_KEY) or 0) != version:
             return False
         await store.adelete(namespace, file_path)
-        self._card(file_path, existing.value, size=stored_size(existing.value), removed=True)
+        show_draft(file_path, existing.value, removed=True)
         return True
 
     async def aversions(self, paths: list[str]) -> dict[str, int]:
@@ -528,31 +572,6 @@ async def _build_store(dsn: str) -> BaseStore:
     await rename_legacy_draft_keys(store)
     logger.info("Chat working directory on Postgres store (shared checkpoint pool).")
     return store
-
-
-async def rename_legacy_draft_keys(store: BaseStore) -> int:
-    pool = getattr(store, "conn", None)
-    if pool is None or not hasattr(pool, "connection"):
-        return 0
-    prefix_len = len(LEGACY_DRAFT_ROOT) + 1
-    statement = (
-        "UPDATE store SET key = %(new)s || substr(key, %(cut)s) "
-        "WHERE prefix LIKE 'conversation.%%.drafts' AND key LIKE %(like)s "
-        "AND NOT EXISTS (SELECT 1 FROM store twin WHERE twin.prefix = store.prefix "
-        "AND twin.key = %(new)s || substr(store.key, %(cut)s))"
-    )
-    try:
-        async with pool.connection() as conn:
-            cursor = await conn.execute(
-                statement, {"new": DRAFT_ROOT, "cut": prefix_len, "like": f"{LEGACY_DRAFT_ROOT}%"}
-            )
-            moved = cursor.rowcount or 0
-    except Exception:
-        logger.warning("Could not rename legacy draft keys; they stay readable under their old root", exc_info=True)
-        return 0
-    if moved:
-        logger.info("Moved %d draft keys from %s to %s", moved, LEGACY_DRAFT_ROOT, DRAFT_ROOT)
-    return moved
 
 
 async def get_draft_store(dsn: str | None = None) -> BaseStore:

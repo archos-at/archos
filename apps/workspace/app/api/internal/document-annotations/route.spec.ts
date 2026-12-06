@@ -1,9 +1,11 @@
+import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/api/internal-envelope', () => ({
@@ -95,7 +97,9 @@ import { recordAuditEvent, type AuditEventInput } from '@/lib/audit/service'
 import { expectRegistered } from '@/test-utils/audit'
 import type { AgentChangeRow } from '@/lib/db/schema/piloti-changes'
 import { isAgentKind } from '@/lib/agent-kind'
+import { findingLinkGroupId } from '@/lib/annotations/mark-values'
 import { POST } from './route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 const SECRET = 'test-internal-token-annotations'
 const DOC_ID = '11111111-1111-4111-8111-111111111111'
@@ -154,6 +158,7 @@ beforeEach(() => {
   vi.mocked(listAnnotationsForAgent).mockResolvedValue({ documentId: DOC_ID, annotations: [] })
   vi.mocked(proposeAnnotations).mockResolvedValue({
     annotations: [{ id: 'ann_1', number: 4, ...PROPOSAL }] as never,
+    notRaised: [],
   })
 })
 
@@ -172,6 +177,19 @@ describe('POST /api/internal/document-annotations', () => {
     await expect(response.json()).resolves.toMatchObject({ documentName: 'Grundriss EG.pdf' })
   })
 
+  it('joins findings the agent links with one label into one group of this conversation, and passes a plain mark as it came', async () => {
+    const response = await post({
+      op: 'propose',
+      proposals: [{ ...PROPOSAL, finding: 'deviation', link: 'balcony-east' }, PROPOSAL],
+    })
+
+    expect(response.status).toBe(200)
+    expect(proposeAnnotations).toHaveBeenCalledWith(SESSION, DOC_ID, [
+      { ...PROPOSAL, finding: 'deviation', findingGroupId: findingLinkGroupId('org_1', 'conv_1', 'balcony-east') },
+      PROPOSAL,
+    ])
+  })
+
   it('proposes on the subject, as the agent for the asker, and says which numbers it took', async () => {
     const response = await post({ op: 'propose', proposals: [PROPOSAL] })
 
@@ -180,7 +198,10 @@ describe('POST /api/internal/document-annotations', () => {
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       proposed: [{ id: 'ann_1', number: 4, page: 1, shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.1, points: null, reading: null, kind: 'defect', body: PROPOSAL.body }],
+      notRaised: [],
     })
   })
 
@@ -343,6 +364,8 @@ describe('POST /api/internal/document-annotations', () => {
       await expect(response.json()).resolves.toEqual({
         documentId: DOC_ID,
         documentName: 'Grundriss EG.pdf',
+        documentProjectId: 'proj_1',
+        documentShelf: 'project',
         peers: [
           {
             name: 'Anna Berger',
@@ -418,6 +441,8 @@ const NOTE = 'Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.
 let marks: Map<string, AnnotationRecord>
 
 const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
+  ...noRoundFacts(),
+  ...onAPage(),
   id: MARK_ID,
   organizationId: 'org_1',
   documentId: DOC_ID,
@@ -434,6 +459,11 @@ const record = (patch: Partial<AnnotationRecord> = {}): AnnotationRecord => ({
   kind: 'defect',
   body: 'Laufbreite im Treppenhaus unter 1,20 m.',
   basis: null,
+  finding: null,
+  findingGroupId: null,
+  findingSubject: null,
+  setAsideReason: null,
+  setAsideNote: null,
   authorKind: 'person',
   status: 'open',
   assigneeUserId: null,
@@ -503,6 +533,7 @@ function fakeRepository() {
   vi.mocked(insertAnnotationReply).mockImplementation(async (input) => {
     const current = marks.get(input.annotationId)
     const reply: DocumentAnnotationReplyRow = {
+      ...writtenHere(),
       id: `reply_${current?.replies.length ?? 0}`,
       createdAt: NOW,
       ...input,
@@ -538,7 +569,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
 
     expect(response.status).toBe(200)
     expect(insertDocumentAnnotations).toHaveBeenCalledWith(
-      expect.objectContaining({ authorKind: 'agent', createdBy: 'user_1', acceptedBy: 'user_1' })
+      expect.objectContaining({ authorKind: 'agent', createdBy: 'user_1', acceptedBy: 'user_1' }),
+      expect.any(Function)
     )
     const body = await response.json()
     expect(body).toMatchObject({ documentId: DOC_ID, created: [{ number: 10, kind: 'defect', body: PROPOSAL.body }] })
@@ -564,6 +596,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       annotationId: MARK_ID,
       number: 4,
       status: 'resolved',
@@ -742,6 +776,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
     await expect(response.json()).resolves.toEqual({
       documentId: DOC_ID,
       documentName: 'Grundriss EG.pdf',
+      documentProjectId: 'proj_1',
+      documentShelf: 'project',
       annotationId: MARK_ID,
       number: 4,
       body: 'Laufbreite im Treppenhaus unter 1,20 m.',
@@ -823,6 +859,7 @@ describe('POST /api/internal/document-annotations — what a turn changed is rec
   it('records each proposal the agent made as a create, and tells attention of a mark', async () => {
     vi.mocked(proposeAnnotations).mockResolvedValue({
       annotations: [{ ...record({ id: 'ann_1', status: 'proposed', authorKind: 'piloti' }) }] as never,
+      notRaised: [],
     })
 
     await post({ op: 'propose', answerMessageId: ANSWER, proposals: [PROPOSAL] })
@@ -1024,6 +1061,7 @@ describe('POST /api/internal/document-annotations — what a turn changed is in 
   it('records each proposed mark, a delete, and a reply as `reply`, none with what it says', async () => {
     vi.mocked(proposeAnnotations).mockResolvedValue({
       annotations: [record({ id: 'ann_1', number: 11, status: 'proposed', authorKind: 'piloti' }), record({ id: 'ann_2', number: 12, status: 'proposed', authorKind: 'piloti' })] as never,
+      notRaised: [],
     })
     await post({ op: 'propose', answerMessageId: ANSWER, proposals: [PROPOSAL, PROPOSAL] })
     marks.set(MARK_ID, record({ createdBy: 'user_1' }))

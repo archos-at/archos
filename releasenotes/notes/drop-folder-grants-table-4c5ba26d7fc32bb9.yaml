@@ -1,0 +1,6 @@
+---
+# area: administration
+# date: 2026-12-01
+operators:
+  - >
+    The old folder role lists (project_folder_grants) are dropped by migration 0273, together with the carry-over script and its Compose step; a Compose install still on data from before migration 0128 runs the carry-over from an older checkout before it upgrades. An image rollback past this release fails on saving a folder's access, so roll forward instead.

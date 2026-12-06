@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-09-28
 fixes:
   - >
     Deep research runs that have stopped now show as ended, including those

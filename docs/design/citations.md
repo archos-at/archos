@@ -222,7 +222,7 @@ Severity: **S1** an architect sees a wrong or unusable citation; **S2** degraded
 |---|---|---|---|
 | G25 | E15 | The web screen withholds only a `.pdf` whose name or title matches an OIB pattern, and the product's own domains (`common/web_sources.py:66-78`). Mirrors of law (jusline.at, gesetzefinden.at), HTML pages of the OIB, Länder copies of OIB PDFs under other names, and copies of any ÖNORM pass. Observed live. **V + L** | S1 |
 | G26 | E2 | For a tool without a parser the extractor registers **every URL in the output** as a citable source (`citations/extraction.py:311-332`), including links inside a page's body that the turn never fetched. **V** | S1 |
-| G27 | E13 | "No binding claim before publication" is held by prompt alone (`chat_static.md:19-20`, `knowledge_context.gate_note`). The chip is fail-closed (`roles.py`, good), prose and cards are not. Observed live twice. **V + L** | S1 |
+| G27 | E13 | "No binding claim before publication" is held by prompt alone (`chat_static_deep.md:19-20`, `knowledge_context.gate_note`). The chip is fail-closed (`roles.py`, good), prose and cards are not. Observed live twice. **V + L** | S1 |
 | G28 | E17 | URL vetting on source lines: drops IPv4 literals, shorteners, non-http schemes (`citations/sanitize.py:245-265`). Plain `http`, IPv6 literals, `localhost` and internal names pass; nothing checks that a web source still resolves. Observed: an `http://` OIB link. **V + L** | S2 |
 | G29 | E17 | `GET /api/knowledge-base/documents/[fileName]` is `sessionOnly` (`app/api/knowledge-base/documents/[fileName]/route.ts:17-22`) and forwards to `/v1/oib/documents/{name}`, which serves any file the corpus lists (`agent-host/routes/oib.py:225-245`). No entitlement, country or release check. That it reaches unreleased (`ZZ`), other-country and draft uploads is the first review's claim; the missing check is **V**, the specific file classes **I**. | S2 |
 | G30 | E5 | Links are document level. The in-app link is `?cite=` on the asker's thread (`citations/deep-link.ts`); there is no public `#page=` or ELI-paragraph address on any citation, although the use carries `sourceUrl`. EU law has records (`configs/knowledge-packs/eu.json`) and no text source in the repo (no EUR-Lex/CELEX reader), so an EU citation can open nothing. **V** | S2 |
@@ -265,7 +265,7 @@ agent, wire, store, UI. A passage read at a legal database gets its role and can
 | A retrieved passage | `GroundingHit.work_id`, `edition_id`, `public_url`, `revision` as record fields the model never reads. A corpus point's edition is its `knowledge_edition_id`; a legal-database passage's work is the one whose record carries the identifier the source's own record reads off the document (`identifiers` in the source record, `use_for_source_ref`); an office or project document states the index and day its name carries | `common/grounding_block.py`, `knowledge-layer/src/knowledge_layer/search/grounding_hits.py`, `ris-adapter/src/ris_adapter/lookup/render.py`, `public-sources/src/public_sources/source.py` |
 | The registry | `SourceEntry` keeps them, through the session cache too, and stamps `retrieved_at` once on a source read live | `citations/entries.py`, `registry.py`, `session.py` |
 | Role | By id against the turn's uses. URL and host matching is deleted. One bridge stays for a corpus point indexed before the mark: its file name, compared whole with the names the edition's records list | `citations/roles.py` |
-| The wire | `role`, `role_qualifier`, `work_id`, `edition_id`, `designation`, `edition_label`, `route`, `role_since`, `as_of`, `last_checked_at`, `freshness`, `role_labels`, `language`, `text_status`, `public_url`, `retrieved_at`, `revision` | `citations/wire.py` |
+| The wire | `role`, `role_qualifier`, `work_id`, `edition_id`, `designation`, `edition_label`, `route`, `role_since`, `as_of`, `last_checked_at`, `freshness`, `role_labels`, `language`, `text_status`, `public_url`, `retrieved_at`, `revision`, and `site_name`: the name the legal database's record gives itself (`lookup.wording.source`) when the link opens on one of its hosts, so the peek reads "In RIS öffnen" there and "Auf <host> öffnen" anywhere else | `citations/wire.py`, `common/web_sources.py` (`source_name_at`) |
 | Store and UI | One schema for the live wire, the browser's stored payload and the BFF's (`shared/citation-line.ts`); `CitationSource.line` and `CitedDocument.line` carry it; a passage cited by its key opens at its public address | `ui/features/chat/lib/wire-citation.ts`, `citations/persistence.ts`, `citations/target.ts`, `bff/conversations/agent-answer-metadata.ts` |
 | The record of an answer | `message_edition_uses` is chosen by the cited sources' record ids, so a law read live is recorded too | `bff/base-knowledge/context/edition-uses.ts` |
 
@@ -371,9 +371,21 @@ was the project's file, not the platform's. Ingest sets no class on a user's upl
 it guards the step where recognising a norm in the project's files sets one. The class still narrows a search;
 only the lane, and with it the kind and the building-law checks that read the kind, follow the shelf.
 
-*Not yet, and why.* The Word export (`bff/answer-export/citations.ts`), the copy-answer Markdown
-(`lib/answer-markdown.ts`) and the peek still label a source from i18n ("S. {page}") rather than the line:
-moving them changes what they print today, so each is its own change against this fixture. The style chosen
+*The sources list on every surface (2026-12-03).* The Word and PDF export (`bff/answer-export/citations.ts`,
+`bff/pdf/report-document.ts`), the plain and with-sources copy and the share text (`lib/answer-markdown.ts`),
+the answer text an outside agent reads (`bff/agent-asks/answer-text.ts`, `bff/conversations/messages-for-agent.ts`,
+which asks for the citations itself and drops them again when the caller did not) and the door evidence label a
+source through one function, `sourceLabel` in `apps/workspace/shared/citation-sources.ts`: the line above,
+fed the source's title, edition, clause and page from the stored `metadata.citations`, never its stored file
+name (a title that is a file name or carries a hash falls back to the designation, then to "untitled"). Each
+surface drops the model's own `## Quellen` lines, numbered or bulleted (`splitReportSources` with
+`unnumbered`), and writes that list, numbered by the `[N]` the prose wrote, a source without `[N]` with every
+page it was cited on;
+the model's lines stay only for an answer stored without citations. `shared/citation-sources.spec.ts` feeds one answer
+with hashed file names through every surface and fails on a file name or a hash.
+
+*Not yet, and why.* The peek still labels a source from i18n ("S. {page}") rather than the line: moving it
+changes what it prints today, so it is its own change against this fixture. The style chosen
 is the office's home country's, not the source's: an EU or a foreign source is written in the office's form
 until a citation carries its work's country. "Abs." with dots (decision 1) and the law's Fundstelle with
 "idF" are revisions of Austria's record, not code, once a law's locus arrives as units rather than text (the

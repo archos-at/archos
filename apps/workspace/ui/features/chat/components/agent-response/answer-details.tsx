@@ -24,6 +24,7 @@ export interface AnswerDetailsProps {
   answerConfidenceReason?: string
   confidenceCheck?: ConfidenceCheck
   answerConfidenceVersion?: 1 | 2
+  confidencePending?: true
   skillsActivated?: string[]
   skillsHidden?: string[]
   showReasoning?: boolean
@@ -114,6 +115,7 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
   answerConfidenceReason,
   confidenceCheck,
   answerConfidenceVersion,
+  confidencePending,
   skillsActivated,
   skillsHidden,
   showReasoning,
@@ -139,6 +141,7 @@ export const AnswerDetailsBody = memo(function AnswerDetailsBody({
           reason={answerConfidenceReason}
           check={confidenceCheck}
           version={answerConfidenceVersion}
+          pending={confidencePending}
         />
       )}
       <SkillsUsedDisclosure

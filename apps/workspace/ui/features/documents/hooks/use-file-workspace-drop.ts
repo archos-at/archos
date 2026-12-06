@@ -23,7 +23,7 @@ export function useFileWorkspaceDrop({
   const { canManage } = shelf
   const { selectedFolderId, search, tree } = state
   const { folders } = tree
-  const { handleUpload, dropInFolder, fileDraggingRef, writableHere } = changes
+  const { handleUpload, dropInFolder, copyItems, fileDraggingRef, writableHere } = changes
   const onDroppedHere = useCallback(
     (dropped: File[], info: DropInfo) => handleUpload(dropped, { info }),
     [handleUpload]
@@ -57,7 +57,7 @@ export function useFileWorkspaceDrop({
 
   const levelDrop = useFolderDropTarget({
     folderId: selectedFolderId,
-    onDropDocument: (documentId, folderId) => void dropInFolder(documentId, folderId),
+    onDropDocument: (items, folderId, how) => void (how === 'copy' ? copyItems(items, folderId) : dropInFolder(items, folderId)),
     onDropFolder: (folderId, parentId) => void tree.move(folderId, parentId),
     disabled: !canManage || search.query.trim() !== '' || search.semantic.active,
     refusal: writableHere ? null : t('workspace.dropRefusedHere'),

@@ -1,0 +1,31 @@
+---
+# area: documents
+# date: 2026-12-02
+improvements:
+  - >
+    Selecting files works the way it does on your computer: Esc clears the
+    selection, Ctrl+A (Cmd+A on a Mac) selects every file in the folder, and a
+    click on an empty spot clears it. With a file open, Ctrl-click on a second
+    one selects both.
+  - >
+    After moving several files at once, the message offers „Rückgängig“, which
+    puts each file back where it was.
+  - >
+    With a file open beside the list, the up and down arrow keys show the next
+    or previous file.
+  - >
+    Folders are sorted the way they are numbered, so „Plan 2“ comes before
+    „Plan 10“.
+  - >
+    If you try to close or reload the page while files are still uploading,
+    you are asked first.
+  - >
+    Deleting a folder asks in the app's own dialog instead of a browser pop-up.
+fixes:
+  - >
+    On a phone, pressing and holding a file opened two menus on top of each
+    other. Only the file's menu opens now.
+features:
+  - >
+    A file's menu has „Link kopieren“ and „In neuem Tab öffnen“. The link
+    opens the file in its folder.

@@ -47,7 +47,7 @@ def test_the_shipped_register_is_found_and_names_the_latent_vendors() -> None:
     found = register_dir()
     assert found is not None
     ids = {vendor.id for vendor in latent_vendors(found)}
-    assert {"modal", "serper", "jina", "wandb", "langsmith"} <= ids
+    assert {"serper", "jina", "wandb", "langsmith"} <= ids
 
 
 def test_a_token_file_switches_a_latent_vendor_on(tmp_path: Path) -> None:

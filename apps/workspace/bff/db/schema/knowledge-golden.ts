@@ -1,5 +1,5 @@
 import { bigint, boolean, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import type { GoldenCaseContext, GoldenCaseExpected, GoldenCaseMustNot, GoldenCaseResult } from '@/lib/base-knowledge/wire/golden-case'
+import type { GoldenCaseContext, GoldenCaseExpected, GoldenCaseMustNot, GoldenCaseResult, GoldenFollowUp, GoldenTurnResult } from '@/lib/base-knowledge/wire/golden-case'
 
 export const knowledgeGoldenCaseRevisions = pgTable('knowledge_golden_case_revisions', {
   revisionId: uuid('revision_id').primaryKey(),
@@ -10,6 +10,7 @@ export const knowledgeGoldenCaseRevisions = pgTable('knowledge_golden_case_revis
   context: jsonb('context').$type<GoldenCaseContext>().notNull(),
   expected: jsonb('expected').$type<GoldenCaseExpected>().notNull(),
   mustNot: jsonb('must_not').$type<GoldenCaseMustNot[]>().notNull(),
+  followUps: jsonb('follow_ups').$type<GoldenFollowUp[]>().notNull().default([]),
   tags: text('tags').array().notNull(),
 })
 
@@ -38,6 +39,7 @@ export const knowledgeGoldenRunCases = pgTable(
     passed: boolean('passed'),
     result: jsonb('result').$type<GoldenCaseResult>(),
     failure: text('failure'),
+    turns: jsonb('turns').$type<GoldenTurnResult[]>().notNull().default([]),
   },
   (table) => [primaryKey({ columns: [table.runId, table.recordId] })],
 )

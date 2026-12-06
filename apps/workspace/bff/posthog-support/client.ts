@@ -83,8 +83,21 @@ const threadMessageSchema = z
     author_name: z.string().nullish().catch(null),
     is_private: z.boolean().catch(true),
     created_at: z.string(),
+    rich_content: z.unknown().optional(),
   })
   .passthrough()
+
+function richContentImageSources(node: unknown): string[] {
+  if (typeof node !== 'object' || node === null) return []
+  const { type, attrs, content } = node as { type?: unknown; attrs?: { src?: unknown }; content?: unknown }
+  const own = type === 'image' && typeof attrs?.src === 'string' && /^https?:\/\//.test(attrs.src) ? [attrs.src] : []
+  return [...own, ...(Array.isArray(content) ? content.flatMap(richContentImageSources) : [])]
+}
+
+function withRichContentImages(content: string, richContent: unknown): string {
+  const missing = richContentImageSources(richContent).filter((src) => !content.includes(src))
+  return [content, ...missing.map((src) => `![](${src})`)].filter(Boolean).join('\n\n')
+}
 
 const ticketsUrl = (config: PosthogSupportConfig): string =>
   `${config.appHost}/api/projects/${config.projectId}/conversations/tickets/`
@@ -97,7 +110,7 @@ const privateHeaders = (config: PosthogSupportConfig): Record<string, string> =>
   Accept: 'application/json',
 })
 
-async function send(
+export async function send(
   fetchImpl: typeof fetch,
   what: string,
   url: string,
@@ -305,7 +318,7 @@ export async function listCustomerVisibleMessages(
         id: row.id,
         author,
         authorName: author === 'team' ? (row.author_name ?? null) : null,
-        content: row.content ?? '',
+        content: withRichContentImages(row.content ?? '', row.rich_content),
         createdAt: row.created_at,
       },
     ]

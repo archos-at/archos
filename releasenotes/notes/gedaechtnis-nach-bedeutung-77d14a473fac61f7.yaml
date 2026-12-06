@@ -1,5 +1,6 @@
 ---
 # area: office-knowledge
+# date: 2026-10-08
 fixes:
   - >
     Piloti now searches project memory by meaning, not only by shared words, and

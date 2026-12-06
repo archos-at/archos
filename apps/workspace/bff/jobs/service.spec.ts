@@ -11,7 +11,7 @@ vi.mock('@/lib/authz/projects', () => ({
 
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
-  requireSkillsEnabled: vi.fn().mockReturnValue(null),
+  requireAutomationEnabled: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('@/lib/conversations/repository', () => ({
@@ -107,7 +107,7 @@ vi.mock('./backend-client', async (importActual) => {
 })
 
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
+import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { resolveConversationContext } from '@/lib/conversation-context'
@@ -224,7 +224,7 @@ function runRow(overrides: Partial<TaskRun> = {}): TaskRun {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin' } as never)
-  vi.mocked(requireSkillsEnabled).mockReturnValue(null)
+  vi.mocked(requireAutomationEnabled).mockReturnValue(null)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
   vi.mocked(findProjectInOrg).mockResolvedValue({ collectionName: 'proj_x', status: 'active' } as never)
   vi.mocked(resolveConversationContext).mockImplementation(async (_session, request) => {
@@ -327,7 +327,10 @@ describe('createJob', () => {
     })
 
     const insert = vi.mocked(repository.insertDefinition).mock.calls[0][0]
-    expect(resolveSkillSnapshot).toHaveBeenCalledWith('submission-check', 'org_1')
+    expect(resolveSkillSnapshot).toHaveBeenCalledWith('submission-check', 'org_1', {
+      userId: 'user_1',
+      projectId: '11111111-1111-4111-8111-111111111111',
+    })
     expect(insert.plan.skill).toEqual(skillSnapshot)
     expect(insert.plan.dataSources).toEqual(['knowledge_layer', 'ris', 'web'])
   })
@@ -507,6 +510,31 @@ describe('fireJob', () => {
     expect(repository.touchDefinitionLastRun).toHaveBeenCalledWith(DEFINITION, run.createdAt)
   })
 
+  it('names the attached skill in the prompt, as the chat composer does', async () => {
+    await fireJob(
+      definitionRow({ plan: { prompt: 'Prüf das', skill: skillSnapshot, dataSources: ['knowledge_layer'] } }),
+      'manual',
+      'user_1',
+    )
+
+    const submitted = vi.mocked(submitJob).mock.calls[0][0]
+    expect(submitted.input.startsWith('/submission-check Prüf das')).toBe(true)
+    expect(submitted.skills).toEqual(['submission-check'])
+  })
+
+  it('names the attached skill once when the prompt already invokes it', async () => {
+    await fireJob(
+      definitionRow({
+        plan: { prompt: '/submission-check Prüf das', skill: skillSnapshot, dataSources: ['knowledge_layer'] },
+      }),
+      'manual',
+      'user_1',
+    )
+
+    expect(vi.mocked(submitJob).mock.calls[0][0].input.startsWith('/submission-check Prüf das')).toBe(true)
+    expect(vi.mocked(submitJob).mock.calls[0][0].input).not.toContain('/submission-check /submission-check')
+  })
+
   it('gives the run a message in the definition thread and stores its id on the row', async () => {
     await fireJob(definitionRow(), 'schedule', 'scheduler')
 
@@ -632,6 +660,16 @@ describe('fireScheduledJob', () => {
     expect(vi.mocked(repository.insertRun).mock.calls[0][0]).toMatchObject({ status: 'skipped' })
   })
 
+  it('skips a schedule where the organization has skills but no task automation', async () => {
+    vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag === 'skills')
+
+    const result = await fireScheduledJob(definitionRow())
+
+    expect(result).toEqual({ fired: false, reason: 'feature-disabled' })
+    expect(isOrgFeatureEnabled).toHaveBeenCalledWith('task-automation', 'org_1')
+    expect(submitJob).not.toHaveBeenCalled()
+  })
+
   it('skips a schedule whose project is closed, visibly, and submits nothing (ADR-0090)', async () => {
     vi.mocked(findProjectInOrg).mockResolvedValueOnce({ collectionName: 'proj_x', status: 'closed' } as never)
 
@@ -698,7 +736,7 @@ describe('submitAgentRun', () => {
     title: 'Fluchtwege',
     prompt: 'Fluchtwege prüfen',
     skillSnapshot: null,
-    output: 'deep-research' as const,
+    output: 'chat' as const,
     dataSources: null,
     runId: 'run-7',
     conversationId: 's_conv',
@@ -799,7 +837,7 @@ describe('submitAgentRun', () => {
 
 describe('surfaces intentionally left to their own specs', () => {
   it('keeps the feature gate and API errors wired', () => {
-    expect(requireSkillsEnabled(session)).toBeNull()
+    expect(requireAutomationEnabled(session)).toBeNull()
     expect(ForbiddenError).toBeDefined()
     expect(BadRequestError).toBeDefined()
     expect(resolveSelectableSkills).toBeDefined()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,6 +14,9 @@ from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import document_file_query
 from agent.common.stored_file import names_several_documents
+from agent.drawings import kept_sorting
+from agent.drawings import sheet_kinds
+from agent.drawings import sheet_reading
 from agent.drawings.sheet_calibration import from_records
 from agent.drawings.sheet_scale import Calibration
 from agent.drawings.sheet_types import Sheet
@@ -32,6 +36,7 @@ CACHE_SHEETS = 12
 FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
+MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -67,6 +72,7 @@ class _Located:
     document_id: str | None
     version_id: str | None
     calibrations: tuple[Any, ...] = ()
+    sorting: Any = None
 
 
 async def load_sheet(document: str, page: int) -> LoadedSheet | str:
@@ -105,6 +111,7 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
     calibrations, unread = from_records(sheet, located.calibrations)
+    kept_sorting.restore(sheet, located.sorting, sheet_kinds.kept_kinds)
     return LoadedSheet(
         resolved.file_name,
         page,
@@ -136,13 +143,30 @@ def _read_once(reading: threading.Lock, key: _SheetKey, located: _Located, file_
     with reading:
         sheet = _cached(key)
         if sheet is None:
-            sheet = _read_sheet(_bytes(located), key[2], file_name)
+            data = _bytes(located)
+            sheet = _read_sheet(data, key[2], file_name)
+            _keep_page_render(sheet, data, key[2])
             _remember(key, sheet)
         return sheet
 
 
+def _keep_page_render(sheet: Sheet, data: bytes, page: int) -> None:
+    if len(data) <= MAX_RENDERED_PDF_BYTES:
+        sheet.memo[sheet_reading.PAGE_RENDER] = page_render(data, page)
+
+
+def page_render(data: bytes, page: int) -> Callable[[int], Any]:
+    def render(long_side: int) -> Any:
+        from knowledge_layer.sheet.page_images import render_page_grey
+
+        return render_page_grey(data, page, long_side)
+
+    return render
+
+
 def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
+    from knowledge_layer.sheet.figures import overstruck_glyphs
     from knowledge_layer.sheet.reader import SheetTooLarge
     from knowledge_layer.sheet.reader import read_sheet
 
@@ -157,7 +181,7 @@ def _read_sheet(data: bytes, page: int, file_name: str) -> Sheet:
         raise SheetUnavailableError(f"'{file_name}': {exc}.") from exc
     except Exception as exc:  # noqa: BLE001 - any reader fault is one sentence to the model
         raise SheetUnavailableError(f"Page {page} of '{file_name}' could not be read as a PDF page.") from exc
-    return sheet_from_plain(plain, group_figures(plain["characters"]))
+    return sheet_from_plain(plain, group_figures(plain["characters"]), overstruck_glyphs(plain["characters"]))
 
 
 def _cached(key: _SheetKey) -> Sheet | None:
@@ -225,6 +249,7 @@ def _locate(
         text("documentId"),
         text("versionId"),
         tuple(stored) if isinstance(stored, list) else (),
+        body.get("symbolSorting"),
     )
 
 

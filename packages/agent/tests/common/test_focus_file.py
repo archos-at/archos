@@ -9,27 +9,35 @@ from agent.common.focus_file import shelves_for_turn
 
 
 @pytest.mark.parametrize(
-    ("focus_shelf", "source_preset", "expected"),
+    ("source_preset", "expected"),
     [
-        ("session", "project", frozenset({"session", "base"})),
-        ("project", None, frozenset({"project", "session", "base"})),
-        ("office_shelf", None, frozenset({"office_shelf", "session", "base"})),
-        (None, "project", frozenset({"project", "session", "base"})),
-        (None, "office", frozenset({"office_shelf", "session", "base"})),
-        (None, "law", frozenset({"base"})),
-        (None, None, None),
-        ("bogus", "nope", None),
+        ("project", frozenset({"project", "session", "base"})),
+        ("office", frozenset({"office_shelf", "session", "base"})),
+        ("law", frozenset({"base"})),
+        (None, None),
+        ("nope", None),
     ],
 )
-def test_shelves_for_turn(focus_shelf, source_preset, expected):
-    assert shelves_for_turn(focus_shelf=focus_shelf, source_preset=source_preset) == expected
+def test_only_the_chosen_preset_narrows_the_shelves(source_preset, expected):
+    assert shelves_for_turn(source_preset=source_preset) == expected
 
 
-def test_set_turn_intent_from_file_shelf():
+@pytest.mark.parametrize("shelf", ["session", "project", "office_shelf"])
+def test_an_open_file_names_its_shelf_but_hides_no_other_shelf(shelf):
+    set_turn_intent(file_name="Protokoll.pdf", shelf=shelf)
+    try:
+        assert get_focused_file_name() == "Protokoll.pdf"
+        assert get_focused_shelf() == shelf
+        assert get_turn_shelves() is None
+    finally:
+        set_turn_intent()
+
+
+def test_an_open_file_keeps_the_preset_the_person_chose():
     set_turn_intent(file_name="Protokoll.pdf", shelf="session", source_preset="project")
     assert get_focused_file_name() == "Protokoll.pdf"
     assert get_focused_shelf() == "session"
-    assert get_turn_shelves() == frozenset({"session", "base"})
+    assert get_turn_shelves() == frozenset({"project", "session", "base"})
     set_turn_intent()
     assert get_focused_file_name() is None
     assert get_focused_shelf() is None
@@ -48,21 +56,8 @@ def test_set_focus_ignores_client_include_shelves():
     set_focus(file_name="Protokoll.pdf", shelf="session", include_shelves=["office_shelf", "base"])
     assert get_focused_file_name() == "Protokoll.pdf"
     assert get_focused_shelf() == "session"
-    assert get_turn_shelves() == frozenset({"session", "base"})
+    assert get_turn_shelves() is None
     set_focus()
     assert get_focused_file_name() is None
     assert get_focused_shelf() is None
     assert get_turn_shelves() is None
-
-
-def test_a_subject_file_never_costs_the_turn_its_building_code():
-    for shelf in ("session", "project", "office_shelf"):
-        shelves = shelves_for_turn(focus_shelf=shelf)
-        assert shelves is not None
-        assert "base" in shelves, shelf
-
-
-def test_a_subject_still_narrows_the_document_shelves():
-    assert shelves_for_turn(focus_shelf="session") == frozenset({"session", "base"})
-    assert "office_shelf" not in shelves_for_turn(focus_shelf="project")
-    assert shelves_for_turn(source_preset="law") == frozenset({"base"})

@@ -39,32 +39,6 @@ def _normalize_trace_id(trace_id: int | str | None) -> int | None:
         return int(trace_id)
 
 
-def _delete_thread(conn: Any, text: Any, job_id: str) -> None:
-    for table in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
-        conn.execute(
-            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-            text(f"DELETE FROM {table} WHERE thread_id = :tid"),  # noqa: S608
-            {"tid": job_id},
-        )
-
-
-def _purge_deep_checkpoint(job_id: str) -> None:
-    dsn = os.environ.get("DEEP_CHECKPOINT_DB")
-    if not dsn:
-        return
-    try:
-        from sqlalchemy import text
-
-        from .event_store import EventStore
-
-        engine = EventStore._get_or_create_sync_engine(dsn)
-        with engine.connect() as conn:
-            _delete_thread(conn, text, job_id)
-            conn.commit()
-    except Exception:
-        logger.debug("Deep checkpoint purge skipped for job %s", job_id, exc_info=True)
-
-
 def _b64url_encode_text(value: str) -> str:
     return base64.urlsafe_b64encode(value.encode()).rstrip(b"=").decode()
 

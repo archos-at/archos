@@ -35,8 +35,9 @@ export const SourceBasisPicker: FC = () => {
   const availableDataSources = useLayoutStore((s) => s.availableDataSources)
   const knowledgeLayerAvailable = useLayoutStore((s) => s.knowledgeLayerAvailable)
   const activeSourcePreset = useLayoutStore((s) => s.activeSourcePreset)
-  const dataSourcesLoading = useLayoutStore((s) => s.dataSourcesLoading)
-  const dataSourcesError = useLayoutStore((s) => s.dataSourcesError)
+  const sourceCatalog = useLayoutStore((s) => s.sourceCatalog)
+  const dataSourcesLoading = sourceCatalog.phase === 'unknown' || sourceCatalog.phase === 'loading'
+  const dataSourcesError = sourceCatalog.phase === 'failed' ? sourceCatalog.error : null
   const toggleDataSource = useLayoutStore((s) => s.toggleDataSource)
   const applySourcePreset = useLayoutStore((s) => s.applySourcePreset)
   const fetchDataSources = useLayoutStore((s) => s.fetchDataSources)
@@ -130,7 +131,7 @@ export const SourceBasisPicker: FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => fetchDataSources()}
+                onClick={() => void fetchDataSources()}
                 aria-label={t('dataSources.retryAria')}
               >
                 {tc('actions.retry')}

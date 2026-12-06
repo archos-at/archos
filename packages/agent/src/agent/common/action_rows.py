@@ -63,6 +63,8 @@ class ActionRow:
         if "mount" in fields:
             self._fields.pop("mount", None)
             self._fields.pop("target", None)
+        if "target" in fields:
+            self._fields.pop("title", None)
         self._fields.update(_clip_action(fields))
         self._fields["status"] = status
         self._fields["elapsed_ms"] = max(0, round((time.monotonic() - self._started) * 1000))
@@ -82,7 +84,7 @@ class ActionRow:
 
     def _emit(self, *, started: bool) -> None:
         try:
-            fields = dict(self._fields)
+            fields = _with_title(dict(self._fields))
             counts = fields.pop("counts", None)
             step = ActionStep(id=self._id, counts=ActionCounts(**counts) if counts else None, **fields)
         except ValueError:
@@ -91,7 +93,20 @@ class ActionRow:
         turn_status.emit_step(step, started=started)
 
 
-_ACTION_CLIPS = {"query": 160, "target": 300, "pages": 40, "shelf": 40}
+_ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40}
+
+
+_TITLED_VERBS = frozenset({"read", "look", "measure"})
+
+
+def _with_title(fields: dict[str, Any]) -> dict[str, Any]:
+    from agent.common.tool_calls import document_title
+
+    target = fields.get("target")
+    if fields.get("title") or fields.get("mount") or fields.get("verb") not in _TITLED_VERBS or not target:
+        return fields
+    title = document_title(str(target))
+    return {**fields, "title": clip(title, _ACTION_CLIPS["title"])} if title else fields
 
 
 def _clip_action(fields: dict[str, Any]) -> dict[str, Any]:

@@ -21,6 +21,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
@@ -29,6 +30,7 @@ import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const WIDTHS = [1280, 390]
+const CONCURRENCY = Math.max(2, Math.min(8, availableParallelism() * 2))
 /** Text that sits on a photo: the duo cards on the home page, the note under the demo form. */
 const PHOTO_TEXT = '.ui-duo-title, .ui-duo-body, .ui-split-note'
 
@@ -118,6 +120,42 @@ async function audit(page, label) {
   )
 }
 
+async function checkView({ width, route, context }) {
+  const found = []
+  const page = await context.newPage()
+  await page.goto(base + route, { waitUntil: 'load' })
+  found.push(...(await audit(page, `${route} @${width}`)))
+  found.push(...(await photoText(page, `${route} @${width}`)))
+
+  if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
+    await page.locator('.ui-mnav summary').click()
+    found.push(...(await audit(page, `${route} @${width} menu open`)))
+  }
+  if (route === '/' || route === '/en/') {
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('[data-consent-note], [data-consent-open]')) el.hidden = false
+    })
+    found.push(...(await audit(page, `${route} @${width} consent note`)))
+  }
+  const form = page.locator('[data-mail-form] form')
+  for (const trap of await page.locator('[data-mail-form] input[name="website"]').all()) {
+    const shown = await trap.evaluate((el) => {
+      const box = el.parentElement.getBoundingClientRect()
+      return getComputedStyle(el.parentElement).clipPath === 'none' && box.width > 1 ? `${box.width}x${box.height}` : ''
+    })
+    if (shown) found.push(`${route} @${width}: the trap field is visible (${shown})`)
+  }
+  if (width >= 768 && (await form.count())) {
+    await form.evaluate((el) => {
+      el.hidden = true
+      for (const sent of el.parentElement.querySelectorAll('.mail-form-sent')) sent.hidden = false
+    })
+    found.push(...(await audit(page, `${route} @${width} form sent`)))
+  }
+  await page.close()
+  return found
+}
+
 const port = await freePort()
 const base = `http://127.0.0.1:${port}`
 const server = spawn(process.execPath, [fileURLToPath(new URL('../runtime/server.mjs', import.meta.url))], {
@@ -135,44 +173,22 @@ try {
   routes.push('/does-not-exist/', '/en/does-not-exist/', '/500/')
 
   const browser = await chromium.launch()
-  for (const width of WIDTHS) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
-    for (const route of routes) {
-      const page = await context.newPage()
-      await page.goto(base + route, { waitUntil: 'load' })
-      findings.push(...(await audit(page, `${route} @${width}`)))
-      findings.push(...(await photoText(page, `${route} @${width}`)))
-      pages += 1
-
-      if (width < 768 && (await page.locator('.ui-mnav summary').count())) {
-        await page.locator('.ui-mnav summary').click()
-        findings.push(...(await audit(page, `${route} @${width} menu open`)))
-      }
-      if (route === '/' || route === '/en/') {
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll('[data-consent-note], [data-consent-open]')) el.hidden = false
-        })
-        findings.push(...(await audit(page, `${route} @${width} consent note`)))
-      }
-      const form = page.locator('[data-mail-form] form')
-      for (const trap of await page.locator('[data-mail-form] input[name="website"]').all()) {
-        const shown = await trap.evaluate((el) => {
-          const box = el.parentElement.getBoundingClientRect()
-          return getComputedStyle(el.parentElement).clipPath === 'none' && box.width > 1 ? `${box.width}x${box.height}` : ''
-        })
-        if (shown) findings.push(`${route} @${width}: the trap field is visible (${shown})`)
-      }
-      if (width >= 768 && (await form.count())) {
-        await form.evaluate((el) => {
-          el.hidden = true
-          for (const sent of el.parentElement.querySelectorAll('.mail-form-sent')) sent.hidden = false
-        })
-        findings.push(...(await audit(page, `${route} @${width} form sent`)))
-      }
-      await page.close()
+  const contexts = await Promise.all(
+    WIDTHS.map((width) => browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })),
+  )
+  const views = WIDTHS.flatMap((width, w) => routes.map((route) => ({ width, route, context: contexts[w] })))
+  const results = new Array(views.length)
+  let next = 0
+  const worker = async () => {
+    while (next < views.length) {
+      const i = next++
+      results[i] = await checkView(views[i])
     }
-    await context.close()
   }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, views.length) }, worker))
+  for (const found of results) findings.push(...found)
+  pages = views.length
+  await Promise.all(contexts.map((context) => context.close()))
   await browser.close()
 } finally {
   server.kill()

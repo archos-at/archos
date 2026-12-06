@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-17
 operators:
   - >
     Analytics now records how every answer ended (answered, failed, stopped,

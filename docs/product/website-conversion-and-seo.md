@@ -81,7 +81,7 @@ forwards host and path, and this table resolves from there: two hops at most.
 
 **The changelog and the cutover (WP-CUTOVER, 2026-10-29).** `/changelog/` and `/en/changelog/` are
 pages of the website now: they render `apps/website/src/data/changelog.json`, which the
-release-notes workflow regenerates on every merge to `develop`, and the footer's product column
+release-notes pipeline builds into the `web` image on every merge to `develop`, and the footer's product column
 links them. The retired site is deleted (its search pages are in git history). The domain move is
 staged, not done: [`domain-cutover.md`](../deployment/domain-cutover.md) has the order of
 operations; the former host's apex and `app.` answer 301 to the new ones, path kept, once the stack

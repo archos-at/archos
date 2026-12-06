@@ -126,7 +126,7 @@ with a prose bullet list of file names for the user to retype — the tiles open
 the viewer on click instead.
 
 All six survive the short-answer floor (`FLOOR_EXEMPT_CARD_TYPES` in
-`cards/envelope.py`), on their own or as leaves of a `surface`. That floor clears
+`cards/model_cards.py`), on their own or as leaves of a `surface`. That floor clears
 a card under 400 characters of prose, which suits a trailer, but here the card
 is the answer and the prose under a "zeig mir" is short by nature. Clearing one
 left "im Modell markiert" with nothing on screen, or "Wählen Sie das Modell aus"
@@ -149,12 +149,12 @@ catalog omits them entirely).
 |---|---|---|
 | `document_grid` | project/Bürobibliothek files the user asked to see — the same raised `FileCard` the Files grid uses | the `surface_documents` tool |
 | `memory_proposal` **(interactive)** | a finding to be written to org- or project-scoped memory, for the user to confirm. With `proposal_id` it is the receipt of a stored `memory` proposal (same frame as the file card, `ProposalReceipt`): the note, its kind and confidence, where it goes, „Ersetzt: …“ for a correction, „Übernehmen“ / „Verwerfen“ for whoever `canDecide`, „Nur im Projekt merken“ for an office note, and who decided when. Without one, the browser writes it, as before | the `remember` tool |
-| `document_draft` | a document written into this conversation's working directory — title, path, `v{n}` and size, with the Files feature's „Von {productName} erstellt" byline; „Ins Projekt ablegen" files it, then the card opens it in the project and submits it for approval. A Word, Excel, PowerPoint, PDF, SVG, PNG or CSV file a script made is drawn by `FileDraftCard` instead (first page, Öffnen, Herunterladen; [agent-made-files-ux.md](../design/agent-made-files-ux.md)). One card per path per turn: a rewrite replaces the turn's earlier card | the working directory's `write_file` / `edit_file`, `execute` |
+| `document_draft` | a document written into this conversation's working directory — title, path, `v{n}` and size, with the Files feature's „Von {productName} erstellt" byline; „Ins Projekt ablegen" files it, then the card opens it in the project and submits it for approval. A Word, Excel, PowerPoint, PDF, SVG, PNG or CSV file a script made is drawn by `FileDraftCard` instead (first page, Öffnen, Herunterladen; [agent-made-files-ux.md](../design/agent-made-files-ux.md)). One card per path per turn: a rewrite replaces the turn's earlier card. Only a presented or filed draft has a card; a working file stays private | `present_draft` and `file_draft`; after that the working directory's `write_file` / `edit_file` and `execute` update it |
 | `task_created` | work the agent has taken on, as a task row somebody can come back to — title, goal, due date and a link to the run's thread. Informational: the task is already queued when it renders, so there is no Accept | the `create_task` tool |
 | `file_operation_proposal` **(interactive)** | a workspace change the agent PROPOSED and did not make — a move, a rename, a new folder, an assignment. One card type for four verbs, discriminated by `operation`, carrying a capped LIST so an „organise the Einreichung" turn is one decision and not four. With `proposal_id` it shows a proposal stored on the server ([`proposed-changes.md`](proposed-changes.md), ADR-0105): accepting asks the server to apply it in the accepting person's session, and every reader sees the same decision. The result is reported per row — a batch where the third fails says two landed and one did not, with the reason. Without one (an answer older than server proposals, or one the agent could not store) the card is read-only: nothing runs in the browser any more, a decision recorded on the message is replayed, and an undecided card says „Konnte nicht als Vorschlag angelegt werden“ | `propose_file_change` under `packages/agent/src/agent/tools/files/` (a Dokumentart proposal waits for a project-scoped doc_class route) |
 | `canvas_activity` **(interactive)** | what the agent did on ONE document: the marks it proposed (each drawn on a small page at its normalized place, numbered like the canvas's pins, dashed while a proposal), the marks it set, changed or deleted because the person asked, and the threads it answered in. Each proposed mark is answered on its own, „Übernehmen" / „Verwerfen", through the annotations client (`PATCH …/annotations/{id}`, status `open` / `dismissed`), and stored per mark under `itemDecisionKey`. A change reads „#4 erledigt" with the agent's note, and „Rückgängig" PATCHes the inverse with the status the agent left as `expectedStatus`, stored per row. The card reads the document's marks once it is on screen and lets the canvas win, so a mark a colleague answered there reads as answered here. „Im Dokument zeigen" opens the Prüfansicht at that mark over the chat (`features/documents/lib/open-review.ts`) | the canvas tools under `packages/agent/src/agent/tools/canvas/` |
 | `look` | where the agent looked on ONE document in this turn (ADR-0128): an item per look the answer relies on (page, region as `[x, y, w, h]`, `where` in words, the `question` and the first `reading`) and a `reference` item per box or pointer it showed the room. An ADDRESS (document id, Fassung as `revision_id`, page, region, `image_index`), never pixels: a `data:` string is refused anywhere on it, by the model and by the generated schema. Which looks become items is decided once the answer is final: the looked-at documents the answer cites, or all of them when it cites none, and every gesture (`tools/look/cards.py`). Drawn per item as the page clip with the place marked (`PageRegionThumbnail`, from the document's own routes, so only a reader who may open the document sees it), the place in words; the question and the reading, marked as read, not measured, are folded under the places behind „Erläuterung“ and open on a press (Notion #38, topic 10); pressing an item opens the viewer at the page with the box glowing (`PagePlaceButton`). Not exported: printed, it is coordinates without the picture | `look`, through `place_look_cards` in `finalize_answer`; `canvas__highlight` and `canvas__point` add the `reference` items |
-| `revision_compare` | the same page of two Fassungen side by side, the changes boxed on each (ADR-0128, V10): `older_id`, `newer_id`, optional `older_name` / `newer_name` (the file names `document-revision-compare` returns; the sides are labelled with them, and with the role words when absent), `page`, `changes` (`region` as `[x, y, w, h]` and a `label`) and the `summary` sentences. An ADDRESS, never pixels (a `data:` string is refused). The boxes were found on the newer page and are drawn at the same place on the older. Each side is the whole page drawn from its own document's routes (`PageRegionThumbnail`, so only a reader who may open both sees them); pressing a side opens the viewer at the page with every box (`PagePlaceButton` with `marks`). Not exported | `workspace__call` of `document-revision-compare`, once the result is in (`tools/workspace/cards.py`); one card per pair and page |
+| `revision_compare` | the same page of two Fassungen side by side, the changes boxed on each (ADR-0128, V10): `older_id`, `newer_id`, optional `older_name` / `newer_name` (the file names `document-revision-compare` returns; the sides are labelled with them, and with the role words when absent), `page`, `changes` (`region` as `[x, y, w, h]`, a `label` and, when the decision model answered, `triage`: `kind`, `sure`, `matters`) and the `summary` sentences. An ADDRESS, never pixels (a `data:` string is refused). The boxes were found on the newer page and are drawn at the same place on the older. The title names the plan both files are of and the page („EG Grundriss, Seite 1“); the lines are the changes, what matters first, the ones under 0.5 folded into one quiet line („und 1 kleinere Änderung“), and the `summary` only when nothing was boxed. Each side is the whole page drawn from its own document's routes (`PageRegionThumbnail`, so only a reader who may open both sees them). With both names the whole card opens the compare view at its page with its changes („Im Vergleich öffnen“); without them each side opens the viewer at the page with every box (`PagePlaceButton` with `marks`). Not exported | `workspace__call` of `document-revision-compare`, once the result is in (`tools/workspace/cards.py`); one card per pair and page |
 
 **(interactive)** marks a card whose answer is a commitment and is therefore
 persisted on the message; see
@@ -259,8 +259,17 @@ returns is a `flowchart TD` with the Fristen on its edges. Anything measured
 stays with the schematic cards, where the renderer draws to scale
 ([diagrams.md](diagrams.md)).
 
+A ```` ```html ```` fence in an agent answer renders as a view in a sandboxed frame, with
+its source behind a small corner button; in any other Markdown it stays source. A view the agent wants shown
+with the answer is `show_view`, a `document_draft` card with `view: true`, drawn as the bare view
+(`ViewDraftCard`), never as a file card. The tool result hands the model the view's `[[card:N]]`, and the reply
+places it on a line of its own between the paragraphs it belongs to; an unplaced view lands after the answer
+like any card, and a second marker for the same view is dropped. Copy, share, the Word export and the answer
+text another agent reads put the view's title in italics where it stood (`viewCardLabels`, `bff/text/card-markers.ts`)
+([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
+
 The rest of what the retired cards carried is Markdown the model declares with
-a small directive dialect, taught in `chat_static.md` <formatting> (RICH
+a small directive dialect, taught in `chat_static_deep.md` <formatting> (RICH
 BLOCKS) and drawn by the frontend: `:::check` around a check table (a value
 against a `≥`/`≤` limit draws as a bar), `:::procedure` around a straight
 Verfahren's numbered list (the current step marked `:current`, its Unterlagen in
@@ -271,7 +280,7 @@ for an Energieeffizienzklasse, and a cited quote line `> „…“ [N]` for the
 wording an answer turns on, verified against the source like every quote
 (`verify_quoted_spans`). The backend treats the directive lines as inert text:
 citation verification, renumbering, quote verification and the report hygiene
-pass keep them byte-equal (`packages/agent/tests/core/test_answer_pipeline_directives.py`;
+pass keep them byte-equal (`packages/agent/tests/core/deep/test_settle_pipeline.py`;
 the hygiene pass keeps a line's leading indentation and never pulls the space
 out of „Klasse :energy-class[B]").
 
@@ -324,7 +333,7 @@ so there is nothing to persist on the message.
 
 **Since 2026-09 the model's own cards travel in the answer envelope.** The
 `cards` field of the ```answer_json object carries the card objects in the
-same message as the answer (`common/answer_envelope.py`, `cards/envelope.py`);
+same message as the answer (`common/answer_envelope.py`, `cards/model_cards.py`);
 the pipeline validates each one with the same adapter and the same two closed
 channels `emit_card` runs, registers them in the same per-turn `CardRegistry`
 after whatever the tools pushed, and moves the prose's `[[card:N]]` markers
@@ -354,7 +363,7 @@ the same word in any other column stays a word. The details:
 `docs/design/answer-visuals.md`. The shape rules for the prose (first line
 answers, `###` headings that state, a Fundstelle column, the status vocabulary
 including `trifft zu` and `aktuell`, the directive dialect) live in the
-`<formatting>` block of `chat_static.md`.
+`<formatting>` block of `chat_static_deep.md`.
 
 Deep research can still emit cards via the **`emit_card` tool**
 (`cards/register.py`); the agent no longer binds it, and its cards travel
@@ -436,8 +445,8 @@ the heaviest user of this — six shapes inlined on every answering turn — unt
 migration `0071` retired it together with `piloti-voice`: the card craft moved
 into the `<cards>` section of the agent's system prompt, and the rhetorical
 shapes it inlined became `answer_meta` trailer fields. Today the mechanism
-serves the genre skills (e.g. `oib/fire-safety` inlines its five), which pay
-for their shapes only on the turns that activate them.
+serves skills that name their cards (`bim/ifc-spatial-reasoning` inlines its
+five), which pay for their shapes only on the turns that activate them.
 
 Taking a retired type OUT of the list is not tidiness. `preferred_cards` filters
 `grid-cards` against `model_facing_card_types()`, so a name left behind is dropped
@@ -467,13 +476,13 @@ The checklist:
 2. add its name and replacement to `RETIRED_CARD_REPLACEMENTS`;
 3. regenerate: `uv run python scripts/generate_card_schema.py`, then
    `npm run generate:cards` in `apps/workspace`;
-4. remove it from every builtin skill's `grid-cards` and body, then run
-   `node apps/workspace/scripts/sync-platform-skills.mjs`;
+4. remove it from every platform skill's `cards` metadata and body, in
+   Platform → Skills;
 5. remove the renderer, its `CARD_INTERACTIVITY` entry, its export mapping and
    its entry in the frontend's `SURFACE_EXCLUDED_LEAVES` if it had one
    (`test_interactive_card_parity.py` and `test_surface_excluded_parity.py`
    hold the two halves together);
-6. teach the replacement in `chat_static.md` if it is Markdown.
+6. teach the replacement in `chat_static_deep.md` if it is Markdown.
 
 `packages/agent/tests/cards/test_retired_card_types.py` holds every retired name to
 every channel.
@@ -615,7 +624,7 @@ card.** A subject-matter question that merely landed in a short reply earns the
 structure its content calls for; small talk, a formatting or memory request, a shelf
 listing and an off-topic decline get none. On chat the doctrine, the L1 index
 ride in the envelope contract (`render_envelope_cards_contract`,
-`cards/envelope.py`) on every turn, and the shapes of the cards the turn's
+`cards/model_cards.py`) on every turn, and the shapes of the cards the turn's
 decision expects ride in its note — enough to name the right card AND to
 build it, with a card the validator
 refuses handed to the small repair model (`cards/repair.py`) rather than back
@@ -748,7 +757,7 @@ on the server. `catalog.tsx` is the server-safe half (component APIs,
   takes (`SURFACE_JUSTIFY`, `SURFACE_ALIGN`). `Tabs` has 2 to 6 tabs
   (`SURFACE_MAX_TABS`), each exactly `{title, child}`. A `Text` holds at most
   4000 characters (`SURFACE_TEXT_MAX`). The root must be a layout: a surface of one
-  card is that card. The prompt (`_COMPOSE_RULE` in `cards/envelope.py`)
+  card is that card. The prompt (`_COMPOSE_RULE` in `cards/model_cards.py`)
   counts a surface as one card against the turn's two-card ceiling.
 - **`Text`: the answer's Markdown inside a surface.** A leaf
   `{"id", "component": "Text", "text": <Markdown>}` is drawn by the renderer

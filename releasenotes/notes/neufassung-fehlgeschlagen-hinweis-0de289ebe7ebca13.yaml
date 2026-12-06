@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-27
 fixes:
   - >
     If a new version of a document cannot be processed, the preview now says

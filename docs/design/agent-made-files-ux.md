@@ -13,7 +13,9 @@ An architect writes „Mach mir die Flächenaufstellung als Excel“. While the
 agent works, the turn's status names the file it is making („Excel-Tabelle
 wird erstellt: Flächenaufstellung.xlsx …“, [In der Herleitung](#in-der-herleitung)).
 The answer arrives with a card that looks and acts
-like a file, not like a chat message:
+like a file, not like a chat message. Only a file the agent presents
+(`present_draft`) or files gets one: the data it keeps for itself while working
+stays out of the chat.
 
 - **A sheet with its first page.** The workbook's first sheet as LibreOffice
   prints it, a Word file's first page, a PDF's first page, an image as itself.
@@ -42,7 +44,11 @@ like a file, not like a chat message:
   person who files the file signs it off, as with their own upload, so it
   lands `published` and needs no Freigabe. The card says „Im Projekt“ and
   „Liegt in „Protokolle““ (the folder chosen; „Alle Dateien“ for the root),
-  keeps „Von {productName} erstellt“, and offers „Im Projekt öffnen“. It shows
+  keeps „Von {productName} erstellt“, and offers „Im Projekt öffnen“: the
+  first press opens the file beside the conversation, a press while it is
+  already there goes to it in the project's Ablage, so no press is ever
+  without effect. A press anywhere else on the card opens it too (a draft not
+  yet filed opens its preview). It shows
   no review state and no „Zur Freigabe einreichen“. The conversation's copy
   steps back: no second download of bytes that are not the filed, AI-marked
   ones.
@@ -140,8 +146,10 @@ card in the answer.
   organization, conversation and content hash, with an ETag. The card draws page
   one with pdf.js once it scrolls into view (`useFileThumbnailState`, shared with
   the mail attachments). Images come from the download route. CSV and other text
-  open in the text preview dialog as a table or plain text; HTML is never
-  answered as HTML.
+  open in the text preview dialog as a table or plain text. An HTML draft is a
+  live view in the card, in a sandboxed frame (`GET /api/conversations/[id]/draft/view?path=`,
+  answered only to an iframe; [ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)).
+  The download route still answers HTML as `text/plain`.
 - **Download.** `GET /api/conversations/[id]/draft/download?path=` streams the
   bytes from the agent host's `?raw=true` with the type from the extension, an
   attachment disposition, `nosniff` and a sandboxing CSP (an SVG's script never

@@ -243,6 +243,22 @@ class TestTheActivityCard:
             }
         ]
 
+    async def test_the_card_names_the_shelf_and_project_the_bff_reported(self, monkeypatch, calls, registry):
+        answering(monkeypatch, calls, {**PROPOSE_BODY, "documentShelf": "project", "documentProjectId": "proj_1"})
+
+        await run_mark([PROPOSAL])
+
+        [card] = registry.snapshot()
+        assert card["document"] == {"id": DOCUMENT, "name": NAME, "shelf": "project", "project_id": "proj_1"}
+
+    async def test_a_chat_attachment_names_its_shelf_and_no_project(self, monkeypatch, calls, registry):
+        answering(monkeypatch, calls, {**PROPOSE_BODY, "documentShelf": "session", "documentProjectId": None})
+
+        await run_mark([PROPOSAL])
+
+        [card] = registry.snapshot()
+        assert card["document"] == {"id": DOCUMENT, "name": NAME, "shelf": "session"}
+
     async def test_a_reply_extends_the_same_documents_card(self, monkeypatch, calls, registry) -> None:
         answering(monkeypatch, calls, PROPOSE_BODY, REPLY_BODY)
 

@@ -24,7 +24,6 @@ PROMPT = re.compile(
         (
             r"\.j2$",  # a prompt template
             r"(^|/)prompts/[^/]+\.md$",  # the static prompt (`chat_static.md`) and the door's MCP prompts
-            r"(^|/)skills/builtin/.+/SKILL\.md$",  # the platform's built-in skills
             r"^apps/workspace/bff/agent-api/door/.+\.md$",  # the guides the agent door serves as resources
         )
     )
@@ -45,7 +44,6 @@ EXCLUDED = re.compile(
             r"^apps/workspace/bff/legal/content/",  # the terms and the privacy notice: legal copy, per locale
             r"(^|/)migrations/",  # Alembic and Drizzle history, written once
             r"\.generated\.|(^|/)generated\.ts$",  # rendered from a source that is checked, or from records
-            r"^apps/workspace/bff/skills/platform-skills\.ts$",
             r"\.d\.ts$",  # type declarations
         )
     )

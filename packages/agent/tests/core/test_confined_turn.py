@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-from langchain_core.messages import HumanMessage
-
-from agent.cards import envelope
+from agent.cards import model_cards as envelope
 from agent.cards.card_examples import CARD_EXAMPLES
 from agent.cards.catalog import CHAT_ONLY_CARD_TYPES
 from agent.cards.catalog import SYSTEM_CARD_TYPES
-from agent.cards.envelope import REFUSED_CONFINED
-from agent.cards.envelope import validate_model_card
-from agent.core.models import ResearchAgentState
-from agent.core.prompt import render_turn_context
-from agent.core.prompt import system_prompt_template
+from agent.cards.model_cards import REFUSED_CONFINED
+from agent.cards.model_cards import validate_model_card
 from agent.knowledge import scoping
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
@@ -24,31 +19,6 @@ PATCH = {
     "rationale": "Laut Honorarvertrag.",
     "patch": [{"op": "add", "path": "/facts/gebaeudeklasse", "value": "GK4"}],
 }
-
-
-def _render(**overrides) -> str:
-    state = ResearchAgentState(messages=[HumanMessage(content="Was ist vereinbart?")], **overrides)
-    return render_turn_context(system_prompt_template(), state, TOOLS)
-
-
-class TestThePromptSaysWhichDoorsAreShutAndWhy:
-    def test_a_confined_turn_names_the_four_doors_and_the_reason(self):
-        rendered = _render(confined=True, deep_research_allowed=False, tasks_allowed=False)
-
-        assert CONFINED_TAG in rendered
-        for door in ("escalate_to_deep", "create_task", "project_profile_patch", "file_draft"):
-            assert door in rendered.split(CONFINED_TAG, 1)[1]
-        assert "<deep_research_off>" not in rendered
-
-    def test_an_open_turn_renders_no_such_block(self):
-        rendered = _render()
-        assert CONFINED_TAG not in rendered
-
-    def test_a_tenant_without_the_capabilities_still_hears_its_own_reason(self):
-        rendered = _render(deep_research_allowed=False, tasks_allowed=False)
-        assert CONFINED_TAG not in rendered
-        assert "<deep_research_off>" in rendered
-        assert "create_task" not in rendered
 
 
 class TestAProfilePatchCardIsRefusedInAConfinedTurn:
@@ -109,7 +79,7 @@ class TestAProfilePatchCardIsRefusedInAConfinedTurn:
 
 
 class TestTheReflectionStageSeesWhatEarlierTurnsWereShown:
-    def test_finished_passes_the_shown_notes_on(self, monkeypatch):
+    async def test_finished_passes_the_shown_notes_on(self, monkeypatch):
         import types
 
         from agent.cards.registry import CardRegistry
@@ -133,7 +103,7 @@ class TestTheReflectionStageSeesWhatEarlierTurnsWereShown:
         monkeypatch.setattr(cr, "finished", lambda result: result)
         shown = ShownNotes(notes=(RestrictedNote("Honorar 48.000", ("proj_1_r0123456789ab",)),))
 
-        cr._finished(
+        await cr._finished(
             TurnOutcome(state=object(), refusal=None),
             TurnRegistries(cards=CardRegistry(), shown_notes=shown),
             types.SimpleNamespace(stage_facts="request facts"),

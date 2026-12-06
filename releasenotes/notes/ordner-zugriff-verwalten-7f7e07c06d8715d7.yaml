@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-08
 features:
   - >
     A subfolder can only narrow what its parent allows, and someone who may only

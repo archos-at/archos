@@ -6,7 +6,6 @@ requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
-"agent.agents.deep_researcher" = ["skills/**/*"]
 "agent.common" = ["identity.json"]
 
 [project]
@@ -26,7 +25,6 @@ dependencies = [
     "deepagents==0.7.32",
     "langgraph-checkpoint-postgres>=3.2.0",
     "langgraph-checkpoint-sqlite>=2.0.0",
-    "langchain-modal==0.0.7",
     "psycopg[binary]>=3.3.6",
     "asyncpg>=0.29.0",
     "redis>=5.0.0,<9",
@@ -54,7 +52,7 @@ dev = [
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
     "pytest-env>=1.8.1",
-    "pre-commit>=3.5.0",
+    "prek>=0.6.0",
     "ruff~=0.17.2",
     "yapf>=0.40.0",
     "mypy>=2.3.0",
@@ -78,7 +76,6 @@ viz = [
 [project.entry-points."nat.plugins"]
 researcher_conversation = "agent.core.conversation_register"
 researcher = "agent.core.register"
-deep_researcher = "agent.agents.deep_researcher.register"
 data_source_registry = "agent.common.data_source_registry"
 project_memory = "agent.memory.register"
 cards = "agent.cards.register"
@@ -88,6 +85,7 @@ drawings = "agent.tools.drawings.register"
 drawing_measure = "agent.tools.drawings.measure_register"
 files = "agent.tools.files.register"
 documents = "agent.tools.documents.register"
+document_views = "agent.tools.documents.views"
 execute = "agent.tools.execute.register"
 tasks = "agent.tools.tasks.register"
 cross_project = "agent.tools.cross_project.register"

@@ -3,6 +3,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from agent.common.tool_declaration import Member
+from agent.common.tool_declaration import Needs
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.turn.annotation_reply import note_thread_post
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
@@ -84,8 +92,14 @@ DESCRIPTIONS = {
         "proposals. Estimate the spot with `look` first. Per proposal: `page` (from 1); `shape` `region` "
         "(preferred, tight) with top left `x`/`y` and `w`/`h`, or `point` with `x`/`y`; a "
         "measurement on a PDF drawing: `line`, `path` or `polygon` with ordered `points`, no number; `body` in the "
-        f"office's German, concrete and short; `basis` the norm it rests on. At most {MAX_PROPOSALS_PER_CALL} per "
-        f"call, most important first. The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
+        "office's German, concrete and short; `basis` the norm it rests on. The result of a check or comparison is a "
+        "`finding`: `deviation`, `undecidable`, `met` or `not_read` (an area you could not read, always a `region`); "
+        "its `basis` is then the evidence to check against the sheet: the measured value with its tolerance, "
+        "the printed figure, the schedule row, the clause. The same finding on several documents: one call per "
+        "document, one shared `link` label. On a building model a mark sits on its elements: `elements` (GlobalIds "
+        "`ifc_query` or `ifc_measure` gave this turn) instead of `page` and a place; no `finding` there. "
+        f"At most {MAX_PROPOSALS_PER_CALL} per call, most important first. "
+        f"The file is called Dokument or Fassung, never Plan. {_FRAME} {_DOCUMENT}"
     ),
     "update": (
         "Changes the annotation `annotation` (number or id) in the person's name, only "
@@ -114,6 +128,75 @@ DESCRIPTIONS = {
         f"{_DOCUMENT}"
     ),
 }
+
+
+declare(
+    ToolDeclaration(
+        name="canvas",
+        nat_type="document_canvas",
+        chat=True,
+        evidence=NotASource(
+            "the review canvas: reads and proposes marks, points; a mark is a person's note, never a passage "
+            "a reader cites"
+        ),
+        corpus=None,
+        status=None,
+        step=None,
+        writes_project_state=False,
+        needs=frozenset({Needs.PERSON}),
+        scripts=Scripts.IN_THE_RUN,
+        restricted=Restricted(
+            RestrictedKind.NO_COLLECTION_CONTENT,
+            "returns Anmerkungen and room presence the BFF admitted for the turn; no page content of a collection",
+        ),
+        members=(
+            Member(
+                name="room", status=None, step="annotations", writes_project_state=False, scripts=Scripts.IN_THE_RUN
+            ),
+            Member(
+                name="point", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
+            ),
+            Member(
+                name="highlight", status=None, step="annotations", writes_project_state=True, scripts=Scripts.IN_THE_RUN
+            ),
+            Member(
+                name="marks",
+                status="status.action.annotationsRead",
+                step="annotations",
+                writes_project_state=False,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="mark",
+                status="status.action.annotationsPropose",
+                step="annotations",
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="update",
+                status="status.action.annotationsUpdate",
+                step=None,
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="delete",
+                status="status.action.annotationsDelete",
+                step=None,
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+            Member(
+                name="reply",
+                status="status.action.annotationsReply",
+                step="annotations",
+                writes_project_state=True,
+                scripts=Scripts.IN_THE_RUN,
+            ),
+        ),
+    )
+)
 
 
 class DocumentCanvasConfig(FunctionGroupBaseConfig, name="document_canvas"): ...

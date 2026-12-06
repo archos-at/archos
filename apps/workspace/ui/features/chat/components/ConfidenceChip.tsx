@@ -31,6 +31,7 @@ interface ConfidenceChipProps {
   reason?: string
   version?: 1 | 2
   check?: ConfidenceCheck
+  pending?: boolean
 }
 
 export const ConfidenceChip: FC<ConfidenceChipProps> = ({
@@ -39,9 +40,27 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
   reason,
   version,
   check,
+  pending,
 }) => {
   const t = useTranslations(chatCopy)
 
+  if (pending && !check) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Chip asChild variant="muted" size="sm" interactive>
+            <button type="button" data-testid="confidence-check-pending" aria-busy="true">
+              <Gauge aria-hidden="true" />
+              {t('confidence.checked.pending')}
+            </button>
+          </Chip>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          {t('confidence.checked.pendingTooltip')}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
   if (check?.status === 'unavailable') {
     return (
       <Tooltip>

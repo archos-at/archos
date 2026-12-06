@@ -9,7 +9,24 @@ import { OVERLAY_MOTION } from '@/components/ui/overlay-motion'
 
 const ContextMenu = ContextMenuPrimitive.Root
 
-const ContextMenuTrigger = ContextMenuPrimitive.Trigger
+const longPressOwner = new WeakSet<Event>()
+
+const ContextMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof ContextMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Trigger>
+>(({ onPointerDown, ...props }, ref) => (
+  <ContextMenuPrimitive.Trigger
+    ref={ref}
+    onPointerDown={(event) => {
+      onPointerDown?.(event)
+      if (event.pointerType === 'mouse') return
+      if (longPressOwner.has(event.nativeEvent)) event.preventDefault()
+      else longPressOwner.add(event.nativeEvent)
+    }}
+    {...props}
+  />
+))
+ContextMenuTrigger.displayName = ContextMenuPrimitive.Trigger.displayName
 
 const ContextMenuGroup = ContextMenuPrimitive.Group
 

@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 fixes:
   - >
     „Alle Chats löschen“ now deletes the chats you started on the side you are

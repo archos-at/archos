@@ -184,7 +184,8 @@ export const bim: typeof en.bim = {
       stale: 'Ältere Fassung',
       staleHint:
         'Diese Bestätigung wurde gegen eine frühere Fassung des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Fassung.',
-      failed: 'Die Bestätigung konnte nicht gespeichert werden. Sie ist nicht hinterlegt. Bitte erneut versuchen.',
+      failed:
+        'Die Bestätigung konnte nicht gespeichert werden. Sie ist nicht hinterlegt. Bitte erneut versuchen.',
       readFailed:
         'Die zu diesem Projekt erfassten Bestätigungen konnten nicht gelesen werden — vorhandene werden hier daher nicht angezeigt. Eine Anforderung unten kann bereits bestätigt sein.',
       denied:
@@ -309,8 +310,7 @@ export const bim: typeof en.bim = {
   },
   timeline: {
     title: 'Fassungen',
-    description:
-      '{count, plural, one {# Fassung} other {# Fassungen}} von {name}, neueste zuerst.',
+    description: '{count, plural, one {# Fassung} other {# Fassungen}} von {name}, neueste zuerst.',
     revision: 'Fassung {index}',
     latest: 'Aktuell',
     compare: 'Mit {previous} vergleichen',
@@ -395,7 +395,8 @@ export const bim: typeof en.bim = {
       'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
-    xrayNeedsTarget: 'Durchsichtig — zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
+    xrayNeedsTarget:
+      'Durchsichtig — zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
     view: {
       iso: 'Frei',
       top: 'Grundriss',
@@ -433,12 +434,13 @@ export const bim: typeof en.bim = {
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
       description:
-        'Es fehlt nur das Bild — das Modell selbst ist davon nicht betroffen, alles daraus Gelesene bleibt unverändert. Ein Browser mit gesperrter GPU, eine Remote-Desktop-Sitzung oder ein abgebrochener Download sind die üblichen Ursachen.',
+        'Es fehlt nur das Bild. Das Modell und alles daraus Gelesene sind in Ordnung, die Zahlen daneben gelten weiter.',
       cause: {
         expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
         download: 'Die Modelldatei konnte nicht heruntergeladen werden.',
         gpu: 'Die Grafikkarte dieses Geräts konnte nicht gestartet werden.',
-        'device-lost': 'Die Grafikkarte hat die Darstellung abgebrochen, etwa weil der Tab im Hintergrund lag.',
+        'device-lost':
+          'Die Grafikkarte hat die Darstellung abgebrochen, etwa weil der Tab im Hintergrund lag.',
         unknown: 'Beim Aufbau des Modells ist ein Fehler aufgetreten.',
       },
     },
@@ -451,7 +453,7 @@ export const bim: typeof en.bim = {
   facts: {
     title: 'Aus dem Modell',
     caption:
-      'Beim Einlesen direkt aus der IFC-Datei übernommen. Eine Menge, die die Datei nicht führt, fehlt hier — sie wird nicht als Null angezeigt.',
+      'Beim Hochladen aus der Modelldatei übernommen. Eine Zahl, die die Datei nicht enthält, fehlt hier und wird nie als Null gezeigt.',
   },
   preview: {
     loading: 'Modell wird geladen…',
@@ -488,5 +490,103 @@ export const bim: typeof en.bim = {
   modelPicker: {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
     openAria: '{name} im Modellbereich öffnen',
+  },
+  marks: {
+    title: 'Anmerkungen',
+    toggle: 'Anmerkungen',
+    toggleCount: 'Anmerkungen, {count} offen',
+    openCount: '{count} offen',
+    annotate: 'Diese Ansicht anmerken',
+    capturing: 'Ansicht wird übernommen …',
+    loading: 'Anmerkungen werden gelesen …',
+    retry: 'Erneut versuchen',
+    close: 'Anmerkungen schließen',
+    all: 'Alle Anmerkungen',
+    jump: 'Zur Ansicht',
+    waitForModel: 'Verfügbar, sobald das Modell geladen ist',
+    snapshot: 'Die Ansicht, auf der Anmerkung {number} gesetzt wurde',
+    draftSnapshot: 'Die Ansicht, die Sie anmerken',
+    noPicture: 'Kein Bild dieser Ansicht',
+    cancel: 'Verwerfen',
+    dismiss: 'Ausblenden',
+    pin: 'Anmerkung {number}',
+    bcf: {
+      menu: 'BCF',
+      menuLabel: 'Anmerkungen als BCF austauschen',
+      download: 'Herunterladen',
+      scopeOpen: 'Offene Anmerkungen ({count})',
+      scopeAll: 'Alle Anmerkungen ({count})',
+      scopeEmpty: 'Keine offene Anmerkung zum Herunterladen. Wählen Sie alle Anmerkungen.',
+      download21: 'BCF 2.1, für die meisten Programme',
+      download30: 'BCF 3.0',
+      import: 'BCF-Datei importieren …',
+      importing: 'BCF-Datei wird gelesen …',
+      exportFailed: 'Die BCF-Datei konnte nicht erstellt werden.',
+      importFailed: 'Die BCF-Datei konnte nicht gelesen werden.',
+      importRefused: 'Diese Datei ist keine BCF-Datei, die sicher gelesen werden kann.',
+      notReady: 'Das Modell wird noch gelesen. Importieren Sie die Datei, sobald es bereit ist.',
+      otherProject: 'Die BCF-Datei muss ein Dokument im Projekt des Modells sein.',
+      held: 'Die Upload-Prüfung hält diese Datei zurück. Bringen Sie sie aufs Modell, sobald sie freigegeben ist.',
+      mayNotWrite: 'Sie dürfen an diesem Modell keine Anmerkungen anlegen.',
+      file: {
+        caption: 'Eine BCF-Datei: Themen aus einem anderen BIM-Programm. Auf einem Gebäudemodell wird jedes Thema mit Ansicht zur Anmerkung.',
+        bring: 'Auf {model} bringen',
+        choose: 'Auf ein Modell bringen …',
+        chooseLabel: 'Welches Modell',
+        noModel: 'Dieses Projekt hat noch kein Gebäudemodell. Laden Sie zuerst das IFC-Modell hoch, dann bringen Sie die Themen darauf.',
+        loading: 'Modelle des Projekts werden gesucht …',
+        modelsFailed: 'Die Modelle des Projekts konnten nicht geladen werden.',
+        openMarks: 'Anmerkungen öffnen',
+      },
+      imported: 'BCF-Datei importiert: {tally}.',
+      nothing: 'Die BCF-Datei enthielt keine Themen.',
+      tally: {
+        created: '{count} neu',
+        updated: '{count} ergänzt',
+        unchanged: '{count} unverändert',
+        skipped: '{count} übersprungen',
+        failed: '{count} fehlgeschlagen',
+      },
+      otherModel: 'Die Datei wurde für ein anderes IFC-Modell erstellt; prüfen Sie, ob ihre Bauteile zu diesem passen.',
+      noViewOne: 'Ein Thema ohne Ansicht wurde übersprungen: Eine Anmerkung am Modell braucht eine Ansicht.',
+      noView: '{count} Themen ohne Ansicht wurden übersprungen: Eine Anmerkung am Modell braucht eine Ansicht.',
+      notes: {
+        statusKept: 'Status hier behalten, obwohl die Datei anderes sagt: {numbers}.',
+        assignee: 'Zuständige Person nicht in diesem Büro, im Verlauf genannt: {numbers}.',
+        due: 'Frist nicht lesbar, im Verlauf genannt: {numbers}.',
+        missing: 'Bauteile, die dieses Modell nicht hat, fehlen in der Ansicht: {numbers}.',
+        shortened: 'Gekürzt: {numbers}.',
+        snapshot: 'Bild weggelassen: {numbers}.',
+      },
+    },
+    filter: {
+      label: 'Anmerkungen zeigen',
+      open: 'Offen',
+      closed: 'Erledigt',
+    },
+    empty: {
+      title: 'Noch keine Anmerkungen an diesem Modell',
+      body: 'Drehen Sie das Modell auf das, worauf Sie zeigen wollen, und merken Sie diese Ansicht an. Alle im Projekt bekommen Kamera, Schnitt und Auswahl mit.',
+      readOnly: 'Noch niemand hat dieses Modell angemerkt.',
+      closed: 'Keine erledigten Anmerkungen.',
+    },
+    notice: {
+      missing: '{count} Bauteile dieser Ansicht sind in diesem Modell nicht enthalten.',
+      missingOne: 'Ein Bauteil dieser Ansicht ist in diesem Modell nicht enthalten.',
+      planes:
+        '{count} Schnittebenen dieser Ansicht sind nicht waagrecht; dieser Viewer zeigt nur einen waagrechten Schnitt.',
+      captureFailed:
+        'Die Ansicht konnte nicht aus dem Viewer gelesen werden. Versuchen Sie es erneut, sobald das Modell geladen ist.',
+      jumpFailed: 'Die Ansicht dieser Anmerkung konnte nicht geladen werden.',
+      snapshotFailed:
+        'Das Bild dieser Ansicht konnte nicht gespeichert werden; die Anmerkung ist ohne Bild gesetzt.',
+      selectionCut:
+        'Es waren mehr Bauteile ausgewählt, als eine Anmerkung fasst; die ersten 500 bleiben.',
+      visibilityDropped:
+        'Zu viele Bauteile waren aus- oder eingeblendet; die Anmerkung zeigt das ganze Modell.',
+      noSnapshot:
+        'Von dieser Ansicht ließ sich kein Bild machen; die Anmerkung ist ohne Bild gesetzt.',
+      loadFailed: 'Die Anmerkungen konnten nicht geladen werden.',
+    },
   },
 }

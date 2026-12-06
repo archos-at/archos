@@ -151,6 +151,7 @@ const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
 const listing = (entries: FolderBinEntry[], rights: Partial<FolderBinListing> = {}): FolderBinListing => ({
   entries,
   canPurge: false,
+  purgeable: 0,
   nextCursor: null,
   ...rights,
 })

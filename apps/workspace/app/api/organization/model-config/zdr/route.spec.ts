@@ -50,7 +50,7 @@ vi.mock('@/lib/model-config/org-catalog', () => ({
 }))
 const BLOCKED = {
   status: 'checked',
-  blockedGroups: [{ group: 'deep_research', modelId: 'vendor/no-zdr', source: 'platform', reason: 'not_zdr' }],
+  blockedGroups: [{ group: 'small', modelId: 'vendor/no-zdr', source: 'platform', reason: 'not_zdr' }],
   unresolvedGroups: [],
 }
 const getZdrCoverage = vi.fn(async (_organizationId: string) => BLOCKED)

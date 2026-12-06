@@ -204,6 +204,16 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' } })
   })
 
+  it('states a PDF for the drawing tool, whose entitlement the door checked before the call', async () => {
+    await callBackendOperation('drawing-measure', { projectId: PROJECT, document: 'EG.pdf', operation: 'sheet' }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'EG.pdf', operation: 'sheet' }, stated_kinds: ['pdf'] })
+  })
+
   it('puts the operations’ names in the tool’s hints and says what a ranked order means', async () => {
     backendAnswers(200, {
       tool: 'knowledge_search',

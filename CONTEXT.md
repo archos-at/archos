@@ -169,6 +169,21 @@ Index and Rev read off a title block, a different thing. The routes are
 `/api/documents/{id}/revision`, `…/revision-compare` and `…/revision-candidates`
 (the `fassung` paths redirect for one release), and the listing property is `revision`.
 
+**Plankopf** (title block):
+The framed field on a drawing sheet that names it: project, Plannummer (drawing
+number), Index, date, scale. ARCHOS finds it on each page and reads what is
+printed in it from the PDF's text; a value not printed there stays empty.
+_Code_: `title_block`; what it says about a document is `revision_facts`.
+
+**Planliste** (sheet index):
+The project's list of its drawing sheets: one row per page (Blatt) the page map
+recognised, with its Plannummer, Index, view (Grundriss, Schnitt, Ansicht,
+Lageplan, Detail), storey and scale. A row is a sheet, not a file: one PDF can
+hold many sheets, and the same Plannummer at a higher Index in another file is
+its later Fassung, offered for a person to confirm.
+_Code_: `sheet` (`project-sheet-list`, `apps/workspace/bff/sheets/`); the page
+map is `document_page_map` and `knowledge_layer/ingest/page_map.py`.
+
 **Freigabe** (approval):
 The office approving one Fassung, and only that. Its status (*Freigabestatus*)
 has eight words: Entwurf, In Prüfung, Änderungen angefordert, Freigegeben,
@@ -195,6 +210,10 @@ the office's. A mark the person asked ARCHOS to set is open at once, in that
 person's name, and when asked ARCHOS changes or deletes marks as the person
 could, leaving a short note in the mark's thread. Marks are set and discussed
 in the *Prüfansicht*, the document opened full screen, together and live.
+On a building model a mark is set on a view instead of a page (*Diese Ansicht
+anmerken*): it keeps the camera, the cut, what was hidden or isolated and what
+was selected, by IFC GlobalId, with a picture of the view (a BCF viewpoint), and
+*Zur Ansicht* puts that view back, saying how many of its elements the model lacks.
 A person can hand an open mark to ARCHOS (*an {productName} delegieren*): the mark
 keeps its *Zuständige*, and ARCHOS works it on behalf of the person who
 delegated („{productName} arbeitet daran · für Miriam“) and hands it back when that
@@ -208,6 +227,51 @@ it wrote for you, as long as nobody else has answered in that thread.
 _Avoid_: ticket, issue, Mangel for every mark (a Mangel is one *Art*); comment,
 for the mark itself rather than an answer in its thread; „{productName} zuweisen“:
 work is assigned to people and delegated to ARCHOS.
+
+**Site photo** (Baustellenfoto):
+A photo taken on the building site and filed in the project. Checked against
+the project's open marks, it names the marks it shows, each with a verdict a
+person reads without numbers: "Looks fixed", "Still there" or "Check it". The
+photo stays on the mark as its evidence; a person resolves the mark.
+_Avoid_: "finding" for the open mark a photo shows (a finding is a check's
+result, see **Befund**); "proof" for the photo, which is evidence a person
+weighs.
+
+**Room schedule** (Raumbuch, also Raumprogramm or Flächenaufstellung):
+The project's list of rooms: number, name, area, often the floor finish, kept
+as a spreadsheet or printed as a table. The *room schedule check* compares it
+with the room stamps of the plans and names every room that matches, deviates,
+stands on one side only or cannot be decided.
+_Avoid_: room book, room list for the file itself.
+
+**Befund** (finding):
+An annotation that is the result of a check or a comparison (two plans, a plan
+and the room schedule, a plan and a clause), in one of four states:
+`deviation` (the plan says something other than it should), `undecidable`
+(the check could not decide), `met` (checked and in order; hidden unless asked
+for) or `not_read` (a region the check could not read). Its evidence is what a
+person checks against the sheet (measured 1.18 m +/- 0.02 m, required
+1.20 m). The same finding marked on several documents (a balcony in the floor
+plan and the elevation) is linked, and each mark says "also in ...".
+Everything else is the annotation's: a number, a thread, an assignee, the
+project's open points, the protocol, the carry to the next version, and
+ARCHOS's findings are proposals until a person accepts them. Each state reads
+without colour: its own line and its own glyph.
+_Avoid_: "error" or "hit" for a finding; "result" for one mark (the result is
+the check's, a finding is one place).
+
+**Beiseitegelegt** (set aside):
+A finding a person closed on purpose, with a reason: intended, agreed with the
+client, or not relevant here, and an optional line. Who and when are the close.
+A later check (a recheck on the next index, a plan check, a count, the room
+schedule) does not raise the same finding again: same state, same subject (a
+room number, a schedule row), at the same place mapped onto the newer sheet.
+It says quietly how many it held back, with their reasons. Undoing it brings
+the finding back where it was.
+The English screen says "Dismiss" with a reason, and the group "Dismissed";
+it is never a plain discard, which keeps no reason and raises it again.
+_Code_: `setAsideReason`, `annotation-set-aside`; held back: `notRaised`.
+_Avoid_: "ignored" or "deleted" for it; it is a decision kept.
 
 **Zurückgehalten** (held back):
 An upload the content check (*Inhaltsprüfung*) keeps from every model until
@@ -485,13 +549,15 @@ switching it off keeps nothing from the turns before.
 The ordinary answer to a chat question, researched and cited within the turn.
 
 **Deep research** (Tiefenrecherche):
-A commissioned research run that works through many documents in the background
-and delivers a report with findings, not a chat answer. ARCHOS proposes it, with
-a reason, when a question needs it.
+Retired (ADR-0202). It was a commissioned research run that worked through many
+documents in the background and delivered a report with findings. Its reports
+stay readable in the chats they were asked in, and a report filed into a project
+is an ordinary document. Long work will be the normal chat agent with a larger
+budget.
 
 **Rechercheplan** (research plan):
-What a deep research run will do and which documents it will read, shown for
-approval before it starts.
+What a deep research run was to do and which documents it was to read. It shows
+in old chats only.
 
 **Grundlage / Ausgeschlossen / Rahmen** (basis / excluded / frame):
 How a research plan treats documents: a Grundlage is read in full, an
@@ -521,8 +587,19 @@ _Avoid_: Auftrag, for this or for a run (the word stays only for a client's
 commission to the office); job, which is a claim-queue item in the code and
 nothing a person or an agent reads.
 
+**Skill** (skill):
+A way of working ARCHOS follows: the steps of a job, what to check, what to
+ask, what to deliver. Never a country's rules or thresholds, which ARCHOS
+reads from the knowledge of the site. *Persönlich* (personal, `user`), *Büro*
+(office, `organization`) or *Projekt* (project) says who holds it; of two with
+one name the project's wins, then the person's, then the office's, then the
+platform's (ADR-0203). A skill is not an Aufgabe: it says how, an Aufgabe says
+what and when.
+_Avoid_: a skill named after a subject or a regulation (*Brandschutz*), which
+is knowledge, not a way of working; Automatisierung for skills.
+
 **Lauf** (task run):
-One attempt at an Aufgabe, or one commissioned deep research: a single message
+One attempt at an Aufgabe (in an old chat also one retired deep research): a single message
 in the thread that asked for it. Agents read "task run".
 _Avoid_: Auftrag; "Aufgabe" for one attempt; job.
 
@@ -543,6 +620,16 @@ _Avoid_: Unterhaltung, Gespräch.
 The person an Anmerkung or a document is assigned to, who answers it. Agents
 read "assignee".
 _Avoid_: Verantwortlich.
+**Abgleich** (plan check):
+A check of plans against each other or against a list: the files compared, each
+at its revision, a focus, the check points, and what came of each. A person
+confirms the plan before anything runs; ARCHOS then works it in a project
+conversation and sets its findings on the plans. What was not checked, and why,
+is part of the result. Agents read "plan check".
+_Avoid_: Prüfung or Check alone, which name a single verdict; Vergleich, which is
+the comparison of two revisions of one document.
+_Code_: `plan_checks`; the states are `planned`, `running`, `done`, `cancelled`.
+
 **Anfrage eines Agenten** (ask):
 A question an agent the person connected (Claude, Cursor, an A2A agent) puts
 to ARCHOS on their behalf. ARCHOS answers it like a typed question, as that

@@ -75,7 +75,7 @@ def _clip(text: str | None, limit: int) -> str | None:
     flat = " ".join((text or "").split())
     if not flat:
         return None
-    return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
+    return clip(flat, limit)
 
 
 @asynccontextmanager
@@ -234,7 +234,13 @@ def clip(text: str, limit: int) -> str:
     text = " ".join(str(text).split())
     if len(text) <= limit:
         return text
-    return text[: max(1, limit - 1)].rstrip() + "…"
+    room = max(1, limit - 1)
+    cut = text[:room]
+    if not text[room].isspace():
+        word_end = cut.rfind(" ")
+        if word_end >= room // 2:
+            cut = cut[:word_end]
+    return cut.rstrip(" ,;:–-") + "…"
 
 
 def status_step(

@@ -244,15 +244,8 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         "work-report-matches",
         "BOOLEAN",
         "On a work turn (kind work, ADR-0123): true when the report lists as many proposals as the turn put "
-        "in front of the person as proposal cards. A reported proposal no write filed is dropped before this "
-        "is counted (work-proposals-unfiled), so false is mostly a turn that filed a proposal it did not report.",
-    ),
-    ScoreDefinition(
-        "work-proposals-unfiled",
-        "NUMERIC",
-        "On a work turn (kind work, ADR-0123): the report's proposed lines whose ref named no proposal this "
-        "turn filed, dropped before the person saw them. Above zero is a turn that claimed a proposal it did not make.",
-        min_value=0,
+        "in front of the person as proposal cards. The report's proposed lines are derived from the writes the "
+        "turn filed, so false is a proposal card no write stands behind.",
     ),
     ScoreDefinition(
         "confidence-judged-level",
@@ -337,6 +330,19 @@ SCORE_DEFINITIONS: tuple[ScoreDefinition, ...] = (
         "On a turn whose answer states a value read off a drawing (ADR-0128): true when Piloti had made a "
         "region look (not only an overview) at that drawing before it answered. Not written on a turn that "
         "states no such value.",
+    ),
+    ScoreDefinition(
+        "citation-form",
+        "CATEGORICAL",
+        "How the answer cited: by the passage ids its tool results printed (passage_id), or by a sources list "
+        "it wrote itself (written_list). The share written_list is the model drifting from the prompt.",
+        categories=("passage_id", "written_list"),
+    ),
+    ScoreDefinition(
+        "citation-ids-unknown",
+        "NUMERIC",
+        "On an answer that cited by passage id: the ids no passage carries, dropped. The comment names them.",
+        min_value=0,
     ),
     ScoreDefinition(
         "citations-dropped-labelled",
@@ -448,10 +454,6 @@ def work_report_scores(result: Any) -> list[RuntimeScore]:
     reported = len(((meta.get("work") or {}).get("proposed")) or [])
     filed = proposal_cards(getattr(result, "cards", None) or [])
     return [_boolean("work-report-matches", reported == filed, f"reported {reported}, filed {filed}")]
-
-
-def work_unfiled_scores(dropped: int) -> list[RuntimeScore]:
-    return [RuntimeScore("work-proposals-unfiled", float(max(0, dropped)))]
 
 
 def answer_check_scores(

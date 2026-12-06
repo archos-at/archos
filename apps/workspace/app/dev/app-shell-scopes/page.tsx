@@ -64,13 +64,13 @@ export default function AppShellScopesPreview(): JSX.Element {
         row
         caption="project scope — /app/projects/p-1/files"
       >
-        <AppSidebar projectId="p-1" projects={PROJECTS} showModels showSkills {...CHROME_FLAGS} />
+        <AppSidebar projectId="p-1" projects={PROJECTS} showModels showAutomation {...CHROME_FLAGS} />
       </ScopeColumn>
       <ScopeColumn
         row
         caption="a page with no side, on the side the person came from — /app/inbox"
       >
-        <AppSidebar projectId="p-1" onSide={false} pathname="/app/inbox" projects={PROJECTS} showModels showSkills {...CHROME_FLAGS} />
+        <AppSidebar projectId="p-1" onSide={false} pathname="/app/inbox" projects={PROJECTS} showModels showAutomation {...CHROME_FLAGS} />
       </ScopeColumn>
     </div>
   )

@@ -29,6 +29,8 @@ class Locus(_Strict):
     conjunctions: tuple[str, ...] = ()
     range_words: tuple[str, ...] = ()
     see_also: tuple[str, ...] = ()
+    gazettes: tuple[str, ...] = ()
+    as_amended: tuple[str, ...] = ()
 
 
 CollectionKind = Literal["statute", "gazette", "draft", "case_law", "decree"]

@@ -269,7 +269,7 @@ class TestTheCoverageGap:
         assert "„Nicht geregelt“" in rendered and "what you searched" in rendered
         prompt = (
             Path(__file__).resolve().parents[4] / "packages" / "agent" / "src" / "agent" / "core" / "prompts"
-        ) / "chat_static.md"
+        ) / "chat_static_deep.md"
         assert "Coverage: insufficient" not in prompt.read_text(encoding="utf-8")
         assert "Abdeckung: unzureichend" not in prompt.read_text(encoding="utf-8")
 

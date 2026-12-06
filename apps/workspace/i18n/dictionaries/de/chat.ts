@@ -35,7 +35,8 @@ export const chat: typeof en.chat = {
       declared_binding: 'Verbindlich erklärt',
       interpretive: 'Auslegend',
     },
-    openExternal: 'Im RIS öffnen',
+    openAtSite: 'Auf {host} öffnen',
+    openInSource: 'In {label} öffnen',
     renditionNote: 'PDF-Vorschau des Originals',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     downloadOriginal: 'Original herunterladen',
@@ -101,11 +102,12 @@ export const chat: typeof en.chat = {
   dictation: {
     start: 'Diktieren',
     startHint:
-      'Sprechen Sie, {productName} schreibt es in Ihre Nachricht. Stoppt nach {seconds} Sekunden.',
+      'Sprechen Sie frei, {productName} schreibt es als Ihre Nachricht. Klicken zum Starten und Beenden, oder gedrückt halten, solange Sie sprechen (auch Strg/⌘ + Umschalt + Leertaste im Nachrichtenfeld). Bis zu {minutes} Minuten.',
     starting: 'Wartet auf das Mikrofon. Erneut drücken bricht ab.',
     stop: 'Beenden und einfügen',
+    stopHint: 'Beenden und einfügen. Esc verwirft die Aufnahme.',
     recording: 'Aufnahme, {elapsed}',
-    transcribing: 'Wird verschriftlicht …',
+    transcribing: 'Wird ausformuliert …',
     unavailable: {
       unsupported: 'Dieser Browser kann nicht vom Mikrofon aufnehmen.',
       insecure: 'Spracheingabe braucht eine sichere (https-)Verbindung.',
@@ -196,9 +198,6 @@ export const chat: typeof en.chat = {
       not_applicable: 'nicht anwendbar',
     },
     grounding: { sourced: 'belegt', derived: 'abgeleitet', open: 'ohne Beleg' },
-    clarify: 'Klären',
-    clarifyClosed: 'Abgeschlossenes Projekt: keine neue Recherche zu offenen Befunden.',
-    commissioned: 'Aufgabe angelegt',
     change: {
       new: 'neu',
       changed: 'geändert',
@@ -314,6 +313,12 @@ export const chat: typeof en.chat = {
     olderRevision: 'Ältere Fassung – aktuell:',
     openCurrentRevisionAria: 'Aktuelle Fassung öffnen: {name}',
     currentRevisionUnavailable: 'Die aktuelle Fassung lässt sich nicht öffnen.',
+  },
+  viewAsk: {
+    replaceTitle: 'Entwurf ersetzen?',
+    replaceDescription: 'Die Ansicht schlägt diese Frage vor: „{text}“. Im Eingabefeld steht schon ein Entwurf.',
+    replace: 'Entwurf ersetzen',
+    keep: 'Entwurf behalten',
   },
   breadcrumb: {
     ariaLabel: 'Navigationspfad',
@@ -566,6 +571,10 @@ export const chat: typeof en.chat = {
         open: 'In Meine Ablage öffnen',
       },
     },
+    viewDraft: {
+      revised: 'Diese Ansicht wurde weiter unten überarbeitet.',
+      removed: 'Ansicht gelöscht',
+    },
     fileDraft: {
       revisedFiledNumbered: 'Liegt als Fassung {number} von „{name}“ im Projekt',
       removedFiled: 'Was davon im Projekt liegt, bleibt dort.',
@@ -598,6 +607,7 @@ export const chat: typeof en.chat = {
         image: 'Bild',
         csv: 'CSV-Tabelle',
         markdown: 'Markdown-Text',
+        html: 'Ansicht',
         text: 'Textdatei',
       },
       open: 'Öffnen',
@@ -632,10 +642,15 @@ export const chat: typeof en.chat = {
     },
     revisionCompare: {
       eyebrow: 'Fassungen verglichen',
-      page: 'S. {page}',
+      title: '{sheet}, Seite {page}',
+      page: 'Seite {page}',
       older: 'Ältere Fassung',
       newer: 'Neuere Fassung',
-      open: '{side}, S. {page}: mit den Änderungen öffnen',
+      side: '{side}, Seite {page}',
+      open: '{side}, Seite {page}: mit den Änderungen öffnen',
+      minor: '{count, plural, one {und # kleinere Änderung} other {und # kleinere Änderungen}}',
+      openCompare: 'Im Vergleich öffnen',
+      openCompareLabel: '{title}: im Vergleich öffnen',
     },
     taskCreated: {
       eyebrow: 'Aufgabe',
@@ -1030,7 +1045,7 @@ export const chat: typeof en.chat = {
     approvalInstructionThreeWay:
       'Starten Sie die Recherche, lassen Sie Ihre Frage stattdessen kurz beantworten, oder brechen Sie ab.',
     durationHint:
-      'Die Deep-Research-Ausführung kann mehrere Minuten dauern und verbraucht Kontingent.',
+      'Eine Recherche dauert einige Minuten und kostet mehr als eine kurze Antwort.',
     planPreviewHeading: 'Rechercheplan',
     planTitleLabel: 'Titel:',
     planSectionsLabel: 'Abschnitte:',
@@ -1198,10 +1213,10 @@ export const chat: typeof en.chat = {
         glob: 'Sucht',
         read: 'Liest',
         look: 'Betrachtet',
-        lookup: 'Sucht in anderen Projekten:',
+        lookup: 'Sucht in anderen Projekten',
         law: 'Sucht im RIS:',
-        web: 'Sucht im Web:',
-        model: 'Fragt das Gebäudemodell ab:',
+        web: 'Sucht im Web',
+        model: 'Fragt das Gebäudemodell ab',
         workspace: 'Arbeitsbereich:',
         measure: 'Misst',
         measurePrinted: 'Liest Maßzahl in',
@@ -1234,8 +1249,6 @@ export const chat: typeof en.chat = {
       },
       object: {
         query: '„{query}“',
-        queryShelf: '„{query}“ {shelf}',
-        queryIn: '{target}: „{query}“',
         grepExact: '{place} wörtlich nach „{query}“',
         grepRegex: '{place} nach dem Muster „{query}“',
         grepWords: '{place} nach {words}',
@@ -1320,10 +1333,11 @@ export const chat: typeof en.chat = {
           waiting: 'Eine neue Datei wird noch gelesen — die Antwort wartet darauf …',
         },
         retrieval: {
-          withQuery: 'Sucht {corpus}: „{query}“',
+          withQuery: 'Sucht {corpus} …',
           plain: 'Sucht {corpus} …',
           clause: 'Liest {document}, Pkt.\u00A0{clause} …',
-          page: 'Liest {document}, S.\u00A0{page} …',
+          page: 'Liest {document} …',
+          read: 'Liest ein Dokument …',
           requery: 'Sucht mit anderen Begriffen weiter …',
         },
         action: {
@@ -1335,6 +1349,8 @@ export const chat: typeof en.chat = {
           draftEdit: 'Entwurf wird überarbeitet …',
           fileProposal: 'Vorschlag für Ihre Ablage wird vorbereitet …',
           draftFiled: 'Entwurf wird im Projekt abgelegt …',
+          draftPresented: 'Entwurf wird bereitgestellt …',
+          viewShown: 'Ansicht wird aufgebaut …',
           codeRun: 'Bereitet die Arbeit vor …',
           fileMake: '{format} wird erstellt: {file} …',
           filesMake: '{count, plural, one {#\u00A0Datei wird} other {#\u00A0Dateien werden}} erstellt …',
@@ -1351,6 +1367,9 @@ export const chat: typeof en.chat = {
           annotationsReply: 'Antwort auf eine Anmerkung wird geschrieben …',
           look: 'Betrachtet das Dokument …',
           workspaceCall: 'Arbeitet im Arbeitsbereich …',
+          deepResearch: 'Übergibt die Frage an die Tiefenrecherche …',
+          resultsRead: 'Liest ein früheres Ergebnis in Teilen …',
+          historyRead: 'Liest im früheren Chatverlauf nach …',
         },
         synthesis: 'Antwort wird formuliert …',
         citations: 'Belege werden gegen die Quellen geprüft …',
@@ -1435,6 +1454,7 @@ export const chat: typeof en.chat = {
       reading: 'Lesen',
       draft: 'Entwurf',
       filing: 'Ablage',
+      view: 'Ansicht',
       task: 'Aufgabe',
       annotations: 'Anmerkungen',
       fileProposal: 'Ablagevorschlag',
@@ -1447,6 +1467,9 @@ export const chat: typeof en.chat = {
       note: 'Notiz',
       card: 'Karte',
       compliance: 'Normprüfung',
+      deepResearch: 'Tiefenrecherche',
+      results: 'Früheres Ergebnis',
+      history: 'Früherer Chatverlauf',
     },
     nodeName: {
       clarification: 'Rückfrage',
@@ -1911,6 +1934,9 @@ export const chat: typeof en.chat = {
         'Welche Fassung hier verbindlich ist, steht für diesen Standort noch nicht geprüft fest; die Einschätzung ist deshalb höchstens mittel.',
       openPoint:
         'Begrenzt durch die Antwort selbst: einen offenen Punkt, den sie nennt, oder ihre eigene niedrigere Einschätzung. Die Prüfung hebt die Stufe nicht darüber.',
+      pending: 'Belegprüfung läuft …',
+      pendingTooltip:
+        'Die Antwort ist fertig. {productName} prüft noch, ob ihre Quellen sie tragen; die Einschätzung erscheint hier, sobald die Prüfung steht.',
       unavailable: 'Belegprüfung nicht verfügbar',
       unavailableTooltip:
         'Die Belegprüfung konnte für diese Antwort nicht laufen. {productName} zeigt deshalb keine Einschätzung; die Antwort selbst ist unverändert.',

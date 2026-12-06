@@ -77,6 +77,34 @@ def licence(monkeypatch):
     return state
 
 
+@pytest.fixture(autouse=True)
+def stored_pdfs(monkeypatch):
+    """The files behind the pages; none by default, so the picture comparison answers."""
+    stored: dict[str, bytes] = {}
+
+    async def load(collection, file_name, organization_id, document_id=None):
+        if file_name not in stored:
+            raise PageImageUnavailable("not_stored")
+        return stored[file_name]
+
+    monkeypatch.setattr(route, "_load_pdf", load)
+    return stored
+
+
+@pytest.fixture(autouse=True)
+def looked(monkeypatch):
+    """What the decision model answers per crop; nothing by default, as when it is off."""
+    answers: list = []
+    seen: list = []
+
+    async def decide_many(states, questions, **kwargs):
+        seen.append(states)
+        return answers[: len(states)] or [None] * len(states)
+
+    monkeypatch.setattr("agent.knowledge.revision_triage.decisions.decide_many", decide_many)
+    return {"answers": answers, "seen": seen}
+
+
 @pytest.fixture
 def pages(monkeypatch):
     unavailable: set[str] = set()
@@ -132,8 +160,24 @@ class TestTheRoute:
         assert set(body) >= {"trace_id"}
         body.pop("trace_id")
         assert body == {
-            "regions": [{"page": 1, "x": 0.2, "y": 0.3, "w": 0.1, "h": 0.25, "label": "Wand verschoben"}],
+            "regions": [
+                {
+                    "page": 1,
+                    "x": 0.2,
+                    "y": 0.3,
+                    "w": 0.1,
+                    "h": 0.25,
+                    "label": "Wand verschoben",
+                    "change": None,
+                    "triage": None,
+                }
+            ],
             "summary": ["Die Wand im Norden ist um 0,5 m nach Osten gerückt."],
+            "method": "vision",
+            "facts": None,
+            "alignment": None,
+            "openings": [],
+            "moves": [],
             "model": "openai/test-vlm",
             "cached": False,
         }
@@ -549,3 +593,292 @@ class TestALicensedCopy:
 
         assert response.status_code == 200
         post.assert_awaited_once()
+
+
+def _floor_plan(width_label: str = "3,51", wall_at: float = 4.0, origin=(120.0, 120.0)) -> bytes:
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+    from knowledge_layer_testing.sheet_fixtures import dimension
+
+    page, unit = SheetPage(), 72 / 25.4 * 10
+
+    def p(x, y):
+        return origin[0] + x * unit, origin[1] + y * unit
+
+    page.style(width=0.7)
+    page.rect(*p(0, 0), 10 * unit, 6 * unit)
+    page.line(*p(wall_at, 0), *p(wall_at, 6))
+    page.line(*p(7.0, 0), *p(7.0, 6))
+    for x, name in ((-0.8, "A"), (wall_at, "B"), (7.0, "C"), (10.8, "D")):
+        page.text(*p(x, -1.0), name, size=9)
+    for x, y, name in ((1.2, 3.0, "1.01 Wohnen"), (5.0, 3.0, "1.02 Zimmer"), (8.0, 1.5, "1.03 Küche")):
+        page.text(*p(x, y), name, size=7)
+    dimension(page, p(0, -2.0), p(3.51, -2.0), width_label)
+    dimension(page, p(0, 7.0), p(10, 7.0), "10,00")
+    return build_sheet_pdf([page])
+
+
+class TestTheDrawingsThemselves:
+    async def test_two_vector_drawings_are_compared_from_their_files_without_a_model(
+        self, pages, ingested, stored_pdfs
+    ):
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        response, post = await _post()
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["method"] == "geometry" and body["model"] == "geometry"
+        assert post.await_count == 0 and pages.asked == []
+        assert [region["label"] for region in body["regions"]] == ['"3,51" now "3,26"']
+        assert body["regions"][0]["change"]["figures"] == [{"kind": "changed", "before": "3,51", "after": "3,26"}]
+        assert body["facts"] == {
+            "places": 1,
+            "unmarked": 0,
+            "shifted": False,
+            "anchors": body["alignment"]["anchors"],
+            "markups": 0,
+        }
+        assert body["alignment"]["matrix"] == pytest.approx([1, 0, 0, 1, 0, 0], abs=1e-6)
+
+    async def test_the_decision_model_ranks_what_it_saw_and_drops_nothing(self, pages, ingested, stored_pdfs, looked):
+        from agent.common.decisions import Decision
+
+        def saw(kind: str, matters: float) -> Decision:
+            return Decision(
+                answers={
+                    "kind": {"type": "choice", "choice": kind, "probabilities": {kind: 0.9}},
+                    "matters": {"type": "noul", "noul": matters},
+                }
+            )
+
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26", wall_at=4.5)
+        looked["answers"].extend([saw("graphics", 0.1), saw("dimension", 0.95), saw("layout", 0.9)])
+
+        body = (await _post())[0].json()
+
+        (states,) = looked["seen"]
+        assert [part["type"] for part in states[0]] == ["text", "image_url", "image_url"]
+        regions = body["regions"]
+        assert len(regions) == len(states)
+        triaged = [region["triage"] for region in regions if region["triage"]]
+        assert [t["matters"] for t in triaged] == sorted((t["matters"] for t in triaged), reverse=True)
+        assert triaged[0] == {"kind": "dimension", "sure": 0.9, "matters": 0.95}
+
+    async def test_a_licensed_copy_not_confirmed_for_ai_is_compared_but_not_shown_to_a_model(
+        self, pages, ingested, stored_pdfs, looked, licence
+    ):
+        from agent.common.licensed_text import LicenceTerms
+
+        licence["value"] = LicenceTerms(licence_class="licensed", ai_processing=False)
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(width_label="3,26")
+
+        response, _ = await _post()
+
+        assert response.status_code == 200
+        assert response.json()["method"] == "geometry" and response.json()["regions"][0]["triage"] is None
+        assert looked["seen"] == []
+
+    async def test_the_same_drawing_says_nothing_changed_in_words(self, pages, ingested, stored_pdfs):
+        stored_pdfs[OLDER] = stored_pdfs[NEWER] = _floor_plan()
+
+        body = (await _post())[0].json()
+
+        assert body["regions"] == [] and body["summary"] == [
+            "Linework and printed text are the same in both revisions."
+        ]
+
+    async def test_a_moved_sheet_is_laid_back_and_named_in_the_summary(self, pages, ingested, stored_pdfs):
+        stored_pdfs[OLDER] = _floor_plan()
+        stored_pdfs[NEWER] = _floor_plan(wall_at=4.25, origin=(300.0, 160.0))
+
+        body = (await _post())[0].json()
+
+        assert body["method"] == "geometry"
+        assert any(region["change"]["lines"] == "changed" for region in body["regions"])
+        assert body["facts"]["shifted"] is True
+        assert body["alignment"]["matrix"][4] > 0.1
+
+    async def test_files_that_are_no_drawings_go_to_the_picture_comparison(self, pages, ingested, stored_pdfs):
+        from knowledge_layer_testing.sheet_fixtures import SheetPage
+        from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+
+        empty = build_sheet_pdf([SheetPage()])
+        stored_pdfs[OLDER] = stored_pdfs[NEWER] = empty
+
+        response, post = await _post()
+
+        assert response.json()["method"] == "vision" and post.await_count == 1
+
+
+def _revised_plan(door_at: float, index: str, date: str, change: str) -> bytes:
+    from knowledge_layer_testing.sheet_fixtures import SheetPage
+    from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
+    from knowledge_layer_testing.sheet_fixtures import dimension
+
+    page, unit = SheetPage(), 72 / 25.4 * 10
+
+    def p(x, y):
+        return 120.0 + x * unit, 120.0 + y * unit
+
+    page.style(width=0.7)
+    page.rect(*p(0, 0), 10 * unit, 6 * unit)
+    page.line(*p(4.0, 0), *p(4.0, 6))
+    page.line(*p(7.0, 0), *p(7.0, 6))
+    for x, name in ((-0.8, "A"), (4.0, "B"), (7.0, "C"), (10.8, "D")):
+        page.text(*p(x, -1.0), name, size=9)
+    for x, y, name in ((1.2, 3.0, "1.01 Wohnen"), (5.0, 3.0, "1.02 Zimmer"), (8.0, 1.5, "1.03 Küche")):
+        page.text(*p(x, y), name, size=7)
+    stops = [0.0, 2.0, door_at, door_at + 0.8, 10.0]
+    for start, end in zip(stops, stops[1:], strict=False):
+        dimension(page, p(start, -2.0), p(end, -2.0), f"{end - start:.2f}".replace(".", ","))
+    dimension(page, p(0, 7.0), p(10, 7.0), "10,00")
+    page.rect(900, 40, 260, 80)
+    page.text(910, 100, "Projekt Muster", size=9)
+    for x, text in ((910, index), (960, date), (1030, change)):
+        page.text(x, 70, text, size=8)
+    return build_sheet_pdf([page])
+
+
+class TestARevisedDoor:
+    async def test_the_dimension_reads_old_and_new_and_the_title_block_is_one_minor_place(
+        self, pages, ingested, stored_pdfs, looked
+    ):
+        from agent.common.decisions import Decision
+
+        opening = Decision(
+            answers={
+                "kind": {"type": "choice", "choice": "opening", "probabilities": {"opening": 0.9}},
+                "matters": {"type": "noul", "noul": 0.95},
+            }
+        )
+        stored_pdfs[OLDER] = _revised_plan(3.2, "Index B", "12.11.2026", "Fenster geändert")
+        stored_pdfs[NEWER] = _revised_plan(4.3, "Index C", "03.12.2026", "Tür Bad verschoben")
+        looked["answers"].extend([opening] * 12)
+
+        body = (await _post())[0].json()
+
+        figures = [figure for region in body["regions"] for figure in region["change"]["figures"]]
+        assert {"kind": "changed", "before": "1,20", "after": "2,30"} in figures
+        assert not [figure for figure in figures if figure["kind"] == "added"]
+        assert 'Dimension or text "1,20" now "2,30".' in body["summary"]
+        head = body["regions"][-1]
+        assert head["label"] == "Title block changed: index B → C"
+        assert head["change"]["title_block"] is True
+        assert [figure["after"] for figure in head["change"]["figures"]] == [
+            "Index C",
+            "03.12.2026",
+            "Tür Bad verschoben",
+        ]
+        assert head["triage"] == {"kind": "sheet", "sure": 1.0, "matters": 0.05}
+        assert sum(region["change"]["title_block"] for region in body["regions"]) == 1
+        assert len(looked["seen"][0]) == len(body["regions"]) - 1
+        assert "Title block changed: index B → C." in body["summary"]
+
+
+class TestTheFixturesNewIndex:
+    async def test_an_index_letter_in_its_own_cell_is_the_title_blocks_index_not_a_place_of_its_own(
+        self, pages, ingested, stored_pdfs, looked, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        from agent.common.decisions import Decision
+
+        opening = Decision(
+            answers={
+                "kind": {"type": "choice", "choice": "dimension", "probabilities": {"dimension": 0.9}},
+                "matters": {"type": "noul", "noul": 0.9},
+            }
+        )
+        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+        looked["answers"].extend([opening] * 12)
+
+        body = (await _post())[0].json()
+
+        heads = [region for region in body["regions"] if region["change"]["title_block"]]
+        assert [head["label"] for head in heads] == ["Title block changed: index B → C"]
+        alone = [
+            region
+            for region in body["regions"]
+            if not region["change"]["title_block"]
+            and [(f["before"], f["after"]) for f in region["change"]["figures"]] == [("B", "C")]
+        ]
+        assert alone == []
+        assert 'Dimension or text "B" now "C".' not in body["summary"]
+
+
+class TestAConsultantsOpeningPlan:
+    async def test_the_answer_names_the_opening_without_a_counterpart_by_its_printed_tag(
+        self, pages, ingested, stored_pdfs, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        stored_pdfs[OLDER] = plan_checks.engineer_plan(tmp_path)
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+
+        body = (await _post())[0].json()
+
+        assert body["method"] == "geometry"
+        walled = [opening for opening in body["openings"] if opening["counterpart"] == "wall"]
+        assert [(o["tag"], o["size"], o["side"], o["page"]) for o in walled] == [("WD 05", "100/210", "older", 1)]
+        assert sorted(o["tag"] for o in body["openings"] if o["counterpart"] == "opening") == [
+            "WD 01",
+            "WD 02",
+            "WD 03",
+            "WD 04",
+            "WD 06",
+            "WD 07",
+        ]
+        assert any('"WD 05" (100/210)' in line and "wall is drawn through" in line for line in body["summary"])
+
+    async def test_labels_only_our_plan_prints_are_left_out_and_both_indexes_are_read(
+        self, pages, ingested, stored_pdfs, looked, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        stored_pdfs[OLDER] = plan_checks.engineer_plan(tmp_path)
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+
+        body = (await _post())[0].json()
+
+        only_ours = [
+            region
+            for region in body["regions"]
+            if region["change"]["figures"]
+            and region["change"]["lines"] is None
+            and all(figure["kind"] == "added" for figure in region["change"]["figures"])
+        ]
+        assert only_ours == []
+        assert any(line.startswith("Left out: ") and "room area" in line for line in body["summary"])
+        assert "Title block changed: index 2 → C." in body["summary"]
+
+    async def test_two_pictures_have_no_openings_to_name(self, pages, ingested):
+        body = (await _post())[0].json()
+
+        assert body["method"] == "vision" and body["openings"] == []
+
+
+class TestAMovedDoor:
+    async def test_the_answer_carries_the_door_moved_along_its_wall_on_the_sheet_and_in_metres_where_the_scale_holds(
+        self, pages, ingested, stored_pdfs, tmp_path
+    ):
+        from agent_testing import plan_checks
+
+        stored_pdfs[OLDER] = plan_checks.floor_plan(tmp_path, "B")
+        stored_pdfs[NEWER] = plan_checks.floor_plan(tmp_path, "C")
+
+        body = (await _post())[0].json()
+
+        (move,) = body["moves"]
+        assert move["page"] == 1 and move["shift_mm"] == {"x": 11.0, "y": 0.0}
+        assert move["after"]["x"] > move["before"]["x"] and move["after"]["y"] == move["before"]["y"]
+        assert move["scale"] == 100 and move["shift_m"] == pytest.approx({"x": 1.1, "y": 0.0}, abs=0.01)
+
+    async def test_two_pictures_have_no_measured_moves(self, pages, ingested):
+        body = (await _post())[0].json()
+
+        assert body["method"] == "vision" and body["moves"] == []

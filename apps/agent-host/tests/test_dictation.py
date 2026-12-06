@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
@@ -13,6 +14,7 @@ from httpx import AsyncClient
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.openrouter import NO_RETENTION_LIMITS
 from agent.common.openrouter import ZERO_DATA_RETENTION
+from agent_host.routes import _dictation_polish as polish
 from agent_host.routes import dictation as route
 from agent_host.routes._dictation_text import clean_transcript
 
@@ -119,7 +121,7 @@ def provider(monkeypatch):
 
     def handler(request: httpx.Request) -> httpx.Response:
         Provider.requests.append(request)
-        return Provider.replies.pop(0)
+        return Provider.replies.pop(0) if Provider.replies else httpx.Response(503, json={"error": "no reply"})
 
     def client(**kwargs):
         kwargs.pop("cls", None)
@@ -127,8 +129,15 @@ def provider(monkeypatch):
 
     Provider.requests = []
     Provider.replies = []
+    Provider.polish_credential = ResolvedCredential(
+        api_key="", base_url="https://openrouter.ai/api/v1", model="x", source="none"
+    )
     monkeypatch.setattr(route, "limited_async_http_client", client)
+    monkeypatch.setattr(polish, "limited_async_http_client", client)
     monkeypatch.setattr(route, "_credential", lambda _org: Provider.credential)
+    monkeypatch.setattr(polish, "_llm_settings", lambda _org: Provider.polish_credential)
+    monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
+    monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
     booked: list[dict] = []
     monkeypatch.setattr("agent.common.cost_tracking._post_usage_events", booked.append)
     Provider.booked = booked
@@ -163,6 +172,8 @@ async def test_a_transcript_comes_back_clean_and_its_cost_is_booked_as_dictation
     assert response.status_code == 200
     assert response.json() == {
         "text": "Prüf bitte das Stiegenhaus, the fire rating.",
+        "transcript": "Prüf bitte das Stiegenhaus, the fire rating.",
+        "polished": False,
         "audio_seconds": 4.1,
         "model": route.DEFAULT_MODEL,
         "error": None,
@@ -281,3 +292,274 @@ async def test_the_internal_token_is_required(app, provider):
     response = await _post(app, headers={"x-grid-internal-token": "wrong"})
     assert response.status_code == 403
     assert provider.requests == []
+
+
+def _polish_on(provider) -> None:
+    provider.polish_credential = ResolvedCredential(
+        api_key="sk-test", base_url="https://openrouter.ai/api/v1", model="vendor/small", source="env"
+    )
+
+
+def _completion(text: str, finish_reason: str = "stop") -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "id": "gen-polish",
+            "model": "vendor/small",
+            "choices": [{"message": {"content": text}, "finish_reason": finish_reason}],
+            "usage": {"prompt_tokens": 400, "completion_tokens": 30, "total_tokens": 430, "cost": 0.0001},
+        },
+    )
+
+
+RAMBLING = "ähm also wir müssen das Stiegenhaus nein das Treppenhaus im zweiten Stock prüfen the fire rating"
+POLISHED = "Wir müssen das Treppenhaus im zweiten Stock prüfen, the fire rating."
+
+
+@pytest.mark.asyncio
+async def test_a_fast_model_writes_the_transcript_up_and_its_cost_is_booked_as_dictation(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING, seconds=6.0, cost=0.0002), _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    assert response.json()["polished"] is True
+    chat = json.loads(provider.requests[1].content)
+    assert provider.requests[1].url.path.endswith("/chat/completions")
+    assert chat["model"] == polish.DEFAULT_POLISH_MODEL
+    assert chat["provider"]["order"] == list(polish.FAST_PROVIDERS)
+    assert chat["provider"]["sort"] == "latency"
+    assert chat["reasoning"] == {"effort": "low", "exclude": True}
+    assert chat["messages"][0]["content"] == polish.SYSTEM_PROMPT
+    assert "<transcript>\nAlso wir müssen das Stiegenhaus" in chat["messages"][1]["content"]
+    await _drain_ledger()
+    [batch] = provider.booked
+    assert batch["activity"] == "dictation"
+    assert [event["role"] for event in batch["events"]] == ["dictation", "dictation"]
+    assert batch["events"][1]["costUsd"] == 0.0001
+
+
+@pytest.mark.asyncio
+async def test_the_fast_route_keeps_zero_data_retention(app, provider):
+    provider.polish_credential = ResolvedCredential(
+        api_key="sk-test",
+        base_url="https://openrouter.ai/api/v1",
+        model="vendor/small",
+        source="env",
+        data_policy=ZERO_DATA_RETENTION,
+    )
+    provider.replies = [_ok(RAMBLING), _completion(POLISHED)]
+
+    await _post(app)
+
+    chat = json.loads(provider.requests[1].content)
+    assert chat["provider"]["zdr"] is True
+    assert chat["provider"]["order"] == list(polish.FAST_PROVIDERS)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reply",
+    [
+        _completion(
+            "Gerne! Hier ist eine ausführliche Erklärung zur Prüfung von Treppenhäusern nach OIB-Richtlinie 2. "
+            "Zuerst müssen die Fluchtweglängen ermittelt werden, dann die Brandabschnitte, dann die "
+            "Feuerwiderstandsklassen der tragenden Bauteile, dann die Rauchableitung und schließlich die Breite."
+        ),
+        _completion("Wir müssen das Treppenhaus", finish_reason="length"),
+        _completion(""),
+        httpx.Response(503, json={"error": "busy"}),
+    ],
+    ids=["answered-instead", "cut-off", "empty", "provider-down"],
+)
+async def test_a_write_up_that_fails_or_goes_astray_on_both_models_leaves_the_plain_transcript(app, provider, reply):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), reply, reply]
+
+    response = await _post(app)
+
+    assert response.json()["polished"] is False
+    assert response.json()["text"] == route.clean_transcript(RAMBLING)
+    assert response.json()["error"] is None
+    assert [json.loads(r.content)["model"] for r in provider.requests[1:]] == [
+        polish.DEFAULT_POLISH_MODEL,
+        "vendor/small",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_the_small_model_steps_in_at_once_when_the_fast_one_fails(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING), httpx.Response(503, json={"error": "busy"}), _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    small = json.loads(provider.requests[2].content)
+    assert small["model"] == "vendor/small"
+    assert small["provider"] == {"sort": "latency"}
+
+
+@pytest.mark.asyncio
+async def test_a_slow_fast_model_is_overtaken_by_the_small_one(monkeypatch):
+    monkeypatch.setattr(polish, "HEDGE_AFTER_SECONDS", 0.05)
+    started: list[float] = []
+
+    async def fast():
+        started.append(0)
+        await asyncio.sleep(5)
+
+    async def small():
+        started.append(1)
+        return polish.Polished(POLISHED, {}, "vendor/small", False)
+
+    result = await asyncio.wait_for(polish.first_polished([fast, small]), timeout=2)
+
+    assert result is not None and result.model == "vendor/small"
+    assert started == [0, 1]
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_refuses_the_reasoning_setting_is_asked_again_without_it(app, provider):
+    _polish_on(provider)
+    refused = httpx.Response(400, json={"error": {"message": "reasoning is not supported"}})
+    provider.replies = [_ok(RAMBLING), refused, _completion(POLISHED)]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == POLISHED
+    bodies = [json.loads(r.content) for r in provider.requests[1:]]
+    assert [body["model"] for body in bodies] == [polish.DEFAULT_POLISH_MODEL] * 2
+    assert "reasoning" in bodies[0] and "reasoning" not in bodies[1]
+
+
+@pytest.mark.asyncio
+async def test_a_few_words_are_not_worth_a_model_call(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok("Ja, passt.")]
+
+    response = await _post(app)
+
+    assert response.json()["text"] == "Ja, passt."
+    assert len(provider.requests) == 1
+
+
+def _settings(model: str = "yaml/model", source: str = "env", base_url: str = "https://openrouter.ai/api/v1"):
+    return lambda _org: ResolvedCredential(api_key="k", base_url=base_url, model=model, source=source)
+
+
+def test_the_write_up_runs_on_the_fast_model_then_the_organizations_small_model(monkeypatch):
+    monkeypatch.delenv(polish.POLISH_MODEL_ENV, raising=False)
+    monkeypatch.setattr(polish, "_llm_settings", _settings())
+    monkeypatch.setattr(polish, "_small_model_override", lambda org: "vendor/small" if org else None)
+
+    assert [r.cred.model for r in polish.polish_routes("org_1")] == [polish.DEFAULT_POLISH_MODEL, "vendor/small"]
+    assert [r.cred.model for r in polish.polish_routes(None)] == [polish.DEFAULT_POLISH_MODEL, "yaml/model"]
+    monkeypatch.setenv(polish.POLISH_MODEL_ENV, "yaml/model")
+    assert [r.cred.model for r in polish.polish_routes(None)] == ["yaml/model"]
+
+
+def test_an_own_key_writes_up_on_its_own_model_only(monkeypatch):
+    monkeypatch.setattr(polish, "_small_model_override", lambda _org: None)
+    monkeypatch.setattr(polish, "_llm_settings", _settings("own/model", source="byok"))
+    assert [(r.cred.model, r.provider) for r in polish.polish_routes("org_1")] == [("own/model", {})]
+    monkeypatch.setattr(polish, "_llm_settings", _settings("gpt-4o-mini", base_url="https://api.openai.com/v1"))
+    assert [r.cred.model for r in polish.polish_routes("org_1")] == ["gpt-4o-mini"]
+
+
+@pytest.mark.asyncio
+async def test_an_earlier_part_is_only_transcribed(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok(RAMBLING)]
+
+    response = await _post(app, {"polish": False})
+
+    assert response.json()["polished"] is False
+    assert response.json()["transcript"] == route.clean_transcript(RAMBLING)
+    assert len(provider.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_last_part_writes_up_the_whole_dictation_with_the_text_before(app, provider):
+    _polish_on(provider)
+    provider.replies = [_ok("und drittens die Breite"), _completion(POLISHED)]
+
+    response = await _post(
+        app, {"previous": "Erstens die Fluchtwege, zweitens die Brandabschnitte", "context": "Kurze Frage:"}
+    )
+
+    assert response.json()["text"] == POLISHED
+    assert response.json()["transcript"] == "und drittens die Breite"
+    user = json.loads(provider.requests[1].content)["messages"][1]["content"]
+    assert "<before>\nKurze Frage:\n</before>" in user
+    assert "<transcript>\nErstens die Fluchtwege, zweitens die Brandabschnitte und drittens die Breite" in user
+
+
+def test_a_long_recording_gets_a_longer_provider_timeout():
+    assert route.attempt_timeout(None) == 25.0
+    assert route.attempt_timeout(300_000) == 85.0
+    assert route.attempt_timeout(900_000) == 120.0
+
+
+def test_a_ten_minute_recording_fits_the_request():
+    from agent_host.models.writing_requests import DictationRequest
+
+    DictationRequest(audio_base64="AAAA", format="webm", duration_ms=600_000)
+
+
+@pytest.mark.asyncio
+async def test_a_slow_write_up_gives_way_to_the_plain_transcript(app, provider, monkeypatch):
+    _polish_on(provider)
+    monkeypatch.setattr(polish, "polish_timeout", lambda _text: 0.05)
+
+    async def slow(*_args, **_kwargs):
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(polish, "_complete", slow)
+    monkeypatch.setattr(polish, "HEDGE_AFTER_SECONDS", 0.01)
+    provider.replies = [_ok(RAMBLING)]
+
+    response = await _post(app)
+
+    assert response.json()["polished"] is False
+    assert response.json()["text"] == route.clean_transcript(RAMBLING)
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_is_overtaken_by_the_fallback(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+    started: list[str] = []
+
+    async def attempt(_cred, model, *_args):
+        started.append(model)
+        await asyncio.sleep(5 if model == route.DEFAULT_MODEL else 0.01)
+        return route.Transcription("Fallback.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await asyncio.wait_for(route.transcribe(_credential(), AUDIO, "webm", "hint", 4000), timeout=2)
+
+    assert result is not None and result.model == route.DEFAULT_FALLBACK_MODEL
+    assert started == [route.DEFAULT_MODEL, route.DEFAULT_FALLBACK_MODEL]
+
+
+@pytest.mark.asyncio
+async def test_a_slow_primary_still_wins_when_the_fallback_fails(monkeypatch):
+    monkeypatch.delenv(route.MODEL_ENV, raising=False)
+    monkeypatch.delenv(route.FALLBACK_MODEL_ENV, raising=False)
+    monkeypatch.setattr(route, "hedge_after", lambda _ms: 0.05)
+
+    async def attempt(_cred, model, *_args):
+        if model == route.DEFAULT_FALLBACK_MODEL:
+            return None
+        await asyncio.sleep(0.2)
+        return route.Transcription("Primary.", model, None, None, None, None, 0, 0)
+
+    monkeypatch.setattr(route, "_attempt", attempt)
+
+    result = await route.transcribe(_credential(), AUDIO, "webm", "hint", 4000)
+
+    assert result is not None and result.text == "Primary."

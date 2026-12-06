@@ -12,8 +12,6 @@ export interface RunBlockProps {
   projectId?: string | null
   filesToProject?: boolean
   review?: RunBlockReview | null
-  live?: boolean
-  connection?: 'live' | 'reconnecting' | 'lost' | null
   defaultOpen?: boolean
   onAnswer?: () => void
   onRetry?: () => void
@@ -22,7 +20,6 @@ export interface RunBlockProps {
   onAddDocument?: (() => void) | null
   addDocumentFailure?: string | null
   onOpenDocument?: ((doc: RunLedgerDoc) => void) | null
-  onContinue?: (() => void | Promise<void>) | null
   reviewHref?: string | null
   reportHref?: string | null
   className?: string

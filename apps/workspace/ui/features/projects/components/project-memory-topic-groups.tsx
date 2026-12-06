@@ -313,6 +313,7 @@ function ProjectMemoryNote({
             label={item.pinned ? t('memory.unpin') : t('memory.pin')}
             title={item.pinned ? t('memory.unpinTitle') : t('memory.pinTitle')}
             onClick={() => controls.onPatch(item, { pinned: !item.pinned })}
+            attr="memory-project-pin"
             disabled={busy}
           />
           {item.verification !== 'user_confirmed' && (
@@ -321,6 +322,7 @@ function ProjectMemoryNote({
               label={t('memory.confirm')}
               title={t('memory.confirmTitle')}
               onClick={() => controls.onPatch(item, { verification: 'user_confirmed' })}
+              attr="memory-project-confirm"
               disabled={busy}
             />
           )}
@@ -329,6 +331,7 @@ function ProjectMemoryNote({
             label={t('memory.edit')}
             title={t('memory.editTitle')}
             onClick={() => controls.onStartEdit(item)}
+            attr="memory-project-edit"
             disabled={busy}
           />
           <MemoryNoteAction
@@ -336,6 +339,7 @@ function ProjectMemoryNote({
             label={t('memory.removeAria')}
             title={t('memory.removeTitle')}
             onClick={() => controls.onAskRemove(item.id)}
+            attr="memory-project-delete"
             disabled={busy}
             destructive
           />

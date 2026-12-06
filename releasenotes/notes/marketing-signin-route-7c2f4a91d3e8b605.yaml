@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-08-23
 fixes:
   - >
     Signing in from the Piloti website works again. Visitors who chose

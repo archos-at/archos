@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
-import { hasFinishedRun, hasLiveRun } from '@/features/chat/lib/session-activity'
+import { hasFinishedRun } from '@/features/chat/lib/session-activity'
 import { conversationActivity, type ConversationActivity } from '@/lib/turns/conversation-activity'
 import { isHiddenJobConversation } from '@/features/chat/lib/project-scope'
 
@@ -13,7 +13,6 @@ export interface SessionRow {
   date: Date
   createdAt: Date
   untouched: boolean
-  hasActiveDeepResearch: boolean
   hasCompletedReport: boolean
   contentLocked: boolean
   temporary: boolean
@@ -33,7 +32,6 @@ const sameRow = (a: SessionRow, b: SessionRow): boolean =>
   +new Date(a.date) === +new Date(b.date) &&
   +new Date(a.createdAt) === +new Date(b.createdAt) &&
   a.untouched === b.untouched &&
-  a.hasActiveDeepResearch === b.hasActiveDeepResearch &&
   a.hasCompletedReport === b.hasCompletedReport &&
   a.contentLocked === b.contentLocked &&
   a.temporary === b.temporary &&
@@ -51,7 +49,6 @@ const rowFor = (conversation: Conversation, activity: ConversationActivity | nul
     date: conversation.updatedAt,
     createdAt: conversation.createdAt,
     untouched: conversation.contentLocked !== true && conversation.messages.length === 0 && conversation.title.trim() === '',
-    hasActiveDeepResearch: hasLiveRun(conversation.messages),
     hasCompletedReport: hasFinishedRun(conversation.messages),
     contentLocked: conversation.contentLocked === true,
     temporary: conversation.temporary === true,

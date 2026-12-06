@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-05
+improvements:
+  - >
+    The export on a sheet is now called „Export annotations“ and the one on
+    Open points „Export open points“, instead of „Export minutes“ for both, and
+    a filed export is named „Annotations – <sheet> – <date>“.

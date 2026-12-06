@@ -7,7 +7,7 @@ import { embedNote } from '@/lib/knowledge/embeddings'
 import { daysSince, fuseHybridRelevance, rankByRecallScore } from '@/lib/knowledge/recall-scoring'
 import { backfillAfterRecall } from './memory-embedding'
 import { RECALL_CANDIDATE_LIMIT, selectRecallCandidates, type DigestTiming } from './memory-recall'
-import { formatTopicDigest } from './memory-digest'
+import { formatRecalledLines, formatTopicDigest, OFFICE_SHAPE } from './memory-digest'
 import { projectTopicsOf } from './memory-topics'
 import type { MemoryTopicCount } from '@/lib/memory-topics/topic'
 import { memoryVisibleTo } from './memory-scope'
@@ -67,12 +67,79 @@ async function formatAdmittedDigest<T extends DigestItem>(
   return { digest: formatDigestLines([...allowed], omitted + kept.length - allowed.length, shelf), kept: allowed }
 }
 
+export interface MemoryDigests {
+  ranked: string | null
+  standingProject: string | null
+  standingOffice: string | null
+  recalled: string | null
+}
+
+const NO_DIGESTS: MemoryDigests = { ranked: null, standingProject: null, standingOffice: null, recalled: null }
+
+const STANDING_OFFICE_MAX_CHARS = 1200
+
+const RECALLED_MAX_CHARS = 1800
+
+type CandidateRow = Awaited<ReturnType<typeof selectRecallCandidates>>[number]
+
+function candidateOf(row: CandidateRow, embedded: { fingerprint: string } | null): RecallCandidate {
+  return {
+    id: row.id,
+    scope: row.scope,
+    topic: row.topic,
+    kind: row.kind,
+    content: row.content,
+    confidence: row.confidence,
+    verification: row.verification,
+    restrictedFolderIds: row.restrictedFolderIds ?? null,
+    pinned: row.pinned,
+    salience: Number(row.salience),
+    lastReferencedAt: row.lastReferencedAt ? new Date(row.lastReferencedAt) : null,
+    recallCount: Number(row.recallCount),
+    relevance:
+      embedded && row.embeddingModel === embedded.fingerprint && row.relevance !== null
+        ? Number(row.relevance)
+        : null,
+  }
+}
+
+function standingOf(recent: readonly RecallCandidate[], scope: DigestItem['scope']): { kept: RecallCandidate[]; omitted: number } {
+  const open = recent.filter((candidate) => candidate.scope === scope && !(candidate.restrictedFolderIds?.length))
+  const pinned = open.filter((candidate) => candidate.pinned).slice(0, DIGEST_MAX_PINNED)
+  const unpinned = open.filter((candidate) => !candidate.pinned)
+  const ranked = rankByRecallScore(
+    unpinned.map((candidate) => ({ relevance: null, importance: candidate.salience, daysSinceUse: null, timesUsed: 0 }))
+  )
+  const kept = [...pinned, ...ranked.slice(0, Math.max(0, DIGEST_MAX_ITEMS - pinned.length)).map((entry) => unpinned[entry.index])]
+  return { kept, omitted: open.length - kept.length }
+}
+
+function standingDigests(
+  recent: readonly RecallCandidate[],
+  shelf: MemoryTopicCount[] | undefined
+): { project: string | null; office: string | null; shown: ReadonlySet<string> } {
+  const project = standingOf(recent, 'project')
+  const office = standingOf(recent, 'organization')
+  const projectDigest = formatDigestLines(project.kept, project.omitted, shelf)
+  const officeDigest = formatTopicDigest(office.kept, office.omitted, STANDING_OFFICE_MAX_CHARS, undefined, OFFICE_SHAPE)
+  const shown = [...printedItems(project.kept, projectDigest), ...printedItems(office.kept, officeDigest)]
+  return { project: projectDigest, office: officeDigest, shown: new Set(shown.map((item) => item.id)) }
+}
+
 export async function buildProjectMemoryDigest(
   projectId: string | undefined,
   organizationId: string | undefined,
   options: MemoryDigestOptions = {}
 ): Promise<string | null> {
-  if (!projectId && !organizationId) return null
+  return (await buildMemoryDigests(projectId, organizationId, options)).ranked
+}
+
+export async function buildMemoryDigests(
+  projectId: string | undefined,
+  organizationId: string | undefined,
+  options: MemoryDigestOptions = {}
+): Promise<MemoryDigests> {
+  if (!projectId && !organizationId) return NO_DIGESTS
 
   const scopeConditions = []
   if (projectId) {
@@ -117,26 +184,13 @@ export async function buildProjectMemoryDigest(
     options.timing.dense = !queryText ? 'no-query' : !denseCanMatter ? 'skipped' : embedded ? 'ranked' : 'unavailable'
   }
 
-  if (rows.length === 0) return null
+  if (rows.length === 0) return NO_DIGESTS
 
-  const candidates: RecallCandidate[] = rows.map((row) => ({
-    id: row.id,
-    scope: row.scope,
-    topic: row.topic,
-    kind: row.kind,
-    content: row.content,
-    confidence: row.confidence,
-    verification: row.verification,
-    restrictedFolderIds: row.restrictedFolderIds ?? null,
-    pinned: row.pinned,
-    salience: Number(row.salience),
-    lastReferencedAt: row.lastReferencedAt ? new Date(row.lastReferencedAt) : null,
-    recallCount: Number(row.recallCount),
-    relevance:
-      embedded && row.embeddingModel === embedded.fingerprint && row.relevance !== null
-        ? Number(row.relevance)
-        : null,
-  }))
+  const candidates = rows.map((row) => candidateOf(row, embedded))
+  const standing = standingDigests(
+    recent.map((row) => candidateOf(row, null)),
+    shelf
+  )
 
   const pinned = candidates.filter((candidate) => candidate.pinned)
   const unpinned = candidates.filter((candidate) => !candidate.pinned)
@@ -171,7 +225,13 @@ export async function buildProjectMemoryDigest(
 
   if (queryText) void markMemoryRecalled(kept.map((item) => item.id))
 
-  return digest
+  const beyond = printedItems(kept, digest).filter((item) => !standing.shown.has(item.id))
+  return {
+    ranked: digest,
+    standingProject: standing.project,
+    standingOffice: standing.office,
+    recalled: beyond.length > 0 ? formatRecalledLines(beyond, RECALLED_MAX_CHARS) : null,
+  }
 }
 
 async function markMemoryRecalled(ids: string[]): Promise<void> {

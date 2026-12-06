@@ -24,6 +24,9 @@ vi.mock('@/lib/authz/folder-access', async (importOriginal) => ({
   seesEveryFolder: (...args: unknown[]) => seesEveryFolder(...args),
 }))
 
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
+
 const recordAuditEvent = vi.fn()
 const recordAuditEventOrThrow = vi.fn()
 vi.mock('@/lib/audit/service', () => ({
@@ -171,6 +174,38 @@ describe('recordDocumentAccess: what is recorded', () => {
     await recordDocumentAccess(session(), document({ filename: 'x'.repeat(900) }), 'download')
 
     expect(insertAccessLogEntry.mock.calls[0][0].documentName).toHaveLength(500)
+  })
+})
+
+describe('recordDocumentAccess: the product event', () => {
+  it('sends document_downloaded for a download, with the file type and no name', async () => {
+    await recordDocumentAccess(session(), document({ folderId: OPEN_FOLDER }), 'download', { asPdf: false })
+
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'document_downloaded',
+      distinctId: 'user-1',
+      organizationId: 'org-1',
+      properties: { document_id: 'doc-1', kind: 'download', access: 'download', as_pdf: false, file_type: 'pdf' },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Werkvertrag')
+  })
+
+  it('sends it for an open the log does not keep, marked as an open', async () => {
+    await recordDocumentAccess(session(), document({ folderId: OPEN_FOLDER }), 'pdf')
+
+    expect(insertAccessLogEntry).not.toHaveBeenCalled()
+    expect(captureServer).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ kind: 'pdf', access: 'open', as_pdf: true }) })
+    )
+  })
+
+  it('sends nothing when the hand-over was refused', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    insertAccessLogEntry.mockRejectedValue(new Error('connection lost'))
+
+    await expect(recordDocumentAccess(session(), document({ folderId: FOLDER }), 'download')).rejects.toBeDefined()
+
+    expect(captureServer).not.toHaveBeenCalled()
   })
 })
 

@@ -2,8 +2,6 @@ import { publicApiRoute } from '@/lib/api/handler'
 import { postHogConfigFromEnv } from '@/lib/analytics/posthog-config'
 import { forwardToPosthog } from '@/lib/analytics/posthog-proxy'
 
-export const dynamic = 'force-dynamic'
-
 const relay = async ({ request }: { request: Request }): Promise<Response> =>
   forwardToPosthog(request, postHogConfigFromEnv(process.env))
 

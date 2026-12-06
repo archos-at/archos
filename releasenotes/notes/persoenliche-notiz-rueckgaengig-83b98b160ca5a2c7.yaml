@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-12
 fixes:
   - >
     When you ask the assistant to undo or correct one of your personal notes, it

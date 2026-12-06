@@ -48,7 +48,9 @@ export const platformQualityOperations = [
     summary: 'Answer-feedback figures across organizations',
     description:
       'Thumbs up and down on answers over a scope: rates, reasons, topics, modes and the individual ratings, filtered like ' +
-      'the Ratings tab. Narrow with platform-quality-scope-options ids; summarize in words with platform-answer-feedback-digest-get.',
+      'the Ratings tab. Each rated turn carries its question, its answer, the reason, the note and expected answer the voter ' +
+      'wrote, and its Langfuse trace link. Narrow with organization ids from platform-overview-get; find one vote with `q` ' +
+      '(its words); summarize in words with platform-answer-feedback-digest-get.',
     method: 'GET',
     path: '/api/platform/answer-feedback',
     query: ratingsQuery,

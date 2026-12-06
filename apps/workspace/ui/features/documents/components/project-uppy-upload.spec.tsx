@@ -88,3 +88,23 @@ describe('ProjectUppyUpload', () => {
     expect(screen.getByRole('button')).toBeDisabled()
   })
 })
+
+describe('ProjectUppyUpload — picking into a named folder', () => {
+  it('hands the folder of „Hierher hochladen“ to the upload, and none for a plain pick after it', async () => {
+    const onUpload = vi.fn()
+    const pickFilesRef: { current: ((folderId?: string | null) => void) | null } = { current: null }
+    const user = userEvent.setup()
+    render(<ProjectUppyUpload onUpload={onUpload} isUploading={false} pickFilesRef={pickFilesRef} />)
+    const input = screen.getByTestId('project-upload-input') as HTMLInputElement
+
+    pickFilesRef.current?.('f9')
+    await user.upload(input, new File(['%PDF'], 'Plan.pdf', { type: 'application/pdf' }))
+    await vi.waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1))
+    expect(onUpload.mock.calls[0]?.[1]).toEqual({ folderId: 'f9' })
+
+    pickFilesRef.current?.()
+    await user.upload(input, new File(['%PDF'], 'Plan 2.pdf', { type: 'application/pdf' }))
+    await vi.waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2))
+    expect(onUpload.mock.calls[1]?.[1]).toBeUndefined()
+  })
+})

@@ -111,3 +111,20 @@ export function labelAnchor(points: readonly MeasureMarkPoint[], closed = false)
   if (points.length === 1) return points[0]
   return closed && points.length >= 3 ? polygonCentroid(points) : halfwayAlong(points)
 }
+
+const BELOW_STAMP = 0.6
+
+/** A drawing prints a room's stamp at its middle, so a kept room's label hangs lower, between the stamp and the room's floor. */
+export function roomLabelAnchor(points: readonly MeasureMarkPoint[], clearance = 14): MeasureMarkPoint {
+  const [cx, cy] = labelAnchor(points, true)
+  if (points.length < 3) return [cx, cy]
+  let floor: number | null = null
+  for (const [index, [x0, y0]] of points.entries()) {
+    const [x1, y1] = points[(index + 1) % points.length]
+    if (x0 <= cx === x1 <= cx) continue
+    const y = y0 + ((cx - x0) / (x1 - x0)) * (y1 - y0)
+    if (y > cy && (floor === null || y < floor)) floor = y
+  }
+  if (floor === null) return [cx, cy]
+  return [cx, Math.max(cy, Math.min(cy + (floor - cy) * BELOW_STAMP, floor - clearance))]
+}

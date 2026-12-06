@@ -81,6 +81,24 @@ export function RevisionLines({
       </p>
     )
   }
+  for (const link of annotation.alsoIn ?? []) {
+    const text = t('review.finding.alsoIn', {
+      places: t('review.finding.alsoInPlace', { name: link.documentName, number: link.number, page: link.page }),
+    })
+    const href = linkTo(link)
+    lines.push(
+      <p key={`also-${link.annotationId}`} className="flex items-start gap-1.5" data-testid="thread-also-in">
+        <Link2 className="mt-px size-3 shrink-0" aria-hidden />
+        {href ? (
+          <NextLink href={href} replace className="hover:text-foreground underline underline-offset-2">
+            {text}
+          </NextLink>
+        ) : (
+          text
+        )}
+      </p>
+    )
+  }
   if (lines.length === 0) return null
   return (
     <div className="text-muted-foreground bg-muted space-y-1 border-b px-3 py-1.5 text-[11px] leading-4">{lines}</div>

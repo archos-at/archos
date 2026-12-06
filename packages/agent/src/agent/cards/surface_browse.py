@@ -78,14 +78,19 @@ async def _browse_workspace_search(query: str, shelves: set[str], max_files: int
     if any(answer is None for answer in answers):
         logger.info("surface_documents: workspace-search did not answer; browsing the corpora")
         return None
-    total = sum(int(((answer.get("sections") or {}).get("document") or {}).get("total") or 0) for answer in answers)
+    sections = [((answer.get("sections") or {}).get("document") or {}) for answer in answers]
+    total = sum(int(section.get("total") or 0) for section in sections)
+    similar = sum(int(section.get("similar") or 0) for section in sections)
     documents = _pick_browse(_interleave([_rows_from_search(answer) for answer in answers]), text, max_files)
     scope = scopes[0]["scope"] if len(scopes) == 1 else "office"
-    return documents, {"text": text, "scope": scope, "total": total}
+    return documents, {"text": text, "scope": scope, "total": total, "similar": similar}
 
 
 def _search_line(search: dict) -> str:
+    similar = int(search.get("similar") or 0)
+    matching = search["total"] - similar
+    near = f", and {similar} more only near in meaning" if similar else ""
     return (
-        f"The workspace search finds {search['total']} document(s) for {search['text']!r}; the card links to the "
+        f"The workspace search finds {matching} document(s) for {search['text']!r}{near}; the card links to the "
         "search page with this query for the rest."
     )

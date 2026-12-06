@@ -3,7 +3,8 @@
 Every capability a customer can reach today, by area, with where it lives in the
 app and what ARCHOS itself does there. UI names are the German strings the app
 shows. A change that adds, renames, moves or removes a capability updates its row
-in the same commit.
+in the same commit, and its feature in [`configs/product-features.yaml`](../../configs/product-features.yaml),
+which counts its use in PostHog.
 
 Built from the code on 2026-11-22; the personal side added on 2026-11-24. Where a page is gated, the gate is named.
 The column **Needs a yes** says whether a person confirms before the record
@@ -78,7 +79,7 @@ person knows who sees a thing.
 | Search file names and content | Dateien › Suche (Enter for content); Suche (`/app/search`) across office, project, folder | — | — |
 | Filter and sort | Dateien › Filter: Status, Herkunft, Freigabe, Kategorie, Dateityp | — | — |
 | Restore deleted files | Papierkorb (`/files/bin`) | — | — |
-| Keep my own files | Rail › Persönlich › Meine Ablage (`/app/personal-shelf`): upload, folders, search, preview; only the person reads it, deleting is final (no Papierkorb) | Reads every file; not yet drawn on in chats ([ADR-0193](../adr/0193-a-person-s-own-shelf-is-drawn-on-only-where-its-owner-alone-reads.md)) | — |
+| Keep my own files | Rail › Persönlich › Meine Ablage (`/app/personal-shelf`): upload, folders, search, preview; only the person reads it, deleted files and folders go to its own Papierkorb | Reads every file; not yet drawn on in chats ([ADR-0193](../adr/0193-a-person-s-own-shelf-is-drawn-on-only-where-its-owner-alone-reads.md)) | — |
 | Ask about one file | File menu › Danach fragen; Mit ARCHOS besprechen | — | — |
 | Download, as PDF | File menu | Logged in the Download-Protokoll | — |
 

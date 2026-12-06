@@ -6,20 +6,16 @@ from typing import Any
 import pytest
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
-from pydantic import ValidationError
 
+from agent.tools.execute import code_tools
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
-from agent.tools.execute import tool_data
 from agent.tools.execute.code_tools import CodeTools
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
-from agent.tools.execute.register import ExecuteConfig
-from agent.tools.execute.tool_data import ToolData
-from agent.tools.execute.tool_data import keep_tool_data
-from agent.tools.execute.turn_scope import describe_for_turn
+from agent.tools.execute.turn_scope import bind_to_code
+from agent.tools.execute.turn_scope import bound_to_code
 from agent.tools.execute.turn_scope import in_turn_scope
-from agent.tools.execute.turn_scope import offer_to_code
 
 CONVERSATION = "conv-code-tools"
 
@@ -39,36 +35,28 @@ def _tool(name: str, answer: Any) -> StructuredTool:
 
 
 class TestCodeTools:
-    async def test_a_call_hands_its_data_to_the_script_and_keeps_none_in_the_conversation(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        async def never_kept(conversation_id: str, data: ToolData) -> str:
-            raise AssertionError("a call from a run must not take one of the conversation's kept results")
+    async def test_a_call_returns_the_tool_text_and_the_data_it_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        path = "/large_tool_results/ifc_query-schedule-0a1b2c3d.json"
 
-        monkeypatch.setattr(tool_data, "_keep", never_kept)
+        async def read_scratch(_store: Any, conversation_id: str, read: str) -> bytes:
+            assert (conversation_id, read) == (CONVERSATION, path)
+            return json.dumps({"tool": "ifc_query", "result": {"rooms": 3}}).encode()
 
-        async def schedule(args: dict[str, Any]) -> str:
-            data = ToolData("ifc_query", "schedule", "Raumdaten", {"rooms": 3}, rows=3, provenance="declared")
-            return "3 rooms." + await keep_tool_data(data)
+        async def no_store() -> None:
+            return None
 
-        tools = CodeTools(
-            {
-                "ifc_query": StructuredTool.from_function(
-                    coroutine=lambda **kwargs: schedule(kwargs), name="ifc_query", description="q", args_schema=_Query
-                )
-            }
-        )
+        monkeypatch.setattr(code_tools, "read_scratch", read_scratch)
+        monkeypatch.setattr(code_tools, "get_draft_store", no_store)
+        text = f'3 rooms.\nFull result (3 rooms, 0.1 KB) at {path}: read_file reads it, and execute(data=["{path}"])'
+        tools = CodeTools({"ifc_query": _tool("ifc_query", text)}, CONVERSATION)
 
         answer = await tools.call("ifc_query", {"operation": "schedule"})
 
-        assert answer["value"]["text"] == "3 rooms."
-        assert answer["value"]["data"]["result"] == {"rooms": 3}
-        assert answer["value"]["data"]["rows"] == 3
-        assert answer["value"]["data"]["provenance"] == "declared"
+        assert answer == {"ok": True, "value": {"text": text, "data": {"tool": "ifc_query", "result": {"rooms": 3}}}}
         assert tools.calls == ["ifc_query"]
 
     async def test_a_tool_without_a_data_line_gives_null_data(self) -> None:
-        tools = CodeTools({"ifc_measure": _tool("ifc_measure", "2.41 m")})
+        tools = CodeTools({"ifc_measure": _tool("ifc_measure", "2.41 m")}, CONVERSATION)
         assert await tools.call("ifc_measure", {"operation": "measure"}) == {
             "ok": True,
             "value": {"text": "2.41 m", "data": None},
@@ -77,6 +65,7 @@ class TestCodeTools:
     async def test_refusals_come_back_as_errors_and_are_counted(self) -> None:
         tools = CodeTools(
             {"ifc_query": _tool("ifc_query", "x"), "broken": _tool("broken", RuntimeError("engine down"))},
+            CONVERSATION,
         )
 
         answers = [
@@ -102,7 +91,7 @@ class TestCodeTools:
             proposal = first if args["storey"] == "EG" else second
             return f"Proposed — the person decides. Nothing was changed. Proposal {proposal}: Confirm {args['storey']}."
 
-        tools = CodeTools({"workspace__call": _tool("workspace__call", propose)})
+        tools = CodeTools({"workspace__call": _tool("workspace__call", propose)}, CONVERSATION)
         for storey in ("EG", "OG", "EG"):
             await tools.call("workspace__call", {"operation": "bim-check-confirm", "storey": storey})
 
@@ -113,22 +102,16 @@ class TestCodeTools:
             "- Confirm OG (workspace__call)",
         ]
 
-    def test_execute_is_never_callable_from_a_run(self) -> None:
-        assert list(callable_tools([_tool("execute", ""), _tool("ifc_query", "")])) == ["ifc_query"]
-        named = [_tool("workspace__call", ""), _tool("workspace__report_missing", "")]
-        assert list(callable_tools(named, ["workspace__report_missing"])) == ["workspace__call"]
-        with pytest.raises(ValidationError, match="cannot call execute"):
-            ExecuteConfig(tools=["ifc_query", "execute"])
-        assert [str(name) for name in ExecuteConfig(tools=["ifc_query", "workspace"]).tools] == [
-            "ifc_query",
-            "workspace",
-        ]
+    def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:
+        named = ["execute", "ask_user", "show_in_viewer", "workspace__report_missing", "ifc_query", "law_lookup"]
+        assert sorted(callable_tools([_tool(name, "") for name in named])) == ["ifc_query", "law_lookup"]
 
-    def test_the_description_names_the_loaded_tools_only_when_there_are_some(self) -> None:
+    def test_the_description_declares_the_callable_tools_in_typescript(self) -> None:
         assert "agent-tools" not in execute_description([])
-        description = execute_description(["ifc_query", "workspace__call"])
-        assert "A run may call ifc_query, workspace__call: " in description
-        assert 'import tools from "agent-tools"`; `await tools.<name>(args)`' in description
+        description = execute_description([_tool("ifc_query", ""), _tool("workspace__call", "")])
+        assert 'import tools from "agent-tools"' in description
+        assert "  ifc_query(args: { operation: string; storey?: string }): Promise<Result>;" in description
+        assert "  workspace__call(args: { operation: string; storey?: string }): Promise<Result>;" in description
 
 
 class TestExecuteHandsTheToolsToTheRunner:
@@ -246,27 +229,26 @@ class TestRunnerSocket:
 
 
 class TestTheTurnDecidesWhatARunMayCall:
-    def test_the_description_names_only_the_callable_tools_this_turn_offers(self) -> None:
-        offer_to_code(["ifc_measure", "ifc_query", "workspace__call"])
-        execute = _tool("execute", "").model_copy(
-            update={"description": execute_description(["ifc_measure", "ifc_query", "workspace__call"])}
-        )
-        turn = describe_for_turn([execute, _tool("workspace__call", "")])
+    def test_execute_is_bound_to_every_other_chat_tool_and_declares_them(self) -> None:
+        tools = [_tool("execute", ""), _tool("ask_user", ""), _tool("law_lookup", ""), _tool("ifc_query", "")]
 
-        described = next(tool for tool in turn if tool.name == "execute").description
-        assert "A run may call workspace__call: " in described
-        assert "ifc_query" not in described
-        assert "ifc_query" in execute.description
+        bound = bind_to_code(tools)
+
+        assert sorted(bound_to_code()) == ["ifc_query", "law_lookup"]
+        described = next(tool for tool in bound if tool.name == "execute").description
+        assert "  law_lookup(args: " in described
+        assert "ask_user(" not in described
 
     def test_a_run_cannot_call_a_tool_the_turn_hides(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        from agent.core import turn_tools
+        from agent.common import tool_scope
+        from agent.common import turn_file_kinds
 
-        monkeypatch.setattr(turn_tools, "get_project_id_from_context", lambda: "p-1")
-        turn_tools.set_project_models(frozenset())
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: "p-1")
+        turn_file_kinds.set_stated(frozenset())
         try:
             kept = in_turn_scope({"ifc_query": _tool("ifc_query", ""), "workspace__call": _tool("workspace__call", "")})
         finally:
-            turn_tools.set_project_models(None)
+            turn_file_kinds.set_stated(None)
         assert list(kept) == ["workspace__call"]
 
     async def test_a_run_that_may_call_tools_gets_the_longest_time(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,31 +325,12 @@ class TestACallbackThatRaises:
         assert reply == {"ok": False, "error": "the call to ifc_query failed in the agent"}
 
 
-class TestAReplyTheRunnerWouldRefuse:
-    def test_the_cap_is_the_runners(self) -> None:
-        from pathlib import Path
+class TestTheReportSaysWhatARunRegistered:
+    def test_a_run_whose_calls_registered_nothing_says_zero(self) -> None:
+        tools = CodeTools({}, CONVERSATION)
+        assert tools.cited() == []
+        tools.calls.append("law_lookup")
+        assert tools.cited() == ["sources this run registered: 0. Nothing it read can be cited."]
 
-        limits = Path(__file__).parents[5] / "apps" / "code-runner" / "src" / "limits.js"
-        assert "maxToolResultBytes: 16 * MiB," in limits.read_text()
-        assert runner_client.MAX_TOOL_REPLY_BYTES == 16 * 1024 * 1024
-
-    def test_too_much_data_is_dropped_and_the_text_kept(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(runner_client, "MAX_TOOL_REPLY_BYTES", 200)
-        reply = {"ok": True, "value": {"text": "312 rooms.", "data": {"rows": "x" * 500}}}
-
-        sent = json.loads(runner_client._tool_result(4, reply))
-
-        assert sent == {"type": "tool_result", "id": 4, "ok": True, "value": {"text": "312 rooms.", "data": None}}
-
-    def test_text_too_large_alone_is_refused_with_the_reason(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(runner_client, "MAX_TOOL_REPLY_BYTES", 200)
-        reply = {"ok": True, "value": {"text": "ä" * 150, "data": None}}
-
-        sent = json.loads(runner_client._tool_result(4, reply))
-
-        assert sent["ok"] is False
-        assert "Ask for less per call" in sent["error"]
-
-    def test_a_reply_that_fits_is_sent_unchanged(self) -> None:
-        reply = {"ok": True, "value": {"text": "3 rooms.", "data": {"rooms": 3}}}
-        assert json.loads(runner_client._tool_result(1, reply)) == {"type": "tool_result", "id": 1, **reply}
+    def test_the_description_says_a_run_cannot_call_the_file_tools(self) -> None:
+        assert "never the file tools (read_file," in execute_description([_tool("law_lookup", "")])

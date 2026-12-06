@@ -20,14 +20,19 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/preview/route.ts': { via: 'getDocumentPreview' },
   'documents/[id]/file/route.ts': { via: 'streamDocumentFile' },
   'documents/[id]/text/route.ts': { via: 'getDocumentTextPreview' },
+  'documents/[id]/view/route.ts': { via: 'viewDocumentHtml' },
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },
+  'documents/zip/[jobId]/route.ts': {
+    exempt: 'hands the link of a ZIP the zip job wrote; each document in it was recorded as a download when the job read it (zipEntryOf).',
+  },
   'documents/[id]/thumbnail/route.ts': { exempt: 'a thumbnail, see OBJECT_READERS.getDocumentThumbnail' },
   'documents/[id]/image/route.ts': { exempt: 'signed capability URL with no session, see OBJECT_READERS.streamDocumentImage' },
   'projects/[id]/bim/checks/export/route.ts': { exempt: 'a BCF file generated from rule checks; it holds no stored document.' },
   'platform/answer-feedback/export/route.ts': { exempt: 'platform feedback export for the platform owner; no tenant document.' },
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
+  'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
   'conversations/[id]/messages/[messageId]/export/route.ts': {
     exempt: 'renders one chat answer as a document; it is not a stored file, and the answer is the conversation’s own content.',
   },
@@ -36,6 +41,21 @@ const ROUTES: Record<string, RouteDisposition> = {
   },
   'projects/[id]/annotations/export/route.ts': {
     exempt: 'renders the open Anmerkungen of a project’s documents and their threads as one Protokoll; none of a document’s bytes, and the audit event project.annotations.exported records it.',
+  },
+  'documents/[id]/review/minutes/[minutesId]/bcf/route.ts': {
+    exempt:
+      'renders saved review minutes as a BCF archive: one markup.bcf per item, holding its title, kind, status, assignee, due date and decision as XML; no snapshot and none of the document’s bytes.',
+  },
+  'documents/[id]/annotations/[annotationId]/viewpoint/snapshot/route.ts': {
+    exempt: 'the snapshot of a view someone set on a model, see OBJECT_READERS.snapshotBytes; none of the model file’s bytes.',
+  },
+  'documents/[id]/annotations/bcf/route.ts': {
+    exempt:
+      'renders a model’s annotations as a BCF archive: topics, comments, viewpoints by IFC GlobalId and their snapshots; none of the model file’s bytes, and the audit event document.annotations.bcf_exported records it.',
+  },
+  'guest/review/file/route.ts': {
+    exempt:
+      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPdfOf; the download log names members only, so it is not recorded there.',
   },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',

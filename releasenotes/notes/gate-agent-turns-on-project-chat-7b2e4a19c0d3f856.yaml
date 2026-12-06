@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-08-25
 fixes:
   - >
     Administrators can invite colleagues to a project again. Invitations failed

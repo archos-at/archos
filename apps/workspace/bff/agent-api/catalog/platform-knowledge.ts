@@ -509,7 +509,11 @@ export const platformKnowledgeOperations = [
       'the platform organization must be entitled to it. Each answer is scored against its case: expected values ' +
       'present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, ' +
       'with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and ' +
-      'never decides the case. Asks four cases at once and returns the run; then call ' +
+      'never decides the case. A case with `followUps` is one conversation: each later question is asked in the same ' +
+      'conversation once the answer before it settled, each turn is scored against its own expectations and the ' +
+      'case’s must-nots, and the case passes when every turn does. A case with `context.projectName` is asked in the ' +
+      'project of that name in the platform organization, and settles unanswered without one. ' +
+      'Asks four cases at once and returns the run; then call ' +
       'platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model ' +
       'budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.',
     method: 'POST',
@@ -524,10 +528,11 @@ export const platformKnowledgeOperations = [
     domain: 'platform',
     summary: 'Step a golden run: score the cases that were answered and ask the next',
     description:
-      'Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next pending ' +
-      'cases (four at once) and returns the run as platform-knowledge-golden-run-get does. Repeat until `finishedAt` ' +
-      'is set. Only the person who started the run steps it. A case that could not be answered is settled with ' +
-      '`failure` and no verdict.',
+      'Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next turn of a ' +
+      'conversation whose turn settled and then the next pending cases (four asks at once), and returns the run as ' +
+      'platform-knowledge-golden-run-get does. Repeat until `finishedAt` is set. Only the person who started the run ' +
+      'steps it. A case that could not be answered is settled with `failure` and no verdict; in a conversation the ' +
+      'failure names the turn, and the turns before it stay in `turns`.',
     method: 'POST',
     path: '/api/platform/knowledge/golden-runs/[runId]/advance',
     params: goldenRunParamsSchema,
@@ -544,7 +549,9 @@ export const platformKnowledgeOperations = [
       'confirmed), `medianSeconds`, `medianCostUsd`, the stable `releaseSeq` it was answered on, and per case its ' +
       '`state`, `passed`, and `result`: each check (value, edition, citation, must_not) with `passed`, whether it ' +
       '`decides` and why it failed, the scores by name, the confidence the answer stated, its seconds, cost and ' +
-      'trace id. The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).',
+      'trace id. A conversation also has `turnCount` and `turns`: each settled turn with its own checks, verdict, ' +
+      'ask, trace id, seconds and cost; its checks carry their `turn`, and its seconds and cost are the turns’ sums. ' +
+      'The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).',
     method: 'GET',
     path: '/api/platform/knowledge/golden-runs/[runId]',
     params: goldenRunParamsSchema,

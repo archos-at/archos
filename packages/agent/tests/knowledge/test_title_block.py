@@ -20,6 +20,8 @@ from agent.knowledge.title_block import newest_first
 from agent.knowledge.title_block import normalise_date
 from agent.knowledge.title_block import normalise_revision
 from agent.knowledge.title_block import normalise_revision_facts
+from agent.knowledge.title_block import reads_as_date
+from agent.knowledge.title_block import revision_index_in
 from agent.knowledge.title_block import same_document
 from agent.knowledge.title_block import title_block_label
 
@@ -302,3 +304,19 @@ class TestTheJudge:
         assert parse_revision_verdict(reply("zzz.pdf"), new, candidates).basis == "title_block"
         assert parse_revision_verdict(reply("A_Index_B.pdf"), new, candidates).basis == "name"
         assert parse_revision_verdict(reply("q.pdf"), new, candidates).basis == "content"
+
+
+@pytest.mark.parametrize(
+    ("text", "index"),
+    [("Index C", "C"), ("Rev. 3", "3"), ("idx: B", "B"), ("Indexplan", None), ("C", None), ("1,20", None)],
+)
+def test_a_printed_revision_index_is_read_only_after_its_label(text, index):
+    assert revision_index_in(text) == index
+
+
+@pytest.mark.parametrize(
+    ("text", "is_date"),
+    [("03.12.2026", True), ("2026-12-03", True), ("Stand 03.12.2026", True), ("1.20", False), ("32.13.2026", False)],
+)
+def test_a_printed_date_is_a_whole_date_and_a_measure_is_not(text, is_date):
+    assert reads_as_date(text) is is_date

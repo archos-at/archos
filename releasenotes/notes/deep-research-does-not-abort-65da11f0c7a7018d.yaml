@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-09-01
 fixes:
   - >
     A deep research no longer stops when Piloti is briefly too busy to query a

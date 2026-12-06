@@ -79,7 +79,10 @@ describe('the roster as a store', () => {
       post: () => undefined,
     }
     const say = (event: Moved) => act(() => deliver?.({ kind: 'event', event }))
-    const frame = () => act(() => vi.advanceTimersByTime(20))
+    const frame = () =>
+      act(() => {
+        vi.advanceTimersByTime(20)
+      })
     return { link, say, frame }
   }
 

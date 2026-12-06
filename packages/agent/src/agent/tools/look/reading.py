@@ -101,7 +101,7 @@ def _vision_settings(organization_id: str | None) -> ResolvedCredential:
         from agent.common.model_overrides import AgentGroup
         from agent.common.model_overrides import resolve_org_model_overrides
 
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.INGEST_VLM.value)
+        override = resolve_org_model_overrides(organization_id).get(AgentGroup.VISION.value)
     except Exception:  # noqa: BLE001 - model selection must never take a look down
         logger.warning("Vision model override could not be read for a reading", exc_info=True)
         override = None
@@ -190,6 +190,30 @@ async def read_region(jpeg: bytes, question: str, *, region: bool = False) -> Re
     if not reading.usable:
         return Reading(failure="the vision model read nothing in this crop", model=cred.model)
     return reading
+
+
+KINDS_QUESTION = (
+    "This is an architect's whole sheet. Name each kind of thing drawn on it as small repeated marks or symbols, "
+    "once, in the language of the sheet's own labels, singular, in one to three words as an architect would call "
+    "it, with how it is drawn here: '<name> = <how it looks on this sheet>'. Entries are separated by ';'; the "
+    "readings hold as many entries as fit. Name a whole thing, never a piece of it (a door, not its swing arc), and "
+    "no numbers. First only what is drawn on this sheet and a person would count, then a reading that is only '|', "
+    "then the drawing marks nobody counts, such as the ticks of dimensions, grid or axis marks, stair lines, arrows "
+    "and hatches. Read the legend for what its symbols mean."
+)
+
+
+def _listed(text: str) -> dict[str, str]:
+    entries = (entry.partition("=") for entry in text.split(";"))
+    return {name.strip(): f"{name.strip()}: {looks.strip()}" for name, _, looks in entries if name.strip()}
+
+
+def kinds_of(jpeg: bytes, language: str | None) -> tuple[dict[str, str], dict[str, str]]:
+    asked = f"{KINDS_QUESTION} Write every name and how it looks in {language}." if language else KINDS_QUESTION
+    reading = asyncio.run(read_region(jpeg, asked))
+    said = " ; ".join(line.text for line in reading.lines)
+    counted, _, marks = said.partition("|")
+    return _listed(counted), _listed(marks)
 
 
 VALUE_KINDS = ("dimension", "count", "date")

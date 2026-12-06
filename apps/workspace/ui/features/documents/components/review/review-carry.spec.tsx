@@ -107,7 +107,7 @@ describe('a mark goes on with the current Fassung', () => {
     render(<Harness transport={scriptedRoom().transport} />)
 
     const bar = await screen.findByTestId('review-earlier-bar')
-    expect(bar).toHaveTextContent('Open from earlier revisions: 2')
+    expect(bar).toHaveTextContent('2 open annotations from earlier revisions')
     await userEvent.click(within(bar).getByTestId('review-carry-all-earlier'))
 
     await waitFor(() => expect(patched.map((patch) => patch.annotationId)).toEqual(['ann_1', 'ann_2']))
@@ -178,6 +178,7 @@ describe('a mark goes on with the current Fassung', () => {
     const group = await screen.findByTestId('review-carried-group')
     const readsBefore = { ...counts.reads }
 
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
     await userEvent.click(within(group).getByTestId('review-carry-all-from'))
 
     await waitFor(() => expect(screen.queryByTestId('review-carried-group')).toBeNull())
@@ -195,7 +196,7 @@ describe('a mark goes on with the current Fassung', () => {
 
     expect(await within(bar).findByText('Not every annotation could be carried on. Please try again.')).toBeInTheDocument()
     expect(counts.patches).toBe(30)
-    expect(bar).toHaveTextContent('Open from earlier revisions: 2')
+    expect(bar).toHaveTextContent('2 open annotations from earlier revisions')
   })
 
   it('lists the open marks of the document this one replaces, read-only, and carries one on as a mark of this one', async () => {
@@ -223,12 +224,16 @@ describe('a mark goes on with the current Fassung', () => {
     )
 
     const group = await screen.findByTestId('review-carried-group')
-    expect(group).toHaveTextContent('From revision “Grundriss Index B.pdf”')
+    expect(group).toHaveAccessibleName('From revision “Grundriss Index B.pdf”')
+    expect(group).toHaveTextContent('2 open annotations from “Grundriss Index B.pdf”')
+    expect(within(group).queryByTestId('review-carried-row')).toBeNull()
+    expect(within(group).queryByTestId('review-carry-all-from')).toBeNull()
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
+    expect(within(group).getByTestId('review-carry-all-from')).toHaveTextContent('Carry over')
     const rows = within(group).getAllByTestId('review-carried-row')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Brüstung unter 1,00 m')
     expect(within(rows[1] as HTMLElement).queryByTestId('review-carry-from')).toBeNull()
-    expect(within(group).queryByTestId('review-carry-all-from')).toBeNull()
     expect(within(group).queryByTestId('review-row')).toBeNull()
 
     await userEvent.click(within(group).getByRole('button', { name: 'Carry annotation 4 to the current revision' }))
@@ -261,6 +266,7 @@ describe('a mark goes on with the current Fassung', () => {
     expect(within(group).queryByTestId('review-carried-row')).toBeNull()
 
     await userEvent.click(within(group).getByRole('button', { name: 'Try again' }))
+    await userEvent.click(within(group).getByTestId('review-carried-toggle'))
 
     expect(await within(group).findByTestId('review-carried-row')).toHaveTextContent('Brüstung unter 1,00 m')
     expect(within(group).queryByTestId('review-carried-error')).toBeNull()
@@ -308,7 +314,7 @@ describe('a mark goes on with the current Fassung', () => {
     expect(within(thread).getByTestId('thread-earlier')).toHaveTextContent('This document was replaced by “Grundriss Index C.pdf”.')
     expect(within(thread).getByTestId('thread-carry')).toHaveTextContent('Carry to “Grundriss Index D.pdf”')
 
-    await userEvent.click(screen.getByTestId('review-filter-closed'))
+    await userEvent.click(screen.getByRole('button', { name: /^Closed · / }))
     await userEvent.click(await screen.findByTestId('review-row'))
     expect(await screen.findByTestId('thread-carried-to')).toHaveTextContent('Continues in “Grundriss Index C.pdf” as annotation 7')
   })
@@ -329,7 +335,7 @@ describe('a mark of an earlier Fassung on the sheet', () => {
     expect(within(screen.getByTestId('sheet')).getAllByTestId('review-ghost-pin')).toHaveLength(1)
     expect(ghost).toHaveTextContent('4')
     expect(ghost).toHaveAttribute('data-ghost', 'true')
-    expect(ghost.getAttribute('aria-label')).toBe('Annotation 4: Defect · from revision 2')
+    expect(ghost.getAttribute('aria-label')).toBe('Annotation 4: Correction · from revision 2')
     expect(within(screen.getByTestId('sheet')).getAllByTestId('review-pin')).toHaveLength(1)
 
     await userEvent.click(ghost)
@@ -339,14 +345,17 @@ describe('a mark of an earlier Fassung on the sheet', () => {
     expect(within(thread).getByTestId('thread-carry')).toBeInTheDocument()
   })
 
-  it('draws no ghost under „Resolved", nor a mark of the document this one replaces', async () => {
+  it('draws no ghost while the closed items are open, nor a mark of the document this one replaces', async () => {
     server.use(
       http.get('/api/documents/:id/annotations', ({ params }) =>
         HttpResponse.json({
           annotations:
             params.id === 'doc_b'
               ? [view({ id: 'ann_b4', documentId: 'doc_b', number: 4, onCurrentRevision: false, carryTarget: HERE })]
-              : [view({ id: 'ann_4', number: 4, onCurrentRevision: false, carryTarget: HERE })],
+              : [
+                  view({ id: 'ann_4', number: 4, onCurrentRevision: false, carryTarget: HERE }),
+                  view({ id: 'ann_5', number: 5, status: 'resolved' }),
+                ],
           canAnnotate: true,
           pilotiWakes: false,
         })
@@ -361,7 +370,7 @@ describe('a mark of an earlier Fassung on the sheet', () => {
     await screen.findByTestId('review-carried-group')
     expect(within(screen.getByTestId('sheet')).getAllByTestId('review-ghost-pin')).toHaveLength(1)
 
-    await userEvent.click(screen.getByTestId('review-filter-closed'))
+    await userEvent.click(screen.getByRole('button', { name: /^Closed · / }))
 
     expect(within(screen.getByTestId('sheet')).queryByTestId('review-ghost-pin')).toBeNull()
   })

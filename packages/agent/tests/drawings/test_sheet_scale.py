@@ -479,3 +479,22 @@ class TestWhatAnIndependentCheckRefuted:
     def test_a_calibration_needs_a_positive_scale(self, scale):
         with pytest.raises(ValueError, match="positive scale"):
             Calibration((0.0, 0.0, 10.0, 10.0), scale, 100.0)
+
+
+def test_a_chain_whose_line_ends_at_its_end_ticks_is_read_between_each_pair_of_stations():
+    per_metre = 1 / (100 * PAPER_M_PER_PT)
+    page = SheetPage()
+    page.style(width=0.2)
+    stations = (0.0, 4.06, 6.86, 16.0)
+    page.line(100.0, 500.0, 100.0 + stations[-1] * per_metre, 500.0)
+    for station in stations:
+        x = 100.0 + station * per_metre
+        page.line(x - 3.4, 496.6, x + 3.4, 503.4)
+        page.line(x, 495.75, x, 504.25)
+    for (start, stop), text in zip(zip(stations, stations[1:]), ("4,06", "2,80", "9,14"), strict=True):
+        page.text(100.0 + (start + stop) / 2 * per_metre - 7, 503.5, text, size=7)
+
+    sheet = sheet_of(page)
+
+    spans = {figure.text: sheet_scale.dimension_span(sheet, figure) * 100 * PAPER_M_PER_PT for figure in sheet.figures}
+    assert spans == pytest.approx({"4,06": 4.06, "2,80": 2.80, "9,14": 9.14}, abs=1e-3)

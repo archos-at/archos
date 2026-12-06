@@ -14,6 +14,7 @@ import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { RecentlyDeleted } from '@/features/projects/components/recently-deleted'
 import { ShellNormDialog } from './shell-norm-dialog'
 import { PhoneMenuMark } from './phone-menu-mark'
+import { PersonInks } from '@/components/ui/person-inks'
 
 export default async function AppShellLayout({
   children,
@@ -44,7 +45,7 @@ export default async function AppShellLayout({
       canAccessOfficeShelf={chrome.navFlags.canAccessOfficeShelf}
       canAccessOfficeStandards={chrome.navFlags.canAccessOfficeStandards}
       canAccessInbox={chrome.navFlags.canAccessInbox}
-      showSkills={chrome.showSkills}
+      showAutomation={chrome.showAutomation}
       showModels={chrome.showModels}
       inboundMail={chrome.inboundMail}
       tours={chrome.tours}
@@ -69,6 +70,7 @@ export default async function AppShellLayout({
       {/* The newest weekly summary, once (ADR-0156): inside the chrome, so it can wait out a tour. */}
       <WhatsNewNoticeInShell state={chrome.whatsNew} />
       <ChatResumeRecorder />
+      <PersonInks inks={chrome.personInks} />
     </AppShellChrome>
     </ShellNormDialog>
     </RailChatsProvider>

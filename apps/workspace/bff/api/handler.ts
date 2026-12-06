@@ -1,5 +1,5 @@
 import { PROJECT_CLOSED_SQLSTATE, projectClosedError } from '@/lib/projects/project-status'
-import { NextResponse } from 'next/server'
+import { NextResponse, connection } from 'next/server'
 import { ZodError, type ZodType, type output } from 'zod'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { hasPermission, type KnownPermission } from '@/lib/authz/permissions'
@@ -301,6 +301,7 @@ export function publicApiRoute<TParams = Record<string, string | string[]>>(
   options: PublicRouteOptions
 ) {
   return async (request: Request, context?: NextRouteContext): Promise<Response> => {
+    await connection()
     return runWithTenantSlot(async () => {
       try {
         const params = (await resolveParams(context)) as TParams

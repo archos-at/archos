@@ -148,6 +148,401 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "finding": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "deviation",
+                          "undecidable",
+                          "met",
+                          "not_read"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
+                  },
+                  "viewpoint": {
+                    "type": "object",
+                    "properties": {
+                      "camera": {
+                        "anyOf": [
+                          {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "perspective"
+                                  },
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "fieldOfView": {
+                                    "type": "number",
+                                    "minimum": 1,
+                                    "maximum": 179
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "fieldOfView"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "orthographic"
+                                  },
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "viewToWorldScale": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 10000000,
+                                    "description": "Metres of the model the view spans vertically."
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "viewToWorldScale"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "IFC world coordinates: X east, Y north, Z up, metres.",
+                            "discriminator": {
+                              "propertyName": "type"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "clippingPlanes": {
+                        "default": [],
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "direction": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Toward the hidden half, as BCF has it."
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "direction"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "components": {
+                        "default": {
+                          "selection": [],
+                          "defaultVisibility": true,
+                          "exceptions": [],
+                          "coloring": []
+                        },
+                        "type": "object",
+                        "properties": {
+                          "selection": {
+                            "maxItems": 500,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "defaultVisibility": {
+                            "type": "boolean",
+                            "description": "Whether elements not listed in exceptions are shown."
+                          },
+                          "exceptions": {
+                            "maxItems": 2000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "coloring": {
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "color": {
+                                  "type": "string",
+                                  "pattern": "^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                                },
+                                "globalIds": {
+                                  "maxItems": 500,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "color",
+                                "globalIds"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "selection",
+                          "defaultVisibility",
+                          "exceptions",
+                          "coloring"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "pin": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "point": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "globalId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "point"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
+                  },
+                  "link": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
@@ -291,6 +686,401 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "finding": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "deviation",
+                          "undecidable",
+                          "met",
+                          "not_read"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "findingGroupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
+                  },
+                  "viewpoint": {
+                    "type": "object",
+                    "properties": {
+                      "camera": {
+                        "anyOf": [
+                          {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "perspective"
+                                  },
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "fieldOfView": {
+                                    "type": "number",
+                                    "minimum": 1,
+                                    "maximum": 179
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "fieldOfView"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "orthographic"
+                                  },
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "viewToWorldScale": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 10000000,
+                                    "description": "Metres of the model the view spans vertically."
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "viewToWorldScale"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "IFC world coordinates: X east, Y north, Z up, metres.",
+                            "discriminator": {
+                              "propertyName": "type"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "clippingPlanes": {
+                        "default": [],
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "direction": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                },
+                                "z": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y",
+                                "z"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Toward the hidden half, as BCF has it."
+                            }
+                          },
+                          "required": [
+                            "location",
+                            "direction"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "components": {
+                        "default": {
+                          "selection": [],
+                          "defaultVisibility": true,
+                          "exceptions": [],
+                          "coloring": []
+                        },
+                        "type": "object",
+                        "properties": {
+                          "selection": {
+                            "maxItems": 500,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "defaultVisibility": {
+                            "type": "boolean",
+                            "description": "Whether elements not listed in exceptions are shown."
+                          },
+                          "exceptions": {
+                            "maxItems": 2000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9A-Za-z_$]{22}$"
+                            }
+                          },
+                          "coloring": {
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "color": {
+                                  "type": "string",
+                                  "pattern": "^[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                                },
+                                "globalIds": {
+                                  "maxItems": 500,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "color",
+                                "globalIds"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "selection",
+                          "defaultVisibility",
+                          "exceptions",
+                          "coloring"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "pin": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "point": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "z": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "z"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "globalId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9A-Za-z_$]{22}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "point"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
+                  },
+                  "link": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
@@ -799,7 +1589,8 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "status": {
@@ -827,6 +1618,44 @@
                   "string",
                   "null"
                 ]
+              },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "alsoIn": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "documentName": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "documentName",
+                    "number",
+                    "page"
+                  ]
+                }
               },
               "assigneeName": {
                 "type": [
@@ -1070,11 +1899,34 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "body": {
                 "type": "string"
+              },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "findingGroupId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1088,6 +1940,73 @@
               "h",
               "kind",
               "body"
+            ]
+          }
+        },
+        "notRaised": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "annotationId": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "intended",
+                  "agreed_with_client",
+                  "not_relevant"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "annotationId",
+              "documentId",
+              "number",
+              "page",
+              "body",
+              "reason",
+              "note",
+              "setAsideBy",
+              "setAsideByName",
+              "setAsideAt"
             ]
           }
         }
@@ -1258,11 +2177,34 @@
                 "enum": [
                   "hint",
                   "question",
-                  "defect"
+                  "defect",
+                  "change"
                 ]
               },
               "body": {
                 "type": "string"
+              },
+              "finding": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "deviation",
+                      "undecidable",
+                      "met",
+                      "not_read"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "findingGroupId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -1276,6 +2218,73 @@
               "h",
               "kind",
               "body"
+            ]
+          }
+        },
+        "notRaised": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "annotationId": {
+                "type": "string"
+              },
+              "documentId": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "intended",
+                  "agreed_with_client",
+                  "not_relevant"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "setAsideAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "annotationId",
+              "documentId",
+              "number",
+              "page",
+              "body",
+              "reason",
+              "note",
+              "setAsideBy",
+              "setAsideByName",
+              "setAsideAt"
             ]
           }
         }
@@ -1345,7 +2354,8 @@
               "enum": [
                 "hint",
                 "question",
-                "defect"
+                "defect",
+                "change"
               ]
             },
             "body": {
@@ -1388,7 +2398,8 @@
               "enum": [
                 "hint",
                 "question",
-                "defect"
+                "defect",
+                "change"
               ]
             },
             "body": {

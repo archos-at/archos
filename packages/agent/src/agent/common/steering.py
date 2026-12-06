@@ -5,31 +5,33 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from functools import cache
 from typing import Any
 from typing import Literal
+from typing import Protocol
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from agent.common.message_utils import STEER_KEY
 from agent.common.tool_calls import tool_basename
+from agent.common.tool_declaration import declared_tools
 from agent.common.wire_v2 import FocusRegion
 
 MAX_STEERS_PER_TURN = 5
 
-WRITE_TOOL_BASENAMES: frozenset[str] = frozenset(
-    {
-        "mark",
-        "reply",
-        "highlight",
-        "point",
-        "update",
-        "delete",
-        "file_draft",
-        "propose_file_change",
-    }
-)
+
+@cache
+def write_tool_basenames() -> frozenset[str]:
+    return frozenset(
+        tool.name
+        for declaration in declared_tools()
+        for tool in (declaration.members or (declaration,))
+        if tool.writes_project_state
+    )
+
 
 HELD_FOR_STEER = (
     "Not executed: The person has added something since you chose this call. "
@@ -39,7 +41,7 @@ HELD_FOR_STEER = (
 
 def is_write_call(call: Any) -> bool:
     name = call.get("name") if isinstance(call, dict) else getattr(call, "name", None)
-    return bool(name) and tool_basename(str(name)) in WRITE_TOOL_BASENAMES
+    return bool(name) and tool_basename(str(name)) in write_tool_basenames()
 
 
 @dataclass(frozen=True)
@@ -114,32 +116,32 @@ def _region_line(region: FocusRegion) -> str:
     )
 
 
-def render_note(note: SteerNote, round_index: int) -> str:
-    author = f' author="{note.author}"' if note.author else ""
-    lines = [f'<user_update{author} during="round {round_index}">', note.text.strip()]
+def steer_text(note: SteerNote, *, asker: str | None = None) -> str:
+    lines = [note.text.strip()]
     if note.focus_region is not None:
         lines.append(_region_line(note.focus_region))
-    lines.append("</user_update>")
-    lines.append(
-        "The person wrote this while you were working. It applies from now on and takes precedence over the "
-        "original question wherever the two contradict. What you have already proposed stays "
-        "until someone dismisses it; mention it in your answer if it no longer holds."
-    )
+    if note.author and asker and note.author != asker:
+        lines.append(f"— {note.author}")
     return "\n".join(lines)
 
 
-def with_steering(request: Sequence[BaseMessage], applied: Sequence[AppliedSteer], *, offset: int = 1) -> list[Any]:
-    messages = list(request)
-    if not applied:
-        return messages
-    notes_at: dict[int, list[HumanMessage]] = {}
-    for steer in applied:
-        position = min(len(messages), offset + steer.at)
-        notes_at.setdefault(position, []).append(HumanMessage(content=steer.content))
-    spliced: list[Any] = []
-    for index, message in enumerate(messages):
-        spliced.extend(notes_at.pop(index, ()))
-        spliced.append(message)
-    for position in sorted(notes_at):
-        spliced.extend(notes_at[position])
-    return spliced
+class SteerTransport(Protocol):
+    name: str
+
+    def deliver(self, notes: Sequence[SteerNote], *, round_index: int, asker: str | None) -> list[BaseMessage]: ...
+
+
+class ThreadAppendTransport:
+    name = "thread_append"
+
+    def deliver(self, notes: Sequence[SteerNote], *, round_index: int, asker: str | None) -> list[BaseMessage]:
+        return [
+            HumanMessage(
+                content=steer_text(note, asker=asker),
+                id=f"steer-{note.steer_id}",
+                additional_kwargs={
+                    STEER_KEY: {"steer_id": note.steer_id, "round": round_index, "author": note.author},
+                },
+            )
+            for note in notes
+        ]

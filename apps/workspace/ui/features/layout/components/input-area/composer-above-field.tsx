@@ -5,9 +5,18 @@ import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
-import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import { toast } from 'sonner'
+import { openSubjectFile } from '@/features/documents/chat-card-parts'
 import { dropFileSubject } from '@/features/documents/lib/open-file-peek'
 import type { InputAreaController } from './use-input-area-controller'
+
+function showSubjectFile(controller: InputAreaController): void {
+  const subject = controller.composerSubject
+  if (!subject) return
+  void openSubjectFile(subject, controller.projectId).then((opened) => {
+    if (!opened) toast.error(controller.t('inputArea.showFileFailed'))
+  })
+}
 
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
   return (
@@ -23,9 +32,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         }
         onShowFile={
           !controller.fileDockVisible && controller.composerSubject
-            ? () => {
-                useFilePreviewStore.getState().peek()
-              }
+            ? () => showSubjectFile(controller)
             : undefined
         }
         onResolved={controller.handleSubjectResolved}
@@ -63,8 +70,8 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
                       shelf: 'session',
                     })
                   }}
-                  onRemove={controller.deleteFile}
-                  onRetry={controller.retryFile}
+                  onRemove={(id) => void controller.deleteFile(id)}
+                  onRetry={(id) => void controller.retryFile(id)}
                   readOnly={controller.cannotContribute}
                 />
               ))}

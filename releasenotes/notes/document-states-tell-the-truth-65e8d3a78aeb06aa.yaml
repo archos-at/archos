@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-13
 fixes:
   - >
     Uploading a file again now retries it when Piloti could not read it the

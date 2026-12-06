@@ -12,17 +12,23 @@ import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
 import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
 import { emptyRunLedger, sanitizeRunTitle } from '@/lib/runs/run-ledger'
 import {
+  sanitizeConfidenceStage,
   sanitizeFollowUpsStage,
   sanitizeMemoryReflectionStage,
   type MessageStages,
 } from '@/lib/conversations/message-stages'
+import { landedConfidence, unavailableConfidence } from './confidence-stage'
 
 const STAGES: { [K in StageId]: { key: keyof MessageStages; sanitize: (payload: unknown) => MessageStages[keyof MessageStages] | null } } = {
   follow_ups: { key: 'followUps', sanitize: sanitizeFollowUpsStage },
   memory_reflection: { key: 'memoryReflection', sanitize: sanitizeMemoryReflectionStage },
+  confidence: { key: 'confidence', sanitize: sanitizeConfidenceStage },
 }
 
-export const STAGE_COUNT = Object.keys(STAGES).length
+const STAGE_COUNT = Object.keys(STAGES).length
+
+export const stagesExpected = (view: TurnView): number =>
+  view.result?.confidence_pending ? STAGE_COUNT : STAGE_COUNT - 1
 
 const GROWS_THE_THREAD: ReadonlySet<StageId> = new Set(['follow_ups'])
 
@@ -66,6 +72,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     quoteStamps: sanitizeQuoteStamps(result.quote_stamps) ?? undefined,
     confidenceCheck: sanitizeConfidenceCheck(result.confidence_check),
     answerConfidenceVersion: result.answer_confidence_version ?? undefined,
+    confidencePending: result.confidence_pending ? true : undefined,
     lookupFoundNothing: result.lookup_found_nothing ? true : undefined,
   }
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
@@ -145,6 +152,13 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
   }
 }
 
+const openQuestionOf = (view: TurnView): ChatMessage | undefined => {
+  const prompt = promptOf(view)
+  if (!prompt || !view.messageId) return undefined
+  const { promptParentId: _attachable, ...open } = prompt
+  return { ...open, id: view.messageId }
+}
+
 const stagesOf = (
   view: TurnView,
   previous: TurnView | undefined,
@@ -164,6 +178,18 @@ const stagesOf = (
     if (!growthRefused) Object.assign(drawn, { [key]: payload })
   }
   return { stored, drawn }
+}
+
+const withLandedConfidence = (
+  answer: ChatMessage,
+  view: TurnView,
+  previous: TurnView | undefined,
+  drawn: MessageStages
+): ChatMessage => {
+  if (drawn.confidence) return { ...answer, ...landedConfidence(drawn.confidence) }
+  const stage = view.stages.confidence
+  const failed = stage && stage !== previous?.stages.confidence && stage.status !== 'ready'
+  return failed && answer.confidencePending ? { ...answer, ...unavailableConfidence() } : answer
 }
 
 export const projectTurn = (
@@ -197,18 +223,23 @@ export const projectTurn = (
       else edit().push(provisional)
     } else if (answerAt >= 0) edit().splice(answerAt, 1)
   } else if (answeredElsewhere && answerAt >= 0) edit().splice(answerAt, 1)
-  if (!answeredElsewhere && view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
+  const openQuestion = view.outcome === 'awaiting_input' ? openQuestionOf(view) : undefined
+  if (openQuestion) {
+    if (answerAt < 0) edit().push(openQuestion)
+    else if (next[answerAt]!.messageType !== 'prompt') edit()[answerAt] = openQuestion
+  } else if (!answeredElsewhere && view.messageId && (answerAt >= 0 || hasSomethingToDraw(view))) {
     const existing = answerAt >= 0 ? next[answerAt] : undefined
     let answer = answerOf(existing, view, previous, context)
     const index = answerAt >= 0 ? answerAt : next.length
     const { stored, drawn } = stagesOf(view, previous, index >= next.length - 1, context)
     projection.stageWrites = stored
     if (Object.keys(drawn).length > 0) answer = { ...answer, stages: { ...answer.stages, ...drawn } }
+    answer = withLandedConfidence(answer, view, previous, drawn)
     if (answer !== existing) edit()[index] = answer
     if (view.result && view.result !== previous?.result) projection.settled = answer
   }
 
-  if (view.interaction && view.interaction !== previous?.interaction) {
+  if (!openQuestion && view.interaction && view.interaction !== previous?.interaction) {
     const asked = next.some((message) => message.messageType === 'prompt' && message.promptId === view.interaction?.interaction_id)
     const prompt = asked ? undefined : promptOf(view)
     if (prompt) {

@@ -78,6 +78,18 @@ async def _sent_on_a_later_turn(stored: str, *, allowed: bool = True, as_tool: b
     return expanded[0].content
 
 
+async def test_past_the_per_turn_cap_the_newest_references_are_the_ones_read_again(source, monkeypatch):
+    monkeypatch.setattr(licensed_recall, "MAX_RECALLED_PER_TURN", 1)
+    older_body = "Ältere Tabelle: Zeile 01 | Absturzhöhe bis 2 m | Mindesthöhe 90 cm |"
+    older = _earlier_turn(_hit(older_body))
+    newer = _earlier_turn(_hit())
+    source["texts"] = [older_body, PASSAGE]
+
+    sent = await _sent_on_a_later_turn(f"{older}\n{newer}")
+
+    assert PASSAGE in sent and older_body not in sent
+
+
 async def test_a_reference_from_an_earlier_turn_is_read_again_from_its_document(source):
     stored = _earlier_turn(_hit())
     assert PASSAGE not in stored and "⟦licensed:lp_" in stored, "the stored result holds the reference only"

@@ -84,6 +84,6 @@ describe('the bff-jobs slice bundle', () => {
       }))
 
     expect(runs).toContain('bun scripts/build-jobs-bundle.ts')
-    expect(copies).toContainEqual({ flags: ['from', expect.any(String)], from: 'builder', paths: ['/app/dist-jobs', './dist-jobs'] })
+    expect(copies).toContainEqual({ flags: ['link', 'from', 'chown'], from: 'builder', paths: ['/app/dist-jobs', './dist-jobs'] })
   })
 })

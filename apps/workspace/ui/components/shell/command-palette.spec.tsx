@@ -201,6 +201,19 @@ describe('CommandPalette: the workspace search', () => {
     expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg')
   })
 
+  it('takes along the page it was opened on, so the search page has a way back', async () => {
+    window.history.pushState({}, '', '/app/projects/p1/chat?session=s1')
+    try {
+      render(palette())
+      await userEvent.type(field(), 'Fluchtweg')
+      await screen.findByTestId('palette-group-document')
+      await userEvent.click(screen.getByTestId('palette-workspace-search'))
+      expect(push).toHaveBeenCalledWith('/app/search?q=Fluchtweg&back=%2Fapp%2Fprojects%2Fp1%2Fchat%3Fsession%3Ds1')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   it('opens every hit on the search page with Ctrl+Enter, from whichever row the arrows are on', async () => {
     render(palette())
     await userEvent.type(field(), 'Fluchtweg')

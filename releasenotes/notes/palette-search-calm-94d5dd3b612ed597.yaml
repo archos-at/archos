@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-10-29
 features:
   - >
     Searching from the command palette (Ctrl+K) is calmer: results hold still

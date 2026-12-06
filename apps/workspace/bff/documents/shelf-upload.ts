@@ -17,7 +17,7 @@ import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewer
 import { recordAuditEvent } from '@/lib/audit/service'
 import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
-import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
+import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDigest } from './content-digest'
 import { documentReadFamily } from './document-status'
@@ -26,6 +26,7 @@ import { resolveRevisionOf, type RevisionOfIgnoredReason } from './revision-uplo
 import { documentNameKey } from './name-match'
 import { NameConflictError, nameConflictWith } from './name-conflict'
 import type { NameConflictResolution } from './name-conflict-wire'
+import type { OlderRevisionChoice } from './sheet-revisions-wire'
 import { refuseUnseenHolder } from './name-holder'
 import { normalizeOriginPath, sanitizeOriginPath } from './origin-path'
 import { resolveShelfFolderPath } from './folder-path'
@@ -61,6 +62,8 @@ export interface ShelfUploadInput {
   mailOrigin?: MailOriginIngestFacts
   originConversationId?: string | null
   onConflict: UploadConflictPolicy
+  /** `warn` refuses a file that becomes the next revision while its title block reads older than the current one. */
+  olderRevision?: OlderRevisionChoice
 }
 
 export type UploadConflictPolicy = NameConflictResolution | 'refuse'
@@ -102,7 +105,7 @@ function uploadStorageKey(
 async function uploadAuditEvent(
   session: AuthorizedSession,
   shelf: DocumentShelf,
-  request: Request,
+  request: Request | undefined,
   event: {
     documentId: string
     filename: string
@@ -163,6 +166,7 @@ interface PlaceUploadInput {
   revisionOfId: string | null
   revisionOfIgnored: RevisionOfIgnoredReason | null
   onConflict: UploadConflictPolicy
+  olderRevision: OlderRevisionChoice
   screeningOverridden: NameGateResult['overridden']
 }
 
@@ -178,6 +182,22 @@ function namePlace(collectionName: string, folderId: string | null): DocumentNam
 
 function sameBytesReadable(holder: LiveDocumentNameHolder, contentHash: string): boolean {
   return holder.contentHash === contentHash && documentReadFamily(holder.status) === 'readable'
+}
+
+async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documentId: string, file: File, choice: OlderRevisionChoice): Promise<void> {
+  const [{ getAccessibleDocument }, { keepCurrentTitleBlock, olderTitleBlockOf }, { OlderTitleBlockError }] = await Promise.all([
+    import('./access'),
+    import('./revision-title-block'),
+    import('./older-revision'),
+  ])
+  const current = await getAccessibleDocument(session, documentId, 'read').catch(() => null)
+  if (!current) return
+  if (choice === 'accept') {
+    await keepCurrentTitleBlock(session, current).catch((error: unknown) => console.warn('[revisions] keeping the title block before the replace failed', error))
+    return
+  }
+  const older = await olderTitleBlockOf(session, current, file)
+  if (older) throw new OlderTitleBlockError(older)
 }
 
 async function destinationFor(session: AuthorizedSession, input: PlaceUploadInput): Promise<Destination> {
@@ -209,6 +229,7 @@ function placeUpload(session: AuthorizedSession, input: PlaceUploadInput): Promi
   return retryRacedUpload(async (): Promise<Placed> => {
     const destination = await destinationFor(session, input)
     if (destination.kind !== 'new' && destination.kind !== 'replace') return destination
+    if (destination.kind === 'replace') await keepTitleBlockBeforeReplacing(session, destination.holder.id, file, input.olderRevision)
     const superseded = destination.kind === 'replace'
     const documentId = superseded ? destination.holder.id : crypto.randomUUID()
     const filename = superseded ? destination.holder.filename : destination.filename
@@ -322,6 +343,7 @@ async function prepareUpload(
     revisionOfId: revision.revisionOf ? (input.revisionOf ?? null) : null,
     revisionOfIgnored: revision.ignored,
     onConflict: input.onConflict,
+    olderRevision: input.olderRevision ?? 'accept',
     screeningOverridden: nameGate.overridden,
   }
 }
@@ -350,7 +372,7 @@ export async function uploadToShelf(
   session: AuthorizedSession,
   shelf: DocumentShelf,
   input: ShelfUploadInput,
-  request: Request,
+  request?: Request,
 ): Promise<UploadDocumentResult> {
   const { dispatchDocument } = await import('./document-dispatch')
   const upload = await prepareUpload(session, shelf, input)
@@ -399,6 +421,7 @@ export async function uploadToShelf(
     documentId,
     uploadId: upload.uploadBatchId,
     replaced: placed.replaced,
+    shelf: uploadShelfOf(shelf.kind),
   })
 
   await uploadAuditEvent(session, shelf, request, {

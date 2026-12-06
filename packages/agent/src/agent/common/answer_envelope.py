@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
 from typing import Literal
 from typing import get_args
 
@@ -10,13 +9,13 @@ from pydantic import field_validator
 
 ENVELOPE_VERSION = 1
 
-ENVELOPE_FENCE = "answer_json"
-
 VERDICT_VALUE_MAX_CHARS = 60
 
 SUMMARY_MAX_CHARS = 320
 
 TOPIC_MAX_CHARS = 90
+
+MASTHEAD_FIELDS = ("kind", "topic", "context", "verdict", "summary")
 
 CONTEXT_MAX_CHARS = 160
 
@@ -156,32 +155,12 @@ class AnswerMeta(_EnvelopeModel):
     callout: AnswerMetaCallout | None = None
     work: AnswerMetaWork | None = None
     confidence: AnswerMetaConfidence | None = None
-    escalate_to_deep: bool | None = Field(
-        default=None,
-        description=(
-            "true when this question needs deep research: the user commissioned a report or document, "
-            "the answer needs many sources read against each other, or what you retrieved cannot support "
-            "an adequate answer"
-        ),
-    )
-    escalation_reason: str | None = Field(
-        default=None,
-        description="with escalate_to_deep: one short clause saying why, in the answer's language",
-    )
     skills_applied: list[str] | None = Field(
         default=None,
         description=(
             "the names of the skills from the prompt's Skills section whose method this answer followed; "
             "omit when none did"
         ),
-    )
-    cards: list[Any] | None = Field(
-        default=None,
-        description=(
-            "the rich-UI cards this answer earns, as card objects (each with a `type` field), in the "
-            "same message as the answer — the contract for them follows the field list"
-        ),
-        json_schema_extra={"strict_schema": "omit"},
     )
 
     @field_validator("kind", mode="before")
@@ -206,8 +185,5 @@ class AnswerMeta(_EnvelopeModel):
             and self.callout is None
             and self.work is None
             and self.confidence is None
-            and self.escalate_to_deep is None
             and not self.skills_applied
-            and self.escalation_reason is None
-            and not self.cards
         )

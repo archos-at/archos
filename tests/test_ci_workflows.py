@@ -39,6 +39,7 @@ def evaluate(expression: str, **context) -> object:
     text = re.sub(r"!(?!=)", " not ", text)
     text = re.sub(r"\.(\w+(?:-\w+)+)", r"['\1']", text)
     text = text.replace("needs.*.result", "[job.result for job in needs.values()]")
+    text = re.sub(r"fromJSON\(([\w.]+)\)\.\*\.(\w+)", r"[item['\2'] for item in fromJSON(\1)]", text)
     names = {key: Ctx(value) if isinstance(value, dict) else value for key, value in context.items()}
     names["vars"] = Vars(context.get("vars", {}))
     names |= {
@@ -46,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
         "cancelled": lambda: False,
         "success": lambda: True,
         "contains": lambda haystack, needle: needle in haystack,
+        "fromJSON": json.loads,
     }
     return eval(text, {"__builtins__": {}}, names)  # noqa: S307 - our own workflow files
 
@@ -54,7 +56,7 @@ CI = load("ci.yml")
 JOBS = CI["jobs"]
 PLAN = JOBS["changes"]
 STEPS = {step["id"]: step for step in PLAN["steps"] if "id" in step}
-TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "hatchet", "skills", "runner_e2e"]
+TIERS = ["backend", "workspace", "site", "cms", "infra", "packages", "sast", "skills", "runner_e2e"]
 BUILD = json.dumps([{"name": "backend"}])
 
 
@@ -96,9 +98,10 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 
 
 PULL_REQUEST_ONLY = ("infra-preview",)
-CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", "publish", "image", "image-push", *PULL_REQUEST_ONLY)]
+PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
+CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
-FULL_ONLY = [*FULL_PY, "workspace-test", "hatchet", "image"]
+FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
 
 
 def test_a_light_pull_request_run_skips_what_only_the_full_suite_runs():
@@ -120,7 +123,7 @@ def test_a_light_run_keeps_the_cheap_checks():
 def test_a_push_runs_the_full_suite_the_deploy_waits_for():
     push = plan(event="push", depth="full")
 
-    for job in [*FULL_PY, "workspace-test", "hatchet", "image-push"]:
+    for job in [*FULL_PY, "workspace-test", "image-push"]:
         assert runs(job, event="push", outputs=push), job
 
 
@@ -155,14 +158,15 @@ def test_a_pull_request_or_queue_diffs_its_whole_base_and_a_push_its_last_green_
     )
 
 
-def test_a_merge_queue_run_is_full_and_builds_what_a_pull_request_would():
+def test_a_merge_queue_run_is_full_and_pushes_the_images_its_push_adopts():
     outputs = plan(event="merge_group", depth="full")
 
     assert "checks_requested" in CI["on"]["merge_group"]["types"]
-    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY)
+    assert all(runs(job, event="merge_group", outputs=outputs) for job in FULL_ONLY if job != "image")
     assert not runs("backend-affected", event="merge_group", outputs=outputs)
     assert not runs("infra-preview", event="merge_group", outputs=outputs)
-    assert not runs("image-push", event="merge_group", outputs=outputs)
+    assert runs("image-push", event="merge_group", outputs=outputs)
+    assert not runs("image", event="merge_group", outputs=outputs)
     assert not runs("publish", event="merge_group", outputs=outputs)
 
 
@@ -384,9 +388,12 @@ def test_the_engine_suites_run_on_the_engine_production_runs():
     assert pins == dict.fromkeys(pins, [production[1]])
 
 
-def test_the_engine_job_runs_on_its_own_tier():
-    assert JOBS["hatchet"]["if"] == "needs.changes.outputs.depth == 'full' && needs.changes.outputs.hatchet == 'true'"
-    assert not runs("hatchet", event="pull_request", outputs=plan(event="pull_request") | {"hatchet": "false"})
+def test_the_engine_suites_run_by_hand_outside_ci():
+    engine = load("hatchet-engine.yml")
+
+    assert "hatchet" not in JOBS
+    assert set(engine["on"]) == {"workflow_dispatch"}
+    assert engine["jobs"]["hatchet"]["runs-on"] == "ubuntu-latest"
 
 
 def test_a_report_with_a_skipped_test_fails_and_an_expected_failure_does_not(tmp_path):
@@ -463,9 +470,7 @@ def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
     require = next(step for step in steps if "require_release_note.py" in step.get("run", ""))
 
     assert "if" not in lint
-    assert "task release:lint:house" in lint["run"]
-    assert "task release:lint\n" in lint["run"]
-    assert "releasenotes/ Taskfile.yml taskfiles/repo.yml" in lint["run"]
+    assert lint["run"] == "task release:lint"
     assert evaluate(require["if"], github={"event_name": "pull_request"})
     assert not evaluate(require["if"], github={"event_name": "push"})
     assert "labels.*.name" not in require["if"]
@@ -716,7 +721,15 @@ def test_source_maps_are_uploaded_after_ci_by_a_workflow_nothing_waits_on():
         },
     }
     assert evaluate(job["if"], github=green_push)
-    for change in ({"event": "pull_request"}, {"conclusion": "failure"}, {"head_repository": {"full_name": "fork/x"}}):
+    for change in ({"event": "merge_group"}, {"conclusion": "failure"}):
+        run = green_push["event"]["workflow_run"] | change
+        assert evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
+    assert "gh-readonly-queue/**" in workflow["on"]["workflow_run"]["branches"]
+    for change in (
+        {"event": "pull_request"},
+        {"conclusion": "cancelled"},
+        {"head_repository": {"full_name": "fork/x"}},
+    ):
         run = green_push["event"]["workflow_run"] | change
         assert not evaluate(job["if"], github=green_push | {"event": {"workflow_run": run}})
     assert "POSTHOG_CLI_API_KEY" not in json.dumps(JOBS)  # no job of CI holds the key any more
@@ -741,6 +754,21 @@ def test_only_the_pushed_frontend_build_exports_its_source_maps():
 
     assert push["with"]["export-sourcemaps"] == "${{ matrix.name == 'frontend' }}"
     assert "export-sourcemaps" not in pull_request["with"]
+
+
+def test_both_frontend_builds_start_from_turbopack_cache_and_only_a_push_writes_it():
+    for job in ("image", "image-push"):
+        build = next(s for s in JOBS[job]["steps"] if s.get("uses") == "./.github/actions/build-image")
+        assert build["with"]["next-cache"] == "${{ matrix.name == 'frontend' }}", job
+
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    steps = action["runs"]["steps"]
+    builds = [s for s in steps if "docker/build-push-action" in s.get("uses", "")]
+    assert {s["with"].get("build-contexts") for s in builds} == {"${{ steps.seed.outputs.context }}"}
+    seed = next(s for s in steps if s.get("id") == "seed")
+    assert "@$digest" in seed["run"]
+    keep = next(s for s in builds if s["with"].get("target") == "next-cache")
+    assert keep["if"] == "inputs.next-cache == 'true' && inputs.push == 'true'"
 
 
 def test_every_ci_job_runs_the_node_version_the_repository_pins():
@@ -932,7 +960,15 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "hatchet", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
+    assert hosted == {
+        "packages",
+        "image",
+        "image-push",
+        "publish",
+        "release-notes-publish",
+        "infra-preview",
+        *GATE_JOBS,
+    }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 
@@ -979,3 +1015,11 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_one_commit_publishes_its_sha_tag_once_across_branches():
+    group = JOBS["publish"]["concurrency"]
+    assert group == {"group": "publish-${{ github.sha }}", "cancel-in-progress": False}
+    step = next(s for s in JOBS["publish"]["steps"] if s.get("name", "").startswith("Tag sha-"))
+    assert "tags = [] if tagged else" in step["run"]  # an existing sha- tag is never rewritten
+    assert 'f"{repo}@{source}"' in step["run"]  # tagged from the digest, not the movable inputs- name

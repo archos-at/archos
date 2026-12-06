@@ -261,6 +261,23 @@ describe('a multipart upload', () => {
     expect(await (file as File).text()).toBe('%PDF fake')
   })
 
+  it('sends only the fields when the file is optional and a field names what stands in for it', async () => {
+    const optional = uploadBodySchemaWith({ sourceDocumentId: z.string().optional() }, { file: 'optional' })
+    let received: FormData | null = null
+    const op = operation(
+      async (request) => {
+        received = await request.formData()
+        return Response.json({ ok: true })
+      },
+      { method: 'POST', body: optional, bodyEncoding: 'multipart' },
+    )
+    const result = await callOperation(op, { body: { fields: { sourceDocumentId: 'bcf-1' } } }, session)
+    expect(result.status).toBe(200)
+    const form = received as unknown as FormData
+    expect([...form.keys()]).toEqual(['sourceDocumentId'])
+    expect(() => uploadBodySchemaWith({}).parse({ fields: {} })).toThrow()
+  })
+
   it('falls back to application/octet-stream and skips empty fields', () => {
     const form = formDataOf({ files: [{ name: 'a.bin', contentBase64: base64Of('x') }], fields: { folderId: '', projectId: 'p' } })
     expect((form.get('file') as File).type).toBe('application/octet-stream')

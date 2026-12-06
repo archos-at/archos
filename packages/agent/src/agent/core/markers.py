@@ -5,9 +5,6 @@ from collections.abc import Sequence
 from typing import Any
 from typing import Literal
 
-ESCALATION_MARKER = "[ESCALATE_TO_DEEP]"
-_ESCALATION_MARKER_RE = re.compile(re.escape(ESCALATION_MARKER))
-
 CONFIDENCE_MARKER_RE = re.compile(r"\[CONFIDENCE:\s*([^\]]*)\]", re.IGNORECASE)
 _VALID_CONFIDENCE_VALUES = frozenset({"low", "medium", "high"})
 
@@ -41,19 +38,6 @@ def _strip_matches(content: str, matches: list[re.Match[str]]) -> str:
         cursor = match.end()
     pieces.append(content[cursor:])
     return "".join(pieces)
-
-
-def detect_and_strip_escalation_marker(content: Any) -> tuple[Any, bool]:
-    if not isinstance(content, str):
-        return content, False
-
-    tail_start = _tail_region_start(content)
-    matches = [m for m in _ESCALATION_MARKER_RE.finditer(content) if m.start() >= tail_start]
-    if not matches:
-        return content, False
-
-    stripped = _strip_matches(content, matches).rstrip()
-    return stripped, True
 
 
 def _parse_confidence_payload(payload: str) -> tuple[ConfidenceLevel | None, str | None]:
@@ -133,53 +117,25 @@ def answer_confidence_capped_reason(
     return "quote_unverified" if citation_grounded else "ungrounded"
 
 
-def _quote_cap(quotes_verified: bool, citation_grounded: bool) -> ConfidenceLevel:
-    if quotes_verified:
-        return "high"
-    return MEASUREMENT_CONFIDENCE_CEILING if citation_grounded else "low"
+Gate = tuple[ConfidenceLevel, CappedReason]
+
+OPEN_POINT_GATE: Gate = (MEASUREMENT_CONFIDENCE_CEILING, "open_point")
 
 
-def answer_ceiling(open_points: Sequence[str], self_reported: ConfidenceLevel | None) -> ConfidenceLevel:
-    named = MEASUREMENT_CONFIDENCE_CEILING if open_points else "high"
-    return _at_most(named, self_reported) if self_reported is not None else named
+def inline_gates(*, quotes_verified: bool, citation_grounded: bool, law_unsettled: bool) -> tuple[Gate, ...]:
+    gates: list[Gate] = []
+    if not quotes_verified:
+        gates.append((MEASUREMENT_CONFIDENCE_CEILING if citation_grounded else "low", "quote_unverified"))
+    if law_unsettled:
+        gates.append((MEASUREMENT_CONFIDENCE_CEILING, "law_unsettled"))
+    return tuple(gates)
 
 
-def surface_checked_confidence(
-    checked: ConfidenceLevel | None,
-    *,
-    quotes_verified: bool = True,
-    citation_grounded: bool = False,
-    law_unsettled: bool = False,
-    ceiling: ConfidenceLevel = "high",
-) -> ConfidenceLevel | None:
-    if checked is None:
-        return None
-    quoted = _at_most(checked, _quote_cap(quotes_verified, citation_grounded))
-    gated = _at_most(quoted, MEASUREMENT_CONFIDENCE_CEILING) if law_unsettled else quoted
-    return _at_most(gated, ceiling)
-
-
-def checked_confidence_capped_reason(
-    checked: ConfidenceLevel | None,
-    *,
-    quotes_verified: bool = True,
-    citation_grounded: bool = False,
-    law_unsettled: bool = False,
-    ceiling: ConfidenceLevel = "high",
-) -> CappedReason | None:
-    quoted = surface_checked_confidence(checked, quotes_verified=quotes_verified, citation_grounded=citation_grounded)
-    if quoted != checked:
-        return "quote_unverified"
-    gated = surface_checked_confidence(
-        checked, quotes_verified=quotes_verified, citation_grounded=citation_grounded, law_unsettled=law_unsettled
-    )
-    if gated != quoted:
-        return "law_unsettled"
-    surfaced = surface_checked_confidence(
-        checked,
-        quotes_verified=quotes_verified,
-        citation_grounded=citation_grounded,
-        law_unsettled=law_unsettled,
-        ceiling=ceiling,
-    )
-    return "open_point" if surfaced != gated else None
+def held_to(level: ConfidenceLevel, gates: Sequence[Gate]) -> tuple[ConfidenceLevel, CappedReason | None]:
+    reason: CappedReason | None = None
+    for ceiling, why in gates:
+        lowered = _at_most(level, ceiling)
+        if lowered != level and reason is None:
+            reason = why
+        level = lowered
+    return level, reason

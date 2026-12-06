@@ -23,7 +23,3 @@ export function authzCatalogEnv(cfg: DeployConfig): EnvVar[] {
     { name: "PLATFORM_ORG_EXTERNAL_ID", value: cfg.auth.platformOrgExternalId },
   ];
 }
-
-export function folderGrantsCarryOverEnv(): EnvVar[] {
-  return [sref("WORKOS_API_KEY"), sref("APP_MIGRATION_DATABASE_URL")];
-}

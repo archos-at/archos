@@ -9,7 +9,6 @@ import os
 import sys
 from collections.abc import Awaitable
 from collections.abc import Callable
-from dataclasses import asdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,9 +22,8 @@ QUESTIONS = REPO_ROOT / "tests" / "fixtures" / "precedent" / "precedent_question
 NORM_QUESTIONS = REPO_ROOT / "tests" / "fixtures" / "derivation" / "loop_eval_questions.yaml"
 FINGERPRINT_QUOTES = REPO_ROOT / "tests" / "fixtures" / "decisions" / "fingerprint_quotes.yaml"
 
-PARTS = ("precedent", "fit", "hits", "verify")
+PARTS = ("hits", "verify")
 SWEEP = (0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
-FIT_SWEEP = (0.5, 0.6, 0.7, 0.8)
 
 PAGE = 8
 
@@ -52,10 +50,6 @@ def _office() -> tuple[dict[str, Any], dict[str, Any]]:
 
 def _precedent_questions() -> list[dict[str, Any]]:
     return list((_load_yaml(QUESTIONS) or {}).get("questions") or [])
-
-
-def _scenario(question: dict[str, Any]) -> str:
-    return str(question.get("scenario") or "default")
 
 
 def _confusion(labels: list[bool], scores: list[float], threshold: float) -> dict[str, float]:
@@ -111,194 +105,6 @@ class PrecedentRow:
     corpus: str | None = None
     corpus_p: float = 0.0
     wants_reference: bool | None = None
-
-
-def _precedent_cases() -> list[tuple[str, str, str, bool, bool]]:
-    cases = []
-    for question in _precedent_questions():
-        lookup = (question.get("expect") or {}).get("lookup")
-        if lookup == "optional" or _scenario(question) == "leeres-buero":
-            continue
-        cases.append(
-            (question["id"], "precedent", question["question"], lookup == "required", bool(question.get("holdout")))
-        )
-    for question in (_load_yaml(NORM_QUESTIONS) or {}).get("questions") or []:
-        cases.append((question["id"], "loop-eval", str(question["question"]).strip(), False, False))
-    return cases
-
-
-async def evaluate_precedent() -> dict[str, Any]:
-    from agent.cards.catalog import card_index_entries
-    from agent.cards.envelope import ENVELOPE_SHAPE_TYPES
-    from agent.common.norm_registry import oib_families
-    from agent.common.project_facts import facts_from_project_context
-    from agent.core.decisions import PRECEDENT_THRESHOLD
-    from agent.core.decisions import PRECEDENT_THRESHOLD_LAW
-    from agent.core.decisions import TurnFacts
-    from agent.core.decisions import decide_turn
-    from agent.skills.builtin import discover_builtin_skills
-    from agent.skills.resolver import _skill_applies_to_agent
-    from scripts.decision_eval import CORPUS_FILES
-
-    _, rendered = _office()
-    families = oib_families(CORPUS_FILES)
-    cards = [entry for entry in card_index_entries() if entry[0] not in ENVELOPE_SHAPE_TYPES]
-    skills = [
-        (skill.name, " ".join(skill.description.split()))
-        for skill in discover_builtin_skills()
-        if _skill_applies_to_agent(skill, "researcher")
-    ]
-    context = rendered["scenarios"]["default"]["projectContext"]
-    project_facts = {key: str(value) for key, value in facts_from_project_context(context).items()}
-
-    async def one(case: tuple[str, str, str, bool, bool]) -> PrecedentRow:
-        row_id, source, text, should_look, holdout = case
-        facts = TurnFacts(
-            question=text,
-            families=families,
-            card_types=cards,
-            skills=skills,
-            project_facts=project_facts,
-            project_files=12,
-            reference_projects=12,
-        )
-        decided = await decide_turn(facts)
-        row = PrecedentRow(id=row_id, source=source, holdout=holdout, should_look=should_look)
-        if decided.decided:
-            row.precedent = decided.precedent
-            row.corpus, row.corpus_p = decided.corpus, decided.corpus_p
-            row.wants_reference = decided.wants_reference
-        return row
-
-    rows = await _bounded(_precedent_cases(), one)
-    for row in rows:
-        precedent = "-" if row.precedent is None else f"{row.precedent:.2f}"
-        expected = "look" if row.should_look else "stay"
-        held_out = "held-out" if row.holdout else ""
-        print(f"  {row.id:40s} {expected:5s} precedent={precedent} corpus={row.corpus}({row.corpus_p:.2f}) {held_out}")
-    decided = [row for row in rows if row.precedent is not None]
-    labels = [row.should_look for row in decided]
-    sweep = _print_sweep("precedent noul alone (all rows)", labels, [row.precedent or 0.0 for row in decided])
-    wants = _confusion(labels, [1.0 if row.wants_reference else 0.0 for row in decided], 0.5)
-    print(
-        f"\nwants_reference (precedent {PRECEDENT_THRESHOLD}, beside a law answer {PRECEDENT_THRESHOLD_LAW}): {wants}"
-    )
-    held = [row for row in decided if row.holdout or row.source == "loop-eval"]
-    held_wants = _confusion(
-        [row.should_look for row in held], [1.0 if row.wants_reference else 0.0 for row in held], 0.5
-    )
-    print(f"wants_reference on the held-out look rows and the loop-eval rule rows: {held_wants}")
-    return {"rows": [asdict(row) for row in rows], "sweep": sweep, "wants_reference": wants, "held_out": held_wants}
-
-
-def _cited_projects(question: dict[str, Any], projects: list[dict[str, Any]]) -> set[str]:
-    groups = (question.get("expect") or {}).get("cites") or []
-    found = set()
-    for group in groups:
-        for project in projects:
-            if any(str(alternative).casefold() in project["name"].casefold() for alternative in group):
-                found.add(project["id"])
-    return found
-
-
-def _closed_order(office: dict[str, Any], rendered: dict[str, Any], scenario: str) -> list[str]:
-    status = {project["id"]: project["status"] for project in office["projects"]}
-    current = (office["scenarios"].get(scenario) or {}).get("current", office["current"])["id"]
-    return [
-        project_id
-        for project_id in rendered["scenarios"][scenario]["similarOrder"]
-        if status.get(project_id) == "closed" and project_id != current
-    ]
-
-
-def _fit_first(order: list[str], fit: list[str]) -> list[str]:
-    first = [project_id for project_id in fit if project_id in order]
-    return [*first, *(project_id for project_id in order if project_id not in first)]
-
-
-@dataclass
-class FitRow:
-    id: str
-    scenario: str
-    rank_before: int | None
-    rank_after: dict[str, int | None]
-    scores: dict[str, float | None]
-
-
-async def evaluate_fit() -> dict[str, Any]:
-    from agent.common.decisions import decide_many
-    from agent.core.reference_fit import FITS_QUESTION
-    from agent.core.reference_fit import SLOT
-    from agent.core.reference_fit import line_state
-    from agent.core.reference_fit import parse_catalog
-    from agent.core.reference_fit import reorder
-
-    office, rendered = _office()
-    names = {project["id"]: project["name"] for project in office["projects"]}
-    rows: list[FitRow] = []
-    for question in _precedent_questions():
-        if (question.get("expect") or {}).get("lookup") != "required" or _scenario(question) == "leeres-buero":
-            continue
-        order = _closed_order(office, rendered, _scenario(question))
-        cited = _cited_projects(question, office["projects"]) & set(order)
-        if not cited:
-            continue
-        lines, _ = parse_catalog(rendered["scenarios"][_scenario(question)]["referenceProjects"])
-        decided = await decide_many(
-            [line_state(question["question"], line) for line in lines], {"fits": FITS_QUESTION}, slot=SLOT
-        )
-        scores = [decision.noul("fits") if decision else None for decision in decided]
-
-        def rank(walk: list[str], cited: set[str] = cited) -> int | None:
-            return min((walk.index(project_id) for project_id in cited if project_id in walk), default=None)
-
-        after = {}
-        for threshold in FIT_SWEEP:
-            fit_order = [line.project_id for line, _ in reorder(lines, scores, threshold)]
-            after[str(threshold)] = rank(_fit_first(order, fit_order))
-        row = FitRow(
-            id=question["id"],
-            scenario=_scenario(question),
-            rank_before=rank(order),
-            rank_after=after,
-            scores={names.get(line.project_id, line.project_id)[:26]: p for line, p in zip(lines, scores, strict=True)},
-        )
-        rows.append(row)
-        fits = sorted(((name, p) for name, p in row.scores.items() if p is not None), key=lambda item: -item[1])[:3]
-        print(
-            f"  {row.id:34s} first cited at {row.rank_before} -> {after}   "
-            + ", ".join(f"{name}={p:.2f}" for name, p in fits)
-        )
-
-    def hit(rank: int | None) -> bool:
-        return rank is not None and rank < PAGE
-
-    def mrr(ranks: list[int | None]) -> float:
-        return round(sum(1 / (rank + 1) for rank in ranks if rank is not None) / len(ranks), 3) if ranks else 0.0
-
-    def worse(before: int | None, after: int | None) -> bool:
-        return before is not None and (after is None or after > before)
-
-    summary: dict[str, Any] = {
-        "questions": len(rows),
-        "before": {
-            "first_page": sum(hit(row.rank_before) for row in rows),
-            "top1": sum(row.rank_before == 0 for row in rows),
-            "mrr": mrr([row.rank_before for row in rows]),
-        },
-    }
-    for threshold in FIT_SWEEP:
-        ranks = [row.rank_after[str(threshold)] for row in rows]
-        summary[f"after@{threshold}"] = {
-            "first_page": sum(hit(rank) for rank in ranks),
-            "top1": sum(rank == 0 for rank in ranks),
-            "mrr": mrr(ranks),
-            "worse": [row.id for row, rank in zip(rows, ranks, strict=True) if worse(row.rank_before, rank)],
-        }
-    print("\nfit:")
-    for key, value in summary.items():
-        print(f"  {key}: {value}")
-    return {"rows": [asdict(row) for row in rows], "summary": summary}
 
 
 def _hit_of(project: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
@@ -395,8 +201,6 @@ async def evaluate_verify() -> dict[str, Any]:
 
 
 EVALUATORS: dict[str, Callable[[], Awaitable[dict[str, Any]]]] = {
-    "precedent": evaluate_precedent,
-    "fit": evaluate_fit,
     "hits": evaluate_hits,
     "verify": evaluate_verify,
 }

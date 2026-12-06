@@ -77,25 +77,6 @@ describe('useDocumentMoves — a name the target folder already holds', () => {
     expect(rows()[0]).toMatchObject({ folderId: 'site', filename: 'a 2.jpg' })
   })
 
-  it('names each document of one name by its folder, so two of them can be told apart and copied', async () => {
-    fetchMock.mockImplementation(async (_url: string, init: RequestInit) =>
-      JSON.parse(String(init.body)).onConflict ? new Response('{}', { status: 200 }) : held('a.jpg')
-    )
-    const ask = vi.fn<AskNameConflicts>(async () => null)
-    const folders: FolderItem[] = [
-      { id: 'f-plaene', parentId: null, name: 'Pläne', path: 'Pläne' },
-      { id: 'f-bestand', parentId: 'f-plaene', name: 'Bestand', path: 'Pläne/Bestand' },
-      { id: 'f-entwurf', parentId: 'f-plaene', name: 'Entwurf', path: 'Pläne/Entwurf' },
-    ]
-    const { hook } = harness([{ ...file('a', 'f-bestand') }, { ...file('b', 'f-entwurf'), filename: 'a.jpg' }], ask, folders)
-
-    await act(async () => {
-      await hook.result.current.moveMany(['a', 'b'], 'site', 'Baustelle')
-    })
-
-    expect(ask.mock.calls[0]?.[0].rows.map((row) => row.path).sort()).toEqual(['Pläne/Bestand/a.jpg', 'Pläne/Entwurf/a.jpg'])
-  })
-
   it('shows a kept-both document under its new name, not a stale label', async () => {
     fetchMock
       .mockResolvedValueOnce(held('a.jpg'))
@@ -134,34 +115,6 @@ describe('useDocumentMoves — a name the target folder already holds', () => {
     expect(rows()[0]).toMatchObject({ folderId: 'site', filename: 'a 2.jpg' })
   })
 
-  it('asks a bulk move again for the documents the shelf cannot replace', async () => {
-    let round = 0
-    fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { onConflict?: string }
-      if (!body.onConflict) return held('a.jpg')
-      round += 1
-      return body.onConflict === 'replace'
-        ? new Response(JSON.stringify({ details: { reason: 'replace_unavailable', documentId: 'a', choices: ['keep_both', 'skip'] } }), { status: 409 })
-        : new Response('{}', { status: 200 })
-    })
-    const ask = vi
-      .fn<AskNameConflicts>()
-      .mockResolvedValueOnce(new Map([['a', 'replace' as const]]))
-      .mockResolvedValueOnce(new Map([['a', 'keep_both' as const]]))
-    const { hook } = harness([file('a', null)], ask)
-
-    let moved = 0
-    await act(async () => {
-      moved = await hook.result.current.moveMany(['a'], 'site', 'Baustelle')
-    })
-
-    expect(round).toBe(2)
-    expect(ask).toHaveBeenCalledTimes(2)
-    expect(ask.mock.calls[1]?.[0].rows[0]?.choices).toEqual(['keep_both', 'skip'])
-    expect(moved).toBe(1)
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-
   it('leaves the document where it was when the reader skips or closes the question', async () => {
     fetchMock.mockResolvedValue(held('a.jpg'))
     const { hook, rows } = harness([file('a', 'old')], vi.fn(async () => null))
@@ -171,127 +124,6 @@ describe('useDocumentMoves — a name the target folder already holds', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(rows()[0].folderId).toBe('old')
     expect(toast.error).not.toHaveBeenCalled()
-  })
-
-  it('asks once for every held name of a bulk move, and sends each answer, replacing removes the moved row', async () => {
-    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { onConflict?: string }
-      if (url.includes('/c/') || body.onConflict) return new Response('{}', { status: 200 })
-      return held(url.includes('/a/') ? 'a.jpg' : 'b.jpg')
-    })
-    const ask = vi.fn<AskNameConflicts>(async () => new Map([['a', 'replace' as const], ['b', 'skip' as const]]))
-    const { hook, rows } = harness([file('a', null), file('b', null), file('c', null)], ask)
-
-    let moved = 0
-    await act(async () => {
-      moved = await hook.result.current.moveMany(['a', 'b', 'c'], 'site', 'Baustelle')
-    })
-
-    expect(ask).toHaveBeenCalledTimes(1)
-    expect(ask.mock.calls[0]?.[0].rows.map((row) => row.key).sort()).toEqual(['a', 'b'])
-    expect(moved).toBe(2)
-    expect(rows().map((row) => [row.id, row.folderId])).toEqual([
-      ['b', null],
-      ['c', 'site'],
-    ])
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-})
-
-describe('useDocumentMoves.moveMany', () => {
-  const fetchMock = vi.fn()
-  beforeEach(() => {
-    vi.stubGlobal('fetch', fetchMock)
-    fetchMock.mockReset()
-    vi.mocked(toast.success).mockReset()
-    vi.mocked(toast.error).mockReset()
-  })
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('moves every picked document and says so once', async () => {
-    fetchMock.mockResolvedValue({ ok: true, status: 200 })
-    const { hook, rows } = harness([file('a', null), file('b', null), file('c', null)])
-
-    let moved = 0
-    await act(async () => {
-      moved = await hook.result.current.moveMany(['a', 'b'], 'site', 'Baustelle')
-    })
-
-    expect(moved).toBe(2)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/documents/a/folder',
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ folderId: 'site' }) })
-    )
-    expect(rows().map((row) => [row.id, row.folderId])).toEqual([
-      ['a', 'site'],
-      ['b', 'site'],
-      ['c', null],
-    ])
-    expect(toast.success).toHaveBeenCalledTimes(1)
-    expect(toast.error).not.toHaveBeenCalled()
-  })
-
-  it('puts back the ones that failed, and reports them separately', async () => {
-    fetchMock.mockImplementation(async (url: string) =>
-      url.includes('/b/') ? { ok: false, status: 500 } : { ok: true, status: 200 }
-    )
-    const { hook, rows } = harness([file('a', null), file('b', 'old')])
-
-    let moved = 0
-    await act(async () => {
-      moved = await hook.result.current.moveMany(['a', 'b'], 'site', 'Baustelle')
-    })
-
-    expect(moved).toBe(1)
-    expect(rows().find((row) => row.id === 'b')?.folderId).toBe('old')
-    expect(rows().find((row) => row.id === 'a')?.folderId).toBe('site')
-    expect(toast.success).toHaveBeenCalledTimes(1)
-    expect(toast.error).toHaveBeenCalledTimes(1)
-  })
-
-  it('puts back a document whose request never arrived', async () => {
-    fetchMock.mockRejectedValue(new Error('offline'))
-    const { hook, rows } = harness([file('a', 'old')])
-
-    await act(async () => {
-      await hook.result.current.moveMany(['a'], 'site', 'Baustelle')
-    })
-
-    expect(rows()[0]?.folderId).toBe('old')
-    expect(toast.success).not.toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not ask for a document that is already there', async () => {
-    const { hook } = harness([file('a', 'site')])
-    let moved = -1
-    await act(async () => {
-      moved = await hook.result.current.moveMany(['a'], 'site', 'Baustelle')
-    })
-    expect(moved).toBe(0)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('keeps no more than a few requests in flight', async () => {
-    let inFlight = 0
-    let peak = 0
-    fetchMock.mockImplementation(async () => {
-      inFlight += 1
-      peak = Math.max(peak, inFlight)
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      inFlight -= 1
-      return { ok: true, status: 200 }
-    })
-    const rowsIn = Array.from({ length: 12 }, (_, index) => file(`d${index}`, null))
-    const { hook } = harness(rowsIn)
-
-    await act(async () => {
-      await hook.result.current.moveMany(rowsIn.map((row) => row.id), 'site', 'Baustelle')
-    })
-
-    expect(fetchMock).toHaveBeenCalledTimes(12)
-    expect(peak).toBeLessThanOrEqual(4)
   })
 })
 

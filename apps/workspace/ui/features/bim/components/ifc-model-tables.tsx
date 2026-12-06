@@ -104,7 +104,7 @@ export function IfcRoomSchedule({
           {t('schedule.title')}
         </h2>
         {schedule && schedule.totals.rooms > 0 && (
-          <Button type="button" size="sm" variant="ghost" onClick={download}>
+          <Button type="button" size="sm" variant="ghost" onClick={download} data-attr="model-schedule-export">
             <Download className="size-3.5" aria-hidden="true" />
             {t('schedule.download')}
           </Button>

@@ -56,7 +56,7 @@ describe('DocumentReviewControls — submitting names its reviewer and its order
       'Choose who should review this revision.',
     )
     expect(screen.getByTestId('document-review-submit-hint')).toHaveTextContent(
-      'State the order in one sentence.',
+      'Say in one sentence what should be checked.',
     )
     expect(onAct).not.toHaveBeenCalled()
   })
@@ -104,7 +104,7 @@ describe('DocumentReviewControls — submitting names its reviewer and its order
     )
 
     expect(screen.queryByTestId('document-review-reviewer')).not.toBeInTheDocument()
-    expect(screen.getByTestId('document-review-submit-note')).toHaveTextContent('self-review')
+    expect(screen.getByTestId('document-review-submit-note')).toHaveTextContent('you approve it yourself')
 
     const submit = screen.getByTestId('document-lifecycle-submit')
     expect(submit).toBeDisabled()

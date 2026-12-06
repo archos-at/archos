@@ -5,7 +5,8 @@ import { legalBasisBlocks } from './excerpts'
 import type { QuoteStamp } from '@/lib/conversations/message-quote-stamps'
 import { cardsBlocks } from './cards'
 import { findingsBlocks } from './findings'
-import { referencesFromStored, splitProse, type ReferenceEntry } from './citations'
+import { answerReferences, type ReferenceEntry } from './citations'
+import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { markdownToBlocks } from './markdown'
 
 const CAPPED_REASON_COPY = {
@@ -33,6 +34,7 @@ export interface AnswerDocumentInput {
   answer: string
   createdAt?: Date | null
   citations?: unknown
+  citationStyles?: CitationStylePayload
   cards?: unknown
   quoteStamps?: readonly QuoteStamp[]
   findings?: unknown
@@ -56,7 +58,10 @@ export const agentNotice = (t: Translator): DocBlock => {
 }
 
 export const referenceParagraph = (entry: ReferenceEntry): DocBlock => {
-  const runs: DocRun[] = [{ text: `[${entry.number}] `, bold: true }, { text: entry.label }]
+  const runs: DocRun[] = [
+    { text: entry.number !== undefined ? `[${entry.number}] ` : '– ', bold: true },
+    { text: entry.label },
+  ]
   if (entry.page) runs.push({ text: `, ${entry.page}` })
   if (entry.note) runs.push({ text: ` — ${entry.note}`, italic: true })
   if (entry.url) runs.push({ text: `\n${entry.url}` })
@@ -105,9 +110,11 @@ export function buildAnswerSections(
   t: Translator,
   locale: Locale
 ): AnswerSections {
-  const { body, references: written } = splitProse(input.answer ?? '')
-  const stored = referencesFromStored(input.citations, t)
-  const references = stored.length > 0 ? stored : written
+  const { body, references } = answerReferences(
+    input.answer ?? '',
+    { citations: input.citations, answeredAt: input.createdAt, styles: input.citationStyles },
+    t
+  )
 
   const title = input.conversationTitle?.trim() || t('documentTitle')
 

@@ -164,7 +164,7 @@ The test for every line of code: would a second country change it? If yes, it is
 
 **The precise line.** A new protocol or a new format is code. A new publisher that uses a known protocol and format is a record. A source that needs logic in its request template is a new access type, never a cleverer template (the rule in `packages/public-sources/README.md` is right). A citation form no style record can express is a gap in the interpreter and is fixed there, for all countries. A field an engine did not read before is engine code. Nothing else is code.
 
-**What is not on either list and must go:** `packages/ris-adapter`, `LAW_SOURCE_COUNTRIES`, `rulesets/shipped.ts` and its seeds, `oib_file_names.py`, `ZONE_BY_COUNTRY`, `FEDERAL_STATE_TERRITORIES`, `registers.ts` as functions, the Austrian sentence in `chat_static.md:30`, the Austrian classification prompt (`knowledge/document_classification.py:152, 262`), `configs/norms/`, `configs/knowledge-packs/`, `configs/sources/`.
+**What is not on either list and must go:** `packages/ris-adapter`, `LAW_SOURCE_COUNTRIES`, `rulesets/shipped.ts` and its seeds, `oib_file_names.py`, `ZONE_BY_COUNTRY`, `FEDERAL_STATE_TERRITORIES`, `registers.ts` as functions, the Austrian sentence in `chat_static_deep.md:30`, the Austrian classification prompt (`knowledge/document_classification.py:152, 262`), `configs/norms/`, `configs/knowledge-packs/`, `configs/sources/`.
 
 ### The four stress tests
 

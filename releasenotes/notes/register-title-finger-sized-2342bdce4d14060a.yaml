@@ -1,5 +1,6 @@
 ---
 # area: search
+# date: 2026-11-25
 fixes:
   - >
     On a phone, a document's title in the search register is a full

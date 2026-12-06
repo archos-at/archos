@@ -12,15 +12,15 @@ const FEATURE = /^ui\/features\/([^/]+)\//
 function featureEdges(modules) {
   /** @type {Map<string, Map<string, string>>} feature → (feature → one module edge as evidence) */
   const edges = new Map()
-  for (const module of modules) {
-    const from = FEATURE.exec(module.source)?.[1]
+  for (const cruised of modules) {
+    const from = FEATURE.exec(cruised.source)?.[1]
     if (!from) continue
-    for (const dependency of module.dependencies) {
+    for (const dependency of cruised.dependencies) {
       const to = FEATURE.exec(dependency.resolved)?.[1]
       if (!to || to === from) continue
       if (!edges.has(from)) edges.set(from, new Map())
       const targets = /** @type {Map<string, string>} */ (edges.get(from))
-      if (!targets.has(to)) targets.set(to, `${module.source} → ${dependency.resolved}`)
+      if (!targets.has(to)) targets.set(to, `${cruised.source} → ${dependency.resolved}`)
     }
   }
   return edges

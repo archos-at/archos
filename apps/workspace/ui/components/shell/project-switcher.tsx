@@ -24,6 +24,7 @@ import { projectInitials, switcherSections, type ProjectSwitcherProject } from '
 import { readRecentProjectIds } from './recent-projects'
 import { NEW_PROJECT_PATH, PROJECT_OVERVIEW_PATH } from './landing'
 import { openOverviewFor } from './project-overview-entry'
+import { switchProjectHref } from './project-switch-target'
 
 export type { ProjectSwitcherProject } from './project-list'
 
@@ -98,7 +99,8 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed }: Projec
 
   const choose = (projectId: string): void => {
     setOpen(false)
-    if (projectId !== activeProjectId) router.push(`/app/projects/${projectId}/chat`)
+    if (projectId !== activeProjectId)
+      router.push(switchProjectHref(window.location.pathname, window.location.search, projectId))
   }
   const go = (href: string): void => {
     setOpen(false)

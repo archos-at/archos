@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
+import { useChatStore } from '@/features/chat/store'
+import type { Conversation } from '@/features/chat/types'
 import { AnswerCardItem } from './AnswerCards'
 import { CARD_PREVIEW_FIXTURES } from '../preview-fixtures'
 
@@ -38,6 +40,7 @@ describe('AnswerCardItem', () => {
       derived_from_document_id: null,
       derived_from_name: null,
       removed: null,
+      view: null,
     }
     render(
       <>
@@ -50,5 +53,32 @@ describe('AnswerCardItem', () => {
     )
     expect(await screen.findByTestId('file-draft-card')).toHaveAttribute('data-format', 'word')
     expect(await screen.findByTestId('document-draft-card')).toBeInTheDocument()
+  })
+
+  it('draws a page show_view made as the view itself, and an HTML file the agent wrote as a file card', async () => {
+    const draft = {
+      type: 'document_draft' as const,
+      title: 'Flächen',
+      bytes: 10,
+      version: 1,
+      media_type: 'text/html',
+      document_id: null,
+      version_id: null,
+      version_state: null,
+      filed_draft_version: null,
+      derived_from_document_id: null,
+      derived_from_name: null,
+      removed: null,
+    }
+    useChatStore.setState({ currentConversation: { id: 'conv-1', messages: [] } as unknown as Conversation })
+    render(
+      <>
+        <AnswerCardItem card={{ ...draft, path: '/drafts/flaechen.html', view: true }} index={0} />
+        <AnswerCardItem card={{ ...draft, path: '/drafts/bericht.html', view: null }} index={1} />
+      </>
+    )
+    expect(await screen.findByTestId('view-draft')).toHaveAttribute('data-state', 'live')
+    expect(await screen.findByTestId('file-draft-card')).toHaveAttribute('data-format', 'html')
+    expect(screen.getAllByTestId('file-draft-card')).toHaveLength(1)
   })
 })

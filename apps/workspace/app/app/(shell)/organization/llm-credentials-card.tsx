@@ -219,7 +219,7 @@ export const LlmCredentialsCard: FC = () => {
           <Switch
             id="byok-mode"
             checked={mode === 'byok'}
-            onCheckedChange={handleModeChange}
+            onCheckedChange={(checked) => void handleModeChange(checked)}
             disabled={busy}
             aria-label={t('byok.modeTitle')}
           />
@@ -241,7 +241,7 @@ export const LlmCredentialsCard: FC = () => {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={handleVerify} disabled={busy}>
+              <Button size="sm" variant="secondary" onClick={() => void handleVerify()} disabled={busy}>
                 <ShieldCheck className="size-3.5" aria-hidden /> {t('byok.verify')}
               </Button>
               <Button
@@ -366,7 +366,7 @@ export const LlmCredentialsCard: FC = () => {
           <FieldDescription>{t('byok.apiKeyHint')}</FieldDescription>
         </Field>
         <div>
-          <Button onClick={handleConnect} disabled={busy || apiKey.trim().length < 8}>
+          <Button onClick={() => void handleConnect()} disabled={busy || apiKey.trim().length < 8}>
             {busy ? (
               <>
                 <Spinner size="xs" /> {t('byok.saving')}

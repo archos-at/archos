@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { toast } from 'sonner'
 import { LEGACY_FOLDER_DRAG_TYPE } from './legacy-drag-types'
 import {
   DOCUMENT_DRAG_TYPE,
+  DOCUMENT_IDS_DRAG_TYPE,
   FOLDER_DRAG_TYPE,
+  SELECTION_DRAG_TYPE,
   documentDragProps,
+  draggedItems,
+  downloadUrlOf,
   draggedFolderId,
   folderDragProps,
   isExternalFileDrag,
@@ -12,6 +17,7 @@ import {
   SPRING_OPEN_MS,
   useFolderDropTarget,
 } from './use-document-drag'
+import { documentKey, folderKey } from '../lib/selection-key'
 
 const transfer = (types: string[], data: Record<string, string> = {}) =>
   ({
@@ -41,7 +47,81 @@ describe('documentDragProps', () => {
     props.onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
 
     expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
-    expect(dt.effectAllowed).toBe('move')
+    expect(dt.effectAllowed).toBe('copyMove')
+  })
+})
+
+describe('dragging a file out of the browser', () => {
+  it('names the file and where to fetch it, so the desktop or a mail can take it', () => {
+    expect(downloadUrlOf('d 1', { filename: 'Plan: EG.pdf', contentType: 'application/pdf' }, 'https://app.test')).toBe(
+      'application/pdf:Plan_ EG.pdf:https://app.test/api/documents/d%201/download?redirect=1'
+    )
+  })
+
+  it('carries a DownloadURL for one file, and none for a selection', () => {
+    const one = transfer([])
+    documentDragProps('doc-1', null, null, { filename: 'Plan.pdf' }).onDragStart({ dataTransfer: one } as unknown as React.DragEvent)
+    expect(one.setData).toHaveBeenCalledWith('DownloadURL', expect.stringMatching(/^application\/octet-stream:Plan\.pdf:/))
+
+    const many = transfer([])
+    Object.assign(many, { setDragImage: vi.fn() })
+    const group = { keysWith: () => ['document:doc-1', 'document:doc-2'] as const, label: (count: number) => `${count} files` }
+    documentDragProps('doc-1', null, group, { filename: 'Plan.pdf' }).onDragStart({ dataTransfer: many } as unknown as React.DragEvent)
+    expect(many.setData).not.toHaveBeenCalledWith('DownloadURL', expect.anything())
+  })
+})
+
+describe('dragging a selection', () => {
+  const group = (ids: string[]) => ({
+    keysWith: vi.fn(() => ids.map((id) => (id.startsWith('folder-') ? folderKey(id) : documentKey(id)))),
+    label: (count: number) => `${count} files`,
+  })
+
+  it('carries every selected id when the grabbed file is part of a selection', () => {
+    const dt = transfer([])
+    Object.assign(dt, { setDragImage: vi.fn() })
+    documentDragProps('doc-2', null, group(['doc-1', 'doc-2', 'doc-3'])).onDragStart({
+      dataTransfer: dt,
+    } as unknown as React.DragEvent)
+
+    expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_IDS_DRAG_TYPE, JSON.stringify(['doc-1', 'doc-2', 'doc-3']))
+    expect(dt.setDragImage).toHaveBeenCalled()
+  })
+
+  it('carries the selected folders as keys beside the files, and counts them all in the drag image', () => {
+    const dt = transfer([])
+    Object.assign(dt, { setDragImage: vi.fn() })
+    documentDragProps('doc-1', null, group(['folder-1', 'doc-1'])).onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
+
+    expect(dt.setData).toHaveBeenCalledWith(SELECTION_DRAG_TYPE, JSON.stringify(['folder:folder-1', 'document:doc-1']))
+    expect(dt.setData).not.toHaveBeenCalledWith(DOCUMENT_IDS_DRAG_TYPE, expect.anything())
+    expect(dt.setDragImage).toHaveBeenCalled()
+  })
+
+  it('a selected folder grabbed carries the whole selection, not a single folder move', () => {
+    const dt = transfer([])
+    Object.assign(dt, { setDragImage: vi.fn() })
+    folderDragProps('folder-1', null, group(['folder-1', 'doc-1'])).onDragStart({
+      dataTransfer: dt,
+      stopPropagation: vi.fn(),
+    } as unknown as React.DragEvent)
+
+    expect(dt.setData).toHaveBeenCalledWith(SELECTION_DRAG_TYPE, JSON.stringify(['folder:folder-1', 'document:doc-1']))
+    expect(dt.setData).not.toHaveBeenCalledWith(FOLDER_DRAG_TYPE, expect.anything())
+  })
+
+  it('reads the carried keys back, and a plain file drag as one document key', () => {
+    const many = { getData: (type: string) => (type === SELECTION_DRAG_TYPE ? JSON.stringify(['folder:f', 'document:d']) : '') }
+    expect(draggedItems(many as unknown as DataTransfer)).toEqual(['folder:f', 'document:d'])
+    const one = { getData: (type: string) => (type === DOCUMENT_DRAG_TYPE ? 'd' : '') }
+    expect(draggedItems(one as unknown as DataTransfer)).toEqual(['document:d'])
+  })
+
+  it('carries one id alone when the grabbed file is not selected', () => {
+    const dt = transfer([])
+    documentDragProps('doc-9', null, group(['doc-9'])).onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
+
+    expect(dt.setData).not.toHaveBeenCalledWith(DOCUMENT_IDS_DRAG_TYPE, expect.anything())
   })
 })
 
@@ -91,7 +171,61 @@ describe('useFolderDropTarget', () => {
     const dt = transfer([DOCUMENT_DRAG_TYPE], { [DOCUMENT_DRAG_TYPE]: 'doc-1' })
 
     act(() => result.current.dropProps.onDrop(dragEvent(dt)))
-    expect(onDropDocument).toHaveBeenCalledWith('doc-1', 'target')
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'target', 'move')
+  })
+
+  it('hands over the whole selection a drag carried', () => {
+    const { result, onDropDocument } = setup()
+    const dt = transfer([DOCUMENT_DRAG_TYPE, DOCUMENT_IDS_DRAG_TYPE], {
+      [DOCUMENT_DRAG_TYPE]: 'doc-1',
+      [DOCUMENT_IDS_DRAG_TYPE]: JSON.stringify(['doc-1', 'doc-2']),
+    })
+
+    act(() => result.current.dropProps.onDrop(dragEvent(dt)))
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1', 'document:doc-2'], 'target', 'move')
+  })
+
+  it('copies instead of moving while Alt (Option) is held, with the „+“ cursor, as Finder does', () => {
+    const { result, onDropDocument } = setup()
+    const picked = documentDragProps('doc-1')
+    act(() => picked.onDragStart({ dataTransfer: transfer([]) } as unknown as React.DragEvent))
+    const dt = transfer([DOCUMENT_DRAG_TYPE], { [DOCUMENT_DRAG_TYPE]: 'doc-1' })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('copy')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'target', 'copy')
+    picked.onDragEnd()
+  })
+
+  it('copies on an Alt drop a selection that carries folders, folders and all', () => {
+    const { result, onDropDocument } = setup()
+    const props = folderDragProps('f9', null, { keysWith: () => ['folder:f9', 'document:doc-1'], label: () => '2' })
+    const started = { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: 'all' }, stopPropagation: vi.fn() }
+    act(() => props.onDragStart(started as unknown as React.DragEvent))
+    expect(started.dataTransfer.effectAllowed).toBe('copyMove')
+    const dt = transfer([DOCUMENT_DRAG_TYPE, SELECTION_DRAG_TYPE], { [SELECTION_DRAG_TYPE]: JSON.stringify(['folder:f9', 'document:doc-1']) })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('copy')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).toHaveBeenCalledWith(['folder:f9', 'document:doc-1'], 'target', 'copy')
+    props.onDragEnd()
+  })
+
+  it('copies one folder dropped with Alt through the copy run, even where a folder of its name already lies', () => {
+    const onDropDocument = vi.fn()
+    const onDropFolder = vi.fn()
+    const { result } = renderHook(() =>
+      useFolderDropTarget({ folderId: 'target', onDropDocument, onDropFolder, canAcceptFolder: () => 'name taken' })
+    )
+    const dt = transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:f9`], { [FOLDER_DRAG_TYPE]: 'f9' })
+    const over = { ...dragEvent(dt), altKey: true } as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('copy')
+    act(() => result.current.dropProps.onDrop({ ...dragEvent(dt), altKey: true } as React.DragEvent))
+    expect(onDropDocument).toHaveBeenCalledWith(['folder:f9'], 'target', 'copy')
+    expect(onDropFolder).not.toHaveBeenCalled()
   })
 
   it('refuses an upload — that drop belongs to the workspace', () => {
@@ -182,6 +316,34 @@ describe('useFolderDropTarget', () => {
       ),
     )
     expect(onDropFolder).toHaveBeenCalledWith('ok', 'target')
+  })
+
+  it('takes a folder it must refuse for a reason, rings red and says the reason on release', () => {
+    const onDropFolder = vi.fn()
+    const { result } = renderHook(() =>
+      useFolderDropTarget({
+        folderId: 'f1',
+        onDropDocument: vi.fn(),
+        onDropFolder,
+        canAcceptFolder: () => '„Planung“ already has a folder named „Statik“.',
+      })
+    )
+    const dt = transfer([FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:f9`], { [FOLDER_DRAG_TYPE]: 'f9' })
+    const over = {
+      dataTransfer: dt,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      currentTarget: { contains: () => false },
+      relatedTarget: null,
+    } as unknown as React.DragEvent
+    act(() => result.current.dropProps.onDragOver(over))
+    expect(over.dataTransfer.dropEffect).toBe('none')
+    expect(result.current.refuses).toBe(true)
+
+    const said = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    act(() => result.current.dropProps.onDrop(over))
+    expect(onDropFolder).not.toHaveBeenCalled()
+    expect(said).toHaveBeenCalledWith(expect.stringMatching(/Statik/))
   })
 
   it('refuses a folder drag whose id it cannot read', () => {
@@ -382,6 +544,30 @@ describe('useFolderDropTarget — carrying a move', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
+  it('refuses a selection onto a folder it carries, or into one below it, as Finder does', () => {
+    const group = { keysWith: () => ['document:doc-1', 'folder:f1'] as const, label: (count: number) => `${count} items` }
+    documentDragProps('doc-1', null, group as never).onDragStart({
+      dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: 'all' },
+    } as unknown as React.DragEvent)
+    const tree: Record<string, string | null> = { f1: null, f2: 'f1', f3: null }
+    const inside = (dragged: string, target: string | null) => {
+      for (let at = target; at; at = tree[at] ?? null) if (at === dragged) return false
+      return true
+    }
+    const target = (folderId: string) =>
+      renderHook(() => useFolderDropTarget({ folderId, onDropDocument: vi.fn(), onDropFolder: vi.fn(), canAcceptFolder: inside })).result
+    for (const refused of ['f1', 'f2']) {
+      const over = event(docTransfer())
+      const drop = target(refused)
+      act(() => drop.current.dropProps.onDragOver(over))
+      expect(over.preventDefault).not.toHaveBeenCalled()
+    }
+    const elsewhere = event(docTransfer())
+    const drop = target('f3')
+    act(() => drop.current.dropProps.onDragOver(elsewhere))
+    expect(elsewhere.preventDefault).toHaveBeenCalled()
+  })
+
   it('opens a folder the drag is held over, and not one it only passes', () => {
     vi.useFakeTimers()
     const onSpringOpen = vi.fn()
@@ -431,8 +617,10 @@ describe('useFolderDropTarget — carrying a move', () => {
     expect(over.dataTransfer.dropEffect).toBe('none')
     expect(result.current.refuses).toBe(true)
 
+    const said = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     act(() => result.current.dropProps.onDrop(event(docTransfer())))
     expect(onDropDocument).not.toHaveBeenCalled()
+    expect(said).toHaveBeenCalledWith('Nur lesen')
   })
 
   it('as the level on screen, takes a document from elsewhere and not one already in it', () => {
@@ -454,6 +642,6 @@ describe('useFolderDropTarget — carrying a move', () => {
     expect(carried.preventDefault).toHaveBeenCalled()
     expect(carried.dataTransfer.dropEffect).toBe('move')
     act(() => result.current.dropProps.onDrop(event(docTransfer())))
-    expect(onDropDocument).toHaveBeenCalledWith('doc-1', 'f1')
+    expect(onDropDocument).toHaveBeenCalledWith(['document:doc-1'], 'f1', 'move')
   })
 })

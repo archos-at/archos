@@ -12,6 +12,7 @@ export function levelSortOf(sort: FileSort): DocumentLevelSort | null {
     case 'size':
       return sort.key
     case 'status':
+    case 'type':
     case 'relevance':
       return null
   }

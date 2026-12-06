@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-12
 fixes:
   - >
     PDFs with large blocks of display lettering, such as the legend on a

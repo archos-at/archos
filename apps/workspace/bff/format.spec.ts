@@ -13,6 +13,7 @@ import {
   formatDurationShort,
   formatEur,
   formatMetres,
+  formatShortDay,
   formatTokens,
   formatTransferRate,
   formatUsd,
@@ -65,10 +66,9 @@ describe('formatDate', () => {
 describe('formatDayRange', () => {
   test('an inclusive range of UTC days in the locale range form', () => {
     expect(formatDayRange('2026-09-01', '2026-09-30', 'de')).toBe('1.–30. Sept. 2026')
-    expect(formatDayRange('2026-09-01', '2026-09-30', 'en')).toBe('Sep 1\u2009–\u200930, 2026')
-    expect(formatDayRange('2026-12-15', '2027-01-10', 'de')).toMatch(
-      /^15\. Dez\. 2026\s–\s10\. Jan\. 2027$/
-    )
+    expect(formatDayRange('2026-09-01', '2026-09-30', 'en')).toBe('Sep 1 – 30, 2026')
+    expect(formatDayRange('2026-12-15', '2027-01-10', 'de')).toBe('15. Dez. 2026 – 10. Jan. 2027')
+    expect(formatDayRange('2026-11-23', '2026-11-29', 'en-GB', 'long')).toBe('23 – 29 November 2026')
   })
 
   test('one day prints once', () => {
@@ -215,5 +215,14 @@ describe('formatByteProgress', () => {
     expect(formatByteProgress(3_000_000, 6_000_000, 'de')).toEqual({ done: '3,0', total: '6,0 MB' })
     expect(formatByteProgress(450_000, 6_000_000, 'en')).toEqual({ done: '0.5', total: '6.0 MB' })
     expect(formatByteProgress(120_000, 361_000, 'de')).toEqual({ done: '120', total: '361 kB' })
+  })
+})
+
+describe('formatShortDay', () => {
+  test('says a day of this year as a list line does, the year only for another one', () => {
+    expect(formatShortDay('2026-12-09', 'en', '2026-12-04')).toBe('9 Dec')
+    expect(formatShortDay('2026-12-09', 'de', '2026-12-04')).toBe('09.12.')
+    expect(formatShortDay('2025-12-09', 'en', '2026-12-04')).toBe('9 Dec 2025')
+    expect(formatShortDay('2025-12-09', 'de', '2026-12-04')).toBe('09.12.2025')
   })
 })

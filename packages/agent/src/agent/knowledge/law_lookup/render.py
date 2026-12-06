@@ -10,6 +10,7 @@ from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
+from agent.common.passage_fence import fence
 from agent.common.source_kinds import Shelf
 from agent.common.wire_v2 import TraceLane
 from agent.knowledge.law_lookup.address import Address
@@ -52,6 +53,35 @@ def _preamble_lines(passages: list[Passage], ingested_name: str | None, address:
             f"read_passage reopens any other {law.section_sign} of it.]"
         )
     return lines
+
+
+def format_listing(listings: dict[str, str], address: Address, law: LawSource, tool: str, notes: Sequence[str]) -> str:
+    sign, plural = law.section_sign, law.section_plural
+    lines = [*notes, *listing_notes(listings, law)]
+    if address.territory:
+        lines.append(territory_sentence(address, law))
+    return render_grounding_block(
+        GroundingBlock(
+            preamble="\n".join(lines),
+            degraded_banner="",
+            hits=(),
+            lanes=(),
+            tool=tool,
+            coverage_gap=(
+                f"no {sign} text was read, only the table of contents of the instrument; ask for one {sign} of it "
+                f"by name, e.g. instrument='{sign} 1 <its title>'"
+            ),
+            trailer=f"Its {plural} (INDEX, not evidence):\n" + fence("\n\n".join(listings.values())),
+        )
+    )
+
+
+def listing_notes(listings: dict[str, str], law: LawSource) -> list[str]:
+    return [
+        f"[{url} is the table of contents of its instrument: it names its {law.section_plural} and holds none of "
+        "their text, so nothing of it is a passage.]"
+        for url in listings
+    ]
 
 
 def unread_versions(trace, law: LawSource) -> list[str]:

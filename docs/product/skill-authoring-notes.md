@@ -18,9 +18,9 @@ The real path, end to end:
 
 | Stage | Code | What happens |
 |---|---|---|
-| Discovery | `skills/builtin.py` | `builtin/<collection>/<name>/SKILL.md` is parsed **strictly**. A malformed frontmatter is a deployment error, not a skip. |
+| Writing | `apps/workspace/bff/skills/folder.ts` | Every skill is a folder in the database (ADR-0206). A platform skill's folder is validated on every write, import and seed: the standard's frontmatter, the layout, the limits, and the country check. An invalid folder is refused with its problems, never stored. |
 | Validation | `skills/models.py` | `name` ≤64 chars and must equal the directory name; `description` ≤1024 chars, non-empty, **no angle brackets** (it lands in a system prompt); `grid-cards` is checked against the live card catalog and a typo raises at parse time. |
-| Resolution | `skills/resolver.py` | Per run: every non-`grid-catalog: curated` builtin, plus the org's rows from the BFF (which shadow builtins by name), then filtered by `grid-agents`. Fails **open** to the builtin set. |
+| Resolution | `skills/resolver.py` | Per run: what the BFF's resolve route answers (the published `always` skills, the offers the office took up, the office's, person's and project's rows; an `always` name wins), then filtered by `agents`. Fails **open** to the last-known `always` skills. |
 | Level 1 | Deep Agents' `SkillsMiddleware`, our `skills/runtime.py::SKILLS_PROMPT` | Renders `## Skills` + per skill `` - **name**: description `` and the line `` -> Read `/skills/<source>/<name>/SKILL.md` for full instructions ``. ARCHOS puts it in the turn context (`state.skills_block`); deep research's subagents get it in their system prompt (ADR-0135). |
 | Level 2 | `skills/backend.py::SkillsBackend.read` | The model calls `read_file` on the `SKILL.md`. **The model must call it.** Nothing else loads a body, except the one the turn-start decision pins. |
 | Forcing | — | There is none. A pinned body (ADR-0064) is still an offer the model may read past; a `/name` in the composer is a mention in the message text, which the model reads like any other part of the question. |

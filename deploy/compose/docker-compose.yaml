@@ -77,7 +77,6 @@ services:
       CHECKPOINT_DB: ${CHECKPOINT_DB:-${GRID_CHECKPOINT_DB:-${AIQ_CHECKPOINT_DB:-postgresql://agent:aiq_dev@pgbouncer:5432/checkpoints}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       # A research job's deep checkpoint, so one that loses its worker resumes where it
       # was instead of starting over. Kubernetes sets the same (deploy/pulumi config.ts).
-      DEEP_CHECKPOINT_DB: ${DEEP_CHECKPOINT_DB:-${GRID_DEEP_CHECKPOINT_DB:-${AIQ_DEEP_CHECKPOINT_DB:-postgresql://agent:aiq_dev@pgbouncer:5432/checkpoints}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       SUMMARY_DB: ${SUMMARY_DB:-${GRID_SUMMARY_DB:-${AIQ_SUMMARY_DB:-postgresql+psycopg://agent:aiq_dev@pgbouncer:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       # SSE LISTEN/NOTIFY: a notification reaches the one server session that ran
       # LISTEN, which a transaction pooler does not keep for the client.
@@ -828,11 +827,9 @@ services:
     restart: unless-stopped
 
   # One-shot WorkOS authorization rollout, the compose half of the Kubernetes
-  # Jobs in deploy/pulumi/src/app/workos-authz-jobs.ts. First the catalog: every
-  # permission and role the code checks is created in WorkOS (`provision:authz
-  # --apply`, which adds, and deletes only a retired permission). Then the folder-grants carry-over (ADR-0097),
-  # which is a no-op once it has run. After the frontend is healthy, because
-  # the carry-over must not run while the old dialog can still narrow a list.
+  # Job in deploy/pulumi/src/app/workos-authz-jobs.ts: every permission and role
+  # the code checks is created in WorkOS (`provision:authz --apply`, which adds,
+  # and deletes only a retired permission). After the frontend is healthy.
   # No key, no WorkOS, exit 0, as for audit-schemas. Bundled by the image
   # build: the runtime keeps neither bun nor tsx.
   workos-authz:
@@ -849,13 +846,10 @@ services:
         echo "WORKOS_API_KEY is unset - no WorkOS environment to reconcile, skipping.";
         exit 0;
         fi;
-        node dist-scripts/provision-workos-authz.mjs --apply &&
-        node dist-scripts/migrate-folder-grants-to-workos.mjs --apply
+        node dist-scripts/provision-workos-authz.mjs --apply
     environment:
       - WORKOS_API_KEY=${WORKOS_API_KEY:-}
       - PLATFORM_ORG_EXTERNAL_ID=${PLATFORM_ORG_EXTERNAL_ID:-${GRID_PLATFORM_ORG_EXTERNAL_ID:-grid-platform}}
-      # Schema owner: the carry-over reads every organization's folder grants.
-      - APP_MIGRATION_DATABASE_URL=${APP_MIGRATION_DATABASE_URL:-${GRID_APP_MIGRATION_DATABASE_URL:-postgresql://agent:aiq_dev@postgres:5432/app}}
     depends_on:
       frontend:
         condition: service_healthy
@@ -1320,7 +1314,7 @@ services:
     # migrates in stages (kubernetes.md §9b, "Upgrading to Langfuse v4").
     # Pinned to the version the Pulumi digests carry (deploy/pulumi/src/config/langfuse.ts);
     # web and worker must stay on the same one, so bump the two lines together.
-    image: ghcr.io/langfuse/langfuse:4.74.0
+    image: ghcr.io/langfuse/langfuse:4.91.0
     profiles: [langfuse]
     ports:
       - "3100:3000" # 3000 is taken by the frontend
@@ -1389,7 +1383,7 @@ services:
     restart: unless-stopped
 
   langfuse-worker:
-    image: ghcr.io/langfuse/langfuse-worker:4.74.0
+    image: ghcr.io/langfuse/langfuse-worker:4.91.0
     profiles: [langfuse]
     environment:
       DATABASE_URL: postgresql://langfuse_app:langfuse_dev@postgres:5432/langfuse  # pragma: allowlist secret (compose dev default, fixed by init-db.sql)

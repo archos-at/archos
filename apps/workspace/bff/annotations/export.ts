@@ -149,7 +149,18 @@ function attributionLines(annotation: AnnotationView, t: Translator, f: Formatte
 
 function factLines(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
   const blocks: DocBlock[] = []
-  if (annotation.basis) blocks.push(labelled(t('review.export.document.basis'), annotation.basis))
+  if (annotation.basis) {
+    blocks.push(labelled(t(annotation.finding ? 'review.export.document.evidence' : 'review.export.document.basis'), annotation.basis))
+  }
+  const alsoIn = annotation.alsoIn ?? []
+  if (alsoIn.length > 0) {
+    blocks.push(
+      labelled(
+        t('review.export.document.alsoIn'),
+        alsoIn.map((link) => t('review.finding.alsoInPlace', { name: link.documentName, number: link.number, page: link.page })).join('; ')
+      )
+    )
+  }
   if (annotation.assigneeName) blocks.push(labelled(t('review.export.document.assignee'), annotation.assigneeName))
   if (annotation.dueOn) {
     const due = f.day(annotation.dueOn)
@@ -180,12 +191,15 @@ function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters):
 }
 
 export function entryBlocks(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
-  const heading = t('review.export.document.entry', {
+  const entry = t('review.export.document.entry', {
     number: annotation.number,
     page: annotation.page,
     kind: t(`annotations.kinds.${annotation.kind}`),
     status: t(`review.export.document.status.${annotation.status}`),
   })
+  const heading = annotation.finding
+    ? `${entry} · ${t('review.export.document.finding', { state: t(`review.finding.states.${annotation.finding}`) })}`
+    : entry
   return [
     { kind: 'heading', level: 3, text: heading },
     ...attributionLines(annotation, t, f).map((line) => paragraph(line, 'meta')),

@@ -17,7 +17,14 @@ export interface PdfDocumentViewProps {
   bleed?: boolean
   pageOverlay?: (page: number) => ReactNode
   toolbarLead?: ReactNode
-  focus?: { page: number; y: number; key: string | number; instant?: boolean } | null
+  toolbarLeadFirst?: boolean
+  /** `compact`: the pill a drawing review shows, tools, then `toolbarZoomLead` with the zoom, then `toolbarTrail`; no rail, search or zoom steps. */
+  controls?: 'full' | 'compact'
+  toolbarZoomLead?: ReactNode
+  toolbarTrail?: ReactNode
+  stageHead?: ReactNode
+  stageCorner?: ReactNode
+  focus?: { page: number; x?: number; y: number; key: string | number; instant?: boolean; anchor?: number } | null
   onViewport?: (viewport: { page: number; y: number }) => void
   className?: string
 }

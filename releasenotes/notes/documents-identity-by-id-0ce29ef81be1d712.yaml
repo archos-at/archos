@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-26
 operators:
   - >
     Deploy 1 of 2: documents are addressed by id. The backfills

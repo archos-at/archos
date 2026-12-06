@@ -232,7 +232,7 @@ describe('what a filesystem call found, or did not', () => {
     ).toMatchObject({ verb: 'Öffnet', object: 'Personal', result: 'nicht gefunden', tone: 'empty' })
     expect(
       workParts(t, { verb: 'read', status: 'empty', missing: true, target: 'Vertrag.pdf' })
-    ).toMatchObject({ verb: 'Liest', object: 'Vertrag.pdf', result: 'nicht gefunden' })
+    ).toMatchObject({ verb: 'Liest', object: 'Vertrag', result: 'nicht gefunden' })
   })
 
   test('an empty project and a chat without uploads are there: „leer“, never „nicht gefunden“', () => {
@@ -252,7 +252,7 @@ describe('what a filesystem call found, or did not', () => {
         pages: '4-6',
         counts: { hits: 3, documents: 1 },
       })
-    ).toBe(`Liest Baubeschreibung.pdf, S.${NB}4–6: 3${NB}Stellen`)
+    ).toBe(`Liest Baubeschreibung, S.${NB}4–6: 3${NB}Stellen`)
   })
 
   test('incomplete rows never fold into a sum', () => {
@@ -322,7 +322,7 @@ describe('„Offen“ for the filesystem', () => {
       `Nicht beurteilbar, weil die Suche in der Bürobibliothek ›${NB}Vorlagen nach dem Muster „EI\\s?90“ nicht alles durchsuchen konnte.`
     )
     expect(points).toContain('Nicht beurteilbar, weil der Ordner „Personal“ nicht gefunden wurde.')
-    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag.pdf“ nicht gefunden wurde.')
+    expect(points).toContain('Nicht beurteilbar, weil die Datei „Vertrag“ nicht gefunden wurde.')
     expect(points).toContain('Nicht beurteilbar, weil im Projekt keine DWG-Dateien gefunden wurden.')
     expect(points.join(' ')).not.toMatch(/fehlgeschlagen|Dateien dieses Chats/)
   })

@@ -28,6 +28,8 @@ export function useAnnotationList({
   const [canAnnotate, setCanAnnotate] = useState(false)
   const [canMeasure, setCanMeasure] = useState(false)
   const [pilotiWakes, setAgentWakes] = useState(false)
+  const [canInvite, setCanInvite] = useState(false)
+  const [canMeet, setCanMeet] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   const reads = useRef({ documentId, list: 0, mark: new Map<string, number>() })
@@ -46,6 +48,8 @@ export function useAnnotationList({
     setCanAnnotate(result.canAnnotate)
     setCanMeasure(result.canMeasure ?? false)
     setAgentWakes(result.pilotiWakes)
+    setCanInvite(result.canInvite ?? false)
+    setCanMeet(result.canMeet ?? false)
     setListedFor(documentId)
     setLoad('ready')
     return result.annotations
@@ -132,5 +136,5 @@ export function useAnnotationList({
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [enabled, fetchList])
 
-  return { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, setAttempt, reads, replace, drop, fetchList }
+  return { load, stored, setAnnotations, canAnnotate, canMeasure, pilotiWakes, canInvite, canMeet, setAttempt, reads, replace, drop, fetchList }
 }

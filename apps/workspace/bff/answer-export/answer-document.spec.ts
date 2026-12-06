@@ -155,7 +155,8 @@ describe('citations', () => {
     const output = text(buildAnswerDocument(input({ citations: storedCitations }), german, 'de'))
 
     expect(output).toContain('Quellen')
-    expect(output).toContain('[1] OIB-RL 2, Pkt. 5.1.1 — OIB-Richtlinie 2 — Brandschutz, S. 18')
+    expect(output).toContain('[1] OIB-Richtlinie 2 — Brandschutz, S. 18')
+    expect(output).not.toContain('OIB-RL 2, Pkt. 5.1.1')
     expect(output).toContain('https://www.oib.or.at/rl2')
     expect(output).toContain('40 m nicht überschreiten [1]')
   })
@@ -163,8 +164,9 @@ describe('citations', () => {
   it('lists a source once even when several passages of it were retrieved', () => {
     const output = text(buildAnswerDocument(input({ citations: storedCitations }), german, 'de'))
 
-    expect(output.match(/\[1\] OIB-RL 2/g)).toHaveLength(1)
-    expect(output).not.toContain('ÖNORM B 1600')
+    expect(output.match(/\[1\] OIB-Richtlinie 2/g)).toHaveLength(1)
+    expect(output).toContain('– ÖNORM B 1600')
+    expect(output).not.toMatch(/\[2\]/)
   })
 
   it('keeps the numbers the prose used rather than renumbering the list', () => {
@@ -194,16 +196,22 @@ describe('citations', () => {
     expect(output.match(/OIB-Richtlinie 2, Ausgabe 2023, S\. 18/g)).toHaveLength(1)
   })
 
-  it('names an untitled source rather than leaving a blank line in the list', () => {
+  it('names an untitled source rather than leaving a blank line or its stored file name in the list', () => {
     const output = text(
       buildAnswerDocument(
-        input({ citations: { v: 1, sources: [{ number: 1, content: 'irgendein Text' }] } }),
+        input({
+          citations: {
+            v: 1,
+            sources: [{ number: 1, file_name: 'oib-rl-2-2023-text-80c174ce27a0.pdf', content: '[KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.4' }],
+          },
+        }),
         german,
         'de'
       )
     )
 
     expect(output).toContain('[1] Quelle ohne Titel')
+    expect(output).not.toContain('80c174ce27a0')
   })
 })
 

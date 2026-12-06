@@ -121,35 +121,37 @@ describe('closing the loop on a mark', () => {
     await waitFor(() => expect(patched).toEqual([{ dueOn: null }]))
   })
 
-  it('counts the agent’s untaken proposals apart on the Open tab, as Dateien’s chip does', async () => {
+  it('puts the agent’s untaken proposals with the reader who may decide them, apart from what nobody holds', async () => {
     serve([
       view({ id: 'ann_1', number: 1, body: 'Offen' }),
       view({ id: 'p1', number: 2, authorKind: 'piloti', status: 'proposed' }),
       view({ id: 'p2', number: 3, authorKind: 'piloti', status: 'proposed' }),
     ])
     render(<Harness transport={silentRoom()} />)
-    await waitFor(() => expect(screen.getAllByTestId('review-row')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByTestId('review-row')).toHaveLength(2))
 
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent(/^Open1· 2 proposals$/)
-    expect(screen.getByTestId('review-filter-open-proposed')).toHaveTextContent('2 proposals')
+    const groups = screen.getAllByTestId('review-group')
+    expect(groups.map((group) => group.dataset.group)).toEqual(['you', 'unassigned'])
+    expect(within(groups[0]).getByTestId('review-group-toggle')).toHaveTextContent('Waiting on you · 2')
+    expect(within(groups[1]).getByTestId('review-group-toggle')).toHaveTextContent('Not assigned · 1')
   })
 
-  it('finds the reader’s marks under „For you" while the room has not welcomed the tab, and not what they only set', async () => {
+  it('finds what waits on the reader while the room has not welcomed the tab, and not what they only set', async () => {
     serve([
       view({ id: 'ann_1', number: 1, createdBy: 'user_anna', assigneeUserId: 'user_me', body: 'Mir zugewiesen' }),
       view({ id: 'ann_2', number: 2, createdBy: 'user_anna', body: 'Nicht meins' }),
       view({ id: 'ann_3', number: 3, createdBy: 'user_me', assigneeUserId: 'user_anna', body: 'Für Anna' }),
     ])
     render(<Harness transport={silentRoom()} />)
-    await waitFor(() => expect(screen.getAllByTestId('review-row')).toHaveLength(3))
 
-    expect(screen.getByTestId('review-filter-mine')).toHaveTextContent('For you')
-    await userEvent.click(screen.getByTestId('review-filter-mine'))
-
-    const rows = screen.getAllByTestId('review-row')
+    const rows = await screen.findAllByTestId('review-row')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toHaveTextContent('Mir zugewiesen')
-    expect(screen.getByTestId('review-filter-open')).toHaveTextContent('1')
+    expect(screen.getAllByTestId('review-group').map((group) => group.dataset.group)).toEqual([
+      'you',
+      'person:user_anna',
+      'unassigned',
+    ])
   })
 
   it('lets the author reword their mark: the composer starts from its text, keeps whom it mentions, and adds whom was picked', async () => {
@@ -181,9 +183,10 @@ describe('closing the loop on a mark', () => {
     ])
     render(<Harness transport={scriptedRoom().transport} />)
 
-    for (const index of [0, 1]) {
-      await waitFor(() => expect(screen.getAllByTestId('review-row')).toHaveLength(2))
-      await userEvent.click(screen.getAllByTestId('review-row')[index] as HTMLElement)
+    for (const title of ['Waiting on you · 1', 'Not assigned · 1']) {
+      const group = await screen.findByRole('button', { name: title })
+      if (group.getAttribute('aria-expanded') === 'false') await userEvent.click(group)
+      await userEvent.click(screen.getByTestId('review-row'))
       const thread = await screen.findByTestId('review-thread')
       await userEvent.click(within(thread).getByRole('button', { name: 'More' }))
       await screen.findAllByRole('menuitem')

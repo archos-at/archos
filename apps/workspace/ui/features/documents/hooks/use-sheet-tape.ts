@@ -8,6 +8,7 @@ import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
 import type {
   MeasureRequest,
   MeasureResponse,
+  TapeCount,
   TapeMeasurement,
   TapeNoNumber,
 } from '@/lib/drawing-tape/wire'
@@ -21,14 +22,22 @@ import {
   type SnapKind,
 } from '../lib/sheet-snap'
 
-export const TAPE_MODES = ['distance', 'path', 'area'] as const
+export const TAPE_MODES = ['distance', 'path', 'area', 'room', 'count'] as const
 export type TapeMode = (typeof TAPE_MODES)[number]
-export const TAPE_SHAPE: Record<TapeMode, MeasureShape> = {
+export const STRIP_MODES = ['distance', 'path', 'area', 'room'] as const
+export type StripMode = (typeof STRIP_MODES)[number]
+type MeasuringMode = Exclude<TapeMode, 'count'>
+export const TAPE_SHAPE: Record<MeasuringMode, MeasureShape> = {
   distance: 'line',
   path: 'path',
   area: 'polygon',
+  room: 'polygon',
 }
-const FEWEST: Record<TapeMode, number> = { distance: 2, path: 2, area: 3 }
+const FEWEST: Record<TapeMode, number> = { distance: 2, path: 2, area: 3, room: 1, count: 2 }
+const AT_ONCE: Record<TapeMode, number | null> = { distance: 2, path: null, area: null, room: 1, count: 2 }
+export const isClosedMode = (mode: TapeMode): boolean => mode === 'area' || mode === 'room'
+const placesFree = (mode: TapeMode): boolean => mode === 'room' || mode === 'count'
+const DRAWN_MODES = ['distance', 'path', 'area'] as const
 const SNAP_RADIUS_PX = 12
 const CLOSE_RADIUS_PX = 10
 
@@ -52,6 +61,8 @@ export interface TapePlace {
   points: PagePoint[]
 }
 export type TapeMeasure = (documentId: string, body: MeasureRequest) => Promise<MeasureResponse>
+export type PageKind = TapeCount['kinds'][number]
+export type PageKinds = { state: 'reading' } | { state: 'read'; kinds: readonly PageKind[] } | { state: 'failed' }
 export type TapeTargets = (documentId: string, page: number) => Promise<SnapTargets>
 
 export interface SheetTape {
@@ -66,12 +77,17 @@ export interface SheetTape {
   phase: TapePhase
   reading: TapeMeasurement | null
   refusal: TapeNoNumber | null
+  count: TapeCount | null
   provisional: { value: number; unit: 'm' | 'm2' } | null
   canFinish: boolean
   scaleOf: (page: number) => SnapTargets['scales'] | null
+  targetsOf: (page: number) => SnapTargets | null
   unscaled: (page: number) => boolean
   refresh: () => void
   again: (place: Pick<TapePlace, 'page' | 'shape' | 'points'>) => void
+  countAt: (page: number, points: PagePoint[], what?: string) => void
+  kindsOf: (page: number) => PageKinds | null
+  readKinds: (page: number) => void
   load: (page: number) => void
   pointer: (page: number, raw: PagePoint | null, size: PageSize, free?: boolean) => void
   add: (page: number, raw: PagePoint, size: PageSize, free?: boolean) => void
@@ -81,6 +97,7 @@ export interface SheetTape {
 }
 
 const EMPTY = { page: null as number | null, points: [] as PagePoint[], kinds: [] as SnapKind[] }
+const NO_ANSWER = { reading: null, refusal: null, count: null } as const
 
 export const IDLE_TAPE: SheetTape = {
   available: false,
@@ -94,12 +111,17 @@ export const IDLE_TAPE: SheetTape = {
   phase: 'placing',
   reading: null,
   refusal: null,
+  count: null,
   provisional: null,
   canFinish: false,
   scaleOf: () => null,
+  targetsOf: () => null,
   unscaled: () => false,
   refresh: () => {},
   again: () => undefined,
+  countAt: () => undefined,
+  kindsOf: () => null,
+  readKinds: () => undefined,
   load: () => undefined,
   pointer: () => undefined,
   add: () => undefined,
@@ -135,12 +157,16 @@ export function useSheetTape({
   const [answer, setAnswer] = useState<{
     reading: TapeMeasurement | null
     refusal: TapeNoNumber | null
-  }>({ reading: null, refusal: null })
+    count: TapeCount | null
+  }>(NO_ANSWER)
   const [loaded, setLoaded] = useState<
     ReadonlyMap<number, { targets: SnapTargets; index: SnapIndex }>
   >(new Map())
   const asked = useRef(new Set<number>())
   const ticket = useRef(0)
+  const [pageKinds, setPageKinds] = useState<ReadonlyMap<string, PageKinds>>(new Map())
+  const kindsHeld = useRef<ReadonlyMap<string, PageKinds>>(new Map())
+  const kindsKeys = useRef<(page: number) => string | null>(() => null)
   const offered = available
 
   const clear = useCallback(() => {
@@ -148,14 +174,31 @@ export function useSheetTape({
     setShape(EMPTY)
     setHover(null)
     setPhase('placing')
-    setAnswer({ reading: null, refusal: null })
+    setAnswer(NO_ANSWER)
   }, [])
 
   useEffect(() => {
     asked.current = new Set()
     setLoaded(new Map())
+    kindsHeld.current = new Map()
+    setPageKinds(kindsHeld.current)
     clear()
   }, [documentId, clear])
+
+  const kindsKey = useCallback(
+    (page: number): string | null => {
+      const here = loaded.get(page)
+      return here ? `${documentId}:${here.targets.versionId ?? ''}:${page}` : null
+    },
+    [documentId, loaded]
+  )
+  useEffect(() => {
+    kindsKeys.current = kindsKey
+  }, [kindsKey])
+  const holdKinds = useCallback((key: string, kinds: PageKinds) => {
+    kindsHeld.current = new Map(kindsHeld.current).set(key, kinds)
+    setPageKinds(kindsHeld.current)
+  }, [])
   useEffect(() => {
     if (!active) clear()
   }, [active, clear])
@@ -212,24 +255,28 @@ export function useSheetTape({
         if (raw) load(page)
         return
       }
-      const found = snap(page, raw, size, free)
+      const found = snap(page, raw, size, free || placesFree(mode))
       setHover({ page, at: found.at, kind: found.kind })
     },
-    [active, settled, snap, load]
+    [active, settled, snap, load, mode]
   )
 
   const run = useCallback(
-    async (page: number, points: PagePoint[], current: TapeMode) => {
+    async (page: number, points: PagePoint[], current: TapeMode, what?: string) => {
       const mine = ++ticket.current
       setPhase('measuring')
       setHover(null)
       try {
-        const result = await measure(documentId, { page, operation: current, points })
+        const result = await measure(documentId, { page, operation: current, points, ...(what ? { what } : {}) })
         if (ticket.current !== mine) return
-        if ('measurement' in result) {
-          setAnswer({ reading: result.measurement, refusal: null })
+        if ('measurement' in result && current !== 'count') {
+          const outline = current === 'room' ? result.measurement.points : points
+          setAnswer({ ...NO_ANSWER, reading: result.measurement })
           setPhase('measured')
-          const [first] = points
+          if (current === 'room') {
+            setShape({ page, points: outline, kinds: outline.map((): SnapKind => 'free') })
+          }
+          const [first] = outline
           placeDraft({
             page,
             shape: TAPE_SHAPE[current],
@@ -237,28 +284,34 @@ export function useSheetTape({
             y: first[1],
             w: null,
             h: null,
-            points,
+            points: outline,
           })
+        } else if ('count' in result) {
+          const key = kindsKeys.current(page)
+          if (key && result.count.kinds.length > 0) holdKinds(key, { state: 'read', kinds: result.count.kinds })
+          setAnswer({ ...NO_ANSWER, count: result.count })
+          setPhase('measured')
         } else if ('noNumber' in result) {
-          setAnswer({ reading: null, refusal: result.noNumber })
+          setAnswer({ ...NO_ANSWER, refusal: result.noNumber })
           setPhase('refused')
         } else setPhase('failed')
       } catch (error) {
         if (ticket.current !== mine) return
-        setAnswer({ reading: null, refusal: null })
+        setAnswer(NO_ANSWER)
         setPhase(error instanceof TapeRequestError && error.status === 422 ? 'refused' : 'failed')
       }
     },
-    [documentId, measure, placeDraft]
+    [documentId, measure, placeDraft, holdKinds]
   )
 
   const add = useCallback(
     (page: number, raw: PagePoint, size: PageSize, free = false) => {
-      if (!active || phase === 'measuring' || loaded.get(page)?.targets.scales.length === 0) return
+      const noScale = loaded.get(page)?.targets.scales.length === 0
+      if (!active || phase === 'measuring' || (noScale && mode !== 'count')) return
       const fresh = settled || shape.page !== page
       if (fresh && settled) placeDraft(null)
       const before = fresh ? EMPTY : shape
-      const found = snap(page, raw, size, free)
+      const found = snap(page, raw, size, free || placesFree(mode))
       const [first] = before.points
       if (
         mode === 'area' &&
@@ -274,14 +327,18 @@ export function useSheetTape({
       const points = [...before.points, found.at]
       setShape({ page, points, kinds: [...before.kinds, found.kind] })
       setPhase('placing')
-      setAnswer({ reading: null, refusal: null })
-      if (mode === 'distance' && points.length === 2) void run(page, points, mode)
+      setAnswer(NO_ANSWER)
+      if (AT_ONCE[mode] === points.length) void run(page, points, mode)
     },
     [active, phase, settled, shape, snap, mode, run, placeDraft, loaded]
   )
 
   const canFinish =
-    active && phase === 'placing' && shape.page !== null && shape.points.length >= FEWEST[mode]
+    active &&
+    phase === 'placing' &&
+    AT_ONCE[mode] === null &&
+    shape.page !== null &&
+    shape.points.length >= FEWEST[mode]
   const finish = useCallback(() => {
     if (canFinish && shape.page !== null) void run(shape.page, shape.points, mode)
   }, [canFinish, shape, mode, run])
@@ -309,13 +366,42 @@ export function useSheetTape({
   )
 
   const scaleOf = useCallback((page: number) => loaded.get(page)?.targets.scales ?? null, [loaded])
+  const targetsOf = useCallback((page: number) => loaded.get(page)?.targets ?? null, [loaded])
+  const countAt = useCallback(
+    (page: number, points: PagePoint[], what?: string) => {
+      setModeState('count')
+      setShape({ page, points, kinds: points.map((): SnapKind => 'free') })
+      void run(page, points, 'count', what)
+    },
+    [run]
+  )
+  const kindsOf = useCallback((page: number) => {
+    const key = kindsKey(page)
+    return key ? (pageKinds.get(key) ?? null) : null
+  }, [kindsKey, pageKinds])
+  const readKinds = useCallback(
+    (page: number) => {
+      const key = kindsKey(page)
+      const held = key ? kindsHeld.current.get(key) : null
+      if (!key || (held && held.state !== 'failed')) return
+      holdKinds(key, { state: 'reading' })
+      const settle = (kinds: readonly PageKind[] | null) => {
+        if (kindsHeld.current.get(key)?.state !== 'reading') return
+        holdKinds(key, kinds ? { state: 'read', kinds } : { state: 'failed' })
+      }
+      measure(documentId, { page, operation: 'count', points: [] })
+        .then((result) => settle('count' in result ? result.count.kinds : null))
+        .catch(() => settle(null))
+    },
+    [kindsKey, holdKinds, measure, documentId]
+  )
   const unscaled = useCallback(
     (page: number) => loaded.get(page)?.targets.scales.length === 0,
     [loaded]
   )
   const again = useCallback(
     ({ page, shape: kept, points }: Pick<TapePlace, 'page' | 'shape' | 'points'>) => {
-      const next = TAPE_MODES.find((candidate) => TAPE_SHAPE[candidate] === kept) ?? 'distance'
+      const next = DRAWN_MODES.find((candidate) => TAPE_SHAPE[candidate] === kept) ?? 'distance'
       setModeState(next)
       setShape({ page, points, kinds: points.map((): SnapKind => 'free') })
       void run(page, points, next)
@@ -323,7 +409,7 @@ export function useSheetTape({
     [run]
   )
   const provisional = useMemo(() => {
-    if (shape.page === null || settled) return null
+    if (shape.page === null || settled || placesFree(mode)) return null
     const scales = loaded.get(shape.page)?.targets.scales
     if (!scales) return null
     const trail = hover && hover.page === shape.page ? [...shape.points, hover.at] : shape.points
@@ -348,12 +434,17 @@ export function useSheetTape({
       phase,
       reading: answer.reading,
       refusal: answer.refusal,
+      count: answer.count,
       provisional,
       canFinish,
       scaleOf,
+      targetsOf,
       unscaled,
       refresh,
       again,
+      countAt,
+      kindsOf,
+      readKinds,
       load,
       pointer,
       add,
@@ -373,9 +464,13 @@ export function useSheetTape({
       provisional,
       canFinish,
       scaleOf,
+      targetsOf,
       unscaled,
       refresh,
       again,
+      countAt,
+      kindsOf,
+      readKinds,
       load,
       pointer,
       add,

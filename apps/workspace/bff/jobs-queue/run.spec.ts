@@ -28,11 +28,6 @@ vi.mock('@/lib/projects/folder-bin-jobs', () => ({
   runPurgeBinnedChunksSlice: (...args: unknown[]) => runPurgeBinnedChunksSlice(...args),
 }))
 
-const runReportFilingJob = vi.fn()
-vi.mock('@/lib/tasks/service', () => ({
-  runReportFilingJob: (...args: unknown[]) => runReportFilingJob(...args),
-}))
-
 const runAgentWake = vi.fn()
 vi.mock('@/lib/annotations/wake-job', () => ({
   runAgentWake: (...args: unknown[]) => runAgentWake(...args),
@@ -91,7 +86,6 @@ beforeEach(() => {
   runReingestFailedSlice.mockReset()
   runBimExtractJob.mockReset()
   runOfficeRenditionJob.mockReset()
-  runReportFilingJob.mockReset()
   runRestoreFolderSlice.mockReset()
   runPurgeBinnedChunksSlice.mockReset()
   runAgentWake.mockReset()
@@ -346,18 +340,10 @@ describe('runHandler', () => {
       )
     })
 
-    it('runs file_research_report for the reader’s identity or the pinned requester alike', async () => {
-      const payload = { runId: 'run-1', projectId: 'proj-1', report: '# Bericht', taskRunId: null, requester }
-      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload }))
+    it('has no handler for the retired file_research_report kind: a leftover job dies as an unknown kind', async () => {
+      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload: { runId: 'run-1' } }))
 
-      expect((await runJobSlice()).done).toBe(true)
-      expect(runReportFilingJob).toHaveBeenCalledWith('org-1', expect.objectContaining(payload), { last: false })
-
-      runReportFilingJob.mockClear()
-      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload: { ...payload, requester: null } }))
-
-      expect((await runJobSlice()).done).toBe(true)
-      expect(runReportFilingJob.mock.calls[0][1].requester).toBeNull()
+      await expect(runJobSlice()).rejects.toThrow('No handler for job kind "file_research_report"')
     })
 
     it('tells a handler when the attempt it runs is the last one the queue gives', async () => {

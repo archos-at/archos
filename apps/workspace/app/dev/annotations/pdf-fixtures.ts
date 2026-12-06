@@ -1,7 +1,8 @@
 import { assemblePdf, buildPdf, pdfString } from '../_fixtures/sample-pdf'
+import { DOORS, doorLines } from './doors'
 import { SHEET_HEIGHT, SHEET_WIDTH } from './fixtures'
 
-const sheetContent = (): string => {
+const sheetContent = (older: boolean): string => {
   const ops: string[] = ['0 0 0 RG']
   const rect = (x: number, y: number, w: number, h: number, width = 0.8) =>
     ops.push(`${width} w ${x} ${y} ${w} ${h} re S`)
@@ -14,12 +15,12 @@ const sheetContent = (): string => {
   line(50, 270, 570, 270, 1.2)
   line(50, 320, 570, 320, 1.2)
   for (const x of [190, 330, 450]) {
-    line(x, 320, x, 500, 1.2)
+    line(older && x === 450 ? 430 : x, 320, older && x === 450 ? 430 : x, 500, 1.2)
     line(x, 80, x, 270, 1.2)
   }
-  for (const x of [110, 250, 380, 500]) {
-    ops.push(`1 1 1 RG 3 w ${x} 320 m ${x + 26} 320 l S 0 0 0 RG`)
-    line(x, 320, x, 346, 0.4)
+  for (const door of DOORS) {
+    ops.push(`1 1 1 RG 3 w ${door.x} ${door.wall} m ${door.x + 26} ${door.wall} l S 0 0 0 RG`)
+    for (const [x1, y1, x2, y2] of doorLines(door)) line(x1, y1, x2, y2, 0.4)
   }
   rect(470, 110, 80, 140, 0.8)
   for (let step = 0; step <= 9; step += 1) line(470, 110 + step * 14, 550, 110 + step * 14, 0.5)
@@ -45,13 +46,13 @@ const sheetContent = (): string => {
   text(50, 515, 12, 'Grundriss Regelgeschoss  1:100', true)
   rect(600, 40, 220, 70, 0.8)
   text(612, 88, 10, 'Wohnbau Nord', true)
-  text(612, 70, 9, 'Grundriss RG, Index C')
+  text(612, 70, 9, older ? 'Grundriss RG, Index B' : 'Grundriss RG, Index C')
   text(612, 54, 9, 'Architektur Muster ZT GmbH')
   return ops.join('\n') + '\n'
 }
 
-export const buildSheet = (): Uint8Array<ArrayBuffer> => {
-  const content = sheetContent()
+export const buildSheet = (older = false): Uint8Array<ArrayBuffer> => {
+  const content = sheetContent(older)
   return assemblePdf([
     '<</Type/Catalog/Pages 2 0 R>>',
     '<</Type/Pages/Kids[3 0 R 7 0 R]/Count 2>>',

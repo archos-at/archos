@@ -18,7 +18,6 @@ from ..registry import get_agent_config
 from .agent_construction import _BUDGET_GUARDED_AGENT_TYPES
 from .agent_construction import _JOB_PROFILE_NAMES
 from .agent_construction import _create_agent_instance
-from .agent_construction import _resolve_deep_research_checkpointer
 from .agent_job_setup import RunContext
 from .agent_job_setup import bind_request
 from .agent_job_setup import prepare_models
@@ -37,10 +36,8 @@ from .job_status import _current_job_status
 from .job_status import _finalize_cancelled_run
 from .job_status import _update_status_if_not_terminal
 from .legacy_agent_class_paths import agent_type_of
-from .phase_events import PhaseProgressCallback
 from .report_passes import _bound_card_registry
 from .run_ledger_fold import RunLedgerFold
-from .runner import _purge_deep_checkpoint
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +156,6 @@ async def run_agent_job(
         await finish_failed(scope, request, exc)
     finally:
         await _release(scope, request)
-        await asyncio.to_thread(_purge_deep_checkpoint, request.job_id)
 
 
 class RunStoppedError(TimeoutError):
@@ -280,7 +276,6 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
         verbose=verbose,
         callbacks=callbacks,
         job_id=request.job_id,
-        checkpointer=await _resolve_deep_research_checkpointer(models.fn_config),
     )
     usage = request.usage_context or {}
     budget = BudgetSnapshot.from_header(usage.get("budget_header")) or BudgetSnapshot()
@@ -332,14 +327,10 @@ def _callbacks(scope: JobScope, request: JobRequest, fn_config: Any) -> tuple[li
         event_store=event_store,
         basis=[doc.model_dump() for doc in plan_documents.basis] if plan_documents else None,
     )
-    scope.monitor.on_document_added = scope.ledger.add_basis
     scope.event_store = scope.ledger.observing(event_store)
     scope.agent_event_callback = AgentEventCallback(scope.event_store)
     callbacks += [scope.agent_event_callback, SpanClosingProfilerHandler()]
     fn_type = getattr(fn_config, "type", None)
-    if fn_type == "deep_research_agent":
-        max_concurrency = getattr(fn_config, "max_research_concurrency", None)
-        callbacks.append(PhaseProgressCallback(scope.event_store, max_research_concurrency=max_concurrency))
     if fn_type in _BUDGET_GUARDED_AGENT_TYPES:
         from agent.common import create_budget_guard_callback
 

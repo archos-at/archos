@@ -222,7 +222,9 @@ change: the previous release still claims from those tables.
 
 ### Confirmation
 
-* **The engine tests in CI.** The `Hatchet engine tests` job (`ci.yml`) starts
+* **The engine tests, by hand.** The `Hatchet engine` workflow (`hatchet-engine.yml`,
+  `workflow_dispatch` only; a `ci.yml` job until 2026-12-03, when it left CI to shorten
+  every full run) starts
   `hatchet-lite` v0.114.2 and runs the ingest workflow, the research run and
   every `bff/*/hatchet.integration.spec.ts` (BFF jobs and scheduling) against
   it, then fails if any suite was skipped (`ci/hatchet_engine.sh require-ran`),

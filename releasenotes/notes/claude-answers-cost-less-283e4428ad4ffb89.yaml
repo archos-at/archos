@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-10-27
 improvements:
   - >
     Chat answers on a Claude model now use considerably less of your office's

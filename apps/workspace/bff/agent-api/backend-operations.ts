@@ -15,6 +15,7 @@ import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
 import { fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 
 export type { OperationResult }
 
@@ -37,6 +38,8 @@ export interface BackendOperation {
   readonly annotations: BackendAnnotations
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
+  readonly feature?: KnownFeatureFlag
+  readonly statedKinds?: readonly string[]
 }
 
 interface FixtureTool {
@@ -55,6 +58,8 @@ interface Entry {
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
   readonly openWorld?: boolean
+  readonly feature?: KnownFeatureFlag
+  readonly statedKinds?: readonly string[]
 }
 
 const ENTRIES = [
@@ -177,17 +182,17 @@ const ENTRIES = [
   {
     name: 'drawing-measure',
     tool: 'drawing_measure',
+    feature: FEATURE_FLAGS.drawingMeasure,
+    statedKinds: ['pdf'],
     domain: 'documents',
-    summary: 'Read printed figures and measure widths, distances and areas on a page of a project’s PDF drawing',
+    summary: 'Read and measure a page of a project’s PDF drawing',
     description:
-      'Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the ' +
-      'file itself: `sheet` (size, each region’s scale and its state), `figures` and `rooms` (what is printed, as text), ' +
-      '`scale_check`, and `clearance`, `distance`, `path`, `area`. Places are shares of the page as shown, 0 to 1, origin top ' +
-      'left; document-look shows where things are. The engine ties each point to linework and returns no number where it ' +
-      'cannot, or where the region’s scale is neither calibrated by a person nor corroborated by the sheet’s own dimension ' +
-      'figures. A scale is verified, estimated or uncalibrated; an estimated one gives a length with a caveat and never a ' +
-      'verdict against `threshold_min` / `threshold_max`. State every number with its interval and provenance; never ' +
-      'recompute, round or convert one, and never work a length out from a printed scale.',
+      'Read and measure a page of a project’s PDF drawing from the file itself: `sheet` first (size, each region’s scale ' +
+      'and its state), then the `operation` the question needs. Places are shares of the page, 0 to 1, origin top left. ' +
+      'No number where a point ties to no linework, or where the region’s scale is neither calibrated by a person nor ' +
+      'corroborated by the sheet’s dimension figures; an estimated scale gives a length with a caveat, never a verdict ' +
+      'against `threshold_min` / `threshold_max`. State each number with its interval and provenance; never recompute one ' +
+      'or work one out from a printed scale.',
     needsProject: true,
   },
   {
@@ -265,6 +270,31 @@ function glossed<T>(schema: T): T {
   ) as T
 }
 
+const NULL_SCHEMA = { type: 'null' }
+
+function isNullSchema(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && JSON.stringify(value) === JSON.stringify(NULL_SCHEMA)
+}
+
+function compacted<T>(schema: T): T {
+  if (Array.isArray(schema)) return schema.map((item) => compacted(item)) as T
+  if (typeof schema !== 'object' || schema === null) return schema
+  const node = Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key, value]) => !(key === 'title' && typeof value === 'string') && !(key === 'default' && (value === null || value === '')))
+      .map(([key, value]) => [key, compacted(value)]),
+  ) as Record<string, unknown>
+  const nullable = 'default' in schema && (schema as { default: unknown }).default === null ? node.anyOf : undefined
+  if (!Array.isArray(nullable) || nullable.length !== 2 || !nullable.some(isNullSchema)) return node as T
+  const { anyOf: _anyOf, ...rest } = node
+  return { ...(nullable.find((branch) => !isNullSchema(branch)) as object), ...rest } as T
+}
+
+function withoutPythonDocstring(schema: JsonSchemaObject): JsonSchemaObject {
+  const { description: _description, ...rest } = schema
+  return rest as JsonSchemaObject
+}
+
 const PROJECT_ID_SCHEMA = {
   type: 'string',
   description:
@@ -306,7 +336,7 @@ function build(entry: Entry): BackendOperation {
   )
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
-  const inputSchema = withoutStatusArguments(glossed(tool.inputSchema))
+  const inputSchema = withoutPythonDocstring(withoutStatusArguments(compacted(glossed(tool.inputSchema))))
   return {
     name: entry.name,
     domain: entry.domain,
@@ -319,6 +349,8 @@ function build(entry: Entry): BackendOperation {
     annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
     needsProject: entry.needsProject,
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
+    ...(entry.feature ? { feature: entry.feature } : {}),
+    ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
   }
 }
 
@@ -431,7 +463,7 @@ export async function callBackendOperation(
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...envelope, ...tokenHeaders },
-      body: JSON.stringify({ arguments: toolArguments }),
+      body: JSON.stringify({ arguments: toolArguments, ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}) }),
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(BACKEND_TOOL_TIMEOUT_MS),

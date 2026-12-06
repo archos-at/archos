@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-27
 incident:
   - >
     If a newly uploaded version of a file cannot be processed, for example a

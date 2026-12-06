@@ -112,7 +112,7 @@ export function NotificationPromptView({
           <p className="text-pretty text-sm text-muted-foreground">{t('prompt.body')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" loading={push.busy} onClick={() => void push.enable()}>
+          <Button size="sm" loading={push.busy} onClick={() => void push.enable()} data-attr="push-enable">
             {t('prompt.turnOn')}
           </Button>
           <Button size="sm" variant="ghost" onClick={onDismiss}>

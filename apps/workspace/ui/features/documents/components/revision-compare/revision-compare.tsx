@@ -9,32 +9,41 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ListChecks } from 'lucide-react'
-import { distinguishingTailLength } from '@/lib/text/middle-truncate'
-import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY, useIsMobile } from '@/hooks/use-is-mobile'
+import { sharedSheetName } from '@/lib/documents/sheet-name'
+import { PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useRevisionVisualChanges } from '../../hooks/use-revision-visual-changes'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { ChangeList } from './change-list'
+import { ChangeList, ChangesRail } from './change-list'
+import type { MarkPlaces } from './mark-place'
+import { RecheckList } from './recheck-list'
+import { heldMoves } from './lib/findings'
+import { PlanFindingsList } from './plan-findings'
+import { usePlanFindings } from './use-plan-findings'
+import { useMarkRecheck } from './use-mark-recheck'
 import { StageBar, SwatchLabel } from './compare-atoms'
 import { Stage, StageNotice, type Side } from './compare-stage'
 import { MarkButton, ModeSwitch, PageNav, ZoomControl, type MarkState } from './compare-toolbar'
+import { captureRevisionCompared } from './lib/compare-analytics'
 import { compareKeyAction, keyBelongsToTarget } from './lib/keys'
 import { openPageSource } from './lib/page-source'
+import { readChangesFolded, readChosenMode, rememberChangesFolded, rememberChosenMode } from './lib/compare-memory'
 import {
   FIT_ZOOM,
   clampPage,
   commonStage,
   fitScale,
+  sideArrangement,
   hasPage,
   isFitZoom,
+  largestView,
   nextZoom,
   pageSpan,
 } from './lib/pages'
@@ -47,10 +56,12 @@ import {
   type PageAnswer,
 } from './lib/regions'
 import { NEWER_INK, OLDER_INK, UNCHANGED_INK, paperVariables } from './lib/tint'
+import { factsWords, wordedRegions } from '@/lib/documents/revision-change-words'
 import { useActiveRegion } from './use-active-region'
 import { usePageSize, usePageSource } from './use-page-sources'
 import { useStageGestures } from './use-stage-gestures'
-import type { CompareFile, CompareMode, CompareRegion, PageSize, SourceLoader } from './types'
+import { shownName, type CompareFile, type CompareMode, type CompareRegion, type PageSize, type SourceLoader } from './types'
+import type { RecheckedMark } from '@/lib/annotations/recheck-wire'
 
 export interface RevisionCompareProps {
   older: CompareFile
@@ -59,12 +70,13 @@ export interface RevisionCompareProps {
   overlays?: readonly CompareRegion[]
   loadSource?: SourceLoader
   initialMode?: CompareMode
+  initialPage?: number
   onOpenTextCompare?: () => void
 }
 
 const PANE_LABEL = 28
-const PANE_GAP = 12
-const FRAME_PADDING = 16
+const PANE_GAP = 8
+const FRAME_PADDING = 8
 const WIDE_QUERY = '(min-width: 1024px)'
 
 export function RevisionCompare({
@@ -74,10 +86,10 @@ export function RevisionCompare({
   overlays = [],
   loadSource = openPageSource,
   initialMode,
+  initialPage = 1,
   onOpenTextCompare,
 }: RevisionCompareProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const stacked = useIsMobile()
   const wide = useMediaQuery(WIDE_QUERY)
   const phone = useMediaQuery(PHONE_QUERY)
   const sideways = useMediaQuery(PHONE_ON_ITS_SIDE_QUERY)
@@ -101,9 +113,12 @@ export function RevisionCompare({
   const olderState = usePageSource(older, loadSource, attempts.older)
   const newerState = usePageSource(newer, loadSource, attempts.newer)
 
-  const [mode, setMode] = useState<CompareMode>(() => initialMode ?? (phone ? 'swipe' : 'side'))
+  const [chosenMode, setChosenMode] = useState<CompareMode | null>(() => initialMode ?? readChosenMode())
+  const [largestMode, setLargestMode] = useState<CompareMode | null>(null)
   const [changesOpen, setChangesOpen] = useState(false)
-  const [page, setPage] = useState(1)
+  const [changesFolded, setChangesFolded] = useState(readChangesFolded)
+  const changesId = useId()
+  const [page, setPage] = useState(initialPage)
   const [zoom, setZoom] = useState(FIT_ZOOM)
   const [opacity, setOpacity] = useState(100)
   const [divider, setDivider] = useState(50)
@@ -124,17 +139,54 @@ export function RevisionCompare({
   if (visual.state === 'done' && askedPage !== null) {
     const known = answers.get(askedPage)
     if (!known || known.regions !== visual.regions || known.summary !== visual.summary) {
-      setAnswers(new Map(answers).set(askedPage, { regions: visual.regions, summary: visual.summary }))
+      setAnswers(
+        new Map(answers).set(askedPage, {
+          regions: visual.regions,
+          summary: visual.summary,
+          alignment: visual.alignment,
+          facts: visual.facts,
+          openings: visual.openings,
+          moves: visual.moves,
+        }),
+      )
     }
   }
-  const shown = useMemo(() => (answers.size > 0 ? mergeAnswers(answers) : [...overlays]), [answers, overlays])
+  const shown = useMemo(
+    () => (answers.size > 0 ? wordedRegions(t, mergeAnswers(answers)) : [...overlays]),
+    [answers, overlays, t],
+  )
   const numbered = useMemo(() => numberRegions(shown), [shown])
   const groups = useMemo(
-    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.summary]))),
-    [numbered, answers],
+    () => groupByPage(numbered, new Map([...answers].map(([answered, answer]) => [answered, answer.facts ? factsWords(t, answer.facts) : answer.summary]))),
+    [numbered, answers, t],
   )
   const onPage = useMemo(() => regionsOnPage(numbered, current), [numbered, current])
   const activeRegion = useActiveRegion()
+  const plan = usePlanFindings(answers, shown, current)
+  const moved = useMemo(() => heldMoves(plan.findings.moves, numbered), [plan.findings.moves, numbered])
+  const heldWords = useMemo(
+    () => new Map([...moved.held].map(([number, moves]) => [number, moves.map(({ move }) => plan.words.move(move).measured)])),
+    [moved, plan.words],
+  )
+
+  const recheck = useMarkRecheck(newer.id, older.id)
+  const [shownMark, setShownMark] = useState<RecheckedMark | null>(null)
+  const markPlace = useMemo<MarkPlaces | null>(
+    () =>
+      shownMark && shownMark.page === current
+        ? {
+            number: shownMark.number,
+            older: shownMark.place,
+            newer: shownMark.placed,
+            labels: {
+              older: t('compare.recheck.placeOlder', { number: shownMark.number }),
+              newer: t('compare.recheck.placeNewer', { number: shownMark.number }),
+            },
+          }
+        : null,
+    [shownMark, current, t],
+  )
+  const rechecking = recheck.state.status === 'done' && recheck.state.result.marks.length > 0
 
   const markPage = (target: number): void => {
     setAskedPage(target)
@@ -147,6 +199,25 @@ export function RevisionCompare({
   const settled = !blocked || [olderState.status, newerState.status].some((status) => status === 'failed' || status === 'not-comparable')
   const finalNotice = blocked && settled
 
+  const chrome = { gap: PANE_GAP, label: PANE_LABEL, padding: FRAME_PADDING }
+  if (chosenMode === null && largestMode === null && !blocked) {
+    const largest = largestView(area, stage, chrome, phone ? 'swipe' : 'overlay')
+    if (largest) setLargestMode(largest.mode)
+  }
+  const mode: CompareMode = chosenMode ?? largestMode ?? (phone ? 'swipe' : 'side')
+  const modeSettled = chosenMode !== null || largestMode !== null || (area.width > 0 && area.height <= 0)
+  const chooseMode = (next: CompareMode): void => {
+    setChosenMode(next)
+    rememberChosenMode(next)
+  }
+
+  useEffect(() => {
+    if (largestMode === null) return
+    const focused = document.activeElement
+    if (!(focused instanceof HTMLElement) || !focused.matches('[data-testid^="mode-"]')) return
+    contentRef.current?.querySelector<HTMLElement>(`[data-testid="mode-${largestMode}"]`)?.focus()
+  }, [largestMode])
+
   useEffect(() => {
     const node = areaRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
@@ -158,32 +229,58 @@ export function RevisionCompare({
     return () => observer.disconnect()
   }, [blocked])
 
-  const sideBySide = mode === 'side' && !stacked
-  const paneWidth = sideBySide ? (area.width - PANE_GAP) / 2 : area.width
-  const paneHeight =
-    mode !== 'side' ? area.height : stacked ? (area.height - PANE_GAP) / 2 - PANE_LABEL : area.height - PANE_LABEL
-  const scale = stage
-    ? fitScale({ width: paneWidth - FRAME_PADDING * 2, height: paneHeight - FRAME_PADDING * 2 }, stage, zoom)
-    : 0
+  const compared = useRef(false)
+  useEffect(() => {
+    if (blocked || !modeSettled || compared.current) return
+    compared.current = true
+    captureRevisionCompared(mode, newer.filename)
+  }, [blocked, modeSettled, mode, newer.filename])
+
+  const arrangement = sideArrangement(area, stage, chrome)
+  const scale = !stage
+    ? 0
+    : mode === 'side'
+      ? arrangement.scale * zoom
+      : fitScale({ width: area.width - FRAME_PADDING * 2, height: area.height - FRAME_PADDING * 2 }, stage, zoom)
 
   useStageGestures(areaRef, { enabled: !blocked, zoom, scale, onZoom: setZoom })
 
   const goToPage = useCallback((next: number) => setPage(clampPage(next, span.count)), [span.count])
 
-  const reveal = useRef<number | null>(null)
+  const reveal = useRef<string | null>(null)
   const [revealRequest, setRevealRequest] = useState(0)
   const showRegion = (number: number): void => {
     const entry = numbered.find((candidate) => candidate.number === number)
     setChangesOpen(false)
+    plan.show(null)
+    setShownMark(null)
     activeRegion.pin(number)
     if (entry) goToPage(entry.region.page)
-    reveal.current = number
+    reveal.current = `[data-region="${number}"]`
+    setRevealRequest((request) => request + 1)
+  }
+  const showFinding = (key: string, page: number): void => {
+    setChangesOpen(false)
+    activeRegion.pin(null)
+    setShownMark(null)
+    plan.show(key)
+    goToPage(page)
+    reveal.current = `[data-testid="compare-finding-place"][data-finding="${key}"]`
+    setRevealRequest((request) => request + 1)
+  }
+  const showMark = (mark: RecheckedMark): void => {
+    setChangesOpen(false)
+    activeRegion.pin(null)
+    plan.show(null)
+    setShownMark(mark)
+    goToPage(mark.page)
+    reveal.current = `[data-testid="compare-mark-place"][data-side="${mark.placed ? 'newer' : 'older'}"]`
     setRevealRequest((request) => request + 1)
   }
   useEffect(() => {
-    const number = reveal.current
-    if (number === null) return
-    const box = areaRef.current?.querySelector<HTMLElement>(`[data-region="${number}"]`)
+    const selector = reveal.current
+    if (selector === null) return
+    const box = areaRef.current?.querySelector<HTMLElement>(selector)
     const frame = box?.closest<HTMLElement>('[data-compare-frame]')
     if (!box || !frame) return
     reveal.current = null
@@ -204,7 +301,7 @@ export function RevisionCompare({
     if (typeof frame.scrollTo === 'function') {
       frame.scrollTo({ ...target, behavior: reducedMotion ? 'auto' : 'smooth' })
     }
-  }, [revealRequest, current, scale, mode, newerSize, reducedMotion])
+  }, [revealRequest, current, scale, mode, newerSize, reducedMotion, markPlace, plan.stage])
 
   useEffect(() => {
     if (!finalNotice) return
@@ -218,7 +315,8 @@ export function RevisionCompare({
     const action = compareKeyAction(event)
     if (!action) return
     event.preventDefault()
-    if (action.type === 'mode') setMode(action.mode)
+    if (action.type === 'mode') chooseMode(action.mode)
+    else if (action.type === 'changes') toggleChanges()
     else if (action.type === 'edge') goToPage(action.edge === 'first' ? 1 : span.count)
     else goToPage(current + action.delta)
   }
@@ -244,7 +342,34 @@ export function RevisionCompare({
       ? { message: t(markErrorKey(visual.errorStatus)), retryable: visual.errorStatus !== 409 }
       : null
   const loadingPage = visual.state === 'loading' ? askedPage : null
-  const panelOpen = wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null)
+  const listed =
+    wide && (numbered.length > 0 || groups.length > 0 || loadingPage !== null || markError !== null || rechecking || plan.count > 0)
+  const panelOpen = listed && !changesFolded
+  function toggleChanges(): void {
+    if (!wide) {
+      if (!blocked) setChangesOpen((open) => !open)
+      return
+    }
+    if (!listed) return
+    setChangesFolded(!changesFolded)
+    rememberChangesFolded(!changesFolded)
+  }
+  const openingsList = <PlanFindingsList only="openings" findings={plan.findings} words={plan.words} shown={plan.shown} onShow={showFinding} />
+  const findingsList = (
+    <PlanFindingsList only="moves" findings={{ ...plan.findings, moves: moved.loose }} words={plan.words} shown={plan.shown} onShow={showFinding} />
+  )
+  const recheckList = <RecheckList recheck={recheck} shown={shownMark?.annotationId ?? null} onShow={showMark} />
+  const sheetName = sharedSheetName(older.filename, newer.filename)
+  const changesButton = (
+    <ChangesButton
+      label={t('compare.changesRegion')}
+      count={changeCount}
+      busy={loadingPage !== null}
+      open={changesOpen}
+      onOpen={() => setChangesOpen(true)}
+      className={phone ? 'w-full justify-center' : undefined}
+    />
+  )
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -278,10 +403,11 @@ export function RevisionCompare({
             sideways && 'py-2',
           )}
         >
-          <DialogTitle className={cn('text-base', sideways && 'sr-only')}>{t('compare.title')}</DialogTitle>
-          <DialogDescription id={descriptionId} className="flex min-w-0 flex-col gap-x-5 gap-y-0.5 sm:flex-row" data-testid="compare-names">
-            <FileName label={t('compare.olderLabel')} name={older.filename} tail={distinguishingTailLength(older.filename, newer.filename)} />
-            <FileName label={t('compare.newerLabel')} name={newer.filename} tail={distinguishingTailLength(newer.filename, older.filename)} />
+          <DialogTitle className={cn('text-base truncate', sideways && 'sr-only')} data-testid="compare-title">
+            {sheetName ? t('compare.titleNamed', { name: sheetName }) : t('compare.title')}
+          </DialogTitle>
+          <DialogDescription id={descriptionId} className="sr-only" data-testid="compare-names">
+            {t('compare.names', { older: shownName(older), newer: shownName(newer) })}
           </DialogDescription>
           <p id={keysId} className="sr-only">
             {t('compare.keysHint')}
@@ -296,17 +422,8 @@ export function RevisionCompare({
             data-testid="compare-toolbar"
           >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between">
-                <ModeSwitch mode={mode} onMode={setMode} />
-                {!wide && phone && !blocked && (
-                  <ChangesButton
-                    label={t('compare.changesRegion')}
-                    count={changeCount}
-                    busy={loadingPage !== null}
-                    open={changesOpen}
-                    onOpen={() => setChangesOpen(true)}
-                  />
-                )}
+              <div className="flex items-center gap-2 max-sm:w-full">
+                <ModeSwitch mode={mode} onMode={chooseMode} />
               </div>
               <div className="flex items-center gap-x-3 max-sm:w-full max-sm:justify-between">
                 {!blocked && span.count > 1 && <PageNav current={current} count={span.count} onPage={goToPage} />}
@@ -318,17 +435,7 @@ export function RevisionCompare({
                 />
               </div>
               {wide && !blocked && <div className="ml-auto">{markButton}</div>}
-              {!wide && !phone && !blocked && (
-                <div className="ml-auto">
-                  <ChangesButton
-                    label={t('compare.changesRegion')}
-                    count={changeCount}
-                    busy={loadingPage !== null}
-                    open={changesOpen}
-                    onOpen={() => setChangesOpen(true)}
-                  />
-                </div>
-              )}
+              {!wide && !phone && !blocked && <div className="ml-auto">{changesButton}</div>}
             </div>
             {!blocked && span.differs && (
               <p className="text-warning text-xs" role="status" data-testid="compare-page-count-note">
@@ -351,8 +458,8 @@ export function RevisionCompare({
                 <StageNotice
                   older={olderState.status}
                   newer={newerState.status}
-                  olderName={older.filename}
-                  newerName={newer.filename}
+                  olderName={shownName(older)}
+                  newerName={shownName(newer)}
                   onRetry={() =>
                     setAttempts((tries) => ({
                       older: tries.older + (olderState.status === 'failed' ? 1 : 0),
@@ -365,6 +472,7 @@ export function RevisionCompare({
               ) : (
                 <Stage
                   mode={mode}
+                  arrangement={arrangement.direction}
                   sides={sides}
                   page={current}
                   stage={stage}
@@ -373,6 +481,9 @@ export function RevisionCompare({
                   divider={divider}
                   onDividerChange={setDivider}
                   regions={onPage}
+                  alignment={answers.get(current)?.alignment ?? null}
+                  markPlace={markPlace}
+                  findings={plan.stage}
                   activeRegion={activeRegion}
                   pannable={!isFitZoom(zoom) && zoom > FIT_ZOOM}
                 />
@@ -383,10 +494,10 @@ export function RevisionCompare({
                 {mode === 'overlay' && (
                   <>
                     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label={t('compare.legendLabel')} data-testid="compare-legend">
-                      <SwatchLabel ink={OLDER_INK} title={older.filename}>
+                      <SwatchLabel ink={OLDER_INK} title={shownName(older)}>
                         {t('compare.legendOlder')}
                       </SwatchLabel>
-                      <SwatchLabel ink={NEWER_INK} title={newer.filename}>
+                      <SwatchLabel ink={NEWER_INK} title={shownName(newer)}>
                         {t('compare.legendNewer')}
                       </SwatchLabel>
                       <SwatchLabel ink={UNCHANGED_INK}>{t('compare.legendUnchanged')}</SwatchLabel>
@@ -418,6 +529,11 @@ export function RevisionCompare({
                 )}
               </StageBar>
             )}
+            {!wide && phone && !blocked && (
+              <div className="border-t px-4 py-2 phone:pr-[max(1rem,env(safe-area-inset-right))] phone:pl-[max(1rem,env(safe-area-inset-left))]">
+                {changesButton}
+              </div>
+            )}
           </div>
           {!finalNotice && !blocked && panelOpen && (
             <ChangeList
@@ -428,8 +544,17 @@ export function RevisionCompare({
               loadingPage={loadingPage}
               error={markError}
               onRetry={() => askedPage !== null && markPage(askedPage)}
+              openings={openingsList}
+              findings={findingsList}
+              held={heldWords}
+              recheck={recheckList}
+              onFold={toggleChanges}
+              id={changesId}
               className="lg:w-80 lg:border-l"
             />
+          )}
+          {!finalNotice && !blocked && listed && changesFolded && (
+            <ChangesRail count={changeCount} busy={loadingPage !== null} controls={changesId} onUnfold={toggleChanges} />
           )}
           {!finalNotice && !blocked && !wide && (
             <Sheet open={changesOpen} onOpenChange={setChangesOpen}>
@@ -437,6 +562,7 @@ export function RevisionCompare({
                 side="bottom"
                 closeLabel={t('compare.close')}
                 data-testid="compare-changes-sheet"
+                style={paperVariables() as CSSProperties}
                 className="max-h-[70dvh] gap-0 rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-xl"
               >
                 <SheetHeader className="px-4 pt-4 pb-0">
@@ -452,6 +578,10 @@ export function RevisionCompare({
                   error={markError}
                   onRetry={() => askedPage !== null && markPage(askedPage)}
                   action={markButton}
+                  openings={openingsList}
+                  findings={findingsList}
+                  held={heldWords}
+                  recheck={recheckList}
                   className="min-h-0"
                 />
               </SheetContent>
@@ -460,15 +590,6 @@ export function RevisionCompare({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function FileName({ label, name, tail }: { label: string; name: string; tail: number }): JSX.Element {
-  return (
-    <span className="flex min-w-0 items-baseline gap-1.5">
-      <span className="text-muted-foreground shrink-0 text-xs">{label}</span>
-      <MiddleTruncate text={name} tail={tail} className="text-foreground text-sm" />
-    </span>
   )
 }
 

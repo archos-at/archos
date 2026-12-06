@@ -9,6 +9,13 @@ from deepagents.middleware.filesystem import FilesystemMiddleware
 from deepagents.middleware.filesystem import FilesystemPermission
 from langchain_core.tools import BaseTool
 
+from agent.common.tool_declaration import NotASource
+from agent.common.tool_declaration import Restricted
+from agent.common.tool_declaration import RestrictedKind
+from agent.common.tool_declaration import Scripts
+from agent.common.tool_declaration import ThroughMounts
+from agent.common.tool_declaration import ToolDeclaration
+from agent.common.tool_declaration import declare
 from agent.project_context import get_conversation_id_from_context
 from agent.skills import SKILLS_ROOT
 
@@ -27,11 +34,62 @@ ESTATE_TOOL_NAMES = ("ls", "read_file", "glob", "grep")
 
 DRAFT_ONLY_TOOL_NAMES = ("write_file", "edit_file")
 
+
+_READS_MOUNTS = ThroughMounts(
+    "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+)
+_WRITES_DRAFTS = NotASource("writes the conversation's own working directory, which only the agent reads")
+_RESTRICTED = {
+    "ls": Restricted(
+        RestrictedKind.LISTS_NOTHING_RESTRICTED,
+        "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist",
+    ),
+    "glob": Restricted(
+        RestrictedKind.LISTS_NOTHING_RESTRICTED,
+        "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too",
+    ),
+    "grep": Restricted(
+        RestrictedKind.LISTS_NOTHING_RESTRICTED,
+        "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist",
+    ),
+    "read_file": Restricted(
+        RestrictedKind.LISTS_NOTHING_RESTRICTED,
+        "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss",
+    ),
+    "write_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "writes the conversation's own working directory"),
+    "edit_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "edits the conversation's own working directory"),
+}
+_FILESYSTEM_VERBS = (
+    ("ls", _READS_MOUNTS, "status.action.draftList", "draft"),
+    ("read_file", _READS_MOUNTS, "status.action.draftRead", "draft"),
+    ("glob", _READS_MOUNTS, None, None),
+    ("grep", _READS_MOUNTS, None, None),
+    ("write_file", _WRITES_DRAFTS, "status.action.draftWrite", "draft"),
+    ("edit_file", _WRITES_DRAFTS, "status.action.draftEdit", "draft"),
+)
+for _verb, _evidence, _status, _step in _FILESYSTEM_VERBS:
+    declare(
+        ToolDeclaration(
+            name=_verb,
+            nat_type=None,
+            chat=True,
+            evidence=_evidence,
+            corpus=None,
+            status=_status,
+            step=_step,
+            writes_project_state=False,
+            needs=frozenset(),
+            scripts=Scripts.IN_THE_RUN,
+            restricted=_RESTRICTED[_verb],
+        )
+    )
+
 _WRITE_DESCRIPTIONS = {
     "write_file": (
         f"Writes a draft as Markdown at `{DRAFT_ROOT}<name>.md` (short, lowercase, hyphens). For a commissioned "
         "document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting "
-        "with a `# ` heading, rather than in the answer, which then says in one sentence what was written. A draft "
+        "with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The "
+        "person sees a draft only once present_draft shows it. A draft "
         f"is written once: an existing path is refused, and edit_file changes it. Only {DRAFT_ROOT} is writable."
     ),
     "edit_file": (
@@ -118,7 +176,8 @@ _SKILL_PERMISSION = FilesystemPermission(operations=["read"], paths=[f"{SKILLS_R
 
 _SKILL_READ = (
     "a skill's instructions: the `SKILL.md` at a path the Skills section lists, under "
-    f"`{SKILLS_ROOT}`. Pass `limit=1000` so the whole method arrives in one read."
+    f"`{SKILLS_ROOT}`. Pass `limit=1000` so the whole method arrives in one read. A file the skill links "
+    f"beside it is at `{SKILLS_ROOT}<name>/<path>`."
 )
 _READ_WITH_SKILLS = f"{_TOOL_DESCRIPTIONS['read_file']} It also reads {_SKILL_READ}"
 _READ_SKILLS_ONLY = f"Reads {_SKILL_READ}"
@@ -184,3 +243,32 @@ async def _turn_drafts() -> DraftBackend | None:
 
 async def draft_tools_for_turn(*, skills: BackendProtocol | None = None) -> list[BaseTool]:
     return draft_tools(await _turn_drafts(), skills=skills)
+
+
+async def turn_drafts() -> DraftBackend | None:
+    return await _turn_drafts()
+
+
+CHAT_FILESYSTEM_TOOLS = (*ESTATE_TOOL_NAMES, *DRAFT_ONLY_TOOL_NAMES)
+
+_CHAT_PERMISSIONS = [
+    FilesystemPermission(
+        operations=["write"], paths=[DRAFT_ROOT.rstrip("/"), DRAFT_ROOT, f"{DRAFT_ROOT}**"], mode="allow"
+    ),
+    FilesystemPermission(operations=["write"], paths=["/**"], mode="deny"),
+]
+
+
+def chat_filesystem(backend: BackendProtocol, estate: Any, *, evict_tokens: int) -> DocumentFilesystem:
+    descriptions = (
+        dict(_ESTATE_DESCRIPTIONS) if estate is not None else {**_TOOL_DESCRIPTIONS, "read_file": _READ_WITH_SKILLS}
+    )
+    return DocumentFilesystem(
+        estate=estate,
+        drafts=True,
+        backend=backend,
+        custom_tool_descriptions=descriptions,
+        permissions=list(_CHAT_PERMISSIONS),
+        tools=list(CHAT_FILESYSTEM_TOOLS),
+        tool_token_limit_before_evict=evict_tokens,
+    )

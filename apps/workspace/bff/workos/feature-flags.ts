@@ -71,12 +71,6 @@ export async function isMemoryReflectionEnabled(
   return isOrgFeatureEnabled(FEATURE_FLAGS.memoryReflection, organizationId)
 }
 
-export async function isDeepResearchEnabledForOrg(
-  organizationId: string | null | undefined,
-): Promise<boolean> {
-  return isOrgFeatureEnabled(FEATURE_FLAGS.deepResearch, organizationId)
-}
-
 export async function isTaskAutomationEnabledForOrg(
   organizationId: string | null | undefined,
 ): Promise<boolean> {

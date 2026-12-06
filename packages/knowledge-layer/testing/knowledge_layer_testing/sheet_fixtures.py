@@ -65,6 +65,11 @@ class SheetPage:
         path = f"{head[0]:.4f} {head[1]:.4f} m " + " ".join(f"{x:.4f} {y:.4f} l" for x, y in rest)
         self.raw(f"{path} {'s' if close else 'S'}")
 
+    def fill(self, points: list[tuple[float, float]], *, rgb: tuple = (0, 0, 0)) -> None:
+        head, *rest = points
+        path = f"{head[0]:.4f} {head[1]:.4f} m " + " ".join(f"{x:.4f} {y:.4f} l" for x, y in rest)
+        self.raw(f"q {rgb[0]} {rgb[1]} {rgb[2]} rg {path} h f Q")
+
     def rect(self, x: float, y: float, width: float, height: float, *, fill: bool = False) -> None:
         self.raw(f"{x:.4f} {y:.4f} {width:.4f} {height:.4f} re {'f' if fill else 'S'}")
 

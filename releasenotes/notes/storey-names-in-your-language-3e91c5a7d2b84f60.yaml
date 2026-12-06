@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-02
+fixes:
+  - >
+    The list of sheets in a folder names the storey of a floor plan in your
+    language, for example "Ground floor" or "1st floor" in English and
+    "Erdgeschoss" or "1. Obergeschoss" in German, instead of a German
+    abbreviation such as "EG". Storeys printed in German or English on the
+    drawing are still recognised.

@@ -3,6 +3,7 @@ import { ZodError } from 'zod'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { enforceLimit, memberSubject } from '@/lib/limits'
+import { personInk } from '@/lib/person-inks/repository'
 import { authorizeSendCached, type AnyChannel } from './channel'
 import { publish } from './hub'
 import { CHANNELS, resolveChannel } from './registry'
@@ -31,7 +32,8 @@ export async function sendToChannel(
     throw error
   }
 
-  const peer: RealtimePeer = { ...selfOf(session), peerId: post.peerId }
+  const ink = await personInk(session.organizationId, session.userId)
+  const peer: RealtimePeer = { ...selfOf(session), ...(ink === null ? {} : { ink }), peerId: post.peerId }
   const events: Array<{ kind: string }> = []
   if (post.presence && channel.presence) {
     const claim: PresenceEvent = { kind: 'presence', peer, state: post.presence, ttlMs: channel.presence.ttlMs }

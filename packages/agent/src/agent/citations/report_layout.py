@@ -96,8 +96,15 @@ def _split_collapsed_source_line(line: str) -> str:
     return "\n".join(segments)
 
 
+_TYPESET_SPACE_RE = re.compile(r"[   -   　]")
+
+
+def plain_spaces(text: str) -> str:
+    return _TYPESET_SPACE_RE.sub(" ", text)
+
+
 def normalize_source_section_layout(ref_section: str) -> str:
-    ref_section = _normalize_ordered_reference_lines(ref_section)
+    ref_section = _normalize_ordered_reference_lines(_TYPESET_SPACE_RE.sub(" ", ref_section))
     lines = ref_section.split("\n")
     if lines and REFERENCE_HEADING_LINE_RE.match(lines[0]):
         lines[0] = "## Quellen" if GERMAN_REFERENCE_HEADING_LABEL_RE.search(lines[0]) else "## Sources"
@@ -126,16 +133,7 @@ def drop_locus_mismatches(
     entries = {
         citation["number"]: entry
         for citation in valid_citations
-        if (
-            entry := (
-                registry.entry_for_citation_key(citation["citation_key"])
-                if citation.get("citation_key")
-                else registry.entry_for_url(citation["url"])
-                if citation.get("url")
-                else None
-            )
-        )
-        is not None
+        if (entry := registry.entry_for_citation(citation)) is not None
     }
     mismatches = locus_mismatches(body, entries)
     if not mismatches:

@@ -119,3 +119,17 @@ export function isIndexedFromRendition(filename: string | null | undefined): boo
   const dot = name.lastIndexOf('.')
   return dot >= 0 && renditionIndexedExtensions.has(name.slice(dot))
 }
+
+export const HTML_VIEW_CONTENT_TYPES = ['text/html'] as const
+
+export const HTML_VIEW_EXTENSIONS = ['.html', '.htm'] as const
+
+const htmlTypes = new Set<string>(HTML_VIEW_CONTENT_TYPES)
+const htmlExtensions = new Set<string>(HTML_VIEW_EXTENSIONS)
+const UNTYPED = new Set(['', 'application/octet-stream'])
+
+export function isHtmlViewSource(file: { contentType?: string | null; filename?: string | null }): boolean {
+  const type = file.contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+  if (htmlTypes.has(type)) return true
+  return UNTYPED.has(type) && matchesTypeOrExtension({ filename: file.filename }, htmlTypes, htmlExtensions)
+}

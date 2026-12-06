@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-18
 operators:
   - >
     Documents the agent writes are now filed under a new name prefix, and the

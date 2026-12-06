@@ -1,5 +1,6 @@
 ---
 # area: tasks
+# date: 2026-11-18
 operators:
   - >
     Stored-data backfills registered in apps/workspace/backfills/ now run on

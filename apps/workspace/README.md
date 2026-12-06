@@ -101,7 +101,7 @@ bun run dev
 ```
 src/
 ├── adapters/           # External interface boundaries
-│   ├── api/            # Backend API clients (chat, documents, websocket, deep-research)
+│   ├── api/            # Backend API clients (chat, documents, websocket)
 │   ├── auth/           # WorkOS AuthKit compatibility adapter (useAuth, token helpers, types)
 │   ├── datadog/        # Real User Monitoring integration (optional)
 │   └── ui/             # KUI component re-exports, icons, logo
@@ -156,7 +156,7 @@ Sessions are stored with optimized data to minimize storage usage:
 - Message content and timestamps
 - Thinking steps (for ChatThinking display)
 - Plan messages (cannot be refetched from backend)
-- Job IDs for deep research restoration
+- Job IDs of past deep research reports, so they still open
 
 **Not Stored (Fetched from backend on demand):**
 - Report content (loaded via API)
@@ -333,8 +333,8 @@ A question is asked over one WebSocket per conversation, chat wire v2: `ui/adapt
 connects, `adapters/api/wire-v2.ts` parses every event and `bff/turns/turn-fold.ts` folds it. The backend
 serves no HTTP route that runs a turn. Protocol: [`docs/api/websocket-protocol.md`](../../docs/api/websocket-protocol.md).
 
-Deep-research runs stream their own events over Server-Sent Events, through the same-origin job proxy
-(`ui/adapters/api/deep-research-stream.ts`).
+Deep research is retired: no run is started and no run streams. A past report is read from the run ledger on its
+message.
 
 ## Authentication
 

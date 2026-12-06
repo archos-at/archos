@@ -36,7 +36,7 @@ export default function ShortcutsPreviewPage() {
           onOpenChange={() => {}}
           canViewOrganization={everything}
           showKnowledge={everything}
-          showSkills={everything}
+          showAutomation={everything}
           canAccessOfficeShelf={everything}
           canCollaborate={everything}
           canAccessInbox={everything}
