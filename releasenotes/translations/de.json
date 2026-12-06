@@ -920,6 +920,10 @@
     "de": "Ein unter beliebigem Dateinamen hochgeladener Plan wird Ihnen zur Bestätigung als neuere Revision eines früheren Plans angeboten, wenn sein Plankopf dieselbe Plannummer mit einem späteren Revisionsbuchstaben ausweist."
   },
   {
+    "en": "A point ARCHOS or a colleague sets on model elements now opens with a saved view that frames those elements, the same in every viewer. A BCF 3.0 export now includes these views as well.",
+    "de": "Ein von ARCHOS oder einem Kollegen an Modellelementen gesetzter Punkt öffnet jetzt mit einer gespeicherten Ansicht, die diese Elemente in jedem Viewer gleich ins Bild setzt. Ein BCF-3.0-Export enthält diese Ansichten jetzt ebenfalls."
+  },
+  {
     "en": "A precedent from another Bundesland is now marked as decided under a different Bauordnung.",
     "de": "Ein Präzedenzfall aus einem anderen Bundesland ist jetzt als nach einer anderen Bauordnung entschieden gekennzeichnet."
   },
@@ -5642,6 +5646,10 @@
   {
     "en": "The hits of a search can now be picked like the files of a folder and moved, copied, downloaded as a ZIP or deleted together; a hit in a folder you may only read stays where it is.",
     "de": "Suchtreffer können jetzt wie Dateien in einem Ordner ausgewählt und gemeinsam verschoben, kopiert, als ZIP heruntergeladen oder gelöscht werden; ein Treffer in einem Ordner, den Sie nur lesen dürfen, bleibt an seinem Platz."
+  },
+  {
+    "en": "The icon set behind the interactive views that ARCHOS builds in the chat is updated again, so the newest icons can be used in them.",
+    "de": "Das zugrunde liegende Icon-Set der interaktiven Ansichten, die ARCHOS im Chat erstellt, wird erneut aktualisiert, damit darin die neuesten Icons verwendet werden können."
   },
   {
     "en": "The imprint, privacy, terms and AI transparency pages in the app now state the company's details as they stand, with no open placeholders, and describe the product as the workspace for architecture and planning firms.",
