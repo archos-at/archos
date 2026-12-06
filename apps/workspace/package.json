@@ -178,7 +178,7 @@
     "@faker-js/faker": "^10.2.0",
     "@mswjs/data": "^0.16.2",
     "@posthog/cli": "0.20.1",
-    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.13",
     "@types/fontkit": "2.0.9",
