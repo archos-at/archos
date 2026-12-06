@@ -354,6 +354,22 @@ describe('readMime: risk flags', () => {
     expect((await read(raw, [...DEFAULT_ACCEPTED, '.xlsm'])).attachments[0].riskFlags).toEqual(['macro'])
   })
 
+  it('stages a BCF file where the office takes models, and flags one that is no zip', async () => {
+    const raw = message(
+      multipart('mixed', [
+        BODY,
+        attachment('Koordination KW49.bcfzip', 'application/octet-stream', zipHeader('bcf.version')),
+        attachment('falsch.bcfzip', 'application/octet-stream', pdf('x')),
+      ])
+    )
+    expect((await read(raw)).attachments.map((part) => part.riskFlags)).toEqual([['type_not_accepted'], ['type_not_accepted', 'type_mismatch']])
+    const accepted = await read(raw, [...DEFAULT_ACCEPTED, '.bcfzip', '.bcf'])
+    expect(accepted.attachments.map((part) => [part.filename, part.riskFlags])).toEqual([
+      ['Koordination KW49.bcfzip', []],
+      ['falsch.bcfzip', ['type_mismatch']],
+    ])
+  })
+
   it('flags a binary called .txt, and leaves real text alone', async () => {
     const raw = message(multipart('mixed', [BODY, attachment('notes.txt', 'text/plain', pdf('x')), attachment('real.txt', 'text/plain', bytes('hello'))]))
     expect((await read(raw)).attachments.map((part) => part.riskFlags)).toEqual([['type_mismatch'], []])

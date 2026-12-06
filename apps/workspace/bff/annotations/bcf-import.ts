@@ -22,6 +22,7 @@ import { PERSON, requireWritableDocument } from './annotation-access'
 import { announce } from './annotation-events'
 import { traceAssigned, traceSet } from './annotation-notifications'
 import { clip, dueOnOf, kindOf, statusOf, textOf, topicKey } from './bcf-map'
+import { bcfBytesOf, type BcfSource } from './bcf-source'
 import { BCF_SOURCE_WORD_KEYS, type BcfImportNote, type BcfImportResult, type BcfImportTopic, type BcfSourceWord } from './bcf-import-wire'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from './repository'
 import { updateAnnotation } from './service'
@@ -38,11 +39,6 @@ export const MAX_BCF_UPLOAD_BYTES = 64 * 1024 * 1024
 /** One file brings at most as many topics as a document holds marks, and at most this many views per topic, the newest. */
 export const MAX_BCF_TOPICS = MAX_ANNOTATIONS_PER_DOCUMENT
 export const MAX_IMPORTED_VIEWS_PER_TOPIC = 10
-
-export interface BcfUpload {
-  name: string
-  bytes: Uint8Array
-}
 
 type Assignable = ReadonlyMap<string, string>
 
@@ -307,13 +303,14 @@ const isVersion = (value: string | null): value is BcfVersion => value === '2.0'
 export async function importAnnotationsBcf(
   session: AuthorizedSession,
   documentId: string,
-  upload: BcfUpload,
+  source: BcfSource,
   request?: Request
 ): Promise<BcfImportResult> {
   const doc = await requireWritableDocument(session, documentId)
   const model = await findBimModelByDocument(doc.id, session.organizationId, internalRead('reloaded'))
   if (!model) throw new UnprocessableError('Only a building model takes a BCF file.', { reason: 'not-a-model' })
   if (model.status !== 'ready') throw new UnprocessableError('The model is still being read. Import the BCF file once it is ready.', { reason: 'model-not-ready' })
+  const upload = await bcfBytesOf(session, doc, source, MAX_BCF_UPLOAD_BYTES)
   if (upload.bytes.byteLength === 0) throw new BadRequestError('The BCF file is empty.')
 
   const read = (() => {

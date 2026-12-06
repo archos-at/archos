@@ -332,6 +332,7 @@ export const files = {
       plainText: 'Text file',
       ifc: 'IFC model',
       dxf: 'CAD file (DXF)',
+      bcf: 'BCF file (BIM topics)',
       email: 'Email',
       image: 'Image ({format})',
       extension: '{ext} file',

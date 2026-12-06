@@ -348,6 +348,17 @@ Solibri, BIMcollab and any other tool that reads BCF.
 - The scope shows how many annotations it holds. When none is open, choose
   all annotations to download the closed ones.
 
+**A BCF file in the project's files.** BCF files usually arrive by mail or get
+dropped into **Files**. A `.bcfzip` (or `.bcf`) is kept there like any file,
+under the same flag as IFC models, but ARCHOS does not read it as a document:
+it is stored, not indexed. Opened, it shows as a BCF file with
+**Bring onto _model_**. With one model in the project, that button brings the
+topics straight onto it; with several, you choose the model; with none, ARCHOS
+says to upload the model first. It is the same import as **Import a BCF file …**
+in the annotation list, with the same summary, and **Open annotations** in the
+summary opens the model at the first annotation the file made or added to.
+The agent can do the same: it proposes the import, and it runs when you accept.
+
 **What does not come across:**
 
 - A topic without a view is skipped, because an annotation on the model needs

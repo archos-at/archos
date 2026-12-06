@@ -1924,7 +1924,16 @@ no aspect ratio, so a reader takes 16:9. The download is audited as
 `document.annotations.bcf_exported`.
 
 **BCF in.** `POST` on the same route takes a `.bcfzip` or `.bcf` of 2.0, 2.1 or
-3.0, up to 64 MiB (`bcf-import.ts`). The archive is hostile input. The reader
+3.0, up to 64 MiB (`bcf-import.ts`), either as the form's `file` or as
+`sourceDocumentId`, a BCF document of the model's own project
+(`bcf-source.ts`). That document is read with the caller's own read right
+(`getAccessibleDocument`, so a document the caller may not see is a 404), and
+refused when it lies in another project or none (`other-project`), is no BCF
+file (`not-bcf`) or is held by the screening (`held`). Both inputs go through
+the one importer. A BCF file is a project file under the IFC models flag
+(`MODEL_UPLOAD_EXTENSIONS`), by upload and as a mail attachment; dispatch
+stores it without reading it (`stored`), and its preview offers the import onto
+one of the project's models (`BcfFileActions`). The archive is hostile input. The reader
 walks the central directory before it inflates anything, bounds the members,
 their sizes and their paths, and parses the XML without a DTD. Each import is a
 `bcf_imports` row, which an imported mark or reply names. A topic is matched by

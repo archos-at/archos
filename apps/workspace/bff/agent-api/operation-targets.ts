@@ -50,6 +50,7 @@ export const KEY_TARGETS: Readonly<Record<string, TargetType>> = {
   mailIds: 'inbound_mail',
   mailThreadId: 'mail_thread',
   revisionOf: 'document',
+  sourceDocumentId: 'document',
 }
 
 const TYPED_TARGETS: Readonly<Record<string, TargetType>> = {

@@ -16,65 +16,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
-import { AnnotationRequestError } from '@/lib/annotations/client'
-import type { BcfImportResult } from '@/lib/annotations/bcf-import-wire'
 import { downloadFetched } from '@/lib/browser-download'
 import type { ModelMarks } from '../hooks/use-model-marks'
-import {
-  bcfExportHref,
-  exportCounts,
-  importBcf,
-  importNotes,
-  importTally,
-  type BcfScopeChoice,
-  type BcfVersionChoice,
-} from '../lib/bcf-client'
-
-type Translate = ReturnType<typeof useTranslations>
+import { bcfExportHref, exportCounts, importBcf, type BcfScopeChoice, type BcfVersionChoice } from '../lib/bcf-client'
+import { importedText, importFailure } from './bcf-import-summary'
 
 const keepOpen = (event: Event) => event.preventDefault()
-
-function importedText(
-  t: Translate,
-  result: BcfImportResult
-): { title: string; description: JSX.Element | undefined } {
-  const tally = importTally(result)
-  const title =
-    tally.length === 0
-      ? t('marks.bcf.nothing')
-      : t('marks.bcf.imported', {
-          tally: tally.map(({ kind, count }) => t(`marks.bcf.tally.${kind}`, { count })).join(', '),
-        })
-  const withoutView = result.topics.filter((topic) => topic.reason === 'no_view').length
-  const lines = [
-    result.otherModel ? t('marks.bcf.otherModel') : null,
-    withoutView === 1
-      ? t('marks.bcf.noViewOne')
-      : withoutView > 1
-        ? t('marks.bcf.noView', { count: withoutView })
-        : null,
-    ...importNotes(result).map(({ line, numbers }) =>
-      t(`marks.bcf.notes.${line}`, { numbers: numbers.map((number) => `#${number}`).join(', ') })
-    ),
-  ].filter((line): line is string => line !== null)
-  const description =
-    lines.length > 0 ? (
-      <ul className="mt-1 space-y-1" data-testid="marks-bcf-import-notes">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    ) : undefined
-  return { title, description }
-}
-
-function importFailure(t: Translate, error: unknown): string {
-  if (error instanceof AnnotationRequestError && error.reason === 'model-not-ready')
-    return t('marks.bcf.notReady')
-  if (error instanceof AnnotationRequestError && (error.status === 422 || error.status === 413))
-    return t('marks.bcf.importRefused')
-  return t('marks.bcf.importFailed')
-}
 
 /** Download the model's annotations as a BCF file, or bring a BCF file's topics in. */
 export function ModelMarksBcf({ marks }: { marks: ModelMarks }): JSX.Element | null {

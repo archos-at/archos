@@ -30,11 +30,19 @@ export type UploadFile = z.infer<typeof uploadFileSchema>
 
 const fieldValue = z.string().max(2_000)
 
-export function uploadBodySchemaWith<Shape extends Record<string, z.ZodType>>(fields: Shape) {
+const uploadFiles = z.array(uploadFileSchema).min(1).max(MAX_UPLOAD_FILES)
+
+export function uploadBodySchemaWith<Shape extends Record<string, z.ZodType>>(
+  fields: Shape,
+  { file = 'required' }: { file?: 'required' | 'optional' } = {}
+) {
   const object = z.object(fields).strict().describe('The route’s text fields, sent beside the file as form parts.')
   const allOptional = Object.values(fields).every((field) => field.isOptional())
   return z.object({
-    files: z.array(uploadFileSchema).min(1).max(MAX_UPLOAD_FILES).describe('The file to upload. Exactly one file.'),
+    files:
+      file === 'required'
+        ? uploadFiles.describe('The file to upload. Exactly one file.')
+        : uploadFiles.optional().describe('The file to upload, unless a field names one.'),
     fields: allOptional ? object.optional() : object,
   })
 }
@@ -68,7 +76,7 @@ export const uploadBodySchema = z.object({
 export const rawBodySchema = z.object({ contentBase64 })
 
 export interface UploadBody {
-  readonly files: readonly UploadFile[]
+  readonly files?: readonly UploadFile[]
   readonly fields?: Record<string, string | undefined>
 }
 
