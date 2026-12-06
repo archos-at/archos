@@ -8,6 +8,7 @@ from shapely.geometry import Point as ShapelyPoint
 
 from ifc_spatial.operators_constants import AZIMUTH_TOLERANCE_DEGREES
 from ifc_spatial.operators_constants import CLEAR_HEIGHT_TRANSPARENT
+from ifc_spatial.operators_constants import COINCIDENT_FACES
 from ifc_spatial.operators_constants import COMPASS
 from ifc_spatial.operators_constants import COORDINATE_TOLERANCE
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE
@@ -369,18 +370,28 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
 def _nearest_clear_height_hit(
     model: SpatialModel, space_global_id: str, origin: tuple[float, float, float], base_z: float, length: float
 ) -> tuple[float, str] | None:
-    underfoot = {element.GlobalId for element in model.tree.select(origin)}
-    nearest: tuple[float, str] | None = None
+    crossings: dict[str, list[tuple[float, bool]]] = {}
     for hit in model.tree.select_ray(origin, (0.0, 0.0, 1.0), length=length):
         element = model.file.by_id(hit.instance.id())
-        if element.is_a() in AIR_TYPES or element.GlobalId in underfoot or _lets_a_clear_height_ray_through(element):
+        if element.is_a() in AIR_TYPES or element.GlobalId == space_global_id:
             continue
-        if element.GlobalId == space_global_id:
+        if _lets_a_clear_height_ray_through(element):
             continue
-        run = float(hit.distance) + (origin[2] - base_z)
+        crossings.setdefault(element.GlobalId, []).append((float(hit.distance), float(hit.dot_product) > 0.0))
+
+    nearest: tuple[float, str] | None = None
+    for global_id, faces in crossings.items():
+        first = min(distance for distance, _ in faces)
+        if _starts_inside(faces, first):
+            continue
+        run = first + (origin[2] - base_z)
         if run > 0.01 and (nearest is None or run < nearest[0]):
-            nearest = (run, element.GlobalId)
+            nearest = (run, global_id)
     return nearest
+
+
+def _starts_inside(faces: list[tuple[float, bool]], first: float) -> bool:
+    return any(leaves for distance, leaves in faces if distance - first <= COINCIDENT_FACES)
 
 
 def _lets_a_clear_height_ray_through(element: Any) -> bool:
