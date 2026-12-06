@@ -54,7 +54,7 @@
     "@excalidraw/excalidraw": "0.18.1",
     "@hatchet-dev/typescript-sdk": "1.49.0",
     "@ifc-lite/data": "^6.2.0",
-    "@ifc-lite/geometry": "^7.7.0",
+    "@ifc-lite/geometry": "^9.0.0",
     "@ifc-lite/parser": "^10.0.0",
     "@ifc-lite/renderer": "^6.0.1",
     "@langfuse/client": "5.14.0",
