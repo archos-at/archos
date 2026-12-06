@@ -3532,6 +3532,10 @@
     "de": "Interaktive Ansichten im Chat verwenden dieselben Icons wie der Rest von ARCHOS statt Emojis. ARCHOS schreibt jetzt zuerst seine Antwort und öffnet eine Ansicht nur dann, wenn es etwas zum Ausprobieren gibt, etwa eine Berechnung, einen Filter oder ein 3D-Modell."
   },
   {
+    "en": "Interactive views that ARCHOS builds in the chat draw on the latest icon set, so newer icons are available in them.",
+    "de": "Interaktive Ansichten, die ARCHOS im Chat erstellt, verwenden das neueste Icon-Set, sodass darin auch neuere Icons verfügbar sind."
+  },
+  {
     "en": "Jobs and Skills now sit together in one Automation section, as two tabs instead of two places in the sidebar. Jobs comes first, since a job is the instruction this project runs on a timer, and Skills is one click away.",
     "de": "Jobs und Skills liegen jetzt gemeinsam im Bereich Automation, als zwei Tabs statt an zwei Stellen in der Seitenleiste. Jobs steht vorn, weil ein Job die Anweisung ist, die dieses Projekt zeitgesteuert ausführt, und Skills ist mit einem Klick erreichbar."
   },
@@ -5414,6 +5418,10 @@
   {
     "en": "The cited passage is highlighted in the document again, and it stays highlighted after a reload. „Zitat kopieren“ now copies the quote, not only the bibliographic reference.",
     "de": "Die zitierte Stelle ist im Dokument wieder markiert und bleibt auch nach einem Neuladen markiert. „Zitat kopieren“ kopiert jetzt das Zitat selbst und nicht nur die Quellenangabe."
+  },
+  {
+    "en": "The clear height of a room with a stair, a ramp or a railing in it is now measured to the ceiling, and a floor build-up the room starts inside no longer counts as a ceiling. A living room with a stair was reported as 1.53 m high instead of 2.50 m.",
+    "de": "Die lichte Höhe eines Raums mit einer Treppe, Rampe oder einem Geländer wird jetzt bis zur Decke gemessen. Ein Bodenaufbau, in den der Raum hineinreicht, gilt nicht mehr als Decke. Ein Wohnzimmer mit Treppe wurde mit 1,53 m statt 2,50 m Höhe angegeben."
   },
   {
     "en": "The collapsed sidebar lets you switch projects from it, and its tooltips name each area's keyboard shortcut.",
