@@ -337,6 +337,7 @@ export const files: typeof en.files = {
       plainText: 'Textdatei',
       ifc: 'IFC-Modell',
       dxf: 'CAD-Datei (DXF)',
+      bcf: 'BCF-Datei (BIM-Themen)',
       email: 'E-Mail',
       image: 'Bild ({format})',
       extension: '{ext}-Datei',

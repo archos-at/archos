@@ -48,6 +48,8 @@ const EXPECTED_SNIFFS: Readonly<Record<string, readonly string[]>> = {
   '.ppt': ['cfb'],
   '.msg': ['cfb'],
   '.zip': ['zip'],
+  '.bcfzip': ['zip'],
+  '.bcf': ['zip'],
   '.7z': ['7z'],
   '.rar': ['rar'],
   '.gz': ['gz'],

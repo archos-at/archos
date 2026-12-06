@@ -15,6 +15,9 @@ export const bcfExportHref = (
 
 const send: AnnotationFetch = (path, init) => fetch(path, init)
 
+const postImport = (documentId: string, form: FormData, run: AnnotationFetch): Promise<BcfImportResult> =>
+  request(run, bcfPath(documentId), { method: 'POST', body: form }, (value) => bcfImportResultSchema.parse(value))
+
 export function importBcf(
   documentId: string,
   file: File,
@@ -22,9 +25,25 @@ export function importBcf(
 ): Promise<BcfImportResult> {
   const form = new FormData()
   form.append('file', file, file.name)
-  return request(run, bcfPath(documentId), { method: 'POST', body: form }, (value) =>
-    bcfImportResultSchema.parse(value)
-  )
+  return postImport(documentId, form, run)
+}
+
+export function importBcfDocument(
+  modelDocumentId: string,
+  sourceDocumentId: string,
+  run: AnnotationFetch = send
+): Promise<BcfImportResult> {
+  const form = new FormData()
+  form.append('sourceDocumentId', sourceDocumentId)
+  return postImport(modelDocumentId, form, run)
+}
+
+export function importedMarksHref(projectId: string, modelDocumentId: string, result: BcfImportResult): string {
+  const params = new URLSearchParams({ doc: modelDocumentId })
+  const changed = result.topics.find((topic) => topic.annotationId && topic.outcome !== 'unchanged')
+  const mark = (changed ?? result.topics.find((topic) => topic.annotationId))?.annotationId
+  if (mark) params.set('mark', mark)
+  return `/app/projects/${encodeURIComponent(projectId)}/files?${params.toString()}`
 }
 
 /** What the import did, in the counts a person reads first; empty kinds are left out. */

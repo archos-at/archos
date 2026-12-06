@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bcfExportHref, exportCounts, importBcf, importNotes, importTally } from './bcf-client'
+import { bcfExportHref, exportCounts, importBcf, importBcfDocument, importedMarksHref, importNotes, importTally } from './bcf-client'
 
 const result = {
   importId: 'import-1',
@@ -22,6 +22,25 @@ describe('the BCF client', () => {
     expect(init.method).toBe('POST')
     expect((init.body as FormData).get('file')).toBeInstanceOf(File)
     expect(answer.counts.created).toBe(2)
+  })
+
+  it('names a BCF document of the project to the same route, as `sourceDocumentId` and no file', async () => {
+    const run = vi.fn(async () => Response.json(result))
+    await importBcfDocument('model-doc', 'bcf-doc', run)
+    const [path, init] = run.mock.calls[0] as unknown as [string, RequestInit]
+    expect(path).toBe('/api/documents/model-doc/annotations/bcf')
+    const form = init.body as FormData
+    expect([form.get('sourceDocumentId'), form.get('file')]).toEqual(['bcf-doc', null])
+  })
+
+  it('links to the model at the first annotation the import made or added to, or to the model alone', () => {
+    const topics = [
+      { guid: 'a', outcome: 'unchanged' as const, annotationId: 'old', notes: [] },
+      { guid: 'b', outcome: 'updated' as const, annotationId: 'added', notes: [] },
+    ]
+    expect(importedMarksHref('p 1', 'model', { ...result, topics })).toBe('/app/projects/p%201/files?doc=model&mark=added')
+    expect(importedMarksHref('p1', 'model', { ...result, topics: topics.slice(0, 1) })).toBe('/app/projects/p1/files?doc=model&mark=old')
+    expect(importedMarksHref('p1', 'model', result)).toBe('/app/projects/p1/files?doc=model')
   })
 
   it('tallies only what happened, in the order a person reads it', () => {
