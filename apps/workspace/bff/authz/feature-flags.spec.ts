@@ -63,6 +63,8 @@ describe('the registry', () => {
         'office-conventions',
         'office-standards',
         'platform-agent-mcp',
+        'review-invites',
+        'review-meetings',
         'revision-suggestions',
         'runtime-model-config',
         'skills',

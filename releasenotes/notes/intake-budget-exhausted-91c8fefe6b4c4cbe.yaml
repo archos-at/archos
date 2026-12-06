@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-22
 fixes:
   - >
     When the office's usage budget runs out while Piloti is reading a new

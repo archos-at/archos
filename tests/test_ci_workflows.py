@@ -39,6 +39,7 @@ def evaluate(expression: str, **context) -> object:
     text = re.sub(r"!(?!=)", " not ", text)
     text = re.sub(r"\.(\w+(?:-\w+)+)", r"['\1']", text)
     text = text.replace("needs.*.result", "[job.result for job in needs.values()]")
+    text = re.sub(r"fromJSON\(([\w.]+)\)\.\*\.(\w+)", r"[item['\2'] for item in fromJSON(\1)]", text)
     names = {key: Ctx(value) if isinstance(value, dict) else value for key, value in context.items()}
     names["vars"] = Vars(context.get("vars", {}))
     names |= {
@@ -46,6 +47,7 @@ def evaluate(expression: str, **context) -> object:
         "cancelled": lambda: False,
         "success": lambda: True,
         "contains": lambda haystack, needle: needle in haystack,
+        "fromJSON": json.loads,
     }
     return eval(text, {"__builtins__": {}}, names)  # noqa: S307 - our own workflow files
 
@@ -96,7 +98,8 @@ def runs(job: str, *, event: str, outputs: dict) -> bool:
 
 
 PULL_REQUEST_ONLY = ("infra-preview",)
-CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", "publish", "image", "image-push", *PULL_REQUEST_ONLY)]
+PUBLISHING = ("publish", "image", "image-push", "release-notes-publish")
+CHECKS = [job for job in JOBS if job not in ("changes", "ci-ok", *PUBLISHING, *PULL_REQUEST_ONLY)]
 FULL_PY = ["backend", "backend-coverage", "backend-suites"]
 FULL_ONLY = [*FULL_PY, "workspace-test", "image"]
 
@@ -467,9 +470,7 @@ def test_a_push_lints_its_release_notes_and_a_pull_request_must_add_one():
     require = next(step for step in steps if "require_release_note.py" in step.get("run", ""))
 
     assert "if" not in lint
-    assert "task release:lint:house" in lint["run"]
-    assert "task release:lint\n" in lint["run"]
-    assert "releasenotes/ Taskfile.yml taskfiles/repo.yml" in lint["run"]
+    assert lint["run"] == "task release:lint"
     assert evaluate(require["if"], github={"event_name": "pull_request"})
     assert not evaluate(require["if"], github={"event_name": "push"})
     assert "labels.*.name" not in require["if"]
@@ -959,7 +960,15 @@ def test_the_cluster_path_swaps_each_container_for_the_runner_images_binary():
 def test_the_jobs_that_stay_on_github_are_the_ones_that_must():
     hosted = {name for name, job in JOBS.items() if job["runs-on"] == "ubuntu-latest"}
 
-    assert hosted == {"packages", "image", "image-push", "publish", "infra-preview", *GATE_JOBS}
+    assert hosted == {
+        "packages",
+        "image",
+        "image-push",
+        "publish",
+        "release-notes-publish",
+        "infra-preview",
+        *GATE_JOBS,
+    }
     assert load("sourcemaps.yml")["jobs"]["upload"]["runs-on"] == "ubuntu-latest"
 
 

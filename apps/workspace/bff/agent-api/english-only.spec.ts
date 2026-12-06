@@ -142,7 +142,7 @@ describe('everything an agent reads is English', () => {
 
   it('in every tool of tools mode: names, titles, descriptions and input schemas', async () => {
     const listed = (await rpc('tools', 'tools/list', {})) as { tools: { name: string }[] }
-    const offered = AGENT_OPERATIONS.filter((op) => isExposedTo('external', op.name) && !op.sensitivity).length
+    const offered = AGENT_OPERATIONS.filter((op) => isExposedTo('external', op.name) && !op.sensitivity && !op.feature).length
     expect(listed.tools.length).toBeGreaterThan(offered)
     expect(germanIn(strings(listed, 'tools', []))).toEqual([])
   })

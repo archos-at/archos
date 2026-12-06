@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react'
 import { createPortal } from 'react-dom'
-import { Lock, Trash2, X } from 'lucide-react'
+import { Lock, Trash2, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FactLine } from '@/components/ui/fact-line'
 import { ToolbarIconButton, ToolbarTextButton } from '@/components/ui/floating-toolbar'
@@ -274,10 +274,13 @@ export function ScaleControl({
   calibration,
   page,
   estimatedRatio = null,
+  chip = false,
 }: {
   calibration: ReviewCalibration
   page: number
   estimatedRatio?: number | null
+  /** In the pill: "1:100", or "1:100 not confirmed" in warning (v4). */
+  chip?: boolean
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -287,11 +290,12 @@ export function ScaleControl({
   if (!calibration.shown) {
     return calibration.loading ? (
       <ToolbarTextButton disabled aria-busy data-testid="scale-button">
-        {t('review.measure.scale.button.loading')}
+        {t(`review.measure.scale.${chip ? 'chip' : 'button'}.loading`)}
       </ToolbarTextButton>
     ) : null
   }
   const shownPage = calibration.draft?.from ? calibration.draft.page : page
+  const unconfirmed = estimatedRatio !== null && calibration.onPage(page).length === 0 ? estimatedRatio : null
   const entries = calibration.onPage(shownPage)
   const { step } = calibration
   const picking = step !== null && step !== 'review' ? step : null
@@ -306,12 +310,13 @@ export function ScaleControl({
         modal={false}
       >
         <PopoverTrigger asChild>
-          <ToolbarTextButton data-testid="scale-button">
-            {estimatedRatio !== null && calibration.onPage(page).length === 0
-              ? t('review.measure.scale.button.estimated', {
-                  ratio: `1:${formatScaleRatio(estimatedRatio, locale)}`,
+          <ToolbarTextButton data-testid="scale-button" className={cn(chip && 'text-muted-foreground gap-1 px-1.5', chip && unconfirmed !== null && 'text-warning')}>
+            {chip && unconfirmed !== null && <TriangleAlert className="size-3.5" aria-hidden />}
+            {unconfirmed !== null
+              ? t(`review.measure.scale.${chip ? 'chip' : 'button'}.estimated`, {
+                  ratio: `1:${formatScaleRatio(unconfirmed, locale)}`,
                 })
-              : calibration.labelFor(page)}
+              : calibration.labelFor(page, chip ? 'chip' : 'button')}
           </ToolbarTextButton>
         </PopoverTrigger>
         {anchor.shown && <PopoverAnchor virtualRef={anchor.virtualRef} />}
@@ -395,6 +400,11 @@ export function ScaleControl({
           )}
         </PopoverContent>
       </Popover>
+      {chip && (
+        <span aria-hidden className="text-muted-foreground text-xs">
+          ·
+        </span>
+      )}
       {docked &&
         createPortal(
           <div

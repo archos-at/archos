@@ -267,6 +267,42 @@ export async function onMarkDue(
 
 export const remindedFor = (reminder: DueReminder, dueOn: string): string => `${reminder}:${dueOn}`
 
+/** "Remind": a person asks whoever has the ball on a mark to move it. */
+export async function onMarkNudged(
+  input: MarkRef & { actorUserId: string; holder: string; dueOn: string | null; markText: string | null }
+): Promise<void> {
+  await bestEffortInbox(`annotation.assigned_to_you (nudged) for mark ${input.annotationId}`, input.organizationId, async () => {
+    await emitAboutMark('annotation.assigned_to_you', input, [input.holder], {
+      excerpt: excerptOf(input.markText),
+      variant: 'nudged',
+      actorUserId: input.actorUserId,
+      facts: { dueOn: input.dueOn, reminder: `nudged:${new Date().toISOString().slice(0, 10)}` },
+    })
+  })
+}
+
+/** The drafter sent what she marked done: each waits on who raised it, to confirm. */
+export async function onMarksSentDone(input: {
+  organizationId: string
+  documentId: string
+  projectId: string | null
+  actorUserId: string
+  to: string
+  marks: { annotationId: string; annotationNumber: number; markText: string | null }[]
+}): Promise<void> {
+  if (input.to === input.actorUserId || input.to.startsWith('guest_')) return
+  for (const mark of input.marks) {
+    await bestEffortInbox(`annotation.assigned_to_you (done) for mark ${mark.annotationId}`, input.organizationId, async () => {
+      await emitAboutMark('annotation.assigned_to_you', { ...input, ...mark }, [input.to], {
+        excerpt: excerptOf(mark.markText),
+        variant: 'done',
+        actorUserId: input.actorUserId,
+        facts: { dueOn: null, reminder: null },
+      })
+    })
+  }
+}
+
 export async function onMarkReplied(
   input: MarkAct & {
     mark: MarkPeople & Pick<AnnotationRecord, 'kind' | 'status'>

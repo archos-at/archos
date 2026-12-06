@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import io
 import re
-import time
 from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -20,7 +19,6 @@ from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
 
 SLOT = "sheet:reading"
-SYMBOL_SLOT = "sheet:symbol"
 TIMEOUT_S = 25.0
 IMAGE_LONG_SIDE_PX = 1568
 MAX_LABELS = 40
@@ -92,26 +90,6 @@ USES: dict[Use, str] = {
 }
 assert set(USES) == set(get_args(Use))
 
-SYMBOL_KINDS: dict[str, str] = {
-    "door": "A door: its leaf in a wall opening, drawn with a swing arc or as a diagonal line from the hinge",
-    "window": "A window: thin parallel lines across the thickness of a wall",
-    "wc": "A WC or urinal: a bowl shaped like a D or an egg, its flat end against a wall, with no tap mark",
-    "basin": "A washbasin or sink: a rectangle or bowl with a small tap mark at its edge by the wall",
-    "shower": "A shower tray: a square, often with a cross or a drain dot",
-    "bath": "A bathtub: a long rounded rectangle against a wall",
-    "column": "A column or pillar",
-    "stair": "A stair or a step",
-    "furniture": "A piece of furniture: table, chair, bed, cupboard",
-    "kitchen": "A kitchen fitting: counter, hob, fridge",
-    "electrical": "An electrical symbol: socket, switch, light",
-    "plumbing": "Another plumbing or heating symbol: drain, radiator, valve",
-    "tree": "A tree, shrub or other planting",
-    "car": "A car or parking space",
-    "mark": "A drawing mark: section, north arrow, level, axis",
-    "text": "Text or a number, not a symbol",
-    "other": "Some other symbol",
-}
-
 _ROOM_LABEL = (
     "A whole architect's sheet, rendered from its own lines and text. The text «{text}» is printed {times} inside the "
     "drawing, at {places} (per cent of the page from the left and from the top). Is it the label of the room it "
@@ -127,13 +105,6 @@ _SPACE = (
     "room, hall, corridor, staircase or similar walk-in space?"
 )
 _USE = "The red tag {tag} marks one area of the drawing. What is that area used as?"
-_SYMBOL = (
-    "The red frame marks one symbol drawn on this sheet. What does it show? Read a legend on the sheet if it has one."
-)
-_SYMBOL_MEANS = (
-    "The red frame marks one symbol drawn on this sheet. Which printed line of the sheet says what that symbol "
-    "means, as a legend or key does? Choose 'none' when no line explains it."
-)
 
 
 @dataclass(frozen=True)
@@ -178,13 +149,6 @@ class SheetReading:
     labels: tuple[Label, ...]
     spaces: tuple[Space, ...]
     model: str = ""
-
-
-@dataclass(frozen=True)
-class SymbolReading:
-    kind: str
-    sure: float
-    meaning: str | None
 
 
 def _without_label(line: str, label: str) -> str:
@@ -471,47 +435,3 @@ def read(sheet: Sheet, labels: Sequence[LabelCandidate], spaces: Sequence[SpaceC
     if reading is not None:
         sheet.memo[key] = reading
     return reading
-
-
-def _symbol_state(sheet: Sheet, box: Box, crop: bytes | None) -> list:
-    page = decisions.image_part(page_png(sheet, frame=box))
-    if crop is None:
-        return [
-            decisions.text_part("An architect's sheet, the whole page. A red frame marks the symbol asked about."),
-            page,
-        ]
-    return [
-        decisions.text_part(
-            "The symbol asked about, close up and framed in red; then the whole architect's sheet with the same frame."
-        ),
-        decisions.image_part(crop),
-        page,
-    ]
-
-
-def read_symbol(
-    sheet: Sheet, box: Box, crop: bytes | None = None, deadline: float | None = None
-) -> SymbolReading | None:
-    key = ("symbol_reading", tuple(round(value) for value in box))
-    if key in sheet.memo:
-        return sheet.memo[key]
-    left = TIMEOUT_S if deadline is None else min(TIMEOUT_S, deadline - time.monotonic())
-    if left <= 0:
-        return None
-    lines = sheet_lines(sheet, set())
-    asked = {"kind": decisions.choice(_SYMBOL, SYMBOL_KINDS)}
-    if lines:
-        asked["means"] = decisions.choice(_SYMBOL_MEANS, _line_options(lines))
-    try:
-        decision = decisions.decide_blocking(_symbol_state(sheet, box, crop), asked, slot=SYMBOL_SLOT, timeout=left)
-    except Exception:  # noqa: BLE001 - a symbol the model did not name is still counted
-        return None
-    if decision is None:
-        return None
-    kind, distribution = decision.choice("kind")
-    if kind not in SYMBOL_KINDS:
-        return None
-    meanings = _meanings(decision, "means", lines) if lines else ()
-    found = SymbolReading(kind, round(distribution.get(kind, 0.0), 3), meanings[0] if meanings else None)
-    sheet.memo[key] = found
-    return found

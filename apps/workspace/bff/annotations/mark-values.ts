@@ -24,6 +24,8 @@ export const toMark = (input: {
   finding?: FindingState | null
   findingGroupId?: string
   subject?: string | null
+  title?: string | null
+  sharedWith?: string[]
 }): NewAnnotationValues => ({
   page: input.page,
   shape: input.shape,
@@ -41,6 +43,8 @@ export const toMark = (input: {
   dueOn: input.dueOn ?? null,
   ...findingOf(input),
   findingSubject: input.finding ? (input.subject ?? null) : null,
+  title: input.title ?? null,
+  sharedWith: [...new Set(input.sharedWith ?? [])],
 })
 
 export const findingOf = (input: {

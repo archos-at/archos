@@ -49,11 +49,17 @@ batch              bff/cross-project/decisions-repository.integration.spec.ts
 batch              bff/similar-passages/service.integration.spec.ts
 batch              bff/permits/repository.integration.spec.ts
 batch              bff/drawing-calibrations/repository.integration.spec.ts
+batch              bff/drawing-symbol-sorting/repository.integration.spec.ts
 batch              bff/sheets/repository.integration.spec.ts
 batch              bff/annotations/repository.integration.spec.ts
+batch              bff/person-inks/repository.integration.spec.ts
 batch              bff/annotations/project-repository.integration.spec.ts
 batch              bff/annotations/site-photo-repository.integration.spec.ts
 batch              bff/annotations/set-aside-repository.integration.spec.ts
+batch              bff/drawing-reviews/repository.integration.spec.ts
+batch              bff/review-meetings/repository.integration.spec.ts
+batch              bff/annotation-photos/repository.integration.spec.ts
+batch              bff/guest-review/guest-api.integration.spec.ts
 batch              bff/proposals/repository.integration.spec.ts
 batch              bff/agent-api/operation-proposals.integration.spec.ts
 batch              bff/agent-api/read-gate.integration.spec.ts

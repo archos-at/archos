@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type JSX, type ReactNode } from 'react'
+import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, Info, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { Toggle, toggleVariants } from '@/components/ui/toggle'
 import { useTranslations } from '@/i18n'
 import { sheetReviewCopy } from '@/i18n/namespaces/sheet-review'
 import { cn } from '@/lib/utils'
@@ -14,10 +15,17 @@ import { SheetCardFrame } from './sheet-cards'
 export type CountPhase = 'asking' | 'counting' | 'picking' | 'failed' | 'refused' | 'unread' | 'counted'
 export type CountHow = 'symbol' | 'words'
 
-export interface CountSuggestion {
+export interface CountKind {
   kind: string
   label: string
   found: number
+}
+
+export interface CountKinds {
+  reading: boolean
+  shown: readonly CountKind[]
+  current: string | null
+  onPick: (kind: string) => void
 }
 
 export interface CountNotes {
@@ -37,7 +45,7 @@ export interface CountCardProps {
   partial: boolean
   kept: boolean
   current: number | null
-  suggestions?: readonly CountSuggestion[]
+  kinds?: CountKinds
   findings?: ReactNode
   notes?: CountNotes
   onStep: (index: number) => void
@@ -47,13 +55,73 @@ export interface CountCardProps {
   onAsk: (words: string) => void
   onAnother: () => void
   onRetry: () => void
-  onSuggestion?: (kind: string) => void
   onKeep: (() => void) | null
   onClose: () => void
   compact?: boolean
 }
 
 const SECTION = 'border-border mt-3 border-t pt-3'
+const KINDS_AT_FIRST = 8
+
+function PageKinds({ kinds }: { kinds?: CountKinds }): JSX.Element | null {
+  const t = useTranslations(sheetReviewCopy)
+  const [all, setAll] = useState(false)
+  const titleId = useId()
+  if (!kinds) return null
+  const { reading, current, onPick } = kinds
+  const shown = kinds.shown.filter((each) => each.kind.trim().toLowerCase() !== 'other' && (each.found > 0 || each.kind === current))
+  if (shown.length === 0)
+    return reading ? (
+      <p className="text-meta text-muted-foreground mt-3 flex items-center gap-1.5" role="status" data-testid="sheet-count-kinds-reading">
+        <Spinner size="sm" />
+        {t('count.kinds.reading')}
+      </p>
+    ) : null
+  const first = shown.slice(0, KINDS_AT_FIRST)
+  const visible = all ? shown : first.concat(shown.filter((each, at) => at >= KINDS_AT_FIRST && each.kind === current))
+  const more = shown.length - visible.length
+  return (
+    <div className="mt-3" role="group" aria-labelledby={titleId} data-testid="sheet-count-kinds">
+      <p id={titleId} className="text-meta text-muted-foreground">
+        {t('count.kinds.title')}
+      </p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {visible.map((each) => (
+          <Toggle
+            key={each.kind}
+            variant="chip"
+            size="sm"
+            className="max-w-full"
+            pressed={each.kind === current}
+            onPressedChange={() => {
+              if (each.kind !== current) onPick(each.kind)
+            }}
+            data-testid="sheet-count-kind"
+            data-kind={each.kind}
+            data-attr="review-count-kind"
+          >
+            <Check className="hidden size-3.5 in-data-[state=on]:block" aria-hidden />
+            <span className="min-w-0 truncate">{each.label}</span>
+            <span className="text-muted-foreground tabular-nums">{each.found}</span>
+          </Toggle>
+        ))}
+        {more > 0 && (
+          <button
+            type="button"
+            className={toggleVariants({ variant: 'chip', size: 'sm', className: 'text-muted-foreground tabular-nums' })}
+            aria-expanded={false}
+            aria-label={t('count.kinds.more', { count: more })}
+            onClick={() => setAll(true)}
+            data-testid="sheet-count-kinds-more"
+            data-attr="review-count-kinds-more"
+          >
+            +{more}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 const QUIET = 'text-muted-foreground hover:text-foreground h-7 px-2 font-normal pointer-coarse:h-11'
 
 function PlaceNumber({ place, className }: { place: number; className?: string }): JSX.Element {
@@ -67,7 +135,7 @@ function PlaceNumber({ place, className }: { place: number; className?: string }
   )
 }
 
-function AskForm({ area, onAsk }: { area: boolean; onAsk: (words: string) => void }): JSX.Element {
+function AskForm({ area, kinds, onAsk }: { area: boolean; kinds?: CountKinds; onAsk: (words: string) => void }): JSX.Element {
   const t = useTranslations(sheetReviewCopy)
   const [words, setWords] = useState('')
   const said = words.trim()
@@ -98,7 +166,8 @@ function AskForm({ area, onAsk }: { area: boolean; onAsk: (words: string) => voi
           {t('count.ask.submit')}
         </Button>
       </div>
-      <p className="text-meta text-muted-foreground mt-2">{t(area ? 'count.ask.hintArea' : 'count.ask.hint')}</p>
+      <PageKinds kinds={kinds} />
+      <p className="text-meta text-muted-foreground mt-3">{t(area ? 'count.ask.hintArea' : 'count.ask.hint')}</p>
     </form>
   )
 }
@@ -223,7 +292,7 @@ function StepThrough({
 }
 
 export function CountCard(props: CountCardProps): JSX.Element {
-  const { phase, label, how, hits, places, scope, scan, partial, kept, current, suggestions = [], findings, onScope, onAsk, onAnother, onRetry, onSuggestion, onKeep, onClose, compact = false } = props
+  const { phase, label, how, hits, places, scope, scan, partial, kept, current, kinds, findings, onScope, onAsk, onAnother, onRetry, onKeep, onClose, compact = false } = props
   const t = useTranslations(sheetReviewCopy)
   const [expanded, setExpanded] = useState(false)
   const frame = (title: string, sub: ReactNode, body: ReactNode) => (
@@ -231,7 +300,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
       {body}
     </SheetCardFrame>
   )
-  if (phase === 'asking') return frame(t('count.ask.title'), null, <AskForm area={scope === 'area'} onAsk={onAsk} />)
+  if (phase === 'asking') return frame(t('count.ask.title'), null, <AskForm area={scope === 'area'} kinds={kinds} onAsk={onAsk} />)
   if (phase === 'counting') return frame(t('count.counting'), null, <Spinner size="sm" className="mt-2" />)
   if (phase === 'picking')
     return frame(
@@ -259,7 +328,6 @@ export function CountCard(props: CountCardProps): JSX.Element {
       : scan
         ? t('count.scan')
         : t(area ? (how === 'symbol' ? 'count.areaBySymbol' : 'count.areaByWords') : how === 'symbol' ? 'count.bySymbol' : 'count.byWords')
-  const shownSuggestions = suggestions.filter((each) => each.kind !== 'other')
   const tally = <div data-testid="sheet-count" data-count={sure.length} data-unsure={open.length} data-scope={scope} data-how={how} />
   if (compact && !expanded)
     return (
@@ -283,6 +351,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
         {line}
         {none && ` ${t('count.noneHint')}`}
       </p>
+      <PageKinds kinds={kinds} />
       {partial && (
         <p className="text-meta text-foreground mt-2 flex items-start gap-1.5" data-testid="sheet-count-partial">
           <CircleHelp className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -303,18 +372,6 @@ export function CountCard(props: CountCardProps): JSX.Element {
           {t('count.checked')}
         </p>
       ) : null}
-      {shownSuggestions.length > 0 && onSuggestion && (
-        <div className={SECTION} data-testid="sheet-count-suggestions">
-          <p className="text-meta text-muted-foreground">{t('count.also')}</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {shownSuggestions.map((suggestion) => (
-              <Button key={suggestion.kind} type="button" variant="secondary" size="sm" className="h-7 rounded-full px-2.5 pointer-coarse:h-11" onClick={() => onSuggestion(suggestion.kind)} data-testid="sheet-count-suggestion" data-attr="review-count-suggestion">
-                {t('count.alsoCount', { label: suggestion.label, found: suggestion.found })}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
       {keeps && (
         <div className={cn(SECTION, 'flex flex-wrap items-center gap-2')}>
           <Button type="button" size="sm" disabled={kept} onClick={onKeep ?? undefined} data-testid="sheet-count-keep" data-attr="review-count-keep" className="gap-1.5">

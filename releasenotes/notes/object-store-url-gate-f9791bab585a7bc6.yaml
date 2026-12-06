@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-05
 security:
   - >
     The mail-archive import's reading service no longer requests an archive

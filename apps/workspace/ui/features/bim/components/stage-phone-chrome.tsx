@@ -7,6 +7,7 @@ import {
   Home,
   Layers,
   Layers3,
+  MessageSquare,
   MonitorX,
   MoreHorizontal,
   Ruler,
@@ -129,6 +130,7 @@ export interface PhoneMoreRowsProps {
   onShowEverything: () => void
   advancedDisabled: boolean
   onOpenAdvanced: () => void
+  marks?: { count: number; onOpen: () => void } | null
 }
 
 export function PhoneMoreRows({
@@ -145,6 +147,7 @@ export function PhoneMoreRows({
   onShowEverything,
   advancedDisabled,
   onOpenAdvanced,
+  marks = null,
 }: PhoneMoreRowsProps): JSX.Element {
   const t = useTranslations(bimCopy)
   return (
@@ -163,6 +166,17 @@ export function PhoneMoreRows({
         disabled={!ready}
         onClick={onCapture}
       />
+      {marks && (
+        <ViewerRailItem
+          label={
+            marks.count > 0 ? t('marks.toggleCount', { count: marks.count }) : t('marks.toggle')
+          }
+          toggle={false}
+          icon={<MessageSquare aria-hidden="true" />}
+          onClick={marks.onOpen}
+          data-testid="marks-toggle"
+        />
+      )}
       <ViewerRailItem
         label={t('viewer.xray')}
         icon={<Eye aria-hidden="true" />}

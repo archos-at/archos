@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-25
 fixes:
   - >
     A file uploaded to Meine Ablage is read again instead of failing at once

@@ -163,6 +163,8 @@ Routes:
 | `/[annotationId]` | GET (one mark as the caller sees it: what a room hint names), PATCH, DELETE |
 | `/[annotationId]/replies` | POST |
 | `/[annotationId]/replies/[replyId]` | PATCH (its author rewords it: `{body, mentions?}`, answers `{annotation}`), DELETE (its author takes it back, 204) |
+| `/photos` | POST: a photo for the message the caller is writing, multipart `file` and optional `thumbnail`, answers `{photo}` (below, „A photo on an annotation or a reply“) |
+| `/photos/[photoId]` | GET (`?size=thumbnail` for the small copy), DELETE (one's own photo) |
 | `/api/documents/[id]/thread` | POST: the caller's own thread about the document (below) |
 | `/api/projects/[id]/annotations` | GET: a project's Offene Punkte, the live marks of all its documents (below, „Offene Punkte“) |
 | `/api/projects/[id]/annotations/export` | GET: their Protokoll |
@@ -172,6 +174,10 @@ A mark's create (POST), a PATCH that carries a `body`, and a reply take
 `[{targetId, display}]` (a user id, or `agent:piloti`). A PATCH sends them only
 with a `body` (400 otherwise). Every view carries the `mentions` the server
 kept, on the mark and on each reply. See „Mentioning a colleague“ below.
+
+A mark's create and a reply also take `photoIds`: photos the writer uploaded
+to `/photos` and has not sent yet. Every view carries `photos`, on the mark and
+on each reply, each `{id, addedBy, addedAt}`, and only when it has any.
 
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
@@ -299,35 +305,45 @@ page stays white in dark mode, and the theme's ink there is paper-white.
 (`tape.available`), `useSheetScreen` (`review/sheet/use-sheet-screen.tsx`) takes
 over the select tool, and nothing has to be chosen first:
 
-- a strip under the header says what was read: rooms, the symbols counted, the
-  scale; on a scan, that measuring is approximate and which areas come from the
-  numbers printed on the sheet (`sheet-read-line.tsx`, `lib/sheet-reading.ts`);
 - a click in a room opens its card: name (the engine's `name` from a legend, else
   the stamp), area, perimeter, „Auf dem Blatt behalten“ (`document-rooms-keep`)
   and „Zu diesem Raum fragen“ (an ask on the room's box); a printed area only is
-  shown as printed, and a room whose walls do not close says so;
+  shown as printed, and a room whose walls do not close says so. Where the
+  reading had to assume something the drawing does not settle (a cabin
+  counted in, a pier left out, a wide opening read as the room's edge, the
+  measurement's `judgements`), the card and the Room measurement both list it
+  under "Assumed", each with the area had it gone the other way
+  (`measure/room-judgements.tsx`);
 - a click on a symbol (three short strokes close together in the snap targets,
   `symbolAt`) counts it with `document-measure` `count`, two corners round it:
   the card says „Tür · 6 auf diesem Blatt“, every place is marked, the `unsure`
-  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“, and the
-  kinds the engine saw (`suggestions`) count next with `what`. „Nur in einem
+  ones dashed in the warning colour with „Mitzählen“ / „Nicht das“. Under the
+  number „Auf diesem Blatt“ lists what the page names, each kind with its places
+  on the whole page (the count's `kinds`), the one counted pressed; a press
+  counts that kind with `what`. „Etwas anderes zählen“ (or Zählen in the header's ⋯)
+  reads the page once in the background, a `count` with no points and no `what`,
+  while the person may already type; the hook keeps the kinds per document,
+  version and page (`kindsOf`, `readKinds` in `use-sheet-tape.ts`), and every
+  count's `kinds` refresh them. „Nur in einem
   Bereich“ lets the person draw a frame and counts again with its two corners
   and the point on the symbol; „Ganzes Blatt“ goes back. „Zählung behalten“
   keeps it as a note on the example;
 - a drag measures a distance; a drag on from its end makes a line with bends, one
   that ends on the start an area (`traceDrag`), measured by the engine as the
   draft card shows it;
-- the dock at the foot (`sheet-dock.tsx`) holds Auswählen, Kommentieren,
-  Vergleichen (an older Fassung, another drawing through the plan check, a room
-  list), Ebenen (Räume: their labels on the sheet and the room list with total
-  and export in the right column) and Fragen; the header holds Teilen, the
-  export and „{productName} prüfen lassen“. Differences of a room-list compare are
-  numbered alike in the list and on the sheet (`differenceNumbers`). On a
-  phone-wide stage the dock keeps the tools and the page turning, and the zoom
-  steps and search drop out (`toolbarLeadFirst`; pinch zooms);
-- until the person's first room card, count or measurement, one quiet line above
-  the dock says what a click, or a tap and a hold, does (`sheet-hint.tsx`). It is
-  remembered in the browser (`review.sheetHintSeen`) and never comes back.
+- the chrome is the mockup's (v1) and nothing more. The header reads ✕, the
+  title, the revision menu, the changes chip, then Invite (behind its flag), the
+  panel toggle and ⋯ (`document-review/sheet-more-menu.tsx`): „{productName}
+  prüfen lassen“ until it was asked, Zählen, Räume (their labels on the sheet),
+  Vergleichen mit (an older Fassung in the sliding compare, another drawing
+  through the plan check, a room list), the export and the link. The pill at the
+  foot reads Annotate · Measure | Ask {productName} | the pages | the scale ·
+  the zoom | the key (`controls="compact"` on the viewer: no thumbnail rail, no
+  search, no rotate; `ScaleControl chip` in the warning colour while the scale
+  is only estimated). Differences of a room-list compare are numbered alike in
+  the list and on the sheet (`differenceNumbers`). On a phone-wide stage the
+  tools get a row of their own and the zoom steps drop out (pinch zooms). No
+  strip, hint or dock says what a click does: the sheet answers the click.
 
 Every one of these is an operation the agent runs too; the screen adds none of
 its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a
@@ -337,12 +353,24 @@ Keys:
 
 | Key | Does |
 |---|---|
-| V / C / R / P | select, point, box, ask the agent about a box; C, R and P from the keyboard bring the crosshair (below) |
+| V / C / R / P (or A) | select, point, box, ask the agent about a box; C, R and P from the keyboard bring the crosshair (below); A is P outside measuring, where A measures a room |
 | J / K | step through the marks the list shows that the sheet draws, proposals first: this Fassung's and the ghosts of an earlier one (below), not a closed mark of an earlier Fassung |
-| E | take a proposal over, or resolve an open mark; a toast says so with „Rückgängig“ (below) |
-| ⌫ / Entf | dismiss a proposal, with the same toast |
+| E | the item's next step (`nextStepOf`, `lib/review-balls.ts`): take a proposal over, note a change, mark your fix done, send what you finished to who raised it, confirm what came back to you, else resolve; a decision waits with „Rückgängig“ (below) |
+| ⌫ / Entf | dismiss a proposal, with the same toast; any other item you may delete asks first |
 | / | cursor chat |
 | Esc | backs out one layer at a time (the dialog's own Escape: an open menu or sheet takes its own first) |
+
+**A right-click is the menu of what is under it** (`review-page-layer/sheet-menu.tsx`, v13).
+On the paper: annotate here (C), measure from here (M), ask the agent here (A),
+then what the sheet has read at that spot: the room with its area and „Add to
+measurements“ once its rooms are found, „Count all alike“ on a symbol (the
+same count a click starts, `spotAt` in `use-sheet-screen.tsx`), and „Copy link
+to this spot“: `?review=1&spot=<page>:<x>:<y>` opens the review scrolled
+there. On a pin: open (↵), the next step with E's name, assignee, due date,
+who outside the office sees it, delegate to the agent, delete (Del). Pins that
+would cover each other on screen (closer than `STACK_PX`) stand as one „3×“
+that lists them (`lib/pin-stacks.ts`); zooming in parts them, and the open pin
+never stacks. A pin's number of three digits widens it.
 
 **A key's decision waits a moment.** One key is easy to hit by mistake, so E
 and ⌫ do not write at once: the card and the list show the move, the toast
@@ -353,7 +381,7 @@ the mark had (`expectedStatus`). The review's toasts are its own
 (`review-toaster.tsx`, `LayerToaster` in `components/ui/sonner.tsx`): mounted
 inside the review's dialog, centred at the foot of the canvas above the
 viewer's pill, where the cursor chat stops too. The app's toaster, top right
-and outside the modal dialog, covered „Protokoll exportieren“, „{productName} prüfen
+and outside the modal dialog, covered „Anmerkungen exportieren“, „{productName} prüfen
 lassen“ and the list's filter, and its „Rückgängig“ could not be clicked. A
 toast raised after the review closed goes to the app's. „Rückgängig“ lets go of it before anything
 was sent, so an undone slip leaves no inbox row, no audit event and no
@@ -586,6 +614,56 @@ inert: its news is gone. A later reply or move writing over a row names its
 own reply, or none, so that row is not touched. A `piloti.asks_you` the reply
 settled stays settled.
 
+### A photo on an annotation or a reply
+
+Whoever writes on a drawing, or answers there, can add photos to the message
+(ADR-0213): the site as it is, a sketch, a screenshot. A photo is the
+message's own attachment, never a project document, and is seen by exactly who
+sees the annotation: the office, and the guests in its `shared_with`.
+
+**How a photo joins a message.** The composer uploads each photo as it is
+picked, pasted or dropped (`POST …/annotations/photos`), which stores it as a
+draft of its adder on the document (`annotation_photos`, `annotation_id`
+null). The annotation's create or the reply then names it in `photoIds`, and
+`attachOwnDraftPhotos` (`apps/workspace/bff/annotation-photos/attach.ts`) sets
+`annotation_id`, and `reply_id` for a reply, in the transaction that writes the
+message: an id that is not the writer's own unsent photo on this document
+refuses the message (422 `not-your-draft`) instead of dropping the photo. A
+message takes at most 6 photos; a person holds at most 12 unsent ones per
+document, and an unsent one older than a day is removed when they add the next.
+
+**Who reads it.** `readableAnnotationPhoto`
+(`apps/workspace/bff/annotation-photos/service.ts`) is the one read check, for
+the office and for a guest: a sent photo goes to every office reader of the
+document (after `getAccessibleDocument` read) and to a guest of the round when
+its annotation is shared with them or with `'*'`; an unsent one only to its
+adder. Anyone else gets 404. The bytes answer with `nosniff`, a sandboxing CSP
+and `Cache-Control: private`.
+
+**What is admitted.** JPEG, PNG and WebP by their sniffed bytes, up to 10 MB,
+and a small copy up to 256 KB (`intake.ts`). The browser turns a HEIC photo
+into a JPEG and makes a photo over the limit smaller where it can
+(`ui/features/documents/lib/annotation-photo.ts`); the server refuses HEIC by
+name (`details.reason` `heic`), so the message says what to do. A member's
+upload is admitted like any upload (ADR-0086). A guest's bytes come from
+outside the office: they are scanned by ClamAV first and refused unless clean
+(422 `malware`, 503 `unscanned`, ADR-0157), and the table's last CHECK holds
+every guest row to `scan = 'clean'`.
+
+**Where the bytes go.** The document's bucket, under
+`org/<org>/annotation-photos/<document>/`. Removing one's own photo, deleting
+the annotation or the reply, and erasing the document discard them
+(`deleteAnnotationPhotoObjects` in `apps/workspace/bff/documents/object-cleanup.ts`
+for the last).
+
+**The UI.** `ui/features/documents/components/review/photos/`: `PhotoButton`
+(the image button in a composer's toolbar), `DraftPhotos` (the unsent photos
+under the field, each with its ×, and why one was refused), `usePhotoDrop`
+(paste and drop onto the composer), `MessagePhotos` (a sent message's photos as
+168 × 78 crops) and `PhotoViewer` (one large, ← → step, Esc closes). The hook
+`useAnnotationPhotos` holds a composer's photos and deletes the unsent ones
+when the composer goes. `Composer` takes it as `photos` and sends `photoIds`.
+
 ### A mark goes on with a new Fassung
 
 A mark is set on one Fassung, because a position is true of the sheet somebody
@@ -721,6 +799,19 @@ on the best match, so Enter after „@Le“ mentions Lena, not Anna whose addres
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
 same picker.
 
+**In a review (v2)** the picker groups by who takes part
+(`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,
+the round's people first with their role („drafts · becomes assignee“ while the
+draft has nobody assigned yet), then the agent („replies here“); „External“
+lists the round's guests with their trade, „via link“ while they have not
+answered and „follows“ for a follower. With a guest on the list the picker's
+foot says that an external person you mention can see the annotation, and
+sending asks first (`useShareMentioned`): yes adds them to who the item is
+shown to (on a reply, by updating the item), no keeps the draft. The server
+keeps a guest's mention only while the item is shown to that guest of the open
+round, by the name the round holds, and tells no guest through the inbox
+(`newlyMentioned`): their link shows them.
+
 The server keeps a mention only while its token stands in the text, the name is
 the directory's, and the person may open the document
 (`apps/workspace/bff/annotations/mentions.ts`); the agent by its product name, and only in a
@@ -800,8 +891,11 @@ marks are a memoised layer of their own. A pointer moving redraws its pointer.
 The agent's highlights are kept once per room (`createHighlightTracker`), not per
 page drawn.
 
-Everything a colleague's colour carries white words on (`identityInk`) is dark
-enough for 4.5:1 on every hue of the ring, and the words on it are solid white.
+A colleague's colour is their stored ink (ADR-0211). Everything drawn on the
+page takes its paper ink (`paperInk`, white in both themes, as the page is): a
+pin, a pointer and its tag, a selection, a box being drawn. Each of the eight is
+dark enough for 4.5:1 under solid white words. The faces, the followed ring and
+the chips at the edge of the view take `identityInk`, which dark mode lifts.
 
 The transport is the shared realtime channel layer; see ADR 0110 for why it is
 our own thin layer over Dragonfly rather than a library.
@@ -1456,10 +1550,10 @@ an answer older than the record. Its actions:
    `apps/workspace/bff/annotations/mark-audit.ts`, one per mark, the live
    card's batch included, since it sends the same PATCH per mark).
 
-## The Protokoll: Anmerkungen as a file
+## The export: Anmerkungen as a file
 
 A review ends outside the app: as the Protokoll of a Jour fixe, or sent to the
-client or a consultant. „Protokoll exportieren" in the Prüfansicht's header
+client or a consultant. „Anmerkungen exportieren“ in the Prüfansicht's ⋯ menu
 (`features/documents/components/review/review-export-menu.tsx`) downloads one.
 
 `GET /api/documents/[id]/annotations/export?format=pdf|docx|md&scope=open|all&revision=current|all&includeProposals=1`
@@ -1516,6 +1610,65 @@ the counts, never a name or a word of the marks. A download is also the
 browser's `report_exported` with `kind: 'annotations'` and the format, the
 trigger of the CSAT survey the answer and room-schedule exports fire. Nothing
 calls a model, so nothing is traced to Langfuse.
+
+## The review meeting and its minutes (ADR-0212)
+
+The export above is a file of the marks. The review meeting is the round of
+ADR-0210 settled in a room, and its minutes are a record of what it decided.
+Everything lives in `apps/workspace/bff/review-meetings/` (migration 0300).
+
+**Switched off.** The meeting and its minutes sit behind the entitlement flag
+`review-meetings`, and inviting people into a round behind `review-invites`
+([workos-provisioning.md](../deployment/workos-provisioning.md#6-feature-flags-native-workos-product)).
+Both are off until an operator targets an office: the review list answers
+`canMeet` and `canInvite`, the panel and header offer neither without them, and
+the routes refuse with 403. A guest's link is minted only with `review-invites`;
+one already out can still be listed and withdrawn.
+
+**Starting.** "Start meeting" in the panel's foot asks for the sheet set and who
+is here (`GET …/review/meeting/proposal`: every sheet of the project with an
+open round, and everyone in those rounds), then `POST …/review/meeting` with
+`documentIds` and `present`. The starter is always present. A second meeting on
+a sheet already walked by a running one is a 409; one left running for a day
+counts as ended.
+
+**Office only while outsiders are present.** `isOfficeOnly` (`walk.ts`) is an
+item shared with no guest and neither raised nor held by one. While anyone
+external is marked present (`hidesOfficeOnly`), `useReviewMeeting().shows`
+leaves those items out of the sheet, the list and every count, and the server
+refuses to record one. The bar counts them instead: `walkOf` gives the position
+in the whole set ("2 of 7 in the set"), how many office-only items it passed
+over ("2 skipped so far") and how many this sheet holds ("8 on this sheet"), and
+the next sheet's first item. Who is present changes from the header
+(`PATCH …/review/meeting` with `present`); `end: true` ends it.
+
+**Recording.** `POST …/review/meeting/records` keeps the decision, who acts and
+the due day of one item in the running meeting (one row per item and meeting,
+the later replacing the earlier). Who acts and the due day go onto the item
+through `updateAnnotation`, so the holder, the new assignee's inbox and the room
+follow as for any assignment; recording a suggestion accepts it, and `close`
+resolves the item ("Close, no change") or dismisses a suggestion. The row then
+reads "Decided 4 Dec · Anna Berger fixes" until the item moves on
+(`recordedLine`).
+
+**Minutes.** `GET …/review/minutes` drafts them as they would read now:
+`minutesOf` lists every live item of the round with its decision (the words
+recorded, closed, discussed, raised in the meeting, or not discussed), who acts,
+the due day and the status; the revision's changes (one asked for answers its
+item, one nobody asked for says who noted it); the readings; the distribution
+and the responses of the round. `POST …/review/minutes` saves the office copy
+as a snapshot with the chosen contents and distribution (`send` records who
+sent it when). `GET …/review/minutes/[minutesId]?copy=office|external` reads
+saved minutes as one copy, `…/bcf` as BCF 2.1. The external copy is always
+derived by `composeMinutes(…, 'external')`: no office-only item, change or
+reading, and a line saying how many it left out.
+
+**The page.** `/app/minutes/[documentId]` (`?minutes=` for saved ones,
+`?view=print` for both copies side by side) renders the paper
+(`features/documents/components/review/meeting/minutes-paper.tsx`) black on
+white whatever the theme, pins by number on the sheet's thumbnail, a dashed
+ring for an agent's suggestion; the header and the side panel are hidden in
+print and each copy prints on its own A4 page.
 
 ## Offene Punkte: a project's open marks
 
@@ -1586,7 +1739,7 @@ as many marks as are shown, up to a page's most. A failed read says so with
 „Erneut versuchen“. `/dev/open-points` previews it over fixtures.
 
 **The Protokoll** (`GET /api/projects/[id]/annotations/export`,
-`project-export.ts`). „Protokoll exportieren“ on the page asks only the
+`project-export.ts`). „Offene Punkte exportieren“ on the page asks only the
 format: what is in the file is what the filters show. The export reads the
 marks page by page through `listProjectAnnotations`, so exactly what the
 reader's list shows, sorts each document's into the office's marks and
@@ -1646,7 +1799,7 @@ keeps them out of the index. A Protokoll is the person's record of the office's
 marks; filed through the upload it is theirs, and it is read like any other
 file. The file goes into the folder of the document it is about: a Protokoll of
 a document in a restricted folder quotes what only that folder's readers may
-read. Its name is „Protokoll – <document's name without extension> – <the
+read. Its name is „Anmerkungen – <document's name without extension> – <the
 office's day, YYYY-MM-DD>“ (`protocolFilingStem`, Europe/Vienna); a PDF, or
 Word when the export refuses the PDF as too long. A second filing on the same
 day carries the same name into the same folder, and the upload door makes it the
@@ -1658,9 +1811,204 @@ Projekt“) and opens the filed document in Dateien (`documentFilesHref`). Offer
 where the document is a project's (not the Bürobibliothek), the reader may manage
 it, and the project is not closed (`protocolFiling`, `file-preview-pane.tsx`).
 
+## Guests by link (ADR-0214)
+
+Someone outside the office (a structural engineer, an MEP planner, the client)
+comes into one sheet's review by a link, with no account. They see what is
+shared with them, what they raised and what waits on them. Of any other item
+they see only the change it carries, if any. Nothing office-only leaves the
+server. Why it is built this way:
+[ADR-0214](../adr/0214-a-guest-comes-into-one-sheets-review-by-a-link-whose-token-is-stored-only-as-a-hash.md).
+
+The office side, for whoever may write the document:
+
+| Method | Route | What it does |
+|---|---|---|
+| `GET` | `/api/documents/[id]/review/guests` | The sheet's links, newest first, with `state` (`active`, `expired`, `revoked`), end and last visit; paged by `limit` and `cursor`. Never a token |
+| `POST` | `/api/documents/[id]/review/guests` | Makes a link for a guest (found again by `email`) and adds them to the open round. The answer's `url` is the whole link, this once |
+| `DELETE` | `/api/documents/[id]/review/guests/[linkId]` | Withdraws a link; an open session ends with its next request |
+
+The guest side. The door is `GET /g/<token>` (rewritten to
+`/api/guest/enter/<token>`). It sets the `review_guest` cookie, scoped to
+`/api/guest`, and redirects to `/g`. Every other route is a `guestApiRoute`:
+
+| Method | Route | What it does |
+|---|---|---|
+| `GET` | `/api/guest/session` | Who the guest is, the one sheet, whether the round is open |
+| `GET` | `/api/guest/review` | The round as the guest sees it |
+| `POST` | `/api/guest/review/visit`, `/api/guest/review/response` | Records a visit; gives the guest's response to the revision |
+| `GET` | `/api/guest/review/file` | The sheet's PDF |
+| `GET`, `POST` | `/api/guest/review/items` | What the guest may see; raises a correction, question or note to the office |
+| `GET`, `PATCH` | `/api/guest/review/items/[annotationId]` | One item; marks done, takes back, sends back or confirms |
+| `POST` | `/api/guest/review/items/[annotationId]/replies` | A reply on an item the guest sees in full |
+| `POST` | `/api/guest/review/items/note` | Notes changes |
+
+The page is `app/g/page.tsx`. It renders the office's review through
+`ui/features/documents/components/review/guests/`, with a fetch router
+(`ui/features/documents/lib/guest-review/guest-routes.ts`) that sends the document's
+review calls to the guest API and answers every other `/api` call with a 404 in
+the browser.
+
+## Marks on a building model, and BCF
+
+The plan and its decisions: [`roadmap/bcf.md`](../roadmap/bcf.md). A mark on a
+building model is the same Anmerkung as one on a drawing, with the same number,
+kind, status, Zuständige, Frist, thread, inbox row and Protokoll. Only its place
+differs.
+
+**The anchor** (migration 0304). `document_annotations.anchor` is `page` or
+`view`. A `view` mark is a point on page 1 (CHECK
+`document_annotations_view_is_a_pin`), and page 1 is the picture of its view, so
+every list, count and export that reads marks by page and box reads a model
+mark without a branch. Its place is a row in `annotation_viewpoints`, shaped as
+a BCF viewpoint and never changed once written. The row holds:
+
+- a perspective or orthographic camera, or none (migration 0305): a view
+  without a camera selects at least one element, and whoever opens it frames
+  those elements;
+- up to 6 clipping planes;
+- up to 500 selected GlobalIds;
+- default visibility with up to 2000 exceptions;
+- up to 16 colourings;
+- a pin;
+- a JPEG or PNG snapshot of at most 1500 px and 1.5 MB.
+
+All of it is in IFC world coordinates: metres, Z up. It is never stored in the
+viewer's shifted render frame, because a camera stored there lands kilometres
+away in another tool. The wire is `bff/annotations/viewpoint-wire.ts`, which
+the CHECKs mirror. A mark can gain views (`origin` `captured`, `imported` or
+`carried`) and never loses one. The newest is the one shown, and the list
+carries only its summary (`viewpoint`: selection count, a section or not, a
+picture or not).
+
+**Setting one.** `POST …/annotations` with `viewpoint` makes a view mark. The
+document must be a building model (422 `not-a-model`), and the mark must be a
+point on page 1 that is not a finding (`checkViewpointAnchor`). A model takes
+no mark on a page, which no viewer could place (422 `model-needs-view`). A view
+without a camera is framed on its selection, so every GlobalId it names must be
+in the ready model (422 `unknown-elements`, `model-not-ready`). All of this is
+`requireMarkPlaces` (`view-place.ts`), and the viewpoint is inserted in the
+mark's own transaction. The picture follows with
+`PUT …/annotations/{annotationId}/viewpoint/snapshot`. Only whoever set the
+view or the mark may add it, and only once: a second is 409. The server checks
+the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
+view: `GET …/viewpoint` (`?id=`, `?all=1`) and `GET …/viewpoint/snapshot`; a
+picture asked for by `?id=` is cached as immutable, the newest one is not. The
+bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
+attempt, and are discarded with the mark and swept when the document is erased
+(`object-cleanup.ts`).
+
+**One door for every caller.** A person's viewer captures the camera, the
+section and the picture. An agent sees no screen, so it names the elements it
+found in the model and leaves the camera out. The outside agent calls
+`annotation-create` with that `viewpoint`. The agent in the product calls
+`canvas__mark` with `elements`, which sends the same `viewpoint` to the internal
+route, and `proposeAnnotations` and `setAnnotationsForAsker` run the same
+`requireMarkPlaces` and `insertMarkViews` as the person's create. There is no
+second path for the agent. Such a view has no picture until someone sets a new
+view; the viewer frames the elements with `frameBounds` when it restores the
+view (`use-viewpoint-bridge.ts`), and the pin stands on their centre.
+
+**Carrying one.** A view mark carried to a new Fassung, in place or to a
+replacing document, gets a new view (`origin` `carried`, `carried_from_id`)
+written in the carry's own transaction: the same camera and planes, and only
+the GlobalIds the new model still has (`viewpoint-carry.ts`). The earlier
+picture is copied until someone sets a new one. A model still being read
+refuses the carry (422 `model-not-ready`). A mark carried to a replacing
+document keeps its BCF topic (`source_topic_guid`, else the earlier mark's id),
+so a file that comes back finds it there, unless that document already holds
+the topic.
+
+**BCF out.** `GET /api/documents/[id]/annotations/bcf?version=2.1|3.0&scope=open|all`
+(`bcf-export.ts`, the codec in `bff/bcf/`) writes one topic per view mark. A
+proposed mark stays out. What each mark field becomes:
+
+- The topic `Guid` is the mark's id, or the Guid it came in with.
+- Each reply becomes a comment under its own id, or under the Guid it came in
+  with, and keeps its imported author and date.
+- Every view goes out oldest first, each with its picture.
+- People are written as their email.
+- The kind and the status are written in our words. 3.0's `extensions.xml`
+  declares them.
+- `Header/File` names the model's IfcProject.
+
+Every file of a full export is validated against the buildingSMART XSDs with
+libxml2's schema check, built to WebAssembly (`xmllint-wasm`, in
+`bff/bcf/write.spec.ts`), so it runs the same everywhere and needs nothing
+installed. 2.1 allows a field of view only
+from 45 to 60 degrees, so a wider camera goes out clamped to fit, and 2.1 has
+no aspect ratio, so a reader takes 16:9. 2.1 allows a viewpoint without a
+camera, and one is written so; 3.0 requires a camera, so a view without one
+stays out of a 3.0 file and its topic goes without it. The download is audited as
+`document.annotations.bcf_exported`.
+
+**BCF in.** `POST` on the same route takes a `.bcfzip` or `.bcf` of 2.0, 2.1 or
+3.0, up to 64 MiB (`bcf-import.ts`), either as the form's `file` or as
+`sourceDocumentId`, a BCF document of the model's own project
+(`bcf-source.ts`). That document is read with the caller's own read right
+(`getAccessibleDocument`, so a document the caller may not see is a 404), and
+refused when it lies in another project or none (`other-project`), is no BCF
+file (`not-bcf`) or is held by the screening (`held`). Both inputs go through
+the one importer. A BCF file is a project file under the IFC models flag
+(`MODEL_UPLOAD_EXTENSIONS`), by upload and as a mail attachment; dispatch
+stores it without reading it (`stored`), and its preview offers the import onto
+one of the project's models (`BcfFileActions`). The archive is hostile input. The reader
+walks the central directory before it inflates anything, bounds the members,
+their sizes and their paths, and parses the XML without a DTD. Each import is a
+`bcf_imports` row, which an imported mark or reply names. A topic is matched by
+its Guid against a mark's id or `source_topic_guid` (unique per document), and
+then one of four things happens:
+
+- A topic already here gains the comments it lacks, matched by comment Guid
+  (`source_comment_guid`, unique per mark), and the views it lacks. It takes
+  the file's resolved or dismissed only when the file changed the topic after
+  our last change (its `ModifiedDate` or its newest comment, whichever is
+  later). A view the file adds becomes the mark's current one. A file never
+  reopens a mark: the other tool most likely never saw it closed, and whoever
+  wants it open reopens it here. Otherwise, and when the status change fails,
+  the import keeps ours and says so (`statusKept`). This is the round trip:
+  importing our own export changes nothing, and importing it after a
+  colleague's comment and a closed status adds exactly those.
+- A new topic with a view becomes a mark. GlobalIds the model lacks are taken
+  out of the view and counted (`missing`). A foreign word is mapped to the
+  nearest of ours, and the file's own word is reported (`type`, `status`).
+  The mark keeps the topic's `CreationAuthor` and `CreationDate`
+  (`source_author`, `source_date`) and every word it could not take as the
+  file had it (`source_words`: type, status, an assignee not in the office, an
+  unreadable due date). Its opening message shows them as „Name (BCF)“ with a
+  line „In the BCF file: …“; an export writes them back as the topic's author
+  and date, and a carry takes them along.
+- A viewpoint without a camera that selects elements is a view framed on them;
+  one that selects none, or none the model has, is no view.
+- A topic without a view is skipped as `no_view`.
+- A Guid twice in the file is skipped as `duplicate_in_file`.
+
+A file brings at most 500 topics (422 `too-many-topics`) and, per topic, its
+newest 10 views, each Guid once (`viewsCut`). The last view in the file is the
+newest, as the export writes them, and nothing is dated after the import. A picture in the file passes `admitSnapshot` like a
+captured one, or is left out (`snapshot`).
+
+`AssignedTo` becomes the Zuständige only for a member who may write the
+document. Every imported reply is the importer's, because a file can name
+anyone: it keeps the original name and date (`source_author`, `source_date`)
+and the thread shows them as „Name (BCF)“. The
+answer lists every topic with its outcome and notes; the toast names, by
+annotation number, those whose status was kept, whose assignee or due date
+could not be taken, whose view lost elements, and those shortened or without
+their picture, and says `otherModel` when
+the file names another IfcProject than this model's. The import is audited as
+`document.annotations.bcf_imported` and the PostHog event
+`annotations_bcf_imported` carries its counts. The agent reaches all of this
+through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
+`model-marks-bcf-export` and `model-marks-bcf-import`.
+
 ## Known debts
 
+- A guest's actions (a reply, a done, a new item) reach the office live on the room and in the review, but raise no notification yet.
+- A guest's "done" is sent to the raiser at once. Only the office has the separate send step.
 - „Fassungen vergleichen“ compares two documents (`revision-compare-service.ts`); two versions under the same name have no visual comparison yet, so a mark of an earlier Fassung of the same document is carried with only its ghost pin to show where it stood.
+- A mark carried to a replacing document starts its thread empty, so a BCF file that comes back to the new document brings the topic's earlier comments again, as new replies there.
+- A BCF export holds every picture of the file in memory while it zips, and an import runs in its one request, bounded by 500 topics. A larger office file wants both as a job.
 - A mark carried on to a replacing document starts a new thread there; the old one is read on the replaced document, by the link in the card. The two are not one timeline.
 
 - The chat-hosted canvas (the review open over the chat) still asks an @agent reply in the chat's conversation, under the chat's own message id, when wakes are off; only the standalone canvas uses the reply's turn id.

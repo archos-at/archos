@@ -235,7 +235,7 @@ export const reviewOperations = [
     summary: 'Place an annotation on a document',
     description:
       'Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a ' +
-      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.',
+      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,
@@ -506,7 +506,7 @@ export const reviewOperations = [
   {
     name: 'document-annotations-export',
     domain: 'review',
-    summary: 'Export a document’s annotations as a minutes file',
+    summary: 'Export a document’s annotations as a file',
     description:
       'The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or ' +
       'every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.',
@@ -525,9 +525,9 @@ export const reviewOperations = [
   {
     name: 'project-annotations-export',
     domain: 'review',
-    summary: 'Export a project’s open items as a minutes file',
+    summary: 'Export a project’s open items as a file',
     description:
-      'The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. ' +
+      'The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. ' +
       'An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.',
     method: 'GET',
     path: '/api/projects/[id]/annotations/export',

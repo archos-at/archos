@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-10-28
 operators:
   - >
     The database's own functions lose their grid_ prefix on deploy:

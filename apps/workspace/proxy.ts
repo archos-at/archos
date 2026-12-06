@@ -22,6 +22,9 @@ const middleware = authkitMiddleware({
       '/api/webhooks/posthog-support',
       '/.well-known/(.*)',
       '/api/documents/(.*)/image',
+      '/g',
+      '/g/(.*)',
+      '/api/guest/(.*)',
     ],
   },
 })

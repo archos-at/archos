@@ -72,6 +72,20 @@ def only_an_area(figure: Figure) -> bool:
     return is_area(figure) and not any(char.isalpha() for char in _AREA.sub("", figure.text))
 
 
+def text_kind(text: str) -> Kind:
+    """What a printed text reads as on its own, as a changed value's before or after."""
+    text = text.strip()
+    if len(text) <= _MAX_SCALE_NOTE_CHARS and ratios_in(text.translate(_SUPERSCRIPT)):
+        return "scale_note"
+    if _LEVEL.match(text):
+        return "level_mark"
+    if _OPENING.match(text):
+        return "opening_size"
+    if _DECIMAL.match(text) or _WHOLE.match(text):
+        return "dimension"
+    return "other"
+
+
 def classify(figure: Figure, stamp: bool = False) -> Kind:
     text = figure.text.strip()
     if stamp:

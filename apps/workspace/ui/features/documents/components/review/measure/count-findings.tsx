@@ -18,12 +18,12 @@ import type { AnnotationBatchMark } from '@/lib/annotations/batch-wire'
 import type { AnnotationBatchResponse } from '@/lib/annotations/client'
 import type { NotRaisedView } from '@/lib/annotations/set-aside-wire'
 import { NotRaisedEarlier } from '@/features/plan-checks'
-import type { AnnotationKind } from '@/lib/annotations/types'
+import type { PersonKind } from '@/lib/annotations/types'
 import { undoAction } from '../../../lib/last-undo'
 
 export const COUNT_FINDINGS_UNDO_MS = 5000
 
-const KIND_OF: Readonly<Record<FindingState, AnnotationKind>> = {
+const KIND_OF: Readonly<Record<FindingState, PersonKind>> = {
   deviation: 'defect',
   undecidable: 'question',
   met: 'hint',

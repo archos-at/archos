@@ -675,7 +675,7 @@
    "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-upload\",\"domain\":\"documents\",\"summary\":\"Upload a file to a project or the office shelf\",\"description\":\"Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.\",\"annotations\":{\"title\":\"Upload a file to a project or the office shelf\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\"},\"folderId\":{\"description\":\"From project-folder-list or office-shelf-folder-list; omit for the root.\",\"type\":\"string\"},\"revisionOf\":{\"description\":\"The id of the older document this file is the new revision of; the service checks the pair.\",\"type\":\"string\"},\"originConversationId\":{\"description\":\"Set by the server to your conversation; a value you send is replaced.\",\"type\":\"string\",\"maxLength\":128},\"originPath\":{\"description\":\"Where the file sat before upload, e.g. \\\"Drawings/GF/floor-plan.pdf\\\". Only for a folder upload; it is screened by name.\",\"type\":\"string\",\"maxLength\":2000},\"screeningRelease\":{\"description\":\"Send \\\"name\\\" only when a reviewer released this file’s name from the upload screening.\",\"const\":\"name\"},\"uploadBatchId\":{\"description\":\"The batch uuid given to upload-batch-open, to file this upload under that batch.\",\"type\":\"string\",\"format\":\"uuid\"},\"onConflict\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"],\"examples\":[{\"body\":{\"files\":[{\"name\":\"site-notes.txt\",\"mimeType\":\"text/plain\",\"contentBase64\":\"U2l0ZSB2aXNpdCAyMSBPY3RvYmVy\"}],\"fields\":{\"projectId\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"}}}]}}"
+   "describe": "{\"name\":\"document-upload\",\"domain\":\"documents\",\"summary\":\"Upload a file to a project or the office shelf\",\"description\":\"Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.\",\"annotations\":{\"title\":\"Upload a file to a project or the office shelf\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\"},\"folderId\":{\"description\":\"From project-folder-list or office-shelf-folder-list; omit for the root.\",\"type\":\"string\"},\"revisionOf\":{\"description\":\"The id of the older document this file is the new revision of; the service checks the pair.\",\"type\":\"string\"},\"olderRevision\":{\"description\":\"Default accept; warn answers 409 older_title_block for an older title block.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]},\"originConversationId\":{\"description\":\"Set by the server to your conversation; a value you send is replaced.\",\"type\":\"string\",\"maxLength\":128},\"originPath\":{\"description\":\"Where the file sat before upload, e.g. \\\"Drawings/GF/floor-plan.pdf\\\". Only for a folder upload; it is screened by name.\",\"type\":\"string\",\"maxLength\":2000},\"screeningRelease\":{\"description\":\"Send \\\"name\\\" only when a reviewer released this file’s name from the upload screening.\",\"const\":\"name\"},\"uploadBatchId\":{\"description\":\"The batch uuid given to upload-batch-open, to file this upload under that batch.\",\"type\":\"string\",\"format\":\"uuid\"},\"onConflict\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"],\"examples\":[{\"body\":{\"files\":[{\"name\":\"site-notes.txt\",\"mimeType\":\"text/plain\",\"contentBase64\":\"U2l0ZSB2aXNpdCAyMSBPY3RvYmVy\"}],\"fields\":{\"projectId\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"}}}]}}"
   },
   {
    "name": "document-visual-details-get",
@@ -1263,6 +1263,24 @@
    "describe": "{\"name\":\"annotation-list\",\"domain\":\"review\",\"summary\":\"List the annotations on a document\",\"description\":\"Every annotation on the document: place, status, assignee, replies, and ARCHOS’s open proposals. A finding carries `finding` and `alsoIn` (the same finding on other documents).\",\"annotations\":{\"title\":\"List the annotations on a document\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "annotation-photo-delete",
+   "domain": "review",
+   "summary": "Remove a photo you added",
+   "description": "Removes one of your own photos, unsent or already in the thread, for good.",
+   "readOnly": false,
+   "destructive": true,
+   "describe": "{\"name\":\"annotation-photo-delete\",\"domain\":\"review\",\"summary\":\"Remove a photo you added\",\"description\":\"Removes one of your own photos, unsent or already in the thread, for good.\",\"annotations\":{\"title\":\"Remove a photo you added\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"photoId\":{\"type\":\"string\",\"description\":\"The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get.\"}},\"required\":[\"id\",\"photoId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "annotation-photo-get",
+   "domain": "review",
+   "summary": "Read a photo on an annotation or a reply",
+   "description": "The photo’s bytes, or with `size: thumbnail` its small copy. Seen by whoever sees the annotation; an unsent photo only by who added it.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-photo-get\",\"domain\":\"review\",\"summary\":\"Read a photo on an annotation or a reply\",\"description\":\"The photo’s bytes, or with `size: thumbnail` its small copy. Seen by whoever sees the annotation; an unsent photo only by who added it.\",\"annotations\":{\"title\":\"Read a photo on an annotation or a reply\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"photoId\":{\"type\":\"string\",\"description\":\"The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get.\"}},\"required\":[\"id\",\"photoId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"size\":{\"description\":\"`thumbnail` for the small copy, `full` (the default) for the photo itself.\",\"type\":\"string\",\"enum\":[\"thumbnail\",\"full\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "annotation-recheck",
    "domain": "review",
    "summary": "Recheck an older revision’s open marks here",
@@ -1270,6 +1288,15 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"annotation-recheck\",\"domain\":\"review\",\"summary\":\"Recheck an older revision’s open marks here\",\"description\":\"What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.\",\"annotations\":{\"title\":\"Recheck an older revision’s open marks here\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The document id of the older revision whose open marks are rechecked on this one.\"}},\"required\":[\"older\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e\"},\"body\":{\"older\":\"2f1c6e0e-4f0a-4c53-9a3e-0f2b7d8f6a11\"}}]}}"
+  },
+  {
+   "name": "annotation-remind",
+   "domain": "review",
+   "summary": "Remind whoever holds an item to move it",
+   "description": "Tells the person the item waits on now. Refused when it waits on nobody else.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-remind\",\"domain\":\"review\",\"summary\":\"Remind whoever holds an item to move it\",\"description\":\"Tells the person the item waits on now. Refused when it waits on nobody else.\",\"annotations\":{\"title\":\"Remind whoever holds an item to move it\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"}},\"required\":[\"id\",\"annotationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "annotation-reply-delete",
@@ -1288,6 +1315,15 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"annotation-reply-update\",\"domain\":\"review\",\"summary\":\"Reword one of your own replies\",\"description\":\"Rewords one’s own reply while the annotation is live and ARCHOS has not taken it up (else 409). Returns the annotation with its thread.\",\"annotations\":{\"title\":\"Reword one of your own replies\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The annotation id, from annotation-list.\"},\"replyId\":{\"type\":\"string\",\"description\":\"The reply id, from the annotation’s `replies` in annotation-get.\"}},\"required\":[\"id\",\"annotationId\",\"replyId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},\"mentions\":{\"maxItems\":10,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"targetId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"display\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"required\":[\"targetId\",\"display\"],\"additionalProperties\":false}}},\"required\":[\"body\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "annotation-send-done",
+   "domain": "review",
+   "summary": "Hand the items you marked done back for checking",
+   "description": "Every item on this sheet you marked done and not yet sent goes to `to` (a person id) to check; `sent` lists them.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-send-done\",\"domain\":\"review\",\"summary\":\"Hand the items you marked done back for checking\",\"description\":\"Every item on this sheet you marked done and not yet sent goes to `to` (a person id) to check; `sent` lists them.\",\"annotations\":{\"title\":\"Hand the items you marked done back for checking\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"to\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"to\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "annotation-set-aside",
@@ -1310,11 +1346,11 @@
   {
    "name": "document-annotations-export",
    "domain": "review",
-   "summary": "Export a document’s annotations as a minutes file",
+   "summary": "Export a document’s annotations as a file",
    "description": "The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"document-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a document’s annotations as a minutes file\",\"description\":\"The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.\",\"annotations\":{\"title\":\"Export a document’s annotations as a minutes file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"format\":{\"description\":\"pdf (default), docx or md.\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]},\"scope\":{\"description\":\"open (default): what still asks something; all: closed ones too.\",\"type\":\"string\",\"enum\":[\"open\",\"all\"]},\"revision\":{\"description\":\"current (default), or all to include earlier revisions’ closed annotations.\",\"type\":\"string\",\"enum\":[\"current\",\"all\"]},\"includeProposals\":{\"description\":\"1 adds ARCHOS’s untaken proposals under a heading of their own.\",\"type\":\"string\",\"enum\":[\"0\",\"1\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a document’s annotations as a file\",\"description\":\"The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.\",\"annotations\":{\"title\":\"Export a document’s annotations as a file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"format\":{\"description\":\"pdf (default), docx or md.\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]},\"scope\":{\"description\":\"open (default): what still asks something; all: closed ones too.\",\"type\":\"string\",\"enum\":[\"open\",\"all\"]},\"revision\":{\"description\":\"current (default), or all to include earlier revisions’ closed annotations.\",\"type\":\"string\",\"enum\":[\"current\",\"all\"]},\"includeProposals\":{\"description\":\"1 adds ARCHOS’s untaken proposals under a heading of their own.\",\"type\":\"string\",\"enum\":[\"0\",\"1\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-quarantine-allow-request",
@@ -1362,6 +1398,15 @@
    "describe": "{\"name\":\"document-revision-compare\",\"domain\":\"review\",\"summary\":\"Compare a document visually with the one it replaces\",\"description\":\"Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-revision-candidates. Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`. `moves` lists what was taken away at one place and drawn again elsewhere (a door moved along its wall): `before` and `after` on this page, `shift_mm` on the sheet (x right, y down), `shift_m` in metres of the building with its `scale` only where the plan’s scale was confirmed, else null.\",\"annotations\":{\"title\":\"Compare a document visually with the one it replaces\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\"},\"page\":{\"default\":1,\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}},\"required\":[\"older\"]}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
+   "name": "document-revision-get",
+   "domain": "review",
+   "summary": "Read one revision of a sheet as it stood",
+   "description": "Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an annotation-list id.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-revision-get\",\"domain\":\"review\",\"summary\":\"Read one revision of a sheet as it stood\",\"description\":\"Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an annotation-list id.\",\"annotations\":{\"title\":\"Read one revision of a sheet as it stood\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"versionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"versionId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "document-revision-link-set",
    "domain": "review",
    "summary": "Confirm or take back a revision link",
@@ -1369,6 +1414,24 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"document-revision-link-set\",\"domain\":\"review\",\"summary\":\"Confirm or take back a revision link\",\"description\":\"States that this document replaces `older` (`linked: true`) or takes that link back (`linked: false`). Both documents must be in the same collection and the caller needs write access.\",\"annotations\":{\"title\":\"Confirm or take back a revision link\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"older\":{\"type\":\"string\",\"format\":\"uuid\"},\"linked\":{\"type\":\"boolean\"}},\"required\":[\"older\",\"linked\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "document-revision-list",
+   "domain": "review",
+   "summary": "List the revisions of a sheet",
+   "description": "Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review (`dueOn` open, `closedAt` closed, null none) and what it `brought`.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"document-revision-list\",\"domain\":\"review\",\"summary\":\"List the revisions of a sheet\",\"description\":\"Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review (`dueOn` open, `closedAt` closed, null none) and what it `brought`.\",\"annotations\":{\"title\":\"List the revisions of a sheet\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "document-revision-upload",
+   "domain": "review",
+   "summary": "Upload a file as the next revision of a sheet",
+   "description": "One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"document-revision-upload\",\"domain\":\"review\",\"summary\":\"Upload a file as the next revision of a sheet\",\"description\":\"One file in `files[0]`, kept under the sheet’s name. A title block older than the current one answers 409 `older_title_block` with both readings: ask the person, then send `olderRevision: accept`.\",\"annotations\":{\"title\":\"Upload a file as the next revision of a sheet\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"olderRevision\":{\"description\":\"Default warn.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
   },
   {
    "name": "document-rooms-keep",
@@ -1524,6 +1587,33 @@
    "describe": "{\"name\":\"drawing-calibration-withdraw\",\"domain\":\"review\",\"summary\":\"Withdraw a calibration of a PDF drawing\",\"description\":\"Withdraws one active calibration (id from drawing-calibration-list); its region is uncalibrated again, and the calibration it had superseded is not brought back. One that is not active is refused (409).\",\"annotations\":{\"title\":\"Withdraw a calibration of a PDF drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"calibrationId\":{\"type\":\"string\",\"description\":\"The calibration id, from drawing-calibration-list.\"}},\"required\":[\"id\",\"calibrationId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
+   "name": "drawing-review-change",
+   "domain": "review",
+   "summary": "Change or close the open review round",
+   "description": "Sets the due day, the note or who takes part (the whole list), or `close: true` ends the round.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"drawing-review-change\",\"domain\":\"review\",\"summary\":\"Change or close the open review round\",\"description\":\"Sets the due day, the note or who takes part (the whole list), or `close: true` ends the round.\",\"annotations\":{\"title\":\"Change or close the open review round\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"dueOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"type\":\"null\"}]},\"note\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},{\"type\":\"null\"}]},\"people\":{\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"personId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"role\":{\"type\":\"string\",\"enum\":[\"reviews\",\"drafts\",\"responds\",\"follows\"]},\"label\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":40},{\"type\":\"null\"}]}},\"required\":[\"personId\",\"role\"],\"additionalProperties\":false}},\"close\":{\"const\":true}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "drawing-review-get",
+   "domain": "review",
+   "summary": "Read the review round of a drawing",
+   "description": "The newest round on this sheet, open or closed: who takes part in which `role` (`reviews`, `drafts`, `responds`, `follows`), their responses, the due day and note. `review` is null before the first round.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"drawing-review-get\",\"domain\":\"review\",\"summary\":\"Read the review round of a drawing\",\"description\":\"The newest round on this sheet, open or closed: who takes part in which `role` (`reviews`, `drafts`, `responds`, `follows`), their responses, the due day and note. `review` is null before the first round.\",\"annotations\":{\"title\":\"Read the review round of a drawing\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "drawing-review-start",
+   "domain": "review",
+   "summary": "Start a review round on a drawing",
+   "description": "Opens a round on the current revision with the people taking part (ids from project-member-list, or a guest from review-guest-link-list) and an optional due day. Each is told. Refused while a round is open.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"drawing-review-start\",\"domain\":\"review\",\"summary\":\"Start a review round on a drawing\",\"description\":\"Opens a round on the current revision with the people taking part (ids from project-member-list, or a guest from review-guest-link-list) and an optional due day. Each is told. Refused while a round is open.\",\"annotations\":{\"title\":\"Start a review round on a drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"dueOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"type\":\"null\"}]},\"note\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},{\"type\":\"null\"}]},\"people\":{\"default\":[],\"maxItems\":40,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"personId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"role\":{\"type\":\"string\",\"enum\":[\"reviews\",\"drafts\",\"responds\",\"follows\"]},\"label\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":40},{\"type\":\"null\"}]}},\"required\":[\"personId\",\"role\"],\"additionalProperties\":false}}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "plan-check-cancel",
    "domain": "review",
    "summary": "Cancel a plan check, keeping what it found",
@@ -1616,11 +1706,11 @@
   {
    "name": "project-annotations-export",
    "domain": "review",
-   "summary": "Export a project’s open items as a minutes file",
-   "description": "The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.",
+   "summary": "Export a project’s open items as a file",
+   "description": "The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a project’s open items as a minutes file\",\"description\":\"The project’s open items as minutes: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.\",\"annotations\":{\"title\":\"Export a project’s open items as a minutes file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"planCheckId\":{\"description\":\"Only the findings of this plan check, from plan-check-list.\",\"type\":\"string\",\"format\":\"uuid\"},\"format\":{\"default\":\"pdf\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"project-annotations-export\",\"domain\":\"review\",\"summary\":\"Export a project’s open items as a file\",\"description\":\"The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.\",\"annotations\":{\"title\":\"Export a project’s open items as a file\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"status\":{\"default\":\"open\",\"type\":\"string\",\"enum\":[\"open\",\"proposed\",\"all-live\"]},\"assignee\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"due\":{\"type\":\"string\",\"enum\":[\"overdue\",\"soon\"]},\"order\":{\"default\":\"document\",\"type\":\"string\",\"enum\":[\"document\",\"due\"]},\"planCheckId\":{\"description\":\"Only the findings of this plan check, from plan-check-list.\",\"type\":\"string\",\"format\":\"uuid\"},\"format\":{\"default\":\"pdf\",\"type\":\"string\",\"enum\":[\"pdf\",\"docx\",\"md\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-room-schedule-compare",
@@ -1630,6 +1720,123 @@
    "readOnly": true,
    "destructive": false,
    "describe": "{\"name\":\"project-room-schedule-compare\",\"domain\":\"review\",\"summary\":\"Compare the rooms of floor plans with a room schedule\",\"description\":\"Reads the room stamps (number, name, printed area, floor finish) of this project's PDF plans and the rows of a room schedule (`scheduleId`: xlsx, csv or a PDF table) and matches them by room number, else by a unique name. Call it to check plans against a room schedule or area list. Answers matched rooms with a check per column (area within ±0.5 % or ±0.05 m², the larger), rooms only on the plans, rows only in the schedule, rooms whose stamp prints no area (with `measured`: the detected room's area, deciding only at a confirmed scale), and every page or file not read. Each plan room has its page and box (page shares). Read-only: record each deviation as a `defect` annotation on that plan at that box, with the schedule row as its `basis`. Document ids: a project document listing.\",\"annotations\":{\"title\":\"Compare the rooms of floor plans with a room schedule\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"plans\":{\"minItems\":1,\"maxItems\":8,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"A PDF floor plan of this project, from a project document listing.\"},\"pages\":{\"description\":\"1-based pages to read; every page when left out.\",\"minItems\":1,\"maxItems\":200,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2000}}},\"required\":[\"documentId\"],\"additionalProperties\":false},\"description\":\"The plans whose room stamps are compared.\"},\"scheduleId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The room schedule or area list of this project: an xlsx, csv or a PDF that prints a table.\"}},\"required\":[\"plans\",\"scheduleId\"],\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "review-guest-link-list",
+   "domain": "review",
+   "summary": "List the guest links of a drawing’s review",
+   "description": "Links of people outside the office to this sheet, newest first: guest, `state` (`active`, `expired`, `revoked`), end and last visit. Never the token.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-guest-link-list\",\"domain\":\"review\",\"summary\":\"List the guest links of a drawing’s review\",\"description\":\"Links of people outside the office to this sheet, newest first: guest, `state` (`active`, `expired`, `revoked`), end and last visit. Never the token.\",\"annotations\":{\"title\":\"List the guest links of a drawing’s review\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"description\":\"Default 50, max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":64}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-meeting-change",
+   "domain": "review",
+   "summary": "Change who is present, or end the meeting",
+   "description": "Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with review-minutes-save.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"review-meeting-change\",\"domain\":\"review\",\"summary\":\"Change who is present, or end the meeting\",\"description\":\"Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with review-minutes-save.\",\"annotations\":{\"title\":\"Change who is present, or end the meeting\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"present\":{\"maxItems\":60,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"end\":{\"const\":true}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "review-meeting-get",
+   "domain": "review",
+   "summary": "Read the meeting running on a drawing, and its past minutes",
+   "description": "The open meeting that walks this sheet, if any: the sheets, who is present, the items in walking order; and the minutes kept so far.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-meeting-get\",\"domain\":\"review\",\"summary\":\"Read the meeting running on a drawing, and its past minutes\",\"description\":\"The open meeting that walks this sheet, if any: the sheets, who is present, the items in walking order; and the minutes kept so far.\",\"annotations\":{\"title\":\"Read the meeting running on a drawing, and its past minutes\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-meeting-proposal-get",
+   "domain": "review",
+   "summary": "Propose the sheets and people for a meeting",
+   "description": "The sheets with open items in this project and the people in their rounds, as review-meeting-start would take them.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-meeting-proposal-get\",\"domain\":\"review\",\"summary\":\"Propose the sheets and people for a meeting\",\"description\":\"The sheets with open items in this project and the people in their rounds, as review-meeting-start would take them.\",\"annotations\":{\"title\":\"Propose the sheets and people for a meeting\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-meeting-record",
+   "domain": "review",
+   "summary": "Record what the meeting decided on an item",
+   "description": "The decision in words, and who takes the item by when, or `close: true`. Changes the item and goes into the minutes.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"review-meeting-record\",\"domain\":\"review\",\"summary\":\"Record what the meeting decided on an item\",\"description\":\"The decision in words, and who takes the item by when, or `close: true`. Changes the item and goes into the minutes.\",\"annotations\":{\"title\":\"Record what the meeting decided on an item\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotationId\":{\"type\":\"string\",\"format\":\"uuid\"},\"decision\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000},{\"type\":\"null\"}]},\"assigneeUserId\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},{\"type\":\"null\"}]},\"dueOn\":{\"anyOf\":[{\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},{\"type\":\"null\"}]},\"close\":{\"const\":true}},\"required\":[\"annotationId\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "review-meeting-start",
+   "domain": "review",
+   "summary": "Start a meeting that walks the open items",
+   "description": "Walks `documentIds` (default: the proposal) with who is `present`. Refused while one runs.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"review-meeting-start\",\"domain\":\"review\",\"summary\":\"Start a meeting that walks the open items\",\"description\":\"Walks `documentIds` (default: the proposal) with who is `present`. Refused while one runs.\",\"annotations\":{\"title\":\"Start a meeting that walks the open items\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"documentIds\":{\"minItems\":1,\"maxItems\":50,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"present\":{\"default\":[],\"maxItems\":60,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-minutes-bcf",
+   "domain": "review",
+   "summary": "Download kept minutes as BCF",
+   "description": "The items of one set of minutes as a BCF file, for a BIM tool.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-minutes-bcf\",\"domain\":\"review\",\"summary\":\"Download kept minutes as BCF\",\"description\":\"The items of one set of minutes as a BCF file, for a BIM tool.\",\"annotations\":{\"title\":\"Download kept minutes as BCF\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"minutesId\":{\"type\":\"string\",\"description\":\"The minutes id, from review-meeting-get `minutes`.\"}},\"required\":[\"id\",\"minutesId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-minutes-draft-get",
+   "domain": "review",
+   "summary": "Read the minutes the ended meeting would keep",
+   "description": "The minutes before they are kept; `copy: external` leaves out everything only the office sees.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-minutes-draft-get\",\"domain\":\"review\",\"summary\":\"Read the minutes the ended meeting would keep\",\"description\":\"The minutes before they are kept; `copy: external` leaves out everything only the office sees.\",\"annotations\":{\"title\":\"Read the minutes the ended meeting would keep\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"copy\":{\"default\":\"office\",\"type\":\"string\",\"enum\":[\"office\",\"external\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-minutes-get",
+   "domain": "review",
+   "summary": "Read kept minutes",
+   "description": "One kept set of minutes; `copy: external` leaves out everything only the office sees.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"review-minutes-get\",\"domain\":\"review\",\"summary\":\"Read kept minutes\",\"description\":\"One kept set of minutes; `copy: external` leaves out everything only the office sees.\",\"annotations\":{\"title\":\"Read kept minutes\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"},\"minutesId\":{\"type\":\"string\",\"description\":\"The minutes id, from review-meeting-get `minutes`.\"}},\"required\":[\"id\",\"minutesId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"copy\":{\"default\":\"office\",\"type\":\"string\",\"enum\":[\"office\",\"external\"]}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "review-minutes-save",
+   "domain": "review",
+   "summary": "Keep the minutes of the ended meeting",
+   "description": "Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"review-minutes-save\",\"domain\":\"review\",\"summary\":\"Keep the minutes of the ended meeting\",\"description\":\"Keeps the minutes with the chosen `contents`; with `send`, each person in `distribution` gets them.\",\"annotations\":{\"title\":\"Keep the minutes of the ended meeting\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"contents\":{\"default\":{\"open\":true,\"suggestions\":true,\"closed\":false,\"changes\":true,\"sheet\":true},\"type\":\"object\",\"properties\":{\"open\":{\"default\":true,\"type\":\"boolean\"},\"suggestions\":{\"default\":true,\"type\":\"boolean\"},\"closed\":{\"default\":false,\"type\":\"boolean\"},\"changes\":{\"default\":true,\"type\":\"boolean\"},\"sheet\":{\"default\":true,\"type\":\"boolean\"}}},\"distribution\":{\"default\":[],\"maxItems\":60,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"send\":{\"default\":false,\"type\":\"boolean\"}},\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "revision-change-align",
+   "domain": "review",
+   "summary": "Align two revisions of a drawing by two points",
+   "description": "When the two revisions could not be laid over each other: two matching points on `page`, in each (0 to 1 of the page). The differences are found again in the background.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"revision-change-align\",\"domain\":\"review\",\"summary\":\"Align two revisions of a drawing by two points\",\"description\":\"When the two revisions could not be laid over each other: two matching points on `page`, in each (0 to 1 of the page). The differences are found again in the background.\",\"annotations\":{\"title\":\"Align two revisions of a drawing by two points\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12},\"older\":{\"type\":\"array\",\"prefixItems\":[{\"type\":\"array\",\"prefixItems\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"number\",\"minimum\":0,\"maximum\":1}],\"minItems\":2,\"maxItems\":2},{\"type\":\"array\",\"prefixItems\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"number\",\"minimum\":0,\"maximum\":1}],\"minItems\":2,\"maxItems\":2}],\"minItems\":2,\"maxItems\":2},\"newer\":{\"type\":\"array\",\"prefixItems\":[{\"type\":\"array\",\"prefixItems\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"number\",\"minimum\":0,\"maximum\":1}],\"minItems\":2,\"maxItems\":2},{\"type\":\"array\",\"prefixItems\":[{\"type\":\"number\",\"minimum\":0,\"maximum\":1},{\"type\":\"number\",\"minimum\":0,\"maximum\":1}],\"minItems\":2,\"maxItems\":2}],\"minItems\":2,\"maxItems\":2}},\"required\":[\"page\",\"older\",\"newer\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "revision-change-note",
+   "domain": "review",
+   "summary": "Note that you have seen changes on a drawing",
+   "description": "Notes the change items in `annotationIds` as seen. With `bulk`, a change in a guarded place is left in `needsALook`; `group` keeps a whole area or kind as one note.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"revision-change-note\",\"domain\":\"review\",\"summary\":\"Note that you have seen changes on a drawing\",\"description\":\"Notes the change items in `annotationIds` as seen. With `bulk`, a change in a guarded place is left in `needsALook`; `group` keeps a whole area or kind as one note.\",\"annotations\":{\"title\":\"Note that you have seen changes on a drawing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"annotationIds\":{\"minItems\":1,\"maxItems\":500,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}},\"bulk\":{\"default\":false,\"type\":\"boolean\"},\"group\":{\"type\":\"object\",\"properties\":{\"by\":{\"type\":\"string\",\"enum\":[\"area\",\"kind\"]},\"label\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":60}},\"required\":[\"by\",\"label\"],\"additionalProperties\":false}},\"required\":[\"annotationIds\"],\"additionalProperties\":false},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "revision-changes-get",
+   "domain": "review",
+   "summary": "List what changed on a drawing since the revision before",
+   "description": "How the current revision was compared with the one before: each comparison’s alignment and state, and the notes kept for a whole area or kind. The differences themselves are items of `kind: change` in annotation-list.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"revision-changes-get\",\"domain\":\"review\",\"summary\":\"List what changed on a drawing since the revision before\",\"description\":\"How the current revision was compared with the one before: each comparison’s alignment and state, and the notes kept for a whole area or kind. The differences themselves are items of `kind: change` in annotation-list.\",\"annotations\":{\"title\":\"List what changed on a drawing since the revision before\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from a project document listing or workspace-search.\"}},\"required\":[\"id\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "site-photo-check",
@@ -2469,6 +2676,24 @@
    "describe": "{\"name\":\"site-resolve\",\"domain\":\"knowledge\",\"summary\":\"Resolve a site address against official registers\",\"description\":\"Looks a typed address (`q`) up in the official address registers hosted here (Austria: BEV); nothing leaves to a third party. `verified`: exactly one register address; `site` has country, `state`, `municipality`, the territory `chain` and the competent `authority` (`decided`, or `undetermined` with a reason). `unverified`: a `reason` and up to 8 `candidates` to ask the person about; never treat it as placed. Then project-site-set with an `addressId`.\",\"annotations\":{\"title\":\"Resolve a site address against official registers\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"q\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":200,\"description\":\"The address as typed.\"}},\"required\":[\"q\"]}},\"additionalProperties\":false,\"required\":[\"query\"]}}"
   },
   {
+   "name": "annotation-viewpoint-get",
+   "domain": "bim",
+   "summary": "Read the view a mark on a building model was set in",
+   "description": "Camera, section planes, selected and hidden elements (GlobalIds) and pin of a model mark, in IFC world metres, Z up.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-viewpoint-get\",\"domain\":\"bim\",\"summary\":\"Read the view a mark on a building model was set in\",\"description\":\"Camera, section planes, selected and hidden elements (GlobalIds) and pin of a model mark, in IFC world metres, Z up.\",\"annotations\":{\"title\":\"Read the view a mark on a building model was set in\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id of a building model (.ifc), from a project document listing or bim-model-list.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The id of a mark on the model, from annotation-list (anchor `view`).\"}},\"required\":[\"id\",\"annotationId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"id\":{\"description\":\"One view of the mark by its id; omitted: its newest.\",\"type\":\"string\",\"format\":\"uuid\"},\"all\":{\"description\":\"`1`: every view of the mark, newest first, instead of one.\",\"const\":\"1\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "annotation-viewpoint-snapshot-get",
+   "domain": "bim",
+   "summary": "See the picture of a mark’s view on a building model",
+   "description": "The JPEG or PNG of the view; 404 when it has none.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"annotation-viewpoint-snapshot-get\",\"domain\":\"bim\",\"summary\":\"See the picture of a mark’s view on a building model\",\"description\":\"The JPEG or PNG of the view; 404 when it has none.\",\"annotations\":{\"title\":\"See the picture of a mark’s view on a building model\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id of a building model (.ifc), from a project document listing or bim-model-list.\"},\"annotationId\":{\"type\":\"string\",\"description\":\"The id of a mark on the model, from annotation-list (anchor `view`).\"}},\"required\":[\"id\",\"annotationId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"id\":{\"description\":\"The view whose picture to read; omitted: the newest view.\",\"type\":\"string\",\"format\":\"uuid\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
    "name": "bim-check-confirm",
    "domain": "bim",
    "summary": "Confirm an OIB rule for a model revision",
@@ -2539,6 +2764,24 @@
    "readOnly": false,
    "destructive": false,
    "describe": "{\"name\":\"diagram-file\",\"domain\":\"bim\",\"summary\":\"File a drawn diagram into a project\",\"description\":\"File a diagram as documents of the project: the `svg` and its `source` (mermaid or excalidraw), a `title`, and `runId`, an id unique to this diagram: derive it from the answer it was drawn in and the diagram source, so two diagrams in one answer get two ids. Filing again with the same `runId` files nothing twice and returns the existing files. Optionally `answerId`, the answer the diagram came from, which links the filing to that answer's trace, and `edited: true` when a person reworked the drawing, so the files name both authors. Returns `{ svg, pdf }`, `pdf` null when only the SVG landed. The chat it comes from is set by the server, so restricted-folder rules apply. Needs project:documents:write and project:documents:generate.\",\"annotations\":{\"title\":\"File a drawn diagram into a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200,\"description\":\"Unique to this diagram, derived from the answer it was drawn in and its source; the same runId files nothing twice\"},\"title\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"sourceKind\":{\"type\":\"string\",\"enum\":[\"mermaid\",\"excalidraw\"]},\"source\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":524288},\"svg\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":1048576},\"conversationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"answerId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"edited\":{\"description\":\"True when a person edited the drawing before filing it; the files then name both authors\",\"type\":\"boolean\"}},\"required\":[\"runId\",\"title\",\"sourceKind\",\"source\",\"svg\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+  },
+  {
+   "name": "model-marks-bcf-export",
+   "domain": "bim",
+   "summary": "Download the marks on a building model as BCF",
+   "description": "A .bcfzip for Revit, ArchiCAD or Solibri: a topic per mark, replies as comments, views with pictures. Proposed marks stay out.",
+   "readOnly": true,
+   "destructive": false,
+   "describe": "{\"name\":\"model-marks-bcf-export\",\"domain\":\"bim\",\"summary\":\"Download the marks on a building model as BCF\",\"description\":\"A .bcfzip for Revit, ArchiCAD or Solibri: a topic per mark, replies as comments, views with pictures. Proposed marks stay out.\",\"annotations\":{\"title\":\"Download the marks on a building model as BCF\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id of a building model (.ifc), from a project document listing or bim-model-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"version\":{\"default\":\"2.1\",\"description\":\"2.1 is read by most tools. 3.0 needs a camera on every view, so a view that frames its elements without one stays out of it.\",\"type\":\"string\",\"enum\":[\"2.1\",\"3.0\"]},\"scope\":{\"default\":\"open\",\"description\":\"open: the open marks; all: resolved and dismissed too.\",\"type\":\"string\",\"enum\":[\"open\",\"all\"]}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+  },
+  {
+   "name": "model-marks-bcf-import",
+   "domain": "bim",
+   "summary": "Bring the topics of a BCF file onto a building model",
+   "description": "BCF 2.0 to 3.0: each topic with a view becomes a mark, comments become replies. A topic already here gains only what it lacks; answers per topic what happened. Send the file, or a BCF document of the project as fields.sourceDocumentId.",
+   "readOnly": false,
+   "destructive": false,
+   "describe": "{\"name\":\"model-marks-bcf-import\",\"domain\":\"bim\",\"summary\":\"Bring the topics of a BCF file onto a building model\",\"description\":\"BCF 2.0 to 3.0: each topic with a view becomes a mark, comments become replies. A topic already here gains only what it lacks; answers per topic what happened. Send the file, or a BCF document of the project as fields.sourceDocumentId.\",\"annotations\":{\"title\":\"Bring the topics of a BCF file onto a building model\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id of a building model (.ifc), from a project document listing or bim-model-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"description\":\"The file to upload, unless a field names one.\",\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]}},\"fields\":{\"type\":\"object\",\"properties\":{\"sourceDocumentId\":{\"description\":\"A .bcfzip document id (document-list), instead of a file.\",\"type\":\"string\",\"minLength\":1,\"maxLength\":100}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "office-conventions-decide",
@@ -2656,11 +2899,11 @@
    "project-intake-building",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
+   "base-knowledge-edition-add",
    "task-run-document-add",
-   "organization-member-list",
-   "project-profile-patch"
+   "project-profile-patch",
+   "organization-member-list"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-person-add",
@@ -2668,17 +2911,17 @@
    "project-intake-building",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
+   "base-knowledge-edition-add",
    "task-run-document-add",
-   "organization-member-list",
-   "project-profile-patch"
+   "project-profile-patch",
+   "organization-member-list"
   ],
   "list project members": [
    "project-member-list",
    "organization-member-list",
-   "inbound-mail-list",
    "project-person-add",
+   "inbound-mail-list",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
@@ -2690,8 +2933,8 @@
    "project-member-list",
    "organization-member-list",
    "project-record-get",
-   "inbound-mail-list",
    "project-person-add",
+   "inbound-mail-list",
    "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
@@ -2749,11 +2992,12 @@
   "inbox unread": [
    "inbox-list",
    "inbox-summary-get",
+   "conversation-message-add",
+   "mention-request-release",
    "project-intake-start",
    "project-root-sort-get",
-   "conversation-list",
-   "conversation-message-add",
-   "mention-request-release"
+   "document-revision-list",
+   "conversation-list"
   ],
   "ungelesene Nachrichten im Eingang": [
    "inbox-list",
@@ -2853,39 +3097,39 @@
   ],
   "Fassungen eines Dokuments": [
    "document-version-list",
-   "document-revision-link-set",
-   "document-revision-candidates",
-   "document-revision-compare",
    "document-version-approve",
    "document-version-content-get",
    "document-version-content-replace",
    "document-version-diff",
    "document-version-fork",
-   "document-version-get"
+   "document-version-get",
+   "document-version-publish",
+   "document-version-submit",
+   "document-revision-link-set"
   ],
   "request review release": [
    "mention-request-release",
    "document-quarantine-allow-request",
    "document-version-request-changes",
    "document-version-submit",
-   "document-review-list",
-   "document-version-reviewer-list",
    "conversation-awaiting-get",
    "release-note-list",
-   "document-quarantine-get",
-   "base-knowledge-report"
+   "document-review-list",
+   "document-version-reviewer-list",
+   "drawing-review-get",
+   "drawing-review-start"
   ],
   "Freigabe anfordern": [
    "document-version-approve",
    "document-review-list",
    "document-version-reviewer-list",
+   "drawing-review-get",
+   "drawing-review-start",
    "document-version-publish",
-   "project-intake-complete",
-   "document-quarantine-allow-request",
-   "document-version-reject",
-   "document-version-request-changes",
-   "document-version-submit",
-   "task-run-review"
+   "drawing-review-change",
+   "review-guest-link-list",
+   "review-meeting-change",
+   "review-meeting-proposal-get"
   ],
   "project memory": [
    "project-memory-list",
@@ -2916,24 +3160,24 @@
    "annotation-list",
    "site-photo-proposal-decide",
    "proposal-get",
+   "review-meeting-proposal-get",
    "plan-check-create",
    "project-list",
    "project-member-list",
    "document-list",
-   "quarantine-list",
-   "office-shelf-folder-list"
+   "quarantine-list"
   ],
   "offene Vorschläge": [
    "site-photo-proposal-decide",
    "proposal-get",
    "proposal-list",
+   "review-meeting-proposal-get",
    "project-cleanup-confirm",
    "project-cleanup-propose",
    "annotation-list",
    "plan-check-create",
-   "conversation-message-update",
-   "base-knowledge-recognize",
-   "base-knowledge-update"
+   "review-meeting-start",
+   "conversation-message-update"
   ],
   "assign document responsible": [
    "assignment-candidate-list",
@@ -2956,26 +3200,26 @@
   "annotation reply": [
    "annotation-reply-delete",
    "annotation-reply-update",
+   "annotation-photo-get",
    "annotation-list",
    "annotation-get",
    "document-annotations-export",
    "annotation-batch-create",
    "feedback-thread-reply",
    "annotation-set-aside",
-   "project-annotation-list",
-   "project-annotations-export"
+   "project-annotation-list"
   ],
   "Anmerkung beantworten": [
    "annotation-get",
    "annotation-list",
+   "annotation-photo-get",
    "document-annotations-export",
    "annotation-batch-create",
    "annotation-reply-delete",
    "annotation-reply-update",
    "annotation-set-aside",
    "project-annotation-list",
-   "project-annotations-export",
-   "annotation-recheck"
+   "project-annotations-export"
   ],
   "conversation share": [
    "conversation-create",

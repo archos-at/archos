@@ -156,6 +156,10 @@ specs). Each listed file carries a `RLS_SUITE_REQUIRED` guard so the CI job
 fails if the database goes missing instead of skipping green; CI sets that
 variable (`.github/workflows/ci.yml`), the script does not, so a local run can
 still skip green.
+The suites run in groups at once, each group that shares state with another
+(a territory it releases, a queue it sweeps) on its own `CREATE DATABASE … TEMPLATE grid_app`
+copy taken before any suite writes: 117 s serial became 63 s on 2026-12-03. A new
+suite that releases a territory or sweeps a whole table gets its own step there.
 The script takes the newest server binaries under `/usr/lib/postgresql` (or
 `PGBIN`): production runs 17, Ubuntu and `ubuntu-latest` ship 16, and the dev
 cluster's CI runners carry 17 (`deploy/ci-runner/Dockerfile`).
@@ -238,7 +242,7 @@ The mechanics behind those tasks, each a reason a flag is there:
 - **The packages run with `--dist loadfile`**, so a file's Qdrant collections and module fixtures stay on one worker. The database suites run serially: every test drops and recreates the same tables in one scratch database.
 - **Coverage instrumentation** costs the core suite 30 s (168 s against 138 s, 2026-11-10) for a 65 % gate it clears at 93 %, so the fast paths leave it off.
 - **`be:test:harness`** runs on workers: 16 s serial against 9 s on four (2026-11-10).
-- **The UI shards** each write a blob report to an explicit `--outputFile` named for the shard (`.vitest-reports/blob-1-8.json` for the first of eight), so the shards of one local run sit side by side in one directory, where a fixed name would overwrite the rest. The default reporter and, on Actions, the `github-actions` reporter are named beside it, because Vitest adds the latter only when no reporter is named. CI runs each shard with `COVERAGE=false` and uploads and merges nothing, since nothing gates on UI coverage. Locally, coverage is collected per shard (a shard loads only its slice of the app) and `workspace:test:merge` stitches the blobs together with `--merge-reports=.vitest-reports`.
+- **The UI shards** each write a blob report to an explicit `--outputFile` named for the shard (`.vitest-reports/blob-1-4.json` for the first of four), so the shards of one local run sit side by side in one directory, where a fixed name would overwrite the rest. The default reporter and, on Actions, the `github-actions` reporter are named beside it, because Vitest adds the latter only when no reporter is named. CI runs each shard with `COVERAGE=false` and uploads and merges nothing, since nothing gates on UI coverage. Locally, coverage is collected per shard (a shard loads only its slice of the app) and `workspace:test:merge` stitches the blobs together with `--merge-reports=.vitest-reports`.
 - **`ifc-spatial-py` runs with `--dist loadfile`** too: its modules build their IFC models in module-scoped fixtures.
 
 What decides which jobs run (a pull request against its base, a push against the

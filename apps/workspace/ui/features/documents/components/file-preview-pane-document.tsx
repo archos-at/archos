@@ -22,11 +22,15 @@ import { InlineMarkPeek } from './inline-mark-peek'
 
 import { PageMock, PeekPanel, PeekStage } from './file-preview-peek'
 
+import { BcfFileActions } from '@/features/bim'
+import { isBcfFilename } from '@/lib/bim/types'
+
 import { IfcFilePreview } from './file-preview-pane-lazy'
 import type { FilePreviewController } from './use-file-preview-controller'
 
 export function FilePreviewDocumentPanel({ controller }: { controller: FilePreviewController }) {
-  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const { actions, annotateLead, canPreview, drawingTools, file, findSimilar, handlePdfFailed, inlineViewer, isHeld, isHtmlView, isLoading, isModel, isOfficeRendition, isTextual, kind, linkedLocus, loadPreview, openReview, pdfInWell, peekView, peeking, previewFailed, previewFailures, previewGone, previewImageUrl, previewText, previewUrl, projectId, reader, review, scope, showModels, shownFinding, shownPage, shownType, sideways, t, viewerTarget, wellHostsViewer, wellRef } = controller
+  const bcfProject = isBcfFilename(file.filename) && showModels && scope !== 'officeShelf' ? projectId : null
   return (
     <>
           {/* Left: live preview, or a decorative page mock while loading / when
@@ -72,6 +76,18 @@ export function FilePreviewDocumentPanel({ controller }: { controller: FilePrevi
                   projectId={projectId}
                   canOpenWorkspace={showModels}
                   className="size-full"
+                />
+              ) : bcfProject ? (
+                <PageMock
+                  kind={kind}
+                  action={
+                    <BcfFileActions
+                      projectId={bcfProject}
+                      documentId={file.id}
+                      onDownload={() => void actions.download()}
+                      downloading={actions.isDownloading}
+                    />
+                  }
                 />
               ) : isHtmlView ? (
                 <div

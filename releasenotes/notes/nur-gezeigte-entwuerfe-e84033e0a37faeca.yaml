@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-01
 fixes:
   - >
     Files {productName} only works with, such as data it sets aside while

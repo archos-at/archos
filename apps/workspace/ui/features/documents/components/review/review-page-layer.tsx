@@ -29,6 +29,9 @@ import { PageCompany } from './review-page-layer/page-company'
 import { isKeptMeasure, MeasureLayer } from './measure/measure-layer'
 import { boxOfPoints, type PagePoint } from '@/lib/annotations/measure-shapes'
 import { PageMarks } from './review-page-layer/page-marks'
+import { SheetMenu, useMenuSpot, type SheetMenuHost } from './review-page-layer/sheet-menu'
+import { focusDots, waitsOn } from '../../lib/review-balls'
+import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
 
@@ -169,9 +172,12 @@ export function ReviewPageLayer({
   renderAsk,
   blocked = false,
   dimmed = false,
+  menu = null,
 }: {
   page: number
   review: DocumentReview
+  /** The right-click menus on the paper and on a pin (v13). */
+  menu?: SheetMenuHost | null
   blocked?: boolean
   dimmed?: boolean
   focused: boolean
@@ -190,7 +196,7 @@ export function ReviewPageLayer({
     start: null,
     cancelled: false,
   })
-  const { annotations, tool, draft, selectedId, hoveredId, room, filter, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
+  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
   const { sendCursor, sendDraft } = room
   const selfUserId = room.self?.userId ?? null
   const highlights = useStoreSelector(
@@ -199,6 +205,7 @@ export function ReviewPageLayer({
     sameItems
   )
   const selections = usePeerSelections(room, selfUserId)
+  const menuSpot = useMenuSpot(layerRef, page, review, menu !== null && focused && !blocked && !dimmed)
 
   useEffect(() => {
     const node = layerRef.current
@@ -230,6 +237,7 @@ export function ReviewPageLayer({
     }
   }, [page, sendCursor, tool])
 
+  const older = !review.revisions.isCurrent
   const marks = useMemo(
     () =>
       annotations.filter(
@@ -237,17 +245,27 @@ export function ReviewPageLayer({
           annotation.page === page &&
           annotation.onCurrentRevision &&
           (annotation.id === selectedId ||
-            ((isLive(annotation) || (focused && filter === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
+            ((older || isLive(annotation) || (focused && focus === 'closed')) && showsUnderFindingFilter(annotation, findingFilter)))
       ),
-    [annotations, page, focused, filter, selectedId, findingFilter]
+    [annotations, page, older, focused, focus, selectedId, findingFilter]
   )
   const ghosts = useMemo(
     () =>
-      focused && filter === 'open'
+      focused && focus !== 'closed'
         ? annotations.filter((annotation) => annotation.page === page && isGhostMark(annotation, review.documentId))
         : [],
-    [annotations, page, focused, filter, review.documentId]
+    [annotations, page, focused, focus, review.documentId]
   )
+  const { lensOn, changes } = review.revisionChanges
+  const inLens = useMemo(() => {
+    if (older || !lensOn || !changes) return null
+    const reader = { me: selfUserId, canDecide: review.canAnnotate }
+    return new Set([...touchedIds(annotations, changes), ...annotations.filter((annotation) => waitsOn(annotation, reader)).map((annotation) => annotation.id)])
+  }, [older, lensOn, changes, annotations, selfUserId, review.canAnnotate])
+  const inFocus = useMemo(() => {
+    if (!focused || older) return null
+    return focusDots(focus) ? new Set(listed.map((annotation) => annotation.id)) : inLens
+  }, [focused, older, focus, listed, inLens])
   const agentThinking = agent.asks.some((ask) => ask.status === 'thinking')
   const onPin = useCallback(
     (annotationId: string, byKeyboard: boolean) => {
@@ -381,6 +399,7 @@ export function ReviewPageLayer({
       <PageMarks
         marks={ghosts}
         ghost
+        inFocus={inFocus}
         unread={unread}
         focused={focused}
         selectedId={selectedId}
@@ -391,15 +410,30 @@ export function ReviewPageLayer({
       />
       <PageMarks
         marks={pins}
+        inFocus={inFocus}
         unread={unread}
         focused={focused}
         selectedId={selectedId}
         hoveredId={hoveredId}
         selections={selections}
+        readerId={selfUserId}
+        canDecide={review.canAnnotate}
+        size={size}
         onPin={onPin}
         onHover={hover}
       />
 
+      {menu && menuSpot.spot && (
+        <SheetMenu
+          spot={menuSpot.spot}
+          review={review}
+          host={menu}
+          size={size}
+          onClose={() => menuSpot.setSpot(null)}
+          onOpen={(annotationId) => onPin(annotationId, false)}
+          onMeasureFrom={menuSpot.measureFrom}
+        />
+      )}
       {drag && (
         <span
           aria-hidden

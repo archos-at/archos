@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-04
 operators:
   - >
     Platform operators can set each organization's monthly allowance directly

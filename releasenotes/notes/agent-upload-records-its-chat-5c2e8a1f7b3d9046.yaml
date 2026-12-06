@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-11-24
 operators:
   - >
     A file the agent uploads from a chat now records that chat on its version,

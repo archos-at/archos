@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-12-01
 fixes:
   - >
     ARCHOS runs scripts again: it can build files such as a PDF or a

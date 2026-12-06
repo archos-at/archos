@@ -170,6 +170,7 @@ let calibrated = 0
 const unscaled = () =>
   calibrated === 0 && typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scale') === 'none'
 const CALIBRATED_SCALE = { ...TAPE_TARGETS.scales[0], state: 'verified' as const, source: 'calibration' as const }
+const slowRead = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('slowRead') === '1'
 const scanned = () => typeof window !== 'undefined' && new URL(window.location.href).searchParams.get('scan') === '1'
 const NO_SCALE = {
   code: 'uncalibrated',
@@ -207,16 +208,35 @@ export const tapeFetch = (inner: typeof fetch) => {
     }
     if (url.endsWith(`${root}/measure`) && method === 'POST') {
       const { operation, points, what } = JSON.parse(String(init?.body)) as { operation: string; points: PagePoint[]; what?: string }
-      await new Promise((resolve) => setTimeout(resolve, 450))
+      const readsPage = operation === 'count' && points.length === 0 && !what
+      await new Promise((resolve) => setTimeout(resolve, readsPage && slowRead() ? 4000 : 450))
       if (operation === 'count') return json({ count: counted(points, what ?? null) })
       if (operation === 'rooms_detected') return json({ rooms: detectedRooms(measured, !unscaled() && !scanned()) })
       if (unscaled()) return json({ noNumber: NO_SCALE })
       if (operation === 'room') {
         const outline = roomAt(points[0])
         if (!outline) return json({ noNumber: { ...NO_SCALE, code: 'no_room', reason: 'no closed room was found' } })
-        return json({ measurement: { ...measured('area', outline), room: roomNameAt(points[0]) } })
+        const area = measured('area', outline)
+        const judgements = [
+          { kind: 'annexes', count: 1, otherwise: area.value - 1.6, widestM: null },
+          { kind: 'wide_openings', count: 1, otherwise: null, widestM: 1.45 },
+        ]
+        return json({ measurement: { ...area, room: roomNameAt(points[0]), judgements } })
       }
       return json({ measurement: measured(operation, points) })
+    }
+    if (url.endsWith(`${root}/rooms`) && method === 'POST') {
+      await seedOnce()
+      const { rooms } = JSON.parse(String(init?.body)) as { rooms: { index: number; body: string }[] }
+      const outlines = detectedRooms(measured).rooms
+      const created = await Promise.all(
+        rooms.flatMap(({ index, body }) => {
+          const points = outlines[index]?.points
+          return points ? [inner(`${root}/annotations`, { method: 'POST', body: JSON.stringify(seed('polygon', body, points)) })] : []
+        })
+      )
+      const ids = await Promise.all(created.map(async (response) => ((await response.json()) as { annotation: AnnotationView }).annotation.id))
+      return json({ kept: ids.length, annotationIds: ids, skipped: [] })
     }
     if (url.startsWith('/api/documents?projectId=')) return json({ documents: SCHEDULE_FILES, nextCursor: null })
     if (url.includes('/room-schedule-compare') && method === 'POST') {

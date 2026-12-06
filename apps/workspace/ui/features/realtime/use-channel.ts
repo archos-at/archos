@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { rememberInks } from '@/lib/person-inks/known'
 import type { RealtimeSelf, UpstreamBase } from '@/lib/realtime/types'
 import {
   getRealtimeConnection,
@@ -211,6 +212,7 @@ export function useChannel<E extends PeerEvent, S = undefined>(
       onDrop: () => setStatus('offline'),
       onFrame: (next) => {
         if (next.kind === 'welcome') {
+          rememberInks([[next.self.userId, next.self.ink]])
           setSelf(next.self)
           setStatus('live')
           return

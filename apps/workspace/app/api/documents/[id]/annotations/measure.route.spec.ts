@@ -1,3 +1,4 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const flags = vi.hoisted(() => ({ measuring: true }))
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
@@ -62,6 +64,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { GET as list, POST as create } from './route'
 import { PATCH as patch } from './[annotationId]/route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 const run = async (path: string, init?: RequestInit) => {
   const url = new URL(path, 'https://app.test')
@@ -84,6 +87,8 @@ const DOC = {
 } as Partial<Document> as Document
 
 const RECORD: AnnotationRecord = {
+  ...noRoundFacts(),
+  ...onAPage(),
   id: 'ann_1',
   organizationId: 'org_1',
   documentId: 'doc_1',
@@ -288,7 +293,8 @@ describe('a measurement the agent sets', () => {
           expect.objectContaining({ shape: 'line', reading: KEPT }),
           expect.objectContaining({ shape: 'point', reading: null, points: null }),
         ],
-      })
+      }),
+      expect.any(Function)
     )
   })
 

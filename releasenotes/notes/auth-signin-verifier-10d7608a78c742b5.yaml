@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-25
 fixes:
   - >
     Signing in no longer bounces between Piloti and the login page. If a sign-in

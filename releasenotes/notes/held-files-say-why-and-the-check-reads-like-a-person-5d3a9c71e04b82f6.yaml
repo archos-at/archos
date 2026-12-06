@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-10-16
 improvements:
   - >
     A file the content check holds back now says why: whose rule it is, which

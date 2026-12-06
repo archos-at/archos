@@ -15,6 +15,7 @@ vi.mock('@/lib/documents/document-storage-keys', () => ({
 }))
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
+vi.mock('@/lib/drawing-symbol-sorting/page-read', () => ({ symbolSortingOfPage: vi.fn() }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ admitPersonalShelf: vi.fn(async () => []) }))
 
 vi.mock('@/lib/conversations/restricted-use', () => ({
@@ -31,6 +32,7 @@ import { drawableRestrictedCollections } from '@/lib/conversations/restricted-us
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
+import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { ConflictError } from '@/lib/api/errors'
 import {
   findDocumentImageStorageKey,
@@ -425,11 +427,16 @@ describe('GET /api/internal/document-file', () => {
       page: 2,
       referenceSize: null,
     }
+    const SORTING = {
+      kinds: [{ name: 'Steckdose', looks: 'a circle', role: 'counted' as const }],
+      groups: [{ fingerprint: 'fp-a', nothing: 0.1, shares: { Steckdose: 0.9 } }],
+    }
     const query = '?collection=proj_1&filename=plan.png&calibrationsPage=2'
 
     beforeEach(() => {
       vi.mocked(findDocumentStorageKey).mockResolvedValue(VERSIONED)
       vi.mocked(activeCalibrationsOfPage).mockResolvedValue([CALIBRATION])
+      vi.mocked(symbolSortingOfPage).mockResolvedValue(SORTING)
     })
 
     it('carries the active calibrations of that page of the version, in the signed organization', async () => {
@@ -442,22 +449,42 @@ describe('GET /api/internal/document-file', () => {
       ])
     })
 
+    // The agent's sorting of the page's symbols into the kinds it names (migration 0296), kept per version.
+    it('carries the stored symbol sorting of that page of the version beside them', async () => {
+      const res = await GET(request(query, 'test-token', envelope()))
+      expect(await res.json()).toMatchObject({ symbolSorting: SORTING })
+      expect(vi.mocked(symbolSortingOfPage).mock.calls[0]).toEqual([
+        'org_1',
+        { documentId: VERSIONED.id, versionId: VERSIONED.versionId, page: 2 },
+      ])
+    })
+
+    it('carries a null sorting where none is stored', async () => {
+      vi.mocked(symbolSortingOfPage).mockResolvedValue(null)
+      const res = await GET(request(query, 'test-token', envelope()))
+      expect(await res.json()).toMatchObject({ calibrations: [CALIBRATION], symbolSorting: null })
+    })
+
     it('carries none without an envelope, and reads none', async () => {
       const res = await GET(request(query))
-      expect(await res.json()).toMatchObject({ calibrations: [] })
+      expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()
+      expect(symbolSortingOfPage).not.toHaveBeenCalled()
     })
 
     it('carries none for a document with no version row', async () => {
       vi.mocked(findDocumentStorageKey).mockResolvedValue(STORED)
       const res = await GET(request(query, 'test-token', envelope()))
-      expect(await res.json()).toMatchObject({ calibrations: [] })
+      expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()
+      expect(symbolSortingOfPage).not.toHaveBeenCalled()
     })
 
-    it('leaves the field out when the query does not ask', async () => {
+    it('leaves the fields out when the query does not ask', async () => {
       const res = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
-      expect(await res.json()).not.toHaveProperty('calibrations')
+      const answered = await res.json()
+      expect(answered).not.toHaveProperty('calibrations')
+      expect(answered).not.toHaveProperty('symbolSorting')
     })
 
     it('400s a page below 1 or not a whole number', async () => {

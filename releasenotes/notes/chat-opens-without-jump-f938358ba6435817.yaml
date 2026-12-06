@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     When a chat has loaded, the greeting and the input no longer drop into

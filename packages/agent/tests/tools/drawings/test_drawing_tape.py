@@ -241,6 +241,7 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
     assert len(data["points"]) == 4 and data["room"] == ["Wohnen"]
     assert data["printedCheck"] == {"text": "12,00 m2", "agrees": True}
+    assert data["judgements"] == []
     assert measure_register.shape_of(measured).quantity == "area"
 
 

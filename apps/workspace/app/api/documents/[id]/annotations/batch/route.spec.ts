@@ -1,9 +1,11 @@
+import { onAPage } from '@/lib/annotations/anchor-facts'
 /**
  * @vitest-environment node
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
@@ -60,6 +62,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 
 import { POST } from './route'
+import { noRoundFacts } from '@/lib/annotations/round-facts'
 
 const run = async (path: string, init?: RequestInit) => {
   const id = decodeURIComponent(/^\/api\/documents\/([^/]+)\/annotations\/batch$/.exec(path)?.[1] ?? '')
@@ -76,6 +79,8 @@ const DOC = {
 } as Partial<Document> as Document
 
 const record = (id: string, number: number, values: Partial<AnnotationRecord>): AnnotationRecord => ({
+  ...noRoundFacts(),
+  ...onAPage(),
   id,
   organizationId: 'org_1',
   documentId: 'doc_1',

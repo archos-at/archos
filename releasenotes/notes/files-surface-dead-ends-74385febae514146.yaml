@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-08-20
 fixes:
   - >
     A search over your files or the Archiv that failed to run, for instance

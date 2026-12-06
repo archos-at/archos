@@ -254,6 +254,7 @@ packages:
     - 'js:remark-gfm'
     - 'js:remark-math'
     - 'js:roughjs'
+    - 'js:saxes'
     - 'js:server-only'
     - 'js:sonner'
     - 'js:structured-headers'

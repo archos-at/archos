@@ -50,7 +50,7 @@ import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { bimExtractPayloadSchema, officeRenditionPayloadSchema, type JobAttempt } from '@/lib/jobs-queue/types'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { RenditionFailedError, ensureRendition, isRenditionEnabled } from './rendition'
-import { findDocumentInOrg, markDocumentIngestFailed, markDocumentProcessing, setDocumentIngestJob } from './repository'
+import { findDocumentInOrg, markDocumentIngestFailed, markDocumentNotIndexed, markDocumentProcessing, setDocumentIngestJob } from './repository'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { internalRead } from '@/lib/documents/document-reader'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
@@ -478,6 +478,19 @@ describe('an office file is converted, by a job, before it is ingested', () => {
     await expect(dispatchDocument(input('bericht.docx'))).rejects.toThrow(/must not be indexed/)
     expect(markDocumentProcessing).not.toHaveBeenCalled()
     expect(ensureRendition).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('a BCF file is filed beside the models, never read', () => {
+  it.each(['Koordination KW49.bcfzip', 'clash-report.BCF'])('stores %s with no ingest and no job', async (filename) => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ authoredBy: 'user', filename, contentType: 'application/zip' }))
+
+    await expect(dispatchDocument(input(filename))).resolves.toEqual({ jobId: null, status: 'stored' })
+
+    expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc-1', 'org-1')
+    expect(markDocumentProcessing).not.toHaveBeenCalled()
+    expect(enqueueJob).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-02
 features:
   - >
     A view {productName} draws in an answer can offer the natural next question, such as what a

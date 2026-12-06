@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-11-20
 operators:
   - >
     A new platform role, External Developer, lets an outside developer draft and

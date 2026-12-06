@@ -19,6 +19,8 @@ AREAS: dict[str, str] = {
 
 AREA_LINE = re.compile(r"^#\s*area\s*:\s*(?P<value>.*?)\s*$", re.MULTILINE | re.IGNORECASE)
 TEMPLATE_AREA = "choose one"
+DATE_LINE = re.compile(r"^#\s*date\s*:\s*(?P<value>.*?)\s*$", re.MULTILINE | re.IGNORECASE)
+ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def area_line(raw: str) -> str | None:
@@ -49,3 +51,33 @@ def lint_area(filename: str, raw: str) -> list[str]:
     if value not in AREAS:
         return [f"{filename}: unknown area `{value}`. Fix: write one of {known}."]
     return []
+
+
+def note_date(filename: str, raw: str) -> str:
+    lines = DATE_LINE.findall(raw)
+    if len(lines) != 1 or not ISO_DAY.match(lines[0]):
+        raise ValueError(f"{filename}: no `# date:` line. Fix: run `task release:lint`, which says how to add it.")
+    return lines[0]
+
+
+def lint_date(filename: str, raw: str) -> list[str]:
+    lines = DATE_LINE.findall(raw)
+    if not lines:
+        return [
+            f"{filename}: no `# date:` line. Fix: run `task release:stamp`, which writes today's date under "
+            "the `# area:` line; the date is the week the app lists the note under."
+        ]
+    if len(lines) > 1:
+        return [f"{filename}: {len(lines)} `# date:` lines. Fix: keep one."]
+    if not ISO_DAY.match(lines[0]):
+        return [f"{filename}: the date `{lines[0]}` is not a day. Fix: write it as YYYY-MM-DD."]
+    return []
+
+
+def stamp(raw: str, day: str) -> str:
+    if DATE_LINE.search(raw):
+        return raw
+    match = AREA_LINE.search(raw)
+    if match:
+        return f"{raw[: match.end()]}\n# date: {day}{raw[match.end() :]}"
+    return raw.replace("---\n", f"---\n# date: {day}\n", 1)

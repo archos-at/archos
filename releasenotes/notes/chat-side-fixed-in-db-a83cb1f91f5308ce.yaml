@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-24
 security:
   - >
     The database now refuses to move a chat to another project, between a

@@ -14,6 +14,8 @@ from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import document_file_query
 from agent.common.stored_file import names_several_documents
+from agent.drawings import kept_sorting
+from agent.drawings import sheet_kinds
 from agent.drawings import sheet_reading
 from agent.drawings.sheet_calibration import from_records
 from agent.drawings.sheet_scale import Calibration
@@ -70,6 +72,7 @@ class _Located:
     document_id: str | None
     version_id: str | None
     calibrations: tuple[Any, ...] = ()
+    sorting: Any = None
 
 
 async def load_sheet(document: str, page: int) -> LoadedSheet | str:
@@ -108,6 +111,7 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
         return f"Page {page} of '{resolved.file_name}' takes too long to read; try again shortly."
     note_collections_read([resolved.collection])
     calibrations, unread = from_records(sheet, located.calibrations)
+    kept_sorting.restore(sheet, located.sorting, sheet_kinds.kept_kinds)
     return LoadedSheet(
         resolved.file_name,
         page,
@@ -245,6 +249,7 @@ def _locate(
         text("documentId"),
         text("versionId"),
         tuple(stored) if isinstance(stored, list) else (),
+        body.get("symbolSorting"),
     )
 
 

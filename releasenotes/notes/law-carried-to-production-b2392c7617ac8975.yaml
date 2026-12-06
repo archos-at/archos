@@ -1,5 +1,6 @@
 ---
 # area: building-law
+# date: 2026-11-14
 operators:
   - >
     A promotion now carries the building law reviewed on dev to production by itself: the deploy's knowledge

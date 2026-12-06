@@ -49,31 +49,29 @@ tasks:
       - uvx --from apm-cli=={{.APM_VERSION}} apm update --yes
 
   release:note:
-    desc: 'Start a release note for the change you are making: task release:note -- <slug>'
+    desc: 'Start a release note for the change you are making, dated today: task release:note -- <slug>'
     cmds:
-      - '{{.RENO}} new {{.CLI_ARGS}}'
+      - '{{.RELNOTES}} new {{.CLI_ARGS}}'
+
+  release:stamp:
+    desc: Write today's date into every release note that has none (the week the app lists it under)
+    cmds:
+      - '{{.RELNOTES}} stamp'
 
   release:lint:
-    desc: Check the release notes against the house rules, then reno's own lint (CI runs this on every PR)
-    cmds:
-      - task: release:lint:house
-      - ci/unshallow.sh
-      - '{{.RENO}} lint .'
-
-  release:lint:house:
-    desc: The house rules alone, on the notes as published prose (needs no git history)
+    desc: Check the release notes against the house rules (CI runs this on every PR)
     cmds:
       - '{{.RELNOTES}} lint'
-
-  release:preview:
-    desc: reno's own report — the notes grouped by the release they shipped in
-    cmds:
-      - '{{.RENO}} report .'
 
   release:week:
     desc: 'One week''s customer notes by area, to write its public summary from: task release:week -- 2026-W44'
     cmds:
       - '{{.RELNOTES}} week {{.CLI_ARGS}}'
+
+  release:artifacts:
+    desc: Build the app's release notes and the website's changelog from releasenotes/, with the translations already cached (no API call)
+    cmds:
+      - '{{.RELNOTES}} publish --no-translate'
 
   release:changelog:
     desc: Regenerate the public changelog (website) and the customer list (app) from the notes
@@ -92,9 +90,9 @@ tasks:
         cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
 
   lint:repo:
-    desc: pre-commit across the whole repo, plus the agent-skill lockfile — the same scope CI lints
+    desc: the pre-commit hooks (prek) across the whole repo, plus the agent-skill lockfile — the same scope CI lints
     cmds:
-      - '{{.VENV_BIN}}/pre-commit{{.EXE}} run --all-files'
+      - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
 
   local:up:

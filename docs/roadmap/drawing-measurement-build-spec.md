@@ -51,9 +51,13 @@ Checked against pypdfium2 5.14.0 and pdfminer as installed; the declared floor i
   first draft said path points arrive in user space. A path under
   `2 0 0 2 0 0 cm` returns its points unscaled and the matrix beside them.)*
 * **A Bézier segment arrives as three points** of type `FPDF_SEGMENT_BEZIERTO`:
-  two control points and the end. Consume them in triples and take the chord from
-  the previous point to the third. Treating each as a line end draws phantom lines
-  through the control points.
+  two control points and the end. Consume them in triples and never treat one as a
+  line end: that draws phantom lines through the control points. *(Changed
+  2026-12-04: one chord from the previous point to the third cut a quarter circle
+  into a square corner, so a round room read 10 % small. A curve is now cut into
+  chords that stay within 0.25 pt of it, `ceil(sqrt(0.75 × bulge / 0.25)) + 1`
+  pieces where the bulge is the control polygon's furthest point off the chord, at
+  most 32; a straight Bézier stays one chord.)*
 * **A character's direction is its matrix.** `FPDFText_GetCharAngle` reports 270°
   for text whose matrix is `(0, 1, -1, 0)`, which advances upward. Use
   `FPDFText_GetMatrix` (`a`, `b`). That matrix does not hold the font size:
@@ -971,7 +975,8 @@ agent (`drawing_measure`) and an outside agent.
     proposal card for the whole batch that the person accepts. No browser loop
     (ADR-0121). The count list has no per-row selection, so it is all or nothing.
   * *Not built:* openings wider than 1.2 m (an open kitchen) are not closed around a
-    clicked point, so such a room is refused (the page reading closes up to 2.5 m for a
+    clicked point by the line-weight search (the walls read below close them up to
+    3.5 m), so such a room was refused (the page reading closes up to 2.5 m for a
     labelled room); walls drawn in the same weight as furniture let furniture touching
     a wall cut the room; a symbol drawn at another scale, rotated by other than a
     quarter, or crossed by other lines is not counted.
@@ -1064,22 +1069,22 @@ exactly.
     (`room_reading._walled`). Faces nobody claims are dropped. Without the decision model the closed outlines are listed as before. The
     wire adds `label`, `name` and `use` to a room and `read` to the list.
   * *Count, one kind in an area* (`sheet_count.count`, `symbol_candidates.py`,
-    `symbol_look.py`). The area is two corners, or none for the page. The kind is a
-    third point at one symbol (or a box around one alone, counted on the whole page), or
-    `what` in words. The places looked at are the symbol-sized groups of touching thin
-    lines (no heavier than the sheet's median weight, and lighter than its walls: the
-    weight carrying most of the length of its long lines), or the ink blobs of a scan.
-    A tick at the end of a dimension line is never a place. The decision model looks at each, framed in red
-    beside the example, in parallel, and answers whether it is the same kind. The model
-    decides every place it looked at: a yes (0.5 or more, or 0.4 where the linework
-    matches the example) is counted in `boxes`, anything else is not. A place the
-    model names surely as another kind than the one asked for (a WC in a door count) is
-    never counted. Only places it could not look at in time are `unsure`, left to check. Counted in words, a doubted place drawn exactly like a sure
-    one is sure (`sheet_count._twins_of_sure`), and a place with a line of text beside
-    it explaining it, while the sure ones have none, is the legend's sample and is not
-    counted. The kinds seen are `suggestions` of what to count next. The
-    linework match of the example only confirms and places. A count never refuses: an
-    area with no symbol answers 0, a scan is counted from its image.
+    `symbol_groups.py`, `sheet_kinds.py`). The area is two corners, or none for the
+    page. The kind is a point at one symbol (or a box around one alone, counted on the
+    whole page), or `what` in words. The places are the symbol-sized groups of touching
+    thin lines (no heavier than the sheet's median weight, and lighter than its walls:
+    the weight carrying most of the length of its long lines), or the ink blobs of a
+    scan. A tick at the end of a dimension line is never a place. Places drawn alike,
+    turned or mirrored, form a group. The vision model lists once per sheet the kinds
+    it draws as repeated symbols, in the sheet's words; the decision model sorts each
+    group into one of them or "nothing to count". A group whose top choice is the kind
+    asked for at 0.6 or more is counted in `boxes`; under 0.6 it is `unsure`, left to
+    check; another kind is not counted. A counted place seen as the legend's sample is
+    left out. Every count answers `kinds`: each counted kind on the whole page with how
+    many places are surely it, shown once as "Auf diesem Blatt"; the page is read and
+    sorted once per version and kept (ADR-0064, use 14); two counts on one page at once take turns, and the second uses what the first sorted, its time budget starting once its turn comes (`kept_sorting.one_at_a_time`). Without the decision model a point counts the places of its group
+    drawn like it. A count never refuses: an area with no symbol answers 0, a scan is
+    counted from its image.
   * *Tested on a plan drawn in code* (`knowledge_layer_testing.drawing_sheets.NumberedPlan`,
     `tests/drawings/test_legend_numbered_plan.py`): hatched poché walls, door swings, a
     door pocket, columns, windows, six WCs, a faint grey dashed axis and a white mask
@@ -1103,6 +1108,59 @@ exactly.
   measuring on a scan, and rooms on a scan (the decision model cannot transcribe a
   room name; a scan's rooms still answer "read it with look"). The tape panel, the
   labels on the sheet and the Count interaction are unchanged.
+
+### The room at a click read from its walls (2026-12-04)
+
+The line-weight search measured a WC cabin's door frame into the room beside it, took a
+gym's equipment drawn as heavy as the walls for walls, and read a round room 10 % small.
+Its root: it never knew what a wall is. The room at a point now reads the walls first
+and falls back to the line-weight search only where no walls close around the click.
+
+* **As built:**
+  * *Reader.* A Bézier is cut into chords within 0.25 pt of it (see the reader
+    rules above), so an arc stays an arc.
+  * *Walls* (`drawings/sheet_walls.py`, `read_walls`, memoized on the sheet; a page of
+    more than 40,000 lines is read in a window of 60 m around the click). A wall is two
+    parallel face lines of one pen 0.06 to 0.9 m apart (a filled band to 2 m), or an
+    arc pair on one centre (`wall_arcs.py`). Dimension extension lines and exploded dash
+    strokes are no face (`extension_lines.py`, `exploded_dashes.py`). In a drawing that
+    hatches at least 70 % of its long walls, an unhatched boxy band is equipment, unless
+    both its faces run from one cut wall to the opposite one with one door gap at most
+    (`wall_style.py`). Along a wall's line, an opening up to 3.5 m is closed; one with a
+    leaf drawn open in it is a door, one with two or more lines along it a window
+    (`wall_openings.py`, `wall_doors.py`; roles in `wall_types.py`). Two pieces lie on
+    one line when they point the same way within 0.25° and their centre lines and
+    thicknesses differ by 1.5 cm at most (`lines_of`), so drawing noise and a thickness
+    such as 17.5 cm, which rounds either way, keep a doorway closed. Round a circle the
+    gap across 0° counts as well, so a round room with one door is closed too.
+  * *Rooms* (`wall_rooms.py`). The rooms are the holes the walls leave, grown 8 cm to
+    close door frames and parted where a passage is narrower than 30 cm. The clicked room
+    takes in the small rooms without a label of their own (under 6 m² on a labelled
+    plan, 3 m² otherwise) that open only into it through a door with a leaf, and are at
+    most 0.6 of its size: a WC or shower cabin, a niche. Piers inside are left out of the
+    area, and the walls between room and annex are not counted (`walled_room.py`).
+  * *A click on a wall* (`wall_lines.py`, `wall_at`, not yet an operation): its centre
+    line, length to the centre lines of the walls it meets, clear length, thickness,
+    opening widths and, for a curved wall, its radius.
+  * *The answer* says how it was read ("each wall read as two parallel lines…"). Each
+    call the drawing does not settle is a `Judgement` on the answer, never folded into
+    the number as a fact: small rooms counted in (`annexes`), piers left out (`piers`),
+    a doorless opening wider than 1.2 m read as the room's edge when the space across it
+    has no name of its own (`wide_openings`; across from a named room the plan has said it). Each
+    carries the area had the call gone the other way (`otherwise`; none for a wide
+    opening), on the wire as `judgements` for the person and an outside agent, and in
+    the agent's text as "Judgement, not read from the drawing: …".
+* **Accuracy** (before → after): the ground-truth set 84 of 84 clicks → 84; the lab
+  floor of 23 rooms, furnished, walls as heavy or as light as the furniture, 13 → 23;
+  six curved plans (round room, curved façade, rounded corner, apse, exploded arcs,
+  hatched curve), 10 clicks, 9 → 10; on a 58-click set of real office plans, right by
+  eye about 36 → 56. Where the two disagreed, a model referee was not needed: the
+  printed room names never favoured the old outline. About 2–3 s for a page of 10,000
+  lines, once per page. Tests: `tests/drawings/test_sheet_walls.py`, the curved plans
+  in `agent_testing/curved_plans.py`.
+* **Not built:** a stair hall with no line between it and a corridor is one room; a
+  partition shorter than it is thick reads as a pier; `wall_at` is not exposed to the
+  person or the agent yet; every room of a page (`rooms_detected`) still uses the line weights.
 
 ### Not in this build
 

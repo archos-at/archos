@@ -160,6 +160,13 @@ def _gap(box: Box, point: Point) -> float:
     return float(np.hypot(dx, dy))
 
 
+def exemplar_in(sheet: Sheet, area: Box) -> Box | None:
+    inside = [box for box in _symbol_sized(sheet, area) if _within(box, area)]
+    if inside:
+        return max(inside, key=lambda box: (box[2] - box[0]) * (box[3] - box[1]))
+    return exemplar_at(sheet, ((area[0] + area[2]) / 2, (area[1] + area[3]) / 2))
+
+
 def exemplar_at(sheet: Sheet, point: Point) -> Box | None:
     if _drawn(sheet):
         found = sheet_symbols.symbol_at(sheet, point)

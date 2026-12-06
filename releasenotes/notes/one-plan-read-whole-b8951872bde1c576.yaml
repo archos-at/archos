@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-12-03
 fixes:
   - |
     Rooms on a plan are found whole: a room closes across a window of any

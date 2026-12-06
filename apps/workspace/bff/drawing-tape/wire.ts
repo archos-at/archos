@@ -57,6 +57,8 @@ export const measureRequestSchema = z
   })
 export type MeasureRequest = z.input<typeof measureRequestSchema>
 
+export const JUDGEMENT_KINDS = ['annexes', 'piers', 'wide_openings'] as const
+
 const place = z.tuple([z.number(), z.number()])
 
 export const tapeMeasurementSchema = z.object({
@@ -75,6 +77,22 @@ export const tapeMeasurementSchema = z.object({
   reasons: z.array(z.string()),
   points: z.array(place),
   room: z.array(z.string().max(200)).max(12).optional(),
+  judgements: z
+    .array(
+      z.object({
+        kind: z.enum(JUDGEMENT_KINDS),
+        count: z.number().int(),
+        otherwise: z.number().nullable(),
+        widestM: z.number().nullable(),
+      }),
+    )
+    .max(JUDGEMENT_KINDS.length)
+    .optional()
+    .describe(
+      'Calls the reading made that the drawing does not settle, each a guess to show as one: `annexes` (small ' +
+        'rooms opening only into this one, counted in), `piers` (left out), `wide_openings` (doorless openings ' +
+        'wider than a door read as the room’s edge). `otherwise` is the area had the call gone the other way.',
+    ),
 })
 export type TapeMeasurement = z.infer<typeof tapeMeasurementSchema>
 
@@ -131,19 +149,17 @@ function setApartFromTheExample({ total, example, boxes }: { total: number; exam
   return { total: total - 1, withExample: total, example, boxes: boxes.filter((_, index) => index !== own) }
 }
 
-export const SYMBOL_KINDS = ['door', 'window', 'wc', 'basin', 'shower', 'bath', 'column', 'stair', 'furniture', 'kitchen', 'electrical', 'plumbing', 'tree', 'car', 'mark', 'text', 'other'] as const
+const KIND_WORDS = z.string().trim().min(1).max(60)
 
 const symbolSchema = z
   .object({
-    kind: z.enum(SYMBOL_KINDS).catch('other'),
+    kind: KIND_WORDS.describe('What the symbol is, in the words the sheet uses for it.'),
     sure: z.number().min(0).max(1),
     meaning: z.string().max(200).nullable().describe('The line of the sheet (a legend) that says what the symbol means.'),
   })
   .nullish()
   .catch(null)
   .describe('What the symbol is, read from the whole sheet by the decision model; never the number.')
-
-const SUGGESTED_KINDS = SYMBOL_KINDS.filter((kind) => kind !== 'text' && kind !== 'mark')
 
 export const tapeCountSchema = z
   .object({
@@ -161,10 +177,18 @@ export const tapeCountSchema = z
     lookedFor: z.string().max(200).nullish().describe('What was counted, as the person named it.'),
     within: shareBox.nullish().describe('The area counted in.'),
     suggestions: z
-      .array(z.object({ kind: z.enum(SUGGESTED_KINDS).catch('other'), found: z.number().int().min(0) }))
+      .array(z.object({ kind: KIND_WORDS.describe('A kind the sheet names, in its words.'), found: z.number().int().min(0) }))
       .max(12)
       .default([])
       .describe('What the decision model saw in the area, to count next; never the result.'),
+    kinds: z
+      .array(z.object({ kind: KIND_WORDS.describe('A kind the sheet names, in its words.'), found: z.number().int().min(0) }))
+      .max(40)
+      .default([])
+      .describe(
+        'Every kind the page names that a person would count, with how many places on the whole page were sorted into it ' +
+          '(sure or to check), most first; the kind just counted among them. Empty when the page could not be read.'
+      ),
     read: z.boolean().optional().describe('Whether the decision model looked at the places; false: linework only.'),
     exampleInLegend: z.boolean().optional().describe('The symbol pointed at is a legend’s sample, so it is not counted.'),
     notLookedAt: z.number().int().min(0).optional().describe('Places the model could not look at in time; they are among those to check.'),

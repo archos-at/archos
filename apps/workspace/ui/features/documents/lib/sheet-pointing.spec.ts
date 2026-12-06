@@ -61,14 +61,20 @@ describe('a count as the sheet shows it', () => {
     ],
     unsure: [[0.8, 0.8, 0.02, 0.02]],
     symbol: { kind: 'door', sure: 0.9, meaning: null },
-    suggestions: [{ kind: 'window', found: 4 }],
+    kinds: [
+      { kind: 'door', found: 4 },
+      { kind: 'window', found: 4 },
+    ],
   }
 
-  it('lists the symbol pointed at first, then the sure places, then the unsure ones', () => {
+  it('lists the symbol pointed at first, then the sure places, then the unsure ones, and keeps the kinds the page names', () => {
     const count = symbolCountOf(countOf(answer))
     expect(count.kind).toBe('door')
     expect(count.hits.map((hit) => hit.sure)).toEqual([true, true, true, false])
-    expect(count.suggestions).toEqual([{ kind: 'window', found: 4 }])
+    expect(count.kinds).toEqual([
+      { kind: 'door', found: 4 },
+      { kind: 'window', found: 4 },
+    ])
   })
 
   it('never counts the symbol pointed at when it is a legend’s sample, and says what was not looked at', () => {

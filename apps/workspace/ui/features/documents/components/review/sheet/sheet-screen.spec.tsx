@@ -1,13 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { renderHook } from '@testing-library/react'
 import { render, screen } from '@/test-utils'
+import type { TapeMeasurement } from '@/lib/drawing-tape/wire'
 import type { ShownHit } from '../../../lib/sheet-pointing'
-import { CountCard, type CountCardProps } from './count-card'
+import { CountCard, type CountCardProps, type CountKinds } from './count-card'
 import { RoomCard } from './sheet-cards'
-import { SheetDock } from './sheet-dock'
-import { SHEET_HINT_KEY, SheetHint, useSheetHint } from './sheet-hint'
-import { SheetReadLine } from './sheet-read-line'
 
 const box = (x: number): [number, number, number, number] => [x, 0.1, 0.02, 0.02]
 const HITS: ShownHit[] = [
@@ -104,18 +101,44 @@ describe('the count card', () => {
     expect(props.onScope).toHaveBeenCalledWith('picking')
   })
 
-  it('offers what else was seen by its label, never as “other”', async () => {
-    const onSuggestion = vi.fn()
-    countCard({
-      suggestions: [
-        { kind: 'wc', label: 'WCs', found: 4 },
-        { kind: 'other', label: 'Symbols', found: 9 },
-      ],
-      onSuggestion,
-    })
-    expect(screen.getAllByTestId('sheet-count-suggestion')).toHaveLength(1)
-    await userEvent.click(screen.getByText('WCs · 4'))
-    expect(onSuggestion).toHaveBeenCalledWith('wc')
+  const KINDS = [
+    { kind: 'Tür', label: 'Tür', found: 23 },
+    { kind: 'Fenster', label: 'Fenster', found: 17 },
+    { kind: 'other', label: 'Other', found: 9 },
+    { kind: 'WC', label: 'WC', found: 6 },
+  ]
+  const kinds = (overrides: Partial<CountKinds> = {}): CountKinds => ({ reading: false, shown: KINDS, current: null, onPick: vi.fn(), ...overrides })
+
+  it('shows what is on the plan with how many, the kind counted pressed, and recounts by another', async () => {
+    const shown = kinds({ current: 'Tür' })
+    countCard({ kinds: shown })
+    const row = screen.getByRole('group', { name: 'On this sheet' })
+    expect(row).toHaveAttribute('data-testid', 'sheet-count-kinds')
+    const chips = screen.getAllByTestId('sheet-count-kind')
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Tür23', 'Fenster17', 'WC6'])
+    expect(screen.getByRole('button', { name: 'Tür 23' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Fenster 17' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Tür 23' }))
+    expect(shown.onPick).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Fenster 17' }))
+    expect(shown.onPick).toHaveBeenCalledWith('Fenster')
+    expect(screen.queryByTestId('sheet-count-suggestions')).not.toBeInTheDocument()
+  })
+
+  it('shows eight kinds at first and the rest behind one press, the one counted always among them', async () => {
+    const many = Array.from({ length: 11 }, (_, at) => ({ kind: `kind ${at + 1}`, label: `Kind ${at + 1}`, found: 20 - at }))
+    countCard({ kinds: kinds({ shown: many, current: 'kind 10' }) })
+    expect(screen.getAllByTestId('sheet-count-kind')).toHaveLength(9)
+    expect(screen.getByRole('button', { name: 'Kind 10 11' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    expect(screen.getAllByTestId('sheet-count-kind')).toHaveLength(11)
+    expect(screen.queryByTestId('sheet-count-kinds-more')).not.toBeInTheDocument()
+  })
+
+  it('says nothing about the plan when it could not be read', () => {
+    countCard({ kinds: kinds({ shown: [] }) })
+    expect(screen.queryByTestId('sheet-count-kinds')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
   })
 
   it('says when there is only this one', () => {
@@ -159,6 +182,30 @@ describe('the count card', () => {
     expect([field.getAttribute('autocapitalize'), field.getAttribute('autocorrect'), field.getAttribute('spellcheck')]).toEqual(['none', 'off', 'false'])
     await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
     expect(props.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('reads the plan quietly while the person may already type, then offers what is on it', async () => {
+    const reading = countCard({ phase: 'asking', kinds: kinds({ reading: true, shown: [] }) })
+    expect(screen.getByTestId('sheet-count-kinds-reading')).toHaveTextContent('Reading the sheet …')
+    expect(screen.queryByTestId('sheet-count-kind')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByTestId('sheet-count-words'), 'toilets{Enter}')
+    expect(reading.onAsk).toHaveBeenCalledWith('toilets')
+  })
+
+  it('counts a kind on the plan with one press while asking', async () => {
+    const shown = kinds()
+    countCard({ phase: 'asking', kinds: shown })
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('sheet-count-kind').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'WC 6' }))
+    expect(shown.onPick).toHaveBeenCalledWith('WC')
+  })
+
+  it('asks with the input alone when the plan could not be read', () => {
+    countCard({ phase: 'asking', kinds: kinds({ shown: [] }) })
+    expect(screen.queryByTestId('sheet-count-kinds')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sheet-count-kinds-reading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sheet-count-words')).toBeInTheDocument()
   })
 
   it('lets the keyboard reach and scroll the card body', () => {
@@ -244,85 +291,41 @@ describe('the room card', () => {
     render(<RoomCard room={{ ...room, printedArea: null, open: true }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
     expect(screen.getByText('No area: its walls do not close on the sheet')).toBeInTheDocument()
   })
-})
 
-describe('the read strip', () => {
-  it('says what was read on the sheet', () => {
-    render(<SheetReadLine reading={{ state: 'read', scan: false, rooms: 9, printedAreas: 8, symbols: [{ kind: 'door', words: null, count: 6 }, { kind: null, words: 'socket outlets', count: 12 }], scaleRatio: 100 }} />)
-    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('9 rooms, 6 doors, Socket outlets: 12, scale 1:100')
-  })
-
-  it('says a scanned sheet measures approximately, never that it cannot', () => {
-    render(<SheetReadLine reading={{ state: 'read', scan: true, rooms: 9, printedAreas: 8, symbols: [], scaleRatio: null }} />)
-    expect(screen.getByTestId('sheet-read-line')).toHaveTextContent('Scanned sheet: measuring is approximate.')
-  })
-})
-
-describe('the dock', () => {
-  const dock = (overrides: Partial<Parameters<typeof SheetDock>[0]> = {}) => {
-    const props = {
-      tool: 'select' as const,
-      onTool: vi.fn(),
-      canComment: true,
-      canAsk: true,
-      compare: { older: { name: 'Index-B.pdf', onPick: vi.fn() }, other: null, list: vi.fn() },
-      layers: { rooms: false, roomsReady: true, onRooms: vi.fn() },
-      ...overrides,
+  it('names each call the drawing does not settle as one, with the area had it gone the other way', () => {
+    const measurement: TapeMeasurement = {
+      quantity: 'area',
+      value: 23.6,
+      unit: 'm2',
+      low: 23.55,
+      high: 23.65,
+      provenance: 'vector_verified',
+      scaleState: 'verified',
+      scaleRatio: 100,
+      printed: null,
+      perimeter: 20.1,
+      verdict: null,
+      reasons: [],
+      points: [],
+      judgements: [
+        { kind: 'annexes', count: 1, otherwise: 21.4, widestM: null },
+        { kind: 'piers', count: 2, otherwise: 24.1, widestM: null },
+        { kind: 'wide_openings', count: 1, otherwise: null, widestM: 1.45 },
+      ],
     }
-    render(<SheetDock {...props} />)
-    return props
-  }
+    render(<RoomCard room={{ ...room, measurement, scan: false }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
 
-  it('starts a count from the bar', async () => {
-    const props = dock()
-    await userEvent.click(screen.getByTestId('sheet-dock-count'))
-    expect(props.onTool).toHaveBeenCalledWith('count')
+    expect(screen.getByTestId('sheet-room-judgements')).toHaveTextContent('Assumed')
+    expect(screen.getAllByTestId('sheet-room-judgement').map((line) => line.textContent)).toEqual([
+      'Includes 1 small room off it · 21.40 m² without it',
+      'Leaves out 2 piers · 24.10 m² with them',
+      'Ends at an opening of 1.45 m',
+    ])
   })
 
-  it('arms comment and ask from the same bar', async () => {
-    const props = dock()
-    await userEvent.click(screen.getByTestId('sheet-dock-comment'))
-    expect(props.onTool).toHaveBeenCalledWith('comment')
-    await userEvent.click(screen.getByTestId('sheet-dock-ask'))
-    expect(props.onTool).toHaveBeenCalledWith('ask')
-  })
-
-  it('compares with an older revision or a room list', async () => {
-    const props = dock()
-    await userEvent.click(screen.getByTestId('sheet-dock-compare'))
-    await userEvent.click(await screen.findByTestId('sheet-compare-older'))
-    expect(props.compare.older?.onPick).toHaveBeenCalled()
-    await userEvent.click(screen.getByTestId('sheet-dock-compare'))
-    await userEvent.click(await screen.findByTestId('sheet-compare-list'))
-    expect(props.compare.list).toHaveBeenCalled()
-  })
-
-  it('shows the rooms layer', async () => {
-    const props = dock()
-    await userEvent.click(screen.getByTestId('sheet-dock-layers'))
-    await userEvent.click(await screen.findByTestId('sheet-layer-rooms'))
-    expect(props.layers.onRooms).toHaveBeenCalledWith(true)
-  })
-})
-
-describe('the first-look hint', () => {
-  it('says what a click does with a mouse, and what a tap and a hold do on a touch screen', () => {
-    const { unmount } = render(<SheetHint touch={false} />)
-    expect(screen.getByTestId('sheet-hint')).toHaveTextContent('Click a room for its area · click a symbol to count all alike · drag to measure')
-    unmount()
-    render(<SheetHint touch />)
-    expect(screen.getByTestId('sheet-hint')).toHaveTextContent('Tap a room for its area · tap a symbol to count all alike · hold and drag to measure')
-  })
-
-  it('shows until the first room, count or measurement, and stays gone after', () => {
-    window.localStorage.removeItem(SHEET_HINT_KEY)
-    const first = renderHook(({ done }) => useSheetHint(done), { initialProps: { done: false } })
-    expect(first.result.current).toBe(true)
-    first.rerender({ done: true })
-    expect(first.result.current).toBe(false)
-    first.unmount()
-    const again = renderHook(() => useSheetHint(false))
-    expect(again.result.current).toBe(false)
-    window.localStorage.removeItem(SHEET_HINT_KEY)
+  it('says nothing more when the reading had nothing to assume', () => {
+    const measurement = { quantity: 'area', value: 12, unit: 'm2', low: 11.95, high: 12.05, provenance: 'vector_verified', scaleState: 'verified', scaleRatio: 100, printed: null, verdict: null, reasons: [], points: [] } as TapeMeasurement
+    render(<RoomCard room={{ ...room, measurement }} kept={false} keeping={false} onKeep={null} onAsk={null} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('sheet-room-judgements')).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-03
 fixes:
   - >
     A brief connection hiccup while a file was being read no longer leaves it

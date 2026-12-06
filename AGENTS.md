@@ -9,7 +9,7 @@ before you describe the product anywhere.
 ## Setup
 
 ```bash
-task setup && .venv/bin/pre-commit install  # first; task setup again after a pull that moves a lockfile
+task setup && .venv/bin/prek install --force  # first; task setup again after a pull that moves a lockfile
 task verify                                  # the merge gate; task verify:fast before a push
 task generate                                # after changing what a committed file is generated from
 ```

@@ -5,7 +5,7 @@ import { documentPageMap } from '@/lib/db/schema/document-page-map'
 import { documents } from '@/lib/db/schema/documents'
 import { outsideHiddenFolders } from '@/lib/documents/repository'
 import { documentVisibleTo, internalRead, type DocumentReader } from '@/lib/documents/visibility'
-import type { DocumentSheet, MappedPage, PageKind, SheetEntry } from './sheet-wire'
+import type { DocumentSheet, MappedPage, PageKind, SheetEntry, TitleBlockBox } from './sheet-wire'
 
 const NOT_IN_A_DELETED_FOLDER = sql`NOT EXISTS (SELECT 1 FROM project_folders f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL)`
 
@@ -159,4 +159,49 @@ export async function listDocumentSheets(
       )
     )
     .orderBy(asc(documentPageMap.documentId), asc(documentPageMap.page))
+}
+
+export interface TitleBlockPage {
+  page: number
+  titleBlock: TitleBlockBox | null
+  revisionIndex: string | null
+}
+
+/** Where a document's title block sits and the index the page map read in it: the first drawing page that has one. */
+export async function findTitleBlockPage(
+  organizationId: string,
+  documentId: string,
+  reader: DocumentReader
+): Promise<TitleBlockPage | null> {
+  const [row] = await getDb()
+    .select({
+      page: documentPageMap.page,
+      x: documentPageMap.titleBlockX,
+      y: documentPageMap.titleBlockY,
+      w: documentPageMap.titleBlockW,
+      h: documentPageMap.titleBlockH,
+      revisionIndex: documentPageMap.revisionIndex,
+    })
+    .from(documentPageMap)
+    .innerJoin(
+      documents,
+      and(eq(documents.id, documentPageMap.documentId), eq(documents.organizationId, documentPageMap.organizationId))
+    )
+    .where(
+      and(
+        eq(documentPageMap.organizationId, organizationId),
+        eq(documents.organizationId, organizationId),
+        eq(documentPageMap.documentId, documentId),
+        sql`(${documentPageMap.titleBlockX} IS NOT NULL OR ${documentPageMap.revisionIndex} IS NOT NULL)`,
+        documentVisibleTo(reader)
+      )
+    )
+    .orderBy(sql`${documentPageMap.titleBlockX} IS NULL`, asc(documentPageMap.page))
+    .limit(1)
+  if (!row) return null
+  return {
+    page: row.page,
+    titleBlock: row.x !== null && row.y !== null && row.w !== null && row.h !== null ? { x: row.x, y: row.y, w: row.w, h: row.h } : null,
+    revisionIndex: row.revisionIndex,
+  }
 }

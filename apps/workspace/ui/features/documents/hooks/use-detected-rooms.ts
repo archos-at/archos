@@ -19,7 +19,9 @@ export interface DetectedRooms {
   selected: number | null
   select: (index: number | null) => void
   wanted: boolean
+  listed: boolean
   request: () => void
+  hide: () => void
   detect: (page: number) => void
   clear: () => void
   keeping: boolean
@@ -49,6 +51,7 @@ export function useDetectedRooms({
   const [refusal, setRefusal] = useState<TapeNoNumber | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [wanted, setWanted] = useState(false)
+  const [listed, setListed] = useState(false)
   const [keeping, setKeeping] = useState(false)
   const asked = useRef(0)
   const busy = useRef(false)
@@ -91,6 +94,7 @@ export function useDetectedRooms({
     setRefusal(null)
     setSelected(null)
     setWanted(false)
+    setListed(false)
   }, [])
 
   useEffect(() => clear, [documentId, clear])
@@ -118,7 +122,14 @@ export function useDetectedRooms({
     [afterKeep, documentId, found, keepRooms, page, peerId]
   )
 
-  const request = useCallback(() => setWanted(true), [])
+  const request = useCallback(() => {
+    setWanted(true)
+    setListed(true)
+  }, [])
+  const hide = useCallback(() => {
+    setListed(false)
+    setSelected(null)
+  }, [])
 
   return useMemo(
     () => ({
@@ -131,12 +142,14 @@ export function useDetectedRooms({
       selected,
       select: setSelected,
       wanted,
+      listed,
       request,
+      hide,
       detect,
       clear,
       keeping,
       keep,
     }),
-    [available, canKeep, phase, page, found, refusal, selected, wanted, request, detect, clear, keeping, keep]
+    [available, canKeep, phase, page, found, refusal, selected, wanted, listed, request, hide, detect, clear, keeping, keep]
   )
 }

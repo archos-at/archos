@@ -145,7 +145,7 @@ export const bim = {
   compliance: {
     title: 'Requirement check',
     description:
-      "Runs the OIB rule catalogue against the values the model publishes. Orientation, not a Nachweis: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.",
+      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a Nachweis: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
     failed: 'The requirement check could not be run.',
     truncatedModel:
       'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
@@ -306,8 +306,7 @@ export const bim = {
   },
   timeline: {
     title: 'Revisions',
-    description:
-      '{count, plural, one {# revision} other {# revisions}} of {name}, newest first.',
+    description: '{count, plural, one {# revision} other {# revisions}} of {name}, newest first.',
     revision: 'Revision {index}',
     latest: 'Current',
     compare: 'Compare with {previous}',
@@ -435,7 +434,8 @@ export const bim = {
         expired: 'The download link has expired. Load again fetches a new one.',
         download: 'The model file could not be downloaded.',
         gpu: "This device's graphics card could not be started.",
-        'device-lost': 'The graphics card stopped drawing, for example because the tab was in the background.',
+        'device-lost':
+          'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
     },
@@ -447,11 +447,13 @@ export const bim = {
   },
   facts: {
     title: 'From the model',
-    caption: 'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
+    caption:
+      'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
   },
   preview: {
     loading: 'Loading model…',
-    extracting: '{productName} is still reading this model. The building appears here as soon as that finishes.',
+    extracting:
+      '{productName} is still reading this model. The building appears here as soon as that finishes.',
     extractionFailed:
       'This model could not be read. The file itself is unchanged and can still be downloaded.',
     noModel: 'No model has been read from this file.',
@@ -483,5 +485,101 @@ export const bim = {
   modelPicker: {
     failed: 'The models for this project could not be loaded.',
     openAria: 'Open {name} in the model workspace',
+  },
+  marks: {
+    title: 'Annotations',
+    toggle: 'Annotations',
+    toggleCount: 'Annotations, {count} open',
+    openCount: '{count} open',
+    annotate: 'Annotate this view',
+    capturing: 'Taking the view …',
+    loading: 'Reading the annotations …',
+    retry: 'Try again',
+    close: 'Close annotations',
+    all: 'All annotations',
+    jump: 'Go to view',
+    waitForModel: 'Available once the model has loaded',
+    snapshot: 'The view annotation {number} was set on',
+    draftSnapshot: 'The view you are annotating',
+    noPicture: 'No picture of this view',
+    cancel: 'Discard',
+    dismiss: 'Dismiss',
+    pin: 'Annotation {number}',
+    bcf: {
+      menu: 'BCF',
+      menuLabel: 'Exchange the annotations as BCF',
+      download: 'Download',
+      scopeOpen: 'Open annotations ({count})',
+      scopeAll: 'All annotations ({count})',
+      scopeEmpty: 'No open annotation to download. Choose all annotations.',
+      download21: 'BCF 2.1, read by most tools',
+      download30: 'BCF 3.0',
+      import: 'Import a BCF file …',
+      importing: 'Reading the BCF file …',
+      exportFailed: 'The BCF file could not be made.',
+      importFailed: 'The BCF file could not be read.',
+      importRefused: 'This is not a BCF file that can be read safely.',
+      notReady: 'The model is still being read. Import the file once it is ready.',
+      otherProject: 'The BCF file must be a document of the model’s own project.',
+      held: 'The upload screening holds this file back. Bring it onto the model once it is released.',
+      mayNotWrite: 'You may not add annotations to this model.',
+      file: {
+        caption: 'A BCF file: topics from another BIM tool. On a building model, each topic with a view becomes an annotation.',
+        bring: 'Bring onto {model}',
+        choose: 'Bring onto a model …',
+        chooseLabel: 'Which model',
+        noModel: 'This project has no building model yet. Upload the IFC model first, then bring the topics onto it.',
+        loading: 'Looking for the project’s models …',
+        modelsFailed: 'The project’s models could not be loaded.',
+        openMarks: 'Open annotations',
+      },
+      imported: 'BCF file imported: {tally}.',
+      nothing: 'The BCF file had no topics.',
+      tally: {
+        created: '{count} new',
+        updated: '{count} updated',
+        unchanged: '{count} unchanged',
+        skipped: '{count} skipped',
+        failed: '{count} failed',
+      },
+      otherModel: 'The file was made for another IFC model; check that its elements fit this one.',
+      noViewOne: 'One topic without a view was skipped: an annotation on the model needs one.',
+      noView: '{count} topics without a view were skipped: an annotation on the model needs one.',
+      notes: {
+        statusKept: 'Status kept here although the file says otherwise: {numbers}.',
+        assignee: 'Assignee not in this office, named in the thread: {numbers}.',
+        due: 'Due date unreadable, named in the thread: {numbers}.',
+        missing: 'Elements this model lacks were left out of the view: {numbers}.',
+        shortened: 'Shortened to fit: {numbers}.',
+        snapshot: 'Picture left out: {numbers}.',
+      },
+    },
+    filter: {
+      label: 'Show annotations',
+      open: 'Open',
+      closed: 'Closed',
+    },
+    empty: {
+      title: 'No annotations on this model yet',
+      body: 'Turn the model to what you want to point out, then annotate this view. Everyone on the project gets the camera, the cut and the selection with it.',
+      readOnly: 'Nobody has annotated this model yet.',
+      closed: 'No closed annotations.',
+    },
+    notice: {
+      missing: '{count} elements of this view are not in this model.',
+      missingOne: 'One element of this view is not in this model.',
+      planes:
+        '{count} section planes of this view are not horizontal; this viewer shows only a horizontal cut.',
+      captureFailed:
+        'The view could not be read from the viewer. Try again once the model has loaded.',
+      jumpFailed: 'The view of this annotation could not be loaded.',
+      snapshotFailed:
+        'The picture of this view could not be saved; the annotation is set without it.',
+      selectionCut: 'More elements were selected than an annotation holds; the first 500 are kept.',
+      visibilityDropped:
+        'Too many elements were hidden or isolated to keep; the annotation shows the whole model.',
+      noSnapshot: 'No picture could be taken of this view; the annotation is set without one.',
+      loadFailed: 'The annotations could not be loaded.',
+    },
   },
 }

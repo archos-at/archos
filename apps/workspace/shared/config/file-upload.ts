@@ -1,5 +1,5 @@
 import type { FileUploadConfig } from '@/shared/context'
-import { IFC_EXTENSIONS, IFC_MIME_TYPES } from '@/lib/bim/types'
+import { BCF_EXTENSIONS, IFC_EXTENSIONS, IFC_MIME_TYPES } from '@/lib/bim/types'
 import { BYTES_PER_MB, maxDocumentBytesFrom, maxIfcBytesFrom } from './request-body-limit'
 
 export const DEFAULT_ACCEPTED_TYPES = '.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf'
@@ -22,18 +22,20 @@ const EXTENSION_TO_MIME: Record<string, string[]> = {
   '.webp': ['image/webp'],
   '.ifc': [...IFC_MIME_TYPES, 'application/octet-stream'],
   '.ifczip': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+  '.bcfzip': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+  '.bcf': ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
   '.dxf': ['application/dxf', 'image/vnd.dxf', 'image/x-dxf', 'application/x-dxf', 'application/octet-stream'],
 }
 
 export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'] as const
 
-export const IFC_UPLOAD_EXTENSIONS = IFC_EXTENSIONS
+export const MODEL_UPLOAD_EXTENSIONS = [...IFC_EXTENSIONS, ...BCF_EXTENSIONS] as const
 
 const isGatedExtension = (ext: string): boolean => {
   const lower = ext.toLowerCase()
   return (
     IMAGE_EXTENSIONS.includes(lower as (typeof IMAGE_EXTENSIONS)[number]) ||
-    IFC_UPLOAD_EXTENSIONS.includes(lower as (typeof IFC_UPLOAD_EXTENSIONS)[number])
+    MODEL_UPLOAD_EXTENSIONS.includes(lower as (typeof MODEL_UPLOAD_EXTENSIONS)[number])
   )
 }
 
@@ -95,7 +97,7 @@ export const getFileUploadConfigFromEnv = (
   const acceptedTypes = [
     baseTypes,
     ...(imagesAllowed ? IMAGE_EXTENSIONS : []),
-    ...(ifcUploadEnabled ? IFC_UPLOAD_EXTENSIONS : []),
+    ...(ifcUploadEnabled ? MODEL_UPLOAD_EXTENSIONS : []),
   ]
     .filter(Boolean)
     .join(',')

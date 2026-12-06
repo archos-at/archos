@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-02
 fixes:
   - >
     A page {productName} opens while answering now always shows up as a numbered

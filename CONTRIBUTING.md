@@ -21,10 +21,18 @@ this is the single most important step for not re-discovering repo-wide hygiene
 debt in CI:
 
 ```bash
-pre-commit install
+.venv/bin/prek install --force   # --force replaces a hook pre-commit installed
 ```
 
-**Why it matters:** CI runs `pre-commit run --all-files` — it lints **every file
+The hooks run under [prek](https://github.com/j178/prek), a Rust drop-in for
+pre-commit that reads the same `.pre-commit-config.yaml`. It runs hooks of equal
+`priority` side by side: formatters first one by one, then the generators, then
+every read-only check at once. A one-file docs commit took 40 s under pre-commit
+and takes 2 s; all files, as CI runs them, 105 s and 36 s (measured 2026-12-03).
+A hook that reads the whole tree names the files it checks in `files:`, not
+`always_run`, so a commit that touches none of them skips it; CI still runs it.
+
+**Why it matters:** CI runs `prek run --all-files` — it lints **every file
 in the repo**, not just your diff. So pre-existing drift in files you never
 touched (trailing whitespace, missing final newlines, dead markdown links) will
 block your PR the moment your change triggers the lint job. Keeping the hooks
@@ -58,7 +66,7 @@ TypeScript 6's view of the code.
 
 Every change a customer can notice ships with a release note in the same PR —
 this is an obligation, enforced by CI's **Repo checks** job, not a
-convention. Notes are written with [reno](https://docs.openstack.org/reno/latest/)
+convention. Notes are written with `task release:note -- <slug>`
 and published automatically when the PR merges, in German and English: every
 note to the app's "What's new" for signed-in members, by week and product area;
 the public changelog on the website shows only the weekly summaries
@@ -96,7 +104,7 @@ tasks, so there is no second copy to drift:
   same per-tier groups CI runs (`be:verify` with its coverage gate, `workspace:verify`,
   `infra:types`). `task verify:fast` runs the part of it your change can break (the tiers and UI
   specs the diff against `origin/develop` reaches), without the production builds.
-- Repo-wide hooks: `task lint:repo` (`pre-commit run --all-files`) — ruff,
+- Repo-wide hooks: `task lint:repo` (`prek run --all-files`) — ruff,
   markdown-link-check and more, configured in
   [`.pre-commit-config.yaml`](.pre-commit-config.yaml).
 

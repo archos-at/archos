@@ -9,10 +9,11 @@ import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/jobs-queue/types'
 import { internalRead } from './document-reader'
-import { isIfcFilename } from '@/lib/bim/types'
+import { isBcfFilename, isIfcFilename } from '@/lib/bim/types'
 import { extractsFromRendition, isRenditionEnabledFor } from './rendition'
 import { servedAsRendition } from './document-delivery'
 import type { DocumentTypeTag } from './tag-vocabulary'
+import type { OlderRevisionChoice } from './sheet-revisions-wire'
 import type { MailOriginIngestFacts, MailThreadIngestFacts } from '@/lib/mail-thread/ingest-facts'
 import { type AgentDocumentProvenance, INGEST_DISPATCH_FAILED_MESSAGE, type IngestPriority, RENDITION_REQUIRED_MESSAGE, dispatchIngest } from './ingest-dispatch'
 import { isTextHeld } from '@/lib/base-knowledge/text-guard'
@@ -31,6 +32,7 @@ export interface UploadDocumentInput {
   mailOrigin?: MailOriginIngestFacts
   originConversationId?: string | null
   onConflict: UploadConflictPolicy
+  olderRevision?: OlderRevisionChoice
 }
 
 export type { UploadDocumentResult }
@@ -96,6 +98,10 @@ export async function dispatchDocument(
     return { jobId: null, status: 'stored' }
   }
 
+  if (isBcfFilename(input.filename)) {
+    await markDocumentNotIndexed(row.id, input.organizationId)
+    return { jobId: null, status: 'stored' }
+  }
   if (isIfcFilename(input.filename)) {
     return beginModelExtraction(input)
   }

@@ -4,6 +4,7 @@ import { unwrapModelSource } from '../lib/model-source'
 import { downloadWithProgress } from '../lib/viewer-camera'
 import { readViewerTheme } from '../lib/viewer-scene'
 import { runExclusive } from '../lib/geometry-queue'
+import { noteGeometryEvent } from '../lib/render-frame'
 import { classifyLoadFailure, GpuInitError, ModelDownloadError } from '../lib/load-failure'
 import { guardedKernel, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
@@ -115,6 +116,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
           let count = 0
           for await (const event of geometry.processAdaptive(buffer)) {
             if (cancelled) break
+            noteGeometryEvent(renderer, event)
             if (event.type !== 'batch') continue
             renderer.addMeshes(event.meshes, true)
             count += event.meshes.length

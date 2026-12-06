@@ -1,5 +1,6 @@
 ---
 # area: agents
+# date: 2026-12-01
 operators:
   - >
     Platform skills are now folders: every file of a skill (its SKILL.md,

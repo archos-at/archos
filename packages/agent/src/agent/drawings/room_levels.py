@@ -12,6 +12,7 @@ from shapely.geometry import Polygon
 from shapely.ops import polylabel
 from shapely.strtree import STRtree
 
+from agent.drawings import sheet_lines
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_room
 from agent.drawings.sheet_figures import scale_ratio
@@ -56,7 +57,7 @@ def _tried_weights(weights: set[float]) -> list[float]:
 class Levels:
     def __init__(self, sheet: Sheet, barriers: Sequence[int], metres: float, opening_m: float = MAX_OPENING_M) -> None:
         self.sheet, self.barriers, self.metres, self.opening_m = sheet, barriers, metres, opening_m
-        self.weight_of = {index: sheet_room.weight_of(sheet, index) for index in barriers}
+        self.weight_of = {index: sheet_lines.weight_of(sheet, index) for index in barriers}
         self.weights = _tried_weights(set(self.weight_of.values()))
         self.built: dict[float, Level] = {}
 

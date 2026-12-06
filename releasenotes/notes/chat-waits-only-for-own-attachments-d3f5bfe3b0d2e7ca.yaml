@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-12
 fixes:
   - >
     A chat question no longer waits up to twenty seconds while a colleague's

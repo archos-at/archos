@@ -6,6 +6,7 @@ from collections import Counter
 from typing import Any
 
 import pytest
+from agent_testing import sorting
 from agent_testing.sheets import plan_sheet
 from agent_testing.sheets import scanned
 from knowledge_layer_testing.drawing_sheets import NumberedPlan
@@ -18,6 +19,7 @@ from agent.drawings import sheet_count
 from agent.drawings import sheet_reading
 from agent.drawings import sheet_rooms
 from agent.drawings import symbol_candidates
+from agent.drawings import symbol_groups
 from agent.drawings.sheet_count import Count
 from agent.drawings.sheet_measure import Request
 from agent.drawings.sheet_rooms import RoomsFound
@@ -142,19 +144,8 @@ class TestLegendLines:
         assert any(line.startswith("13. ") for line in lines)
 
 
-def _looked(same_of: Any) -> Any:
-    def answer(states: list, questions: dict[str, dict], **_: Any) -> list[Decision]:
-        return [
-            Decision(
-                answers={
-                    "same": {"type": "noul", "noul": same_of(number)},
-                    "kind": {"type": "choice", "choice": "door", "probabilities": {"door": 0.9}},
-                }
-            )
-            for number in range(len(states))
-        ]
-
-    return answer
+def _groups(sheet: Sheet) -> list:
+    return symbol_groups.groups(sheet, symbol_candidates.candidates(sheet, (0, 0, sheet.width_pt, sheet.height_pt)))
 
 
 class TestCountingOnThePlan:
@@ -167,24 +158,23 @@ class TestCountingOnThePlan:
             and found.within == (0.0, 0.0, 1.0, 1.0)
         )
 
-    def test_every_place_the_model_looked_at_is_decided_and_none_is_left_to_check(self, monkeypatch):
-        monkeypatch.setenv("DECISIONS_ENABLED", "true")
-        monkeypatch.setattr(decisions, "decide_blocking", lambda *_, **__: None)
-        monkeypatch.setattr(decisions, "decide_many_blocking", _looked(lambda n: (0.9, 0.5, 0.1)[n % 3]))
+    def test_a_count_in_words_is_what_the_model_sorted_into_that_kind(self, monkeypatch):
+        sorting.install(monkeypatch, lambda n: (("door", 0.9), ("window", 0.9))[n % 2], {"doors": frozenset({"door"})})
         sheet = plan_sheet(PLAN_PDF)
+        groups = symbol_groups.groups(
+            sheet, symbol_candidates.candidates(sheet, (0, 0, sheet.width_pt, sheet.height_pt))
+        )
 
-        found = sheet_count.count(sheet, None, Request(page=1), what="doors")
+        found = sheet_count.count(sheet, None, Request(page=1), what="doors", namer=sorting.namer("door", "window"))
 
-        looked_at = len(symbol_candidates.candidates(sheet, (0, 0, sheet.width_pt, sheet.height_pt)))
-        assert found.read and found.looked_for == "doors" and found.example is None
-        assert found.total == len(range(0, looked_at, 3)) + len(range(1, looked_at, 3)) and found.unsure == ()
-        assert found.suggestions[0].kind == "door"
+        assert found.read and found.looked_for == "doors" and found.example is None and found.unsure == ()
+        assert found.total == sum(len(group.members) for group in groups[0::2])
+        assert [suggestion.kind for suggestion in found.suggestions] == ["window"]
 
     def test_a_box_without_a_symbol_named_offers_what_it_holds_to_count(self, monkeypatch):
-        monkeypatch.setenv("DECISIONS_ENABLED", "true")
-        monkeypatch.setattr(decisions, "decide_many_blocking", _looked(lambda n: 0.0))
+        sorting.install(monkeypatch, lambda n: ("door", 0.9))
 
-        found = sheet_count.count(plan_sheet(PLAN_PDF), DOORS_AREA, Request(page=1))
+        found = sheet_count.count(plan_sheet(PLAN_PDF), DOORS_AREA, Request(page=1), namer=sorting.namer("door"))
 
         assert found.total == 0 and found.suggestions and found.suggestions[0].kind == "door"
         assert "Also seen here, to count next (pass the word as `what`): door (" in sheet_count.render_count(found)
@@ -202,17 +192,26 @@ class TestCountingOnAScan:
         )
 
     def test_a_thing_named_on_a_scan_is_counted_from_the_image(self, monkeypatch):
-        monkeypatch.setenv("DECISIONS_ENABLED", "true")
-        monkeypatch.setattr(decisions, "decide_many_blocking", _looked(lambda n: 0.9 if n < 4 else 0.0))
+        sorting.install(
+            monkeypatch,
+            lambda n: ("armchair", 0.9) if n == 0 else ("wall", 0.9),
+            {"armchairs": frozenset({"armchair"})},
+        )
+        sheet = plan_sheet(_scan())
+        groups = symbol_groups.groups(
+            sheet, symbol_candidates.candidates(sheet, (0, 0, sheet.width_pt, sheet.height_pt))
+        )
 
-        found = sheet_count.count(plan_sheet(_scan()), None, Request(page=1), what="armchairs")
+        found = sheet_count.count(sheet, None, Request(page=1), what="armchairs", namer=sorting.namer("armchair"))
 
-        assert isinstance(found, Count) and found.read and found.total == 4 and found.unsure == ()
+        assert isinstance(found, Count) and found.read and found.total == len(groups[0].members) and found.unsure == ()
 
-    def test_a_symbol_pointed_at_on_a_scan_is_never_refused(self):
-        found = sheet_count.count(plan_sheet(_scan()), None, Request(page=1), at=WC_AT)
+    def test_a_symbol_pointed_at_on_a_scan_finds_the_ones_drawn_like_it(self):
+        sheet = plan_sheet(_scan())
 
-        assert isinstance(found, Count) and found.example is not None and found.total == 0
+        found = sheet_count.count(sheet, None, Request(page=1), at=WC_AT)
+
+        assert isinstance(found, Count) and found.example is not None and found.with_example == len(PLAN.wc_places)
 
 
 class TestALegendEntryOnSeveralLines:

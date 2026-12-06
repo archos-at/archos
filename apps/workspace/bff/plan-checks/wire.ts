@@ -192,6 +192,7 @@ const GROUP_OF_KIND: Record<AnnotationKind, FindingGroup> = {
   defect: 'deviation',
   question: 'undecidable',
   hint: 'note',
+  change: 'note',
 }
 
 export const findingGroupOf = (kind: AnnotationKind, finding: FindingState | null = null): FindingGroup =>

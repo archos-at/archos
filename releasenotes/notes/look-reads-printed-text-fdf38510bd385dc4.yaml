@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-11-24
 improvements:
   - >
     When the assistant looks at a drawing exported from CAD as a PDF, it now

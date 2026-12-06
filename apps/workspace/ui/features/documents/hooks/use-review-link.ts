@@ -7,6 +7,7 @@ import {
   readReviewParams,
   setReviewParams,
   type ReviewLinkTool,
+  type ReviewSpot,
 } from '../lib/open-review'
 import { readDocumentLocus } from '../lib/document-locus'
 import type { FileItem } from '../file-types'
@@ -27,12 +28,12 @@ export function useReviewLink({
   setReviewOpen: (open: boolean) => void
   review: ReturnType<typeof useDocumentReview>
 }) {
-  const [reviewFocus, setReviewFocus] = useState<{ annotationId: string; key: number } | null>(null)
+  const [reviewFocus, setReviewFocus] = useState<{ annotationId: string; key: number } | { spot: ReviewSpot; key: number } | null>(null)
   const [reviewTool, setReviewTool] = useState<ReviewLinkTool | null>(null)
   const { setTool: setReviewToolInHand } = review
   const showReview = useCallback(
-    (annotationId?: string | null, tool?: ReviewLinkTool | null) => {
-      setReviewFocus(annotationId ? { annotationId, key: Date.now() } : null)
+    (annotationId?: string | null, tool?: ReviewLinkTool | null, spot?: ReviewSpot | null) => {
+      setReviewFocus(spot ? { spot, key: Date.now() } : annotationId ? { annotationId, key: Date.now() } : null)
       setReviewTool(tool ?? null)
       if (tool) setReviewToolInHand(tool === 'count' ? 'select' : tool)
       setReviewOpen(true)
@@ -63,13 +64,13 @@ export function useReviewLink({
   useEffect(() => {
     const was = urlWasOpen.current
     urlWasOpen.current = urlOpen
-    if (urlOpen && !was && !reviewOpenRef.current) showReview(reviewLink.annotationId, reviewLink.tool)
+    if (urlOpen && !was && !reviewOpenRef.current) showReview(reviewLink.annotationId, reviewLink.tool, reviewLink.spot)
     if (!urlOpen && was && reviewOpenRef.current) {
       pushedReview.current = false
       setReviewOpen(false)
       setReviewToolInHand('select')
     }
-  }, [urlOpen, reviewLink.annotationId, reviewLink.tool, showReview, setReviewToolInHand])
+  }, [urlOpen, reviewLink.annotationId, reviewLink.tool, reviewLink.spot, showReview, setReviewToolInHand])
   const openReview = useCallback(
     (annotationId?: string, tool?: ReviewLinkTool) => {
       showReview(annotationId, tool)

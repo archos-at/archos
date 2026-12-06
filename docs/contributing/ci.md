@@ -15,7 +15,6 @@ Where it is going, with the numbers: [ci-north-star.md](ci-north-star.md).
 | Notice what turns red without a code change: new CVEs, a secret in history, external links, model drift, WorkOS drift | weekly | `security.yml`, `docs-links.yml`, `turn-shapes-live.yml`, `workos-drift.yml` | No. A red run is a finding to triage |
 | Run the suites that need a real Hatchet engine (ingest, folder cards, research, the BFF's jobs) | by hand only (Actions → **Hatchet engine** → **Run workflow**), after changing the Hatchet layer: the ingest, folder card or research workflows, `bff/jobs-queue/`, `bff/scheduling/`, the SDK pins or the engine tag | `hatchet-engine.yml` | No. Nothing runs them on its own since 2026-12-03, when they left CI, where they cost ~5 minutes of every full run |
 | PR hygiene: Conventional title, closing keywords, labels | PR events | `pr.yml` | The title check |
-| Publish the changelog | merge touching `releasenotes/` | `release-notes.yml` | No |
 | Build the dev cluster's CI runner image ([ADR-0184](../adr/0184-pull-request-ci-runs-on-runners-in-the-dev-cluster.md)) | a pull request that changes `deploy/ci-runner/` builds it; dispatched on `develop`, it pushes it | `ci-runner-image.yml` | No |
 | Merge Dependabot's minor and patch updates once `CI OK` passes | Dependabot pull requests | `dependabot-auto-merge.yml` | `CI OK`, through auto-merge ([setup](testing-and-verification.md)) |
 | Close a pull request opened since 2026-11-18 after 10 days without activity (`stale` label at 7, closed at 10; any push, comment, review or label change resets it; reopening undoes it; `keep-open` and Dependabot exempt, since a closed Dependabot PR makes it skip that version; issues untouched) | daily | `stale-prs.yml` | No |
@@ -111,7 +110,7 @@ light run always runs in full.
 | Backend suites (`backend-suites`) | backend tier: pushes, and `ci:full` PRs testmon cannot select for | three jobs side by side: the agent_host suite, the Python packages' suites (`sources`), and the claim-queue suites on a real Postgres (`task be:test:postgres`) |
 | Workspace (`workspace`) | workspace tier | card schema check, lint, types |
 | Tenant isolation (`workspace-rls`) | workspace tier | the tenant-isolation suite against a real Postgres; its own job since 2026-11-30, when its 115 s sat behind lint and types on every workspace PR's critical path |
-| Workspace tests (`workspace-test`) | workspace tier: pushes, and `ci:full` PRs unless nothing a UI spec reads changed | the vitest suite in 8 shards, split by recorded time (`tests/vitest-durations.json`, refreshed with `task workspace:test:durations`, read by `config/vitest/duration-sequencer.ts`); on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
+| Workspace tests (`workspace-test`) | workspace tier: pushes, and `ci:full` PRs unless nothing a UI spec reads changed | the vitest suite in 4 shards, split by recorded time, imports included (`tests/vitest-durations.json`, refreshed with `task workspace:test:durations`, read by `config/vitest/duration-sequencer.ts`); on a PR whose change a selection can see, only the specs it reaches (`task workspace:test:related`) |
 | Workspace accessibility (`task workspace:a11y`) | not in CI yet: run it locally, a shard at a time | axe-core, WCAG 2.2 AA, over every `/dev` preview route except those still listed in `apps/workspace/scripts/a11y-pending-routes.json` (not yet audited; the list only shrinks), light and dark, 1440 and 390 (`task workspace:a11y -- --shard i/4`). The script starts `next dev` itself with placeholder WorkOS settings; fails on a violation not in `apps/workspace/scripts/a11y-baseline.json` and on an entry that is gone. The CI job follows in a separate PR: its first run (4 shards) failed shards 1, 3 and 4 while the same shards pass locally, so the baseline does not yet hold on the runner. On GitHub Actions the script writes each difference as an `::error` annotation, which the check-run API returns where job logs cannot be fetched |
 | Agent to engine tests (`agent-engine`) | backend or packages tier, except on a light pull request run | the root environment plus the IFC engine as `apps/agent-host/Dockerfile` installs it, and every suite that otherwise skips without the engine (`importorskip("ifc_spatial…")`): `test_question_battery.py` and three more. Fails when its one report holds no test or a skipped one; an expected failure counts as run, here and in `hatchet-engine.yml`, which shares the check (`ci/hatchet_engine.sh require-ran`). `tests/test_ci_workflows.py` fails when a gated suite is not named here. The install floats on purpose, like the image's: a new release of a dependency can turn this red with no commit, on every full run in these tiers and on `publish`. The image built next would carry that release, which is how ifcopenshell 0.9 got there unnoticed. Green proves only what these suites call, not that the engine works on that release |
 | Website, Infra, Standalone packages | their tier | `task website:verify`; `task infra:types` + `infra:test`; `task pkg:test:*`, and in the same `packages` job `task browser:test` and `task runner:test` (the browser renderer's and the code runner's own suites) |
@@ -511,9 +510,8 @@ What it was made of, and what was done about each:
   PR's critical path (`docs/audit/blast-radius-2026-10.md` §7). A pull
   request's Repo checks now start at depth 1 and `ci/fetch_merge_base.sh`
   deepens them only down to the merge base, which the release-note rule and
-  gitleaks read; reno's own lint, which walks the whole history, runs only
-  when the notes, reno's config or its pin change (`release:lint:house` is the
-  rest). A push keeps the full clone. `semgrep ci` finds its merge base itself,
+  gitleaks read; the release-note lint reads the notes as files. A push keeps
+  the full clone. `semgrep ci` finds its merge base itself,
   from the GitHub API (`GH_TOKEN`) or by deepening the shallow clone.
 
 **A pull request runs only the Python tests its change reaches.** Sharding
@@ -666,7 +664,7 @@ Verify a change before you push it:
 
 ```bash
 actionlint                                  # go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-.venv/bin/pre-commit run --files <changed>
+.venv/bin/prek run --files <changed>
 .venv/bin/pytest tests/test_ci_workflows.py tests/test_reuse_green_run.py \
   tests/test_last_green.py tests/test_image_inputs.py tests/test_pinned_images.py \
   tests/test_plan_summary.py -q

@@ -202,77 +202,56 @@ run_step() {
 echo "==> renaming the row-level-security roles as the deploy does, after the migrations"
 rename_rls_roles
 release_databases
-# Site resolution: alone and first. It asserts that no territory record holds a
-# Gemeinde yet (no_territory), and the platform suite in the batch below releases
-# that territory; in one batch whichever ran first decided the outcome (seen
-# 2026-11-10 once the batch's timing moved).
-echo "==> running the site-resolution suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step site-resolution npx vitest run
-echo "==> running the isolation, tenant keys, BIM query, memory consolidation, personal memory, profile-binding, legal-hold, chat-erasure, restricted-use, cross-project use, similar passages, project intake, run-reconciler, usage-ledger, answer-feedback, restricted memory, download-log, Papierkorb, closed-project, Steckbrief, Ausmisten, upload batches, quarantine decisions, the agent's proposed operations and solo reads, restricted-feedback, revision-subject, the hold on a document, permit-record, push subscription, inbox paging, Anmerkungen, Offene Punkte, folder cards and search providers, workspace search, inbound mail and mail thread suites as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step batch npx vitest run
 
-# Editions in time: alone, after the platform suite, since both release
-# Austria's territory and a release over one moved since a request was opened
-# is a 409 by design. In one batch the two raced, and whichever opened its
-# request first lost (seen 2026-11-10 once a file joined the batch).
-echo "==> running the editions-in-time suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step editions-in-time npx vitest run
+# Every group below that shares state with another (a territory it releases, the
+# job queue it sweeps) gets its own copy of the migrated database, taken before
+# any suite writes, and all groups run at once. Serial, they took 94 s of CI's
+# 2026-12-03 run: the batch 46 s, the six solo suites 17 s, the job-queue files
+# one at a time 24 s.
+#  - site-resolution asserts no territory holds a Gemeinde yet; the platform suite
+#    in the batch releases one (seen racing 2026-11-10).
+#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country and the
+#    PDF source (ADR-0174) each release a territory, and a release over one moved
+#    since a request was opened is a 409 by design.
+#  - release transfer and carry use their own databases (release_databases), in turn.
+#  - the job-queue, scheduler, country-pack, visibility and Papierkorb suites take and
+#    sweep whole tables, so within a shard they still run one file at a time; each of
+#    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
+#    skips without a Hatchet engine.
+QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source"
+app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
+clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
+for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done
+for shard in $(seq 1 "$QUEUE_SHARDS"); do clone_db "grid_queue_$shard"; done
 
-# The onboarding door (ADR-0170): a scripted client takes AT-9 through the
-# platform door to a stable release. Alone and after the platform suite, since
-# both release Austria's territories and a release over one moved since a
-# request was opened is a 409 by design.
-echo "==> running the onboarding door suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step onboarding-door npx vitest run
+solo() { TEST_DATABASE_URL="$(app_url "grid_${1//-/_}")" run_step "$1" npx vitest run; }
+releases() { run_step release-transfer env $RELEASE_URLS npx vitest run && run_step carry env $RELEASE_URLS npx vitest run; }
+queue_shard() {
+  TEST_DATABASE_URL="$(app_url "grid_queue_$1")" TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_queue_$1" \
+    run_step one-at-a-time npx vitest run --no-file-parallelism --passWithNoTests --shard="$1/$QUEUE_SHARDS"
+}
+batch() { TEST_DATABASE_URL="$(app_url grid_app)" run_step batch npx vitest run; }
 
-# The onboarding tooling (ADR-0174): a scripted client onboards the synthetic
-# country XA (a source record, its testing hosts, an advice policy, counsel's
-# approval) and the source monitor opens a change request when the source changes.
-echo "==> running the synthetic country suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step synthetic-country npx vitest run
-
-# A source whose documents are PDFs (ADR-0174 amendment): a pdf_document source
-# record, a real public PDF captured through it, and a quote from its page 2
-# that passes KC-6. Its own synthetic country (XP), so it shares no territory.
-echo "==> running the PDF source suite as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-  run_step pdf-source npx vitest run
-
-# A country's release, exported from one deployment's database and imported as a
-# draft into another's (rollover-to-prod, step 2). Its own two databases.
-echo "==> running the release transfer suite as app_rw"
-run_step release-transfer env $RELEASE_URLS npx vitest run
-
-# Reviewed releases carried to a deployment by the promotion (ADR-0181): its own database.
-echo "==> running the knowledge carry suite as app_rw"
-run_step carry env $RELEASE_URLS npx vitest run
-
-# The tenant suites above may leave queued jobs behind: Ausmisten bins a
-# subfolder, and a Papierkorb delete queues its purge takeover and a refused
-# one its restore. The job-queue suites claim from the whole table and expect
-# only their own seeds, so they start from an empty one.
-$PSQL -d grid_app -v ON_ERROR_STOP=1 -q -c "DELETE FROM bff_job_queue" >/dev/null
-
-# The job-queue suites take and sweep ONE table, whichever lane a job is in, so
-# run in parallel they take each other's seeded jobs. One file at a time. The
-# scheduler's due-scan is the same shape over task_definitions, every tenant's.
-# `orchestrator.integration.spec.ts` also needs an engine (HATCHET_CLIENT_TOKEN and
-# HATCHET_CLIENT_HOST_PORT, CI's hatchet-lite); without one it skips.
-# The country-pack suite publishes Austria's real territory ids, which the
-# platform suite above publishes too: alone, so neither publish meets the other's.
-# The visibility suite reads the owner's URL to check the office predicate with
-# the row policy bypassed (`store/visibility.ts`).
-# The Papierkorb suites sweep the same deletion queue (`claimable()` in each), so
-# they run one at a time too.
-echo "==> running the job-queue and scheduling suites one file at a time as app_rw"
-TEST_DATABASE_URL="postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/grid_app" \
-TEST_OWNER_DATABASE_URL="postgres://app_owner@127.0.0.1:$PORT/grid_app" \
-  run_step one-at-a-time npx vitest run --no-file-parallelism
+STEP_LOGS="$WORKDIR/steps"
+mkdir -p "$STEP_LOGS"
+groups=()
+start_group() { ("${@:2}") >"$STEP_LOGS/$1.log" 2>&1 & groups+=("$!:$1"); }
+start_group batch batch
+for step in $SOLO_STEPS; do start_group "$step" solo "$step"; done
+start_group releases releases
+for shard in $(seq 1 "$QUEUE_SHARDS"); do start_group "queue-$shard" queue_shard "$shard"; done
+echo "==> running ${#groups[@]} groups of suites at once as app_rw, each in its own database"
+failed=()
+for group in "${groups[@]}"; do
+  if ! wait "${group%%:*}"; then failed+=("${group#*:}"); fi
+  echo "==> ${group#*:}"
+  cat "$STEP_LOGS/${group#*:}.log"
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "error: these groups failed: ${failed[*]}" >&2
+  exit 1
+fi
 
 # A function, a table and a view created by a superuser (a restore, a hand-run
 # script) are what made `ALTER FUNCTION … RENAME` in migration 0190 fail on
@@ -5113,3 +5092,67 @@ apply_in fa_0286 0286_annotation_findings.sql
 apply_in fa_0286 0286_annotation_findings.sql   # up twice: idempotent
 check_in fa_0286 "SELECT count(*) FROM document_annotations WHERE finding IS NULL" "2" "0286 applies again after its down, on annotations with no state"
 echo "==> 0286 finding columns, their CHECKs and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0304: a mark on a model is a pin on its view's snapshot, a view is a
+# bounded BCF viewpoint, and what a BCF file brought keeps its Guid once per
+# document. The down removes marks on views with their views.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0304 viewpoints, BCF import columns, their CHECKs and their down migration on vp_0304"
+migrate_until vp_0304 0304_annotation_viewpoints
+sql_in vp_0304 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000304', 'org_0304', 'Views 0304', 'user_1', 'proj_0304');
+INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+VALUES ('d1d1d1d1-0000-4000-8000-000000000304', 'org_0304', 'user_1', 'tragwerk.ifc', 'k/0304/a', 'proj_0304', 'completed', 'project', 'aaaaaaaa-0000-4000-8000-000000000304');
+INSERT INTO bcf_imports (id, organization_id, document_id, imported_by, filename, bcf_version)
+VALUES ('b1b1b1b1-0000-4000-8000-000000000304', 'org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 'user_1', 'round-3.bcfzip', '2.1');
+INSERT INTO document_annotations (id, organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, anchor, source_topic_guid, import_id)
+VALUES ('a1a1a1a1-0000-4000-8000-000000000304', 'org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 1, 1, 'point', 0.5, 0.4, 'defect', 'Bearing missing', 'person', 'open', 'user_1', 'view', 'c1c1c1c1-0000-4000-8000-000000000304', 'b1b1b1b1-0000-4000-8000-000000000304');
+INSERT INTO annotation_viewpoints (organization_id, document_id, annotation_id, origin, camera, selection_ids, created_by, source_guid)
+VALUES ('org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 'a1a1a1a1-0000-4000-8000-000000000304', 'imported',
+  '{"type":"perspective","position":{"x":0,"y":0,"z":10},"direction":{"x":0,"y":1,"z":0},"up":{"x":0,"y":0,"z":1},"aspectRatio":1.5,"fieldOfView":60}',
+  ARRAY['0K7w7JN4z0Q8WcI1PqG6tH'], 'user_1', 'e1e1e1e1-0000-4000-8000-000000000304');
+INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by, source_comment_guid, import_id, imported_by, source_author, source_date)
+VALUES ('org_0304', 'a1a1a1a1-0000-4000-8000-000000000304', 'person', 'Will check', 'user_1', 'f1f1f1f1-0000-4000-8000-000000000304', 'b1b1b1b1-0000-4000-8000-000000000304', 'user_1', 'eng@example.com', now());
+SQL
+M304="INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, w, h, kind, body, author_kind, status, created_by, anchor, source_topic_guid, import_id) VALUES ('org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 2"
+refused_in vp_0304 "$M304, 2, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'view', NULL, NULL)" "document_annotations_view_is_a_pin" "a mark on a view was accepted on page 2"
+refused_in vp_0304 "$M304, 1, 'region', 0.1, 0.1, 0.2, 0.2, 'hint', 'x', 'person', 'open', 'user_1', 'view', NULL, NULL)" "document_annotations_view_is_a_pin" "a region was accepted on a view"
+refused_in vp_0304 "$M304, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'model', NULL, NULL)" "document_annotations_anchor_known" "an unknown anchor was accepted"
+refused_in vp_0304 "$M304, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'view', 'c2c2c2c2-0000-4000-8000-000000000304', NULL)" "document_annotations_import_complete" "a topic Guid was accepted without its import"
+refused_in vp_0304 "$M304, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', 'view', 'c1c1c1c1-0000-4000-8000-000000000304', 'b1b1b1b1-0000-4000-8000-000000000304')" "uniq_document_annotations_source_topic" "the same topic was imported twice onto one document"
+R304="INSERT INTO document_annotation_replies (organization_id, annotation_id, author_kind, body, created_by, source_comment_guid, import_id, imported_by, source_date) VALUES ('org_0304', 'a1a1a1a1-0000-4000-8000-000000000304', 'person', 'x', 'user_1'"
+refused_in vp_0304 "$R304, 'f2f2f2f2-0000-4000-8000-000000000304', NULL, NULL, NULL)" "document_annotation_replies_import_complete" "a comment Guid was accepted without who imported it"
+refused_in vp_0304 "$R304, NULL, NULL, NULL, now())" "document_annotation_replies_import_complete" "an original date was accepted on a reply written here"
+refused_in vp_0304 "$R304, 'f1f1f1f1-0000-4000-8000-000000000304', NULL, 'user_1', NULL)" "uniq_document_annotation_replies_source_comment" "the same comment was imported twice into one thread"
+V304="INSERT INTO annotation_viewpoints (organization_id, document_id, annotation_id, origin, camera, clipping_planes, selection_ids, created_by, snapshot_key, snapshot_type, snapshot_bytes, bucket) VALUES ('org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 'a1a1a1a1-0000-4000-8000-000000000304'"
+CAM304="'{\"type\":\"orthographic\",\"position\":{\"x\":0,\"y\":0,\"z\":10},\"direction\":{\"x\":0,\"y\":0,\"z\":-1},\"up\":{\"x\":0,\"y\":1,\"z\":0},\"aspectRatio\":1,\"viewToWorldScale\":20}'"
+refused_in vp_0304 "$V304, 'drawn', $CAM304, '[]', '{}', 'user_1', NULL, NULL, NULL, NULL)" "annotation_viewpoints_origin_known" "an unknown origin was accepted"
+refused_in vp_0304 "$V304, 'captured', '{\"type\":\"fisheye\"}', '[]', '{}', 'user_1', NULL, NULL, NULL, NULL)" "annotation_viewpoints_camera_known" "an unknown camera was accepted"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[1,2,3,4,5,6,7]', '{}', 'user_1', NULL, NULL, NULL, NULL)" "annotation_viewpoints_planes_bounded" "a seventh section plane was accepted"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[]', ARRAY[NULL]::text[], 'user_1', NULL, NULL, NULL, NULL)" "annotation_viewpoints_selection_bounded" "a null element was accepted in a selection"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[]', '{}', 'user_1', 'k/s.jpg', NULL, 10, 'b')" "annotation_viewpoints_snapshot_complete" "a snapshot without its type was accepted"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[]', '{}', 'user_1', 'k/s.jpg', 'image/jpeg', 10, NULL)" "annotation_viewpoints_snapshot_complete" "a snapshot without its bucket was accepted"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[]', '{}', 'user_1', 'k/s.gif', 'image/gif', 10, 'b')" "annotation_viewpoints_snapshot_type_known" "a GIF snapshot was accepted"
+refused_in vp_0304 "$V304, 'captured', $CAM304, '[]', '{}', 'user_1', 'k/s.jpg', 'image/jpeg', 1500001, 'b')" "annotation_viewpoints_snapshot_bounded" "a snapshot past 1.5 MB was accepted"
+refused_in vp_0304 "INSERT INTO annotation_viewpoints (organization_id, document_id, annotation_id, origin, camera, created_by, source_guid) VALUES ('org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 'a1a1a1a1-0000-4000-8000-000000000304', 'captured', $CAM304, 'user_1', 'e2e2e2e2-0000-4000-8000-000000000304')" "annotation_viewpoints_imported_has_guid" "a captured view was accepted with a file's Guid"
+refused_in vp_0304 "INSERT INTO annotation_viewpoints (organization_id, document_id, annotation_id, origin, camera, created_by, source_guid) VALUES ('org_0304', 'd1d1d1d1-0000-4000-8000-000000000304', 'a1a1a1a1-0000-4000-8000-000000000304', 'imported', $CAM304, 'user_1', 'e1e1e1e1-0000-4000-8000-000000000304')" "uniq_annotation_viewpoints_source" "the same viewpoint was imported twice onto one mark"
+refused_in vp_0304 "DELETE FROM bcf_imports" "document_annotations_import_fk" "an import was deleted from under the marks it brought"
+sql_in vp_0304 <<<"DELETE FROM documents WHERE id = 'd1d1d1d1-0000-4000-8000-000000000304'"
+check_in vp_0304 "SELECT (SELECT count(*) FROM bcf_imports) + (SELECT count(*) FROM annotation_viewpoints) + (SELECT count(*) FROM document_annotations)" "0" "0304: a document takes its imports, marks and views with it"
+sql_in vp_0304 <<'SQL'
+INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+VALUES ('d2d2d2d2-0000-4000-8000-000000000304', 'org_0304', 'user_1', 'grundriss.pdf', 'k/0304/b', 'proj_0304', 'completed', 'project', 'aaaaaaaa-0000-4000-8000-000000000304');
+INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by)
+VALUES ('org_0304', 'd2d2d2d2-0000-4000-8000-000000000304', 1, 3, 'point', 0.5, 0.5, 'hint', 'On a page', 'person', 'open', 'user_1');
+INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, anchor)
+VALUES ('org_0304', 'd2d2d2d2-0000-4000-8000-000000000304', 2, 1, 'point', 0.5, 0.5, 'hint', 'On a view', 'person', 'open', 'user_1', 'view');
+SQL
+apply_in vp_0304 0304_annotation_viewpoints.down.sql
+check_in vp_0304 "SELECT string_agg(body, ',') FROM document_annotations" "On a page" "0304 down keeps marks on pages and removes marks on views"
+check_in vp_0304 "SELECT count(*) FROM information_schema.tables WHERE table_name IN ('annotation_viewpoints', 'bcf_imports')" "0" "0304 down drops both tables"
+apply_in vp_0304 0304_annotation_viewpoints.sql
+apply_in vp_0304 0304_annotation_viewpoints.sql   # up twice: idempotent
+check_in vp_0304 "SELECT string_agg(anchor, ',') FROM document_annotations" "page" "0304 applies again after its down, every old mark on a page"
+echo "==> 0304 viewpoints, BCF import columns, their CHECKs and their down migration verified"

@@ -186,6 +186,11 @@ export async function streamDocumentFile(
   documentId: string
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
+  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'))
+}
+
+/** The PDF of a document its caller already holds the right to: a member's session, or a guest's link (ADR-0214). */
+export async function streamPdfOf(doc: Document, served: () => Promise<unknown>): Promise<Response> {
   if (!doc.storageKey) throw new NotFoundError('File not available')
 
   const contentType = doc.contentType || 'application/octet-stream'
@@ -213,7 +218,7 @@ export async function streamDocumentFile(
     throw new NotFoundError('File not available')
   }
   if (!body) throw new NotFoundError('File not available')
-  await recordDocumentAccess(session, doc, 'pdf')
+  await served()
 
   return new Response(body.transformToWebStream(), {
     status: 200,

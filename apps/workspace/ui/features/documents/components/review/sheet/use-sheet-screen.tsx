@@ -13,7 +13,7 @@ import type { RoomScheduleCheck } from '../../../hooks/use-room-schedule-check'
 import { roomName } from '../../../lib/detected-rooms'
 import { differenceNumbers } from '../../../lib/room-schedule-findings'
 import { buildSnapIndex, snapPoint, type SnapIndex } from '../../../lib/sheet-snap'
-import { countSubject, sentenceCase } from '../../../lib/count-label'
+import { countName, sentenceCase } from '../../../lib/count-label'
 import { decidedRun, fallsBackToRoom, keptRun } from '../../../lib/count-run'
 import {
   boundsOf,
@@ -39,11 +39,10 @@ import { formatRounded } from '../../../lib/tape-format'
 import { useRevisionCompare } from '../../revision-compare'
 import { reviewToast } from '../review-toaster'
 import { CountFindings } from '../measure/count-findings'
-import { CountCard, type CountHow, type CountPhase } from './count-card'
+import { CountCard, type CountHow, type CountKinds, type CountPhase } from './count-card'
 import { RoomCard, type PointedRoom } from './sheet-cards'
-import { SheetDock, type SheetDockTool } from './sheet-dock'
-import { SheetHint, useSheetHint } from './sheet-hint'
 import { SheetPointer, type SheetPointerView } from './sheet-pointer'
+import type { SpotFacts } from '../review-page-layer/sheet-menu'
 
 const SNAP_RADIUS_PX = 12
 
@@ -97,12 +96,20 @@ const freshCount = (page: number, fields: Partial<CountPointed>): CountPointed =
   ...fields,
 })
 
+/** What the ⋯ menu offers to lay beside the sheet: the revision before, another drawing through the plan check, a room list. */
+export interface SheetCompareChoices {
+  older: { name: string; onPick: () => void } | null
+  other: (() => void) | null
+  list: (() => void) | null
+}
+
 export interface SheetScreen {
   drawing: boolean
   reading: SheetReading
-  dock: (touch: boolean) => JSX.Element
-  hint: (touch: boolean) => ReactNode
+  compare: SheetCompareChoices
+  roomsReady: boolean
   pageLayer: (page: number) => JSX.Element | null
+  spotAt: (page: number, at: PagePoint, size: PageSize) => SpotFacts
   card: ReactNode
   pointedPage: number | null
   counting: boolean
@@ -138,7 +145,7 @@ export function useSheetScreen({
 }): SheetScreen {
   const t = useTranslations(sheetReviewCopy)
   const { locale } = useLocale()
-  const { tape, rooms, tool, setTool, draft } = review
+  const { tape, rooms, tool, draft } = review
   const drawing = tape.available
   const [pointed, setPointed] = useState<Pointed | null>(null)
   const [trace, setTrace] = useState<Trace | null>(null)
@@ -157,6 +164,13 @@ export function useSheetScreen({
     load(page)
     if (roomsPhase !== 'detecting' && roomsPage !== page) detect(page)
   }, [open, drawing, page, load, detect, roomsPhase, roomsPage])
+
+  const { readKinds } = tape
+  const askingPage = pointed?.kind === 'count' && pointed.asking ? pointed.page : null
+  const askingRun = pointed?.kind === 'count' && pointed.asking ? pointed.run : null
+  useEffect(() => {
+    if (askingPage !== null) readKinds(askingPage)
+  }, [askingPage, askingRun, readKinds])
 
   const targets = tape.targetsOf(page)
   const found = rooms.page === page ? rooms.found : null
@@ -320,6 +334,19 @@ export function useSheetScreen({
     }
   }
 
+  const spotAt = (at: number, raw: PagePoint, size: PageSize): SpotFacts => {
+    if (!drawing) return { room: null, countAlike: null }
+    const index = rooms.page === at ? roomAt(rooms.found, raw) : null
+    const room = index === null ? null : roomOf(index)
+    const here = tape.targetsOf(at)
+    const symbol = here ? symbolAt(here.segments, raw, size) : null
+    const keep = index !== null && room && rooms.canKeep && !keptRooms.has(`${at}:${index}`) ? () => void keepRoom(index, room.name) : null
+    return {
+      room: room ? { title: room.measurement ? `${room.name} · ${formatRounded(room.measurement, locale)}` : room.name, keep } : null,
+      countAlike: symbol ? () => onClick(at, raw, size) : null,
+    }
+  }
+
   const askRoom = (at: number, index: number) => {
     const room = rooms.found?.rooms[index]
     if (!room) return
@@ -328,9 +355,8 @@ export function useSheetScreen({
     agent.compose(askRegionOf({ page: at, x, y, w, h }))
   }
 
-  const kindLabel = (kind: string) => t(`count.kinds.${kind}` as 'count.kinds.other')
-  const subject = pointed?.kind === 'count' ? countSubject({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
-  const countLabel = subject ? (subject.words ? sentenceCase(subject.words, locale) : subject.kind ? kindLabel(subject.kind) : t('count.symbol')) : null
+  const name = pointed?.kind === 'count' ? countName({ kind: countView?.kind ?? null, lookedFor: countView?.lookedFor ?? null, asked: pointed.what }) : null
+  const countLabel = pointed?.kind === 'count' ? (name ? sentenceCase(name, locale) : t('count.symbol')) : null
   const sure = countedOf(hits)
   const unsure = toCheck(hits)
   const places = pointed?.kind === 'count' && countView ? hitsWithin(countView, pointed.scope, new Set(), new Set()).filter((hit) => hit.place !== null).length : 0
@@ -352,27 +378,23 @@ export function useSheetScreen({
               : countView.read === false && sure.length === 0 && unsure.length === 0
                 ? 'unread'
                 : 'counted'
-  const hintShown = useSheetHint(pointed?.kind === 'room' || (phase === 'counted' && hits.length > 1) || Boolean(trace && tape.reading))
-  const hint = (touch: boolean): ReactNode =>
-    drawing && hintShown && tool === 'select' && !pointed && !trace ? (
-      <div className={cn('pointer-events-none absolute inset-x-3 z-30 flex justify-center', touch ? 'bottom-[8.75rem]' : 'bottom-16')}>
-        <SheetHint touch={touch} />
-      </div>
-    ) : null
-  const tallied = pointed?.kind === 'count' && phase === 'counted' && !pointed.scope && subject && (subject.kind || subject.words) ? { page: pointed.page, kind: subject.kind, words: subject.words } : null
+  const heldKinds = pointed?.kind === 'count' ? tape.kindsOf(pointed.page) : null
+  const pageKinds = heldKinds?.state === 'read' ? heldKinds.kinds : phase === 'counted' ? (countView?.kinds ?? []) : []
+  const sameWords = (a: string | null | undefined, b: string) => a != null && a.trim().toLocaleLowerCase(locale) === b.trim().toLocaleLowerCase(locale)
+  const countedKind = phase === 'counted' ? (pageKinds.find((each) => sameWords(countView?.kind, each.kind) || sameWords(name, each.kind))?.kind ?? null) : null
+  const tallied = pointed?.kind === 'count' && phase === 'counted' && !pointed.scope && name ? { page: pointed.page, words: name } : null
   const talliedCount = sure.length
   const tallyPage = tallied?.page ?? null
-  const tallyKind = tallied?.kind ?? null
   const tallyWords = tallied?.words ?? null
   useEffect(() => {
-    if (tallyPage === null) return
-    const key = `${tallyKind ?? ''}|${tallyWords?.toLowerCase() ?? ''}`
+    if (tallyPage === null || tallyWords === null) return
+    const key = tallyWords.toLowerCase()
     setTallies((now) =>
       now[tallyPage]?.[key]?.count === talliedCount
         ? now
-        : { ...now, [tallyPage]: { ...now[tallyPage], [key]: { kind: tallyKind, words: tallyWords, count: talliedCount } } }
+        : { ...now, [tallyPage]: { ...now[tallyPage], [key]: { words: tallyWords, count: talliedCount } } }
     )
-  }, [tallyPage, tallyKind, tallyWords, talliedCount])
+  }, [tallyPage, tallyWords, talliedCount])
 
   const show = (index: number) => {
     const hit = hits.find((each) => each.index === index)
@@ -442,9 +464,14 @@ export function useSheetScreen({
         notes={countView ? { exampleInLegend: countView.exampleInLegend, notLookedAt: countView.notLookedAt, leftOut: countView.leftOut } : undefined}
         kept={pointed.saved}
         current={current?.index ?? null}
-        suggestions={(countView?.suggestions ?? [])
-          .filter((each) => each.kind !== 'other' && each.kind !== subject?.kind)
-          .map((each) => ({ kind: each.kind, found: each.found, label: kindLabel(each.kind) }))}
+        kinds={
+          {
+            reading: phase === 'asking' && heldKinds?.state === 'reading',
+            shown: pageKinds.map((each) => ({ kind: each.kind, found: each.found, label: sentenceCase(each.kind, locale) })),
+            current: countedKind,
+            onPick: (kind) => recount({ ...pointed, what: kind, how: 'words', asked: true, at: null, example: [], fallbackRoom: null }),
+          } satisfies CountKinds
+        }
         findings={
           review.canAnnotate ? (
             <CountFindings key={`${pointed.page}:${sure.length}:${countLabel}`} boxes={sure.map((hit) => hit.box)} page={pointed.page} name={countLabel ?? ''} onCreate={review.createBatch} />
@@ -464,7 +491,6 @@ export function useSheetScreen({
         onAsk={(words) => recount({ ...pointed, what: words, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
         onAnother={startCount}
         onRetry={() => recount(pointed)}
-        onSuggestion={(kind) => recount({ ...pointed, what: kind, how: 'words', asked: true, at: null, example: [], fallbackRoom: null })}
         onKeep={review.canAnnotate ? () => void keepCount() : null}
         onClose={clear}
       />
@@ -511,29 +537,11 @@ export function useSheetScreen({
   }
 
   const older = review.revision?.replaces[0] ?? null
-  const dockTool: SheetDockTool | null = tool === 'select' ? 'select' : tool === 'point' ? 'comment' : tool === 'ask' ? 'ask' : null
-  const dock = (touch: boolean) => (
-    <SheetDock
-      touch={touch}
-      tool={pointed?.kind === 'count' && dockTool === 'select' ? 'count' : dockTool}
-      onTool={(next) => {
-        if (next === 'count') {
-          if (tool !== 'select') setTool('select')
-          return pointed?.kind === 'count' ? clear() : startCount()
-        }
-        clear()
-        setTool(next === 'comment' ? (tool === 'point' ? 'select' : 'point') : next === 'ask' ? (tool === 'ask' ? 'select' : 'ask') : 'select')
-      }}
-      canComment={review.canAnnotate}
-      canAsk={agent.available && review.canAnnotate}
-      compare={{
-        older: older ? { name: older.filename, onPick: () => openRevisionCompare(older, { id: review.documentId, filename: documentName }, [], { page }) } : null,
-        other: planCheck ? () => setCheckingOther(true) : null,
-        list: projectId ? roomCheck.open : null,
-      }}
-      layers={{ rooms: roomsLayer, roomsReady: Boolean(found), onRooms: setRoomsLayer }}
-    />
-  )
+  const compare: SheetCompareChoices = {
+    older: older ? { name: older.filename, onPick: () => openRevisionCompare(older, { id: review.documentId, filename: documentName }, [], { page }) } : null,
+    other: planCheck ? () => setCheckingOther(true) : null,
+    list: projectId ? roomCheck.open : null,
+  }
 
   const stepBack = () => {
     if (pointed?.kind === 'count' && pointed.picking) {
@@ -561,9 +569,10 @@ export function useSheetScreen({
   return {
     drawing,
     reading,
-    dock,
-    hint,
+    compare,
+    roomsReady: Boolean(found),
     pageLayer,
+    spotAt,
     card: countCard ? (
       <div
         className={cn(

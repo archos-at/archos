@@ -1,5 +1,6 @@
 ---
 # area: general
+# date: 2026-11-25
 fixes:
   - >
     In the app installed on an iPhone, the chat no longer drifts down after

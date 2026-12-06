@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import math
 
 import pypdfium2 as pdfium
 import pytest
@@ -82,14 +83,40 @@ def test_text_that_advances_upward_reads_upward():
     assert character[7:9] == pytest.approx((0, -1), abs=1e-6)
 
 
-def test_a_bezier_is_its_chord_and_never_a_line_through_a_control_point():
+def test_a_bezier_is_cut_into_chords_that_follow_it_and_never_a_line_through_a_control_point():
     page = SheetPage()
     page.curve((100, 100), (110, 160), (130, 160), (140, 100))
 
     sheet = read_sheet(build_sheet_pdf([page]), 1)
 
+    count = len(sheet["segments"]["width"])
+    chords = [_segment(sheet, index) for index in range(count)]
+    on_curve = [_cubic(page, t / 400) for t in range(401)]
+    assert count > 1
+    assert chords[0][:2] == pytest.approx(page.shown(100, 100))
+    assert chords[-1][2:] == pytest.approx(page.shown(140, 100))
+    for x0, y0, x1, y1 in chords:
+        middle = ((x0 + x1) / 2, (y0 + y1) / 2)
+        assert min(math.dist(middle, point) for point in on_curve) <= reader.BEZIER_TOLERANCE_PT
+
+
+def test_a_straight_bezier_stays_one_chord():
+    page = SheetPage()
+    page.curve((100, 100), (110, 100), (130, 100), (140, 100))
+
+    sheet = read_sheet(build_sheet_pdf([page]), 1)
+
     assert len(sheet["segments"]["width"]) == 1
-    assert _segment(sheet, 0) == pytest.approx((*page.shown(100, 100), *page.shown(140, 100)))
+
+
+def _cubic(page: SheetPage, t: float) -> tuple[float, float]:
+    points = [page.shown(*point) for point in ((100, 100), (110, 160), (130, 160), (140, 100))]
+    s = 1 - t
+    weights = (s**3, 3 * s * s * t, 3 * s * t * t, t**3)
+    return (
+        sum(w * x for w, (x, _) in zip(weights, points, strict=True)),
+        sum(w * y for w, (_, y) in zip(weights, points, strict=True)),
+    )
 
 
 def test_a_path_point_goes_through_its_objects_matrix_and_so_does_the_stroke_width():

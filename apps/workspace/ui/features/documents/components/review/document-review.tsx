@@ -10,12 +10,11 @@ import { PdfDocumentView } from '@/features/knowledge/components/pdf-document-vi
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { isMeasureShape } from '@/lib/annotations/measure-shapes'
-import { isGhostMark, isOpenItem, type AnnotationView } from '@/lib/annotations/types'
-import { documentFileUrl } from '@/lib/documents/urls'
+import { isGhostMark, type AnnotationView } from '@/lib/annotations/types'
 import { sameValue } from '@/lib/utils/same-value'
-import { isAgentKind } from '@/lib/agent-kind'
-import { DECISION_UNDO_MS, type DocumentReview as ReviewState, type ReviewTool } from '../../hooks/use-document-review'
+import type { DocumentReview as ReviewState, ReviewTool } from '../../hooks/use-document-review'
 import { useRoomSelector, type RoomPeerState } from '../../hooks/use-document-room'
+import { askRegionOf } from '../../hooks/use-canvas-ask'
 import { CursorChat } from './cursor-chat'
 import { keepTrigger, restoreFocus } from './focus-return'
 import { AgentAnswerCard } from './agent-answer-card'
@@ -23,25 +22,33 @@ import { ReviewPageLayer } from './review-page-layer'
 import { ReviewPanel, type OpenMark } from './review-panel'
 import { useReviewList } from './review-list'
 import { ReviewAnnouncer } from './review-announcer'
-import { ReviewExportMenu } from './review-export-menu'
+import { exportMenuFor } from './review-export-menu'
+import { SheetMoreMenu } from './document-review/sheet-more-menu'
 import type { ProtocolFilingTarget } from '../../lib/protocol-filing'
 import { useCheckFixed } from './check-fixed'
 import { PlanCheckAction } from './plan-check-action'
 import type { PlanCheckFile } from '@/features/plan-checks'
 import { ReviewToaster, reviewToast } from './review-toaster'
-import { clearReviewParams, setReviewParams } from '../../lib/open-review'
+import type { ReviewSpot } from '../../lib/open-review'
 import { ReviewStageContext, STAGE_FOOT, STAGE_HEAD, type StageBounds } from './review-stage'
-import { DraftCard, ThreadCard, type CardPlacement } from './thread-card'
+import { DraftCard, ThreadCard, toggleDelegation, type CardPlacement } from './thread-card'
 import { rememberToolsIntro, toolsIntroSeen } from '../../lib/review-tools-intro'
 import { toolOffered } from '../../lib/offered-tools'
 import { walkPosition } from '../../lib/proposal-walk'
 import { pageOf } from '../../lib/review-peers'
 import { typing } from '../../lib/typing-target'
+import { documentReviewOf } from '../../lib/document-review-ask'
 import { ReviewHeader } from './document-review/review-header'
 import { ReviewCardSheet } from './document-review/review-card-sheet'
 import { ReviewListSheet } from './document-review/review-list-sheet'
 import { Elsewhere } from './document-review/elsewhere'
 import { ReviewTools } from './document-review/review-tools'
+import { useItemActions } from './document-review/item-actions'
+import { useMeetingInReview } from './document-review/meeting-in-review'
+import { useRevisionsInReview } from './document-review/revisions-in-review'
+import { useCopyLink } from './document-review/copy-link'
+import type { SheetMenuHost } from './review-page-layer/sheet-menu'
+import { useRoundControls } from './document-review/round-controls'
 import { MeasureStack } from './measure/measure-stack'
 import { ScaleControl } from './measure/scale-control'
 import { CalibrationPageLayer } from './calibration-page-layer'
@@ -55,7 +62,6 @@ import { SchedulePicker } from './room-schedule/schedule-picker'
 import { StampHighlight } from './room-schedule/stamp-highlight'
 import { roomCentreY } from '../../lib/detected-rooms'
 import { DetectedRoomsPanel } from './measure/detected-rooms-panel'
-import { SheetReadLine } from './sheet/sheet-read-line'
 import { useSheetScreen } from './sheet/use-sheet-screen'
 
 export { TOOLS_INTRO_KEY, toolsIntroSeen } from '../../lib/review-tools-intro'
@@ -88,7 +94,7 @@ export function DocumentReviewMode({
   documentName: string
   revisionLabel?: string | null
   canPickAssignee: boolean
-  focusRequest?: { annotationId: string; key: number } | null
+  focusRequest?: { annotationId: string; key: number } | { spot: ReviewSpot; key: number } | null
   popoutHref?: string | null
   initialTool?: ReviewTool | 'count'
   onPage?: (page: number) => void
@@ -98,7 +104,7 @@ export function DocumentReviewMode({
   projectId?: string | null
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const calibration = useReviewCalibration(review)
+  const calibration = useReviewCalibration(review, { eager: review.tape.available })
   const { refresh } = review.tape
   useEffect(() => {
     refresh()
@@ -255,10 +261,16 @@ export function DocumentReviewMode({
     },
     [bring, focusNextCard]
   )
+  const meeting = useMeetingInReview(review, { projectId, open: openFromList })
+  const revisions = useRevisionsInReview(review, { drawing: sheet.drawing, name: documentName, page: viewPage ?? 1, open: openFromList, minutesOf: meeting.minutesOf })
 
   const handled = useRef<number | null>(null)
   useEffect(() => {
     if (!open || !focusRequest || handled.current === focusRequest.key) return
+    if ('spot' in focusRequest) {
+      handled.current = focusRequest.key
+      return setFocus({ page: focusRequest.spot.page, x: focusRequest.spot.x, y: focusRequest.spot.y, key: `spot:${focusRequest.key}` })
+    }
     const target = annotations.find((annotation) => annotation.id === focusRequest.annotationId)
     if (!target) return
     handled.current = focusRequest.key
@@ -348,34 +360,25 @@ export function DocumentReviewMode({
     else close()
   }
 
-  const decideByKey = (current: AnnotationView, status: 'open' | 'resolved' | 'dismissed') => {
-    const held = review.decide(current, status, () => toast.error(t('review.actionFailed'), reviewToast()))
-    if (!held) return
-    const said = status === 'open' ? 'accepted' : status
-    toast(
-      t(`review.decided.${said}`, { number: current.number }),
-      reviewToast({
-        id: `review-decided-${current.id}`,
-        duration: DECISION_UNDO_MS,
-        action: { label: t('review.undo'), onClick: () => review.undoDecision(current.id) },
-      }),
-    )
-  }
-
+  const items = useItemActions(review)
+  const round = useRoundControls({ review, annotations, active: open && !touch, subtitle: [documentName, revisionLabel].filter(Boolean).join(' · ') })
   const onKey = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
     if (listOpen || dockOpen) return
     if (event.key === 'Escape' || typing(event.target)) return
     const key = event.key.toLowerCase()
     if (measureKey(key, review)) event.preventDefault()
+    else if (event.key === '?') round.toggleKey()
     else if (key === '/') openChat(true)
     else if (key === 'v') setTool('select')
     else if ((key === 'c' || key === 'r') && review.canAnnotate) {
       setTool(key === 'c' ? 'point' : 'region')
       startAim()
-    } else if (key === 'p' && agent.available) {
+    } else if ((key === 'p' || key === 'a') && agent.available) {
       setTool('ask')
       startAim()
+    } else if ((key === 'j' || key === 'k') && meeting.walking) {
+      meeting.stepByKey(key)
     } else if (key === 'j' && walk) {
       focusNextCard()
       walkProposals()
@@ -385,15 +388,9 @@ export function DocumentReviewMode({
         focusNextCard()
         bring(next)
       }
-    } else if (key === 'e' && selectedId) {
+    } else if ((key === 'e' || key === 'backspace' || key === 'delete') && selectedId) {
       const current = annotations.find((annotation) => annotation.id === selectedId)
-      if (!current?.canEdit) return
-      if (current.status === 'proposed') decideByKey(current, 'open')
-      else if (isOpenItem(current)) decideByKey(current, 'resolved')
-    } else if ((key === 'backspace' || key === 'delete') && selectedId) {
-      const current = annotations.find((annotation) => annotation.id === selectedId)
-      if (!current?.canEdit || current.status !== 'proposed') return
-      decideByKey(current, 'dismissed')
+      if (!current || !(key === 'e' ? items.takeStep(current) : items.remove(current))) return
     } else return
     event.preventDefault()
   }
@@ -408,28 +405,16 @@ export function DocumentReviewMode({
     return () => window.removeEventListener('keydown', listener)
   }, [open])
 
-  const copyText = useCallback(
-    (text: string) => {
-      if (!navigator.clipboard) {
-        toast.error(t('review.linkCopyFailed'), reviewToast())
-        return
-      }
-      void navigator.clipboard
-        .writeText(text)
-        .then(() => toast.success(t('review.linkCopied'), reviewToast()))
-        .catch(() => toast.error(t('review.linkCopyFailed'), reviewToast()))
+  const { copyText, copyLink } = useCopyLink({ popoutHref, documentId: review.documentId })
+  const menuHost: SheetMenuHost = {
+    items,
+    copyLink,
+    spotAt: sheet.spotAt,
+    agent: {
+      ask: agent.available ? (place) => agent.compose(askRegionOf(place)) : null,
+      delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
-    [t]
-  )
-  const copyLink = useCallback(
-    (annotation: AnnotationView) => {
-      const url = new URL(popoutHref ?? window.location.href, window.location.href)
-      clearReviewParams(url.searchParams)
-      setReviewParams(url.searchParams, { documentId: annotation.documentId, annotationId: annotation.id }, { withDocument: true })
-      copyText(url.toString())
-    },
-    [copyText, popoutHref]
-  )
+  }
   const popout = useCallback(() => {
     if (popoutHref) window.open(popoutHref, '_blank', 'popup,width=1440,height=900')
   }, [popoutHref])
@@ -457,6 +442,7 @@ export function DocumentReviewMode({
         canPickAssignee={canPickAssignee}
         onCopyLink={copyLink}
         walk={walk && walking === selected.id ? { ...walk, onNext: walkProposals } : null}
+        meetingBlock={meeting.cardBlock(selected)}
       />
     )
   }
@@ -471,21 +457,14 @@ export function DocumentReviewMode({
   const toolsPalette = (variant: 'icons' | 'intro' | 'touch') => (
     <ReviewTools
       review={review}
-      chatOpen={chat !== null}
-      onChat={() => openChat(false)}
+      chatOpen={sheet.drawing ? review.tool === 'ask' : chat !== null}
+      onChat={sheet.drawing ? () => review.setTool(review.tool === 'ask' ? 'select' : 'ask') : () => openChat(false)}
       variant={variant}
       onFold={foldIntro}
       onAim={startAim}
     />
   )
-  const exportMenu = annotations.length > 0 && (
-    <ReviewExportMenu
-      documentId={review.documentId}
-      hasRevisions={annotations.some((annotation) => !annotation.onCurrentRevision)}
-      hasProposals={annotations.some((annotation) => isAgentKind(annotation.authorKind) && !annotation.acceptedBy)}
-      filing={protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null}
-    />
-  )
+  const exportMenu = exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null)
   const checkFixed = useCheckFixed(review, { documentName, revisionLabel: revisionLabel ?? null })
 
   return (
@@ -510,12 +489,30 @@ export function DocumentReviewMode({
           list={list}
           exportMenu={exportMenu}
           sheet={sheet.drawing}
+          sheetMore={
+            <SheetMoreMenu
+              review={review}
+              agent={agent}
+              sheet={sheet}
+              agentOffered={agent.available && review.canAnnotate}
+              exportMenu={exportMenuFor(annotations, review.documentId, protocolFiling && review.canAnnotate ? { target: protocolFiling, documentName } : null, { inMenu: true })}
+              popoutHref={popoutHref}
+              popout={popout}
+              copyText={copyText}
+            />
+          }
           planCheckAction={planCheck && !sheet.drawing ? <PlanCheckAction projectId={planCheck.projectId} file={planCheck.file} /> : null}
           walkProposals={walkProposals}
-          agentOffered={agent.available && review.canAnnotate}
+          agentOffered={agent.available && review.canAnnotate && (!sheet.drawing || documentReviewOf(agent.asks) !== null)}
           onRoomSchedule={projectId && !sheet.drawing ? roomCheck.open : undefined}
+          onInvite={revisions.current ? round.onInvite : undefined}
+          meeting={meeting.header}
+          revisionMenu={revisions.menu}
+          changesControl={revisions.changes}
         />
-        {sheet.drawing && <SheetReadLine reading={sheet.reading} />}
+        {round.dialog}
+        {meeting.dialog}
+        {items.dialog}
 
         <ReviewStageContext.Provider value={stage}>
           <div className="relative flex min-h-0 flex-1">
@@ -541,6 +538,7 @@ export function DocumentReviewMode({
                     {t('review.following', { name: followedState.name })}
                   </span>
                 )}
+                {revisions.top}
                 <Elsewhere review={review} page={viewPage ?? 1} edge="above" canvas={canvasRef} onJump={jumpTo} />
                 <MeasureStack
                   review={review}
@@ -585,18 +583,23 @@ export function DocumentReviewMode({
               )}
               {touch && (
                 <FloatingToolbar className="pointer-events-auto absolute bottom-[4.75rem] left-1/2 z-30 -translate-x-1/2">
-                  {sheet.drawing ? sheet.dock(true) : toolsPalette('touch')}
+                  {meeting.bar ?? toolsPalette('touch')}
                 </FloatingToolbar>
               )}
               <PdfDocumentView
-                src={documentFileUrl(review.documentId)}
+                src={revisions.src}
+                stageCorner={revisions.corner}
                 title={documentName}
                 focus={focus}
                 onViewport={onViewport}
-                toolbarLead={touch ? undefined : sheet.drawing ? sheet.dock(false) : toolsPalette(intro ? 'intro' : 'icons')}
+                toolbarLead={touch ? undefined : (meeting.bar ?? (sheet.drawing ? toolsPalette('icons') : round.withKey(toolsPalette(intro ? 'intro' : 'icons'))))}
                 toolbarLeadFirst={sheet.drawing}
+                controls={sheet.drawing ? 'compact' : 'full'}
+                toolbarZoomLead={sheet.drawing && !touch ? <ScaleControl chip calibration={calibration} page={viewPage ?? 1} estimatedRatio={pageWideRatio(review.tape.scaleOf(viewPage ?? 1))} /> : undefined}
+                toolbarTrail={sheet.drawing && !touch && !meeting.bar ? round.keyButton : undefined}
                 pageOverlay={(page) => (
                   <>
+                  {revisions.underlay(page)}
                   <CalibrationPageLayer page={page} calibration={calibration} />
                   {sheet.pageLayer(page)}
                   <StampHighlight page={page} documentId={review.documentId} finding={stampShown} />
@@ -607,6 +610,7 @@ export function DocumentReviewMode({
                     blocked={calibration.setting}
                     focused
                     onPinByKeyboard={focusNextCard}
+                    menu={menuHost}
                     aim={aim && aim.page === page ? aim : null}
                     renderAsk={
                       docked ? undefined : (ask, { placement }) => <AgentAnswerCard key={ask.id} review={review} ask={ask} placement={placement} />
@@ -621,7 +625,6 @@ export function DocumentReviewMode({
                 )}
                 className="size-full"
               />
-              {sheet.hint(touch)}
               {sheet.card}
               <ReviewToaster foot={foot} />
             </div>
@@ -630,7 +633,7 @@ export function DocumentReviewMode({
               <DetectedRoomsPanel column rooms={review.rooms} onClose={() => sheet.setRoomsLayer(false)} onShow={(page, shown) => setFocus({ page, y: roomCentreY(shown), key: `room:${Date.now()}` })} />
             )}
             <div hidden={!list.columnOpen || panelShown(roomCheck) || sheet.roomsLayer} className="flex shrink-0" data-testid="review-list-column">
-              <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} />
+              {revisions.panel?.('rail') ?? <ReviewPanel review={review} onOpen={openFromList} onWalkProposals={walkProposals} onCheckFixed={checkFixed} meeting={meeting.panel} />}
             </div>
           </div>
         </ReviewStageContext.Provider>
@@ -654,6 +657,7 @@ export function DocumentReviewMode({
             openFromList={openFromList}
             walkProposals={walkProposals}
             checkFixed={checkFixed}
+            older={revisions.panel}
           />
         )}
         <ReviewAnnouncer review={review} />

@@ -30,7 +30,7 @@ DEDICATED_ENV = "DECISIONS_API_KEY"  # pragma: allowlist secret
 
 DEFAULT_MODEL = "typesafe/jev-1.13"
 IMAGE_MODEL_ENV = "DECISIONS_IMAGE_MODEL"
-DEFAULT_IMAGE_MODEL = "typesafe/jev-1.14"
+DEFAULT_IMAGE_MODEL = "liquid/d1.3-ultra"
 IMAGE_HEADER = {"TypeSafe-Danger-Zone-Images": "true"}
 DEFAULT_PATH = "/api/alpha/decisions"
 _FALLBACK_KEY_ENV = "OPENROUTER_API_KEY"

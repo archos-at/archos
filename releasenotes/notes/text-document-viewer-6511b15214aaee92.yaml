@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-09-01
 features:
   - >
     Text, Markdown and CSV files can now be read directly in Piloti. A Markdown

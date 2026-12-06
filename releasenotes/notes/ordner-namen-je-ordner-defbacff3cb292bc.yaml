@@ -1,5 +1,6 @@
 ---
 # area: documents
+# date: 2026-11-26
 features:
   - >
     A name now has to be unique only within its folder: the same name in another

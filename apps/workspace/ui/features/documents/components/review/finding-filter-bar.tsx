@@ -16,7 +16,7 @@ export function FindingFilterBar({ review }: { review: DocumentReview }): JSX.El
   const metHidden =
     review.findingFilter === 'all'
       ? review.annotations.filter(
-          (annotation) => annotation.finding === 'met' && (review.filter === 'open' ? isLive(annotation) : !isLive(annotation))
+          (annotation) => annotation.finding === 'met' && (review.focus === 'closed' ? !isLive(annotation) : isLive(annotation))
         ).length
       : 0
   return (

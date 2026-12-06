@@ -17,7 +17,7 @@ describe('File Upload Configuration', () => {
     test('uses default accepted types when env var not set', () => {
       const config = buildFileUploadConfig()
 
-      expect(config.acceptedTypes).toBe('.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf,.ifc,.ifczip')
+      expect(config.acceptedTypes).toBe('.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx,.dxf,.ifc,.ifczip,.bcfzip,.bcf')
     })
 
     test('uses default max size when env var not set', () => {
@@ -136,7 +136,7 @@ describe('File Upload Configuration', () => {
     })
 
     test('flag off → excluded even when the env list names them', () => {
-      vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.ifc,.ifczip')
+      vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.ifc,.ifczip,.bcfzip,.bcf')
       const config = getFileUploadConfigFromEnv(process.env, { ifcUploadEnabled: false })
 
       expect(config.acceptedTypes).toBe('.pdf')
@@ -163,7 +163,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.acceptedTypes).toBe('.csv,.json,.ifc,.ifczip')
+      expect(config.acceptedTypes).toBe('.csv,.json,.ifc,.ifczip,.bcfzip,.bcf')
       expect(config.acceptedMimeTypes).toContain('text/csv')
       expect(config.acceptedMimeTypes).toContain('application/json')
       expect(config.acceptedMimeTypes).not.toContain('application/pdf')
@@ -174,7 +174,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.acceptedTypes).toBe('.pdf,.docx,.pptx,.txt,.md,.ifc,.ifczip')
+      expect(config.acceptedTypes).toBe('.pdf,.docx,.pptx,.txt,.md,.ifc,.ifczip,.bcfzip,.bcf')
       expect(config.acceptedMimeTypes).toContain(
         'application/vnd.openxmlformats-officedocument.presentationml.presentation'
       )
@@ -214,7 +214,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.acceptedTypes).toBe('.pdf,.txt,.ifc,.ifczip')
+      expect(config.acceptedTypes).toBe('.pdf,.txt,.ifc,.ifczip,.bcfzip,.bcf')
       expect(config.maxTotalSizeMB).toBe(25)
       expect(config.maxFileSize).toBe(25 * 1_000_000)
       expect(config.maxFileCount).toBe(3)
@@ -276,7 +276,7 @@ describe('File Upload Configuration', () => {
 
       const config = buildFileUploadConfig()
 
-      expect(config.acceptedTypes).toBe('.xyz,.unknown,.ifc,.ifczip')
+      expect(config.acceptedTypes).toBe('.xyz,.unknown,.ifc,.ifczip,.bcfzip,.bcf')
       expect(config.acceptedMimeTypes).not.toContain('application/pdf')
     })
   })

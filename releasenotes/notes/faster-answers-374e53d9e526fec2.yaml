@@ -1,5 +1,6 @@
 ---
 # area: answers
+# date: 2026-12-01
 improvements:
   - >
     {productName} answers faster. It stops looking once a retrieved passage or

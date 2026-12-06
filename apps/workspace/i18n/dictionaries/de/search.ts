@@ -119,7 +119,8 @@ export const search: typeof en.search = {
     kinds: {
       hint: 'Hinweis',
       question: 'Frage',
-      defect: 'Mangel',
+      defect: 'Korrektur',
+      change: 'Änderung',
     },
     statuses: {
       proposed: 'Vorgeschlagen',

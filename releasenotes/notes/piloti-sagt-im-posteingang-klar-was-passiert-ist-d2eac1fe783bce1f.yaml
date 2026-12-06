@@ -1,5 +1,6 @@
 ---
 # area: administration
+# date: 2026-10-14
 improvements:
   - >
     Inbox notices about Piloti now say what it did, on which annotation in

@@ -14,6 +14,7 @@ const SLOT_FACTORIES = new Set([
   'internalApiRoute',
   'publicApiRoute',
   'platformApiRoute',
+  'guestApiRoute',
   'tenantSlotRoute',
   'mcpDoorPost',
 ])

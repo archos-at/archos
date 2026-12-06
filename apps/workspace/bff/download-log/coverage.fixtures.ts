@@ -30,6 +30,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
   },
+  'lib/documents/document-delivery.ts::streamPdfOf': {
+    servesPerson: true,
+    exempt:
+      'the PDF stream two callers share, each having decided the right to it. streamDocumentFile, a member’s read, hands it the callback that records the pdf hand-over before the bytes leave. guestFile, a review guest’s read of the one sheet their link opens (ADR-0214), records nothing: the log names a member by their WorkOS id and a guest has none.',
+  },
   'lib/documents/version-content.ts::readObjectText': {
     exempt:
       'a private helper; its callers are pinned in PINNED_HELPERS (the person-facing one records, the agent-facing one serves the agent).',
@@ -59,6 +64,14 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/inbound-mail/staging.ts::stagedObjectUrlForBackend': {
     exempt: 'presigns the staged raw message for the Python mail reader, a machine (`POST /v1/mail/read`). Nobody downloads it.',
+  },
+  'lib/annotation-photos/service.ts::photoBytesResponse': {
+    exempt:
+      'a photo someone attached to a review item, handed to a member who may read the document (annotationPhotoResponse) or to the review guest who may see the item (guestAnnotationPhotoResponse); it is no document, so the document access log has no row to record it against.',
+  },
+  'lib/annotations/viewpoint-service.ts::snapshotBytes': {
+    exempt:
+      'the snapshot of a view someone set on a model, read for a member who may read the document (viewpointSnapshotResponse) or written into the BCF file they export; a picture of the screen, not the model file, so the document access log has no row to record it against.',
   },
   'lib/product-feedback/image-service.ts::feedbackImageResponse': {
     exempt:
