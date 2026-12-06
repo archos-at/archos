@@ -142,7 +142,7 @@
     "nextstepjs": "2.3.0",
     "pdfjs-dist": "^6.5.438",
     "postal-mime": "^4.2.1",
-    "postgres": "^3.4.0",
+    "postgres": "^4.1.1",
     "posthog-js": "^1.455.4",
     "posthog-node": "^5.57.0",
     "rate-limiter-flexible": "^11.6.1",
