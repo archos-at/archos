@@ -14,7 +14,8 @@ import {
   type CaptureState,
 } from '../lib/viewpoint'
 import { finalizeCapture, snapshotPlace, type ViewerBridge } from '../lib/viewpoint-bridge'
-import { onFrameOf, pinPoints, placePins } from '../lib/viewpoint-pins'
+import { onFrameOf, pinPoints, placePins, unionBox } from '../lib/viewpoint-pins'
+import { cameraMoveDuration } from '../lib/reduced-motion'
 import type { BimViewerElement } from '../lib/model-index'
 import type { IfcViewerCanvasController } from './use-ifc-viewer-canvas-controller'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
@@ -162,6 +163,17 @@ export function useViewpointBridge(
       frame: frameOf(renderer),
       expressIdByGlobalId,
     })
+    const scene = renderer.getScene()
+    const box = restored.framed
+      ? unionBox([...restored.selected].map((id) => scene.getEntityBoundingBox(id)))
+      : null
+    if (box) {
+      const framed = camera.frameBounds
+        ? camera.frameBounds(box.min, box.max, cameraMoveDuration())
+        : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
+      controllerRef.current.runCameraLoop()
+      void framed.then(() => requestFrame()).catch(() => requestFrame())
+    }
     requestFrame()
     bridgeRef.current?.onRestored(restored)
   }, [restore, ready, rendererRef, elementsRef, requestFrame])

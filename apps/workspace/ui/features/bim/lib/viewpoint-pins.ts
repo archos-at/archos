@@ -10,12 +10,12 @@ interface Box {
   max: Vec3
 }
 
-/** The centre of the union of these boxes, or null for none: where a pin stands on a set of elements. */
-export function unionCentre(boxes: readonly Box[]): Vec3 | null {
-  if (boxes.length === 0) return null
+export function unionBox(boxes: readonly (Box | null)[]): Box | null {
+  const present = boxes.filter((box): box is Box => box !== null)
+  if (present.length === 0) return null
   const min = { x: Infinity, y: Infinity, z: Infinity }
   const max = { x: -Infinity, y: -Infinity, z: -Infinity }
-  for (const box of boxes) {
+  for (const box of present) {
     min.x = Math.min(min.x, box.min.x)
     min.y = Math.min(min.y, box.min.y)
     min.z = Math.min(min.z, box.min.z)
@@ -23,7 +23,13 @@ export function unionCentre(boxes: readonly Box[]): Vec3 | null {
     max.y = Math.max(max.y, box.max.y)
     max.z = Math.max(max.z, box.max.z)
   }
-  return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 }
+  return { min, max }
+}
+
+/** The centre of the union of these boxes, or null for none: where a pin stands on a set of elements. */
+export function unionCentre(boxes: readonly Box[]): Vec3 | null {
+  const box = unionBox(boxes)
+  return box ? { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2 } : null
 }
 
 export function pinPoints(

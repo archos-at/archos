@@ -16,6 +16,7 @@ from agent.common.turn_file_kinds import turn_states
 from .calls import ANNOTATION_GONE
 from .calls import Refused
 from .cards import excerpt
+from .view_marks import view_payload
 
 MAX_BODY = 2000
 MAX_BASIS = 300
@@ -38,7 +39,7 @@ MAX_FINDING_LINK = 80
 
 
 class AnnotationProposal(BaseModel):
-    page: int
+    page: int | None = None
     shape: Shape = "region"
     x: float = 0
     y: float = 0
@@ -51,6 +52,7 @@ class AnnotationProposal(BaseModel):
     finding: Finding | None = None
     link: str | None = None
     subject: str | None = None
+    elements: list[str] = []
 
 
 MAX_FINDING_SUBJECT = 120
@@ -219,6 +221,12 @@ def _measure_points(proposal: AnnotationProposal, index: int) -> list[list[float
 
 
 def _proposal_payload(proposal: AnnotationProposal, index: int) -> dict[str, Any]:
+    if (on_model := view_payload(proposal, index, max_body=MAX_BODY, max_basis=MAX_BASIS)) is not None:
+        return on_model
+    if proposal.page is None:
+        raise Refused(
+            f"Error: Proposal {index}: give `page` (from 1) on a document, or `elements` on a building model."
+        )
     if proposal.page < 1:
         raise Refused(f"Error: Proposal {index}: `page` counts from 1.")
     points = _measure_points(proposal, index) if proposal.shape in MEASURE_SHAPES else None

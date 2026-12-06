@@ -2,6 +2,7 @@
 
 import type { JSX } from 'react'
 import { SAMPLE_IFC } from '../file-preview-model/sample-model'
+import { AGENT_KIND } from '@/lib/agent-kind'
 import { Suspense, useEffect } from 'react'
 import { I18nProvider } from '@/i18n'
 import { PersonInks } from '@/components/ui/person-inks'
@@ -48,6 +49,7 @@ const wallTagged = (tag: string): string => {
 }
 const UPPER_SOUTH_WALL = wallTagged('W-07')
 const EAST_WALL = wallTagged('W-03')
+const NORTH_WALL = wallTagged('W-01')
 const GONE = ['0MissingElement0000001', '0MissingElement0000002']
 
 const params =
@@ -155,6 +157,23 @@ const SEEDED: AnnotationView[] = [
     ],
     viewpoint: summary('mark-4', false, 1),
   },
+  {
+    ...onView,
+    id: 'mark-5',
+    number: 5,
+    kind: 'question',
+    title: null,
+    body: 'The north wall has no window opening on the ground floor. Is that intended?',
+    x: 0.5,
+    y: 0.5,
+    status: 'proposed',
+    authorKind: AGENT_KIND,
+    createdBy: ME.userId,
+    createdByName: ME.name,
+    createdAt: minutesAgo(2),
+    replies: [],
+    viewpoint: summary('mark-5', false, 1),
+  },
 ]
 
 const CAMERA: ViewpointView['camera'] = {
@@ -213,6 +232,17 @@ const VIEWS: Record<string, Omit<ViewpointView, 'annotationId'>> = {
     pin: null,
     hasSnapshot: false,
     createdAt: minutesAgo(60 * 30),
+  },
+  'mark-5': {
+    id: 'vp-mark-5',
+    versionId: null,
+    origin: 'captured',
+    camera: null,
+    clippingPlanes: [],
+    components: { selection: [NORTH_WALL], defaultVisibility: true, exceptions: [], coloring: [] },
+    pin: null,
+    hasSnapshot: false,
+    createdAt: minutesAgo(2),
   },
   'mark-4': {
     id: 'vp-mark-4',
@@ -352,7 +382,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
             annotationId: id,
             versionId: null,
             origin: 'captured',
-            camera: input.viewpoint.camera,
+            camera: input.viewpoint.camera ?? null,
             clippingPlanes: input.viewpoint.clippingPlanes ?? [],
             components: {
               selection,

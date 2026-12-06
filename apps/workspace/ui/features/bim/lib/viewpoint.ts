@@ -72,6 +72,7 @@ export interface RestoredViewpoint {
   visibility: ViewerVisibility
   selected: ReadonlySet<number>
   ignoredPlanes: number
+  framed: boolean
 }
 
 const clean = (n: number): number => n + 0
@@ -204,23 +205,24 @@ export function restoreViewpoint(
   context: RestoreContext
 ): RestoredViewpoint {
   const { frame, expressIdByGlobalId } = context
-  const view = viewpoint.camera
-  const distance = camera.getDistance()
-  const reach = Number.isFinite(distance) && distance > 0 ? distance : 10
-
-  camera.setProjectionMode(view.type)
-  const position = renderPoint(view.position, frame)
-  const forward = ifcToViewerAxes(normalize(view.direction, { x: 0, y: 1, z: 0 }))
-  const up = ifcToViewerAxes(normalize(view.up, { x: 0, y: 0, z: 1 }))
-  camera.setPosition(position.x, position.y, position.z)
-  camera.setTarget(
-    clean(position.x + forward.x * reach),
-    clean(position.y + forward.y * reach),
-    clean(position.z + forward.z * reach)
-  )
-  camera.setUp(up.x, up.y, up.z)
-  if (view.type === 'perspective') camera.setFOV((view.fieldOfView * Math.PI) / 180)
-  else camera.setOrthoSize(view.viewToWorldScale / 2)
+  const view = viewpoint.camera ?? null
+  if (view) {
+    const distance = camera.getDistance()
+    const reach = Number.isFinite(distance) && distance > 0 ? distance : 10
+    camera.setProjectionMode(view.type)
+    const position = renderPoint(view.position, frame)
+    const forward = ifcToViewerAxes(normalize(view.direction, { x: 0, y: 1, z: 0 }))
+    const up = ifcToViewerAxes(normalize(view.up, { x: 0, y: 0, z: 1 }))
+    camera.setPosition(position.x, position.y, position.z)
+    camera.setTarget(
+      clean(position.x + forward.x * reach),
+      clean(position.y + forward.y * reach),
+      clean(position.z + forward.z * reach)
+    )
+    camera.setUp(up.x, up.y, up.z)
+    if (view.type === 'perspective') camera.setFOV((view.fieldOfView * Math.PI) / 180)
+    else camera.setOrthoSize(view.viewToWorldScale / 2)
+  }
 
   const unresolved = new Set<string>()
   const resolve = (globalIds: readonly string[]): Set<number> => {
@@ -260,5 +262,6 @@ export function restoreViewpoint(
         : { hidden: new Set(), isolated: exceptions },
     selected,
     ignoredPlanes,
+    framed: view === null,
   }
 }

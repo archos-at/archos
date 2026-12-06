@@ -315,6 +315,20 @@ describe('restoreViewpoint', () => {
     expect(restored.missing).toBe(2)
   })
 
+  it('leaves the camera where it is for a view without one, and says the viewer frames its selection', () => {
+    const camera = fresh()
+    const before = { ...camera.snapshot }
+    const restored = restoreViewpoint(
+      { camera: null, components: { selection: [ELEMENTS[0]!.globalId], defaultVisibility: true, exceptions: [], coloring: [] } },
+      camera,
+      context
+    )
+    expect(camera.snapshot).toEqual(before)
+    expect(restored.framed).toBe(true)
+    expect(restored.selected).toEqual(new Set([11]))
+    expect(restoreViewpoint(captureViewpoint(state()), fresh(), context).framed).toBe(false)
+  })
+
   it('restores hidden as a hidden set with nothing isolated', () => {
     const vp = captureViewpoint(state({ visibility: { hidden: new Set([12]), isolated: null } }))
     expect(restoreViewpoint(vp, fresh(), context).visibility).toEqual({

@@ -71,6 +71,10 @@ const withoutMissing = (viewpoint: BcfViewpointRead, present: ReadonlySet<string
 
 const viewIds = (viewpoint: BcfViewpointRead) => viewGlobalIds(viewpoint.view)
 
+/** A view without a camera frames its selected elements, so it shows nothing once none of them is in the model. */
+const framesSomething = (viewpoint: BcfViewpointRead): boolean =>
+  Boolean(viewpoint.view.camera) || viewpoint.view.components.selection.length > 0
+
 interface ReplyValues {
   body: string
   createdBy: string
@@ -188,7 +192,8 @@ async function createMark(topic: BcfTopicRead, context: Context): Promise<BcfImp
   const kept = newestViews(topic.viewpoints)
   const ids = [...new Set(kept.flatMap(viewIds))]
   const present = await presentIn(context, ids)
-  const viewpoints = kept.map((viewpoint) => withoutMissing(viewpoint, present))
+  const viewpoints = kept.map((viewpoint) => withoutMissing(viewpoint, present)).filter(framesSomething)
+  if (viewpoints.length === 0) return { guid: topic.guid, outcome: 'skipped', reason: 'no_view', notes: [] }
   const assignee = context.assignable.get(emailKey(topic.assignedTo)) ?? null
   const { title, body, cut } = textOf(topic.title, topic.description, 'BCF topic')
   const status = statusOf(topic.topicStatus).value
@@ -263,7 +268,7 @@ async function updateMark(topic: BcfTopicRead, mark: AnnotationRecord, context: 
     await withTenant({ organizationId: session.organizationId }, () =>
       getDb().transaction(async (tx) => {
         await insertReplies(tx, context, mark.id, replies)
-        if (fresh.length > 0) stored = await insertViews(tx, context, mark.id, fresh.map((viewpoint) => withoutMissing(viewpoint, present)))
+        if (fresh.length > 0) stored = await insertViews(tx, context, mark.id, fresh.map((viewpoint) => withoutMissing(viewpoint, present)).filter(framesSomething))
       })
     )
     if ((await storeSnapshots(context, stored)) > 0) notes.push({ key: 'snapshot', value: 'not_an_image' })

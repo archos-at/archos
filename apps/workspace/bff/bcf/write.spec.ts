@@ -293,7 +293,9 @@ describe('viewpoint.bcfv', () => {
   })
 
   it('keeps a 2.1 field of view inside the 45–60 degrees its schema allows', () => {
-    const view = (fieldOfView: number) => ({ ...perspective, view: { ...perspective.view, camera: { ...perspective.view.camera, fieldOfView } } })
+    const camera = perspective.view.camera
+    if (camera?.type !== 'perspective') throw new Error('the fixture is a perspective view')
+    const view = (fieldOfView: number) => ({ ...perspective, view: { ...perspective.view, camera: { ...camera, fieldOfView } } })
     expect(visinfoXml(view(90), '2.1')).toContain('<FieldOfView>60</FieldOfView>')
     expect(visinfoXml(view(30), '2.1')).toContain('<FieldOfView>45</FieldOfView>')
     expect(visinfoXml(view(90), '3.0')).toContain('<FieldOfView>90</FieldOfView>')
@@ -326,7 +328,7 @@ function asReadBack(viewpoint: BcfViewpoint, version: BcfWriteVersion): BcfViewp
     ...viewpoint,
     view: {
       ...viewpoint.view,
-      camera: version === '2.1' ? { ...camera, aspectRatio: 16 / 9 } : camera,
+      camera: version === '2.1' && camera ? { ...camera, aspectRatio: 16 / 9 } : camera,
       components: { ...components, coloring: components.coloring.map((entry) => ({ ...entry, color: entry.color.toUpperCase() })) },
     },
   }
@@ -388,5 +390,21 @@ describe('against the buildingSMART schemas', () => {
       checked += 1
     }
     expect(checked).toBe(version === '3.0' ? 8 : 7)
+  })
+
+  it('writes a 2.1 view that frames its elements without a camera, as the 2.1 schema allows', async () => {
+    const [viewpoint] = topic().viewpoints
+    const framed = { ...viewpoint, view: { ...viewpoint.view, camera: null } }
+    const xml = visinfoXml(framed, '2.1')
+    expect(xml).not.toContain('Camera>')
+    const result = await validateXML({ xml: { fileName: 'framed.xml', contents: xml }, schema: schemaFile('bcf-2.1/visinfo.xsd') })
+    expect(result.valid, result.rawOutput).toBe(true)
+  })
+
+  it('refuses to write a 3.0 file with a view without a camera, which 3.0 has no place for', () => {
+    const [viewpoint] = topic().viewpoints
+    const framed = { ...viewpoint, view: { ...viewpoint.view, camera: null } }
+    expect(() => writeBcf(DOCUMENT([{ ...topic(), viewpoints: [framed] }]), '3.0')).toThrow(/camera/)
+    expect(() => writeBcf(DOCUMENT([{ ...topic(), viewpoints: [framed] }]), '2.1')).not.toThrow()
   })
 })

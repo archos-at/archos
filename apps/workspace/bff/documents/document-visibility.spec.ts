@@ -218,9 +218,9 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
   },
-  'lib/annotations/viewpoint-service.ts#requireModelDocument': {
+  'lib/annotations/view-place.ts#requireMarkPlaces': {
     makes: ['internal:reloaded'],
-    why: 'Whether a document this request already read for the person is a building model.',
+    why: 'Whether a document this request already read for the writer is a building model, and which of its elements a new mark names.',
   },
   'lib/bim/model-service.ts#getModelForDocument': {
     makes: ['internal:reloaded'],

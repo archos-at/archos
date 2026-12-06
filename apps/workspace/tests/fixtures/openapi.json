@@ -13798,7 +13798,7 @@
       "post": {
         "operationId": "annotation-create",
         "summary": "Place an annotation on a document",
-        "description": "Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.",
+        "description": "Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a `finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.",
         "tags": [
           "review"
         ],
@@ -14031,187 +14031,194 @@
                     "type": "object",
                     "properties": {
                       "camera": {
-                        "oneOf": [
+                        "anyOf": [
                           {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "const": "perspective"
-                              },
-                              "position": {
+                            "oneOf": [
+                              {
                                 "type": "object",
                                 "properties": {
-                                  "x": {
-                                    "type": "number"
+                                  "type": {
+                                    "const": "perspective"
                                   },
-                                  "y": {
-                                    "type": "number"
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
                                   },
-                                  "z": {
-                                    "type": "number"
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "fieldOfView": {
+                                    "type": "number",
+                                    "minimum": 1,
+                                    "maximum": 179
                                   }
                                 },
                                 "required": [
-                                  "x",
-                                  "y",
-                                  "z"
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "fieldOfView"
                                 ],
                                 "additionalProperties": false
                               },
-                              "direction": {
+                              {
                                 "type": "object",
                                 "properties": {
-                                  "x": {
-                                    "type": "number"
+                                  "type": {
+                                    "const": "orthographic"
                                   },
-                                  "y": {
-                                    "type": "number"
+                                  "position": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
                                   },
-                                  "z": {
-                                    "type": "number"
+                                  "direction": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "up": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "aspectRatio": {
+                                    "type": "number",
+                                    "minimum": 0.1,
+                                    "maximum": 10
+                                  },
+                                  "viewToWorldScale": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 10000000,
+                                    "description": "Metres of the model the view spans vertically."
                                   }
                                 },
                                 "required": [
-                                  "x",
-                                  "y",
-                                  "z"
+                                  "type",
+                                  "position",
+                                  "direction",
+                                  "up",
+                                  "aspectRatio",
+                                  "viewToWorldScale"
                                 ],
                                 "additionalProperties": false
-                              },
-                              "up": {
-                                "type": "object",
-                                "properties": {
-                                  "x": {
-                                    "type": "number"
-                                  },
-                                  "y": {
-                                    "type": "number"
-                                  },
-                                  "z": {
-                                    "type": "number"
-                                  }
-                                },
-                                "required": [
-                                  "x",
-                                  "y",
-                                  "z"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "aspectRatio": {
-                                "type": "number",
-                                "minimum": 0.1,
-                                "maximum": 10
-                              },
-                              "fieldOfView": {
-                                "type": "number",
-                                "minimum": 1,
-                                "maximum": 179
                               }
-                            },
-                            "required": [
-                              "type",
-                              "position",
-                              "direction",
-                              "up",
-                              "aspectRatio",
-                              "fieldOfView"
                             ],
-                            "additionalProperties": false
+                            "description": "IFC world coordinates: X east, Y north, Z up, metres.",
+                            "discriminator": {
+                              "propertyName": "type"
+                            }
                           },
                           {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "const": "orthographic"
-                              },
-                              "position": {
-                                "type": "object",
-                                "properties": {
-                                  "x": {
-                                    "type": "number"
-                                  },
-                                  "y": {
-                                    "type": "number"
-                                  },
-                                  "z": {
-                                    "type": "number"
-                                  }
-                                },
-                                "required": [
-                                  "x",
-                                  "y",
-                                  "z"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "direction": {
-                                "type": "object",
-                                "properties": {
-                                  "x": {
-                                    "type": "number"
-                                  },
-                                  "y": {
-                                    "type": "number"
-                                  },
-                                  "z": {
-                                    "type": "number"
-                                  }
-                                },
-                                "required": [
-                                  "x",
-                                  "y",
-                                  "z"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "up": {
-                                "type": "object",
-                                "properties": {
-                                  "x": {
-                                    "type": "number"
-                                  },
-                                  "y": {
-                                    "type": "number"
-                                  },
-                                  "z": {
-                                    "type": "number"
-                                  }
-                                },
-                                "required": [
-                                  "x",
-                                  "y",
-                                  "z"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "aspectRatio": {
-                                "type": "number",
-                                "minimum": 0.1,
-                                "maximum": 10
-                              },
-                              "viewToWorldScale": {
-                                "type": "number",
-                                "exclusiveMinimum": 0,
-                                "maximum": 10000000,
-                                "description": "Metres of the model the view spans vertically."
-                              }
-                            },
-                            "required": [
-                              "type",
-                              "position",
-                              "direction",
-                              "up",
-                              "aspectRatio",
-                              "viewToWorldScale"
-                            ],
-                            "additionalProperties": false
+                            "type": "null"
                           }
-                        ],
-                        "description": "IFC world coordinates: X east, Y north, Z up, metres.",
-                        "discriminator": {
-                          "propertyName": "type"
-                        }
+                        ]
                       },
                       "clippingPlanes": {
                         "default": [],
@@ -14381,9 +14388,6 @@
                         ]
                       }
                     },
-                    "required": [
-                      "camera"
-                    ],
                     "additionalProperties": false,
                     "description": "A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId."
                   }
@@ -33400,14 +33404,14 @@
             "required": false,
             "schema": {
               "default": "2.1",
-              "description": "2.1 is read by most tools.",
+              "description": "2.1 is read by most tools. 3.0 needs a camera on every view, so a view that frames its elements without one stays out of it.",
               "type": "string",
               "enum": [
                 "2.1",
                 "3.0"
               ]
             },
-            "description": "2.1 is read by most tools."
+            "description": "2.1 is read by most tools. 3.0 needs a camera on every view, so a view that frames its elements without one stays out of it."
           },
           {
             "name": "scope",

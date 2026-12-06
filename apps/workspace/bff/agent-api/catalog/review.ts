@@ -235,7 +235,7 @@ export const reviewOperations = [
     summary: 'Place an annotation on a document',
     description:
       'Sets an annotation (page position or text range) with a kind and a body; returns its number. A check’s result is a ' +
-      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told.',
+      '`finding` (not_read only on a region) with its evidence in `basis`; `findingGroupId` links it to the same finding elsewhere. `mentions` are told. On a model: a point on page 1 and a `viewpoint`; no `camera` frames its `selection`.',
     method: 'POST',
     path: '/api/documents/[id]/annotations',
     params: documentParams,

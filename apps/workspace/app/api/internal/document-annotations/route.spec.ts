@@ -5,6 +5,7 @@ import { onAPage, writtenHere } from '@/lib/annotations/anchor-facts'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/bim/model-queries', () => ({ findBimModelByDocument: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ personalShelfUseOf: vi.fn(async () => null) }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/lib/api/internal-envelope', () => ({
@@ -568,7 +569,8 @@ describe('POST /api/internal/document-annotations — what the asker asks for', 
 
     expect(response.status).toBe(200)
     expect(insertDocumentAnnotations).toHaveBeenCalledWith(
-      expect.objectContaining({ authorKind: 'agent', createdBy: 'user_1', acceptedBy: 'user_1' })
+      expect.objectContaining({ authorKind: 'agent', createdBy: 'user_1', acceptedBy: 'user_1' }),
+      expect.any(Function)
     )
     const body = await response.json()
     expect(body).toMatchObject({ documentId: DOC_ID, created: [{ number: 10, kind: 'defect', body: PROPOSAL.body }] })

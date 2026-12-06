@@ -20,7 +20,7 @@ export const viewpointValues = (viewpoint: ParsedViewpoint, owner: ViewpointOwne
   origin: owner.origin,
   sourceGuid: owner.sourceGuid ?? null,
   carriedFromId: owner.carriedFromId ?? null,
-  camera: viewpoint.camera,
+  camera: viewpoint.camera ?? null,
   clippingPlanes: viewpoint.clippingPlanes,
   selectionIds: viewpoint.components.selection,
   defaultVisibility: viewpoint.components.defaultVisibility,
