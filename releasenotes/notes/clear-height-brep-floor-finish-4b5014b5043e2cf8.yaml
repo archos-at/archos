@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-06
+fixes:
+  - >
+    The clear height of a room with a floor finish laid on its floor is now measured to the ceiling. A hall with floor tiles was reported as 0.01 m high instead of 2.62 m.

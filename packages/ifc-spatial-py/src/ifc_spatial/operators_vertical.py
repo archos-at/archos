@@ -8,6 +8,7 @@ from shapely.geometry import Point as ShapelyPoint
 
 from ifc_spatial.operators_constants import AZIMUTH_TOLERANCE_DEGREES
 from ifc_spatial.operators_constants import CLEAR_HEIGHT_TRANSPARENT
+from ifc_spatial.operators_constants import COINCIDENT_FACES
 from ifc_spatial.operators_constants import COMPASS
 from ifc_spatial.operators_constants import COORDINATE_TOLERANCE
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE
@@ -369,18 +370,48 @@ def clear_height(model: SpatialModel, space_global_id: str, samples: int = 5) ->
 def _nearest_clear_height_hit(
     model: SpatialModel, space_global_id: str, origin: tuple[float, float, float], base_z: float, length: float
 ) -> tuple[float, str] | None:
-    underfoot = {element.GlobalId for element in model.tree.select(origin)}
+    above = _first_crossings(model, space_global_id, origin, (0.0, 0.0, 1.0), length)
+    left_upwards = {global_id for global_id, (_, leaves) in above.items() if leaves}
+    below = (
+        _first_crossings(model, space_global_id, origin, (0.0, 0.0, -1.0), length, beyond=COINCIDENT_FACES)
+        if left_upwards
+        else {}
+    )
+    underfoot = {global_id for global_id in left_upwards if below.get(global_id, (0.0, False))[1]}
+
     nearest: tuple[float, str] | None = None
-    for hit in model.tree.select_ray(origin, (0.0, 0.0, 1.0), length=length):
-        element = model.file.by_id(hit.instance.id())
-        if element.is_a() in AIR_TYPES or element.GlobalId in underfoot or _lets_a_clear_height_ray_through(element):
+    for global_id, (first, _) in above.items():
+        if global_id in underfoot:
             continue
-        if element.GlobalId == space_global_id:
-            continue
-        run = float(hit.distance) + (origin[2] - base_z)
+        run = first + (origin[2] - base_z)
         if run > 0.01 and (nearest is None or run < nearest[0]):
-            nearest = (run, element.GlobalId)
+            nearest = (run, global_id)
     return nearest
+
+
+def _first_crossings(
+    model: SpatialModel,
+    space_global_id: str,
+    origin: tuple[float, float, float],
+    direction: tuple[float, float, float],
+    length: float,
+    beyond: float = -1.0,
+) -> dict[str, tuple[float, bool]]:
+    crossings: dict[str, list[tuple[float, bool]]] = {}
+    for hit in model.tree.select_ray(origin, direction, length=length):
+        element = model.file.by_id(hit.instance.id())
+        if element.is_a() in AIR_TYPES or element.GlobalId == space_global_id:
+            continue
+        if _lets_a_clear_height_ray_through(element) or float(hit.distance) <= beyond:
+            continue
+        crossings.setdefault(element.GlobalId, []).append((float(hit.distance), float(hit.dot_product) > 0.0))
+
+    first: dict[str, tuple[float, bool]] = {}
+    for global_id, faces in crossings.items():
+        nearest = min(distance for distance, _ in faces)
+        leaves_first = any(leaves for distance, leaves in faces if distance - nearest <= COINCIDENT_FACES)
+        first[global_id] = (nearest, leaves_first)
+    return first
 
 
 def _lets_a_clear_height_ray_through(element: Any) -> bool:
