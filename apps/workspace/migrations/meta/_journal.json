@@ -2143,6 +2143,13 @@
       "when": 1795606400000,
       "tag": "0305_viewpoint_framed_on_elements",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1795606500000,
+      "tag": "0306_ifc_spatial_skill_clear_height",
+      "breakpoints": true
     }
   ]
 }
