@@ -97,12 +97,16 @@ export type ViewpointPin = z.infer<typeof pinSchema>
 
 export const viewpointInputSchema = z
   .object({
-    camera: cameraSchema,
+    camera: cameraSchema.nullable().optional(),
     clippingPlanes: z.array(clippingPlaneSchema).max(MAX_CLIPPING_PLANES).default([]),
     components: componentsSchema.default(EMPTY_COMPONENTS),
     pin: pinSchema.nullable().optional(),
   })
   .strict()
+  .refine((view) => Boolean(view.camera) || view.components.selection.length > 0, {
+    message: 'a view without a camera selects the elements it shows',
+    path: ['components', 'selection'],
+  })
   .describe('A view of the model: camera, section planes, and the selected, hidden and coloured elements by IFC GlobalId.')
 export type ViewpointInput = z.input<typeof viewpointInputSchema>
 export type ParsedViewpoint = z.output<typeof viewpointInputSchema>
@@ -112,7 +116,7 @@ export const viewpointViewSchema = z.object({
   annotationId: z.string(),
   versionId: z.string().nullable(),
   origin: z.enum(VIEWPOINT_ORIGINS),
-  camera: cameraSchema,
+  camera: cameraSchema.nullable(),
   clippingPlanes: z.array(clippingPlaneSchema),
   components: componentsSchema,
   pin: pinSchema.nullable(),

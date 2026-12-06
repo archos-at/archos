@@ -1863,7 +1863,9 @@ every list, count and export that reads marks by page and box reads a model
 mark without a branch. Its place is a row in `annotation_viewpoints`, shaped as
 a BCF viewpoint and never changed once written. The row holds:
 
-- a perspective or orthographic camera;
+- a perspective or orthographic camera, or none (migration 0305): a view
+  without a camera selects at least one element, and whoever opens it frames
+  those elements;
 - up to 6 clipping planes;
 - up to 500 selected GlobalIds;
 - default visibility with up to 2000 exceptions;
@@ -1881,8 +1883,12 @@ picture or not).
 
 **Setting one.** `POST …/annotations` with `viewpoint` makes a view mark. The
 document must be a building model (422 `not-a-model`), and the mark must be a
-point on page 1 that is not a finding (`checkViewpointAnchor`). The viewpoint
-is inserted in the mark's own transaction. The picture follows with
+point on page 1 that is not a finding (`checkViewpointAnchor`). A model takes
+no mark on a page, which no viewer could place (422 `model-needs-view`). A view
+without a camera is framed on its selection, so every GlobalId it names must be
+in the ready model (422 `unknown-elements`, `model-not-ready`). All of this is
+`requireMarkPlaces` (`view-place.ts`), and the viewpoint is inserted in the
+mark's own transaction. The picture follows with
 `PUT …/annotations/{annotationId}/viewpoint/snapshot`. Only whoever set the
 view or the mark may add it, and only once: a second is 409. The server checks
 the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
@@ -1891,6 +1897,17 @@ picture asked for by `?id=` is cached as immutable, the newest one is not. The
 bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
 attempt, and are discarded with the mark and swept when the document is erased
 (`object-cleanup.ts`).
+
+**One door for every caller.** A person's viewer captures the camera, the
+section and the picture. An agent sees no screen, so it names the elements it
+found in the model and leaves the camera out. The outside agent calls
+`annotation-create` with that `viewpoint`. The agent in the product calls
+`canvas__mark` with `elements`, which sends the same `viewpoint` to the internal
+route, and `proposeAnnotations` and `setAnnotationsForAsker` run the same
+`requireMarkPlaces` and `insertMarkViews` as the person's create. There is no
+second path for the agent. Such a view has no picture until someone sets a new
+view; the viewer frames the elements with `frameBounds` when it restores the
+view (`use-viewpoint-bridge.ts`), and the pin stands on their centre.
 
 **Carrying one.** A view mark carried to a new Fassung, in place or to a
 replacing document, gets a new view (`origin` `carried`, `carried_from_id`)
@@ -1920,11 +1937,22 @@ libxml2's schema check, built to WebAssembly (`xmllint-wasm`, in
 `bff/bcf/write.spec.ts`), so it runs the same everywhere and needs nothing
 installed. 2.1 allows a field of view only
 from 45 to 60 degrees, so a wider camera goes out clamped to fit, and 2.1 has
-no aspect ratio, so a reader takes 16:9. The download is audited as
+no aspect ratio, so a reader takes 16:9. 2.1 allows a viewpoint without a
+camera, and one is written so; 3.0 requires a camera, so a view without one
+stays out of a 3.0 file and its topic goes without it. The download is audited as
 `document.annotations.bcf_exported`.
 
 **BCF in.** `POST` on the same route takes a `.bcfzip` or `.bcf` of 2.0, 2.1 or
-3.0, up to 64 MiB (`bcf-import.ts`). The archive is hostile input. The reader
+3.0, up to 64 MiB (`bcf-import.ts`), either as the form's `file` or as
+`sourceDocumentId`, a BCF document of the model's own project
+(`bcf-source.ts`). That document is read with the caller's own read right
+(`getAccessibleDocument`, so a document the caller may not see is a 404), and
+refused when it lies in another project or none (`other-project`), is no BCF
+file (`not-bcf`) or is held by the screening (`held`). Both inputs go through
+the one importer. A BCF file is a project file under the IFC models flag
+(`MODEL_UPLOAD_EXTENSIONS`), by upload and as a mail attachment; dispatch
+stores it without reading it (`stored`), and its preview offers the import onto
+one of the project's models (`BcfFileActions`). The archive is hostile input. The reader
 walks the central directory before it inflates anything, bounds the members,
 their sizes and their paths, and parses the XML without a DTD. Each import is a
 `bcf_imports` row, which an imported mark or reply names. A topic is matched by
@@ -1950,6 +1978,8 @@ then one of four things happens:
   unreadable due date). Its opening message shows them as „Name (BCF)“ with a
   line „In the BCF file: …“; an export writes them back as the topic's author
   and date, and a carry takes them along.
+- A viewpoint without a camera that selects elements is a view framed on them;
+  one that selects none, or none the model has, is no view.
 - A topic without a view is skipped as `no_view`.
 - A Guid twice in the file is skipped as `duplicate_in_file`.
 

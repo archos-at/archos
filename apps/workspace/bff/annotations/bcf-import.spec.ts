@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   storeSnapshot: vi.fn(),
   traceSet: vi.fn(),
   announce: vi.fn(),
+  readableDocument: vi.fn(),
 }))
 
 vi.mock('server-only', () => ({}))
@@ -53,7 +54,7 @@ vi.mock('@/lib/db', () => {
 })
 vi.mock('./annotation-access', () => ({
   PERSON: { kind: 'person' },
-  requireWritableDocument: vi.fn(async () => ({ id: 'doc-1', organizationId: 'org-1', publishedVersionId: 'v-1', storageBucket: null })),
+  requireWritableDocument: vi.fn(async () => ({ id: 'doc-1', organizationId: 'org-1', projectId: 'project-1', publishedVersionId: 'v-1', storageBucket: null })),
 }))
 vi.mock('./annotation-events', () => ({ announce: mocks.announce }))
 vi.mock('./annotation-notifications', () => ({ traceAssigned: vi.fn(), traceSet: mocks.traceSet }))
@@ -72,6 +73,10 @@ vi.mock('./viewpoint-repository', () => ({
   }),
 }))
 vi.mock('./viewpoint-service', () => ({ admitSnapshot: mocks.admitSnapshot, storeSnapshot: mocks.storeSnapshot }))
+vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: mocks.readableDocument }))
+vi.mock('@/lib/documents/stored-copy', () => ({
+  storedFileOf: vi.fn(async (_doc: unknown, name: string) => new File([new Uint8Array([80, 75])], name)),
+}))
 
 const { importAnnotationsBcf, MAX_BCF_TOPICS, MAX_IMPORTED_VIEWS_PER_TOPIC } = await import('./bcf-import')
 
@@ -166,6 +171,25 @@ describe('importing a BCF file onto a model', () => {
     const result = await importAnnotationsBcf(session, 'doc-1', upload)
     expect(mocks.storeSnapshot).not.toHaveBeenCalled()
     expect(result.topics[0].notes).toContainEqual({ key: 'snapshot', value: 'not_an_image' })
+  })
+
+  it('brings a BCF document of the model’s project on with the same importer, named as the document is', async () => {
+    mocks.readableDocument.mockResolvedValue({ id: 'bcf-1', projectId: 'project-1', filename: 'Koordination KW49.bcfzip', status: 'stored', fileSize: 2 })
+    mocks.readBcf.mockReturnValue(fileOf([topicWith()]))
+    const result = await importAnnotationsBcf(session, 'doc-1', { sourceDocumentId: 'bcf-1' })
+    expect(mocks.readableDocument).toHaveBeenCalledWith(session, 'bcf-1', 'read')
+    expect(mocks.readBcf).toHaveBeenCalledWith(new Uint8Array([80, 75]))
+    expect(db.batches).toEqual([expect.objectContaining({ filename: 'Koordination KW49.bcfzip' })])
+    expect(result).toMatchObject({ importId: 'import-1', counts: { created: 1 }, topics: [{ outcome: 'created', annotationId: 'mark-new' }] })
+  })
+
+  it('refuses a BCF document of another project before it writes anything', async () => {
+    mocks.readableDocument.mockResolvedValue({ id: 'bcf-2', projectId: 'project-2', filename: 'Fremd.bcfzip', status: 'stored', fileSize: 2 })
+    await expect(importAnnotationsBcf(session, 'doc-1', { sourceDocumentId: 'bcf-2' })).rejects.toMatchObject({
+      details: expect.objectContaining({ reason: 'other-project' }),
+    })
+    expect(mocks.readBcf).not.toHaveBeenCalled()
+    expect(db.batches).toEqual([])
   })
 
   it('refuses a file with more topics than a document holds marks', async () => {

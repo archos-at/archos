@@ -40,6 +40,10 @@
     "de": "„Wie vorgeschlagen ablegen“ meldet jetzt in einer Zeile, ob und wo die Mail abgelegt wurde oder was fehlgeschlagen ist. Auf dem Smartphone erscheint die Meldung nur in der geöffneten Mail."
   },
   {
+    "en": "A BCF file that came by mail or that you drop into a project's files is kept there, and opened it brings its topics onto the project's model with one click, or onto the model you pick when there are several.",
+    "de": "Eine BCF-Datei, die Sie per E-Mail erhalten oder in die Dateien eines Projekts ziehen, bleibt dort gespeichert. Beim Öffnen übernehmen Sie ihre Themen mit einem Klick in das Projektmodell oder – falls mehrere Modelle vorhanden sind – in das von Ihnen ausgewählte Modell."
+  },
+  {
     "en": "A CSV file from the agent says why it cannot be filed into the project and offers to ask for an Excel workbook instead.",
     "de": "Die CSV-Datei des Agenten erklärt, warum sie nicht im Projekt abgelegt werden kann, und bietet an, stattdessen eine Excel-Arbeitsmappe anzufordern."
   },
@@ -766,6 +770,10 @@
   {
     "en": "A mark carried over to the next revision of a plan now lands where it belongs on the new sheet, even when the sheet was cut or shifted, instead of at its old position.",
     "de": "Eine in die nächste Planrevision übernommene Markierung landet nun an der richtigen Stelle auf dem neuen Planblatt – auch wenn das Blatt zugeschnitten oder verschoben wurde – statt an ihrer alten Position."
+  },
+  {
+    "en": "A mark on a model can be a view of its elements without a fixed camera; such views go out in BCF 2.1 exports and come in from BCF files.",
+    "de": "Eine Markierung im Modell kann eine Ansicht seiner Elemente ohne feste Kamera sein; solche Ansichten werden in BCF-2.1-Exporten mit ausgegeben und aus BCF-Dateien übernommen."
   },
   {
     "en": "A mark that cites a room schedule or another spreadsheet names the row you see in the spreadsheet, for a spreadsheet uploaded from now on. Before, a title line above the table could shift the row by one.",
@@ -5274,6 +5282,14 @@
   {
     "en": "The address in the new-project dialog keeps what you type. Before, it turned into a Bundesland list after three letters and dropped the text.",
     "de": "Die Adresse im Dialog für ein neues Projekt behält Ihre Eingabe bei. Bisher wurde nach drei Buchstaben eine Liste der Bundesländer angezeigt und der Text gelöscht."
+  },
+  {
+    "en": "The agent can bring a BCF file from the project's files onto a model too; it proposes the import, and it runs when you accept.",
+    "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
+  },
+  {
+    "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
+    "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
   {
     "en": "The agent's working methods for Word, Excel, PowerPoint and PDF files, calculations, sketches and the building model were rewritten: shorter, and with working example code the agent can run as it is.",

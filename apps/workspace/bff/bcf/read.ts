@@ -177,16 +177,18 @@ function readView(files: BcfArchive, ref: ViewRef): BcfViewpointRead | null {
   const info = parsed(files.read(ref.bcfv))
   if (!info) return null
   const read = cameraOf(info)
-  if (!read) return null
+  const statesCamera = childNamed(info, 'PerspectiveCamera') ?? childNamed(info, 'OrthogonalCamera')
+  if (!read && statesCamera) return null
   const { planes, dropped } = planesOf(info)
   const { components, selectionCut, coloringCut, visibilityCut } = componentsOf(info)
+  if (!read && components.selection.length === 0) return null
   const { snapshot, cut } = snapshotOf(files, ref.snapshot)
-  const view: ParsedViewpoint = { camera: read.camera, clippingPlanes: planes, components, pin: null }
+  const view: ParsedViewpoint = { camera: read?.camera ?? null, clippingPlanes: planes, components, pin: null }
   return {
     guid: ref.guid || normalGuid(info.attributes.Guid) || ref.bcfv.slice(ref.bcfv.indexOf('/') + 1).replace(/\.bcfv$/i, '').toLowerCase(),
     view,
     snapshot,
-    cuts: { planes: dropped, selection: selectionCut, coloring: coloringCut, visibility: visibilityCut, snapshot: cut, camera: read.clamped },
+    cuts: { planes: dropped, selection: selectionCut, coloring: coloringCut, visibility: visibilityCut, snapshot: cut, camera: read?.clamped ?? false },
   }
 }
 

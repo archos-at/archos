@@ -86,9 +86,10 @@ export function placeProblem(place: PlaceInput): string | null {
   return null
 }
 
-export const checkPlace = (value: PlaceInput, context: z.RefinementCtx) => {
+export const checkPlace = (value: PlaceInput & { page: number; viewpoint?: unknown; finding?: unknown }, context: z.RefinementCtx) => {
   const problem = placeProblem(value)
   if (problem) context.addIssue({ code: 'custom', message: problem })
+  checkViewpointAnchor(value, context)
 }
 
 export const markMentionSchema = z
@@ -124,7 +125,6 @@ export const createAnnotationRequestSchema = z
   .strict()
   .superRefine(checkPlace)
   .superRefine(checkFinding)
-  .superRefine(checkViewpointAnchor)
 export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSchema>
 
 export const updateAnnotationRequestSchema = z
@@ -410,6 +410,7 @@ const proposalFields = {
   body: content.body,
   basis: content.basis,
   ...findingFields,
+  viewpoint: viewpointInputSchema.optional(),
 }
 
 export const annotationProposalSchema = z.object(proposalFields).strict().superRefine(checkPlace).superRefine(checkFinding)

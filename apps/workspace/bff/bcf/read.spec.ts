@@ -68,7 +68,7 @@ describe('cameras', () => {
 
   it('takes 16:9 for a 2.x camera without an aspect ratio, which is no clamp', () => {
     const read = withView(view(''))
-    expect(read?.view.camera.aspectRatio).toBeCloseTo(16 / 9)
+    expect(read?.view.camera?.aspectRatio).toBeCloseTo(16 / 9)
     expect(read?.cuts.camera).toBe(false)
   })
 
@@ -85,6 +85,18 @@ describe('cameras', () => {
     const topic = topicOf({ [`${FOLDER}/markup.bcf`]: strToU8(markup()), [`${FOLDER}/v.bcfv`]: strToU8(view('', blind)) })
     expect(topic.viewpoints).toEqual([])
     expect(topic.viewpointsWithoutCamera).toBe(1)
+  })
+
+  it('reads a viewpoint with selected elements and no camera as a view framed on them', () => {
+    const read = withView(view(`<Selection>${components([WALL])}</Selection>`, ''))
+    expect(read?.view.camera).toBeNull()
+    expect(read?.view.components.selection).toEqual([WALL])
+    expect(read?.cuts.camera).toBe(false)
+  })
+
+  it('drops a viewpoint whose camera it cannot read even when it selects elements', () => {
+    const blind = perspective().replace('<CameraDirection><X>0</X><Y>1</Y>', '<CameraDirection><X>0</X><Y>0</Y>')
+    expect(withView(view(`<Selection>${components([WALL])}</Selection>`, blind))).toBeNull()
   })
 
   it('counts a viewpoint with no camera at all, such as one that only shows a picture', () => {

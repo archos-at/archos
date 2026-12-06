@@ -190,7 +190,7 @@ export function useModelMarks(stage: ModelMarksStage) {
         storey: undefined,
         camera: {
           ...viewport.camera,
-          orthographic: viewpoint.camera.type === 'orthographic',
+          orthographic: viewpoint.camera ? viewpoint.camera.type === 'orthographic' : viewport.camera.orthographic,
           section: restored.section,
         },
       })

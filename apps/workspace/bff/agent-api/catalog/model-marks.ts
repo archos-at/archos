@@ -63,11 +63,16 @@ export const modelMarkOperations = [
     summary: 'Bring the topics of a BCF file onto a building model',
     description:
       'BCF 2.0 to 3.0: each topic with a view becomes a mark, comments become replies. A topic already here gains only what it lacks; ' +
-      'answers per topic what happened.',
+      'answers per topic what happened. Send the file, or a BCF document of the project as fields.sourceDocumentId.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/bcf',
     params: modelParams,
-    body: uploadBodySchemaWith({}),
+    body: uploadBodySchemaWith(
+      {
+        sourceDocumentId: z.string().min(1).max(100).optional().describe('A .bcfzip document id (document-list), instead of a file.'),
+      },
+      { file: 'optional' }
+    ),
     bodyEncoding: 'multipart',
     idempotent: false,
     feature: FEATURE_FLAGS.ifcModels,

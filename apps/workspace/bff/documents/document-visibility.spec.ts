@@ -154,6 +154,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The next number and the count, under the insert's lock, for a document the service read for writing.",
   'lib/annotations/repository.ts#carryAnnotationToDocument|documentAnnotations':
     "Carrying a mark (migration 0151): the next number and the count of the replacing document, the close of the replaced one's mark and the linked copy. The service read both documents for writing first (`getAccessibleDocument`, the replacing one found through `loadRevisionFacts` for the reader).",
+  'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
+    "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
   'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
@@ -216,9 +218,9 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:reloaded'],
     why: "The model of the carry's target, which `requireWritableDocument` or the carry's own read authorized a moment ago.",
   },
-  'lib/annotations/viewpoint-service.ts#requireModelDocument': {
+  'lib/annotations/view-place.ts#requireMarkPlaces': {
     makes: ['internal:reloaded'],
-    why: 'Whether a document this request already read for the person is a building model.',
+    why: 'Whether a document this request already read for the writer is a building model, and which of its elements a new mark names.',
   },
   'lib/bim/model-service.ts#getModelForDocument': {
     makes: ['internal:reloaded'],

@@ -3864,10 +3864,10 @@
    "domain": "bim",
    "sensitivity": null,
    "external": true,
-   "agent": false,
+   "agent": true,
    "platform": false,
    "withheld": null,
-   "reason": "a BCF file comes from a person’s disk or another BIM tool; the agent in the workspace holds no file to send"
+   "reason": null
   },
   "office-conventions-decide": {
    "kind": "catalog",

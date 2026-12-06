@@ -22,6 +22,7 @@ import { PERSON, requireWritableDocument } from './annotation-access'
 import { announce } from './annotation-events'
 import { traceAssigned, traceSet } from './annotation-notifications'
 import { clip, dueOnOf, kindOf, statusOf, textOf, topicKey } from './bcf-map'
+import { bcfBytesOf, type BcfSource } from './bcf-source'
 import { BCF_SOURCE_WORD_KEYS, type BcfImportNote, type BcfImportResult, type BcfImportTopic, type BcfSourceWord } from './bcf-import-wire'
 import { insertDocumentAnnotations, listDocumentAnnotations, type AnnotationRecord } from './repository'
 import { updateAnnotation } from './service'
@@ -38,11 +39,6 @@ export const MAX_BCF_UPLOAD_BYTES = 64 * 1024 * 1024
 /** One file brings at most as many topics as a document holds marks, and at most this many views per topic, the newest. */
 export const MAX_BCF_TOPICS = MAX_ANNOTATIONS_PER_DOCUMENT
 export const MAX_IMPORTED_VIEWS_PER_TOPIC = 10
-
-export interface BcfUpload {
-  name: string
-  bytes: Uint8Array
-}
 
 type Assignable = ReadonlyMap<string, string>
 
@@ -74,6 +70,10 @@ const withoutMissing = (viewpoint: BcfViewpointRead, present: ReadonlySet<string
 })
 
 const viewIds = (viewpoint: BcfViewpointRead) => viewGlobalIds(viewpoint.view)
+
+/** A view without a camera frames its selected elements, so it shows nothing once none of them is in the model. */
+const framesSomething = (viewpoint: BcfViewpointRead): boolean =>
+  Boolean(viewpoint.view.camera) || viewpoint.view.components.selection.length > 0
 
 interface ReplyValues {
   body: string
@@ -192,7 +192,8 @@ async function createMark(topic: BcfTopicRead, context: Context): Promise<BcfImp
   const kept = newestViews(topic.viewpoints)
   const ids = [...new Set(kept.flatMap(viewIds))]
   const present = await presentIn(context, ids)
-  const viewpoints = kept.map((viewpoint) => withoutMissing(viewpoint, present))
+  const viewpoints = kept.map((viewpoint) => withoutMissing(viewpoint, present)).filter(framesSomething)
+  if (viewpoints.length === 0) return { guid: topic.guid, outcome: 'skipped', reason: 'no_view', notes: [] }
   const assignee = context.assignable.get(emailKey(topic.assignedTo)) ?? null
   const { title, body, cut } = textOf(topic.title, topic.description, 'BCF topic')
   const status = statusOf(topic.topicStatus).value
@@ -267,7 +268,7 @@ async function updateMark(topic: BcfTopicRead, mark: AnnotationRecord, context: 
     await withTenant({ organizationId: session.organizationId }, () =>
       getDb().transaction(async (tx) => {
         await insertReplies(tx, context, mark.id, replies)
-        if (fresh.length > 0) stored = await insertViews(tx, context, mark.id, fresh.map((viewpoint) => withoutMissing(viewpoint, present)))
+        if (fresh.length > 0) stored = await insertViews(tx, context, mark.id, fresh.map((viewpoint) => withoutMissing(viewpoint, present)).filter(framesSomething))
       })
     )
     if ((await storeSnapshots(context, stored)) > 0) notes.push({ key: 'snapshot', value: 'not_an_image' })
@@ -307,13 +308,14 @@ const isVersion = (value: string | null): value is BcfVersion => value === '2.0'
 export async function importAnnotationsBcf(
   session: AuthorizedSession,
   documentId: string,
-  upload: BcfUpload,
+  source: BcfSource,
   request?: Request
 ): Promise<BcfImportResult> {
   const doc = await requireWritableDocument(session, documentId)
   const model = await findBimModelByDocument(doc.id, session.organizationId, internalRead('reloaded'))
   if (!model) throw new UnprocessableError('Only a building model takes a BCF file.', { reason: 'not-a-model' })
   if (model.status !== 'ready') throw new UnprocessableError('The model is still being read. Import the BCF file once it is ready.', { reason: 'model-not-ready' })
+  const upload = await bcfBytesOf(session, doc, source, MAX_BCF_UPLOAD_BYTES)
   if (upload.bytes.byteLength === 0) throw new BadRequestError('The BCF file is empty.')
 
   const read = (() => {

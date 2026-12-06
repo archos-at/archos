@@ -31,7 +31,7 @@ export const annotationViewpoints = pgTable(
     annotationId: uuid('annotation_id').notNull(),
     versionId: uuid('version_id'),
     origin: text('origin').$type<ViewpointOrigin>().notNull(),
-    camera: jsonb('camera').$type<ViewpointCamera>().notNull(),
+    camera: jsonb('camera').$type<ViewpointCamera>(),
     clippingPlanes: jsonb('clipping_planes').$type<ClippingPlane[]>().notNull().default([]),
     selectionIds: text('selection_ids').array().notNull().default(sql`'{}'::text[]`),
     defaultVisibility: boolean('default_visibility').notNull().default(true),
@@ -71,7 +71,7 @@ export const annotationViewpoints = pgTable(
     originKnown: check('annotation_viewpoints_origin_known', sql`${table.origin} IN (${list(VIEWPOINT_ORIGINS)})`),
     cameraKnown: check(
       'annotation_viewpoints_camera_known',
-      sql`jsonb_typeof(${table.camera}) = 'object' AND ${table.camera}->>'type' IN ('perspective', 'orthographic')`
+      sql`(${table.camera} IS NULL AND cardinality(${table.selectionIds}) > 0) OR (jsonb_typeof(${table.camera}) = 'object' AND ${table.camera}->>'type' IN ('perspective', 'orthographic'))`
     ),
     planesBounded: check(
       'annotation_viewpoints_planes_bounded',

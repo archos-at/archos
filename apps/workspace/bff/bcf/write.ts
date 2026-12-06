@@ -46,7 +46,8 @@ const component = (indent: string, globalId: string): string => `${indent}<Compo
 const snapshotFile = (viewpoint: BcfViewpoint): string | null =>
   viewpoint.snapshot ? `${viewpoint.guid}.${SNAPSHOT_EXTENSION[viewpoint.snapshot.contentType]}` : null
 
-function cameraLines(camera: ViewpointCamera, version: BcfWriteVersion): string[] {
+function cameraLines(camera: ViewpointCamera | null | undefined, version: BcfWriteVersion): string[] {
+  if (!camera) return []
   const shared = [
     ...point('    ', 'CameraViewPoint', camera.position),
     ...point('    ', 'CameraDirection', camera.direction),
@@ -294,6 +295,9 @@ function topicEntries(topic: BcfTopic, version: BcfWriteVersion): ZipEntry[] {
 /** The same document is the same bytes: nothing here reads a clock. */
 export function writeBcf(doc: BcfDocument, version: BcfWriteVersion): Uint8Array {
   assertGuids(doc)
+  if (version === '3.0' && doc.topics.some((topic) => topic.viewpoints.some((viewpoint) => !viewpoint.view.camera))) {
+    throw new Error('BCF 3.0 has no viewpoint without a camera; leave such views out of a 3.0 file.')
+  }
   const project = projectXml(doc, version)
   const entries: ZipEntry[] = [
     { path: 'bcf.version', content: versionXml(version) },
