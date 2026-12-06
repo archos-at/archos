@@ -68,26 +68,27 @@ export function BcfFileActions({
           : null
 
   return (
-    <div className="flex max-w-[22rem] flex-col items-center gap-3" data-testid="bcf-file-actions">
+    <div className="flex w-full max-w-[22rem] min-w-0 flex-col items-center gap-3" data-testid="bcf-file-actions">
       <p className="text-muted-foreground text-balance text-xs leading-relaxed">{t('marks.bcf.file.caption')}</p>
       {status && (
         <p className="text-foreground text-balance text-xs leading-relaxed" data-testid="bcf-file-status">
           {status}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
         {own.length === 1 && (
           <Button
             type="button"
             size="sm"
-            className="gap-1.5"
+            className="max-w-full gap-1.5"
             disabled={busy}
             onClick={() => void bringOnto(own[0])}
+            title={nameOf(own[0])}
             data-testid="bcf-file-bring"
             data-attr="bcf-file-import"
           >
             <Layers className="size-3.5" aria-hidden />
-            {t('marks.bcf.file.bring', { model: nameOf(own[0]) })}
+            <span className="truncate">{t('marks.bcf.file.bring', { model: nameOf(own[0]) })}</span>
           </Button>
         )}
         {own.length > 1 && (
@@ -99,16 +100,17 @@ export function BcfFileActions({
                 <ChevronDown className="size-3.5" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="min-w-56">
+            <DropdownMenuContent align="center" className="min-w-56 max-w-80">
               <DropdownMenuLabel>{t('marks.bcf.file.chooseLabel')}</DropdownMenuLabel>
               {own.map((model) => (
                 <DropdownMenuItem
                   key={model.id}
                   onSelect={() => void bringOnto(model)}
+                  title={nameOf(model)}
                   data-testid="bcf-file-model"
                   data-attr="bcf-file-import"
                 >
-                  {nameOf(model)}
+                  <span className="truncate">{nameOf(model)}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
