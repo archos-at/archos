@@ -132,11 +132,11 @@ English.
 | Skill | A way of working the agent loads into a turn: steps, checks, questions, deliverables, never a country's rules. Held by a person (`user`), the office (`organization`) or a project, the narrowest winning; the platform ships defaults. Named in chat or a task by `/name` (ADR-0203) | Agent Skills (`SKILL.md`); not A2A's `AgentSkill`, which is an agent's advertised capability in its agent card | `lib/skills/`, `packages/agent/src/agent/skills/` (ADR-0060) | Skill |
 | Version | One revision's approval record: its lifecycle state (draft, in review, approved, published, …), author and content hash. Not a revision | none | `document_versions`; operations `document-version-*` | Freigabestatus |
 | Revision | One state of a document in its timeline | none | `revision` ([above](#german-domain-term-english-code-name)) | Fassung |
-| Annotation | A mark on one page of one revision, with its thread | W3C Web Annotation | `lib/annotations/` | Anmerkung |
+| Annotation | Today's code name for an issue: one matter someone has to settle, anchored to one page of one revision, with its thread. The target name is `issue`, and `annotation` for the anchor alone ([naming](contributing/naming.md#the-concept-before-the-name)) | The issue of Linear and GitHub, a BCF topic; the anchor is a W3C Web Annotation | `lib/annotations/` | Anmerkung |
 | Answer envelope | The JSON object a research answer is generated as (prose, kind, verdict, cards). Not the signed request context | none | `packages/agent/src/agent/common/answer_envelope.py` | none |
 | Allow (a held upload) | A reviewer lets an upload the content check held back through. Never "release", which collides with approval | none | operations `document-quarantine-allow`, `document-quarantine-allow-request`, `quarantine-decide` (several at once) (routes still `…/release`, a follow-up) | zulassen |
 | Conversation | A thread with the agent and people in it | A2A `contextId` | `conversations`; agents read "conversation" | Chat |
-| Assignee | The person an annotation is assigned to, who answers it and closes it | none | `assigneeUserId` (`lib/annotations/`) | Zuständig |
+| Assignee | The one person an issue is assigned to, who answers it and closes it | The assignee of Linear and GitHub | `assigneeUserId` (`lib/annotations/`) | Zuständig |
 
 Old names an agent may still send are accepted for one release
 (`RENAMED_OPERATIONS`, `lib/agent-api/catalog/index.ts`); PostHog's

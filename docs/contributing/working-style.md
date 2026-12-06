@@ -558,6 +558,40 @@ cards over the wire) is English, with one word per concept; German is for
 people, through i18n, and for domain data. How to name a thing:
 [`naming.md`](naming.md).
 
+The same holds for what the product is made of. A concept an established
+product already settled (an issue, triage, an inbox, a review, a suggestion)
+keeps that product's shape and word, in our model and in front of the office:
+the people who use this workspace know those tools, and so does every agent. A
+concept of our own costs each of them a translation, and costs us the rules,
+the screens and the edge cases that product already worked out. The move and
+the case (one matter to settle under four names):
+[the concept before the name](naming.md#the-concept-before-the-name).
+
+## We run our own work in it
+
+The company's own work lives in the workspace: the meetings with the offices,
+their minutes, the issues that come out of them, the mail of a project, the
+documents we approve. A workspace feature we would not use for our own work is
+not finished, and the place we avoid is the next thing to fix.
+
+Why. The team that builds an issue tracker uses it all day and meets every
+rough edge before a customer does. We are not a planning office, so the
+building law cannot be tested on ourselves, but the layer an office lives in
+is general: issues with one assignee, mail into a project, revisions and
+their approval, minutes derived from open issues, work delegated to the agent.
+
+The case: in November 2026 the company kept its record in four other tools,
+and its meeting minutes went from an agent's draft to "checked" by a person
+there, which is the workspace's own approval rebuilt elsewhere. The flaws
+offices reported first (an invitation nobody could find, an export nobody
+could send, a first upload that used up the month's allowance) were all things
+a team living in the product meets in its first week.
+
+What it asks of a change: when you build or rework a part of the workspace the
+company uses, the closing checklist's **Product signal** line names what our
+own use showed. Which of the company's work has moved is the product owner's
+record, not this file's.
+
 ## Agents can act in every tool we choose
 
 A tool we adopt (CMS, CRM, tracker, analytics, an infrastructure service) lets an

@@ -77,3 +77,27 @@ inspection) and the research behind ADR-0127 and ADR-0128.
 | Notice unasked (star 5) | **Partial, behind a switch.** Two notices, both off unless the office has `piloti-notices`. A Fassung linked to an older one queues a picture comparison: the changed pages (from the index, no model) are compared visually and each change becomes a proposed mark on the new Fassung. Any project document that finishes indexing, a first upload included, queues a `document_check`: a headless agent turn as the uploader reads it, checks 2 to 4 of its load-bearing facts against the project's other documents with `knowledge_search` and `read_passage`, and proposes cited marks only where they disagree. Each leaves one thread message and one inbox row only when it found something | The check is not judged by an eval row yet (`flags_mismatch` in the north-star eval); a same-name version gets the check but not the picture comparison; the picture comparison looks at three pages at most and its vision call is booked as `revision_compare`, the check's turn as any turn of the person; checks are capped per version, per organization per day (25) and skipped for bulk imports (more than 10 documents at once) | ADR-0130: the visual slice and the cross-document check are built; the eval row next |
 | Learn the office (star 7) | **Partial, built off.** `remember` keeps durable facts; a deterministic count of the office's conventions (folders its projects keep, where each Dokumentart is filed, Plannummer shape, Index style, date in file names) reaches the WORKSPACE block on filing and finding questions, behind the `office-conventions` flag (off). A person sees each line on Organisation → Übersicht and confirms or declines it (`office-conventions-list`, `office-conventions-decide`): a declined line never reaches the agent, a confirmed one is kept even when the counts fall short, and accepted file moves count toward their Dokumentart's line | Never switched on or measured; no Dokumentarten per phase (no per-document phase); no drawing conventions beyond the title block (Maßstab, layers, symbols); a declined proposal does not count against a line | ADR-0129: the `ns-learn-office` eval row |
 | Measured | **Built, not yet run.** Eval sets `files` (`pf-*`, arms search, navigate, both), `visual` (`pv-*`, drawings rendered from a spec, scored by IoU and coverage) and `north-star` (`ns-*`) exist and their fixtures are checked in CI | No run yet: the answer suite needs model credit and a Qdrant corpus | Run all three before and after; record the numbers here |
+
+## The trust ladder
+
+How much the agent does without asking, per kind of action
+([`VISION.md`](../../VISION.md#principles), principle 4). A kind moves up one
+rung in the change that records its measured error rate here, with the eval
+row that produced it. No kind has that number yet, so no kind has moved on
+evidence: the rows on the second rung were decided case by case in the ADR
+named.
+
+| Rung | Kinds of action today | Held by |
+|---|---|---|
+| Propose, then confirm | Moving, renaming and foldering files; a fact of the project record; a memory note; a document type; linking a revision; a write the agent attempts through the MCP server | Proposals (ADR-0105) |
+| Propose, as an issue in triage | An issue the agent raises unasked, from a check or a new revision | ADR-0130 |
+| Do, then show, undoable | A change to an issue the person asked for (ADR-0109) | The change record |
+| Do, then show, not undoable | A member's own signed mail filed into the project; the replies in a thread a person follows, which starts without a separate yes when they file a mail's text into it in the app (ADR-0137, follow by default). Nothing unfiles a message: a thread filed by mistake is binned like any document | The inbox notice; ending the follow |
+| A person, always | Approving a revision (ADR-0054); deleting; anything that leaves the office | The approval lifecycle |
+
+An outside agent the person connected is not on this ladder: it acts as that
+person, so its writes run (`callDecision` in `apps/workspace/bff/agent-api/policy.ts`) and
+make no proposal. The door asks the person to confirm a destructive write, or
+one marked for the person's confirmation, when the client can show a form
+(MCP elicitation); without one, a write marked for the person is refused with
+a link to decide it in the app (`apps/workspace/bff/agent-api/confirmation.ts`).
