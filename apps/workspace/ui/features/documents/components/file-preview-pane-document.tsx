@@ -22,7 +22,7 @@ import { InlineMarkPeek } from './inline-mark-peek'
 
 import { PageMock, PeekPanel, PeekStage } from './file-preview-peek'
 
-import { BcfFileActions } from '@/features/bim/components/bcf-file-actions'
+import { BcfFileActions } from '@/features/bim'
 import { isBcfFilename } from '@/lib/bim/types'
 
 import { IfcFilePreview } from './file-preview-pane-lazy'
