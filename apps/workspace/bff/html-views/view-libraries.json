@@ -13,7 +13,7 @@
     },
     {
       "package": "lucide",
-      "version": "1.81.0",
+      "version": "1.84.0",
       "files": { "lucide.min.js": "dist/umd/lucide.min.js" }
     },
     {

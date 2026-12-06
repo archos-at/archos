@@ -43,7 +43,7 @@ Only these load, from our host:
 - Chart.js: `<script src="/view-libs/chart.js@4.6.2/chart.umd.min.js"></script>`. Set `maintainAspectRatio: false` inside a `.chart` box, and take every colour from the theme as above.
 - d3: `<script src="/view-libs/d3@7.9.2/d3.min.js"></script>`, for a drawing or a chart Chart.js cannot draw.
 - three.js: `<script type="importmap">{"imports":{"three":"/view-libs/three@0.187.0/three.module.js","three/addons/":"/view-libs/three@0.187.0/addons/"}}</script>`, then a module script; only `controls/OrbitControls.js` among the addons. Give the canvas a fixed pixel height.
-- Icons: no emoji. `<script src="/view-libs/lucide@1.81.0/lucide.min.js"></script>`, `<i data-lucide="flame"></i>` with Lucide names, then `lucide.createIcons()`.
+- Icons: no emoji. `<script src="/view-libs/lucide@1.84.0/lucide.min.js"></script>`, `<i data-lucide="flame"></i>` with Lucide names, then `lucide.createIcons()`.
 
 ## A good interactive view
 
