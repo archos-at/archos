@@ -163,6 +163,27 @@ describe.skipIf(!url)('project intakes against live Postgres', () => {
     )
   })
 
+  it('replaces the proposed buildings only over the list it read, dismissing a name with it', async () => {
+    const proposal = {
+      id: 'proposal-0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
+      name: 'Haus B – Hofhaus',
+      evidence: { kind: 'document' as const, fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus' },
+      readingId: `job-p-${STAMP}`,
+      values: [],
+    }
+    const proposed = await repo.replaceIntakeProposals(ORG, ids.project, { expected: [], next: [proposal] })
+    expect(proposed?.proposedBuildings).toEqual([proposal])
+    expect(await repo.replaceIntakeProposals(ORG, ids.project, { expected: [], next: [] })).toBeNull()
+
+    const dismissed = await repo.replaceIntakeProposals(ORG, ids.project, {
+      expected: [proposal],
+      next: [],
+      dismissed: [{ key: 'building_proposal', value: 'Haus B – Hofhaus' }],
+    })
+    expect(dismissed?.proposedBuildings).toEqual([])
+    expect(dismissed?.dismissed).toEqual(expect.arrayContaining([{ key: 'building_proposal', value: 'Haus B – Hofhaus' }]))
+  })
+
   it('finishes the review once, and a finished one is neither open nor claimable', async () => {
     expect(await repo.listOpenIntakeProjectIds(ORG, [ids.project, ids.second, ids.otherProject])).toEqual(
       expect.arrayContaining([ids.project, ids.second])

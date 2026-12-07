@@ -14539,6 +14539,143 @@
       "type": "object"
     }
   },
+  "tool:intake:propose_building": {
+    "description": "Propose a building the documents describe as one of several separate buildings of this project (Haus A and Haus B, a Turm and a Hofhaus, Bauteil 1 and 2), when the profile does not list it as a Bauwerk yet. Give its name as the document writes it, the verbatim quote that names it with where it stands, and the values the documents state for THIS building, keyed as intake_needs lists a Bauwerk's needs but without @bldgN (escape_level_m, storeys_above_ground, dwelling_units@residential), each with its own quote, checked as record_values checks them. A proposal is not a building: a person confirms or dismisses each one in the setup, and only on confirmation do its values become suggestions on that building. Propose each building once; to add values found later, call again with the same name. Never propose a single building the documents describe alone (its values go on @bldg1 with record_values), a Geschoß, a Nutzungseinheit, a neighbouring building or an existing building that is not part of the works. Outcomes: proposed; merged (the name was proposed already); refused, with the reason: dismissed (a person said no; do not propose it again), exists (the project has this building; the answer names its @bldgN for record_values), too-many, unreadable-file. Each value is held or refused with its reason.",
+    "schema": {
+      "properties": {
+        "citation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the quote naming the building stands, as the reading tool printed it. Give this or file_name."
+        },
+        "file_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The file the quote naming the building stands in, exactly as the reading tool named it."
+        },
+        "name": {
+          "description": "The building's name as the document writes it (`Haus B – Hofhaus`), at most 80 characters.",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page from the [Seite N] marker or the hit; null if none."
+        },
+        "quote": {
+          "description": "The document's own words that name this building as one of the project's, copied verbatim, at most 300 characters.",
+          "type": "string"
+        },
+        "values": {
+          "description": "0 to 20 values the documents state for THIS building, each with its evidence.",
+          "items": {
+            "properties": {
+              "citation": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Where the quote stands, as the reading tool printed it: `Baubeschreibung.pdf, p.3` from a search hit, or `Baubeschreibung.pdf, S. 3`. Give this or file_name."
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The file the quote stands in, exactly as the reading tool named it."
+              },
+              "key": {
+                "description": "The profile key as intake_needs lists it for a Bauwerk, without its @bldgN: storeys_above_ground, escape_level_m, dwelling_units@residential for a Nutzungszone.",
+                "type": "string"
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The page from the [Seite N] marker or the hit; null if none."
+              },
+              "quote": {
+                "description": "The document's own words that state the value, copied verbatim from text a tool showed you in this run, at most 300 characters. Never paraphrased, never assembled from two places.",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "The value the document states for THIS project. Select: the option token exactly (multi_select: a list of tokens). Number: a number in the question's unit, no unit text. Boolean: true or false. Text: the words as written."
+              }
+            },
+            "required": [
+              "key",
+              "value",
+              "quote"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "quote"
+      ],
+      "type": "object"
+    }
+  },
   "tool:intake:read_document": {
     "description": "Read a project document's text in full, page by page, under [Seite N] markers, as indexed. At most 12000 characters per call; the answer says when it stopped and which pages to read next. Use it to READ the page a value is on before you record it: a quote you record must stand in text a tool showed you in this run. To FIND which document or page holds a value, use knowledge_search first and then read that page here. Only the project's own documents can be read; the Richtlinien corpus is not a source of project values. An older Fassung says which document replaced it.",
     "schema": {
@@ -14641,7 +14778,7 @@
     }
   },
   "tool:intake:record_values": {
-    "description": "Record values the project's documents state, each with where it stands (citation, or file_name and page) and the verbatim quote that states it. Up to 20 per call, several keys at once. Nothing you record becomes a fact: each value is a suggestion a person confirms against the quote, so record only what a document states for THIS project, as its Zielzustand (a Bestand key: the existing building), never a guess, a typical value or something you worked out. A value the document calls undecided, under review or one of several options is not stated: a person would be confirming a decision nobody made. A drawing's Planart (Einreichplan) names the drawing, not the project's phase. Never record the building class, even where a document states one: the system derives it from the inputs you record and a person confirms it there, so record the inputs the document gives. Value: select, the option token exactly (multi_select: a list); number, a plain number in the question's unit, no unit text (`7,2 m` is 7.2); yes/no, true or false; text, the words as written. Quote: the document's own words, copied from text a tool showed you in this run in that file, at most 300 characters, the sentence, table row or title-block line, never paraphrased or joined from two places. Checked before anything is sent: the quote stands in what you read of that file (when it does not, the answer shows the closest passage you did read), a select value is one of the option tokens and its quote says it. Example: {\"values\": [{\"key\": \"storeys_above_ground@bldg1\", \"value\": 3, \"citation\": \"Baubeschreibung.pdf, S. 3\", \"quote\": \"Das Gebäude hat drei oberirdische Geschoße\"}]}. Outcomes, one per value: suggested (new on the profile, a person will check it); corroborated (the profile holds the same value; your evidence was added); contradiction (the profile holds a different value; yours is kept beside it for a person to decide); refused, with the reason and what to do instead. The answer also names the needs your values opened (a building opens its storeys, heights and areas), decisive ones marked: they are needs now, and intake_needs lists them with their options.",
+    "description": "Record values the project's documents state, each with where it stands (citation, or file_name and page) and the verbatim quote that states it. Up to 20 per call, several keys at once. Nothing you record becomes a fact: each value is a suggestion a person confirms against the quote, so record only what a document states for THIS project, as its Zielzustand (a Bestand key: the existing building), never a guess, a typical value or something you worked out. A value the document calls undecided, under review or one of several options is not stated: a person would be confirming a decision nobody made. A drawing's Planart (Einreichplan) names the drawing, not the project's phase. Never record the building class, even where a document states one: the system derives it from the inputs you record and a person confirms it there, so record the inputs the document gives. When the documents describe several separate buildings that the profile does not list as Bauwerke yet, a value of one of them goes with propose_building, never on another Bauwerk's key. Value: select, the option token exactly (multi_select: a list); number, a plain number in the question's unit, no unit text (`7,2 m` is 7.2); yes/no, true or false; text, the words as written. Quote: the document's own words, copied from text a tool showed you in this run in that file, at most 300 characters, the sentence, table row or title-block line, never paraphrased or joined from two places. Checked before anything is sent: the quote stands in what you read of that file (when it does not, the answer shows the closest passage you did read), a select value is one of the option tokens and its quote says it. Example: {\"values\": [{\"key\": \"storeys_above_ground@bldg1\", \"value\": 3, \"citation\": \"Baubeschreibung.pdf, S. 3\", \"quote\": \"Das Gebäude hat drei oberirdische Geschoße\"}]}. Outcomes, one per value: suggested (new on the profile, a person will check it); corroborated (the profile holds the same value; your evidence was added); contradiction (the profile holds a different value; yours is kept beside it for a person to decide); refused, with the reason and what to do instead. The answer also names the needs your values opened (a building opens its storeys, heights and areas), decisive ones marked: they are needs now, and intake_needs lists them with their options.",
     "schema": {
       "properties": {
         "values": {
