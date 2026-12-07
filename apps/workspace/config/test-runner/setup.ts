@@ -92,7 +92,6 @@ vi.mock('@xyflow/react', async () => {
       getNodesBounds: () => ({ x: 0, y: 0, width: 0, height: 0 }),
       setViewport: () => {},
     }),
-    applyNodeChanges: (_changes: unknown, nodes: unknown) => nodes,
   }
 })
 
