@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SETUP_BUN = REPO_ROOT / ".github" / "actions" / "setup-bun" / "action.yml"
@@ -46,7 +47,7 @@ def test_the_session_hook_reads_the_pin_rather_than_naming_one() -> None:
 
 
 WORKSPACE_PACKAGE = REPO_ROOT / "apps" / "workspace" / "package.json"
-_CANARY_RUNNER = re.compile(r"bunx bun@(\d+)\.(\d+)\.(\d+)-canary\.\d+ test")
+_CANARY_RUNNER = re.compile(r"bunx bun@(\d+)\.(\d+)\.(\d+)-canary\.[\d.]+ test")
 
 
 def test_the_canary_test_runner_goes_once_a_stable_bun_carries_it() -> None:
@@ -71,4 +72,33 @@ def test_the_vitest_types_come_from_the_runners_bun() -> None:
     expected = canary.group(1) if canary else _pinned()
     assert types.startswith(expected), (
         f"bun-types is {types}, but `test:specs` runs Bun {expected}: pin bun-types to that build's version."
+    )
+
+
+DEPENDABOT = REPO_ROOT / ".github" / "dependabot.yml"
+
+
+def _ignored_bun_types() -> list[str]:
+    config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
+    workspace = next(update for update in config["updates"] if update["directory"] == "/apps/workspace")
+    return [
+        version
+        for rule in workspace.get("ignore", [])
+        if rule["dependency-name"] == "bun-types"
+        for version in rule.get("versions", [])
+    ]
+
+
+def test_dependabot_skips_the_release_the_canary_types_already_passed() -> None:
+    """Semver ranks `X.Y.Z` above `X.Y.Z-canary`, yet the canary is the newer build and the only one typing `vitest`."""
+    runner = json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))["scripts"]["test:specs"]
+    canary = _CANARY_RUNNER.search(runner)
+    ignored = _ignored_bun_types()
+    if not canary:
+        assert not ignored, f"`test:specs` runs the pinned Bun, so dependabot.yml no longer skips bun-types {ignored}."
+        return
+    release = ".".join(canary.groups())
+    assert ignored == [release], (
+        f"`test:specs` runs a canary of Bun {release}, whose bun-types Dependabot offers as an upgrade "
+        f"to {release}: skip exactly that version of bun-types for /apps/workspace in dependabot.yml."
     )
