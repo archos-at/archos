@@ -54,7 +54,7 @@
     "@dagrejs/dagre": "3.1.4",
     "@excalidraw/excalidraw": "0.18.1",
     "@hatchet-dev/typescript-sdk": "1.49.1",
-    "@ifc-lite/data": "^6.2.0",
+    "@ifc-lite/data": "^7.1.0",
     "@ifc-lite/geometry": "^9.0.1",
     "@ifc-lite/parser": "^11.1.0",
     "@ifc-lite/renderer": "^7.5.1",

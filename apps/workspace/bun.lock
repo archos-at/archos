@@ -17,7 +17,7 @@
         "@dagrejs/dagre": "3.1.4",
         "@excalidraw/excalidraw": "0.18.1",
         "@hatchet-dev/typescript-sdk": "1.49.1",
-        "@ifc-lite/data": "^6.2.0",
+        "@ifc-lite/data": "^7.1.0",
         "@ifc-lite/geometry": "^9.0.1",
         "@ifc-lite/parser": "^11.1.0",
         "@ifc-lite/renderer": "^7.5.1",
@@ -406,9 +406,9 @@
 
     "@iconify/utils": ["@iconify/utils@3.1.4", "", { "dependencies": { "@antfu/install-pkg": "^1.1.0", "@iconify/types": "^2.0.0", "import-meta-resolve": "^4.2.0" } }, "sha512-b1S7B1k9ohZ+iNTi2ATxbRYG9fTrJmUT0rc46bvVnNxqNRGW7dyo/vRREwyniI5IRN2RSJHDcm+s3BjWrSAjHw=="],
 
-    "@ifc-lite/data": ["@ifc-lite/data@6.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.3.0" } }, "sha512-tZYAnHCWdZlmKRBP+xIaT9cnorAJGk5m7meuKikGvqaR+UiQih+SbAmxYHidI4MiAjLANhHFMyzYbeEuRbA52g=="],
+    "@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
 
-    "@ifc-lite/encoding": ["@ifc-lite/encoding@2.3.0", "", {}, "sha512-m4n4gifgHdZYv7uKCTE/5XU/Ex/3AwJmrEsCRyVoAYQJDNa7f8kpzR1OoslLwTxo1gyyhkABp044AsiSCGwI2w=="],
+    "@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
 
     "@ifc-lite/geo": ["@ifc-lite/geo@0.2.0", "", { "dependencies": { "@ifc-lite/data": "^7.0.0", "geotiff": "^3.0.5", "proj4": "^2.23.0", "wkt-parser": "^1.9.0" } }, "sha512-SYAueXITWIXcJLqAfeYXvJ+A6HMPgByZt7y/DpZRw1lgOETUfkLFbaYa99vOLLO3VXK2lr31U4RH4ID+SoiiCg=="],
 
@@ -2978,13 +2978,7 @@
 
     "@grpc/proto-loader/yargs": ["yargs@17.7.2", "", { "dependencies": { "cliui": "^8.0.1", "escalade": "^3.1.1", "get-caller-file": "^2.0.5", "require-directory": "^2.1.1", "string-width": "^4.2.3", "y18n": "^5.0.5", "yargs-parser": "^21.1.1" } }, "sha512-7dSzzRQ++CKnNI/krKnYRV7JKKPUXMEh61soaHKg9mrWEhzFWhFnxPxGl+69cD1Ou63C13NUPCnmIcrvqCuM6w=="],
 
-    "@ifc-lite/geo/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
-
     "@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
-
-    "@ifc-lite/ifcx/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
-
-    "@ifc-lite/mutations/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
 
     "@ifc-lite/parser/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
 
@@ -3622,13 +3616,7 @@
 
     "@grpc/proto-loader/yargs/yargs-parser": ["yargs-parser@21.1.1", "", {}, "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="],
 
-    "@ifc-lite/geo/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
-
     "@ifc-lite/geometry/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.5.0", "", {}, "sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw=="],
-
-    "@ifc-lite/ifcx/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
-
-    "@ifc-lite/mutations/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
 
     "@ifc-lite/renderer/@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
 
