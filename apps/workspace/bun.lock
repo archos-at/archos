@@ -18,9 +18,9 @@
         "@excalidraw/excalidraw": "0.18.1",
         "@hatchet-dev/typescript-sdk": "1.49.1",
         "@ifc-lite/data": "^6.2.0",
-        "@ifc-lite/geometry": "^9.0.0",
+        "@ifc-lite/geometry": "^9.0.1",
         "@ifc-lite/parser": "^11.1.0",
-        "@ifc-lite/renderer": "^7.5.0",
+        "@ifc-lite/renderer": "^7.5.1",
         "@langfuse/client": "5.14.0",
         "@modelcontextprotocol/client": "2.4.0",
         "@modelcontextprotocol/ext-apps": "2.0.3",
@@ -106,7 +106,7 @@
         "nextstepjs": "2.3.0",
         "pdfjs-dist": "^6.5.438",
         "postal-mime": "^4.2.1",
-        "postgres": "^4.1.1",
+        "postgres": "^4.2.0",
         "posthog-js": "^1.455.4",
         "posthog-node": "^5.57.0",
         "rate-limiter-flexible": "^11.6.2",
@@ -412,7 +412,7 @@
 
     "@ifc-lite/geo": ["@ifc-lite/geo@0.2.0", "", { "dependencies": { "@ifc-lite/data": "^7.0.0", "geotiff": "^3.0.5", "proj4": "^2.23.0", "wkt-parser": "^1.9.0" } }, "sha512-SYAueXITWIXcJLqAfeYXvJ+A6HMPgByZt7y/DpZRw1lgOETUfkLFbaYa99vOLLO3VXK2lr31U4RH4ID+SoiiCg=="],
 
-    "@ifc-lite/geometry": ["@ifc-lite/geometry@9.0.0", "", { "dependencies": { "@ifc-lite/data": "^7.1.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^14.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-v+hZuJVjsgD1IlktpaXLVR51h6Aiu9d/9e6I+AJzO3wJnwN21QU9roC3tpLfmNkL7qxfS5VjeZBvsKFXgks2hQ=="],
+    "@ifc-lite/geometry": ["@ifc-lite/geometry@9.0.1", "", { "dependencies": { "@ifc-lite/data": "^7.1.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^14.0.1", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-oPtYSMeqXcLaZhwvT1F98kPmCjNvGfu/LRYaE83gAFTC4mQNkjbNzJ+NL8UC7ufaGDTQ+/LYjngAdExtcge4nA=="],
 
     "@ifc-lite/ifcx": ["@ifc-lite/ifcx@4.7.1", "", { "dependencies": { "@ifc-lite/data": "^7.0.0", "@ifc-lite/mutations": "^4.1.0", "@ifc-lite/pointcloud": "^0.16.0", "@noble/hashes": "^2.4.0" } }, "sha512-Y8qTn7CeY/6WXrfwGljFZOftieAyRROgdLmXuQB0ouBGq3LyMaGiSC9wYJ5ZzGiSYcLoAP5fhxmlVRRVy8RQ6A=="],
 
@@ -426,7 +426,7 @@
 
     "@ifc-lite/regex-guard": ["@ifc-lite/regex-guard@0.3.0", "", {}, "sha512-YbnbFjWfLzorpSJ071uwpOidCjshiKzPmT5ATKI48tpxcOffiX0mUOTHOMx+EktIG3ELxGh7VD5qZJPpAFoiGQ=="],
 
-    "@ifc-lite/renderer": ["@ifc-lite/renderer@7.5.0", "", { "dependencies": { "@ifc-lite/geometry": "^9.0.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/spatial": "^1.15.2", "@luma.gl/core": "9.4.2", "@luma.gl/splats": "9.4.2", "@luma.gl/webgpu": "9.4.2" } }, "sha512-rPIDtAl+7XgifwQGBE9ptRfEijFOk5wqdL0He0eDRI2Vn1HRn0honOp/oU2kEEcrQFCZCLbqtGZ7Cn2Jr4eAtQ=="],
+    "@ifc-lite/renderer": ["@ifc-lite/renderer@7.5.1", "", { "dependencies": { "@ifc-lite/geometry": "^9.0.1", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/spatial": "^1.15.2", "@luma.gl/core": "9.4.2", "@luma.gl/splats": "9.4.2", "@luma.gl/webgpu": "9.4.2" } }, "sha512-YLDILChohc2Q3lk2gZ18xpF2gP30sXTFB7RZDdLqyHdk1Jn5Uq6DdOdckQWUAb6gc8IJt09EpwXbQntNIlmHyA=="],
 
     "@ifc-lite/spatial": ["@ifc-lite/spatial@1.16.2", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/geometry": "^10.0.0" } }, "sha512-TTyyusGlKPcTTkS08EXSKPQRVsz+vj8dq/4x4oEfI6T96aGM7wIvLsCmZOi0S5xqywyXMh1Gmgc6RGCmWi10yg=="],
 
@@ -2390,7 +2390,7 @@
 
     "postcss-value-parser": ["postcss-value-parser@4.2.0", "", {}, "sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ=="],
 
-    "postgres": ["postgres@4.1.1", "", {}, "sha512-1kJDojqNZC+iTHHXh6eif0J98LUtyLAePe/qkW1GK35eh2JixlsAiIKq3FGI+xqI+SUGTNodzf7TScVeIIyUug=="],
+    "postgres": ["postgres@4.2.0", "", {}, "sha512-9/HKJPaDuY7bhg97y8aYcTaF9hNAXGu85Fo/TNGnPkVoTGZWLsJNcLmhjv291K4mxC4glRdsfsbV42986JbntQ=="],
 
     "posthog-js": ["posthog-js@1.455.4", "", { "dependencies": { "@posthog/browser-common": "^0.14.2", "@posthog/core": "^1.69.2", "@posthog/types": "^1.427.2", "core-js": "^3.49.0", "dompurify": "^3.4.18", "fflate": "^0.4.8", "preact": "^10.29.3", "query-selector-shadow-dom": "^1.0.1", "web-vitals": "^6.2.1", "web-vitals-soft-navs": "npm:web-vitals@6.2.1" }, "peerDependencies": { "@types/react": ">=16.8.0", "react": ">=16.8.0" }, "optionalPeers": ["@types/react", "react"] }, "sha512-CTuF1QH/Xa2hBjrfH7YABVE+vrB5u9WaFR1hicJ5bPJvRZZFSgyyNoQULGY+8cSVNqcDQIE6O31+b1Iwyd9++w=="],
 
@@ -2980,7 +2980,7 @@
 
     "@ifc-lite/geo/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
 
-    "@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
+    "@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
 
     "@ifc-lite/ifcx/@ifc-lite/data": ["@ifc-lite/data@7.1.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.4.0" } }, "sha512-K1f86EJwrModY9fyUv6txTy86HswnrCrREtRsC/Wc93aKxbO3jtDxOocfX4uH/ikAVlF/Q8N1b/pxo9JESWirw=="],
 
@@ -2990,9 +2990,11 @@
 
     "@ifc-lite/parser/@ifc-lite/encoding": ["@ifc-lite/encoding@2.5.0", "", {}, "sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw=="],
 
+    "@ifc-lite/renderer/@ifc-lite/geometry": ["@ifc-lite/geometry@9.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^14.2.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-oTLbYNFfvkeM+siG1ugY0+UhpZdIzTuwL3MfyPITkIwtVLXvYoSHsXE/GLOZAfKRlHak0gn9tpGfkbWwSksPjQ=="],
+
     "@ifc-lite/spatial/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
 
-    "@ifc-lite/spatial/@ifc-lite/geometry": ["@ifc-lite/geometry@10.0.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^15.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-ZVyieA0fwH1TcQjZTxDrAX+btjeTyrwPhbuFPulhGOl4qERrnGQGWVMLp99UhY7PQrrsyqqZQ1ZOT7RGDFnblw=="],
+    "@ifc-lite/spatial/@ifc-lite/geometry": ["@ifc-lite/geometry@10.1.0", "", { "dependencies": { "@ifc-lite/data": "^7.2.0", "@ifc-lite/load-trace": "^0.4.0", "@ifc-lite/wasm": "^16.0.0", "@ifc-lite/wasm-lifecycle": "^0.3.0" }, "optionalDependencies": { "@tauri-apps/api": "^2.12.4" } }, "sha512-IoHib1tR6T8/LP05fegpS6TAq6AWEJkHyCaXG4+KKX9vyXVilHoHjHuq1Y782YMyfKVJnP5pmvJTsNVnT0GayA=="],
 
     "@mswjs/data/@types/uuid": ["@types/uuid@8.3.4", "", {}, "sha512-c/I8ZRb51j+pYGAu5CrFMRxqZ2ke4y2grEBO5AUjgSkSk+qT2Ea+OdWElz/OiMf5MNpn2b17kuVBwZLQJXzihw=="],
 
@@ -3622,15 +3624,17 @@
 
     "@ifc-lite/geo/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
 
-    "@ifc-lite/geometry/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
+    "@ifc-lite/geometry/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.5.0", "", {}, "sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw=="],
 
     "@ifc-lite/ifcx/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
 
     "@ifc-lite/mutations/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.4.0", "", {}, "sha512-nrwbL4rvjKH7MR+YWVuV+rYj2oGbzW3QM5UfHYPgZWpA1koBDU1kH3mqTeaL//yxYV7cQmx2eKDEP66IyAzjbQ=="],
 
+    "@ifc-lite/renderer/@ifc-lite/geometry/@ifc-lite/data": ["@ifc-lite/data@7.2.0", "", { "dependencies": { "@ifc-lite/encoding": "^2.5.0" } }, "sha512-S8NmNWpJrgg/koeV7voorl9ASoh8WZl78B0YuFJrdm9y9RW9ZH42zz3NztQNDMOzTh/6DxejzGAfm54Jrlwo6Q=="],
+
     "@ifc-lite/spatial/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.5.0", "", {}, "sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw=="],
 
-    "@ifc-lite/spatial/@ifc-lite/geometry/@ifc-lite/wasm": ["@ifc-lite/wasm@15.0.0", "", {}, "sha512-Eio2S9a6VZRKPR7OXroWrPGoASHMzRX46+Uzlen0GbZK0nzme754fbR9TUsKfGWk7spmyT+3SH0pBn2vLyATKQ=="],
+    "@ifc-lite/spatial/@ifc-lite/geometry/@ifc-lite/wasm": ["@ifc-lite/wasm@16.0.0", "", {}, "sha512-jDqsKL8vVYgHxlnlOey7nkrPJA5vvhoP14X3hGPMgMguD4csGubYMkOL8ld7OTtiT2HQcw5XUpvpZHPhU/3wfg=="],
 
     "@opentelemetry/exporter-logs-otlp-http/@opentelemetry/sdk-logs/@opentelemetry/resources": ["@opentelemetry/resources@3.1.1", "", { "dependencies": { "@opentelemetry/core": "3.1.1", "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-dSd0FI1rfl+WHeaZxCTCEvwv6vcmUqkOHHTGWMkmyHg+PyL/wLbCqgsGKgI0wOwT0KGy9IMPAvY85hT8IPwApA=="],
 
@@ -4029,6 +4033,8 @@
     "@grpc/proto-loader/yargs/string-width/emoji-regex": ["emoji-regex@8.0.0", "", {}, "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="],
 
     "@grpc/proto-loader/yargs/string-width/strip-ansi": ["strip-ansi@6.0.1", "", { "dependencies": { "ansi-regex": "^5.0.1" } }, "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="],
+
+    "@ifc-lite/renderer/@ifc-lite/geometry/@ifc-lite/data/@ifc-lite/encoding": ["@ifc-lite/encoding@2.5.0", "", {}, "sha512-waKUExOp0bfrWi5sFCFfFxiQR3FqMC0MrFpfOYrj04XKImZ00FyIU4m24TeTjSEEaurlI4m57ylq8utCfZ7qmw=="],
 
     "@radix-ui/react-accessible-icon/@radix-ui/react-visually-hidden/@radix-ui/react-primitive/@radix-ui/react-slot": ["@radix-ui/react-slot@1.3.3", "", { "dependencies": { "@radix-ui/react-compose-refs": "1.1.5" }, "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-qx7oqnYbxnK9kYI9m317qmFmEgo6ywqWvbTogdj7cL9p3/yx4M48p7Rnw5z3H890cL/ow/EeWJsuTykeZVXP5Q=="],
 
