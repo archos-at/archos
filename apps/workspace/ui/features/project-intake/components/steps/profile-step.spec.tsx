@@ -142,7 +142,8 @@ describe('ProfileStep', () => {
         expect(proposal(turm.id).getByText('„Haus A – Turm: 9 Obergeschoße, 1 Untergeschoß, Fluchtniveau 25,0 m“')).toBeInTheDocument()
         expect(proposal(turm.id).getByText(/Baubeschreibung_Testgasse\.pdf, p\. 1 · 5 values found for it/)).toBeInTheDocument()
         expect(screen.queryByTestId(`profile-building-${turm.id}`)).not.toBeInTheDocument()
-        expect(screen.getAllByTestId(/^profile-building-bldg/)).toHaveLength(1)
+        expect(screen.getByTestId('profile-building-bldg1')).toHaveTextContent('Bauwerk 1')
+        expect(screen.queryByTestId('profile-building-bldg2')).not.toBeInTheDocument()
       })
 
       it('takes one over on a yes, and dismisses another, one at a time', async () => {
