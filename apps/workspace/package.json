@@ -194,7 +194,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "autoprefixer": "^10.7.1",
     "axe-core": "4.14.1",
-    "bun-types": "1.4.5-canary.20261126T141031",
+    "bun-types": "1.4.5",
     "concurrently": "^10.0.7",
     "dependency-cruiser": "18.9.0",
     "dockerfile-ast": "0.7.1",
