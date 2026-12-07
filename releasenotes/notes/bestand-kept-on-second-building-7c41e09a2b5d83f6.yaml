@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-07
+fixes:
+  - >
+    In a project set up before several buildings were possible, adding a second
+    building used to empty the first building's existing-building answers: year
+    of construction, heritage protection, structural intervention, major
+    renovation and „Neubau oder Bestand“. They now stay with the first building.
