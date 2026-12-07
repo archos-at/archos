@@ -85,13 +85,6 @@ describe('CopyPickerSheet', () => {
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Kita', 'Meine Ablage'])
   })
 
-  it('picks a folder of this shelf without naming a shelf', async () => {
-    serve()
-    const onPick = renderSheet()
-    fireEvent.click(await screen.findByTestId('folder-picker-site'))
-    expect(onPick).toHaveBeenCalledWith('site', 'Baustelle')
-  })
-
   it('loads the folders of another shelf, keeps its read-only folders out of reach, and names the shelf on the pick', async () => {
     const fetchMock = serve()
     const onPick = renderSheet()

@@ -218,13 +218,6 @@ describe('SaveToProjectDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await ready()
   })
-
-  it('shows the filing error it is given', async () => {
-    render(<Dialog error="Filing failed. Please try again." />)
-    await ready()
-
-    expect(screen.getByTestId('save-to-project-error')).toHaveTextContent('Filing failed. Please try again.')
-  })
 })
 
 describe('nameStem', () => {

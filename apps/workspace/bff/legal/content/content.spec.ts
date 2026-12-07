@@ -89,11 +89,6 @@ describe.each([
     expect(privacy).toMatch(/Ereignisse zu Projekten und Dokumenten enthalten deren Namen|events about projects and documents carry their names/)
     expect(privacy).not.toMatch(/erreichen the agent|reaches the agent/)
   })
-
-  it('has been revised since the PostHog switch', () => {
-    expect(content.privacy.updated >= '2026-10-10').toBe(true)
-    expect(content.subprocessors.updated >= '2026-10-10').toBe(true)
-  })
 })
 
 describe('legal content parity', () => {

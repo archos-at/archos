@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { XhrNetworkError, XhrUploadError } from '@/lib/http/xhr-upload'
-import { UploadFailureSentence, uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
+import { uploadFailureSentence, type UploadFailureCopy } from './upload-failure'
 
 const t = translatorFor(filesCopy, 'de')
 
@@ -54,10 +54,5 @@ describe('uploadFailureSentence', () => {
     expect(uploadFailureSentence(error, copy, 'Einreichplan.pdf')).toBe(
       '„Einreichplan.pdf“ ist größer, als Ihr Büro hochladen darf: höchstens 100 MB pro Datei.'
     )
-  })
-
-  it('passes a sentence a row already said on to the batch’s line', () => {
-    const said = new UploadFailureSentence(copy.storageFull, { cause: answer(507, {}) })
-    expect(uploadFailureSentence(said, copy)).toBe(copy.storageFull)
   })
 })

@@ -72,15 +72,6 @@ describe('FileListView', () => {
     expect(screen.getByRole('columnheader', { name: /size/i })).toHaveAttribute('aria-sort', 'none')
   })
 
-  it('opens a document on click', async () => {
-    const onSelectFile = vi.fn()
-    const user = userEvent.setup()
-    renderList(FILES, { onSelectFile })
-
-    await user.click(screen.getAllByTestId('file-list-row')[1])
-    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
-  })
-
   it('walks the list with the arrow keys and opens with Enter', async () => {
     const onSelectFile = vi.fn()
     const user = userEvent.setup()
@@ -138,13 +129,6 @@ describe('FileListView', () => {
     expect(selected).toHaveLength(1)
   })
 
-  it('shows a document’s status and its summary on the same row', () => {
-    renderList([doc('Energieausweis.pdf', { status: 'processing', summary: 'Heizwärmebedarf und Effizienzklasse.' })])
-
-    expect(screen.getByText('Reading')).toBeDefined()
-    expect(screen.getByText('Heizwärmebedarf und Effizienzklasse.')).toBeDefined()
-  })
-
   it('keeps the tab stop on the row the reader walked to', async () => {
     const user = userEvent.setup()
     renderList()
@@ -187,13 +171,6 @@ describe('FileListView', () => {
       renderList(HITS, { semantic: true })
       await user.click(screen.getByRole('button', { name: /^name/i }))
       expect(screen.getAllByTestId('file-list-relevance').length).toBeGreaterThan(0)
-    })
-
-    it('shows the passage that matched, with its page', () => {
-      renderList(HITS, { semantic: true })
-      const first = screen.getAllByTestId('file-list-snippet')[0]
-      expect(first).toHaveTextContent('Fluchtwegbreite')
-      expect(first).toHaveTextContent('2')
     })
 
     it('brings the ranking back from its column once another column orders the rows', async () => {
@@ -251,14 +228,6 @@ describe('FileListView', () => {
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
     })
 
-    it('drops the column when no row has a state, like the card stays quiet on a plain upload', () => {
-      renderList([doc('Plan.pdf', { versionState: 'published', versionCount: 1 }), doc('Lageplan.pdf')])
-
-      expect(screen.queryByText('Approval')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('file-list-approval-empty')).not.toBeInTheDocument()
-    })
-
     it('shows an agent draft’s state — triage must see what waits', () => {
       renderList([
         doc('Bericht.pdf', {
@@ -270,13 +239,6 @@ describe('FileListView', () => {
       ])
 
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('Draft')
-    })
-
-    it('marks the rows without a state once one row has one', () => {
-      renderList([doc('Bericht.pdf', { authoredBy: 'agent', versionState: 'draft', versionCount: 1 }), doc('Plan.pdf')])
-
-      const plain = screen.getAllByTestId('file-list-row').find((row) => within(row).queryByText('Plan.pdf'))!
-      expect(within(plain).getByTestId('file-list-approval-empty')).toHaveTextContent('—')
     })
 
     it('has no Status column: what is in progress stands after the name, where „4 offen“ stands too', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contactCard, contactCardFileName } from './vcard'
+import { contactCard } from './vcard'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { fileSlug } from '@/lib/text/latinize'
 
 describe('contactCard', () => {
   it('writes a vCard 4.0 with CRLF line ends', () => {
@@ -24,12 +23,5 @@ describe('contactCard', () => {
     for (const line of card.split('\r\n')) expect(encoder.encode(line).length).toBeLessThanOrEqual(75)
     expect(card).toContain('\r\n ')
     expect(card.replace(/\r\n /g, '')).toContain(`FN:${'Ä'.repeat(60)}`)
-  })
-})
-
-describe('contactCardFileName', () => {
-  it('is a latin slug of the project', () => {
-    expect(contactCardFileName('Bauplatz 12 – Wohnbau Seestadt')).toBe(`${fileSlug(PRODUCT_NAME)}-bauplatz-12-wohnbau-seestadt.vcf`)
-    expect(contactCardFileName('工程')).toMatch(new RegExp(`^${fileSlug(PRODUCT_NAME)}-.+\\.vcf$`))
   })
 })

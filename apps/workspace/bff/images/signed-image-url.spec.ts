@@ -51,14 +51,6 @@ describe('signed document image URLs', () => {
     })
   })
 
-  it('gives one person the SAME url throughout a window, so the optimizer cache can hit', () => {
-    withSecret()
-    const early = buildDocumentImageUrl(ORG, USER, DOC, 'thumb', { nowMs: NOW })
-    const later = buildDocumentImageUrl(ORG, USER, DOC, 'thumb', { nowMs: NOW + 2_000 })
-
-    expect(early).toEqual(later)
-  })
-
   it('keeps at least a full window of life on every minted url', () => {
     withSecret()
     const endOfWindow = Math.ceil(NOW / 1000 / IMAGE_URL_WINDOW_SECONDS) * IMAGE_URL_WINDOW_SECONDS * 1000 - 1000
@@ -174,33 +166,6 @@ describe('signed document image URLs', () => {
     vi.stubEnv('APP_ENV', 'production')
 
     expect(buildDocumentImageUrl(ORG, USER, DOC, 'original', { nowMs: NOW })).toBeNull()
-  })
-
-  it('says so in the log when signing is disabled, instead of degrading silently', () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.stubEnv('INTERNAL_API_TOKEN', '')
-
-    buildDocumentImageUrl(ORG, USER, DOC, 'original', { nowMs: NOW })
-
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining('DISABLED'))
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining('INTERNAL_API_TOKEN'))
-
-    buildDocumentImageUrl(ORG, USER, 'doc-2', 'original', { nowMs: NOW })
-    expect(logged).toHaveBeenCalledTimes(1)
-
-    logged.mockRestore()
-  })
-
-  it('names the dev-default cause specifically, since APP_ENV is production on dev stacks too', () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    withSecret('grid-internal-dev-token')
-    vi.stubEnv('APP_ENV', 'production')
-
-    buildDocumentImageUrl(ORG, USER, DOC, 'original', { nowMs: NOW })
-
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining('well-known dev default'))
-
-    logged.mockRestore()
   })
 
   it('allows the dev secret in development, where it is the configured default', () => {

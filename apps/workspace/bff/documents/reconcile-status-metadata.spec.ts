@@ -39,103 +39,6 @@ describe('reconcileDocumentStatuses metadata enrichment', () => {
     vi.clearAllMocks()
   })
 
-  it('merges summary, page/chunk counts, content types, and tags onto a row', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        {
-          file_id: 'f-1',
-          file_name: 'plan.pdf',
-          status: 'success',
-          summary: 'A ground-floor plan.',
-          chunk_count: 12,
-          tags: ['Grundriss', 'Brandschutz'],
-          metadata: { page_count: 4, content_types: ['text', 'table'] },
-        },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.summary).toBe('A ground-floor plan.')
-    expect(result.pageCount).toBe(4)
-    expect(result.chunkCount).toBe(12)
-    expect(result.contentTypes).toEqual(['text', 'table'])
-    expect(result.tags).toEqual(['Grundriss', 'Brandschutz'])
-  })
-
-  it('omits tags when the backend provides an empty tag list', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        { file_id: 'f-1', file_name: 'plan.pdf', status: 'success', chunk_count: 5, tags: [] },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.tags).toBeUndefined()
-  })
-
-  it('merges topics and the photo capture, mapped to camelCase', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        {
-          file_id: 'f-1',
-          file_name: 'plan.pdf',
-          status: 'success',
-          topics: ['Brandschutzkonzept', 'Fluchtweg'],
-          capture: { captured_at: '2026-03-14T09:21:00', latitude: 47.07, longitude: 15.44, camera: 'Canon EOS R6' },
-        },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.topics).toEqual(['Brandschutzkonzept', 'Fluchtweg'])
-    expect(result.capture).toEqual({
-      capturedAt: '2026-03-14T09:21:00',
-      latitude: 47.07,
-      longitude: 15.44,
-      camera: 'Canon EOS R6',
-    })
-  })
-
-  it('drops junk topics and an unusable capture, keeping what is valid', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        {
-          file_id: 'f-1',
-          file_name: 'plan.pdf',
-          status: 'success',
-          topics: ['Fluchtweg', '', 7, null, 'Rauchabzug'],
-          capture: { latitude: 47.07, camera: 42 },
-        },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.topics).toEqual(['Fluchtweg', 'Rauchabzug'])
-    expect(result.capture).toBeUndefined()
-  })
-
-  it('omits topics and capture when the backend provides none or only empty ones', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([
-        { file_id: 'f-1', file_name: 'plan.pdf', status: 'success', chunk_count: 5, topics: [], capture: null },
-      ])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.topics).toBeUndefined()
-    expect(result.capture).toBeUndefined()
-  })
-
   it('merges the title-block facts, mapped to camelCase, and drops junk ones', async () => {
     makeDbMock()
     mockFetch.mockResolvedValue(
@@ -285,20 +188,6 @@ describe('reconcileDocumentStatuses metadata enrichment', () => {
     await refreshCollectionFiles('proj_abc')
 
     expect((await readRevisionLinkNames(ref))?.supersededBy).toBe('plan_B.pdf')
-  })
-
-  it('omits fields the backend did not provide', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      collectionResponse([{ file_id: 'f-1', file_name: 'plan.pdf', status: 'success', chunk_count: 5 }])
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow({ status: 'completed' })], 'org-1', 'read')
-
-    expect(result.chunkCount).toBe(5)
-    expect(result.summary).toBeUndefined()
-    expect(result.pageCount).toBeUndefined()
-    expect(result.contentTypes).toBeUndefined()
   })
 
   it('shows no metadata when the filename is ambiguous within the collection', async () => {

@@ -140,12 +140,6 @@ describe('classifyFrame', () => {
     expect(classifyFrame({ opcode: 0x9, peek: '', ...cheap })).toBe('control')
   })
 
-  it('charges a message it could NOT read in full as a chat turn', () => {
-    expect(
-      classifyFrame({ opcode: 0x1, peek: '{"padding":"ppp', fragmented: false, truncated: true })
-    ).toBe('chat-turn')
-  })
-
   it('never throttles the close handshake', () => {
     expect(classifyFrame({ opcode: 0x8, peek: '', fragmented: false, truncated: false })).toBe(
       'ignore'

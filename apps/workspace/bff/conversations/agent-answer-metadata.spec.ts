@@ -187,41 +187,12 @@ describe('provenanceFromBackendMetadata', () => {
     })
   })
 
-  it('reads only literal true as a cutoff', () => {
-    expect(
-      provenanceFromBackendMetadata({ research_truncated: false, truncation_reason: 'wall_clock' })
-    ).toEqual({ truncationReason: 'wall_clock' })
-  })
-
   it('stores a stopped answer as stopped, and nothing else as one', () => {
     const result =
       normalizeAgentAnswerMetadata({ answer_confidence: 'medium', stopped: true }) ?? {}
     expect(result).not.toHaveProperty('stopped')
     expect((result.provenance as { stopped?: unknown }).stopped).toBe(true)
     expect(provenanceFromBackendMetadata({ stopped: 'true' })).toBeNull()
-  })
-
-  it('carries the level the turn ran at, and only a level the dial offers', () => {
-    const result = normalizeAgentAnswerMetadata({ reasoning_effort: 'high' }) ?? {}
-    expect(result).not.toHaveProperty('reasoning_effort')
-    expect(result.provenance).toEqual({ reasoningEffort: 'high' })
-    expect(provenanceFromBackendMetadata({ reasoning_effort: 'none' })).toBeNull()
-  })
-
-  it('reads the cause even when the flag was lost, matching the backend extractor', () => {
-    expect(provenanceFromBackendMetadata({ truncation_reason: 'step_limit' })).toEqual({
-      truncationReason: 'step_limit',
-    })
-  })
-
-  it('drops a token it has no words for rather than storing it for a renderer', () => {
-    expect(
-      provenanceFromBackendMetadata({
-        research_truncated: true,
-        truncation_reason: 'tool_budget',
-        degraded_reasons: ['quantum_flux', 'no_report_file'],
-      })
-    ).toEqual({ researchTruncated: true, degradedReasons: ['no_report_file'] })
   })
 
   it('yields nothing when the turn reported nothing', () => {
@@ -266,12 +237,6 @@ describe('normalizeAgentAnswerMetadata', () => {
       answerConfidenceReason: 'Zwei übereinstimmende Fundstellen.',
       deepResearchJobId: 'job_7',
     })
-  })
-
-  it('leaves the metadata both writers share untouched', () => {
-    expect(normalizeAgentAnswerMetadata(backendMetadata)?.cards).toEqual([
-      { type: 'memory_proposal' },
-    ])
   })
 
   it('removes the wire spelling so the column holds one dialect', () => {

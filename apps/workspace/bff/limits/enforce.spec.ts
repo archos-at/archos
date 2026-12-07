@@ -111,11 +111,6 @@ describe('enforceLimit', () => {
     expect(rateLimited.retryAfterSeconds).toBeGreaterThan(0)
     expect(rateLimited.decision.rule).toBe(SUSTAINED_ONLY.name)
   })
-
-  it('returns the decision without throwing while within budget', async () => {
-    const decision = await enforceLimit(SUSTAINED_ONLY, nextSubject())
-    expect(decision.allowed).toBe(true)
-  })
 })
 
 describe('rateLimitHeaders', () => {

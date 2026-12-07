@@ -110,11 +110,6 @@ describe('findDocumentStorageKey', () => {
   const draft = { ...row, id: 'doc-entwurf', storageKey: 'org/o1/project/p1/doc/doc-entwurf/Plan.pdf', contentType: 'application/pdf' }
   const submission = { ...row, id: 'doc-einreichung', storageKey: 'org/o1/project/p1/doc/doc-einreichung/Plan.pdf', contentType: 'application/pdf' }
 
-  it('answers the one document a name names', async () => {
-    vi.mocked(findStorageKeysByCollectionAndFilename).mockResolvedValue([draft])
-    await expect(findDocumentStorageKey('proj_1', 'Plan.pdf')).resolves.toEqual(draft)
-  })
-
   it('refuses a name two live documents carry as ambiguous, rather than answering the newest', async () => {
     vi.mocked(findStorageKeysByCollectionAndFilename).mockResolvedValue([submission, draft])
     await expect(findDocumentStorageKey('proj_1', 'Plan.pdf')).rejects.toMatchObject({

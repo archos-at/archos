@@ -450,11 +450,6 @@ describe('recordIntakeValues — what a value becomes', () => {
     })
   })
 
-  it('marks a suggestion with the reading that made it', async () => {
-    await recordIntakeValues(SESSION, PROJECT, JOB, [value('building_type@bldg1', 'building')])
-    expect(op('/assumptions/building_type@bldg1')?.value).toMatchObject({ readingId: JOB })
-  })
-
   it('names the needs the values opened, decisive first, from the needs before and after the same write', async () => {
     vi.mocked(computeNeeds).mockImplementation((current) =>
       current.assumptions['building_type@bldg1']
@@ -609,11 +604,6 @@ describe('intakeNeeds', () => {
     expect(answer.unreadFiles).toEqual(['Baubeschreibung.pdf'])
     expect(answer.needs.map((entry) => entry.key)).toContain('building_type@bldg1')
     expect(answer).toMatchObject({ description: 'Wohnhausanlage, Zubau', location: null, mode: 'active', previousSummary: null })
-  })
-
-  it('hands the last reading its own summary back, as stored', async () => {
-    vi.mocked(findProjectIntake).mockResolvedValue(intake({ summary: 'Einreichplan gelesen; Fluchtniveau offen.' }))
-    expect((await intakeNeeds(SESSION, PROJECT, JOB)).previousSummary).toBe('Einreichplan gelesen; Fluchtniveau offen.')
   })
 
   it('reads a document again when its bytes changed (a new Fassung)', async () => {

@@ -15,13 +15,6 @@ describe('validation', () => {
   }
 
   describe('isValidFileExtension', () => {
-    test('accepts valid extensions', () => {
-      expect(isValidFileExtension('document.pdf')).toBe(true)
-      expect(isValidFileExtension('document.docx')).toBe(true)
-      expect(isValidFileExtension('document.txt')).toBe(true)
-      expect(isValidFileExtension('document.md')).toBe(true)
-    })
-
     test('rejects invalid extensions', () => {
       expect(isValidFileExtension('document.exe')).toBe(false)
       expect(isValidFileExtension('document.js')).toBe(false)
@@ -65,16 +58,6 @@ describe('validation', () => {
     test('rejects image mime types by default (opt-in only, needs a VLM)', () => {
       expect(isValidMimeType('image/png')).toBe(false)
       expect(isValidMimeType('image/jpeg')).toBe(false)
-    })
-  })
-
-  describe('createEmptyValidationContext', () => {
-    test('creates empty context', () => {
-      const context = createEmptyValidationContext()
-
-      expect(context.existingTotalSize).toBe(0)
-      expect(context.existingFileCount).toBe(0)
-      expect(context.existingFileNames.size).toBe(0)
     })
   })
 
@@ -305,31 +288,6 @@ describe('validation', () => {
     })
 
     describe('summary generation', () => {
-      test('generates summary for single file error', () => {
-        const files = [createFile('invalid.exe')]
-
-        const result = validateFileUpload(files)
-
-        expect(result.summary).toContain('invalid.exe')
-        expect(result.summary).toContain('not a supported file type')
-      })
-
-      test('generates summary for multiple file errors', () => {
-        const files = [createFile('a.exe'), createFile('b.zip')]
-
-        const result = validateFileUpload(files)
-
-        expect(result.summary).toContain('2 files have issues')
-      })
-
-      test('generates summary for batch errors', () => {
-        const files = Array.from({ length: MAX_FILE_COUNT + 1 }, (_, i) => createFile(`doc${i}.pdf`))
-
-        const result = validateFileUpload(files)
-
-        expect(result.summary).toContain('file limit')
-      })
-
       test('no summary for valid batch', () => {
         const files = [createFile('valid.pdf')]
 

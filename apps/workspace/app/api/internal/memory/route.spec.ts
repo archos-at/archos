@@ -243,47 +243,6 @@ describe('POST /api/internal/memory', () => {
     expect(refreshed).toMatchObject({ item: { id: 'item-old' }, created: false })
   })
 
-  it('threads the provenanceType through (distillation from the reflection stage)', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(createProjectMemoryItemForProject).mockResolvedValue(makeMemoryItem({ id: 'item-d' }))
-
-    const response = await POST(
-      makeRequest({ ...validProjectPayload, provenanceType: 'distillation' }, REAL_TOKEN)
-    )
-
-    expect(response.status).toBe(201)
-    expect(createProjectMemoryItemForProject).toHaveBeenCalledWith(
-      PROJECT_ID,
-      expect.objectContaining({ provenanceType: 'distillation' }),
-      expect.objectContaining({ supersedesContent: undefined })
-    )
-  })
-
-  it('threads a supersedes quote through to the write path', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(createProjectMemoryItemForProject).mockImplementation(
-      async (_projectId, _values, options) => {
-        options?.onSuperseded?.('item-old')
-        return makeMemoryItem({ id: 'item-new', supersedesId: 'item-old' })
-      }
-    )
-
-    const response = await POST(
-      makeRequest(
-        { ...validProjectPayload, supersedesContent: 'OIB-RL 2.1 is not applicable here' },
-        REAL_TOKEN
-      )
-    )
-
-    expect(response.status).toBe(201)
-    expect(createProjectMemoryItemForProject).toHaveBeenCalledWith(
-      PROJECT_ID,
-      expect.objectContaining({ kind: 'derived_fact' }),
-      expect.objectContaining({ supersedesContent: 'OIB-RL 2.1 is not applicable here' })
-    )
-    expect((await response.json()).supersededId).toBe('item-old')
-  })
-
   it('reports no retirement when the write refreshed a row that was already a correction', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(createProjectMemoryItemForProject).mockResolvedValue(

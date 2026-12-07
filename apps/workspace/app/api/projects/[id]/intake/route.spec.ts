@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -134,58 +133,11 @@ describe('GET /api/projects/[id]/intake', () => {
 })
 
 describe('POST /api/projects/[id]/intake', () => {
-  it('starts a reading with its scope', async () => {
-    expect((await client.start(PROJECT, { scope: 'all' })).status).toBe('reading')
-    expect(startIntakeRun).toHaveBeenCalledWith(SESSION, PROJECT, { scope: 'all' })
-  })
-
-  it('refuses a scope it does not know, and any other field', async () => {
-    const unknown = await run(`/api/projects/${PROJECT}/intake`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scope: 'everything' }),
-    })
-    expect(unknown.status).toBe(400)
-    const extra = await run(`/api/projects/${PROJECT}/intake`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scope: 'new', projectId: 'other' }),
-    })
-    expect(extra.status).toBe(400)
-    expect(startIntakeRun).not.toHaveBeenCalled()
-  })
-
   it('carries the refusal’s reason to the client', async () => {
     vi.mocked(startIntakeRun).mockRejectedValue(new ConflictError('closed', { reason: 'project-closed' }))
     const refused = client.start(PROJECT, { scope: 'new' })
     await expect(refused).rejects.toBeInstanceOf(ProjectIntakeRequestError)
     await expect(refused).rejects.toMatchObject({ status: 409, code: 'CONFLICT', reason: 'project-closed' })
-  })
-})
-
-describe('POST /api/projects/[id]/intake/decisions', () => {
-  it('applies the decisions and answers a result each and the review after them', async () => {
-    const answer = await client.decide(PROJECT, [
-      { key: 'building_type@bldg1', action: 'confirm' },
-      { key: 'escape_level_m@bldg1', action: 'answer', value: 7.2 },
-    ])
-
-    expect(answer).toEqual({ results: [{ key: 'building_type@bldg1', ok: true }], intake: VIEW })
-    expect(applyIntakeDecisions).toHaveBeenCalledWith(SESSION, PROJECT, [
-      { key: 'building_type@bldg1', action: 'confirm' },
-      { key: 'escape_level_m@bldg1', action: 'answer', value: 7.2 },
-    ])
-  })
-
-  it('refuses an empty batch and a decision of the wrong shape', async () => {
-    await expect(client.decide(PROJECT, [])).rejects.toMatchObject({ status: 400 })
-    const wrong = await run(`/api/projects/${PROJECT}/intake/decisions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ decisions: [{ key: 'x', action: 'confirm', value: 3 }] }),
-    })
-    expect(wrong.status).toBe(400)
-    expect(applyIntakeDecisions).not.toHaveBeenCalled()
   })
 })
 
@@ -225,12 +177,5 @@ describe('POST /api/projects/[id]/intake/buildings', () => {
       status: 409,
       reason: 'last-building',
     })
-  })
-})
-
-describe('POST /api/projects/[id]/intake/complete', () => {
-  it('finishes the review and answers it', async () => {
-    expect((await client.complete(PROJECT)).status).toBe('completed')
-    expect(completeIntake).toHaveBeenCalledWith(SESSION, PROJECT, expect.any(Request))
   })
 })

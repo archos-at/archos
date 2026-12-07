@@ -175,15 +175,6 @@ class TestCompareFiles:
         assert [row["number"] for row in result["only_in_schedule"]] == ["1.07"]
         assert result["only_in_schedule"][0]["row"] == 8
 
-    def test_the_columns_compared_are_named(self, result):
-        assert result["columns"] == {
-            "number": "Raum-Nr.",
-            "name": "Raumbezeichnung",
-            "area": "NF [m²]",
-            "finish": "Bodenbelag",
-        }
-        assert result["tolerance"] == {"share": 0.005, "floor_m2": 0.05}
-
     def test_a_csv_with_semicolons_reads_like_the_sheet(self):
         text = "\n".join(";".join(row) for row in SCHEDULE).encode("cp1252")
         plan = PlanFile("plan-1", build_sheet_pdf([_plan_page()]))

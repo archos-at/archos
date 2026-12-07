@@ -91,9 +91,4 @@ describe('QualityScopeBar', () => {
     await user.click(screen.getByTestId('quality-range-apply'))
     expect(onScopeChange).toHaveBeenCalledWith({ ...SCOPE, from: '2026-07-01', to: '2026-10-01' })
   })
-
-  it('says when the organizations could not be loaded', () => {
-    render(<QualityScopeBar scope={SCOPE} onScopeChange={vi.fn()} options={{ options: null, loading: false, failed: true }} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('The organizations could not be loaded.')
-  })
 })

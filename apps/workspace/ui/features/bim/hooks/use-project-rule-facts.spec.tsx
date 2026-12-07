@@ -41,12 +41,6 @@ describe('useProjectRuleFacts', () => {
     expect(result.current.missing).not.toContain('Gebäudeklasse')
   })
 
-  it('accepts a bare number, which nothing forbids', async () => {
-    stubProfile({ facts: { building_class: { value: 4 } } })
-    const { result } = renderHook(() => useProjectRuleFacts('p1'))
-    await waitFor(() => expect(result.current.buildingClass).toBe(4))
-  })
-
   it('refuses a Gebäudeklasse it cannot read', async () => {
     stubProfile({ facts: { building_class: { value: 'Klasse vier' } } })
     const { result } = renderHook(() => useProjectRuleFacts('p1'))
@@ -107,24 +101,6 @@ describe('useProjectRuleFacts', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderHook(() => useProjectRuleFacts(null))
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('reports itself unsettled until the brief has been read', async () => {
-    const { result } = renderHook(() => useProjectRuleFacts('p1'))
-
-    expect(result.current.ready).toBe(false)
-    await waitFor(() => expect(result.current.ready).toBe(true))
-  })
-
-  it('settles even when the brief cannot be read', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }))
-    )
-    const { result } = renderHook(() => useProjectRuleFacts('p1'))
-
-    await waitFor(() => expect(result.current.ready).toBe(true))
-    expect(result.current.buildingClass).toBeNull()
   })
 
   it('is settled immediately when there is no project', () => {

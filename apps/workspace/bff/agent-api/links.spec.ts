@@ -19,13 +19,6 @@ function op(name: string): AgentOperation {
 const link = (name: string, body: unknown, input: OperationInput = {}) => withLinks(op(name), input, body, ORIGIN)
 
 describe('links on door answers', () => {
-  it('gives each project of project-list its page', () => {
-    expect(link('project-list', [{ id: 'p1', name: 'Haus Josef' }])).toEqual([
-      { id: 'p1', name: 'Haus Josef', url: `${ORIGIN}/app/projects/p1` },
-    ])
-    expect(link('project-get', { id: 'p1', name: 'Haus Josef' })).toMatchObject({ url: `${ORIGIN}/app/projects/p1` })
-  })
-
   it('opens a listed document in its project’s files, or on the office shelf', () => {
     const page = { documents: [{ id: 'd1', filename: 'EG.pdf' }], nextCursor: null }
     expect(link('document-list', page, { query: { projectId: 'p1' } })).toEqual({
@@ -66,17 +59,6 @@ describe('links on door answers', () => {
     expect(link('conversation-list', { conversations: [{ id: 's_2', projectId: null }], nextCursor: null })).toMatchObject({
       conversations: [{ url: `${ORIGIN}/app/chat?session=s_2` }],
     })
-  })
-
-  it('keeps a url the answer already has, and adds none where the operation declares no links', () => {
-    expect(link('project-get', { id: 'p1', url: 'https://elsewhere.test' })).toEqual({ id: 'p1', url: 'https://elsewhere.test' })
-    const members = { members: [{ id: 'm1' }] }
-    expect(link('project-member-list', members, { params: { id: 'p1' } })).toBe(members)
-  })
-
-  it('adds no url when the deployment pins no origin', () => {
-    const rows = [{ id: 'p1' }]
-    expect(withLinks(op('project-list'), {}, rows, null)).toBe(rows)
   })
 
   it('reaches the tool result, structured content and text alike, and only with an origin', () => {

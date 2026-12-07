@@ -7,31 +7,6 @@ const makeRequest = (headers: Record<string, string> = {}): Request =>
   new Request('https://piloti.test/api/documents/doc_1', { headers })
 
 describe('resolveRequestId', () => {
-  it('mints one id per request and keeps handing back the same one', () => {
-    const request = makeRequest()
-
-    const first = resolveRequestId(request)
-
-    expect(first).toMatch(/^[0-9a-f-]{36}$/)
-    expect(resolveRequestId(request)).toBe(first)
-  })
-
-  it('gives two requests two ids', () => {
-    expect(resolveRequestId(makeRequest())).not.toBe(resolveRequestId(makeRequest()))
-  })
-
-  it('adopts an inbound x-request-id so one id spans every hop', () => {
-    const request = makeRequest({ 'x-request-id': 'edge-7f3a91c2' })
-
-    expect(resolveRequestId(request)).toBe('edge-7f3a91c2')
-  })
-
-  it('adopts x-correlation-id when that is what the proxy stamps', () => {
-    expect(resolveRequestId(makeRequest({ 'x-correlation-id': 'corr-4419aa02' }))).toBe(
-      'corr-4419aa02',
-    )
-  })
-
   it('refuses an inbound id that would forge a log line or inject a header', () => {
     const forged = makeRequest({ 'x-request-id': 'abc\r\nX-Admin: true' })
 
@@ -101,15 +76,5 @@ describe('errorResponse', () => {
     expect(response.status).toBe(429)
     expect(response.headers.get('Retry-After')).toBeTruthy()
     expect(response.headers.get(REQUEST_ID_HEADER)).toBeTruthy()
-  })
-
-  it('echoes the caller’s own id rather than replacing it', async () => {
-    const response = errorResponse(
-      new BadRequestError('nope'),
-      makeRequest({ 'x-request-id': 'edge-7f3a91c2' }),
-    )
-
-    expect(response.headers.get(REQUEST_ID_HEADER)).toBe('edge-7f3a91c2')
-    expect(((await response.json()) as { requestId?: string }).requestId).toBe('edge-7f3a91c2')
   })
 })

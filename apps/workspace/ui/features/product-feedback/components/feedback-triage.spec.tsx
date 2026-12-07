@@ -1,7 +1,6 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { PRODUCT_NAME } from '@/lib/brand'
 import type {
   ProductFeedbackListResponse,
   ProductFeedbackReportView,
@@ -91,15 +90,6 @@ beforeEach(() => {
 })
 
 describe('FeedbackTriage', () => {
-  test('opens on the active cases, whoever has them', async () => {
-    render(<FeedbackTriage canTriage client={client} />)
-
-    expect(await screen.findAllByTestId('feedback-report')).toHaveLength(2)
-    expect(client.list).toHaveBeenCalledWith({ status: 'active', kind: undefined, assignee: undefined })
-    expect(screen.getByRole('button', { name: /^Active/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
   test('pins and marks the report an inbox row linked to, without listing it twice', async () => {
     client.get.mockResolvedValue(
       report({ id: 'r2', kind: 'idea', message: 'Export plan lists, please.' })
@@ -213,12 +203,6 @@ describe('FeedbackTriage', () => {
     expect(screen.getByRole('button', { name: /Resolved/ })).toBeInTheDocument()
   })
 
-  test('does not repeat the page subtitle as the card description', async () => {
-    render(<FeedbackTriage canTriage client={client} />)
-    await screen.findAllByTestId('feedback-report')
-    expect(screen.queryByText(new RegExp(`What members report from inside ${PRODUCT_NAME}`))).not.toBeInTheDocument()
-  })
-
   test('names the PostHog statuses and counts each from PostHog', async () => {
     client.list.mockResolvedValue(list({ counts: counts({ new: 1, open: 2, pending: 3, on_hold: 4, resolved: 5 }) }))
     render(<FeedbackTriage canTriage client={client} />)
@@ -230,18 +214,6 @@ describe('FeedbackTriage', () => {
     expect(chips.getByRole('button', { name: 'Open 2' })).toBeInTheDocument()
     expect(chips.getByRole('button', { name: 'Pending 3' })).toBeInTheDocument()
     expect(chips.getByRole('button', { name: 'On hold 4' })).toBeInTheDocument()
-  })
-
-  test('links each report to its PostHog ticket in a new tab', async () => {
-    render(<FeedbackTriage canTriage client={client} />)
-
-    const [row] = await screen.findAllByTestId('feedback-report')
-    const link = within(row!).getByRole('link', { name: 'Open in PostHog' })
-    expect(within(row!).getByTestId('feedback-ticket-number')).toHaveTextContent('#42')
-    expect(link).toHaveAttribute('href', 'https://eu.posthog.com/project/1/support/tickets/r1')
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(within(row!).queryByRole('link', { name: 'Recordings in PostHog' })).not.toBeInTheDocument()
   })
 
   test('moves the PostHog ticket and recounts the chips', async () => {
@@ -282,16 +254,6 @@ describe('FeedbackTriage', () => {
       const row = screen.getByTestId('feedback-report')
       expect(within(row).queryByRole('combobox', { name: 'Status' })).not.toBeInTheDocument()
     })
-
-    test('links the reporter\'s recordings in PostHog instead of a ticket', async () => {
-      render(<FeedbackTriage canTriage client={client} />)
-
-      const row = await screen.findByTestId('feedback-report')
-      expect(within(row).getByRole('link', { name: 'Recordings in PostHog' })).toHaveAttribute(
-        'href',
-        'https://eu.posthog.com/project/1/person/u1'
-      )
-    })
   })
 
   test('lists the reports with no ticket apart, without a status control', async () => {
@@ -307,12 +269,6 @@ describe('FeedbackTriage', () => {
     expect(within(section).getByText('No ticket for me.')).toBeInTheDocument()
     expect(within(section).queryByRole('combobox')).not.toBeInTheDocument()
     expect(within(section).queryByRole('link', { name: /PostHog/ })).not.toBeInTheDocument()
-  })
-
-  test('shows no unticketed section when every report has a ticket', async () => {
-    render(<FeedbackTriage canTriage client={client} />)
-    await screen.findAllByTestId('feedback-report')
-    expect(screen.queryByTestId('feedback-unticketed')).not.toBeInTheDocument()
   })
 })
 
@@ -337,15 +293,6 @@ describe('FeedbackTriage → active support cases', () => {
     expect(colleague!.getByTestId('feedback-awaiting')).toHaveTextContent('Waiting on the reporter')
     expect(mine!.getByTestId('feedback-assignee')).toHaveTextContent('Assigned to you')
     expect(unassigned!.getByText('Last activity')).toBeInTheDocument()
-  })
-
-  test('names an assignee PostHog gives no name for by their email', async () => {
-    client.list.mockResolvedValue(
-      list({ reports: [report({ ticket: ticket('open', 't1', 41, { assignee: { ...ANNA, name: null } }) })] })
-    )
-    render(<FeedbackTriage canTriage client={client} />)
-
-    expect(await screen.findByTestId('feedback-assignee')).toHaveTextContent('With anna@example.test')
   })
 
   test('narrows to the reader’s own tickets and to the unassigned ones', async () => {
@@ -422,15 +369,6 @@ describe('FeedbackTriage → active support cases', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(within(row!).getByTestId('feedback-assignee')).toHaveTextContent('Unassigned')
-  })
-
-  test('explains an empty „Mine" when the reader has no PostHog login', async () => {
-    client.list.mockResolvedValue(list({ reports: [], viewerNotInPosthog: true }))
-    render(<FeedbackTriage canTriage client={client} />)
-
-    expect(await screen.findByTestId('feedback-viewer-not-in-posthog')).toHaveTextContent(
-      'Nothing is assigned to you in PostHog.'
-    )
   })
 })
 

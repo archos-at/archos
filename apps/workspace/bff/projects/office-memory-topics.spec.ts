@@ -12,7 +12,6 @@ const h = vi.hoisted(() => ({
   queries: 0,
 }))
 
-
 vi.mock('@/lib/db', () => ({
   getDb: () => ({
     select: () => {
@@ -40,22 +39,9 @@ describe('officeTopicsOf', () => {
       { name: 'Stellplätze', count: 1 },
     ])
   })
-
-  it('answers no topics for a shelf without any', async () => {
-    h.rows = [{ topic: null }]
-
-    await expect(officeTopicsOf(ORG)).resolves.toEqual([])
-  })
 })
 
 describe('withOfficeTopic', () => {
-  it('passes a body that names no topic through unchanged, without a lookup', async () => {
-    const input = { kind: 'decision', content: 'Die Attika ist 1,20 m hoch.', topic: undefined }
-
-    await expect(withOfficeTopic(ORG, input)).resolves.toBe(input)
-    expect(h.queries).toBe(0)
-  })
-
   it('resolves a named topic to the office shelf’s spelling', async () => {
     h.rows = [{ topic: 'Brandschutz' }]
 

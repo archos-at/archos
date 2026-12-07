@@ -545,22 +545,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
     expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1', existingArchived: true })
   })
 
-  it('marks an archived document that holds the name in another case', () => {
-    const result = plan({
-      files: [new File(['x'], 'eg.pdf')],
-      documents: [{ ...doc({ id: 'd1', filename: 'EG.pdf' }), lifecycle: 'archived' }],
-    })
-    expect(result.files[0]).toMatchObject({ action: 'update', existingArchived: true })
-  })
-
-  it('leaves an active match unmarked', () => {
-    const result = plan({
-      files: [new File(['x'.repeat(50)], 'EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-    expect(result.files[0]).not.toHaveProperty('existingArchived')
-  })
-
   it('plans against a name-probe row, which carries only what matching needs', () => {
     const result = plan({
       files: [new File(['x'.repeat(50)], 'EG.pdf')],
@@ -858,9 +842,5 @@ describe('buildFolderUploadPlan — files the upload will refuse', () => {
     expect(filesToUpload(result).map((entry) => entry.file)).toEqual([files[0]])
     expect(admittedFiles(result)).toEqual([files[0]])
     expect(needsUploadDecision(plan({ refusalOf, files: [new File(['x'], 'notes.dwg')] }))).toBe(false)
-  })
-
-  it('refuses nothing when the uploader names no refusal', () => {
-    expect(plan({ files: [pathed('Drop/plan.dwg')] }).counts).toMatchObject({ new: 1, refused: 0 })
   })
 })

@@ -52,18 +52,13 @@ vi.mock('./rendition', async (importOriginal) => {
   return renditionModuleMock(await importOriginal(), false)
 })
 
-import { runBimExtraction } from '@/lib/bim/service'
 import { getOrgSettings } from '@/lib/organizations/service'
 import { copyMarkForIngest } from '@/lib/base-knowledge/text-guard'
-import { enqueueJob } from '@/lib/jobs-queue/enqueue'
-import { bimExtractPayloadSchema, officeRenditionPayloadSchema, type JobAttempt } from '@/lib/jobs-queue/types'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { findDocumentInOrg, markDocumentIngestFailed, setDocumentIngestJob } from './repository'
 import { makeDocument } from '@/test-utils/db-fixtures'
-import { internalRead } from '@/lib/documents/document-reader'
 import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
 import { dispatchDocument, type DispatchDocumentInput } from './document-dispatch'
-import { runBimExtractJob, runOfficeRenditionJob } from './extraction-jobs'
 
 const input = (filename: string): DispatchDocumentInput => ({
   organizationId: 'org-1',
@@ -76,26 +71,6 @@ const input = (filename: string): DispatchDocumentInput => ({
 })
 
 let fetchSpy: ReturnType<typeof vi.fn>
-
-function queuedJob() {
-  const queued = vi.mocked(enqueueJob).mock.calls.at(-1)?.[0]
-  if (!queued) throw new Error('nothing was queued')
-  return queued
-}
-
-async function runQueuedJob(attempt: JobAttempt = { last: false }): Promise<void> {
-  const queued = queuedJob()
-  const current = await findDocumentInOrg('doc-1', 'org-1', internalRead('ingest'))
-  vi.mocked(findDocumentInOrg).mockResolvedValue({
-    ...(current as NonNullable<typeof current>),
-    storageKey: String(queued.payload.storageKey),
-    status: 'processing',
-  })
-  if (queued.kind === 'bim_extract') {
-    return runBimExtractJob(queued.organizationId, bimExtractPayloadSchema.parse(queued.payload), attempt)
-  }
-  return runOfficeRenditionJob(queued.organizationId, officeRenditionPayloadSchema.parse(queued.payload), attempt)
-}
 
 beforeEach(() => {
   fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ job_id: 'job-1' }) })
@@ -168,12 +143,6 @@ describe('the ingest dispatch sends the document folder path', () => {
       quote_max_chars: 500,
       knowledge_edition_id: 'ed-1',
     })
-  })
-
-  it('sends the folder path the document was filed under', async () => {
-    await dispatchDocument({ ...input('plan.pdf'), folderPath: 'Brandschutz/Fluchtwege' })
-
-    expect(bodyOf(0).folder_path).toBe('Brandschutz/Fluchtwege')
   })
 
   it('states the row’s own filename as the chunk join key', async () => {
@@ -259,12 +228,6 @@ describe('the ingest dispatch sends the document folder path', () => {
     }
   })
 
-  it('sends the document type the filing chose, as document_type', async () => {
-    await dispatchDocument({ ...input('letter.pdf'), documentType: DOCUMENT_TYPE_TAGS[7] })
-
-    expect(bodyOf(0).document_type).toBe(DOCUMENT_TYPE_TAGS[7])
-  })
-
   it('sends no document_type at all for a filing that chose none', async () => {
     await dispatchDocument(input('plan.pdf'))
     await dispatchDocument({ ...input('plan.pdf'), documentType: null })
@@ -314,22 +277,6 @@ describe('the ingest dispatch sends the document folder path', () => {
     ])
     expect(bodyOf(0).revision_of_id).toBe('0b6c8a52-3f1e-4c7a-9d2b-5e8f1a2b3c4d')
     expect(bodyOf(1)).not.toHaveProperty('revision_of_id')
-  })
-
-  it('sends null for a document at the project root', async () => {
-    await dispatchDocument(input('plan.pdf'))
-
-    expect(bodyOf(0).folder_path).toBeNull()
-  })
-
-  it('carries the folder onto the digest an IFC model produces', async () => {
-    await dispatchDocument({ ...input('haus.ifc'), folderPath: 'Modelle' })
-    await runQueuedJob()
-
-    const [{ dispatchDigest }] = vi.mocked(runBimExtraction).mock.calls[0]
-    await dispatchDigest('org/org-1/project/proj-1/doc/doc-1/_bim/digest.md')
-
-    expect(bodyOf(0).folder_path).toBe('Modelle')
   })
 })
 

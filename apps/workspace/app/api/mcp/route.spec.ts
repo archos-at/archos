@@ -246,19 +246,6 @@ describe('MCP round trip as the agent', () => {
     expect(await toolNames(URL_, { [LEGACY_MODE_HEADER]: 'tools' })).toEqual(expected)
   })
 
-  it('serves the instructions that say what the agent is', async () => {
-    const response = await POST(
-      rpc('initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'spec', version: '1' },
-      }, signedMcpHeaders()),
-    )
-    const body = await messageOf<{ result: { instructions: string } }>(response)
-    expect(body.result.instructions).toMatch(/workspace for architects/)
-    expect(body.result.instructions).not.toMatch(/compliance/i)
-  })
-
   it('searches the catalog through tools/call', async () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),

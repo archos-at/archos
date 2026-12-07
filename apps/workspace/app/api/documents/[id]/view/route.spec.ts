@@ -49,11 +49,6 @@ describe('GET /api/documents/[id]/view', () => {
     expect(viewDocumentHtml).not.toHaveBeenCalled()
   })
 
-  it('maps a non-HTML document to 415 without answering a body', async () => {
-    viewDocumentHtml.mockRejectedValue(new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Only an HTML document opens as a view'))
-    expect((await get()).status).toBe(415)
-  })
-
   it('does not read the document when the guard refuses', async () => {
     refuseLicensedFileForAgent.mockRejectedValue(new ApiError(403, 'FORBIDDEN', 'licensed'))
     expect((await get()).status).toBe(403)

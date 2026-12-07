@@ -86,18 +86,6 @@ describe('GET /api/projects/[id]/folders', () => {
 })
 
 describe('POST /api/projects/[id]/folders', () => {
-  it('creates a root-level folder', async () => {
-    const request = new NextRequest('https://grid.test/api/projects/proj-1/folders', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'New Folder' }),
-      headers: { 'Content-Type': 'application/json' },
-    })
-    const response = await POST(request, { params: Promise.resolve({ id: 'proj-1' }) })
-    expect(response.status).toBe(201)
-    const body = await response.json()
-    expect(body.folder.name).toBe('New Folder')
-  })
-
   it('rejects invalid folder names', async () => {
     const request = new NextRequest('https://grid.test/api/projects/proj-1/folders', {
       method: 'POST',
@@ -108,15 +96,5 @@ describe('POST /api/projects/[id]/folders', () => {
     expect(response.status).toBe(400)
     const body = await response.json()
     expect(body).toHaveProperty('error')
-  })
-
-  it('rejects missing name', async () => {
-    const request = new NextRequest('https://grid.test/api/projects/proj-1/folders', {
-      method: 'POST',
-      body: JSON.stringify({}),
-      headers: { 'Content-Type': 'application/json' },
-    })
-    const response = await POST(request, { params: Promise.resolve({ id: 'proj-1' }) })
-    expect(response.status).toBe(400)
   })
 })

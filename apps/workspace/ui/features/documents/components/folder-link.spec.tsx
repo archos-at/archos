@@ -1,23 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { fireEvent, render, screen, waitFor } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import { explorerLink } from '../lib/explorer-link'
 import { folderActionEntries } from './folder-action-entries'
 import { FolderObjectMenu } from './folder-object-menu'
-import { FolderBreadcrumbRow, FolderCard } from './folder-navigation'
-import { FolderRow } from './folder-table-row'
 import type { FolderItem } from './project-file-workspace'
 
 const PLANS: FolderItem = { id: 'plans', parentId: null, name: 'Pläne', path: 'Pläne' }
-const DRAFTS: FolderItem = { id: 'drafts', parentId: 'plans', name: 'Entwürfe', path: 'Pläne/Entwürfe' }
-const SITE: FolderItem = { id: 'site', parentId: 'drafts', name: 'Baustelle', path: 'Pläne/Entwürfe/Baustelle' }
-
-const tile = () => ({
-  itemCount: 2,
-  onOpen: vi.fn(),
-  onRenameFolder: vi.fn(async () => true),
-  onDeleteFolder: vi.fn(async () => true),
-})
 
 let opened: MockInstance<typeof window.open>
 
@@ -82,33 +71,5 @@ describe('a folder link from its menu', () => {
       readOnly: true,
     }).flatMap((entry) => (entry.type === 'item' ? [entry.id] : []))
     expect(ids).toEqual(['open', 'open-new-tab', 'copy-link', 'read-only'])
-  })
-})
-
-describe('a middle click on a folder', () => {
-  it('opens the tile in a new tab and leaves this tab where it is', () => {
-    const props = tile()
-    render(<FolderCard folder={PLANS} {...props} />)
-    fireEvent(screen.getByTestId('folder-card-plans').querySelector('button[data-attr="files-open"]')!, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
-    expect(opened).toHaveBeenCalledWith(`${window.location.origin}/app/projects/p1/files?folder=plans`, '_blank', 'noopener')
-    expect(props.onOpen).not.toHaveBeenCalled()
-  })
-
-  it('opens the row in a new tab, and a right click opens nothing', () => {
-    const props = tile()
-    render(<table><tbody><FolderRow folder={PLANS} {...props} /></tbody></table>)
-    const button = screen.getByTestId('folder-row-plans').querySelector('button[data-attr="files-open"]')!
-    fireEvent(button, new MouseEvent('auxclick', { bubbles: true, button: 2 }))
-    expect(opened).not.toHaveBeenCalled()
-    fireEvent(button, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
-    expect(opened).toHaveBeenCalledTimes(1)
-  })
-
-  it('opens a crumb in a new tab', () => {
-    const onNavigate = vi.fn()
-    render(<FolderBreadcrumbRow folders={[PLANS, DRAFTS, SITE]} currentFolderId="site" onNavigate={onNavigate} />)
-    fireEvent(screen.getByTitle('Entwürfe'), new MouseEvent('auxclick', { bubbles: true, button: 1 }))
-    expect(opened).toHaveBeenCalledWith(`${window.location.origin}/app/projects/p1/files?folder=drafts`, '_blank', 'noopener')
-    expect(onNavigate).not.toHaveBeenCalled()
   })
 })

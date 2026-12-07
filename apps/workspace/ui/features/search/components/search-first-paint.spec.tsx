@@ -60,14 +60,6 @@ const serverMarkup = (): HTMLDivElement => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('the search register before the bundle boots', () => {
-  it('sends the phone list under md:hidden and the desktop table under max-md:hidden, so a phone paints its list first', () => {
-    const html = serverMarkup()
-    expect(html.querySelector('.md\\:hidden ul[role="listbox"]')).not.toBeNull()
-    expect(html.querySelector('.max-md\\:hidden table')).not.toBeNull()
-    expect(html.querySelector('.md\\:hidden [data-testid="search-rail-toggle"]')).not.toBeNull()
-    expect(html.querySelector('.md\\:hidden [data-testid="search-register-sort"]')).not.toBeNull()
-  })
-
   it('names no element twice while both trees are in the markup', () => {
     const ids = [...serverMarkup().querySelectorAll('[id]')].map((element) => element.id)
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([])

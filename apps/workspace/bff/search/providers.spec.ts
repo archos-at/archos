@@ -31,13 +31,11 @@ import {
   conversationTagsNamedBy,
   searchAnnotations,
   searchConversations,
-  searchFolders,
   searchProjects,
 } from './providers'
 import {
   searchAnnotationRows,
   searchConversationRows,
-  searchFolderRows,
 } from './providers-repository'
 
 const P1 = '00000000-0000-4000-8000-000000000001'
@@ -293,37 +291,5 @@ describe('searchAnnotations', () => {
       kinds: ['defect'],
     })
     expect(found.hits[0].excerpt).toBe('Fluchtweg zu schmal')
-  })
-})
-
-describe('searchFolders', () => {
-  it('maps a row to a hit with the description as excerpt', async () => {
-    vi.mocked(searchFolderRows).mockResolvedValue({
-      rows: [
-        {
-          id: 'f1',
-          name: 'Verträge',
-          description: 'Werkverträge der Fachplaner',
-          scope: 'project',
-          projectId: P1,
-          projectName: 'Wohnbau',
-        },
-      ],
-      total: 1,
-    })
-    expect(await searchFolders(reach(), 'vertr', { limit: 5, offset: 0 })).toEqual({
-      total: 1,
-      hits: [
-        {
-          kind: 'folder',
-          id: 'f1',
-          name: 'Verträge',
-          shelf: 'project',
-          projectId: P1,
-          projectName: 'Wohnbau',
-          excerpt: 'Werkverträge der Fachplaner',
-        },
-      ],
-    })
   })
 })

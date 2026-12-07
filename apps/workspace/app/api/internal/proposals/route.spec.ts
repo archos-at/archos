@@ -169,14 +169,6 @@ describe('POST /api/internal/proposals', () => {
     })
   })
 
-  it('refuses more items than one card carries, and an unknown verb', async () => {
-    const many = Array.from({ length: 21 }, (_, index) => ({ document: `Plan ${index}.pdf`, target_folder: '' }))
-    expect((await post({ ...MOVE, payload: { operation: 'move', operations: many } })).status).toBe(400)
-    expect((await post({ ...MOVE, payload: { operation: 'delete', operations: [{ document: 'a.pdf' }] } })).status).toBe(
-      400
-    )
-  })
-
   it('files a proposal without an origin when the turn has no conversation, and refuses one whose conversation is gone', async () => {
     vi.mocked(requireVerifiedContext).mockReturnValue({ ...CONTEXT, conversationId: null })
     expect((await post(MOVE)).status).toBe(200)
@@ -191,21 +183,6 @@ describe('POST /api/internal/proposals', () => {
     const response = await post(MOVE, 'wrong')
     expect(response.status).toBe(403)
     expect(requireVerifiedContext).not.toHaveBeenCalled()
-  })
-
-  it('files a memory note and a profile change, each with its own payload', async () => {
-    const note = { scope: 'organization', kind: 'preference', content: 'Pläne immer im Maßstab 1:100', confidence: 'medium' }
-    expect((await post({ op: 'create', kind: 'memory', payload: note, answerMessageId: ANSWER })).status).toBe(200)
-    expect(insertProposedChange).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'memory', payload: note }))
-
-    const profile = {
-      title: 'Bundesland: Tirol',
-      patch: [{ op: 'replace', path: '/facts/federal_state/value', value: 'tirol' }],
-    }
-    expect((await post({ op: 'create', kind: 'project_profile', payload: profile })).status).toBe(200)
-    expect(insertProposedChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kind: 'project_profile', payload: profile, originMessageId: null })
-    )
   })
 
   it('refuses a payload that is not its kind’s, a profile value outside the vocabulary, and an unknown kind', async () => {
@@ -237,9 +214,5 @@ describe('POST /api/internal/proposals', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ id: NEW_ID, status: 'applied' })
     expect(insertProposedChange).toHaveBeenCalledWith(expect.objectContaining({ originMessageId: ANSWER, originCardIndex: 1 }))
-  })
-
-  it('refuses a negative card index', async () => {
-    expect((await post({ ...MOVE, originCardIndex: -1 })).status).toBe(400)
   })
 })

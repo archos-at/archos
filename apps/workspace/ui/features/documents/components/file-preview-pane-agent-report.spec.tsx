@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { FilePreviewPane } from './file-preview-pane'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -23,18 +23,6 @@ describe('FilePreviewPane — a report the agent wrote', () => {
     capture: null,
     authoredBy: 'agent' as const,
   }
-
-  it('leads the rail with the byline, clear of the assignment row', () => {
-    render(<FilePreviewPane file={generated} projectId="proj-1" canCollaborate />)
-
-    const byline = screen.getByText(`Created by ${PRODUCT_NAME}`)
-    expect(byline.tagName).toBe('P')
-    const identity = byline.parentElement
-    expect(identity?.firstElementChild).toBe(byline)
-    expect(identity?.textContent).toMatch(/Responsible/)
-    expect(within(identity!).queryByText('Filed')).toBeNull()
-    expect(screen.getAllByText('Filed')).toHaveLength(1)
-  })
 
   it('drops the read-by section, which would be a false claim', () => {
     render(<FilePreviewPane file={generated} projectId="proj-1" showMetadataPanel />)

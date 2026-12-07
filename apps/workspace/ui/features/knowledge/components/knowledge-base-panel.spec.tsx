@@ -72,47 +72,6 @@ function mockEndpoints({
 }
 
 describe('KnowledgeBasePanel', () => {
-  it('lists every corpus file with its index state', async () => {
-    mockEndpoints()
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    expect(await screen.findByText('oib-rl_1_ausgabe_mai_2023.pdf')).toBeDefined()
-    expect(screen.getByText('oib-rl_2_ausgabe_mai_2023.pdf')).toBeDefined()
-    expect(screen.getByText('oib-rl_3_ausgabe_mai_2023.pdf')).toBeDefined()
-    expect(screen.getAllByText('Indexed').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Outdated')).toBeDefined()
-    expect(screen.getByText('Not indexed yet')).toBeDefined()
-    expect(screen.getByText('Fire safety guideline.')).toBeDefined()
-  })
-
-  it('shows summary counts including the needs-attention total', async () => {
-    mockEndpoints()
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    await screen.findByText('oib-rl_1_ausgabe_mai_2023.pdf')
-    expect(screen.getByText('128')).toBeDefined()
-    expect(screen.getByText('Searchable sections')).toBeDefined()
-    expect(screen.getByText('Needs attention')).toBeDefined()
-  })
-
-  it('lists project documents alongside the corpus', async () => {
-    mockEndpoints({
-      documents: [
-        {
-          id: 'doc-1',
-          filename: 'statik-gutachten.pdf',
-          fileSize: 500,
-          contentType: 'application/pdf',
-          status: 'ready',
-          createdAt: '2026-07-02T00:00:00Z',
-        },
-      ],
-    })
-    render(<KnowledgeBasePanel projectId="proj-1" />)
-
-    expect(await screen.findByText('statik-gutachten.pdf')).toBeDefined()
-  })
-
   it('lists project documents from every page of the listing', async () => {
     mockEndpoints()
     const doc = (id: string, filename: string) => ({

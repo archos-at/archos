@@ -115,13 +115,6 @@ describe("the chat tier's scale-out", () => {
     }
   });
 
-  it("scales the StatefulSet between its floor and ceiling", async () => {
-    const spec = await resolve(find(SCALED, "chat").inputs.spec);
-    expect(spec.scaleTargetRef).toMatchObject({ apiVersion: "apps/v1", kind: "StatefulSet", name: "chat" });
-    expect(spec.minReplicaCount).toBe(1);
-    expect(spec.maxReplicaCount).toBe(3);
-  });
-
   it("reads the fleet's running turns from the route the backend serves, the way it serves them", async () => {
     const spec = await resolve(find(SCALED, "chat").inputs.spec);
     const trigger = spec.triggers.find((t: { type: string }) => t.type === "metrics-api");

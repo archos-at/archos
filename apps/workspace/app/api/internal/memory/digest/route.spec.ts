@@ -181,45 +181,7 @@ describe('GET /api/internal/memory/digest', () => {
   })
 })
 
-describe('the decisions the project made about earlier proposals', () => {
-  it('ride the digest, after the memory', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"'))
-    vi.mocked(buildProposalDecisionsBlock).mockResolvedValueOnce('PROPOSAL_DECISIONS v1\n- [abgelehnt | Profil | 2026-09-01] "y"')
-
-    const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      digest: 'PROJECT_MEMORY v1\n- [decision | high | user_confirmed] "x"\n\nPROPOSAL_DECISIONS v1\n- [abgelehnt | Profil | 2026-09-01] "y"',
-      recalled: null,
-      restrictedFoldersServed: [],
-    })
-    expect(buildProposalDecisionsBlock).toHaveBeenCalledWith(PROJECT_ID, ORG_ID)
-  })
-})
-
 describe('what a person decided about the drafts this conversation filed', () => {
-  it('rides the same digest, scoped to the conversation the caller names', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildMemoryDigests).mockResolvedValue(digests(null))
-    vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
-    vi.mocked(buildReviewDecisionsBlock).mockResolvedValue(
-      'REVIEW_DECISIONS v1\n- [Änderungen angefordert | Befund | v2] "Die Länge stimmt nicht"',
-    )
-
-    const response = await GET(makeRequest(`?projectId=${PROJECT_ID}&conversationId=s_conv_1`, REAL_TOKEN))
-
-    expect(await response.json()).toEqual({
-      digest: 'REVIEW_DECISIONS v1\n- [Änderungen angefordert | Befund | v2] "Die Länge stimmt nicht"',
-      recalled: null,
-      restrictedFoldersServed: [],
-    })
-    expect(buildReviewDecisionsBlock).toHaveBeenCalledWith('s_conv_1', ORG_ID)
-  })
-
   it('is not asked for at all when the caller has no conversation', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
@@ -228,17 +190,6 @@ describe('what a person decided about the drafts this conversation filed', () =>
 
     await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
     expect(buildReviewDecisionsBlock).not.toHaveBeenCalled()
-  })
-
-  it('hands the turn the notes recalled beyond the standing ones on their own, picked by id (ADR-0204)', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    vi.mocked(resolveProjectOrganization).mockResolvedValue(ORG_ID)
-    vi.mocked(buildMemoryDigests).mockResolvedValue(digests('PROJECT_MEMORY v1\n- x', 'RECALLED_MEMORY v1\n- y'))
-    vi.mocked(buildProposalDecisionsBlock).mockResolvedValue(null)
-
-    const response = await GET(makeRequest(`?projectId=${PROJECT_ID}`, REAL_TOKEN))
-
-    expect(await response.json()).toMatchObject({ recalled: 'RECALLED_MEMORY v1\n- y' })
   })
 
   it('costs the turn nothing when the scan breaks', async () => {

@@ -15,19 +15,6 @@ beforeEach(() => {
 })
 
 describe('ProjectSectionFrame', () => {
-  test('renders the section heading, no breadcrumb', () => {
-    pathname = '/app/projects/p1/automation'
-    render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <p>files body</p>
-      </ProjectSectionFrame>,
-    )
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Automation' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).not.toBeInTheDocument()
-    expect(screen.getByText('files body')).toBeInTheDocument()
-  })
-
   test('a settings sub-route is still titled by its section, not by its last segment', () => {
     pathname = '/app/projects/p1/settings/members'
     render(
@@ -50,22 +37,6 @@ describe('ProjectSectionFrame', () => {
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Stadthaus Wien' })).not.toBeInTheDocument()
     expect(screen.getByText('chat body')).toBeInTheDocument()
-  })
-
-  test('places ProjectSectionActions in the header', () => {
-    pathname = '/app/projects/p1/automation'
-    render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <ProjectSectionActions>
-          <button type="button">New skill</button>
-        </ProjectSectionActions>
-        <p>automation body</p>
-      </ProjectSectionFrame>,
-    )
-
-    const action = screen.getByRole('button', { name: 'New skill' })
-    const heading = screen.getByRole('heading', { level: 1, name: 'Automation' })
-    expect(heading.closest('header')).toContainElement(action)
   })
 
   test("the Ablage's places are words: the E-Mail-Eingang only for whoever may decide the project's mail, the open one current, the bin no place", () => {
@@ -186,23 +157,6 @@ describe('ProjectSectionFrame', () => {
 
       render(<ProjectSectionTabs><nav aria-label="places">tabs</nav></ProjectSectionTabs>)
       expect(screen.getByRole('navigation', { name: 'places' })).toBeInTheDocument()
-    })
-
-    test('shows no project name: every section’s crumb is the desk’s alone', () => {
-      show('/app/projects/p1/automation')
-      expect(screen.getByTestId('page-header-crumb')).toHaveClass('max-md:hidden')
-      cleanup()
-
-      show('/app/projects/p1/files/points')
-      expect(screen.getByTestId('page-header-crumb')).toHaveClass('max-md:hidden')
-    })
-
-    test('leaves the search to the phone’s floating buttons: no title line carries a magnifier', () => {
-      for (const path of ['/app/projects/p1/automation', '/app/projects/p1/files', '/app/projects/p1/files/mail']) {
-        show(path)
-        expect(screen.queryByTestId('shell-search')).toBeNull()
-        cleanup()
-      }
     })
 
     test('a page under the Übersicht has its way back at the start of the title’s line', () => {

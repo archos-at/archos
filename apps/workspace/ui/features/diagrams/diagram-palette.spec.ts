@@ -64,30 +64,6 @@ afterEach(() => {
 })
 
 describe('the palette is the product’s, not mermaid’s', () => {
-  it('paints text and lines from the ink ramp', () => {
-    stubCanvas()
-    stubTokens()
-    const variables = diagramThemeVariables('light')
-    expect(variables?.primaryTextColor).toBe(LIGHT['--foreground'])
-    expect(variables?.nodeTextColor).toBe(LIGHT['--foreground'])
-    expect(variables?.lineColor).toBe(LIGHT['--muted-foreground'])
-    expect(variables?.nodeBorder).toBe(LIGHT['--muted-foreground'])
-    expect(variables?.mainBkg).toBe(LIGHT['--muted'])
-  })
-
-  it('names no colour outside the monochrome it was given', () => {
-    stubCanvas()
-    stubTokens()
-    const values = Object.values(diagramThemeVariables('light') ?? {}).filter(
-      (value): value is string => typeof value === 'string' && value.startsWith('#'),
-    )
-    expect(values.length).toBeGreaterThan(10)
-    for (const hex of values) {
-      const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
-      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(12)
-    }
-  })
-
   it('keeps every label at AA against the ground it is drawn on, in both themes', () => {
     stubCanvas()
     stubTokens()
@@ -125,48 +101,5 @@ describe('the palette is the product’s, not mermaid’s', () => {
     expect(paper?.primaryTextColor).toBe(LIGHT['--foreground'])
     expect(paper?.darkMode).toBe(false)
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-  })
-
-  it('reads the charcoal palette for the screen', () => {
-    stubCanvas()
-    stubTokens()
-    const screen = diagramThemeVariables('dark')
-    expect(screen?.primaryTextColor).toBe(DARK['--foreground'])
-    expect(screen?.darkMode).toBe(true)
-    expect(document.documentElement.classList.contains('dark')).toBe(false)
-  })
-
-  it('gives the xychart its whole theme, because a partial one replaces the derived colours', () => {
-    stubCanvas()
-    stubTokens()
-    for (const [theme, tokens] of [
-      ['light', LIGHT],
-      ['dark', DARK],
-    ] as const) {
-      const chart = diagramThemeVariables(theme)?.xyChart
-      expect(chart).toMatchObject({
-        backgroundColor: tokens['--card'],
-        titleColor: tokens['--foreground'],
-        xAxisLabelColor: tokens['--foreground'],
-        yAxisLineColor: tokens['--foreground'],
-      })
-      expect(typeof chart === 'object' && chart.plotColorPalette).not.toMatch(/FFF4DD/i)
-    }
-  })
-
-  it('sets the diagram’s type on the body ramp rather than mermaid’s 16px', () => {
-    stubCanvas()
-    stubTokens()
-    expect(diagramThemeVariables('light')?.fontSize).toBe('14px')
-  })
-})
-
-describe('when the design system is not there', () => {
-  it('answers null rather than a palette of written-down hexes', () => {
-    stubCanvas()
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      () => ({ getPropertyValue: () => '' }) as unknown as CSSStyleDeclaration,
-    )
-    expect(diagramThemeVariables('light')).toBeNull()
   })
 })

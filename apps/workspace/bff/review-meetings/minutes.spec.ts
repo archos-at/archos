@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ReviewPersonView } from '@/lib/drawing-reviews/wire'
-import { closedSince, composeMinutes, itemTitle, minutesOf, type MinutesInput, type MinutesSource } from './minutes'
+import { closedSince, composeMinutes, minutesOf, type MinutesInput, type MinutesSource } from './minutes'
 import { ALL_CONTENTS, type MeetingPersonView } from './wire'
 
 const ROUND_START = '2026-11-28T08:00:00.000Z'
@@ -187,12 +187,5 @@ describe('closedSince', () => {
     ] as const
     expect(closedSince(items, '2026-12-04')).toHaveLength(2)
     expect(closedSince(items, null)).toHaveLength(3)
-  })
-})
-
-describe('itemTitle', () => {
-  it('takes the title, else the first line of the body', () => {
-    expect(itemTitle({ title: ' Confirm stair wall opening ', body: 'x' })).toBe('Confirm stair wall opening')
-    expect(itemTitle({ title: null, body: 'First line\nsecond' })).toBe('First line')
   })
 })

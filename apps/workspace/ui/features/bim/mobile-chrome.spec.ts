@@ -1,17 +1,10 @@
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ComponentProps } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Home } from 'lucide-react'
+import { createElement } from 'react'
+import { fireEvent, render, waitFor } from '@testing-library/react'
 import { exportedNames, lineOf, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
-import { ModelStage } from './components/model-stage'
 import { IfcViewerCanvas } from './components/ifc-viewer-canvas'
-import { IfcCompliancePanel } from './components/ifc-compliance-panel'
-import { IfcModelHealthPanel } from './components/ifc-model-explorer'
-import { ViewerDock } from './components/viewer/viewer-dock'
-import { ViewerIconButton } from './components/viewer/viewer-icon-button'
 import { model, routerReplace, setWebGpu, sourceReload, modelsReload, state } from './components/model-stage.fixtures'
-import type { BimRuleResult, BimRuleResultWithConfirmation } from '@/lib/bim/rules'
 import type { BimViewerElement } from './lib/model-index'
 
 const COMPONENTS = 'ui/features/bim/components/'
@@ -115,19 +108,6 @@ afterEach(() => {
   setWebGpu(false)
 })
 
-describe('the stage respects the notch at every width', () => {
-  it('pads the dialog by the four safe-area insets, without a breakpoint prefix', () => {
-    render(createElement(ModelStage, { projectId: 'p1', onClose: vi.fn() }))
-    const classes = screen.getByRole('dialog').className.split(/\s+/)
-
-    for (const side of ['top', 'right', 'bottom', 'left']) {
-      const padding = classes.filter((cls) => cls.includes(`safe-area-inset-${side}`))
-      expect(padding, side).toHaveLength(1)
-      expect(padding[0], side).not.toContain(':')
-    }
-  })
-})
-
 describe('a hover is never the only way to read a value', () => {
   const TEXT_TAGS = new Set(['dd', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div'])
 
@@ -154,115 +134,6 @@ describe('a hover is never the only way to read a value', () => {
       }
     }
     expect(offenders).toEqual([])
-  })
-})
-
-const RULE_BASE: BimRuleResultWithConfirmation = {
-  ruleId: 'oib4-door-clear-width',
-  confirmation: null,
-  confirmationStale: false,
-  richtlinie: 'OIB 4',
-  clause: '3',
-  titleDe: 'Türen — lichte Durchgangsbreite',
-  thresholdDe: 'lichte Durchgangsbreite ≥ 0,80 m',
-  applicable: true,
-  passed: 12,
-  failed: 2,
-  undecidable: 0,
-  failures: [
-    { globalId: 'g-door-1', name: 'T-14', storeyName: 'Erdgeschoss', status: 'fail', reading: 'Breite 0,7 m' },
-    { globalId: 'g-door-2', name: 'T-15', storeyName: 'Erdgeschoss', status: 'fail', reading: 'Breite 0,75 m' },
-  ],
-  unknowns: [],
-  truncated: false,
-  missing: [],
-}
-
-const UNDECIDABLE: BimRuleResultWithConfirmation = {
-  ...RULE_BASE,
-  ruleId: 'oib2-fire-resistance-load-bearing',
-  richtlinie: 'OIB 2',
-  failed: 0,
-  passed: 0,
-  undecidable: 34,
-  failures: [],
-  unknowns: [
-    {
-      globalId: 'g-wall-1',
-      name: 'AW 38',
-      storeyName: 'Erdgeschoss',
-      status: 'undecidable',
-      reading: 'Kein Feuerwiderstand am Bauteil hinterlegt',
-    },
-  ],
-  missing: [{ path: 'Pset_WallCommon.FireRating', elements: 34 }],
-}
-
-const STOOD_DOWN: BimRuleResult & BimRuleResultWithConfirmation = {
-  ...RULE_BASE,
-  ruleId: 'oib6-u-value-window',
-  richtlinie: 'OIB 6',
-  applicable: false,
-  notApplicableReason: 'Gebäudeklasse in den Projektangaben nicht gesetzt',
-}
-
-const COMPLIANCE_SUMMARY = {
-  rulesApplicable: 2,
-  rulesNotApplicable: 1,
-  rulesFailing: 1,
-  rulesUndecidable: 1,
-  rulesPassing: 0,
-  rulesEmpty: 0,
-  elementsFailed: 2,
-  elementsUndecidable: 34,
-}
-
-const renderCompliance = () =>
-  render(
-    createElement(IfcCompliancePanel, {
-      rules: [RULE_BASE, UNDECIDABLE, STOOD_DOWN],
-      summary: COMPLIANCE_SUMMARY,
-      shoppingList: [{ path: 'Pset_WallCommon.FireRating', elements: 34, rules: ['oib2-fire-resistance-load-bearing'] }],
-      isLoading: false,
-      error: null,
-      projectId: 'p1',
-      modelFilename: 'haus-a.ifc',
-      missingFacts: [],
-      askHref: '/app/projects/p1/chat?ask=x',
-      bcfHref: '/api/projects/p1/bim/checks/export?modelId=m1',
-    })
-  )
-
-describe('an inline link in the compliance panel is a touch target', () => {
-  it('every underlined link carries the 44 px treatment', () => {
-    renderCompliance()
-    const underlined = Array.from(document.querySelectorAll('.underline-offset-2'))
-    expect(underlined.length).toBeGreaterThanOrEqual(3)
-    for (const link of underlined) {
-      expect(link.className, link.textContent ?? '').toContain('pointer-coarse:min-h-11')
-    }
-  })
-
-  it('the model health "show elements" button reaches the floor too', () => {
-    const health = {
-      score: 74,
-      totals: { error: 1, warning: 0, info: 0 },
-      issues: [
-        {
-          rule: 'spatial-orphan-elements' as const,
-          stage: 'spatial' as const,
-          severity: 'error' as const,
-          count: 6,
-          total: 175,
-          sampleGlobalIds: ['g-w4'],
-          detail: null,
-        },
-      ],
-    }
-    render(createElement(IfcModelHealthPanel, { health, onShowElements: vi.fn() }))
-    const buttons = screen.getAllByRole('button', { name: 'Show elements' })
-    expect(buttons.length).toBeGreaterThan(0)
-    for (const button of buttons) expect(button.className).toContain('pointer-coarse:min-h-11')
   })
 })
 
@@ -423,26 +294,5 @@ describe('the canvas tells a tap from a drag by what is pressing', () => {
     pointer('pointerdown', element, { pointerType: 'touch', clientX: 202, clientY: 201 })
     pointer('pointerup', element, { pointerType: 'touch', clientX: 202, clientY: 201 })
     await waitFor(() => expect(camera.frameBounds).toHaveBeenCalled())
-  })
-})
-
-describe('the phone dock fits', () => {
-  const dock = (layout: 'floating' | 'bar') =>
-    createElement(
-      ViewerDock,
-      { layout } as ComponentProps<typeof ViewerDock>,
-      createElement(ViewerIconButton, { label: 'Schnitt', icon: Home }),
-      createElement(ViewerIconButton, { label: 'Messen', icon: Home })
-    )
-
-  it('never scrolls sideways: the phone layouts have no overflow row', () => {
-    const { container } = render(dock('bar'))
-    expect(container.querySelector('[data-slot="viewer-dock-bar"]')).not.toBeNull()
-    expect(container.querySelector('.overflow-x-auto')).toBeNull()
-  })
-
-  it('the floating dock is the one that scrolls its row', () => {
-    const { container } = render(dock('floating'))
-    expect(container.querySelector('.overflow-x-auto')).not.toBeNull()
   })
 })

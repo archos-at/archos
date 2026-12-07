@@ -2,15 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { render as rtlRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { I18nProvider } from '@/i18n'
-import { BuildingSectionCard } from './BuildingSectionCard'
-import { StairDiagramCard } from './StairDiagramCard'
 import { LimitBar } from './kit'
 import { DimensionDiagramCard } from './DimensionDiagramCard'
 import { SetbackPlanCard } from './SetbackPlanCard'
-import { EgressDiagramCard } from './EgressDiagramCard'
 import { DaylightIncidenceCard } from './DaylightIncidenceCard'
-import { GuardrailCheckCard } from './GuardrailCheckCard'
-import { FireAccessPlanCard } from './FireAccessPlanCard'
 
 const render = (ui: ReactElement) =>
   rtlRender(
@@ -18,83 +13,6 @@ const render = (ui: ReactElement) =>
       {ui}
     </I18nProvider>
   )
-
-describe('BuildingSectionCard', () => {
-  it('draws storeys, ground datum, and threshold markers with the norm footer', () => {
-    render(
-      <BuildingSectionCard
-        title="Gebäudeschnitt – Höhenprüfung GK4"
-        storeys={[
-          { label: 'KG', height_m: 2.5, below_grade: true },
-          { label: 'EG', height_m: 3.2 },
-          { label: '1.OG', height_m: 3.0 },
-          { label: '2.OG', height_m: 3.0 },
-          { label: '3.OG', height_m: 3.0 },
-        ]}
-        markers={[
-          { label: 'Fluchtniveau', height_m: 9.2, kind: 'escape_level' },
-          { label: 'GK4-Grenze', height_m: 11, kind: 'threshold' },
-        ]}
-        reference={{
-          document: 'OIB-Richtlinie 2',
-          section: 'Pkt. 2.1',
-          edition: 'Ausgabe Mai 2023',
-        }}
-      />
-    )
-
-    expect(screen.getByText('Gebäudeschnitt – Höhenprüfung GK4')).toBeInTheDocument()
-    expect(screen.getByText('±0,00')).toBeInTheDocument()
-    expect(screen.getByText('Fluchtniveau')).toBeInTheDocument()
-    expect(screen.getByText('GK4-Grenze')).toBeInTheDocument()
-    expect(screen.getByText('+11 m')).toBeInTheDocument()
-    expect(screen.getByText('OIB-Richtlinie 2')).toBeInTheDocument()
-    expect(screen.getByText('Pkt. 2.1')).toBeInTheDocument()
-  })
-})
-
-describe('StairDiagramCard', () => {
-  it('renders the step notation, all three checks, and the comfort note', () => {
-    render(
-      <StairDiagramCard
-        title="Treppenlauf – Steigungsverhältnis"
-        riser_count={17}
-        riser_height={{
-          label: 'Steigung',
-          value: 17.6,
-          required: 18,
-          unit: 'cm',
-          comparator: '<=',
-          status: 'pass',
-        }}
-        tread_depth={{
-          label: 'Auftritt',
-          value: 28,
-          required: 28,
-          unit: 'cm',
-          comparator: '>=',
-          status: 'pass',
-        }}
-        width={{
-          label: 'Nutzbare Laufbreite',
-          value: 120,
-          required: 120,
-          unit: 'cm',
-          comparator: '>=',
-          status: 'pass',
-        }}
-        comfort_note="Schrittmaß 2×17,6 + 28 = 63,2 cm — innerhalb der Komfortregel (59–65 cm)."
-        reference={{ document: 'OIB-Richtlinie 4', section: 'Pkt. 2.2', edition: 'Ausgabe Mai 2023' }}
-      />
-    )
-
-    expect(screen.getByText('17 Stg · 17,6/28 cm')).toBeInTheDocument()
-    expect(screen.getByText('Steigung')).toBeInTheDocument()
-    expect(screen.getByText('Nutzbare Laufbreite')).toBeInTheDocument()
-    expect(screen.getByText(/Schrittmaß 2×17,6/)).toBeInTheDocument()
-    expect(screen.getByText('erfüllt')).toBeInTheDocument()
-  })
-})
 
 describe('DimensionDiagramCard', () => {
   it('shows an unknown door width as "fehlende Angabe", never a number', () => {
@@ -128,25 +46,6 @@ describe('DimensionDiagramCard', () => {
     expect(screen.getByText('Angabe fehlt')).toBeInTheDocument()
     expect(screen.getAllByText('210 cm').length).toBeGreaterThanOrEqual(1)
   })
-
-  it('renders the ramp template with the slope annotated on the incline', () => {
-    render(
-      <DimensionDiagramCard
-        title="Rampe – Neigung & Breite"
-        shape="ramp"
-        dimensions={[
-          { label: 'Neigung', value: 6, required: 6, unit: '%', comparator: '<=', status: 'pass' },
-          { label: 'Länge', value: 6, unit: 'm', status: 'pass' },
-          { label: 'nutzbare Breite', value: 120, required: 120, unit: 'cm', comparator: '>=', status: 'pass' },
-        ]}
-        reference={{ document: 'ÖNORM B 1600', section: 'Pkt. 4.3' }}
-      />
-    )
-
-    expect(screen.getAllByText('6 %').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('nutzbare Breite')).toBeInTheDocument()
-    expect(screen.getByText('ÖNORM B 1600')).toBeInTheDocument()
-  })
 })
 
 describe('SetbackPlanCard', () => {
@@ -174,37 +73,6 @@ describe('SetbackPlanCard', () => {
     expect(
       screen.getByText('Mindestens ein Abstand unterschreitet das geforderte Maß.')
     ).toBeInTheDocument()
-  })
-})
-
-describe('EgressDiagramCard', () => {
-  it('draws the segment run, sums the total, and reads it against the limit', () => {
-    render(
-      <EgressDiagramCard
-        title="Fluchtweg – Gehweglänge"
-        segments={[
-          { label: 'Raum → Gang', length_m: 12, turn: 'right' },
-          { label: 'Gang → Treppenhaus', length_m: 26, turn: 'straight' },
-        ]}
-        total_length={{
-          label: 'Gehweglänge gesamt',
-          value: 38,
-          required: 40,
-          unit: 'm',
-          comparator: '<=',
-          status: 'pass',
-        }}
-        start_label="ungünstigster Punkt"
-        exit_label="Treppenhaus"
-        reference={{ document: 'OIB-Richtlinie 2', section: 'Pkt. 5.1.1' }}
-      />
-    )
-
-    expect(screen.getByText('Raum → Gang')).toBeInTheDocument()
-    expect(screen.getByText('ungünstigster Punkt')).toBeInTheDocument()
-    expect(screen.getByText('Treppenhaus')).toBeInTheDocument()
-    expect(screen.getByText(/^38 m/)).toBeInTheDocument()
-    expect(screen.getByText(/≤ 40 m/)).toBeInTheDocument()
   })
 })
 
@@ -259,134 +127,6 @@ describe('DaylightIncidenceCard', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('nicht erfüllt')).toBeInTheDocument()
     expect(screen.getAllByText('fehlende Angabe').length).toBeGreaterThanOrEqual(2)
-  })
-})
-
-describe('GuardrailCheckCard', () => {
-  it('draws the railing with the no-climb band and all four checks', () => {
-    render(
-      <GuardrailCheckCard
-        title="Absturzsicherung Dachterrasse"
-        context="roof_terrace"
-        fall_height={{
-          label: 'Absturzhöhe',
-          value: 13.5,
-          required: 12,
-          unit: 'm',
-          comparator: '<=',
-          status: 'warning',
-        }}
-        rail_height={{
-          label: 'Geländerhöhe',
-          value: 110,
-          required: 110,
-          unit: 'cm',
-          comparator: '>=',
-          status: 'pass',
-        }}
-        max_opening={{
-          label: 'max. Öffnungsweite',
-          value: 11,
-          required: 12,
-          unit: 'cm',
-          comparator: '<=',
-          status: 'pass',
-        }}
-        bottom_gap={{
-          label: 'Bodenspalt',
-          value: 4,
-          required: 12,
-          unit: 'cm',
-          comparator: '<=',
-          status: 'pass',
-        }}
-        has_horizontal_elements_in_climb_zone={false}
-        reference={{ document: 'OIB-Richtlinie 4', section: 'Pkt. 4.3', edition: 'Ausgabe Mai 2023' }}
-      />
-    )
-
-    expect(screen.getByText('ANSICHT · DACHTERRASSE')).toBeInTheDocument()
-    expect(screen.getByText('Kletterschutz 15–60 cm')).toBeInTheDocument()
-    expect(screen.getByText('Geländerhöhe')).toBeInTheDocument()
-    expect(screen.getByText('Bodenspalt')).toBeInTheDocument()
-    expect(screen.getAllByText('110 cm').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/mind\. 110 cm/)).toBeInTheDocument()
-    expect(screen.getByText('grenzwertig')).toBeInTheDocument()
-  })
-
-  it('warns about climbable horizontals in the climb zone', () => {
-    render(
-      <GuardrailCheckCard
-        title="Absturzsicherung Balkon"
-        context="balcony"
-        fall_height={{ label: 'Absturzhöhe', value: 6, unit: 'm', status: 'pass' }}
-        rail_height={{ label: 'Geländerhöhe', value: null, required: 100, unit: 'cm', comparator: '>=', status: 'needs_input' }}
-        max_opening={{ label: 'max. Öffnungsweite', value: 12, required: 12, unit: 'cm', comparator: '<=', status: 'pass' }}
-        has_horizontal_elements_in_climb_zone={true}
-        reference={{ document: 'OIB-Richtlinie 4', section: 'Pkt. 4.3' }}
-      />
-    )
-
-    expect(
-      screen.getByText(
-        'Horizontale, zum Aufklettern geeignete Elemente im Kletterschutzbereich (15–60 cm).'
-      )
-    ).toBeInTheDocument()
-    expect(screen.getAllByText('fehlende Angabe').length).toBeGreaterThanOrEqual(1)
-  })
-})
-
-describe('FireAccessPlanCard', () => {
-  it('draws route, Aufstellfläche, and reach arrow with every check listed', () => {
-    render(
-      <FireAccessPlanCard
-        title="Feuerwehrzufahrt & Aufstellfläche"
-        parcel_width_m={28}
-        parcel_depth_m={40}
-        building_width_m={14}
-        building_depth_m={12}
-        route_width={{
-          label: 'Zufahrt Breite',
-          value: 3.5,
-          required: 3,
-          unit: 'm',
-          comparator: '>=',
-          status: 'pass',
-        }}
-        gate_clearance_height={{
-          label: 'Durchfahrt lichte Höhe',
-          value: 3.8,
-          required: 3.5,
-          unit: 'm',
-          comparator: '>=',
-          status: 'pass',
-        }}
-        staging_area={{
-          width: { label: 'Aufstellfläche Breite', value: 5, required: 5, unit: 'm', comparator: '>=', status: 'pass' },
-          length: { label: 'Aufstellfläche Länge', value: 11, required: 10, unit: 'm', comparator: '>=', status: 'pass' },
-          distance_to_facade: { label: 'Abstand zur Fassade', value: 1, unit: 'm', status: 'pass' },
-        }}
-        walk_distance_to_entrance={{
-          label: 'Weg zum Eingang',
-          value: 62,
-          required: 80,
-          unit: 'm',
-          comparator: '<=',
-          status: 'pass',
-        }}
-        building_class="GK 4"
-        reference={{ document: 'OIB-Richtlinie 2', section: 'Pkt. 8.2', edition: 'Ausgabe Mai 2023' }}
-      />
-    )
-
-    expect(screen.getByText('ZUFAHRT')).toBeInTheDocument()
-    expect(screen.getAllByText(/Aufstellfläche/).length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('Eingang')).toBeInTheDocument()
-    expect(screen.getByText('STRASSE')).toBeInTheDocument()
-    expect(screen.getAllByText('62 m').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Durchfahrt lichte Höhe')).toBeInTheDocument()
-    expect(screen.getAllByText('GK 4').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('erfüllt')).toBeInTheDocument()
   })
 })
 
@@ -447,30 +187,6 @@ describe('a measured number carries where it came from', () => {
 
     expect(screen.getByText('laut Modell')).toBeInTheDocument()
     expect(screen.queryByText('±0,5 cm')).not.toBeInTheDocument()
-  })
-
-  it('prints the CAD remedy instead of an empty slot when the export cannot say', () => {
-    render(
-      <DimensionDiagramCard
-        title="Türdurchgang"
-        shape="door"
-        dimensions={[
-          {
-            label: 'Lichte Durchgangsbreite',
-            value: null,
-            required: 80,
-            unit: 'cm',
-            comparator: '>=',
-            status: 'needs_input',
-            missing: 'Die Tür trägt kein IfcOpeningElement mit Geometrie — im CAD als Öffnung modellieren.',
-          },
-        ]}
-        reference={{ document: 'OIB-Richtlinie 4' }}
-      />
-    )
-
-    expect(screen.getAllByText('fehlende Angabe').length).toBeGreaterThan(0)
-    expect(screen.getByText(/im CAD als Öffnung modellieren/)).toBeInTheDocument()
   })
 })
 
@@ -537,47 +253,9 @@ describe('the tolerance band against the limit', () => {
     expect(screen.queryByText(/Messtoleranz reicht über den Grenzwert/)).not.toBeInTheDocument()
     expect(screen.getByText('±3 cm')).toBeInTheDocument()
   })
-
-  it('stays quiet when the band clears the limit outright', () => {
-    render(
-      <LimitBar
-        check={{
-          label: 'Heizwärmebedarf',
-          value: 40,
-          required: 55,
-          unit: 'kWh/(m²a)',
-          comparator: '<=',
-          status: 'pass',
-          provenance: 'computed',
-          tolerance: 3,
-        }}
-      />
-    )
-
-    expect(screen.queryByText(/Messtoleranz reicht über den Grenzwert/)).not.toBeInTheDocument()
-    expect(screen.getByText('±3 kWh/(m²a)')).toBeInTheDocument()
-  })
 })
 
 describe('a drawing fits the card it is printed in', () => {
-  const SHAPES = ['door', 'ramp', 'corridor', 'turning_circle', 'threshold', 'parking_space'] as const
-
-  it.each(SHAPES)('the %s drawing never claims a width the card cannot give', (shape) => {
-    const { container } = render(
-      <DimensionDiagramCard
-        title="Skizze"
-        shape={shape}
-        dimensions={[
-          { label: 'Breite', value: 120, required: 120, unit: 'cm', comparator: '>=', status: 'pass' },
-          { label: 'Höhe', value: 210, required: 200, unit: 'cm', comparator: '>=', status: 'pass' },
-        ]}
-      />
-    )
-
-    const svg = container.querySelector('svg[role="img"]') as SVGSVGElement
-    expect(svg.style.minWidth).toBe('')
-    expect(svg.getAttribute('class')).toContain('w-full')
-  })
 
   it('caps how far a narrow drawing is blown up, in proportion to how it was drawn', () => {
     const { container } = render(

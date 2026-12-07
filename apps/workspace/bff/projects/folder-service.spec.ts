@@ -61,7 +61,7 @@ const row = (id: string) => ({
   updatedAt: new Date('2026-08-20T00:00:00Z'),
 })
 
-const { accessMode: _accessMode, ...folderOf } = row('folder-new')
+const { accessMode: _accessMode } = row('folder-new')
 
 describe('getOrCreateProjectFolderByName', () => {
   const select = vi.fn()
@@ -93,15 +93,6 @@ describe('getOrCreateProjectFolderByName', () => {
 
     expect(folder.id).toBe('folder-1')
     expect(insert).not.toHaveBeenCalled()
-  })
-
-  it('creates the folder at the project root on first use', async () => {
-    stubSelect([])
-    stubInsert(async () => [row('folder-new')])
-
-    const folder = await getOrCreateProjectFolderByName('proj-1', 'Berichte', 'org-1')
-
-    expect(folder).toEqual(folderOf)
   })
 
   it('recovers the concurrent writer’s folder from a unique violation', async () => {

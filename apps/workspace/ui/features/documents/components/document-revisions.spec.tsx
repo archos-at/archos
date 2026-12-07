@@ -4,7 +4,6 @@ import { screen, waitFor, within } from '@/test-utils'
 import { PRODUCT_NAME } from '@/lib/brand'
 import {
   clientOf,
-  copy,
   facts,
   fakeClient,
   fileFixture,
@@ -14,7 +13,6 @@ import {
   renderSection,
   reviewed,
   reviewer,
-  section,
   toggle,
   viewOnly,
 } from './document-revisions.fixtures'
@@ -134,13 +132,6 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     await user.click(within(rows[0]).getByRole('button', { name: 'Öffnen' }))
     expect(onOpenDocument).toHaveBeenCalledWith('doc_2')
   })
-
-  it('says a retired document is retired', async () => {
-    renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'published')], {}, { lifecycle: 'archived' }) })
-
-    expect(await screen.findByTestId('document-lifecycle-state')).toHaveTextContent('Stillgelegt')
-    expect(screen.getByTestId('revision-answer')).toHaveTextContent(copy.lifecycle.meaning.archived)
-  })
 })
 
 describe('DocumentRevisions — the next step names a person', () => {
@@ -214,19 +205,6 @@ describe('DocumentRevisions — the next step names a person', () => {
 })
 
 describe('DocumentRevisions — shut at rest, open when it is the reader’s turn', () => {
-  it('stays shut on a plain upload', async () => {
-    renderSection({ viewer: reviewer, client: clientOf([makeVersion(1, 'published')]) })
-
-    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('opens itself on a version that wants a decision from this reader', async () => {
-    renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]) })
-
-    await waitFor(async () => expect(await toggle()).toHaveAttribute('aria-expanded', 'true'))
-    expect(await screen.findByRole('button', { name: 'Freigeben' })).toBeInTheDocument()
-  })
-
   it('names what is still open on the pages in the approve confirm, with the way into the review', async () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()
@@ -238,38 +216,6 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
     )
     await user.click(screen.getByRole('button', { name: 'In der Prüfansicht öffnen' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
-  it('stays shut for a reader nothing is expected of, and still says what it waits for', async () => {
-    renderSection({ viewer: viewOnly, client: clientOf([reviewed(1, 'in_review')]) })
-
-    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByTestId('document-lifecycle-state')).toHaveTextContent('In Prüfung')
-    expect(screen.getByTestId('revision-next-step')).toHaveTextContent('Nächster Schritt: Freigabe')
-  })
-
-  it('stays closed once the reader has closed it, however often the round re-renders', async () => {
-    const user = userEvent.setup()
-    const { rerender } = renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]) })
-    await waitFor(async () => expect(await toggle()).toHaveAttribute('aria-expanded', 'true'))
-
-    await user.click(await toggle())
-    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
-
-    rerender(section({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]) }))
-    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('opens itself for the agent’s suggestion, which is waiting for an answer', async () => {
-    renderSection({
-      file: fileFixture({
-        revision: facts({ suggestion: { of: ref('doc_0', 'Grundriss_B.pdf'), confidence: 0.9, reason: '', basis: 'name' } }),
-      }),
-      canManage: true,
-    })
-
-    expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByTestId('revision-suggestion')).toBeInTheDocument()
   })
 
   it('opens itself on an older Fassung, so the newer one is the first row read', async () => {

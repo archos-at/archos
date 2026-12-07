@@ -14,7 +14,6 @@ from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
 from agent.common.db_utils import present_indexes
-from agent.common.db_utils import redact_db_url as redact_db_url_direct
 from agent.common.db_utils import schema_lock_key
 
 
@@ -50,10 +49,6 @@ def test_garbled_url_with_credentials_scrubs_password():
     out = redact_db_url("a b c://myuser:supersecret@host/db")
     assert "supersecret" not in out
     assert "://***@" in out
-
-
-def test_export_matches_module():
-    assert redact_db_url is redact_db_url_direct
 
 
 def test_schema_lock_key_is_a_stable_signed_64_bit_integer_per_name():

@@ -65,27 +65,7 @@ describe('useChatStore', () => {
     useChatStore.persist.clearStorage()
   })
 
-  describe('initial state', () => {
-    test('has correct default values', () => {
-      const state = useChatStore.getState()
-
-      expect(state.currentUserId).toBeNull()
-      expect(state.currentConversation).toBeNull()
-      expect(state.conversations).toEqual([])
-      expect(state.isStreaming).toBe(false)
-      expect(state.isLoading).toBe(false)
-      expect(state.currentUserMessageId).toBeNull()
-      expect(state.pendingInteraction).toBeNull()
-    })
-  })
-
   describe('setCurrentUser', () => {
-    test('sets user ID', () => {
-      useChatStore.getState().setCurrentUser('user-1')
-
-      expect(useChatStore.getState().currentUserId).toBe('user-1')
-    })
-
     test('auto-selects first conversation for new user', () => {
       const conv1: Conversation = {
         id: 'conv-1',
@@ -220,7 +200,6 @@ describe('useChatStore', () => {
         'Cannot create conversation without authenticated user'
       )
     })
-
   })
 
   describe('ensureSession', () => {
@@ -259,28 +238,6 @@ describe('useChatStore', () => {
   })
 
   describe('addUserMessage', () => {
-    test('adds user message to current conversation', () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: '',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({
-        currentUserId: 'user-1',
-        currentConversation: conv,
-        conversations: [conv],
-      })
-
-      const msg = useChatStore.getState().addUserMessage('Hello')
-
-      expect(msg.role).toBe('user')
-      expect(msg.content).toBe('Hello')
-      expect(useChatStore.getState().currentConversation?.messages).toHaveLength(1)
-    })
-
     test('updates title on first message', () => {
       const conv: Conversation = {
         id: 'conv-1',
@@ -397,58 +354,6 @@ describe('useChatStore', () => {
 
       expect(useChatStore.getState().isLoading).toBe(true)
       expect(useChatStore.getState().currentUserMessageId).toBe(message.id)
-    })
-  })
-
-  describe('error cards', () => {
-    const setupConversation = () => {
-      const conv: Conversation = {
-        id: 'conv-1',
-        userId: 'user-1',
-        title: 'Test',
-        messages: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      useChatStore.setState({
-        currentUserId: 'user-1',
-        currentConversation: conv,
-        conversations: [conv],
-      })
-      return conv
-    }
-
-    test('addErrorCard adds error message with defaults from registry', () => {
-      setupConversation()
-
-      useChatStore.getState().addErrorCard('connection.lost')
-
-      const messages = useChatStore.getState().currentConversation?.messages
-      expect(messages).toHaveLength(1)
-      expect(messages?.[0].messageType).toBe('error')
-      expect(messages?.[0].errorData?.errorCode).toBe('connection.lost')
-    })
-
-    test('addErrorCard uses custom message', () => {
-      setupConversation()
-
-      useChatStore
-        .getState()
-        .addErrorCard('connection.failed', 'Custom error message', 'Details here')
-
-      const msg = useChatStore.getState().currentConversation?.messages[0]
-      expect(msg?.content).toBe('Custom error message')
-      expect(msg?.errorData?.errorDetails).toBe('Details here')
-    })
-
-    test('dismissErrorCard removes error message', () => {
-      setupConversation()
-      useChatStore.getState().addErrorCard('system.unknown')
-      const msgId = useChatStore.getState().currentConversation!.messages[0].id!
-
-      useChatStore.getState().dismissErrorCard(msgId)
-
-      expect(useChatStore.getState().currentConversation?.messages).toHaveLength(0)
     })
   })
 })

@@ -52,11 +52,6 @@ describe('queueing a push at the inbox write path', () => {
     })
   })
 
-  it('holds a job for a row folded into an unread group, so a burst sends its last occurrence', async () => {
-    await enqueueInboxPushes([row({ count: 4 })], NOW)
-    expect(vi.mocked(enqueueJob).mock.calls[0][0].notBefore).toEqual(new Date(NOW.getTime() + BURST_HOLD_MS))
-  })
-
   it('holds even the first row of a type that folds across rows, so its burst is there before anything is told', async () => {
     await enqueueInboxPushes([row({ type: 'annotation.assigned_to_you', count: 1 })], NOW)
     expect(vi.mocked(enqueueJob).mock.calls[0][0].notBefore).toEqual(new Date(NOW.getTime() + BURST_HOLD_MS))

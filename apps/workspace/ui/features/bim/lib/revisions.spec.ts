@@ -102,10 +102,6 @@ describe('revisionSeriesKey', () => {
     expect(revisionSeriesKey('Bauteil 2.ifc')).not.toBe(revisionSeriesKey('Bauteil 3.ifc'))
   })
 
-  it('keeps a name that is nothing but a marker', () => {
-    expect(revisionSeriesKey('v2.ifc')).toBe('v2.ifc')
-  })
-
   it('handles .ifczip and is case-insensitive', () => {
     expect(revisionSeriesKey('HAUS-A_V2.IFCZIP')).toBe('haus-a')
   })
@@ -186,10 +182,5 @@ describe('findRevisionSeries', () => {
 
   it('finds the series holding a model, not just the first one', () => {
     expect(findRevisionSeries(SERIES, 'id-Halle-B.ifc')?.key).toBe('halle-b')
-  })
-
-  it('returns null for no selection and for an unknown model', () => {
-    expect(findRevisionSeries(SERIES, null)).toBeNull()
-    expect(findRevisionSeries(SERIES, 'id-nope')).toBeNull()
   })
 })

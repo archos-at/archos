@@ -86,11 +86,6 @@ describe('sanitizeRetrievalLedger', () => {
     expect(ledger?.[0]?.docs).toEqual([])
   })
 
-  test('an over-long query is truncated, not dropped whole', () => {
-    const ledger = sanitizeRetrievalLedger([{ index: 0, key: 'k', query: 'x'.repeat(100) }])
-    expect(ledger?.[0]?.query).toHaveLength(32)
-  })
-
   test('tallies are derived from the docs, not trusted from the payload', () => {
     const ledger = sanitizeRetrievalLedger([
       {

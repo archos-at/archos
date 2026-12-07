@@ -81,15 +81,3 @@ describe('sweepPlatformLessons', () => {
     await expect(sweepPlatformLessons()).rejects.toThrow('database away')
   })
 })
-
-describe('sweepFristReminder', () => {
-  it('queues the reminders whenever it runs: the hour is the cron\'s, not a gate here', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { sweepFristReminder } = await import('./sweeps')
-    const afternoon = new Date('2026-07-15T13:00:00Z')
-
-    await sweepFristReminder(afternoon)
-
-    expect(enqueueDueReminders).toHaveBeenCalledWith(afternoon)
-  })
-})

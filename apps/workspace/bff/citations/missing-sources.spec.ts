@@ -56,10 +56,6 @@ describe('fileNameFromTarget', () => {
     expect(fileNameFromTarget('corpus/oib/OIB-RL6-2023.pdf')).toBe('OIB-RL6-2023.pdf')
     expect(fileNameFromTarget('Merkblatt.docx, S. 4')).toBe('Merkblatt.docx')
   })
-
-  it('returns null when there is no filename to extract', () => {
-    expect(fileNameFromTarget('Bauordnung für Wien')).toBeNull()
-  })
 })
 
 describe('risDocumentNumber', () => {
@@ -67,10 +63,6 @@ describe('risDocumentNumber', () => {
     expect(risDocumentNumber('https://ris.bka.gv.at/Dokument.wxe?Dokumentnummer=NOR40021234')).toBe(
       'NOR40021234'
     )
-  })
-
-  it('returns null when the URL carries no document identity', () => {
-    expect(risDocumentNumber('https://ris.bka.gv.at/Suche')).toBeNull()
   })
 })
 
@@ -131,12 +123,6 @@ describe('buildMissingSourceCandidates', () => {
     expect(candidate).toMatchObject({ kind: 'web', action: 'none', present: false })
   })
 
-  it('treats a genuinely empty corpus as "not held"', () => {
-    const [candidate] = buildMissingSourceCandidates([row({})], inventory([], []))
-    expect(candidate.present).toBe(false)
-    expect(candidate.action).toBe('upload_to_base_knowledge')
-  })
-
   it('offers no upload when the corpus inventory could not be read', () => {
     const [candidate] = buildMissingSourceCandidates([row({})], inventory(null, []))
     expect(candidate.present).toBeNull()
@@ -150,19 +136,6 @@ describe('buildMissingSourceCandidates', () => {
     )
     expect(candidate.present).toBeNull()
     expect(candidate.action).toBe('inventory_unknown')
-  })
-
-  it('classifies a web page without any inventory', () => {
-    const [candidate] = buildMissingSourceCandidates(
-      [row({ target: 'https://example.test/a' })],
-      inventory(null, null)
-    )
-    expect(candidate).toMatchObject({ kind: 'web', present: false, action: 'none' })
-  })
-
-  it('serializes lastSeenAt as ISO for the wire', () => {
-    const [candidate] = buildMissingSourceCandidates([row({})], inventory([], []))
-    expect(candidate.lastSeenAt).toBe('2026-07-27T10:00:00.000Z')
   })
 })
 

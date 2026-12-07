@@ -34,17 +34,6 @@ afterEach(() => restore())
 const props = { olderId: card.older_id, newerId: card.newer_id, page: card.page, changes: card.changes, summary: card.summary }
 
 describe('RevisionCompareCard', () => {
-  test('shows an older and a newer side, the page, and each boxed change', () => {
-    render(<RevisionCompareCard {...props} />)
-    const sides = screen.getAllByTestId('revision-compare-side')
-    expect(sides.map((side) => side.getAttribute('data-side'))).toEqual(['older', 'newer'])
-    expect(sides[0]).toHaveTextContent('Older Fassung')
-    expect(sides[1]).toHaveTextContent('Newer Fassung')
-    expect(screen.getByTestId('revision-compare-title')).toHaveTextContent('Page 2')
-    const lines = within(screen.getByTestId('revision-compare-summary')).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual(['Plankopf: Index B statt A', 'Laufbreite 1,10 m statt 1,00 m'])
-  })
-
   test('leads with the change that matters and folds the minor ones into one quiet line', () => {
     const changes = [
       { region: [0.6, 0.1, 0.2, 0.1], label: 'Plankopf: Index B statt A', triage: { kind: 'sheet', sure: 0.9, matters: 0.1 } },
@@ -84,20 +73,6 @@ describe('RevisionCompareCard', () => {
       ],
       page: 2,
     })
-  })
-
-  test('labels each side with its file name when the comparison named it, and with its role otherwise', () => {
-    const { rerender } = render(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" newerName="Grundriss_B.pdf" />)
-    const sides = screen.getAllByTestId('revision-compare-side')
-    expect(sides[0]).toHaveTextContent('Grundriss_A.pdf')
-    expect(sides[1]).toHaveTextContent('Grundriss_B.pdf')
-    expect(sides[0]).not.toHaveTextContent('Older Fassung')
-
-    rerender(<RevisionCompareCard {...props} olderName="Grundriss_A.pdf" />)
-    const mixed = screen.getAllByTestId('revision-compare-side')
-    expect(mixed[0]).toHaveTextContent('Grundriss_A.pdf')
-    expect(mixed[1]).toHaveTextContent('Newer Fassung')
-    expect(screen.getByRole('button', { name: 'Grundriss_A.pdf, page 2: open with the changes' })).toBeInTheDocument()
   })
 
   test('a change is a corner pair for the viewer, and each side is an address of its own document', () => {

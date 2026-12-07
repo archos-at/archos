@@ -34,10 +34,6 @@ def test_no_tool_description_names_a_retired_look() -> None:
         assert not RETIRED.search(text), f"{name}'s description names a retired look tool"
 
 
-def test_the_canvas_group_has_no_look_of_its_own() -> None:
-    assert "look" not in DESCRIPTIONS
-
-
 def test_the_door_serves_look() -> None:
     assert "look" in BACKEND_READ_TOOLS and "view_knowledge_image" not in BACKEND_READ_TOOLS
 

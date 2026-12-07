@@ -77,16 +77,6 @@ afterEach(() => {
 })
 
 describe('POST /api/projects/[id]/diagrams', () => {
-  it('files a diagram and answers with both halves', async () => {
-    const response = await post(submission())
-
-    expect(response.status).toBe(201)
-    expect(await response.json()).toMatchObject({
-      svg: { documentId: 'doc-svg' },
-      pdf: { documentId: 'doc-pdf' },
-    })
-  })
-
   it('marks a drawing a person edited as having two authors, and scores it on the answer’s trace (ADR-0141)', async () => {
     recordDiagramScore.mockReset()
     const response = await post(

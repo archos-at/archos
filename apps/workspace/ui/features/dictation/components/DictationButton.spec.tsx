@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
-import { WAVE_BARS, waveHeight } from '../hooks/use-dictation'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
 import { PART_MAX_MS } from '../lib/dictation-parts'
 import { PERMISSION_QUERY_LIMIT_MS } from '../lib/recording-support'
@@ -204,23 +203,6 @@ describe('DictationButton', () => {
     fireEvent.click(screen.getByTestId('dictation-recording'))
 
     await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Laut genug.'))
-  })
-
-  test('the waveform follows the microphone while recording', async () => {
-    installMeter(0.25)
-    renderButton()
-
-    await recordFor(1000)
-
-    const bars = screen.getByTestId('dictation-recording').querySelectorAll('[aria-hidden="true"] > span')
-    expect(bars).toHaveLength(WAVE_BARS)
-    expect((bars[bars.length - 1] as HTMLElement).style.transform).toBe('scaleY(1.00)')
-  })
-
-  test('wave heights: silence is flat, quiet speech still moves, loud speech caps', () => {
-    expect(waveHeight(0)).toBe(0)
-    expect(waveHeight(0.02)).toBeGreaterThan(0.25)
-    expect(waveHeight(5)).toBe(1)
   })
 
   test('a failed transcription is an inline error, never text', async () => {

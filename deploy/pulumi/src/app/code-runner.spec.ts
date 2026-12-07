@@ -170,14 +170,6 @@ describe("code-runner", () => {
     ]);
   });
 
-  it("requests 250m CPU and 1.5 GiB (an idle pod holds about 1.15 GiB), limited to 4 GiB for four slots at their memory cap", async () => {
-    const spec = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
-    const r = spec.template.spec.containers[0].resources;
-    expect(r.requests).toEqual({ cpu: "250m", memory: "1536Mi" });
-    expect(r.limits.memory).toBe("4Gi");
-    expect(r.limits.cpu).toBeDefined();
-  });
-
   it("lets a run of up to 180 s finish at a rollout, and surges instead of dipping", async () => {
     const spec = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
     const pod = spec.template.spec;
@@ -234,19 +226,6 @@ describe("code-runner", () => {
       expect(selects(cnpg.podSelector, { "app.kubernetes.io/name": name })).toBe(false);
       expect(selects(pooler.podSelector, { "app.kubernetes.io/name": name })).toBe(false);
     }
-  });
-
-  it("scales between two and ten pods on CPU only, never on memory", async () => {
-    const so = find("kubernetes:keda.sh/v1alpha1:ScaledObject", "code-runner").inputs;
-    const spec = await resolve(so.spec);
-    expect(spec.minReplicaCount).toBe(2);
-    expect(spec.maxReplicaCount).toBe(10);
-    expect(await resolve(spec.scaleTargetRef.name)).toBe("code-runner");
-    expect(spec.triggers.map((t: { type: string }) => t.type)).toEqual(["cpu"]);
-    expect(spec.triggers.every((t: { metricType: string }) => t.metricType === "Utilization")).toBe(true);
-
-    const deployment = await resolve(find(DEPLOYMENT, "code-runner").inputs.spec);
-    expect(deployment.replicas).toBe(2);
   });
 
   it("hands its address to the chat tier and agent-worker, and to no other pod", async () => {

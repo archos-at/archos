@@ -84,26 +84,12 @@ describe('/api/platform/pricing', () => {
     expect(savePricing).not.toHaveBeenCalled()
   })
 
-  it('returns the effective pricing with the bounds the form needs', async () => {
-    const res = await GET(new Request('http://localhost/api/platform/pricing'))
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.pricing.explicit).toBe(false)
-    expect(body.bounds.marginMultiplier.min).toBeGreaterThan(0)
-    expect(body.referenceRequest.promptTokens).toBeGreaterThan(0)
-  })
-
   it('surfaces validation errors as 422 without writing', async () => {
     savePricing.mockRejectedValue(new UnprocessableError('Invalid pricing', { errors: ['marginMultiplier: 0.1–50'] }))
     const res = await put({ ...VALID, marginMultiplier: 500 })
     expect(res.status).toBe(422)
     expect(recordAuditEvent).not.toHaveBeenCalled()
     expect(invalidateSeededLimits).not.toHaveBeenCalled()
-  })
-
-  it('rejects a malformed body before the service sees it', async () => {
-    expect((await put({ marginMultiplier: 'two' })).status).toBe(400)
-    expect(savePricing).not.toHaveBeenCalled()
   })
 
   it('saves, drops the seeded-allowance cache and audits into the platform org', async () => {

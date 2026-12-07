@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { PdfDocumentView } from './pdf-document-view'
@@ -51,15 +51,6 @@ describe('PdfDocumentView', () => {
     expect(screen.getByRole('button', { name: 'Go to passage' })).toBeTruthy()
   })
 
-  it('draws no region without a page to draw it on', async () => {
-    state.pages = [{ items: [] }]
-    render(
-      <PdfDocumentView src="/api/doc.pdf" title="plan.pdf" regions={[{ box: [0.1, 0.2, 0.5, 0.6] }]} />,
-    )
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(1))
-    expect(screen.queryByTestId('region-mark')).toBeNull()
-  })
-
   it("lays the caller's overlay over each page, told which page it is on", async () => {
     state.pages = [{ items: [] }, { items: [] }]
     render(
@@ -72,18 +63,5 @@ describe('PdfDocumentView', () => {
     const mark = await screen.findByTestId('overlay-mark')
     expect(mark.closest('[data-page]')?.getAttribute('data-page')).toBe('2')
     expect(screen.getAllByTestId('overlay-mark')).toHaveLength(1)
-  })
-
-  it("puts the caller's controls first in its own pill", async () => {
-    state.pages = [{ items: [] }]
-    render(
-      <PdfDocumentView
-        src="/api/doc.pdf"
-        title="plan.pdf"
-        toolbarLead={<button type="button">Kommentar</button>}
-      />,
-    )
-    const pill = await screen.findByTestId('pdf-floating-toolbar')
-    expect(within(pill).getAllByRole('button')[0]).toHaveTextContent('Kommentar')
   })
 })

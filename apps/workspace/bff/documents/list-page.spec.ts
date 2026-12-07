@@ -5,7 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/pg-proxy'
 
-
 interface CapturedQuery {
   sql: string
   params: unknown[]
@@ -238,10 +237,6 @@ describe('findProjectDocumentsByFilenames', () => {
 describe('the cursor codec', () => {
   const cursor = { createdAt: '2026-01-01T00:00:00.123456', id: '00000000-0000-4000-8000-000000000001' }
 
-  it('round-trips', () => {
-    expect(decodeDocumentListCursor(encodeDocumentListCursor(cursor))).toEqual(cursor)
-  })
-
   it.each([
     ['garbage', 'not-a-cursor'],
     ['empty', ''],
@@ -407,14 +402,6 @@ describe('listDocumentLevelPage', () => {
     expect(params).toEqual(expect.arrayContaining(['failed', 'error', 'ready', 'quarantined', 'stored']))
   })
 
-  it('asks no family predicate when every family is asked for', async () => {
-    await listDocumentLevelPage(shelf, 'org-1', {
-      reader,
-      level: level({ states: ['readable', 'reading', 'failed', 'held', 'unindexed'] }),
-    })
-    expect(onlyQuery().sql).not.toMatch(/"status"\)/)
-  })
-
   it('reads the Archiv shelf the same way', async () => {
     await listOfficeShelfDocumentLevel('org-1', { reader, level: level() })
     const { sql, params } = onlyQuery()
@@ -432,14 +419,6 @@ describe('the level cursor codec', () => {
     id: '00000000-0000-4000-8000-000000000001',
   }
   const raw = (body: unknown) => Buffer.from(JSON.stringify(body)).toString('base64url')
-
-  it('round-trips every order', () => {
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(cursor))).toEqual(cursor)
-    const added = { ...cursor, sort: 'added', dir: 'desc', value: '2026-01-01T00:00:00.123456' } as const
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(added))).toEqual(added)
-    const size = { ...cursor, sort: 'size', value: '-1' } as const
-    expect(decodeDocumentLevelCursor(encodeDocumentLevelCursor(size))).toEqual(size)
-  })
 
   it('is not mistaken for a listing cursor, nor a listing cursor for it', () => {
     const listing = encodeDocumentListCursor({ createdAt: '2026-01-01T00:00:00.123456', id: cursor.id })

@@ -61,11 +61,6 @@ describe("the workspace project names nothing after a brand", () => {
     );
   }, 120_000);
 
-  it("deploys into the namespace `workspace`", () => {
-    const ns = RESOURCES.filter((r) => r.type === "kubernetes:core/v1:Namespace").map((r) => r.inputs.metadata?.name);
-    expect(ns).toContain("workspace");
-  });
-
   it("gives no logical name, object name, namespace, label value or annotation key a brand", () => {
     const offenders = RESOURCES.flatMap((r) =>
       namesOf(r)

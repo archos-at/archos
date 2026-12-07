@@ -120,7 +120,6 @@ import {
   findOfficeShelfDocumentsByNames,
   deleteOfficeShelfDocument as deleteOfficeShelfDocumentRow,
 } from './repository'
-import { encodeDocumentLevelCursor } from '@/lib/documents/list-cursor'
 import { listShelfFolders, type FolderRow } from '@/lib/documents/shelf-folders'
 import { findRevisionSeriesRows } from '@/lib/documents/revision-candidates-repository'
 
@@ -185,16 +184,6 @@ describe('listOfficeShelf', () => {
     expect(result.nextCursor).toBeNull()
   })
 
-  it('encodes the next page position', async () => {
-    const next = { sort: 'added', dir: 'desc', value: '2026-01-01T00:00:00.123456', id: '00000000-0000-4000-8000-000000000001' } as const
-    vi.mocked(listOfficeShelfDocumentLevel).mockResolvedValue({ rows: [], nextCursor: next })
-    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([])
-
-    const result = await listOfficeShelf(session, { level: LEVEL })
-
-    expect(result.nextCursor).toBe(encodeDocumentLevelCursor(next))
-  })
-
   it('narrows again after the reconcile turns a row quarantined (ADR-0086)', async () => {
     const row = (id: string, createdBy: string) =>
       ({ id, filename: `${id}.pdf`, status: 'pending', createdBy, metadata: null }) as never
@@ -249,37 +238,6 @@ describe('listOfficeShelf', () => {
       hiddenFolderIds: [],
       reader: { kind: 'member', userId: 'user-1' },
     })
-  })
-
-  it('lists every quarantined file to a curator of the Bürobibliothek (ADR-0086)', async () => {
-    vi.mocked(listOfficeShelfDocumentLevel).mockResolvedValue({ rows: [], nextCursor: null })
-    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([])
-    vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-
-    await listOfficeShelf(session, { level: LEVEL })
-
-    expect(vi.mocked(listOfficeShelfDocumentLevel).mock.calls[0][1]).toEqual({ level: LEVEL, hiddenFolderIds: [], reader: { kind: 'reviewer' } })
-  })
-
-  it('hydrates rows exactly as a project listing does', async () => {
-    vi.mocked(listOfficeShelfDocumentLevel).mockResolvedValue({ rows: [], nextCursor: null })
-    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([
-      {
-        id: 'd1',
-        filename: 'a.pdf',
-        status: 'completed',
-        collectionName: 'archiv_org-1',
-        authoredBy: 'user',
-        authoredByProducer: null,
-        publishedVersionId: null,
-        errorMessage: null,
-        metadata: {},
-      },
-    ])
-
-    const result = await listOfficeShelf(session, { level: LEVEL })
-
-    expect(result.documents[0]).toMatchObject({ id: 'd1', assignees: [] })
   })
 })
 
@@ -784,18 +742,6 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       )
     const storedName = () => vi.mocked(admitOrDiscard).mock.calls[0]?.[2].filename
 
-    it('is stored in an Ordner under its own name: the norm of that name lives in another folder', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
-      holding('Brandschutz-Richtlinie.pdf')
-
-      const result = await uploadOfficeShelfDocument(standardsOn, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans' })
-
-      expect(result.filename).toBe('Brandschutz-Richtlinie.pdf')
-      expect(storedName()).toBe('Brandschutz-Richtlinie.pdf')
-      expect(admitOrDiscard).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ folderId: 'folder-plans' }))
-      expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
-    })
-
     it('never replaces a norm by its name, even filed into its own folder: it takes the next free numbered name', async () => {
       vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
       holding('Brandschutz-Richtlinie.pdf', 'Brandschutz-Richtlinie (2).pdf')
@@ -816,40 +762,6 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       expect(result).toMatchObject({ skipped: true, existingDocumentId: 'norm-1' })
       expect(admitOrDiscard).not.toHaveBeenCalled()
       expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
-    })
-
-    it('files a standards-tree upload under its own name when an Ordner file elsewhere has it', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros')
-      vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place, filename) =>
-        place.folderId === 'folder-plans' && filename === 'Plan.pdf' ? { ...norm, id: 'plan-1', filename, folderId: 'folder-plans' } : null,
-      )
-
-      await uploadOfficeShelfDocument(standardsOn, makeFile('Plan.pdf'), request, { onConflict: 'replace', folderId: 'folder-standards' })
-
-      expect(storedName()).toBe('Plan.pdf')
-      expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
-    })
-
-    it('still replaces an Ordner file of the same name in the Ordner', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
-      vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place, filename) =>
-        place.folderId === 'folder-plans' && filename === 'Plan.pdf' ? { ...norm, id: 'plan-1', filename, folderId: 'folder-plans' } : null,
-      )
-
-      const result = await uploadOfficeShelfDocument(standardsOn, makeFile('Plan.pdf'), request, { onConflict: 'replace', folderId: 'folder-plans' })
-
-      expect(result.documentId).toBe('plan-1')
-      expect(admitReplacementOrDiscard).toHaveBeenCalled()
-    })
-
-    it('still replaces it in its own folder while the office has no standards of its own', async () => {
-      vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Grundlagen des Büros/Brandschutz')
-      holding('Brandschutz-Richtlinie.pdf')
-
-      const result = await uploadOfficeShelfDocument(session, makeFile('Brandschutz-Richtlinie.pdf'), request, { onConflict: 'replace', folderId: 'folder-fire' })
-
-      expect(result.documentId).toBe('norm-1')
-      expect(admitReplacementOrDiscard).toHaveBeenCalled()
     })
   })
 

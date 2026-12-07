@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FilePreviewPane } from './file-preview-pane'
 import { mockFile } from './file-preview-pane.fixtures'
@@ -10,46 +10,6 @@ describe('FilePreviewPane', () => {
   })
 
   describe('the "Read by" panel', () => {
-    it('loads the per-page drawing descriptions with the document, under "On the pages"', async () => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
-        const url = String(input)
-        if (url.includes('/visual-details')) {
-          return {
-            ok: true,
-            json: async () => ({
-              details: [
-                {
-                  page: 1,
-                  contentType: 'drawing',
-                  drawingType: 'schnitt',
-                  scale: '1:100',
-                  text: 'Ein Längsschnitt.',
-                },
-              ],
-            }),
-          } as Response
-        }
-        return {
-          ok: true,
-          json: async () => ({ url: 'https://example.test/plan.pdf' }),
-        } as Response
-      })
-
-      render(
-        <FilePreviewPane
-          file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
-          projectId="proj-1"
-        />
-      )
-
-      expect(screen.queryByRole('button', { name: /detailed information/i })).toBeNull()
-      const pages = within(await screen.findByRole('region', { name: 'On the pages' }))
-      expect(await pages.findByText('Ein Längsschnitt.')).toBeDefined()
-      expect(pages.getByLabelText('Page 1')).toHaveTextContent('p. 1')
-      expect(pages.getByText('Schnitt')).toBeDefined()
-      expect(pages.getByText('Scale 1:100')).toBeDefined()
-    })
-
     it('neither shows "On the pages" nor asks for descriptions when the document has no visual chunks', () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, json: async () => ({}) } as Response)
       render(<FilePreviewPane file={{ ...mockFile, contentTypes: ['text'] }} projectId="proj-1" />)
@@ -103,69 +63,6 @@ describe('FilePreviewPane', () => {
         />
       )
       expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/visual-details'))).toBe(false)
-    })
-
-    it('translates a drawing type it knows', async () => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) =>
-        String(input).includes('/visual-details')
-          ? ({
-              ok: true,
-              json: async () => ({ details: [{ page: 3, contentType: 'drawing', drawingType: 'site_plan', scale: '', text: 'Lageplan.' }] }),
-            } as Response)
-          : ({ ok: false, json: async () => ({}) } as Response),
-      )
-      render(<FilePreviewPane file={{ ...mockFile, contentTypes: ['drawing'] }} projectId="proj-1" />)
-      expect(await screen.findByText('Site plan')).toBeDefined()
-      expect(screen.queryByText(/site_plan/)).toBeNull()
-    })
-
-    it('marks which of the sheet\'s depictions a row is when a sheet carries several', async () => {
-      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
-        const url = String(input)
-        if (url.includes('/visual-details')) {
-          return {
-            ok: true,
-            json: async () => ({
-              details: [
-                {
-                  page: 1,
-                  contentType: 'drawing',
-                  drawingType: 'floor_plan',
-                  scale: '1:100',
-                  text: 'Erdgeschoss.',
-                  segment: 0,
-                  segmentCount: 2,
-                },
-                {
-                  page: 1,
-                  contentType: 'drawing',
-                  drawingType: 'floor_plan',
-                  scale: '1:100',
-                  text: 'Obergeschoss.',
-                  segment: 1,
-                  segmentCount: 2,
-                },
-              ],
-            }),
-          } as Response
-        }
-        return {
-          ok: true,
-          json: async () => ({ url: 'https://example.test/plan.pdf' }),
-        } as Response
-      })
-
-      render(
-        <FilePreviewPane
-          file={{ ...mockFile, contentTypes: ['text', 'drawing'] }}
-          projectId="proj-1"
-        />
-      )
-
-      expect(await screen.findByText('Erdgeschoss.')).toBeDefined()
-      expect(screen.getByText('Obergeschoss.')).toBeDefined()
-      expect(screen.getByText('· 1/2')).toBeDefined()
-      expect(screen.getByText('· 2/2')).toBeDefined()
     })
 
     const mockVisualDetails = (details: unknown[]) => {

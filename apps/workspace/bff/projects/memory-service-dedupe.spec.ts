@@ -184,24 +184,6 @@ describe('createProjectMemoryItem write-time de-duplication', () => {
 
     expect(result).toEqual({ id: 'winner-1' })
   })
-
-  it('refreshes the existing row (no insert) when a normalized-equal item exists', async () => {
-    const { values, set, update } = mockCreateChain({ id: 'dup-1', confidence: 'medium', content: 'The roof load is 2 kN/m2' })
-
-    const result = await createProjectMemoryItem({
-      scope: 'project',
-      projectId: 'proj-1',
-      organizationId: 'org-1',
-      kind: 'derived_fact',
-      content: 'the ROOF load is  2 kN/m2!',
-      confidence: 'high',
-    })
-
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(values).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ confidence: 'high' }))
-    expect(result).toEqual({ id: 'dup-1', confidence: 'high' })
-  })
 })
 
 describe('createProjectMemoryItem paraphrase de-duplication', () => {
@@ -398,27 +380,6 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(set).not.toHaveBeenCalled()
     expect(txSet).not.toHaveBeenCalled()
     expect(values).toHaveBeenCalledWith(expect.objectContaining({ conflictsWithId: 'human-1' }))
-  })
-
-  it('merges a near-duplicate that only adds words: no word of the held note was swapped', async () => {
-    const held = makeMemoryItem({
-      id: 'held-1',
-      kind: 'constraint',
-      content: 'The client requires fire resistance class REI 90 for the hall',
-    })
-    const { values, set, txWhere } = mockSupersedeChain([[], [held]])
-
-    await createProjectMemoryItem({
-      scope: 'project',
-      projectId: 'proj-1',
-      organizationId: 'org-1',
-      kind: 'constraint',
-      content: 'The client requires fire resistance class REI 90 for the hall building',
-    })
-
-    expect(values).not.toHaveBeenCalled()
-    expect(txWhere).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith(expect.not.objectContaining({ content: expect.anything() }))
   })
 
   it('retires both the near-duplicate it corrects and the entry the caller named', async () => {

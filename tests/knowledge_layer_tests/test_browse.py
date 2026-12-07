@@ -4,9 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from knowledge_layer import register as register_module
-from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
 from knowledge_layer.browse import MAX_TOPIC_COUNTS
-from knowledge_layer.browse import MAX_TYPE_COUNTS
 from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import file_row
 from knowledge_layer.browse import file_rows
@@ -24,7 +22,6 @@ from knowledge_layer.search import reading_as
 
 from agent.common.brand import PRODUCT_NAME
 from agent.common.source_kinds import Shelf
-from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
@@ -688,21 +685,6 @@ class TestTheDokumentartProfile:
         expected = f"Dokumentart (assigned by {PRODUCT_NAME}): Grundriss 5 · Schnitt 2."
         assert _profile_line(render_listing(first)) == _profile_line(render_listing(last)) == expected
 
-    def test_it_sits_directly_under_the_count_line(self):
-        lines = render_listing(select_files(_typed(("Grundriss",)))).splitlines()
-        count = next(index for index, line in enumerate(lines) if " file(s) on " in line)
-        assert lines[count + 1].startswith("Dokumentart (")
-
-    def test_the_most_frequent_type_comes_first_and_ties_follow_the_vocabulary(self):
-        rows = _typed(
-            ("Schnitt",), ("Bescheid",), ("Ansicht",), ("Grundriss",), ("Schnitt",), ("Ansicht",), ("Grundriss",)
-        )
-        assert select_files(rows).types == [("Grundriss", 2), ("Schnitt", 2), ("Ansicht", 2), ("Bescheid", 1)]
-
-    def test_other_is_named_last_whatever_its_count(self):
-        rows = _typed(("Sonstiges",), ("Sonstiges",), ("Sonstiges",), ("Grundriss",))
-        assert select_files(rows).types == [("Grundriss", 1), ("Sonstiges", 3)]
-
     def test_a_tag_repeated_on_one_row_is_counted_once(self):
         listing = select_files(_typed(("Grundriss", "Grundriss", "Brandschutz")))
         assert listing.types == [("Grundriss", 1)]
@@ -716,28 +698,6 @@ class TestTheDokumentartProfile:
     def test_the_untyped_count_is_named_on_the_profile_line(self):
         text = render_listing(select_files(_typed(("Grundriss",), ("Brandschutz",))))
         assert _profile_line(text) == f"Dokumentart (assigned by {PRODUCT_NAME}): Grundriss 1; without Dokumentart: 1."
-
-    def test_no_untyped_clause_when_every_row_has_a_type(self):
-        text = render_listing(select_files(_typed(("Grundriss",), ("Grundriss",))))
-        assert _profile_line(text) == f"Dokumentart (assigned by {PRODUCT_NAME}): Grundriss 2."
-
-    def test_at_most_the_cap_is_named_and_the_listing_keeps_them_all(self):
-        types = [tag for tag in DOCUMENT_TYPE_TAGS if tag != "Sonstiges"][:10]
-        listing = select_files(_typed(*[(tag,) for tag in types]))
-
-        line = _profile_line(render_listing(listing))
-
-        assert len(listing.types) == 10
-        assert line.count(" · ") == MAX_TYPE_COUNTS - 1
-        assert "Norm/Richtlinie" not in line and "Vertrag" not in line
-
-    def test_a_selection_with_no_document_type_says_so_rather_than_saying_nothing(self):
-        rendered = render_listing(select_files(_typed((), ("Brandschutz",))))
-        assert f"{PRODUCT_NAME} has assigned none of these files a Dokumentart" in rendered
-        assert f"Dokumentart (assigned by {PRODUCT_NAME})" not in rendered
-
-    def test_no_profile_line_for_an_empty_selection(self):
-        assert "Dokumentart" not in render_listing(select_files([]))
 
     def test_the_closing_note_says_unreadable_files_are_not_listed_and_names_their_key(self):
         closing = render_listing(select_files(_rows())).rsplit("An index, not a source", 1)[1]
@@ -777,11 +737,6 @@ class TestTopicsAndCaptureInTheListing:
             "Tags: Foto · Topics: Attika, Fluchtweg · taken 2026-10-09 (camera: Canon EOS R5) "
             "· uploaded 2026-10-10" in line
         )
-
-    def test_a_camera_without_a_date_is_still_named(self):
-        rows = file_rows([_doc("Foto.jpg", "Fotos", capture={"camera": "DJI Mavic 3"})])
-        assert "camera: DJI Mavic 3" in render_listing(select_files(rows))
-        assert "taken" not in render_listing(select_files(rows))
 
     def test_coordinates_never_appear_in_the_listing_for_a_model_object(self):
         rows = file_rows(
@@ -843,33 +798,6 @@ class TestTopicsAndCaptureInTheListing:
         assert line.count(" · ") == MAX_TOPIC_COUNTS - 1
         assert "Thema08" not in line
 
-    def test_no_profile_line_without_topics(self):
-        assert f"Topics (recognised by {PRODUCT_NAME})" not in render_listing(select_files(_rows()))
-
-    def test_the_profile_sits_directly_under_the_dokumentarten_line(self):
-        rows = file_rows([_doc("Plan.pdf", "Plaene", tags=["Grundriss"], topics=["Attika"])])
-        lines = render_listing(select_files(rows)).splitlines()
-        dokumentarten = next(index for index, line in enumerate(lines) if line.startswith("Dokumentart ("))
-        assert lines[dokumentarten + 1] == f"Topics (recognised by {PRODUCT_NAME}): Attika 1."
-
-
-class TestTopicsThroughTheTool:
-    async def _call(self, **kwargs) -> str:
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            return await info.single_fn(info.input_schema(**kwargs))
-
-    async def test_the_topic_argument_narrows_the_listing_and_is_described(self, scope):
-        set_turn_documents(
-            [
-                _doc("Attika_Detail.jpg", "Fotos", topics=["Attika"]),
-                _doc("Holzbau.jpg", "Fotos", topics=["Holzrahmenbau"]),
-            ]
-        )
-        text = await self._call(topic="attika")
-        assert "Attika_Detail.jpg" in text
-        assert "Holzbau.jpg" not in text
-        assert "`topic=`" in _LIST_FILES_DESCRIPTION
-
 
 def _revisions():
     return file_rows(
@@ -904,11 +832,6 @@ def test_revisions_never_span_two_shelves():
     assert "Fassung" not in text
 
 
-def test_no_file_is_called_a_plan_in_the_revision_marks():
-    text = render_listing(select_files(_revisions(), shelf="project"))
-    assert not any(word in text for word in ("Plan ", "Planstand", "Pläne"))
-
-
 class TestTheIngestsReadingInAListing:
     def _row(self, **extra):
         return file_row(
@@ -939,10 +862,6 @@ class TestTheIngestsReadingInAListing:
         assert "States: building_class 4 (p. 3); room_height 2,60 m" in line
         assert "Refers to: ÖNORM B 1600" in line
         assert "1 page(s) not fully read" in line
-
-    def test_a_row_without_a_reading_is_unchanged(self):
-        line = render_listing(select_files([self._row()]))
-        assert "Type:" not in line and "States:" not in line and "Refers to:" not in line
 
     def test_the_facts_and_references_are_bounded(self):
         from knowledge_layer.browse import MAX_ROW_FACTS

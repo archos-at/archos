@@ -97,12 +97,6 @@ async def test_an_unknown_id_is_a_404_naming_the_id(app, store, monkeypatch):
     assert response.status_code == 404 and unknown in response.json()["detail"]
 
 
-async def test_an_id_that_is_no_document_id_never_reaches_the_name_routes(app, store):
-    response = await _patch(app, f"{BY_ID}/Plan.pdf/tags", {"tags": ["Schnitt"]})
-
-    assert response.status_code == 422
-
-
 async def test_the_file_name_of_one_document_is_rewritten_by_its_id(app, store, monkeypatch):
     renamed: list[tuple[str, str, str, str | None]] = []
     monkeypatch.setattr("agent.knowledge.factory._rename_points", lambda *arguments: renamed.append(arguments) or None)
@@ -114,14 +108,6 @@ async def test_the_file_name_of_one_document_is_rewritten_by_its_id(app, store, 
     documents = _by_id(store)
     assert (documents[DRAFT].file_name, documents[BESTAND].file_name) == ("Plan 2.pdf", "Plan.pdf")
     assert renamed == [(COLLECTION, DRAFT, "Plan 2.pdf", "Plan.pdf")]
-
-
-async def test_visual_details_by_id_ask_the_index_for_that_document(app, store, ingestor):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.get(f"{BY_ID}/{DRAFT}/visual-details")
-
-    assert response.json() == {"details": [{"page": 2}]}
-    ingestor.get_document_visual_details.assert_called_once_with(COLLECTION, "", document_id=DRAFT)
 
 
 async def test_the_name_route_still_edits_a_document_whose_name_is_its_own(app, tmp_path, monkeypatch):

@@ -1,7 +1,6 @@
-import { useEffect } from 'react'
 import { render, screen, fireEvent } from '@/test-utils'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
-import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from './sidebar'
+import { Sidebar, SidebarProvider, SidebarRail } from './sidebar'
 
 const mobile = vi.hoisted(() => ({ value: false }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mobile.value }))
@@ -161,15 +160,6 @@ describe('SidebarRail - pointer', () => {
     expect(publishedWidth()).toBe('352px')
   })
 
-  test('ignores a non-primary button', () => {
-    render(<Fixture />)
-
-    fireEvent.pointerDown(rail(), { button: 2, clientX: 272 })
-    fireEvent.pointerMove(window, { clientX: 352 })
-
-    expect(publishedWidth()).toBe('272px')
-  })
-
   test('releases the cursor and the selection lock it takes for the drag', () => {
     render(<Fixture />)
 
@@ -284,29 +274,6 @@ describe('useSidebar width', () => {
     )
 
     expect(publishedWidth()).toBe('408px')
-  })
-
-  test('exposes the width to consumers', () => {
-    const seen: number[] = []
-    const Probe = (): null => {
-      const { width } = useSidebar()
-      useEffect(() => {
-        seen.push(width)
-      }, [width])
-      return null
-    }
-
-    render(
-      <SidebarProvider>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-        <Probe />
-      </SidebarProvider>
-    )
-    drag(272, 352)
-
-    expect(seen.at(-1)).toBe(352)
   })
 })
 

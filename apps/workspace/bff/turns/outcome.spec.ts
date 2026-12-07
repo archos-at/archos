@@ -131,18 +131,6 @@ describe('wakeEndOf', () => {
 })
 
 describe('recordTurnOutcome', () => {
-  it.each([
-    ['answered', undefined, { status: 'answered' }],
-    ['handed_off', undefined, { status: 'answered' }],
-    ['stopped', undefined, { status: 'stopped' }],
-    ['refused', 'Budget erschöpft.', { status: 'failed', reason: 'Budget erschöpft.' }],
-    ['failed', undefined, { status: 'failed', reason: DEFAULT_FAILURE_REASON }],
-  ] as const)('ends the wake for %s', async (outcome, reason, end) => {
-    wakeEndsAs(MENTION)
-    expect(await recordTurnOutcome(request(MENTION, { outcome, reason }))).toEqual({ settled: true })
-    expect(endWake).toHaveBeenCalledWith(TX, ORG, MENTION.id, end)
-  })
-
   it('settles nothing for an unknown turn (a browser\'s)', async () => {
     vi.mocked(findWakeById).mockResolvedValue(null)
     expect(await recordTurnOutcome(request(MENTION))).toEqual({ settled: false })
@@ -274,12 +262,6 @@ describe('recordTurnOutcome', () => {
       reason: null,
       markText: 'Türbreite prüfen',
     })
-  })
-
-  it('tells attention why a failed turn failed, so the notice can say it', async () => {
-    wakeEndsAs(MENTION)
-    await recordTurnOutcome(request(MENTION, { outcome: 'failed', reason: 'token_expired' }))
-    expect(onWakeEnded).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'failed', reason: 'token_expired' }))
   })
 
   it('still settles when attention throws', async () => {

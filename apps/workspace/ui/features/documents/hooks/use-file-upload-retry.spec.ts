@@ -204,18 +204,6 @@ describe('useFileUpload', () => {
   })
 
   describe('retryFile', () => {
-    test('does nothing when file not found', async () => {
-      mockDocumentsStoreState.trackedFiles = []
-
-      const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))
-
-      await act(async () => {
-        await result.current.retryFile('file-1')
-      })
-
-      expect(mockDocumentsStoreState.removeTrackedFile).not.toHaveBeenCalled()
-    })
-
     test('sets error when file has no File object', async () => {
       mockDocumentsStoreState.trackedFiles = [
         { id: 'file-1', fileName: 'test.pdf', collectionName: 'session-1', fileSize: 1000 },

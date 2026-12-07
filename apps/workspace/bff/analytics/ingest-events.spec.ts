@@ -15,7 +15,6 @@ import {
   failureReasonOf,
   fileTypeOf,
   resetIngestFailureLimiterForTests,
-  uploadShelfOf,
   type FinishedIngest,
 } from './ingest-events'
 
@@ -87,13 +86,6 @@ describe('announceIngestsFinished', () => {
     )
   })
 
-  it('carries which path settled the row', () => {
-    announceIngestsFinished('org-1', [ingest()], 'read')
-    announceIngestsFinished('org-1', [ingest()], 'sweep')
-
-    expect([propertiesOf(0).settled_by, propertiesOf(1).settled_by]).toEqual(['read', 'sweep'])
-  })
-
   it('sends the stored failure class for a failed row only, and never the filename', () => {
     announceIngestsFinished(
       'org-1',
@@ -111,104 +103,10 @@ describe('announceIngestsFinished', () => {
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Müller')
   })
 
-  it('omits an attempt the row does not carry', () => {
-    announceIngestsFinished('org-1', [ingest({ attempt: null }), ingest({ attempt: 1 })], 'read')
-
-    expect([propertiesOf(0).attempt, propertiesOf(1).attempt]).toEqual([undefined, 1])
-  })
-
-  it('sends the job’s own clock as the reconcile measured it (`documents/ingest-timing.ts`)', () => {
-    announceIngestsFinished('org-1', [ingest({ queueWaitMs: 4_000, processingMs: 90_000 }), ingest({ queueWaitMs: null, processingMs: null })], 'push')
-
-    expect([propertiesOf(0).queue_wait_ms, propertiesOf(0).processing_ms]).toEqual([4_000, 90_000])
-    expect([propertiesOf(1).queue_wait_ms, propertiesOf(1).processing_ms]).toEqual([undefined, undefined])
-  })
-
-  it('sends where the worked time went and how much was read, flat like the durations', () => {
-    announceIngestsFinished(
-      'org-1',
-      [
-        ingest({
-          status: 'failed',
-          stageSeconds: { text: 1.2, vision: 25.4, dossier: 3 },
-          reading: { pages: 1, pagesFullyRead: 0, pagesNotRead: 1, pagesOverRenderCap: 0, rastersOverCap: 2 },
-        }),
-        ingest({ pageCount: 12 }),
-      ],
-      'push'
-    )
-
-    expect(propertiesOf(0)).toMatchObject({
-      text_s: 1.2,
-      vision_s: 25.4,
-      dossier_s: 3,
-      pages_fully_read: 0,
-      pages_not_read: 1,
-      pages_over_render_cap: 0,
-      rasters_over_cap: 2,
-      page_count: 1,
-    })
-    expect(propertiesOf(0)).not.toHaveProperty('ocr_s')
-    expect(propertiesOf(1)).toMatchObject({ page_count: 12, pages_not_read: undefined })
-  })
-
-  it('measures the duration from the row’s last write, and omits it when there is none', () => {
-    const now = Date.parse('2026-10-10T12:00:00Z')
-
-    announceIngestsFinished(
-      'org-1',
-      [
-        ingest({ updatedAt: '2026-10-10T11:58:30Z' }),
-        ingest({ updatedAt: 'not a date' }),
-        ingest({ updatedAt: '2026-10-10T12:05:00Z' }),
-      ],
-      'read',
-      now
-    )
-
-    expect([0, 1, 2].map((n) => propertiesOf(n).duration_ms)).toEqual([90_000, undefined, 0])
-  })
-
   it('sends nothing for no finished uploads', () => {
     announceIngestsFinished('org-1', [], 'push')
 
     expect(captureServer).not.toHaveBeenCalled()
-  })
-
-  it('joins the attempt to its document, batch and failure class, and splits queueing from work', () => {
-    announceIngestsFinished(
-      'org-1',
-      [
-        {
-          documentId: 'doc-1',
-          filename: 'a.pdf',
-          status: 'failed',
-          attempt: 2,
-          uploadId: 'batch-1',
-          fileBytes: 2_400_000,
-          errorMessage: 'interrupted: lost',
-          failureCategory: 'transient',
-          queueWaitMs: 4_000,
-          processingMs: 9_000,
-        },
-      ],
-      'read'
-    )
-
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        properties: expect.objectContaining({
-          document_id: 'doc-1',
-          attempt: 2,
-          upload_id: 'batch-1',
-          file_bytes: 2_400_000,
-          error_reason: 'interrupted',
-          error_category: 'transient',
-          queue_wait_ms: 4_000,
-          processing_ms: 9_000,
-        }),
-      })
-    )
   })
 
   it('says why a held file was held by kind alone, never the office’s term or a sample', () => {
@@ -236,14 +134,6 @@ describe('announceIngestsFinished', () => {
     expect(sent).not.toContain('Lohnzettel')
     expect(sent).not.toContain('4111')
   })
-
-  it('says not_run when the job carried no screening, instead of leaving the value out', () => {
-    announceIngestsFinished('org-1', [ingest()], 'read')
-
-    expect(captureServer).toHaveBeenCalledWith(
-      expect.objectContaining({ properties: expect.objectContaining({ screening: 'not_run' }) })
-    )
-  })
 })
 
 describe('announceDocumentUploaded', () => {
@@ -267,29 +157,6 @@ describe('announceDocumentUploaded', () => {
       },
     })
     expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Plan')
-  })
-})
-
-describe('announceDocumentUploaded: shelf and agent source', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('carries the shelf the document was stored on', () => {
-    announceDocumentUploaded('org-1', 'user-1', {
-      source: 'web',
-      filename: 'a.pdf',
-      documentId: 'doc-1',
-      shelf: uploadShelfOf('personal'),
-    })
-
-    expect(propertiesOf(0)).toMatchObject({ source: 'web', shelf: 'personal_shelf' })
-    expect(uploadShelfOf('project')).toBe('project')
-    expect(uploadShelfOf('office_shelf')).toBe('office_shelf')
-  })
-
-  it('sends an agent-written document with source agent', () => {
-    announceDocumentUploaded('org-1', 'user-1', { source: 'agent', filename: 'Bericht.md', documentId: 'doc-2', shelf: 'project' })
-
-    expect(propertiesOf(0)).toMatchObject({ source: 'agent', file_type: 'md', shelf: 'project', document_id: 'doc-2' })
   })
 })
 

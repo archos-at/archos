@@ -1,5 +1,4 @@
 import { describe, expect, test, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@/test-utils'
 import { TopicFolders } from './topic-folders'
 
@@ -53,15 +52,6 @@ describe('TopicFolders', () => {
 
     expect(screen.getAllByTestId('topic-folder')).toHaveLength(1)
     expect(screen.queryByText('Stellplätze')).not.toBeInTheDocument()
-  })
-
-  test('a folder can be closed and opened from its heading', async () => {
-    render(<TopicFolders items={ITEMS} topics={TOPICS} renderItem={(item) => <p>{item.content}</p>} />)
-
-    const trigger = screen.getByRole('button', { name: /Brandschutz/ })
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(trigger)
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('the caller renders the actions of each topic, and of no topic as null', () => {

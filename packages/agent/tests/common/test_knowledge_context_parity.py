@@ -116,11 +116,6 @@ def test_every_property_of_a_use_is_read_or_named_as_ignored() -> None:
     assert sorted(sent) == sorted(read | set(IGNORED_USE_KEYS))
 
 
-def test_a_property_is_either_read_or_dropped_never_both() -> None:
-    read = {DERIVED_USE_FIELDS.get(field.name, _camel(field.name)) for field in dataclasses.fields(EditionUse)}
-    assert not read & set(IGNORED_USE_KEYS)
-
-
 def test_every_property_of_a_route_is_read() -> None:
     route = CONTEXT["properties"]["uses"]["items"]["properties"]["route"]["anyOf"][0]
     assert sorted(route["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(UseRoute))

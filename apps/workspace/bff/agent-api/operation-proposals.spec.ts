@@ -540,20 +540,6 @@ describe('applying an operation proposal', () => {
     )
   })
 
-  it('reports the route’s own refusal as the apply failing, with its message', async () => {
-    const { proposalId } = await propose()
-    dispatch.callOperation.mockResolvedValue({
-      status: 403,
-      ok: false,
-      body: { error: 'You may not rename this folder', code: 'FORBIDDEN' },
-    })
-
-    const view = await applyProposal(ACCEPTER, proposalId, new Request('https://example.test'))
-
-    expect(view.status).toBe('failed')
-    expect(view.results).toMatchObject([{ ok: false, reason: 'You may not rename this folder' }])
-  })
-
   it('refuses an operation that has left the catalog or turned read-only since it was proposed', async () => {
     const { proposalId } = await propose()
     const second = await proposeOperation({

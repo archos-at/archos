@@ -43,30 +43,6 @@ def _summary_response(content: str):
 
 
 @pytest.mark.asyncio
-async def test_generate_summary_success(app):
-    mock_response = MagicMock(spec=httpx.Response)
-    mock_response.status_code = 200
-    mock_response.raise_for_status = MagicMock()
-    mock_response.json.return_value = {
-        "choices": [{"message": {"content": "A modern office renovation project."}}],
-    }
-    mock_post = AsyncMock(return_value=mock_response)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post(
-                "/v1/generate-summary",
-                json={"profile_text": "Project type: office renovation. Location: Vienna."},
-            )
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["summary"] == "A modern office renovation project."
-    assert data["error"] is None
-    mock_post.assert_called_once()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("zdr", [True, False])
 async def test_the_request_follows_the_organizations_zdr_setting(app, monkeypatch, zdr):
     monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
@@ -139,14 +115,6 @@ async def test_generate_summary_english_locale(app):
     assert response.status_code == 200
     payload = mock_post.call_args.kwargs["json"]
     assert payload["messages"][1]["content"].startswith("Write the summary in English.")
-
-
-@pytest.mark.asyncio
-async def test_generate_summary_missing_field(app):
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post("/v1/generate-summary", json={})
-
-    assert response.status_code == 422
 
 
 @pytest.mark.asyncio

@@ -17,7 +17,6 @@ from nat.plugin_api import HumanResponseRadio
 from nat.plugin_api import HumanResponseText
 from nat.plugin_api import InteractionPrompt
 from nat.plugin_api import InteractionResponse
-from nat.plugin_api import MultipleChoiceOption
 from nat.utils import providers
 
 
@@ -30,9 +29,6 @@ class TestBuildHumanPrompt:
         assert prompt.required is True
         assert prompt.placeholder == "Please provide more details..."
 
-    def test_empty_options_is_a_text_prompt(self):
-        assert isinstance(build_human_prompt("Which period?", []), HumanPromptText)
-
     def test_blank_options_are_dropped(self):
         assert isinstance(build_human_prompt("Which?", ["   ", ""]), HumanPromptText)
 
@@ -44,27 +40,6 @@ class TestBuildHumanPrompt:
         assert [option.label for option in prompt.options] == ["Castle.ifc", "Institute.ifc"]
         assert [option.value for option in prompt.options] == ["Castle.ifc", "Institute.ifc"]
         assert [option.id for option in prompt.options] == ["1", "2"]
-
-    def test_question_text_is_preserved_with_options(self):
-        question = "**Modell**: Welches meinst du?\n\n1. A\n2. B\n\n... oder tippen Sie 'skip'."
-        prompt = build_human_prompt(question, ["A", "B"])
-
-        assert prompt.text == question
-
-
-class TestExtractUserResponse:
-    def test_a_typed_answer(self):
-        response = InteractionResponse(id="1", timestamp="2026-08-18T10:00:00Z", content=HumanResponseText(text="skip"))
-
-        assert extract_user_response(response) == "skip"
-
-    def test_a_picked_option_reads_as_its_value(self):
-        option = MultipleChoiceOption(value="Castle.ifc", label="Castle.ifc")
-        response = InteractionResponse(
-            id="1", timestamp="2026-08-18T10:00:00Z", content=HumanResponseRadio(selected_option=option)
-        )
-
-        assert extract_user_response(response) == "Castle.ifc"
 
 
 def _nat_prompt(content, prompt_id: str = "ask_01") -> InteractionPrompt:

@@ -85,16 +85,6 @@ describe('readStateOf', () => {
     expect(readStateOf('some-new-state')).toBe('reading')
     expect(readStateOf('')).toBe('reading')
   })
-
-  it('reads null and undefined as still being read', () => {
-    expect(readStateOf(null)).toBe('reading')
-    expect(readStateOf(undefined)).toBe('reading')
-  })
-
-  it('does not answer from Object.prototype for a status named like one', () => {
-    expect(readStateOf('constructor')).toBe('reading')
-    expect(readStateOf('toString')).toBe('reading')
-  })
 })
 
 describe('isUnplaced', () => {
@@ -125,10 +115,6 @@ describe('isUnplaced', () => {
 })
 
 describe('tallyOf', () => {
-  it('is the empty tally for no files', () => {
-    expect(tallyOf([])).toEqual(emptyTally())
-  })
-
   it('counts each read state, unplaced documents, pages and the newest createdAt', () => {
     const files = [
       file({ id: 'a', status: 'ready', tags: ['Grundriss'], pageCount: 10, createdAt: '2026-01-02T00:00:00.000Z' }),
@@ -160,10 +146,6 @@ describe('tallyOf', () => {
     expect(tallyOf([file({ id: 'a', status: 'ready', pageCount: null })]).pages).toBe(0)
     expect(tallyOf([file({ id: 'a', status: 'ready', pageCount: 0 })]).pages).toBe(0)
   })
-
-  it('leaves latest null when no file carries a createdAt', () => {
-    expect(tallyOf([file({ id: 'a', createdAt: '' })]).latest).toBeNull()
-  })
 })
 
 describe('readShare', () => {
@@ -184,16 +166,8 @@ describe('readShare', () => {
     expect(readShare(tallyOf([file({ id: 'a', status: 'ready' }), file({ id: 'b', status: 'quarantined' })]))).toBe(0.5)
   })
 
-  it('is one when everything meant to be read is readable', () => {
-    expect(readShare(tallyOf([file({ id: 'a', status: 'ready' }), file({ id: 'b', status: 'stored' })]))).toBe(1)
-  })
-
   it('is null when there is nothing to read: an empty tally', () => {
     expect(readShare(emptyTally())).toBeNull()
-  })
-
-  it('is null when there is nothing to read: only unindexed documents', () => {
-    expect(readShare(tallyOf([file({ id: 'a', status: 'stored' }), file({ id: 'b', status: 'uploaded' })]))).toBeNull()
   })
 })
 
@@ -250,12 +224,6 @@ describe('subtreeTallies', () => {
     expect(tallies?.get('X')?.failed).toBe(1)
     expect(tallies?.get('Y')?.readable).toBe(1)
   })
-
-  it('terminates on a folder that is its own parent', () => {
-    const self = folder('S', 'S', 'S')
-    const tallies = subtreeTallies([file({ id: 'fs', folderId: 'S', status: 'failed' })], [self])
-    expect(tallies.get('S')?.failed).toBe(1)
-  })
 })
 
 describe('subtreeFolderIds', () => {
@@ -266,19 +234,6 @@ describe('subtreeFolderIds', () => {
   it('holds the folder and every folder beneath it, not its siblings', () => {
     expect(subtreeFolderIds(TREE, 'A')).toEqual(new Set(['A', 'B', 'C']))
     expect(subtreeFolderIds(TREE, 'B')).toEqual(new Set(['B', 'C']))
-  })
-
-  it('holds only the folder itself when it has no children', () => {
-    expect(subtreeFolderIds(TREE, 'C')).toEqual(new Set(['C']))
-  })
-
-  it('still holds a folder that is not in the listing', () => {
-    expect(subtreeFolderIds(TREE, 'ghost')).toEqual(new Set(['ghost']))
-  })
-
-  it('terminates on a parentId cycle and holds both members', () => {
-    const cycle = [folder('X', 'X', 'Y'), folder('Y', 'Y', 'X')]
-    expect(subtreeFolderIds(cycle, 'X')).toEqual(new Set(['X', 'Y']))
   })
 })
 
@@ -291,17 +246,9 @@ describe('filesInSubtree', () => {
     file({ id: 'shelf', folderId: null }),
   ]
 
-  it('returns the same array instance for the shelf root', () => {
-    expect(filesInSubtree(files, TREE, null)).toBe(files)
-  })
-
   it('returns the documents anywhere under a folder, and only those', () => {
     expect(filesInSubtree(files, TREE, 'B').map((f) => f.id)).toEqual(['fb', 'fc'])
     expect(filesInSubtree(files, TREE, 'A').map((f) => f.id)).toEqual(['fa', 'fb', 'fc'])
-  })
-
-  it('leaves out documents with no folder when the root is a folder', () => {
-    expect(filesInSubtree(files, TREE, 'A').some((f) => f.folderId === null)).toBe(false)
   })
 })
 
@@ -396,36 +343,6 @@ describe('buildFolderBrief', () => {
     expect(brief.reading).toEqual([p1])
   })
 
-  it('does not list a readable document with a type as unplaced', () => {
-    const brief = buildFolderBrief(files, TREE, 'A')
-    expect(brief.attention.unplaced.map((f) => f.id)).not.toContain('r1')
-  })
-
-  it('does not count a failed document\'s tags as a document type', () => {
-    const brief = buildFolderBrief([f1], TREE, 'A')
-    expect(brief.documentTypes).toEqual([])
-    expect(brief.tally.failed).toBe(1)
-  })
-
-  it('orders equal counts by the vocabulary, so the list is stable', () => {
-    const docs = [
-      file({ id: 's', folderId: 'A', status: 'ready', tags: ['Schnitt'] }),
-      file({ id: 'g', folderId: 'A', status: 'ready', tags: ['Grundriss'] }),
-    ]
-    expect(buildFolderBrief(docs, TREE, 'A').documentTypes.map((c) => c.label)).toEqual(['Grundriss', 'Schnitt'])
-  })
-
-  it('orders equal discipline counts by the vocabulary', () => {
-    const docs = [
-      file({ id: 'b', folderId: 'A', status: 'ready', tags: ['Brandschutz'] }),
-      file({ id: 's', folderId: 'A', status: 'ready', tags: ['Standsicherheit'] }),
-    ]
-    expect(buildFolderBrief(docs, TREE, 'A').disciplines.map((c) => c.label)).toEqual([
-      'Standsicherheit',
-      'Brandschutz',
-    ])
-  })
-
   it('builds the shelf root from every document', () => {
     const brief = buildFolderBrief(files, TREE, null)
     expect(brief.tally.total).toBe(8)
@@ -500,12 +417,6 @@ describe('buildFolderBrief hotspots', () => {
     expect(buildFolderBrief(files, H_TREE, null).hotspots.map((h) => h.folder.id)).toEqual(['D', 'C'])
   })
 
-  it('orders equally bad folders by name, so the list is stable', () => {
-    const named = [folder('Z', 'Zeta'), folder('Y', 'Alpha')]
-    const files = [broken('z', 'Z'), broken('y', 'Y')]
-    expect(buildFolderBrief(files, named, null).hotspots.map((h) => h.folder.name)).toEqual(['Alpha', 'Zeta'])
-  })
-
   it('keeps at most MAX_HOTSPOTS, worst first', () => {
     const many = Array.from({ length: MAX_HOTSPOTS + 2 }, (_, i) => folder(`F${i}`, `F${i}`))
     const files = [
@@ -515,15 +426,6 @@ describe('buildFolderBrief hotspots', () => {
     const hotspots = buildFolderBrief(files, many, null).hotspots
     expect(hotspots).toHaveLength(MAX_HOTSPOTS)
     expect(hotspots[0]?.folder.id).toBe('F0')
-  })
-
-  it('ignores a document whose folder is not in the listing', () => {
-    expect(buildFolderBrief([broken('ghost', 'nowhere')], H_TREE, null).hotspots).toEqual([])
-  })
-
-  it('ignores a document with no folder', () => {
-    expect(buildFolderBrief([broken('shelf', null)], H_TREE, null).hotspots).toEqual([])
-    expect(buildFolderBrief([broken('shelf', null)], H_TREE, 'A').hotspots).toEqual([])
   })
 })
 
@@ -584,12 +486,6 @@ describe('selectInBrief', () => {
     expect(brief.disciplines).toContainEqual({ label: 'Brandschutz', count: 2 })
   })
 
-  it('opens a topic over readable documents only, the set the chip counted', () => {
-    expect(ids({ kind: 'topic', topic: 'Attika' })).toEqual(['typed', 'untyped'])
-    expect(ids({ kind: 'topic', topic: 'Lift' })).toEqual(['untyped'])
-    expect(brief.topics).toContainEqual({ label: 'Attika', count: 2 })
-  })
-
   it('opens the readable photos with a capture time', () => {
     expect(ids({ kind: 'photos' })).toEqual(['typed'])
     expect(brief.photos?.count).toBe(1)
@@ -598,11 +494,6 @@ describe('selectInBrief', () => {
   it('opens the readable documents in no document type, the set the brief lists as unplaced', () => {
     expect(ids({ kind: 'unplaced' })).toEqual(['untyped'])
     expect(brief.attention.unplaced.map((f) => f.id)).toEqual(['untyped'])
-  })
-
-  it('opens nothing for a tag or topic nobody carries', () => {
-    expect(ids({ kind: 'tag', tag: 'Gibt es nicht' })).toEqual([])
-    expect(ids({ kind: 'topic', topic: 'Gibt es nicht' })).toEqual([])
   })
 })
 

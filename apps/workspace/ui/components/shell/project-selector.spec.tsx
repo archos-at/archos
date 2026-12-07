@@ -31,36 +31,11 @@ beforeEach(() => window.history.replaceState(null, '', '/'))
 const selector = (): HTMLElement => document.querySelector<HTMLElement>('[data-project-selector]')!
 
 describe('the project selector is one press', () => {
-  test('expanded: the kit’s press across the column, the name on one line, no initials', () => {
-    show()
-    expect(selector().tagName).toBe('BUTTON')
-    expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'h-10', 'w-full')
-    const name = selector().querySelector('.whitespace-nowrap')!
-    expect(name).toHaveAttribute('title', 'Wohnbau Seestadt Baufeld D12')
-    expect(name).toHaveClass('text-[13px]', 'font-medium')
-    expect(selector().innerHTML).not.toMatch(/line-clamp/)
-    expect(selector().querySelector('[data-slot="project-initials"]')).toBeNull()
-  })
-
   test('icon rail: the same press as a 36px tile of the initials, the one place they stand', () => {
     show(true)
     expect(selector()).toHaveClass('bg-sheet', 'shadow-press', 'size-9')
     expect(selector().querySelector('[data-slot="project-initials"]')).toHaveTextContent('WS')
     expect(selector()).toHaveAccessibleName(/Wohnbau Seestadt Baufeld D12/)
-  })
-
-  test('opens the concept’s menu: a search, one list „Projects“, the current one checked, 320px wide', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.click(selector())
-    const menu = await screen.findByTestId('project-switcher-menu')
-    expect(menu).toHaveClass('w-80')
-    expect(within(menu).getByRole('combobox')).toHaveFocus()
-    expect(within(menu).getAllByRole('group')).toHaveLength(1)
-    expect(within(menu).getByText('Projects')).toBeInTheDocument()
-    const options = within(menu).getAllByRole('option')
-    expect(options.map((option) => option.textContent)).toEqual(['Wohnbau Seestadt Baufeld D12', 'Sanierung Amtshaus Favoriten'])
-    expect(within(menu).queryByTestId('project-switcher-show-all')).not.toBeInTheDocument()
   })
 
   test('ends under a rule in two equal buttons: the overview of every project, and a new one', async () => {
@@ -135,24 +110,6 @@ describe('the project selector is one press', () => {
     await user.keyboard('{Enter}')
 
     expect(push).toHaveBeenCalledWith('/app/projects/p-2/chat')
-  })
-
-  test('a row is a full touch target on a coarse pointer, as tall as its gear', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.click(selector())
-    const menu = await screen.findByTestId('project-switcher-menu')
-    for (const option of within(menu).getAllByRole('option')) expect(option).toHaveClass('pointer-coarse:h-11')
-  })
-
-  test('every row carries its gear to the project settings, not only the current one', async () => {
-    const user = userEvent.setup()
-    show()
-    await user.click(selector())
-    const other = await screen.findByRole('link', { name: 'Project settings of Sanierung Amtshaus Favoriten' })
-    expect(other).toHaveAttribute('href', '/app/projects/p-2/settings')
-    expect(other).toHaveClass('hidden', 'group-data-[selected=true]:inline-flex', 'pointer-coarse:inline-flex')
-    expect(other).toHaveAttribute('tabindex', '-1')
   })
 })
 

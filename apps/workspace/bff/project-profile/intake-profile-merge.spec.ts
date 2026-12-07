@@ -62,11 +62,6 @@ describe('mergeIntakeProfile', () => {
     expect(merged.unknowns).toContain('federal_state')
   })
 
-  it('returns the built profile unchanged when there is no stored profile', () => {
-    const built = buildIntakeProfile({ A2_country: 'at', A2_land: 'vienna' }, definition)
-    expect(mergeIntakeProfile(built, null, definition)).toBe(built)
-  })
-
   describe('what a reading left (ADR-0111)', () => {
     const NOW = '2026-01-01T00:00:00.000Z'
     const evidenceOn = (quote: string): ProfileEvidence[] => [

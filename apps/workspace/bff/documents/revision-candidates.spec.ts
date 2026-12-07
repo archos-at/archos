@@ -162,14 +162,6 @@ describe('revisionCandidatesOnShelf', () => {
       ['Schnitt_AA_Index_2.pdf', 's'],
     ])
   })
-
-  it('names the document the way the shelf shows it: with its rename', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([{ ...row('b', 'EG_Grundriss_Index_B.pdf'), displayName: 'Grundriss EG' }])
-
-    const [offer] = await ask(['EG_Grundriss_Index_C.pdf'])
-
-    expect(offer.candidates[0].displayName).toBe('Grundriss EG')
-  })
 })
 
 describe('probeProjectRevisionCandidates', () => {

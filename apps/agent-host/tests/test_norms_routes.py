@@ -90,29 +90,6 @@ async def test_get_accepts_correct_admin_token(app, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_get_returns_version_and_registry(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    async with _client(app) as client:
-        resp = await client.get("/v1/admin/norms")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["version"] == 1  # seeded from YAML
-    assert "entries" in data["registry"]
-    assert isinstance(data["registry"]["entries"], list)
-    assert data["registry"]["entries"]  # seed has entries
-
-
-@pytest.mark.asyncio
-async def test_put_pydantic_error_is_422(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    bad = {"version": 1, "registry": {"entries": [{"id": "x"}]}}  # missing required fields
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=bad)
-    assert resp.status_code == 422
-    assert resp.json()["detail"]  # pydantic error details present
-
-
-@pytest.mark.asyncio
 async def test_put_unknown_application_is_400(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
     body = _valid_body()

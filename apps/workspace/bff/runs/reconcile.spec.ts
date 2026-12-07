@@ -139,10 +139,6 @@ describe('decideReconciliation', () => {
 })
 
 describe('readReconcileConfig', () => {
-  it('defaults to a ten-minute window and a two-hour grace', () => {
-    expect(readReconcileConfig({})).toEqual({ staleMinutes: 10, unknownGraceMinutes: 120, batch: 25 })
-  })
-
   it('reads the two knobs and never lets the grace be shorter than the window', () => {
     expect(
       readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '15', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '60' }),

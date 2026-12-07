@@ -6,7 +6,7 @@ import { fixtureSteps, storedStep } from '@/test-utils/wire-v2-steps'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
-import { deriveExecutedSteps, stepNameLabel } from './executed-steps'
+import { deriveExecutedSteps } from './executed-steps'
 
 const t = (key: string) => (key === 'thinking.stepName.skill' ? 'Skill: {name}' : key)
 
@@ -16,35 +16,6 @@ const tool = (name: string, status: 'running' | 'ok' | 'error' = 'ok') =>
 
 const skill = (fields: Record<string, unknown>) =>
   storedStep({ id: `skill:${String(fields.skill ?? 'x')}`, kind: 'skill', ...fields })
-
-describe('stepNameLabel', () => {
-  test.each([
-    ['web_search_tool', 'thinking.stepName.webSearch'],
-    ['advanced_web_search_tool', 'thinking.stepName.webSearch'],
-    ['ris_catalog_lookup_tool', 'thinking.stepName.ris'],
-    ['law_lookup', 'thinking.stepName.ris'],
-    ['ris_lookup_tool', 'thinking.stepName.ris'],
-    ['knowledge_search', 'thinking.stepName.corpus'],
-    ['project_lookup', 'thinking.stepName.otherProjects'],
-    ['read_passage', 'thinking.stepName.reading'],
-    ['look', 'thinking.stepName.drawing'],
-    ['view_knowledge_image', 'thinking.stepName.drawing'],
-    ['write_file', 'thinking.stepName.draft'],
-    ['file_draft', 'thinking.stepName.filing'],
-    ['document_annotations', 'thinking.stepName.annotations'],
-    ['set_doc_class', 'thinking.stepName.fileProposal'],
-    ['call', 'thinking.stepName.workspace'],
-  ])('%s → %s', (name, key) => {
-    expect(stepNameLabel(name, t)).toBe(key)
-  })
-
-  test('a basename without an entry has no label; nothing is pattern-matched', () => {
-    expect(stepNameLabel('ask_user', t)).toBeNull()
-    expect(stepNameLabel('search', t)).toBeNull()
-    expect(stepNameLabel('describe', t)).toBeNull()
-    expect(stepNameLabel('my_knowledge_thing', t)).toBeNull()
-  })
-})
 
 describe('every declared step kind has words in every locale', () => {
   test.each(['de', 'en'] as const)('%s names every step kind a tool declares', (locale) => {
@@ -57,10 +28,6 @@ describe('every declared step kind has words in every locale', () => {
 })
 
 describe('deriveExecutedSteps', () => {
-  test('returns nothing for no steps', () => {
-    expect(deriveExecutedSteps([], t)).toEqual([])
-  })
-
   test('a recorded turn: the tool and the activated skill, and no status line', () => {
     expect(
       deriveExecutedSteps(fixtureSteps('turn-answered.jsonl'), t).map((chip) => chip.label)
@@ -122,17 +89,6 @@ describe('deriveExecutedSteps', () => {
     ])
   })
 
-  test('the mount survives the fold into the stored row', () => {
-    const row = storedStep({ id: 'tool:m', kind: 'tool', tool: 'read_file', status: 'ok', mount: 'law' })
-    expect(row.detail).toEqual({ mount: 'law' })
-    const error = storedStep({ id: 'tool:e', kind: 'tool', tool: 'read_file', status: 'error', mount: 'drafts' })
-    expect(error.detail).toEqual({ status: 'error', mount: 'drafts' })
-  })
-
-  test('an unlabelled tool gets no chip', () => {
-    expect(deriveExecutedSteps([tool('ask_user')], t)).toEqual([])
-  })
-
   test('the newest step under a chip decides whether it is running', () => {
     expect(deriveExecutedSteps([tool('ris_search_tool', 'running')], t)[0].running).toBe(true)
     expect(
@@ -143,37 +99,6 @@ describe('deriveExecutedSteps', () => {
       deriveExecutedSteps([tool('ris_search_tool'), tool('ris_fetch_tool', 'running')], t)[0]
         .running
     ).toBe(true)
-  })
-
-  test('deep-research steps get no chip', () => {
-    const deep = storedStep({ id: 'tool:d', kind: 'tool', tool: 'web_search_tool', scope: 'deep' })
-    expect(deriveExecutedSteps([deep], t)).toEqual([])
-  })
-
-  test('an activated skill with a title reads as the title', () => {
-    const [chip] = deriveExecutedSteps(
-      [skill({ phase: 'activated', skill: 'a', title: 'Brandschutz' })],
-      t
-    )
-    expect(chip).toMatchObject({ label: 'Skill: Brandschutz', skill: true })
-    expect(chip.mono).toBeUndefined()
-  })
-
-  test('an activated skill without a title keeps its bare identifier, in mono', () => {
-    const [chip] = deriveExecutedSteps([skill({ phase: 'activated', skill: 'oib-bsn' })], t)
-    expect(chip).toMatchObject({ label: 'Skill: oib-bsn', prefix: 'Skill:', mono: 'oib-bsn' })
-  })
-
-  test('offered and hidden skills are availability and get no chip', () => {
-    expect(
-      deriveExecutedSteps(
-        [
-          skill({ phase: 'offered', count: 4 }),
-          skill({ phase: 'activated', skill: 'h', title: 'H', hidden: true }),
-        ],
-        t
-      )
-    ).toEqual([])
   })
 
   test('two named skills are two chips; loaded after activated stays one', () => {

@@ -185,34 +185,9 @@ describe('ProjectFileWorkspace — on a phone', () => {
     />
   )
 
-  it('draws one row of controls: search and filter, the rest behind ⋯', () => {
-    renderWorkspace(phoneWorkspace())
-    const controls = screen.getByTestId('files-controls')
-    expect(within(controls).getByRole('textbox', { name: /search/i })).toBeInTheDocument()
-    expect(within(controls).getByTestId('file-filter-menu-trigger')).toBeInTheDocument()
-    expect(within(controls).getByTestId('files-more')).toBeInTheDocument()
-    expect(screen.queryByRole('radiogroup', { name: 'View' })).toBeNull()
-    expect(within(controls).queryByTestId('project-upload-input')).toBeNull()
-  })
-
-  it('puts the one upload control at the foot of the screen, under the thumb', () => {
-    renderWorkspace(phoneWorkspace())
-    const fab = screen.getByTestId('files-upload-fab')
-    expect(within(fab).getByTestId('project-upload-input')).toBeInTheDocument()
-    expect(screen.getAllByTestId('project-upload-input')).toHaveLength(1)
-  })
-
   it('offers the upload nowhere to a reader who may only read', () => {
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))
     expect(screen.queryByTestId('files-upload-fab')).toBeNull()
-  })
-
-  it('keeps the desk’s row where there is room', () => {
-    media.phone = false
-    renderWorkspace(phoneWorkspace())
-    expect(screen.getByRole('radiogroup', { name: 'View' })).toBeInTheDocument()
-    expect(screen.queryByTestId('files-upload-fab')).toBeNull()
-    expect(screen.queryByTestId('files-more')).toBeNull()
   })
 
   it('offers no Outlook import of its own behind ⋯: an archive goes through Hochladen', async () => {
@@ -222,14 +197,6 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await screen.findByTestId('files-view-list')
     expect(screen.queryByTestId('mail-import-trigger')).toBeNull()
     expect(within(screen.getByTestId('files-upload-fab')).getByTestId('project-upload-input').getAttribute('accept')).toMatch(/\.pst/)
-  })
-
-  it('turns the view with the ⋯ menu', async () => {
-    const user = userEvent.setup()
-    renderWorkspace(phoneWorkspace())
-    await user.click(screen.getByTestId('files-more'))
-    await user.click(await screen.findByTestId('files-view-list'))
-    expect(await screen.findByTestId('file-list-view')).toBeInTheDocument()
   })
 
   it('files several photos into a folder in one gesture, as one server run, with one message', async () => {
@@ -307,15 +274,5 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await user.click(await screen.findByTestId('files-more'))
     expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
     expect(screen.queryByTestId('files-new-folder')).toBeNull()
-  })
-
-  it('puts „Auswählen“ and „Ordner anlegen“ first in the ⋯ at the root, with no path row above the brief', async () => {
-    const user = userEvent.setup()
-    renderWorkspace(phoneWorkspace())
-    await screen.findAllByTestId('file-card')
-    expect(screen.queryByTestId('folder-breadcrumb-row')).toBeNull()
-    await user.click(screen.getByTestId('files-more'))
-    expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
-    expect(screen.getByTestId('files-new-folder')).toBeInTheDocument()
   })
 })

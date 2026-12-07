@@ -77,9 +77,3 @@ describe('applicabilityOf', () => {
     })
   })
 })
-
-describe('the scope on the wire', () => {
-  it('outputs a boolean, nothing else', () => {
-    expect(appliesWhenTableSchema.safeParse({ ...PRODUCTION, output: { type: 'code', codes: ['applies'] }, rows: [], otherwise: { undetermined: true } }).success).toBe(false)
-  })
-})

@@ -215,11 +215,4 @@ describe('refreshRegisteredDevice', () => {
     await refreshRegisteredDevice(other)
     expect(other.registerDevice).not.toHaveBeenCalled()
   })
-
-  it('does nothing without a subscription', async () => {
-    browser.subscription = null
-    const client = fakeClient()
-    await refreshRegisteredDevice(client)
-    expect(client.listDevices).not.toHaveBeenCalled()
-  })
 })

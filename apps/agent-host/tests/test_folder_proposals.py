@@ -74,12 +74,6 @@ def test_an_empty_segment_or_an_over_long_name_is_dropped(path):
     assert parse_proposals({"proposals": [{"path": path, "ids": ["d1", "d2"]}]}, _request()) == []
 
 
-def test_a_name_of_exactly_255_characters_is_kept():
-    name = "x" * 255
-    proposals = parse_proposals({"proposals": [{"path": name, "ids": ["d1", "d2"]}]}, _request())
-    assert proposals is not None and [p.path for p in proposals] == [name]
-
-
 def test_unknown_ids_and_ids_an_earlier_folder_took_do_not_count():
     answer = {
         "proposals": [

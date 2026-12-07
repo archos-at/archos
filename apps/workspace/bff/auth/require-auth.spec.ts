@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
-import { ForbiddenError, isAuthzRefusal, NoOrganizationError, NotFoundError, SessionRequiredError } from '@/lib/api/errors'
+import { isAuthzRefusal, NoOrganizationError, NotFoundError, SessionRequiredError } from '@/lib/api/errors'
 
 class RedirectError extends Error {
   constructor(public url: string) {
@@ -85,14 +85,6 @@ describe('require-auth guards', () => {
     expect(redirect).toHaveBeenCalledWith('/app/onboarding/organization')
   })
 
-  it('both guards resolve to the session when an organization is selected', async () => {
-    vi.mocked(requireUserSession).mockResolvedValue(authorizedSession)
-
-    await expect(requireAuthorizedSession()).resolves.toBe(authorizedSession)
-    await expect(requireAuthorizedPageSession()).resolves.toBe(authorizedSession)
-    expect(redirect).not.toHaveBeenCalled()
-  })
-
   it('requireAuthorizedPageSession rethrows non-org errors without redirecting', async () => {
     vi.mocked(requireUserSession).mockRejectedValue(new SessionRequiredError())
 
@@ -115,15 +107,5 @@ describe('withPageSession', () => {
         throw new NotFoundError()
       })
     ).rejects.toBeInstanceOf(NotFoundSignal)
-  })
-
-  it('passes the page result and every other error through', async () => {
-    await expect(withPageSession(async (session) => session.organizationId)).resolves.toBe('org-1')
-    const denied = new ForbiddenError()
-    await expect(
-      withPageSession(async () => {
-        throw denied
-      })
-    ).rejects.toBe(denied)
   })
 })

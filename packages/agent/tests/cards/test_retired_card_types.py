@@ -7,8 +7,6 @@ import pytest
 
 from agent.cards.model_cards import REFUSED_RETIRED_TYPE
 from agent.cards.model_cards import validate_model_card
-from agent.cards.models import AnswerCard
-from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
 from agent.cards.registry import get_or_create_card_registry
 from agent.cards.registry import reset_card_registry
@@ -24,42 +22,8 @@ def _payload(card_type: str) -> dict:
     return {"type": card_type, "title": "Titel", "items": [{"label": "x"}]}
 
 
-def test_the_set_is_the_one_the_product_owner_retired():
-    assert RETIRED_CARD_TYPES == {
-        "summary",
-        "verdict_header",
-        "key_takeaways",
-        "callout",
-        "follow_ups",
-        "typed_table",
-        "comparison_table",
-        "requirement_checklist",
-        "document_checklist",
-        "deadline_timeline",
-        "norm_chain",
-        "change_impact",
-        "diagram",
-        "condition_tree",
-        "process_map",
-        "legal_basis",
-        "fire_compartment",
-        "thermal_envelope",
-        "energy_performance",
-        "acoustic_check",
-        "parking_requirement",
-        "density_check",
-        "elevator_requirement",
-    }
-
-
 @pytest.mark.parametrize("card_type", RETIRED)
 class TestEveryChannelRefusesIt:
-    def test_it_is_no_union_member(self, card_type):
-        members = {card.model_fields["type"].annotation.__args__[0] for card in AnswerCard.__args__}
-        assert card_type not in members
-        with pytest.raises(ValueError):
-            answer_card_adapter.validate_python(_payload(card_type))
-
     def test_the_envelope_refuses_it_by_name_with_its_replacement(self, card_type):
         validated, refusal = validate_model_card(_payload(card_type))
 

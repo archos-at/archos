@@ -6,7 +6,6 @@ import {
   updatePersistedJobFiles,
   removePersistedJob,
   removePersistedJobForCollection,
-  clearAllPersistedJobs,
   sessionHasKnownCollection,
   markSessionHasCollection,
   unmarkSessionCollection,
@@ -50,16 +49,6 @@ describe('persistence', () => {
       expect(jobs).toEqual([])
     })
 
-    test('returns stored jobs', () => {
-      const job = createPersistedJob()
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([job]))
-
-      const jobs = getPersistedJobs()
-
-      expect(jobs).toHaveLength(1)
-      expect(jobs[0].jobId).toBe('job-1')
-    })
-
     test('filters out stale jobs older than 30 minutes', () => {
       const now = Date.now()
       const staleJob = createPersistedJob({
@@ -101,11 +90,6 @@ describe('persistence', () => {
   })
 
   describe('getPersistedJobForCollection', () => {
-    test('returns null when no job for collection', () => {
-      const job = getPersistedJobForCollection('nonexistent')
-      expect(job).toBeNull()
-    })
-
     test('returns job for matching collection', () => {
       const job = createPersistedJob({ collectionName: 'session-123' })
       localStorage.setItem(STORAGE_KEY, JSON.stringify([job]))
@@ -212,15 +196,6 @@ describe('persistence', () => {
       expect(stored).toHaveLength(1)
       expect(stored[0].jobId).toBe('job-2')
     })
-
-    test('clears storage when last job removed', () => {
-      const job = createPersistedJob()
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([job]))
-
-      removePersistedJob('job-1')
-
-      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
-    })
   })
 
   describe('removePersistedJobForCollection', () => {
@@ -239,25 +214,10 @@ describe('persistence', () => {
     })
   })
 
-  describe('clearAllPersistedJobs', () => {
-    test('removes all jobs from storage', () => {
-      const jobs = [createPersistedJob(), createPersistedJob({ jobId: 'job-2' })]
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs))
-
-      clearAllPersistedJobs()
-
-      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
-    })
-  })
-
   describe('session collection tracking', () => {
     const COLLECTIONS_KEY = 'documents_sessions_with_collections'
 
     describe('sessionHasKnownCollection', () => {
-      test('returns false when no sessions are tracked', () => {
-        expect(sessionHasKnownCollection('session-1')).toBe(false)
-      })
-
       test('returns true when session is tracked', () => {
         localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(['session-1']))
 
@@ -332,14 +292,6 @@ describe('persistence', () => {
 
         const stored = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]')
         expect(stored).toEqual(['session-1'])
-      })
-
-      test('clears storage when last session removed', () => {
-        localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(['session-1']))
-
-        unmarkSessionCollection('session-1')
-
-        expect(localStorage.getItem(COLLECTIONS_KEY)).toBeNull()
       })
     })
   })

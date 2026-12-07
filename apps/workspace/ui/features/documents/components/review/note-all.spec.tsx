@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@/test-utils'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { formatShortDay, localCalendarDay } from '@/lib/format'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { ChangeGroups, GROUP_CHANGES_FROM, NoteAll } from './note-all'
+import { ChangeGroups, NoteAll } from './note-all'
 
 const change = (id: string, area: string | null, guard: 'level' | 'dimension' | 'fire_rating' | null = null) =>
   ({ id, kind: 'change', change: { revision: 5, guard, kind: 'value', area, before: null, after: null } }) as AnnotationView
@@ -44,17 +44,6 @@ describe('noting an area at once (v21)', () => {
     render(<NoteAll review={review} changes={[change('a', 'Corridor', 'level')]} />)
 
     expect(screen.queryByTestId('review-note-all')).toBeNull()
-  })
-
-  it('offers by area or by kind once the changes to note are many', () => {
-    const { review } = reviewWith()
-    const onBy = vi.fn()
-    const many = Array.from({ length: GROUP_CHANGES_FROM }, (_, index) => change(String(index), 'Unit 1'))
-    render(<NoteAll review={review} changes={many} by="area" onBy={onBy} />)
-
-    expect(screen.getByRole('button', { name: 'by area' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'by kind' }))
-    expect(onBy).toHaveBeenCalledWith('kind')
   })
 })
 

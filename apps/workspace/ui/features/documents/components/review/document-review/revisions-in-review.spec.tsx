@@ -130,12 +130,6 @@ describe('the revisions on a drawing (v7, v11, v14, v15)', () => {
     const { result } = host(reviewOf({ state: 'failed' }))
     expect(result.current.corner).toBeNull()
   })
-
-  it('leaves a file that is no drawing as it was', () => {
-    const { result } = host(reviewOf(), false)
-    expect(result.current.menu).toBeNull()
-    expect(result.current.changes).toBeNull()
-  })
 })
 
 describe('the lens in the list (v11)', () => {

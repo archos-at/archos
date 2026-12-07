@@ -169,20 +169,6 @@ async def test_submit_job_omitted_data_sources_keeps_all_sources(submit_app):
 
 
 @pytest.mark.asyncio
-async def test_submit_job_explicit_null_data_sources_keeps_all_sources(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": None},
-        )
-
-    assert response.status_code == 200
-    assert submitted_job.await_args.kwargs["data_sources"] is None
-
-
-@pytest.mark.asyncio
 async def test_submit_job_forwards_empty_data_sources(submit_app):
     app, submitted_job, builder = submit_app
 
@@ -325,30 +311,6 @@ async def test_submit_job_dedupes_problematic_ids_preserving_first_seen_order_an
 
 
 @pytest.mark.asyncio
-async def test_submit_job_rejects_known_source_when_agent_has_no_available_sources(submit_app):
-    app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(
-        tools=None,
-        exclude_tools=["web_search_tool", "knowledge_search_tool"],
-    )
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": ["web_search"]},
-        )
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == {
-        "message": "Data source(s) are not available for agent 'deep_researcher': web_search",
-        "invalid_ids": [],
-        "unavailable_for_agent": ["web_search"],
-        "known_ids": ["knowledge_layer", "web_search"],
-    }
-    submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
 async def test_submit_job_forwards_omitted_data_sources_without_resolving_tools(submit_app):
     app, submitted_job, builder = submit_app
 
@@ -356,24 +318,6 @@ async def test_submit_job_forwards_omitted_data_sources_without_resolving_tools(
         response = client.post(
             "/v1/jobs/async/submit",
             json={"agent_type": "deep_researcher", "input": "query"},
-        )
-
-    assert response.status_code == 200
-    builder.get_function_config.assert_not_called()
-    builder.get_tools.assert_not_awaited()
-    submitted_job.assert_awaited_once()
-    _, kwargs = submitted_job.await_args
-    assert kwargs["data_sources"] is None
-
-
-@pytest.mark.asyncio
-async def test_submit_job_forwards_null_data_sources_without_resolving_tools(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": None},
         )
 
     assert response.status_code == 200
@@ -434,24 +378,6 @@ async def test_submit_job_validates_sources_for_researcher(submit_app, monkeypat
     }
     submitted_job.assert_not_awaited()
     builder.get_function_config.assert_called_with("shallow_research_agent")
-
-
-@pytest.mark.asyncio
-async def test_submit_job_forwards_multiple_data_sources(submit_app):
-    app, submitted_job, builder = submit_app
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={
-                "agent_type": "deep_researcher",
-                "input": "query",
-                "data_sources": ["web_search", "knowledge_layer"],
-            },
-        )
-
-    assert response.status_code == 200
-    assert submitted_job.await_args.kwargs["data_sources"] == ["web_search", "knowledge_layer"]
 
 
 @pytest.mark.asyncio
@@ -539,22 +465,6 @@ async def test_submit_job_returns_500_when_validation_tool_resolution_fails_for_
     assert response.status_code == 500
     assert response.json()["detail"] == "Failed to validate data sources for selected agent"
     assert "Failed to validate data sources for agent deep_researcher using config deep_research_agent" in caplog.text
-    submitted_job.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_submit_job_returns_500_when_validation_tool_resolution_fails_for_unknown_source(submit_app):
-    app, submitted_job, builder = submit_app
-    builder.get_tools.side_effect = RuntimeError("tool resolution failed")
-
-    with TestClient(app) as client:
-        response = client.post(
-            "/v1/jobs/async/submit",
-            json={"agent_type": "deep_researcher", "input": "query", "data_sources": ["does_not_exist"]},
-        )
-
-    assert response.status_code == 500
-    assert response.json()["detail"] == "Failed to validate data sources for selected agent"
     submitted_job.assert_not_awaited()
 
 

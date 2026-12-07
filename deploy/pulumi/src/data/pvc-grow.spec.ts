@@ -75,11 +75,6 @@ describe("growing a StatefulSet's volume on deploy", () => {
     liveSize = "2e11"; // exponent form, larger than 100Gi: no growth, no failure
     expect((await grow("100Gi")).spec.resources.requests.storage).toBe("2e11");
   });
-
-  it("takes over a field a hand-run kubectl patch owns", async () => {
-    const patch = await grow("30Gi");
-    expect(patch.metadata.annotations["pulumi.com/patchForce"]).toBe("true");
-  });
 });
 
 describe("quantityBytes", () => {

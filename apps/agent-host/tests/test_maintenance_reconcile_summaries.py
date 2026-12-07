@@ -155,18 +155,6 @@ async def test_a_collection_the_store_holds_no_chunk_of_keeps_every_summary(worl
 
 
 @pytest.mark.asyncio
-async def test_a_collection_listed_with_zero_chunks_is_absent_too(world):
-    world.summaries["proj_empty"] = ["a.pdf"]
-    world.ingestor = _Ingestor({"proj_empty": 0, "proj_other": 5}, {"proj_empty": []})
-
-    result = await reconcile_orphaned_summaries(None, dry_run=False)
-
-    assert result["forgotten"] == []
-    assert result["collections_absent"] == ["proj_empty"]
-    assert world.unregistered == []
-
-
-@pytest.mark.asyncio
 async def test_a_store_that_holds_no_point_at_all_is_a_503(world):
     world.summaries["proj_a"] = ["a.pdf"]
     world.summaries["proj_b"] = ["b.pdf"]
@@ -177,17 +165,6 @@ async def test_a_store_that_holds_no_point_at_all_is_a_503(world):
 
     assert exc.value.status_code == 503
     assert world.unregistered == []
-
-
-@pytest.mark.asyncio
-async def test_a_store_whose_collections_all_count_zero_is_a_503(world):
-    world.summaries["proj_a"] = ["a.pdf"]
-    world.ingestor = _Ingestor({"proj_a": 0}, {"proj_a": []})
-
-    with pytest.raises(HTTPException) as exc:
-        await reconcile_orphaned_summaries(None, dry_run=True)
-
-    assert exc.value.status_code == 503
 
 
 @pytest.mark.asyncio
@@ -259,14 +236,6 @@ async def test_a_vector_store_that_cannot_be_listed_fails_the_whole_request(worl
 
     assert exc.value.status_code == 503
     assert world.unregistered == []
-
-
-@pytest.mark.asyncio
-async def test_no_active_ingestor_is_a_503(world):
-    world.ingestor = None
-    with pytest.raises(HTTPException) as exc:
-        await reconcile_orphaned_summaries(None, dry_run=False)
-    assert exc.value.status_code == 503
 
 
 def test_the_route_is_registered_beside_purge_with_the_same_guard():

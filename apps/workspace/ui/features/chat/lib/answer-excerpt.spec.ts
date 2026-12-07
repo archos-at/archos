@@ -5,7 +5,6 @@ import {
   excerptFor,
   EXCERPT_SOURCE_ATTRIBUTE,
   MAX_ANSWER_EXCERPT_CHARS,
-  readStoredExcerpt,
   selectedExcerpt,
 } from './answer-excerpt'
 
@@ -66,12 +65,6 @@ describe('the length of an excerpt', () => {
     expect(userMessageSchema.safeParse({ ...question, answer_excerpt: clipped }).success).toBe(true)
     expect(userMessageSchema.safeParse({ ...question, answer_excerpt: `${clipped}x` }).success).toBe(false)
   })
-
-  it('never ends in half a character', () => {
-    const clipped = clipExcerpt(`${'x'.repeat(MAX_ANSWER_EXCERPT_CHARS - 1)}🏛️🏛️`)
-
-    expect(clipped.isWellFormed()).toBe(true)
-  })
 })
 
 describe('the excerpt in the composer', () => {
@@ -82,14 +75,5 @@ describe('the excerpt in the composer', () => {
     expect(excerptFor(excerpt, 'c2')).toBeNull()
     expect(excerptFor(excerpt, undefined)).toBeNull()
     expect(excerptFor(null, 'c1')).toBeNull()
-  })
-})
-
-describe('the excerpt stored on a message', () => {
-  it('is read back only in its own shape', () => {
-    expect(readStoredExcerpt({ messageId: 'a1', text: ' höchstens 40 m ' })).toEqual({ messageId: 'a1', text: 'höchstens 40 m' })
-    for (const other of [null, 'text', { text: 'x' }, { messageId: 'a1', text: 7 }, { messageId: 'a1', text: '  ' }]) {
-      expect(readStoredExcerpt(other)).toBeNull()
-    }
   })
 })

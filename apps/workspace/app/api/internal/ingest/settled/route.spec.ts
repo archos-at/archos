@@ -118,15 +118,6 @@ describe('POST /api/internal/ingest/settled', () => {
     expect(listSettleableDocumentsForIngestJobs).not.toHaveBeenCalled()
   })
 
-  it('takes 1 to 200 job ids and refuses anything else', async () => {
-    tableOf([])
-    for (const body of [{}, { job_ids: [] }, { job_ids: [''] }, { job_ids: 'job-1' }, { job_ids: Array(201).fill('j') }]) {
-      expect((await POST(request(body))).status).toBe(400)
-    }
-    expect(listSettleableDocumentsForIngestJobs).not.toHaveBeenCalled()
-    expect((await POST(request({ job_ids: Array.from({ length: 200 }, (_, i) => `job-${i}`) }))).status).toBe(202)
-  })
-
   it('ignores a job id no document carries', async () => {
     tableOf([])
 

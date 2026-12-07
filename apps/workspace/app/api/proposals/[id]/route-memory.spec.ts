@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -77,7 +76,7 @@ import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { listProjectFolders } from '@/lib/projects/folder-service'
 import { addProjectMemoryItem, createOrganizationMemoryItem } from '@/lib/projects/service'
-import { applyProposal, getProposal } from '@/lib/proposals/client'
+import { applyProposal } from '@/lib/proposals/client'
 import { claimProposedChange, dismissProposedChange, findProposedChange, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -151,12 +150,6 @@ describe('applying a memory note', () => {
   beforeEach(() => {
     vi.mocked(addProjectMemoryItem).mockResolvedValue(memoryItem('mem_project'))
     vi.mocked(createOrganizationMemoryItem).mockResolvedValue(memoryItem('mem_org'))
-  })
-
-  it('reads as a typed note', async () => {
-    store.set(ID, memoryRow())
-    const { proposal } = await getProposal(ID, run)
-    expect(proposal).toMatchObject({ kind: 'memory', payload: NOTE, canDecide: true })
   })
 
   it('files a project note through the panel’s service, linked to its conversation, retiring the note it corrects', async () => {

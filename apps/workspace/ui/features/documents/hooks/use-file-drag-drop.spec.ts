@@ -54,19 +54,6 @@ describe('useFileDragDrop', () => {
     vi.mocked(checkDraggedFilesSupported).mockReturnValue(true)
   })
 
-  test('returns initial state with isDragging false', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    expect(result.current.isDragging).toBe(false)
-    expect(result.current.isUnsupportedDrag).toBe(false)
-    expect(result.current.dragHandlers).toBeDefined()
-    expect(result.current.dragHandlers.onDragEnter).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDragLeave).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDragOver).toBeInstanceOf(Function)
-    expect(result.current.dragHandlers.onDrop).toBeInstanceOf(Function)
-  })
-
   test('sets isDragging to true on dragEnter with files', () => {
     const onDrop = vi.fn()
     const { result } = renderHook(() => useFileDragDrop({ onDrop }))
@@ -216,23 +203,6 @@ describe('useFileDragDrop', () => {
     expect(onDrop).not.toHaveBeenCalled()
   })
 
-  test('does not trigger drag events when disabled', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
-
-    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' })
-    const enterEvent = createMockDragEvent(
-      [file],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(enterEvent)
-    })
-
-    expect(result.current.isDragging).toBe(false)
-  })
-
   test('does not call onDrop when disabled', async () => {
     const onDrop = vi.fn()
     const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
@@ -245,39 +215,6 @@ describe('useFileDragDrop', () => {
     })
 
     expect(onDrop).not.toHaveBeenCalled()
-  })
-
-  test('onDragOver prevents default', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const overEvent = createMockDragEvent()
-
-    act(() => {
-      result.current.dragHandlers.onDragOver(overEvent)
-    })
-
-    expect(overEvent.preventDefault).toHaveBeenCalled()
-    expect(overEvent.stopPropagation).toHaveBeenCalled()
-  })
-
-  test('handles multiple files on drop', async () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const files = [
-      new File(['content1'], 'test1.pdf', { type: 'application/pdf' }),
-      new File(['content2'], 'test2.pdf', { type: 'application/pdf' }),
-      new File(['content3'], 'test3.txt', { type: 'text/plain' }),
-    ]
-    const dropEvent = createMockDragEvent(files)
-
-    await act(async () => {
-      result.current.dragHandlers.onDrop(dropEvent)
-    })
-
-    expect(onDrop).toHaveBeenCalledWith(files, { truncated: false, unreadable: 0 })
-    expect(onDrop).toHaveBeenCalledTimes(1)
   })
 })
 

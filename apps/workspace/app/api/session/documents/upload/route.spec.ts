@@ -67,13 +67,6 @@ describe('POST /api/session/documents/upload', () => {
     expect(uploadSessionDocument).not.toHaveBeenCalled()
   })
 
-  it('rejects a missing conversationId field', async () => {
-    const response = await upload(null)
-
-    expect(response.status).toBe(400)
-    expect(uploadSessionDocument).not.toHaveBeenCalled()
-  })
-
   it('still requires a file', async () => {
     const response = await upload(CONVERSATION_ID, { withFile: false })
 

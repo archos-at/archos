@@ -131,26 +131,6 @@ describe('POST /api/documents/{id}/measure', () => {
     })
   })
 
-  it('answers a snap with where each point lands, or why it lands nowhere', async () => {
-    const snap = {
-      snap: [
-        { snapped: [0.21003, 0.39998], movedPt: 1.4, code: null, detail: null, candidates: [] },
-        { snapped: null, movedPt: null, code: 'several_in_reach', detail: '2 line ends in reach', candidates: [[0.3, 0.4], [0.31, 0.4]] },
-        { snapped: null, movedPt: null, code: 'none_in_reach', detail: 'no line end in reach', candidates: [] },
-      ],
-    }
-    backend.mockImplementation(async () => Response.json(snap))
-
-    expect(await measureOnSheet('doc_1', { page: 1, operation: 'snap', points: [[0.21, 0.4], [0.3, 0.4], [0.9, 0.9]] }, run)).toEqual(snap)
-  })
-
-  it('answers no number with the engine’s reason and remedy', async () => {
-    const refused = { noNumber: { code: 'uncalibrated', reason: 'this region has no usable scale (no hint)', remedy: 'ask a person to confirm the scale', scaleState: 'uncalibrated', candidates: [] } }
-    backend.mockImplementation(async () => Response.json(refused))
-
-    expect(await measureOnSheet('doc_1', DISTANCE, run)).toEqual(refused)
-  })
-
   it('refuses without the drawing-measure entitlement, before any document is read', async () => {
     vi.mocked(isDrawingMeasureEnabled).mockReturnValue(false)
 

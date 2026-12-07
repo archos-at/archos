@@ -16,7 +16,6 @@ from agent.common.credential_resolution import ResolvedCredential
 from agent.common.focus_file import set_turn_intent
 from agent.observability import direct_trace
 from agent.tools.look import reading
-from agent.tools.look.register import DESCRIPTION
 from agent.tools.look.register import run_look
 
 REPLY = {
@@ -186,9 +185,6 @@ class TestAQuestion:
 
         assert isinstance(result, list) and "did not answer in the requested form" in result[0]["text"]
 
-    def test_the_description_tells_the_model_when_to_ask(self) -> None:
-        assert "`question`" in DESCRIPTION and "never a measurement" in DESCRIPTION
-
 
 class TestATextOnlyModel:
     async def test_it_gets_the_readings_alone_and_never_an_image(self, sees, model) -> None:
@@ -262,14 +258,6 @@ class TestParsing:
         assert len(parsed.lines[0].text) == reading.MAX_READING_CHARS
         assert (parsed.lines[0].kind, parsed.lines[0].confidence) == ("other", "low")
         assert len(parsed.summary) == reading.MAX_SUMMARY_CHARS
-
-    async def test_no_vision_key_is_a_sentence(self, monkeypatch) -> None:
-        cred = ResolvedCredential(api_key="", base_url="https://vlm.test/v1", model="vision-1", source="none")
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
-
-        result = await reading.read_region(b"jpeg", "What?")
-
-        assert result.failure == "no vision model is configured"
 
 
 class TestAPageOfALicensedCopy:

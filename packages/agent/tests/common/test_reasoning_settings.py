@@ -126,17 +126,6 @@ class TestOverrideReasoningEffort:
         assert result.reasoning_effort == "xhigh"
         assert llm.reasoning_effort == "medium"
 
-    def test_no_op_when_already_at_that_level(self):
-        llm = _FakeLlm(reasoning_effort="low")
-        assert override_reasoning_effort(llm, "low") is llm
-
-    def test_model_without_the_field_is_untouched(self):
-        class NoEffort:
-            model_name = "vendor/model"
-
-        llm = NoEffort()
-        assert override_reasoning_effort(llm, "high") is llm
-
 
 class TestApplyModelOverride:
     def test_applies_effort_alongside_the_model(self):

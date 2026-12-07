@@ -1,7 +1,6 @@
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
-import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
 import { FIXTURE_DEVICES, pushFixture } from './fixtures'
 import { NotificationSettingsView } from './notification-settings'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -10,12 +9,6 @@ describe('NotificationSettingsView', () => {
   test('draws nothing where the deployment sends no notifications', () => {
     const { container } = render(<NotificationSettingsView push={pushFixture({ phase: 'off' })} />)
     expect(container).toBeEmptyDOMElement()
-  })
-
-  test('says what is happening while it reads', () => {
-    render(<NotificationSettingsView push={pushFixture({ phase: 'loading' })} />)
-    expect(screen.getByText('Notifications')).toBeInTheDocument()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
   test.each([
@@ -88,19 +81,6 @@ describe('NotificationSettingsView', () => {
     expect(updatePreferences).toHaveBeenLastCalledWith({ categories: { activity: true } })
     await userEvent.click(screen.getByRole('switch', { name: 'Show content on the lock screen' }))
     expect(updatePreferences).toHaveBeenLastCalledWith({ showContent: false })
-  })
-
-  test('reflects stored choices', () => {
-    render(
-      <NotificationSettingsView
-        push={pushFixture({
-          devices: FIXTURE_DEVICES,
-          preferences: { showContent: false, categories: { ...DEFAULT_PUSH_PREFERENCES.categories, requests: false } },
-        })}
-      />
-    )
-    expect(screen.getByRole('switch', { name: 'Requests to you' })).not.toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Show content on the lock screen' })).not.toBeChecked()
   })
 
   test('says so when an action failed', () => {

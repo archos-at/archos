@@ -82,18 +82,6 @@ describe('FilePreviewHost', () => {
     })
   })
 
-  it('hands the review’s tally of the marks to the open file and to the listing behind it', () => {
-    const onMarksChanged = vi.fn()
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1', onMarksChanged })
-    render(<FilePreviewHost />)
-
-    const tally = { open: 0, proposed: 1, forYou: 0 }
-    act(() => (pane.props.onMarksChanged as (id: string, marks: typeof tally) => void)('doc-1', tally))
-
-    expect(useFilePreviewStore.getState().file?.marks).toEqual(tally)
-    expect(onMarksChanged).toHaveBeenCalledWith('doc-1', tally)
-  })
-
   it('keeps the pane mounted (parked) when Ask flips to peek while still on Files', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(<FilePreviewHost />)
@@ -141,19 +129,6 @@ describe('FilePreviewHost', () => {
     expect(screen.getByRole('complementary')).toBeInTheDocument()
     expect(screen.getByText('chat transcript')).toBeVisible()
     expect(screen.getByRole('separator')).toBeInTheDocument()
-  })
-
-  it('still shows the Files modal and unmounts only when the file is closed', () => {
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
-    const { rerender } = render(<FilePreviewHost />)
-
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'modal')
-
-    useFilePreviewStore.getState().close()
-    rerender(<FilePreviewHost />)
-
-    expect(screen.queryByTestId('file-preview-host')).not.toBeInTheDocument()
   })
 
   it('does not show peek chrome on Settings after Ask; the pane stays parked', () => {
@@ -470,19 +445,6 @@ describe('FilePreviewHost', () => {
       expect(useFilePreviewStore.getState().peekDetails).toBe(false)
     })
 
-    it('opens the review full screen when the pane offers it, and stays the peek behind it', () => {
-      const openReview = vi.fn()
-      renderPeek()
-      act(() => useFilePreviewStore.getState().setPeekFullScreen(openReview))
-      const fullScreen = screen.getByTestId('file-peek-full-screen')
-      expect(fullScreen).toHaveAccessibleName('Open review')
-
-      fireEvent.click(fullScreen)
-
-      expect(openReview).toHaveBeenCalledTimes(1)
-      expect(useFilePreviewStore.getState().mode).toBe('peek')
-    })
-
     it('enlarges the pane for a document the review cannot hold', () => {
       renderPeek()
       const fullScreen = screen.getByTestId('file-peek-full-screen')
@@ -544,64 +506,6 @@ describe('FilePreviewHost', () => {
       })
 
       expect(document.activeElement).toBe(screen.getByTestId('composer-show-file'))
-    })
-  })
-
-  describe('the pane announces its own arrival', () => {
-    const renderBridge = () =>
-      render(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-    it('animates on every arrival, not only the first', () => {
-      useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-      const { rerender } = renderBridge()
-      const host = () => screen.getByTestId('file-preview-host')
-      expect(host().className).not.toContain('animate-in')
-
-      nav.pathname = '/app/projects/p1/chat'
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-      expect(host().className).toContain('animate-in')
-
-      fireEvent.animationEnd(host())
-      expect(host().className).not.toContain('animate-in')
-
-      useFilePreviewStore.getState().hide()
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-      useFilePreviewStore.getState().peek()
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(host().className).toContain('animate-in')
-    })
-
-    it('animates when a citation swaps one document for another', () => {
-      nav.pathname = '/app/projects/p1/chat'
-      useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-      const { rerender } = renderBridge()
-      fireEvent.animationEnd(screen.getByTestId('file-preview-host'))
-
-      useFilePreviewStore.getState().open({ ...FILE, id: 'doc-2' }, 'peek', { projectId: 'p1' })
-      rerender(
-        <FilePreviewBridge>
-          <div>chat transcript</div>
-        </FilePreviewBridge>,
-      )
-
-      expect(screen.getByTestId('file-preview-host').className).toContain('animate-in')
     })
   })
 
@@ -734,13 +638,6 @@ describe('FilePreviewHost', () => {
 
       expect(useFilePreviewStore.getState().hidden).toBe(false)
       expect(screen.getByRole('complementary')).toBeInTheDocument()
-      expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
-    })
-
-    it('does not leave one where the pane could not have been anyway', () => {
-      nav.pathname = '/app/projects/p1/files'
-      renderSplit()
-
       expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
     })
   })

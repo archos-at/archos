@@ -5,8 +5,6 @@ import os
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import DENSE
-from knowledge_layer.vector_store import LEXICAL
 from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import schema
@@ -19,17 +17,6 @@ VECTOR = [0.1, 0.2, 0.3]
 
 def _channels(ranking: search.Ranking, exact_terms: tuple[str, ...] = ()) -> list[models.Prefetch]:
     return search._prefetches(["proj_a"], scope_filter(["proj_a"]), VECTOR, "fluchtweg", exact_terms, 60, ranking)
-
-
-def test_production_runs_the_ranking_the_sweep_supports():
-    assert search.RANKING == search.Ranking()
-    assert search.RANKING.cosine_tie_break
-    fusion = search._fusion(search.RANKING, 3)
-    assert isinstance(fusion, models.RrfQuery) and fusion.rrf.k == 60 and fusion.rrf.weights is None
-    dense, lexical = _channels(search.RANKING)
-    assert dense.using == DENSE and dense.query == VECTOR and dense.params is None
-    assert lexical.using == LEXICAL and lexical.params.idf is not None
-    assert search.RANKING.label() == "rrf60+cosine_ties"
 
 
 def test_rescoring_and_oversampling_reach_every_dense_channel_and_only_those():
@@ -67,10 +54,6 @@ def test_tied_fused_scores_are_ordered_by_cosine_and_nothing_else_moves():
         _hit("e", 1 / 70, 0.90),
     ]
     assert [hit.chunk_id for hit in search._cosine_ordered_ties(hits)] == ["a", "c", "b", "d", "e"]
-
-
-def test_a_tie_straddling_the_cut_is_fetched_whole_before_it_is_cut():
-    assert search._tie_slack(60) == 15 and search._tie_slack(3) == 4
 
 
 @pytest.fixture

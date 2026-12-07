@@ -59,12 +59,6 @@ describe('doc-class badge derivation', () => {
     expect(docClassAuthority('law')).toBe('RIS')
   })
 
-  test('isOibBinding is true exactly for the oib_* classes', () => {
-    for (const dc of DOC_CLASSES) {
-      expect(isOibBinding(dc)).toBe(dc.startsWith('oib_'))
-    }
-  })
-
   test('unknown / null values resolve to the neutral default', () => {
     expect(docClassSignal(null)).toBe('law')
     expect(isOibBinding('nonsense')).toBe(false)

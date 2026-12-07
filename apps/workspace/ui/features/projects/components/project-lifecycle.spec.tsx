@@ -109,16 +109,6 @@ describe('ProjectStatusBanner', () => {
     expect(statusPuts(fetchMock)).toEqual([{ status: 'active' }])
     expect(refresh).toHaveBeenCalled()
   })
-
-  test('renders nothing for an active project, or outside one', () => {
-    const { container } = render(
-      <CurrentProjectProvider value={project({ status: 'active', closedAt: null, lifecycle: ACTIVE })}>
-        <ProjectStatusBanner />
-      </CurrentProjectProvider>
-    )
-    expect(container).toBeEmptyDOMElement()
-    expect(render(<ProjectStatusBanner />).container).toBeEmptyDOMElement()
-  })
 })
 
 describe('ProjectLifecycleCard', () => {

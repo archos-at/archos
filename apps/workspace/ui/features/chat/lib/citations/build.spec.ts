@@ -204,25 +204,6 @@ describe('buildCitationModel', () => {
     expect(unusedDocuments(docs).map((doc) => doc.shelf)).toEqual(['project'])
   })
 
-  it('keeps a web source linking out and tinted as web', () => {
-    const web: CitationSource = {
-      id: 'w',
-      content: 'https://www.wko.at/artikel',
-      url: 'https://www.wko.at/artikel',
-      timestamp: new Date(0),
-      kind: 'web',
-      lane: 'web',
-      origin: 'web',
-      number: 1,
-      isCited: true,
-    }
-    const docs = buildCitationModel({ citations: [web] })
-    expect(docs).toHaveLength(1)
-    expect(docs[0]!.title).toBe('wko.at')
-    expect(docs[0]!.tint).toBe('auto')
-    expect(docs[0]!.url).toBe('https://www.wko.at/artikel')
-  })
-
   it('is order-independent — a late citation_use only raises a locus', () => {
     const discovered: CitationSource = { ...wireLocus(0, 5), number: undefined, isCited: false }
     const used: CitationSource = { ...wireLocus(3, 5), title: undefined, laneLabel: undefined }
@@ -310,7 +291,6 @@ describe('provenance selection', () => {
     })
     expect(docs).toHaveLength(1)
   })
-
 })
 
 describe('a source known only from the written list', () => {

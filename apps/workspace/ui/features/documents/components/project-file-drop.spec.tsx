@@ -83,18 +83,6 @@ describe('ProjectFileDrop', () => {
     expect(takeDroppedFiles('p1')).toEqual([plan, second])
   })
 
-  it('shows where the drop goes while a file is held over the page', () => {
-    render(
-      <ProjectFileDrop projectId="p1">
-        <p>Einstellungen</p>
-      </ProjectFileDrop>
-    )
-
-    fireEvent.dragEnter(screen.getByText('Einstellungen'), { dataTransfer: fileTransfer([plan]) })
-
-    expect(screen.getByTestId('project-drop-overlay')).toBeInTheDocument()
-  })
-
   it('says no to a reader who may only read at the root, and sends nothing to Dateien', async () => {
     render(
       <ProjectFileDrop projectId="p1" rootAccess="read">

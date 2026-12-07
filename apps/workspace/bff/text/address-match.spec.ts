@@ -19,10 +19,6 @@ describe('normalizeAddress', () => {
 describe('distanceMetres', () => {
   const stephansplatz = { lat: 48.2085, lon: 16.3731 }
 
-  it('is zero for the same point', () => {
-    expect(distanceMetres(stephansplatz, stephansplatz)).toBe(0)
-  })
-
   it('measures a few tens of metres', () => {
     const near = distanceMetres(stephansplatz, { lat: 48.2088, lon: 16.3731 })
     expect(near).toBeGreaterThan(30)

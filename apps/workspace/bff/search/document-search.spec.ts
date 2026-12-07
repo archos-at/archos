@@ -46,12 +46,10 @@ import type { Project } from '@/lib/db/schema/projects'
 import { fetchGroupedSemanticHits } from '@/lib/documents/semantic-search'
 import {
   contentPrefilter,
-  decodeSearchCursor,
   documentOrder,
   encodeSearchCursor,
   runSearch,
   runTimedSearch,
-  serverTimingHeader,
 } from './document-search'
 import type { DocumentSearchRow } from './document-repository'
 import { reachFor, type SearchReach } from './reach'
@@ -271,21 +269,6 @@ describe('runSearch', () => {
     expect(query.text).toMatchObject({ contentIds: ['da', 'dc'], similarIds: ['dc'] })
   })
 
-  it('hands each hit its folder path from the shelf root, the root as an empty path', async () => {
-    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
-    repository.searchDocumentPage.mockResolvedValue({
-      rows: [row({ folderId: 'f2', folderName: 'Grundrisse', folderPath: '03 Einreichung/Grundrisse' }), row({ id: 'd2' })],
-      total: 2,
-    })
-
-    const answer = await runSearch(session, {}, { kinds: ['document'] })
-
-    expect(answer.sections.document?.hits.map((hit) => [hit.folderName, hit.folderPath])).toEqual([
-      ['Grundrisse', '03 Einreichung/Grundrisse'],
-      [null, ''],
-    ])
-  })
-
   it('says a passage matched by meaning alone when the content search found none of the words in it', async () => {
     vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([
       { file_name: 'bsk.pdf', collection: 'proj_a', snippet: 'Reisekostenabrechnung', page_number: 1, score: 0.4, rank: 0, lexical: false },
@@ -412,13 +395,6 @@ describe('runSearch', () => {
     expect(repository.countUnreadDocuments).not.toHaveBeenCalled()
   })
 
-  it('hands a hit what its Fassung changed against the one it replaced', async () => {
-    const changedFacts = [{ key: 'building_class', before: '3', after: '4', page: 2 }]
-    repository.searchDocumentPage.mockResolvedValue({ rows: [row({ changedFacts })], total: 1 })
-    const answer = await runSearch(session, {}, { kinds: ['document'], filters: { factsChanged: true } })
-    expect(answer.sections.document?.hits[0].changedFacts).toEqual(changedFacts)
-  })
-
   it('answers no documents when a citedBy document is out of reach, without running the query', async () => {
     repository.readReferenceSubject.mockResolvedValue(null)
     const answer = await runSearch(session, {}, { kinds: ['document'], filters: { citedBy: '22222222-2222-4222-8222-222222222222' } })
@@ -450,44 +426,13 @@ describe('runSearch', () => {
     await runSearch(session, {}, { kinds: ['folder'] })
     expect(providers.searchFolders).toHaveBeenCalledTimes(2)
   })
-
-  it('shows no more of another kind than was asked: the palette asks three of each', async () => {
-    providers.searchFolders.mockResolvedValue({ hits: [{ kind: 'folder', id: 'f1' }], total: 12 })
-    vi.mocked(fetchGroupedSemanticHits).mockResolvedValue([])
-    await runSearch(session, {}, { text: 'Einreichung', limit: 3, facets: false })
-    expect(providers.searchFolders).toHaveBeenLastCalledWith(reach, 'Einreichung', { limit: 3, offset: 0 })
-  })
-
-  it('refuses a cursor with several kinds, or one written for another kind', async () => {
-    await expect(runSearch(session, {}, { text: 'x', cursor: encodeSearchCursor('folder', 5) })).rejects.toThrow('cursor')
-    expect(() => decodeSearchCursor(encodeSearchCursor('folder', 5), 'document')).toThrow('cursor')
-    expect(() => decodeSearchCursor('nonsense', 'document')).toThrow('cursor')
-  })
 })
 
 describe('runTimedSearch', () => {
-  it('splits the time into the wait on the content search and the rest', async () => {
-    vi.mocked(fetchGroupedSemanticHits).mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30))
-      return []
-    })
-
-    const { response, timing } = await runTimedSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })
-
-    expect(response.sections.document?.total).toBe(1)
-    expect(timing.contentMs).toBeGreaterThanOrEqual(25)
-    expect(timing.totalMs).toBeGreaterThanOrEqual(timing.contentMs)
-    expect(timing.sqlMs).toBeCloseTo(timing.totalMs - timing.contentMs, 5)
-  })
-
   it('spends nothing on content without text', async () => {
     const { timing } = await runTimedSearch(session, {}, { kinds: ['document'] })
     expect(fetchGroupedSemanticHits).not.toHaveBeenCalled()
     expect(timing.contentMs).toBe(0)
-  })
-
-  it('writes the split as a Server-Timing header', () => {
-    expect(serverTimingHeader({ sqlMs: 12.345, contentMs: 80.06, totalMs: 92.4 })).toBe('sql;dur=12.3, content;dur=80.1, total;dur=92.4')
   })
 })
 

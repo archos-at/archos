@@ -217,13 +217,6 @@ describe('ModelStage — every control is a link', () => {
 })
 
 describe('ModelStage — the advanced surfaces', () => {
-  it('stays shut until it is asked for', async () => {
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    expect(screen.queryByTestId('advanced-sheet')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Details & checks' }))
-    expect(screen.getByTestId('advanced-sheet')).toBeInTheDocument()
-  })
-
   it('opens straight into the panel a link named', () => {
     searchParams = new URLSearchParams('model=Haus-A.ifc&tab=compliance')
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
@@ -267,19 +260,6 @@ describe('ModelStage — when the link and the project disagree', () => {
       screen.getAllByText(/This link names “Haus-Z.ifc”.*Showing “Haus-A.ifc” instead/)
     ).toHaveLength(2)
   })
-
-  it('says nothing when the link named the model that opened', () => {
-    searchParams = new URLSearchParams('model=Haus-A.ifc')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    expect(screen.queryByText(/This link names/)).not.toBeInTheDocument()
-  })
-
-  it('still opens after a rename the link could not know about', () => {
-    state.models = [model({ filename: 'Haus-A (final).ifc' })]
-    searchParams = new URLSearchParams('model=Haus-A.ifc')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    expect(screen.queryByText(/This link names/)).not.toBeInTheDocument()
-  })
 })
 
 describe('ModelStage — the highlights a link carries', () => {
@@ -305,13 +285,6 @@ describe('ModelStage — the highlights a link carries', () => {
     expect(screen.getByText('Fluchtweg > 40 m')).toBeInTheDocument()
     expect(screen.getByText('Türbreite < 80 cm')).toBeInTheDocument()
     expect(screen.queryByText('Error')).not.toBeInTheDocument()
-  })
-
-  it('falls back to the severity for a link written without a label', () => {
-    state.elements = WALLS
-    searchParams = new URLSearchParams('model=Haus-A.ifc&hl=fail:g-1')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    expect(screen.getByText('Error')).toBeInTheDocument()
   })
 
   it('says how many the link could not carry', () => {

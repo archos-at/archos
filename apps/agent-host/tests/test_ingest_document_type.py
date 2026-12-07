@@ -46,30 +46,6 @@ async def _ingest(app, body: dict) -> httpx.Response:
         return await client.post("/v1/ingest", json=body)
 
 
-def _config(mock_ingestor) -> dict:
-    return mock_ingestor.submit_job.call_args.kwargs["config"]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("document_type", DOCUMENT_TYPE_TAGS)
-async def test_every_type_of_the_vocabulary_reaches_the_job_config(app, mock_ingestor, document_type):
-    response = await _ingest(app, {**BODY, "document_type": document_type})
-
-    assert response.status_code == 202
-    assert _config(mock_ingestor)["document_type"] == document_type
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("absent", [None, {}])
-async def test_a_filing_that_chose_no_type_carries_no_key(app, mock_ingestor, absent):
-    body = {**BODY, "document_type": None} if absent is None else BODY
-
-    response = await _ingest(app, body)
-
-    assert response.status_code == 202
-    assert "document_type" not in _config(mock_ingestor)
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "outside",

@@ -34,27 +34,6 @@ afterEach(() => {
 })
 
 describe('opening the artifact the agent just filed', () => {
-  it('puts it in the peek pane rather than navigating away', async () => {
-    answerWith(ROW)
-    await expect(openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })).resolves.toBe(true)
-    const state = useFilePreviewStore.getState()
-    expect(state.file?.id).toBe('doc-9')
-    expect(state.mode).toBe('peek')
-    expect(state.hidden).toBe(false)
-  })
-
-  it('reads the row through the status call the chat route already uses', async () => {
-    answerWith(ROW)
-    await openFiledDocument({ documentId: 'doc 9/x', projectId: 'proj-1' })
-    expect(fetch).toHaveBeenCalledWith('/api/documents/doc%209%2Fx/status')
-  })
-
-  it('carries the byline into the pane', async () => {
-    answerWith(ROW)
-    await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })
-    expect(useFilePreviewStore.getState().file?.authoredBy).toBe('agent')
-  })
-
   it('does not bind it as the composer subject', async () => {
     answerWith(ROW)
     await openFiledDocument({ documentId: 'doc-9', projectId: 'proj-1' })

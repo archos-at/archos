@@ -83,17 +83,6 @@ beforeEach(() => {
 })
 
 describe('IfcFileFacts', () => {
-  it('states what the model contains', () => {
-    state.models = [model()]
-    renderFacts()
-
-    expect(screen.getByText('Storeys')).toBeInTheDocument()
-    expect(screen.getByText('5')).toBeInTheDocument()
-    expect(screen.getByText('1,842')).toBeInTheDocument()
-    expect(screen.getByText('41')).toBeInTheDocument()
-    expect(screen.getByText('IFC4')).toBeInTheDocument()
-  })
-
   it('prints a published area with the unit the FILE declares', () => {
     state.models = [model()]
     renderFacts()

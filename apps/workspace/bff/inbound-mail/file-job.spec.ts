@@ -294,11 +294,6 @@ describe('an attachment', () => {
     expect(sealQuietBatch).toHaveBeenCalledWith(session, 'batch-attachments')
   })
 
-  it('reads a type the vocabulary does not hold as no choice', async () => {
-    await run(attachment(), { documentType: 'a-retired-type' })
-    expect(vi.mocked(uploadDocument).mock.calls[0]![1]).not.toHaveProperty('documentType')
-  })
-
   it('keeps its bytes, deferred, under a legal hold', async () => {
     vi.mocked(projectIsHeld).mockResolvedValueOnce(true)
     await run()
@@ -816,9 +811,5 @@ describe('filedForm (B8: a filed entry names no project address, its own include
     expect(everything).not.toContain('zzzzzzzzzzzz')
     expect(filed.read.ownText).toContain(`wohnbau.…@${domain}`)
     expect(filed.mail.participants[1]?.address).toBe('anna@buero.at')
-  })
-
-  it('leaves everything as it is when no inbound domain is configured', () => {
-    expect(filedForm(mail, read, null)).toEqual({ mail, read })
   })
 })

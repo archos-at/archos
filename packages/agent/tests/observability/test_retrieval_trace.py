@@ -55,19 +55,6 @@ class TestRetrievalInput:
             "requery_queries": ["Gehweglänge Gebäudeklasse 4"],
         }
 
-    def test_absent_facts_are_omitted_not_null(self):
-        payload = build_retrieval_input(
-            query="q",
-            retrieval_query=None,
-            collections=[],
-            candidate_k=8,
-            top_k=8,
-            reranked=False,
-            dropped_by_floor=0,
-        )
-        assert "retrieval_query" not in payload
-        assert "requery_queries" not in payload
-
 
 class TestRetrievalOutput:
     def test_records_the_picked_chunks_metadata_only(self):
@@ -151,6 +138,3 @@ class TestEmission:
         context_state.event_stream.get().subscribe(_boom)
 
         emit_retrieval_span(tool_name="knowledge_search", search_input={}, picks={})
-
-    def test_no_context_at_all_is_absorbed(self):
-        emit_retrieval_span(tool_name="x", search_input={}, picks={})

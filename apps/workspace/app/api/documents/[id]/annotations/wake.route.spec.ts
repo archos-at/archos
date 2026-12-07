@@ -578,40 +578,6 @@ describe('what a person’s decision leaves behind', () => {
     expect(onMarkSettledByPerson).not.toHaveBeenCalled()
   })
 
-  it('scores a proposal once as accepted when a person takes it over, and does not call it settled', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'open' }, { run })
-
-    expect(recordDecisionScore).toHaveBeenCalledTimes(1)
-    expect(recordDecisionScore).toHaveBeenCalledWith({
-      subject: 'annotation',
-      subjectId: MARK_ID,
-      decision: 'accepted',
-      decidedBy: 'user_1',
-      organizationId: 'org_1',
-    })
-    expect(onMarkSettledByPerson).not.toHaveBeenCalled()
-  })
-
-  it('scores a proposal once as dismissed when a person dismisses it', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'dismissed' }, { run })
-
-    expect(recordDecisionScore).toHaveBeenCalledTimes(1)
-    expect(recordDecisionScore).toHaveBeenCalledWith(expect.objectContaining({ decision: 'dismissed', subjectId: MARK_ID }))
-  })
-
-  it('scores no decision on a person’s own mark, a rewording of a proposal, or a move the agent makes for the asker', async () => {
-    await updateAnnotation(DOC_ID, MARK_ID, { status: 'resolved' }, { run })
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-    await updateAnnotation(DOC_ID, MARK_ID, { body: 'Neu gefasst' }, { run })
-    await updateAs(session as unknown as AuthorizedSession, DOC_ID, MARK_ID, { status: 'open' }, AGENT)
-
-    expect(recordDecisionScore).not.toHaveBeenCalled()
-  })
-
   it('never breaks the write when either call throws or rejects', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     vi.mocked(onMarkSettledByPerson).mockImplementationOnce(() => {

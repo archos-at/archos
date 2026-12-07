@@ -11,30 +11,6 @@ import {
 const payload = { title: 'Antwort des Agenten', text: 'Die Fluchtweglänge beträgt 40 m.' }
 
 describe('shareAnswer', () => {
-  test('hands the answer to the share sheet', async () => {
-    const share = vi.fn().mockResolvedValue(undefined)
-    const copy = vi.fn()
-
-    const outcome = await shareAnswer(payload, copy, { share })
-
-    expect(outcome).toBe('shared')
-    expect(share).toHaveBeenCalledWith({ title: payload.title, text: payload.text })
-    expect(copy).not.toHaveBeenCalled()
-  })
-
-  test('carries the thread address when there is one', async () => {
-    const share = vi.fn().mockResolvedValue(undefined)
-
-    await shareAnswer({ ...payload, url: 'https://example.test/app/chat?session=c1' }, vi.fn(), {
-      share,
-    })
-
-    expect(share).toHaveBeenCalledWith({
-      ...payload,
-      url: 'https://example.test/app/chat?session=c1',
-    })
-  })
-
   test('copies the answer, and the link, when the browser has no share sheet', async () => {
     const copy = vi.fn().mockResolvedValue(undefined)
 

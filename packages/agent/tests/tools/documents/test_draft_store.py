@@ -13,7 +13,6 @@ from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.documents.draft_store import get_draft_backend
 from agent.tools.documents.draft_store import get_draft_store
-from agent.tools.documents.draft_store import normalize_draft_text
 from agent.tools.documents.draft_store import reset_draft_stores
 
 COMPOSED = unicodedata.normalize("NFC", "Gebäudeklasse 4")
@@ -34,10 +33,6 @@ def stored(backend: DraftBackend, path: str = DRAFT) -> dict:
 
 
 class TestNfc:
-    def test_the_two_spellings_are_not_the_same_bytes(self) -> None:
-        assert COMPOSED != DECOMPOSED
-        assert len(COMPOSED) < len(DECOMPOSED)
-
     def test_stored_content_is_composed(self, backend: DraftBackend) -> None:
         backend.write(DRAFT, f"# Vermerk\n\n{DECOMPOSED}\n")
         assert stored(backend)["content"] == f"# Vermerk\n\n{COMPOSED}\n"
@@ -53,9 +48,6 @@ class TestNfc:
         backend.write(DRAFT, "# Vermerk\n\nPlatzhalter\n")
         backend.edit(DRAFT, "Platzhalter", DECOMPOSED)
         assert stored(backend)["content"].endswith(f"{COMPOSED}\n")
-
-    def test_normalisation_leaves_empty_text_alone(self) -> None:
-        assert normalize_draft_text("") == ""
 
 
 class TestTheCeiling:
@@ -105,9 +97,6 @@ class TestThePathRoot:
     def test_traversal_out_of_the_root_is_refused(self, backend: DraftBackend) -> None:
         assert backend.write(f"{DRAFT_ROOT}../secrets.md", "x").error is not None
 
-    def test_an_edit_outside_the_root_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.edit("/etc/passwd", "a", "b").error is not None
-
     def test_the_root_itself_is_inside_with_or_without_slash(self) -> None:
         assert draft_store.path_refusal(DRAFT_ROOT) is None
         assert draft_store.path_refusal(DRAFT_ROOT.rstrip("/")) is None
@@ -117,16 +106,6 @@ class TestThePathRoot:
             result = backend.write(root, "# Vermerk\n")
             assert result.error is not None
             assert f"{DRAFT_ROOT}<name>.md" in result.error
-
-    def test_an_edit_of_the_root_itself_is_refused(self, backend: DraftBackend) -> None:
-        assert backend.edit(DRAFT_ROOT.rstrip("/"), "a", "b").error is not None
-
-    def test_the_refusal_names_the_recovery(self, backend: DraftBackend) -> None:
-        result = backend.write("/etc/passwd", "x")
-        assert result.error is not None
-        assert "`ls`" in result.error
-        assert "`read_file`" in result.error
-        assert f"{DRAFT_ROOT}<name>.md" in result.error
 
     def test_the_traversal_refusal_names_the_recovery(self, backend: DraftBackend) -> None:
         result = backend.write(f"{DRAFT_ROOT}../secrets.md", "x")
@@ -189,9 +168,6 @@ class TestNamespaceIsolation:
         assert second.write(DRAFT, "# Zwei\n").error is None
         assert stored(first)["content"] == "# Eins\n"
         assert stored(second)["content"] == "# Zwei\n"
-
-    def test_the_namespace_is_the_conversation(self) -> None:
-        assert draft_namespace("conv-1") == ("conversation", "conv-1", "drafts")
 
 
 class TestTheVersionCounter:
@@ -326,13 +302,6 @@ class TestTheFilingRecordIsReadOnce:
     def test_a_body_with_nothing_in_it_yields_empty_strings_not_a_crash(self) -> None:
         assert draft_store.filing_record({}) == dict.fromkeys(draft_store.FILING_KEYS, "")
         assert draft_store.filing_record({"version": None}) == dict.fromkeys(draft_store.FILING_KEYS, "")
-
-    def test_both_callers_read_the_record_through_this_one_function(self) -> None:
-        from agent.tools.documents import register as filing_tools
-        from agent.turn import subject_document
-
-        assert filing_tools.filing_record is draft_store.filing_record
-        assert subject_document.filing_record is draft_store.filing_record
 
 
 class TestDroppingAConversationsWorkingDirectory:

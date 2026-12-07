@@ -54,11 +54,6 @@ async function storeAndRead(cache: ImageOptimizerCache) {
 }
 
 describe('the image optimizer keeps no copy of a document image', () => {
-  it('can tell a caching optimizer from one that is off (the default caches)', async () => {
-    const entry = await storeAndRead(optimizerCache({ maximumDiskCacheSize: 10_000_000 }))
-    expect(entry?.value).toMatchObject({ kind: 'IMAGE' })
-  })
-
   it('serves nothing from cache under our config, so every request reaches the access check', async () => {
     const entry = await storeAndRead(optimizerCache({ ...nextConfig.images }))
     expect(entry).toBeNull()

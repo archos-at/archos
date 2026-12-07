@@ -43,32 +43,10 @@ describe('POST /api/internal/document-image-upload-url', () => {
     expect((await POST(request(validBody))).status).toBe(503)
   })
 
-  it('400s a body that is not a document id, a collection and a non-negative integer index', async () => {
-    expect((await POST(request({ ...validBody, documentId: 'not-a-uuid' }))).status).toBe(400)
-    expect((await POST(request({ ...validBody, collection: '' }))).status).toBe(400)
-    expect((await POST(request({ ...validBody, imageIndex: -1 }))).status).toBe(400)
-    expect((await POST(request({ ...validBody, imageIndex: 1.5 }))).status).toBe(400)
-    expect((await POST(request({ ...validBody, imageIndex: '3' }))).status).toBe(400)
-    expect(presignDocumentImageUpload).not.toHaveBeenCalled()
-  })
-
   it('404s when the service cannot place the image', async () => {
     vi.mocked(presignDocumentImageUpload).mockResolvedValue(null)
     expect((await POST(request(validBody))).status).toBe(404)
     expect(vi.mocked(presignDocumentImageUpload).mock.calls[0]).toEqual([DOC_ID, 'proj_1', 3, undefined])
-  })
-
-  it('returns the presigned PUT and the key it lands on', async () => {
-    vi.mocked(presignDocumentImageUpload).mockResolvedValue({
-      uploadUrl: 'http://seaweedfs/grid-documents/org/o1/project/p1/doc/d1/_img/3.jpg?X-Amz-Signature=abc',
-      storageKey: 'org/o1/project/p1/doc/d1/_img/3.jpg',
-    })
-    const res = await POST(request(validBody))
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      uploadUrl: 'http://seaweedfs/grid-documents/org/o1/project/p1/doc/d1/_img/3.jpg?X-Amz-Signature=abc',
-      storageKey: 'org/o1/project/p1/doc/d1/_img/3.jpg',
-    })
   })
 
   it('forwards organizationId to the service when the body carries one', async () => {

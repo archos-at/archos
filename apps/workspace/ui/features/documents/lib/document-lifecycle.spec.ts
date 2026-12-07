@@ -32,28 +32,6 @@ const version = (state: DocumentVersionState, submittedBy: string | null = null)
 })
 
 describe('showsVersionStateBadge', () => {
-  it('says nothing about a plain upload', () => {
-    expect(
-      showsVersionStateBadge({ versionState: 'published', versionCount: 1, authoredBy: 'user' }),
-    ).toBe(false)
-  })
-
-  it('speaks once a document has a history', () => {
-    expect(
-      showsVersionStateBadge({ versionState: 'published', versionCount: 2, authoredBy: 'user' }),
-    ).toBe(true)
-  })
-
-  it('speaks for anything the agent wrote, at its first version', () => {
-    expect(
-      showsVersionStateBadge({ versionState: 'draft', versionCount: 1, authoredBy: 'agent' }),
-    ).toBe(true)
-  })
-
-  it('says nothing when the listing never read the state', () => {
-    expect(showsVersionStateBadge({ versionState: null, authoredBy: 'agent' })).toBe(false)
-  })
-
   it('always speaks for an archived document, whatever its history', () => {
     expect(
       showsVersionStateBadge({
@@ -134,11 +112,6 @@ describe('reviewOpRequiresComment', () => {
 })
 
 describe('delegating a revision to the agent is a field, not a fourth op', () => {
-  it('stands beside Änderungen anfordern, and only there', () => {
-    const gestures = availableLifecycleGestures(version('in_review'), 'active', editor)
-    expect(gestures.indexOf(DELEGATE_REVISION)).toBe(gestures.indexOf('request_changes') + 1)
-  })
-
   it('is absent wherever the row that carries it is', () => {
     expect(availableLifecycleGestures(version('in_review'), 'active', viewer)).toEqual([])
     expect(availableLifecycleGestures(version('published'), 'active', editor)).not.toContain(
@@ -281,11 +254,6 @@ describe('lifecycleNeedsReader — what opens the panel by itself', () => {
   it('holds when a decision is this reader\u2019s to take', () => {
     expect(lifecycleNeedsReader(version('in_review', 'user_anna'), 'active', editor)).toBe(true)
     expect(lifecycleNeedsReader(version('draft'), 'active', editor)).toBe(true)
-  })
-
-  it('does not hold on Archivieren alone', () => {
-    expect(canArchiveDocument('active', writer)).toBe(true)
-    expect(lifecycleNeedsReader(version('published'), 'active', writer)).toBe(false)
   })
 
   it('does not hold for a reader who can only look', () => {

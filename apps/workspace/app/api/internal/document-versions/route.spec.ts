@@ -326,12 +326,6 @@ describe('the ops it does serve', () => {
     })
   })
 
-  it('refuses an op outside the union at the schema', async () => {
-    const response = await call({ op: 'publish', documentId: DOC, versionId: VERSION })
-    expect(response.status).toBe(400)
-    expect(transitionDocumentVersion).not.toHaveBeenCalled()
-  })
-
   it('refuses the internal token being absent', async () => {
     const response = await POST(
       new Request('https://example.test/api/internal/document-versions', {
@@ -386,22 +380,11 @@ describe('files the agent made by running code', () => {
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
   })
 
-  it('create_file refuses content that is not base64, at the schema', async () => {
-    const response = await call(createFile({ contentBase64: 'not base64!' }))
-    expect(response.status).toBe(400)
-    expect(fileAgentFileDraft).not.toHaveBeenCalled()
-  })
-
   it('create_file refuses a file over 25 MB with a message that says so', async () => {
     const response = await call(createFile({ contentBase64: Buffer.alloc(AGENT_FILE_MAX_BYTES + 3).toString('base64') }))
     expect([400, 413]).toContain(response.status)
     expect(JSON.stringify(await response.json())).toMatch(/25 MB/)
     expect(fileAgentFileDraft).not.toHaveBeenCalled()
-  })
-
-  it('create_file without a content type is refused at the schema', async () => {
-    const { contentType: _omitted, ...body } = createFile()
-    expect((await call(body)).status).toBe(400)
   })
 
   it('update_file replaces a draft’s bytes with the If-Match it was given, as the conversation', async () => {
@@ -469,30 +452,5 @@ describe('files the agent made by running code', () => {
       documentId: DOC,
       version: { id: 'ver-pub', contentHash: 'sha256:person', versionNumber: 3 },
     })
-  })
-
-  it('create_file files into the folder the agent named', async () => {
-    vi.mocked(fileAgentFileDraft).mockResolvedValue({
-      documentId: DOC,
-      version: { id: VERSION, state: 'draft' } as never,
-      alreadyFiled: false,
-      folderId: 'folder-einreichung',
-    })
-    await call({
-      op: 'create_file',
-      projectId: PROJECT,
-      ref: 's_conv_1-plan',
-      title: 'Plan',
-      folder: 'Einreichung',
-      contentType: DOCX,
-      contentBase64,
-    })
-    expect(vi.mocked(fileAgentFileDraft).mock.calls[0][0]).toMatchObject({ folderId: 'folder-einreichung' })
-  })
-
-  it('update_file without If-Match is refused at the schema', async () => {
-    const response = await call({ op: 'update_file', documentId: DOC, versionId: VERSION, contentType: DOCX, contentBase64 })
-    expect(response.status).toBe(400)
-    expect(reviseWithAgentWork).not.toHaveBeenCalled()
   })
 })

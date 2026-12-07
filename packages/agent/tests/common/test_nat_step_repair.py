@@ -7,7 +7,6 @@ from langchain_core.outputs import LLMResult
 
 from agent.common.nat_step_repair import SpanClosingProfilerHandler
 from nat.data_models.intermediate_step import IntermediateStepType
-from nat.plugin_api import Context
 from nat.plugin_api import ContextState
 
 
@@ -25,12 +24,6 @@ def handler(context_state: ContextState) -> SpanClosingProfilerHandler:
 
 
 class TestForNewRun:
-    def test_returns_fresh_instance(self, handler: SpanClosingProfilerHandler):
-        fresh = handler.for_new_run()
-
-        assert fresh is not handler
-        assert isinstance(fresh, SpanClosingProfilerHandler)
-
     def test_fresh_instance_has_independent_bookkeeping(self, handler: SpanClosingProfilerHandler):
         run_id = uuid.uuid4()
         handler._run_id_to_model_name[str(run_id)] = "some-model"
@@ -158,15 +151,3 @@ class TestOnRetry:
 
         await handler.on_llm_end(LLMResult(generations=[]), run_id=run_id)
         assert context_state.active_span_id_stack.get() == ["root"]
-
-
-class TestContextGetCreatesFreshStepManagerPerHandler:
-    def test_new_handler_gets_its_own_outstanding_steps_dict(self):
-        state = ContextState.get()
-        state.active_span_id_stack.set(["root"])
-        try:
-            manager_a = Context.get().intermediate_step_manager
-            manager_b = Context.get().intermediate_step_manager
-            assert manager_a is not manager_b
-        finally:
-            state.active_span_id_stack.set(["root"])

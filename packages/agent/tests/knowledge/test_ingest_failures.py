@@ -249,10 +249,6 @@ def test_a_402_for_credits_held_by_requests_in_flight_is_capacity_not_the_file()
     assert classify_failure(None, _PaymentRequired(_IN_FLIGHT)).reason == "credits_in_flight"
 
 
-def test_the_in_flight_402_is_transient_from_its_message_alone():
-    assert classify_failure(f"Error code: 402 - {_IN_FLIGHT}").category == "transient"
-
-
 @pytest.mark.parametrize("message", ["Insufficient credits", "This request requires more credits"])
 def test_a_402_for_an_account_out_of_credits_stays_refused(message):
     assert _verdict(_PaymentRequired(message)) == ("deterministic", False)

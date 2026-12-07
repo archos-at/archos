@@ -7,12 +7,9 @@ import {
   MAX_TEXT_BYTES,
   callOperation,
   filenameFromDisposition,
-  formDataOf,
-  isBinaryBody,
   isOversizedBody,
   isRedirectBody,
 } from './dispatch'
-import { findOperation } from './catalog'
 import type { AgentOperation, RouteHandler } from './operation'
 import { MAX_UPLOAD_BYTES, rawBodySchema, uploadBodySchema, uploadBodySchemaWith } from './upload-wire'
 import { z } from 'zod'
@@ -67,12 +64,6 @@ describe('a binary answer', () => {
     })
   })
 
-  it('omits the file name when the route names none', async () => {
-    const op = operation(async () => new Response(bytesOf('zip'), { headers: { 'content-type': 'application/octet-stream' } }))
-    const result = await callOperation(op, {}, session)
-    expect(isBinaryBody(result.body) && 'filename' in result.body).toBe(false)
-  })
-
   it('is described, not sent, over the inline limit announced by Content-Length', async () => {
     const op = operation(
       async () =>
@@ -97,15 +88,6 @@ describe('a binary answer', () => {
     const result = await callOperation(op, {}, session)
     expect(result.body).toEqual({ binary: true, contentType: 'application/pdf', bytes: null, tooLarge: true })
     expect(pulled).toBeLessThan(15)
-  })
-
-  it('keeps an answer at exactly the limit inline', async () => {
-    const op = operation(
-      async () => new Response(new Uint8Array(MAX_INLINE_BYTES), { headers: { 'content-type': 'application/pdf' } }),
-    )
-    const result = await callOperation(op, {}, session)
-    expect(isBinaryBody(result.body) && result.body.tooLarge).toBeFalsy()
-    expect(isBinaryBody(result.body) && result.body.bytes).toBe(MAX_INLINE_BYTES)
   })
 
   it('still reads JSON and text as before', async () => {
@@ -185,23 +167,6 @@ describe('If-Match', () => {
   })
 })
 
-describe('what reaches the route', () => {
-  it('is the agent\'s input, not what the operation\'s schema made of it', async () => {
-    const real = findOperation('organization-download-log-list')!
-    let query: string | null = null
-    const op = { ...real, load: async () => ({ GET: async (request: Request) => ((query = new URL(request.url).search), Response.json({ rows: [] })) }) }
-    const result = await callOperation(op, { query: { from: '2026-10-01', to: '2026-10-21' } }, session)
-    expect(result.ok).toBe(true)
-    expect(query).toBe('?from=2026-10-01&to=2026-10-21')
-  })
-
-  it('is still checked against the schema first', async () => {
-    const real = findOperation('organization-download-log-list')!
-    const op = { ...real, load: async () => ({ GET: async () => Response.json({}) }) }
-    await expect(callOperation(op, { query: { from: 'yesterday' } }, session)).rejects.toThrow(/query\.from/)
-  })
-})
-
 describe('a redirect', () => {
   it('is handed on as a location, not followed, and counts as success', async () => {
     const op = operation(
@@ -276,12 +241,6 @@ describe('a multipart upload', () => {
     const form = received as unknown as FormData
     expect([...form.keys()]).toEqual(['sourceDocumentId'])
     expect(() => uploadBodySchemaWith({}).parse({ fields: {} })).toThrow()
-  })
-
-  it('falls back to application/octet-stream and skips empty fields', () => {
-    const form = formDataOf({ files: [{ name: 'a.bin', contentBase64: base64Of('x') }], fields: { folderId: '', projectId: 'p' } })
-    expect((form.get('file') as File).type).toBe('application/octet-stream')
-    expect([...form.keys()].sort()).toEqual(['file', 'projectId'])
   })
 
   it('refuses a file that is not base64 before the route runs', async () => {

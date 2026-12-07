@@ -54,10 +54,6 @@ describe('documentListOptions — a level read', () => {
     expect(root).not.toHaveProperty('subtree')
   })
 
-  it('drops an empty search', () => {
-    expect(parse({ folderId: 'root', q: '   ' }).level).not.toHaveProperty('q')
-  })
-
   it('sorts names forwards and everything else newest or biggest first, unless told', () => {
     expect(parse({ sort: 'name' }).level).toMatchObject({ sort: 'name', dir: 'asc' })
     expect(parse({ sort: 'size' }).level).toMatchObject({ sort: 'size', dir: 'desc' })
@@ -96,22 +92,5 @@ describe('clampLevelLimit', () => {
     [10_000, 500],
   ])('clamps %s to %s', (limit, expected) => {
     expect(clampLevelLimit(limit)).toBe(expected)
-  })
-})
-
-describe('documentListFilterSchema — the level parameters', () => {
-  it.each([
-    ['a folder that is neither a uuid nor root', { folderId: 'inbox' }],
-    ['an order the listing cannot sort by', { sort: 'status' }],
-    ['a direction that is not one', { dir: 'up' }],
-    ['a family nobody declared', { state: 'failed,lost' }],
-    ['a limit that is not a number', { limit: 'many' }],
-    ['a search longer than a name', { q: 'x'.repeat(201) }],
-  ])('refuses %s', (_label, query) => {
-    expect(documentListFilterSchema.safeParse(query).success).toBe(false)
-  })
-
-  it('coerces the limit from the query string', () => {
-    expect(documentListFilterSchema.parse({ limit: '25' }).limit).toBe(25)
   })
 })

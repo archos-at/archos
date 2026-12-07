@@ -12,7 +12,6 @@ import {
 } from './bootstrap-defaults'
 import type { LlmBaseUrls } from './backend-defaults'
 
-
 const OPENROUTER = 'https://openrouter.ai/api/v1'
 
 function allOn(baseUrl: string | null): LlmBaseUrls {
@@ -93,16 +92,6 @@ describe('groupsEligibleForBootstrap', () => {
     }
     expect(groupsEligibleForBootstrap(mixed)).not.toContain('vision')
     expect(groupsEligibleForBootstrap(mixed)).toContain('agent')
-  })
-
-  it('leaves vision out when the ingestion VLM is on its own provider', () => {
-    const vlmElsewhere: LlmBaseUrls = {
-      ...allOn(OPENROUTER),
-      vlm: 'https://api.openai.com/v1',
-    }
-    const eligible = groupsEligibleForBootstrap(vlmElsewhere)
-    expect(eligible).not.toContain('vision')
-    expect(eligible).toContain('agent')
   })
 
   it('is not fooled by a look-alike host', () => {

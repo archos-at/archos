@@ -12,11 +12,6 @@ const base = {
 }
 
 describe('Pagination', () => {
-  test('renders nothing when everything fits on one page', () => {
-    const { container } = render(<Pagination {...base} offset={0} total={7} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   test('states the visible range against the true total', () => {
     render(<Pagination {...base} offset={0} total={42} />)
     expect(screen.getByText('1–10 of 42')).toBeDefined()

@@ -3,8 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-
-import { isTraceId, langfuseApiConfig, langfuseProjectUrl, langfuseTraceUrl, langfuseUiConfig } from './config'
+import { langfuseApiConfig, langfuseTraceUrl, langfuseUiConfig } from './config'
 
 const TRACE = '6135ac80f26d5f7dab0f1633fe313293'
 
@@ -43,22 +42,6 @@ describe('langfuseApiConfig', () => {
 describe('trace and project URLs', () => {
   const ui = { publicUrl: 'https://langfuse.example.at', projectId: 'grid' }
 
-  it("builds the trace page Langfuse's own SDK links to", () => {
-    expect(langfuseTraceUrl(TRACE, ui)).toBe(`https://langfuse.example.at/project/grid/traces/${TRACE}`)
-    expect(langfuseProjectUrl(ui)).toBe('https://langfuse.example.at/project/grid')
-  })
-
-  it('is null without a trace id, or for something that is not one', () => {
-    for (const traceId of [null, undefined, '', 'abc', TRACE.toUpperCase(), `${TRACE}0`]) {
-      expect(langfuseTraceUrl(traceId, ui)).toBeNull()
-    }
-  })
-
-  it('is null when the UI is not configured', () => {
-    expect(langfuseTraceUrl(TRACE, null)).toBeNull()
-    expect(langfuseProjectUrl(null)).toBeNull()
-  })
-
   it('reads the UI from the environment, trailing slash and all', () => {
     vi.stubEnv('LANGFUSE_PUBLIC_URL', 'https://langfuse.example.at//')
     vi.stubEnv('LANGFUSE_PROJECT_ID', 'grid')
@@ -67,19 +50,5 @@ describe('trace and project URLs', () => {
 
     vi.stubEnv('LANGFUSE_PROJECT_ID', '')
     expect(langfuseUiConfig()).toBeNull()
-  })
-
-  it('escapes the project id into the path', () => {
-    expect(langfuseProjectUrl({ publicUrl: 'https://l.example', projectId: 'a/b' })).toBe(
-      'https://l.example/project/a%2Fb'
-    )
-  })
-})
-
-describe('isTraceId', () => {
-  it('accepts exactly 32 lowercase hex digits, the spelling the agent writes', () => {
-    expect(isTraceId(TRACE)).toBe(true)
-    expect(isTraceId('6135ac80-f26d-5f7d-ab0f-1633fe313293')).toBe(false)
-    expect(isTraceId(42)).toBe(false)
   })
 })

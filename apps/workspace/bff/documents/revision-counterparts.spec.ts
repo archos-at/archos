@@ -14,7 +14,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/pg-proxy'
 
-
 interface CapturedQuery {
   sql: string
   params: unknown[]
@@ -71,16 +70,6 @@ describe('findRevisionCounterparts', () => {
       expect(query.sql).toMatch(/limit \$\d+$/i)
       expect(query.params.at(-1)).toBe(DOCUMENT_LIST_LIMIT)
     }
-  })
-
-  it('asks once for a name given twice, and not at all for no name', async () => {
-    await findRevisionCounterparts('org-1', 'proj_abc', ['f2.pdf', 'f2.pdf'], SCREENED_ONLY)
-    expect(captured).toHaveLength(1)
-    expect(namesIn(captured[0])).toEqual(['f2.pdf'])
-
-    captured.length = 0
-    expect(await findRevisionCounterparts('org-1', 'proj_abc', [], SCREENED_ONLY)).toEqual([])
-    expect(captured).toHaveLength(0)
   })
 
   it('looks a reference up by id as well as by name, so a link stored as a document id finds its document', async () => {

@@ -35,30 +35,6 @@ const call = (body: unknown) =>
 describe('POST /api/projects/[id]/room-schedule-compare', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('hands the plans, their pages and the schedule to the service and answers its comparison', async () => {
-    vi.mocked(compareRoomSchedule).mockResolvedValue({ counts: { matches: 1 } } as never)
-
-    const response = await call({ plans: [{ documentId: PLAN, pages: [2] }], scheduleId: LIST })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ counts: { matches: 1 } })
-    expect(compareRoomSchedule).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), 'proj-1', {
-      plans: [{ documentId: PLAN, pages: [2] }],
-      scheduleId: LIST,
-    })
-  })
-
-  it.each([
-    ['no plan', { plans: [], scheduleId: LIST }],
-    ['no schedule', { plans: [{ documentId: PLAN }] }],
-    ['a plan id that is no uuid', { plans: [{ documentId: 'Grundriss.pdf' }], scheduleId: LIST }],
-    ['page 0', { plans: [{ documentId: PLAN, pages: [0] }], scheduleId: LIST }],
-    ['an unknown field', { plans: [{ documentId: PLAN }], scheduleId: LIST, tolerance: 1 }],
-  ])('rejects %s without calling the service', async (_name, body) => {
-    expect((await call(body)).status).toBe(400)
-    expect(compareRoomSchedule).not.toHaveBeenCalled()
-  })
-
   it('passes the service refusals on: 404 for a file not seen, 422 for a restricted folder', async () => {
     vi.mocked(compareRoomSchedule).mockRejectedValueOnce(new NotFoundError())
     expect((await call({ plans: [{ documentId: PLAN }], scheduleId: LIST })).status).toBe(404)

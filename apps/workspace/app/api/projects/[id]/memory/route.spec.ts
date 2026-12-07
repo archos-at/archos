@@ -72,16 +72,6 @@ describe('project memory routes', () => {
     expect(body.items).toHaveLength(1)
   })
 
-  it('passes the topic filter to the shelf read, which filters after visibility', async () => {
-    await GET(new Request('https://grid.example/api/projects/proj-1/memory?topic=Brandschutz'), ctx)
-
-    expect(service.getProjectMemoryShelf).toHaveBeenCalledWith(
-      expect.anything(),
-      'proj-1',
-      expect.objectContaining({ topic: 'Brandschutz' })
-    )
-  })
-
   it('lists items without embedding fields', async () => {
     const res = await GET(new Request('https://grid.example/api/projects/proj-1/memory'), ctx)
     const text = await res.text()

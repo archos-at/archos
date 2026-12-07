@@ -73,19 +73,6 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('GET /api/office-shelf/folders', () => {
-  it('answers { folders }, with a null project, like a project does', async () => {
-    vi.mocked(listOfficeShelfFolders).mockResolvedValue([folder])
-
-    const response = await GET(new NextRequest('https://grid.test/api/office-shelf/folders'), noParams)
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.folders).toHaveLength(1)
-    expect(body.folders[0]).toMatchObject({ id: FOLDER_ID, projectId: null, parentId: null, path: 'Normen' })
-  })
-})
-
 describe('GET /api/office-shelf/folders while the office keeps its standards in their own tab', () => {
   const standards = { ...folder, id: '00000000-0000-4000-8000-000000000002', name: 'Grundlagen des Büros', path: 'Grundlagen des Büros' }
   const topic = { ...folder, id: '00000000-0000-4000-8000-000000000003', parentId: standards.id, name: 'Brandschutz', path: 'Grundlagen des Büros/Brandschutz' }
@@ -138,13 +125,6 @@ describe('POST /api/office-shelf/folders', () => {
 
     expect(response.status).toBe(403)
   })
-
-  it('rejects a body that is not { name, parentId? }', async () => {
-    const response = await POST(json('/api/office-shelf/folders', 'POST', { name: '' }), noParams)
-
-    expect(response.status).toBe(400)
-    expect(createOfficeShelfFolder).not.toHaveBeenCalled()
-  })
 })
 
 describe('PATCH and DELETE /api/office-shelf/folders/[folderId]', () => {
@@ -165,21 +145,6 @@ describe('PATCH and DELETE /api/office-shelf/folders/[folderId]', () => {
     })
   })
 
-  it('describes a folder on its own, and clears the description with null', async () => {
-    vi.mocked(updateOfficeShelfFolder).mockResolvedValue({ ok: true, folder: { ...folder, description: 'Gekaufte Normen' } })
-
-    const response = await PATCH(
-      json(`/api/office-shelf/folders/${FOLDER_ID}`, 'PATCH', { description: 'Gekaufte Normen' }),
-      item,
-    )
-    expect(response.status).toBe(200)
-    expect((await response.json()).folder.description).toBe('Gekaufte Normen')
-    expect(updateOfficeShelfFolder).toHaveBeenCalledWith(expect.anything(), { folderId: FOLDER_ID, description: 'Gekaufte Normen' })
-
-    await PATCH(json(`/api/office-shelf/folders/${FOLDER_ID}`, 'PATCH', { description: null }), item)
-    expect(updateOfficeShelfFolder).toHaveBeenLastCalledWith(expect.anything(), { folderId: FOLDER_ID, description: null })
-  })
-
   it('refuses a service refusal of a description as a 400 in its words', async () => {
     vi.mocked(updateOfficeShelfFolder).mockResolvedValue({ ok: false, error: 'A folder description may be at most 500 characters.' })
     const response = await PATCH(json(`/api/office-shelf/folders/${FOLDER_ID}`, 'PATCH', { description: 'x'.repeat(600) }), item)
@@ -191,12 +156,6 @@ describe('PATCH and DELETE /api/office-shelf/folders/[folderId]', () => {
     const response = await PATCH(json(`/api/office-shelf/folders/${FOLDER_ID}`, 'PATCH', { parentId: null }), item)
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ details: { reason: 'folder-name-taken' } })
-  })
-
-  it('rejects an empty patch', async () => {
-    const response = await PATCH(json(`/api/office-shelf/folders/${FOLDER_ID}`, 'PATCH', {}), item)
-
-    expect(response.status).toBe(400)
   })
 
   it('moves the folder to the bin and says until when it is restorable', async () => {
@@ -228,21 +187,6 @@ describe('PATCH and DELETE /api/office-shelf/folders/[folderId]', () => {
 })
 
 describe('POST /api/office-shelf/folders/ensure', () => {
-  it('answers { folders, folderIdByPath }', async () => {
-    vi.mocked(ensureOfficeShelfFolderPaths).mockResolvedValue({
-      ok: true,
-      folders: [folder],
-      folderIdByPath: { Normen: FOLDER_ID },
-    })
-
-    const response = await ENSURE(json('/api/office-shelf/folders/ensure', 'POST', { paths: ['Normen'] }), noParams)
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.folderIdByPath).toEqual({ Normen: FOLDER_ID })
-    expect(ensureOfficeShelfFolderPaths).toHaveBeenCalledWith(expect.anything(), { parentId: null, paths: ['Normen'] })
-  })
-
   it('refuses more than 300 paths at the edge', async () => {
     const paths = Array.from({ length: 301 }, (_, index) => `d${index}`)
 

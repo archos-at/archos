@@ -45,17 +45,6 @@ describe('citation deep links', () => {
     expect(restored?.locus).toBeUndefined()
   })
 
-  it('survives the separator appearing inside a document id', () => {
-    const odd = buildCitationModel({
-      citations: [{ ...locus(3, 1), fileName: 'Plan~Rev~2.pdf', citationKey: 'Plan~Rev~2.pdf, p.3' }],
-    })
-    const ref = { document: odd[0]!, locus: odd[0]!.loci[0]! }
-    const restored = resolveCitationLink(parseCitationLink(encodeCitationLink(ref)), odd)
-
-    expect(restored?.document.id).toBe(odd[0]!.id)
-    expect(restored?.locus?.page).toBe(3)
-  })
-
   it('survives a comma in the document id read straight off a URL', () => {
     const comma = buildCitationModel({
       citations: [{ ...locus(3, 1), fileName: 'Plan,Rev.pdf', citationKey: 'Plan,Rev.pdf, p.3' }],

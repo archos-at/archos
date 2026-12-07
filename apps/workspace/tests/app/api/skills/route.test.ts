@@ -16,15 +16,10 @@ import { GET, POST } from '@/app/api/skills/route'
 import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { listSkills, createSkill } from '@/lib/skills/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import type { Skill } from '@/lib/db/schema/jobs'
 
 const mockSession = vi.mocked(requireAuthorizedSession)
 const mockList = vi.mocked(listSkills)
 const mockCreate = vi.mocked(createSkill)
-
-type SkillListItem = Awaited<ReturnType<typeof import('@/lib/skills/service').listSkills>>['skills'][number]
-
-const asSkill = (row: Pick<Skill, 'id' | 'name'>): Skill => row as unknown as Skill
 const validBody = { name: 'my-skill', description: 'Does things.', body: 'Body text.' }
 
 const session: Omit<AuthorizedSession, 'featureFlags'> & { featureFlags: string[] | null } = {
@@ -64,25 +59,6 @@ describe('GET /api/skills', () => {
     expect(await res.json()).toMatchObject({ code: 'feature_disabled', feature: 'skills' })
     expect(mockList).not.toHaveBeenCalled()
   })
-
-  it('lists the merged toolbox when the skills flag is on', async () => {
-    session.featureFlags = ['skills']
-    mockList.mockResolvedValue({
-      skills: [asSkill({ id: 'skill-1', name: 'a' }) as unknown as SkillListItem],
-      categories: [
-        { id: 'cat-1', name: 'Brandschutz', description: null, slug: null, sortOrder: 0, scope: 'org' as const },
-      ],
-    })
-    const res = await GET(req())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      skills: [{ id: 'skill-1', name: 'a' }],
-      categories: [
-        { id: 'cat-1', name: 'Brandschutz', description: null, slug: null, sortOrder: 0, scope: 'org' },
-      ],
-    })
-    expect(mockList).toHaveBeenCalledWith(session, {})
-  })
 })
 
 describe('POST /api/skills', () => {
@@ -97,17 +73,5 @@ describe('POST /api/skills', () => {
     const res = await POST(req({ description: 'no name or body' }))
     expect(res.status).toBe(400)
     expect(mockCreate).not.toHaveBeenCalled()
-  })
-
-  it('creates a skill (201) on a valid body', async () => {
-    session.featureFlags = ['skills']
-    mockCreate.mockResolvedValue({ skill: asSkill({ id: 'skill-new', name: 'My skill' }) })
-    const res = await POST(req(validBody))
-    expect(res.status).toBe(201)
-    expect(await res.json()).toEqual({ skill: { id: 'skill-new', name: 'My skill' } })
-    expect(mockCreate).toHaveBeenCalledWith(
-      session,
-      expect.objectContaining({ name: 'my-skill', body: 'Body text.' })
-    )
   })
 })

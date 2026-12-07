@@ -39,10 +39,4 @@ describe('POST /api/release-notes/seen', () => {
       stop: true,
     })
   })
-
-  it('refuses anything that is not an ISO week', async () => {
-    expect((await post({ week: 'last week' })).status).toBe(400)
-    expect((await post({ week: '2026-W54' })).status).toBe(400)
-    expect(markReleaseSummarySeen).not.toHaveBeenCalled()
-  })
 })

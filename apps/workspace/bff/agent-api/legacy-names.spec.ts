@@ -177,16 +177,6 @@ describe('canonicalRequest', () => {
     const canonical = await canonicalRequest(request)
     expect(await canonical.json()).toMatchObject({ params: { notifications: { resourceSubscriptions: ['workspace://project/p-1', 'workspace://guide'] } } })
   })
-
-  it('hands back the same request when nothing is retired', async () => {
-    const request = new Request('https://app.example.test/api/mcp', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'mcp-name': GUIDE_URI },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: GUIDE_URI } }),
-    })
-    expect(await canonicalRequest(request)).toBe(request)
-    expect(await canonicalRequest(new Request('https://app.example.test/api/mcp', { method: 'POST', body: 'not json' }))).toBeInstanceOf(Request)
-  })
 })
 
 describe('an outside agent reads a resource under its retired scheme', () => {

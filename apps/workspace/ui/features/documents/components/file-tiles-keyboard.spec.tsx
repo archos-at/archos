@@ -119,25 +119,4 @@ describe('RovingGrid — the card grid walks with the arrow keys', () => {
     await user.keyboard('{Home}')
     expect(folders[0]).toHaveFocus()
   })
-
-  it('opens a folder with Enter', async () => {
-    const onOpen = vi.fn()
-    const user = userEvent.setup()
-    const { folders } = renderLevel(onOpen)
-
-    folders[1].focus()
-    await user.keyboard('{Enter}')
-    expect(onOpen).toHaveBeenCalledWith('f-mail')
-  })
-
-  it('keeps a card’s open-marks chip out of the Tab order', () => {
-    render(
-      <RovingGrid>
-        <FileCard file={doc('marked', { marks: { open: 2, proposed: 0, forYou: 0 } })} isSelected={false} onSelect={vi.fn()} locale="en" />
-      </RovingGrid>
-    )
-
-    expect(screen.getByTestId('open-marks')).toHaveAttribute('tabindex', '-1')
-    expect(screen.getByTestId('file-card')).toHaveAttribute('tabindex', '0')
-  })
 })

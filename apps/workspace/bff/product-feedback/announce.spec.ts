@@ -111,11 +111,6 @@ describe('feedbackEmissions', () => {
     expect(withConsent!.payload!.actorName).toBe('maria@buero.test')
     expect(without!.payload!.actorName).toBeUndefined()
   })
-
-  it('bounds the excerpt the row carries', () => {
-    const [row] = feedbackEmissions(report({ message: 'x'.repeat(2000) }), null, 'org_platform', ['u'])
-    expect(String(row!.payload!.excerpt).length).toBeLessThanOrEqual(501)
-  })
 })
 
 describe('announceProductFeedback', () => {

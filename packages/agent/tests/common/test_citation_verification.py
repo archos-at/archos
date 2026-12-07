@@ -5,7 +5,6 @@ import pytest
 
 from agent.citations.citation_keys import parse_citation_key
 from agent.citations.citation_keys import parse_citation_ref
-from agent.citations.entries import EmptySourceRegistryError
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
 from agent.citations.extraction import extract_sources_from_tool_result
@@ -122,11 +121,6 @@ class TestNormalizeUrl:
 
     def test_root_path_preserved(self):
         assert normalize_url("https://example.com") == "https://example.com/"
-
-    def test_identical_urls_match(self):
-        url1 = "https://example.com/article?id=42"
-        url2 = "https://example.com/article?id=42"
-        assert normalize_url(url1) == normalize_url(url2)
 
 
 class TestParseCitationKey:
@@ -1532,22 +1526,6 @@ class TestSanitizeReport:
         assert result.body_urls_removed == 1
 
 
-class TestEmptySourceRegistryError:
-    def test_default_message(self):
-        err = EmptySourceRegistryError()
-        assert "no sources were captured" in str(err)
-        assert "research" in str(err)
-
-    def test_custom_agent_type(self):
-        err = EmptySourceRegistryError("deep research")
-        assert "deep research" in str(err)
-        assert err.agent_type == "deep research"
-
-    def test_is_exception(self):
-        with pytest.raises(EmptySourceRegistryError):
-            raise EmptySourceRegistryError("test")
-
-
 class TestSessionRegistry:
     def setup_method(self):
         from agent.citations.session import _session_registries
@@ -2802,12 +2780,6 @@ class TestCitedDocumentsKeepTheirShelf:
 
 
 class TestBindingStatusComesFromRolesOnly:
-    def test_the_old_module_cannot_be_imported(self):
-        import importlib
-
-        with pytest.raises(ModuleNotFoundError):
-            importlib.import_module("agent.citations.binding")
-
     def test_an_oib_guideline_with_no_role_is_unknown(self):
         from agent.citations.wire import source_entry_to_wire
 

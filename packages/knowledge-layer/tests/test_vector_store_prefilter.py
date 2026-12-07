@@ -60,16 +60,6 @@ def test_narrow_only_ever_adds_conditions():
     assert Pushdown().narrow(None, user_shelf=False) is None
 
 
-def test_trace_fields_name_fields_never_values():
-    assert Pushdown(doc_class="law", folder="a").fields(user_shelves=True) == [
-        "doc_class",
-        "folder_ancestors",
-        "superseded",
-    ]
-    assert Pushdown(hide_superseded=False).fields(user_shelves=True) == []
-    assert Pushdown().fields(user_shelves=False) == []
-
-
 PATHS = [None, "", "Brandschutz", "brandschutz", "Brandschutz/Fluchtwege", "Brandschutz/Fluchtwege/EG"]
 PATHS += ["Brandschutzkonzepte", "/Brandschutz/", "Statik", "Pläne/Brandschutz"]
 

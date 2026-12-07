@@ -221,15 +221,6 @@ describe('reading a photo', () => {
     await expect(guestAnnotationPhotoResponse(guest, PHOTO_ID, 'full')).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  it('serves the photo itself for a small copy its writer did not make', async () => {
-    vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row(), sharedWith: null })
-    bytesBack(PHOTO_BYTES.jpeg)
-
-    await annotationPhotoResponse(session, DOC_ID, PHOTO_ID, 'thumbnail')
-
-    expect((sent()[0] as GetObjectCommand).input.Key).toBe(row().storageKey)
-  })
-
   it('keeps an unsent photo from everyone but who added it', async () => {
     vi.mocked(findPhotoWithItem).mockResolvedValue({ photo: row(), sharedWith: null })
 

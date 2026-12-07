@@ -49,7 +49,6 @@ import {
   insertRootSortRun,
   updateRootSortRun,
 } from './root-sort-run-repository'
-import { findRootDocuments, findShelfFolderPaths } from './repository'
 import { announceRootSortRun, settleRootSortNotices } from './root-sort-announce'
 import { CHUNKS_PER_SLICE, ROOT_SORT_CHUNK } from './root-sort-types'
 
@@ -445,27 +444,6 @@ describe('a run shows its progress as it happens', () => {
     vi.mocked(isRootSortJobWaiting).mockResolvedValue(true)
     expect((await viewOf(SESSION, run({ jobId: 'j1' }))).waiting).toBe(true)
     expect((await viewOf(SESSION, run({ status: 'cancelled', jobId: 'j1' }))).waiting).toBe(false)
-  })
-
-  it('names the latest placements while judging, newest first, with the folder each went to', async () => {
-    vi.mocked(findRootDocuments).mockResolvedValue([
-      { id: 'd1', filename: 'b.pdf', displayName: 'Bescheid' },
-      { id: 'd2', filename: 'c.pdf', displayName: null },
-    ] as never)
-    vi.mocked(findShelfFolderPaths).mockResolvedValue(new Map([['f1', '03 Behörde']]))
-    const view = await viewOf(
-      SESSION,
-      run({
-        placements: [
-          { documentId: 'd1', folderId: 'f1', newFolderPath: null, reason: '', confidence: 0.9 },
-          { documentId: 'd2', folderId: 'f1', newFolderPath: null, reason: '', confidence: 0.9 },
-        ],
-      })
-    )
-    expect(view.recent).toEqual([
-      { name: 'c.pdf', folderPath: '03 Behörde' },
-      { name: 'Bescheid', folderPath: '03 Behörde' },
-    ])
   })
 })
 

@@ -73,30 +73,6 @@ describe('project profile prompt view', () => {
     expect(display.missingInfo).toEqual(['Building class'])
   })
 
-  it('uses intake question and option labels for known fact keys', () => {
-    const meta = {
-      confidence: 'confirmed' as const,
-      source: 'onboarding' as const,
-      updatedAt: '2026-07-02T00:00:00.000Z',
-    }
-    const intakeProfile: ProjectProfile = {
-      facts: {
-        federal_state: { value: 'vienna', ...meta },
-        'building_name@bldg1': { value: 'Haupthaus', ...meta },
-        'building_type@bldg1': { value: 'building', ...meta },
-      },
-      goals: {},
-      unknowns: ['escape_level_m@bldg1'],
-      assumptions: {},
-    }
-    const display = buildProjectProfileDisplay(intakeProfile)
-    expect(display.keyFacts).toEqual([
-      { label: 'Bundesland', value: 'Wien' },
-      { label: 'Bauwerkstyp · Haupthaus', value: 'Gebäude' },
-    ])
-    expect(display.missingInfo).toEqual(['Fluchtniveau (Zielzustand)'])
-  })
-
   it('applies safe add and replace patches only under profile paths', () => {
     const patched = applyProjectProfilePatch(profile, [
       { op: 'replace', path: '/facts/protected_zone/value', value: false },

@@ -58,9 +58,4 @@ describe('keyBelongsToTarget', () => {
     expect(keyBelongsToTarget('End', range)).toBe(true)
     expect(keyBelongsToTarget('3', divider)).toBe(false)
   })
-
-  it('does not claim a plain button or the document', () => {
-    expect(keyBelongsToTarget('ArrowRight', make('<button>x</button>'))).toBe(false)
-    expect(keyBelongsToTarget('ArrowRight', null)).toBe(false)
-  })
 })

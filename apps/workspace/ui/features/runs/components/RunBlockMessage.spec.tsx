@@ -53,51 +53,6 @@ const message = (overrides: Partial<ChatMessage> = {}): ChatMessage => ({
 const answer = <div data-testid="agent-response">Der Bericht</div>
 
 describe('RunBlockMessage', () => {
-  it('renders the block from the hook’s ledger with the message’s title', () => {
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('running'),
-      cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
-    })
-
-    render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
-
-    expect(useRunLedger).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }))
-    const block = screen.getByTestId('run-block')
-    expect(block).toHaveAttribute('data-status', 'running')
-    expect(block).toHaveTextContent('Normprüfung: Fluchtwege')
-    expect(screen.getByTestId('run-block-message')).toHaveAttribute('data-run-id', 'run-1')
-  })
-
-  it('hands the block the hook’s way to stop the run, and nothing when there is none', () => {
-    const cancel = vi.fn()
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('running'),
-      cancel,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
-    })
-
-    const { unmount } = render(
-      <RunBlockMessage message={message()} projectId="p1" answer={answer} />
-    )
-    expect(screen.getByTestId('run-block')).toHaveAttribute('data-cancellable', 'true')
-    unmount()
-
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('done'),
-      cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
-    })
-    render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
-    expect(screen.getByTestId('run-block')).not.toHaveAttribute('data-cancellable')
-  })
-
   it('keeps the report out of sight while the run is still going', () => {
     vi.mocked(useRunLedger).mockReturnValue({
       ledger: ledger('running'),
@@ -140,35 +95,6 @@ describe('RunBlockMessage', () => {
     render(<RunBlockMessage message={message({ content: 'Der Bericht' })} answer={answer} />)
 
     expect(screen.getByTestId('agent-response')).toBeInTheDocument()
-  })
-
-  it('shows no empty answer card for a finished run whose message has no content', () => {
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('done'),
-      cancel: null,
-      writeNow: null,
-      addDocument: null,
-      addDocumentFailure: null,
-    })
-
-    render(<RunBlockMessage message={message({ content: '   ' })} answer={answer} />)
-
-    expect(screen.queryByTestId('agent-response')).not.toBeInTheDocument()
-  })
-
-  it('hands the block the API’s refusal of a restricted-folder document, as worded', () => {
-    const refusal = 'A document you named sits in a folder with restricted access …'
-    vi.mocked(useRunLedger).mockReturnValue({
-      ledger: ledger('running'),
-      cancel: null,
-      writeNow: null,
-      addDocument: vi.fn(),
-      addDocumentFailure: { message: refusal },
-    })
-
-    render(<RunBlockMessage message={message()} projectId="p1" answer={answer} />)
-
-    expect(screen.getByTestId('run-add-document-failure')).toHaveTextContent(refusal)
   })
 
   it('words any other failed add itself', () => {

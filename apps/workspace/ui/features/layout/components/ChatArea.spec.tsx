@@ -198,16 +198,6 @@ describe('ChatArea — the live derivation', () => {
   }
   const derivation = () => mockChatThinking.mock.calls.at(-1)![0] as DerivationProps
 
-  test('the loading skeleton lies over the thread’s column, never beside it, so what arrives under it keeps its place (no layout shift)', () => {
-    use({ ...turnState([], false), hasHydrated: false })
-    const { container } = render(<ChatArea isAuthenticated />)
-    const overlay = screen.getByTestId('thread-skeleton-overlay')
-    expect(overlay).toHaveClass('absolute', 'inset-0', 'pointer-events-none')
-    const scroller = container.querySelector('[role="region"]')!
-    expect(scroller.className).not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/)
-    expect(scroller.parentElement).toHaveClass('relative')
-  })
-
   test('is there from the send, before any step — and no typing bubble stands in for it', () => {
     use(turnState([question({ thinkingSteps: [] })], true))
     render(<ChatArea isAuthenticated={true} />)
@@ -215,13 +205,6 @@ describe('ChatArea — the live derivation', () => {
     expect(screen.getByTestId('chat-thinking')).toBeInTheDocument()
     expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false, answering: false })
     expect(screen.queryByRole('status', { name: 'Thinking …' })).not.toBeInTheDocument()
-  })
-
-  test('counts its timer from the question, not from its own mount', () => {
-    use(turnState([question()], true))
-    render(<ChatArea isAuthenticated={true} />)
-
-    expect(derivation().since).toBe(sentAt)
   })
 
   test('folds when the answer starts, and its header stays live until the answer settles', () => {
@@ -246,16 +229,6 @@ describe('ChatArea — the live derivation', () => {
     use(turnState([question(), answer('', { answerMeta: { v: 1, topic: 'Fluchtwege' } })], true))
     render(<ChatArea isAuthenticated={true} />)
     expect(derivation()).toMatchObject({ isThinking: true, autoOpen: false, answering: true })
-  })
-
-  test('the answer is withheld while the derivation above it folds, then placed under the bar', async () => {
-    use(turnState([question()], true))
-    const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    use(turnState([question(), answer('Die')], true))
-    rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-
-    expect(screen.queryByTestId('agent-response')).not.toBeInTheDocument()
-    expect(await screen.findByTestId('agent-response')).toBeInTheDocument()
   })
 
   test('a turn that took no step keeps its bar after the settle, so the answer is not pulled up', () => {

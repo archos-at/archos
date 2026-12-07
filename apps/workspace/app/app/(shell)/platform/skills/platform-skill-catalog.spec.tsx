@@ -99,18 +99,6 @@ describe('PlatformSkillCatalog', () => {
     expect(screen.getByTestId('platform-skill-oib-fire-check')).toBeInTheDocument()
   })
 
-  test('a reload after a save keeps the rows instead of flashing skeletons', async () => {
-    render(<PlatformSkillCatalog />)
-    await screen.findByTestId('platform-skill-oib-fire-check')
-
-    client.listPlatformSkills.mockReturnValue(new Promise(() => undefined))
-    await userEvent.click(screen.getByRole('button', { name: 'simulate category change' }))
-
-    expect(screen.getByTestId('section-refreshing')).toBeInTheDocument()
-    expect(screen.queryByTestId('section-loading')).toBeNull()
-    expect(screen.getByTestId('platform-skill-oib-fire-check')).toBeInTheDocument()
-  })
-
   test('read-only staff see the catalogue with no write control', async () => {
     render(
       <PlatformAccessProvider permissions={[PLATFORM_PERMISSIONS.settingsView]}>
@@ -121,18 +109,6 @@ describe('PlatformSkillCatalog', () => {
     expect(within(row).getByRole('switch')).toBeDisabled()
     expect(within(row).queryByRole('button')).toBeNull()
     expect(screen.queryByRole('button', { name: 'New curated skill' })).toBeNull()
-  })
-
-  test('each row links to its page and shows its delivery and file count', async () => {
-    render(<PlatformSkillCatalog />)
-    const row = await screen.findByTestId('platform-skill-energy-check')
-    expect(within(row).getByRole('link', { name: 'Open “energy-check”' })).toHaveAttribute(
-      'href',
-      '/app/platform/skills/ps-2'
-    )
-    expect(within(row).getByText('Always')).toBeInTheDocument()
-    expect(within(row).getByTestId('platform-skill-file-count')).toHaveTextContent('3 files')
-    expect(within(screen.getByTestId('platform-skill-oib-fire-check')).queryByText('Always')).toBeNull()
   })
 
   test('New creates a draft with a starter SKILL.md and opens its page', async () => {

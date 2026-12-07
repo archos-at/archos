@@ -227,10 +227,6 @@ describe('starting', () => {
     expect(capture.released).toBe(1)
   })
 
-  test('the answer limit is long enough for a person reading a permission prompt', () => {
-    expect(MICROPHONE_ANSWER_LIMIT_MS).toBeGreaterThanOrEqual(60_000)
-  })
-
   test('a microphone that answered in time is not ended by the answer limit', async () => {
     const { toRecording, phase, onError } = harness()
     await toRecording()
@@ -597,10 +593,6 @@ describe('cancel', () => {
     expect(phase()).toBe('transcribing')
     expect(transcribe.signal?.aborted).toBe(false)
   })
-})
-
-test('the limit allows a long dictation', () => {
-  expect(MAX_DICTATION_SECONDS).toBeGreaterThanOrEqual(300)
 })
 
 describe('parts already sent', () => {

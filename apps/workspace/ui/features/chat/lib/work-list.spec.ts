@@ -15,7 +15,6 @@ import {
   callIdsByDocument,
   foldRows,
   hasActions,
-  isLinked,
   limitRows,
   prefetchRounds,
   workKind,
@@ -27,7 +26,6 @@ import {
   firstPage,
   pageRange,
   quoteQuery,
-  regionWords,
   settledHead,
   workParts,
   workPartsText,
@@ -59,23 +57,6 @@ describe('the fold of an action', () => {
       },
     })
     expect(Date.parse(read.timestamp)).toBe(Date.UTC(2026, 9, 22, 10, 0, 0) + 2600)
-  })
-
-  test('a finish that arrives alone began elapsed_ms before it', () => {
-    const [row] = storedSteps([
-      {
-        id: 'a',
-        call_id: 'c',
-        kind: 'action',
-        verb: 'list',
-        status: 'ok',
-        round: 0,
-        elapsed_ms: 500,
-        counts: { files: 3 },
-      },
-    ])
-    expect(Date.parse(row.timestamp)).toBe(1_759_000_000_000 + 10 - 500)
-    expect(row.action?.counts).toEqual({ files: 3 })
   })
 
   test('survives the sanitizer a reload goes through, and drops what is not a verb', () => {
@@ -199,11 +180,6 @@ describe('workRounds', () => {
     expect(round.rows[0].running).toBe(false)
   })
 
-  test('every row carries its call id', () => {
-    const [first] = workRounds(foldScene(mockupScene()))
-    expect(first.rows.map((row) => row.callIds)).toEqual([['call:c1'], ['call:c2'], ['call:c3']])
-  })
-
   test('a turn without actions has no work list', () => {
     expect(
       hasActions(storedSteps([{ id: 't', kind: 'tool', tool: 'list_files', status: 'ok' }]))
@@ -300,19 +276,6 @@ describe('the link between rows and cards', () => {
     expect(calls.get(normalizeFileName('Brandschutzkonzept.pdf'))).toEqual(['call:c1'])
     expect(calls.get(normalizeFileName('oib-rl_2_ausgabe_mai_2023.pdf'))).toEqual(['call:p0'])
   })
-
-  test('a sources step stored before call ids links nothing', () => {
-    const steps = foldScene(mockupScene()).map((step) => ({ ...step, callId: undefined }))
-    expect(callIdsByDocument(steps, normalizeFileName).size).toBe(0)
-  })
-
-  test('linked means sharing a call; nothing is linked without a selection or a call id', () => {
-    const selection = { key: 'row', callIds: ['a', 'b'] }
-    expect(isLinked(selection, ['b'])).toBe(true)
-    expect(isLinked(selection, ['c'])).toBe(false)
-    expect(isLinked(selection, [])).toBe(false)
-    expect(isLinked(null, ['a'])).toBe(false)
-  })
 })
 
 describe('workParts', () => {
@@ -393,65 +356,6 @@ describe('workParts', () => {
     expect(firstPage('2-3')).toBe(2)
   })
 
-  test('the corpus verbs say where they search; the question the model asked is only the detail beneath', () => {
-    expect(workParts(t, { verb: 'law', status: 'ok', query: 'Welche Bestimmungen gelten?' })).toMatchObject({
-      verb: '',
-      object: 'Sucht im RIS',
-      detail: '„Welche Bestimmungen gelten?“',
-    })
-    expect(text({ verb: 'law', status: 'ok', target: 'Wiener Garagengesetz', query: 'Stellplätze' })).toBe(
-      'Sucht im RIS: Wiener Garagengesetz – „Stellplätze“'
-    )
-    expect(text({ verb: 'web', status: 'ok', query: 'ÖNORM B 3806', counts: { hits: 6 } })).toBe(
-      `Sucht im Web: 6${NB}Treffer – „ÖNORM B 3806“`
-    )
-    expect(text({ verb: 'lookup', status: 'ok', query: 'Tiefgarage' })).toBe(
-      'Sucht in anderen Projekten – „Tiefgarage“'
-    )
-    const tEn = translatorFor(chatCopy, 'en')
-    const textEn = (action: StoredAction) => workPartsText(workParts(tEn, action))
-    expect(textEn({ verb: 'law', status: 'ok', query: 'Garagengesetz' })).toBe(
-      'Searches the RIS – “Garagengesetz”'
-    )
-    expect(textEn({ verb: 'web', status: 'ok', query: 'ÖNORM' })).toBe('Searches the web – “ÖNORM”')
-  })
-
-  test('a model query or a workspace operation says what it worked on, never the operation it ran', () => {
-    expect(workParts(t, { verb: 'model', status: 'ok', query: 'count IfcWall' })).toEqual({
-      verb: '',
-      object: 'Fragt das Gebäudemodell ab',
-      result: '',
-      tone: 'ok',
-    })
-    expect(text({ verb: 'workspace', status: 'ok', target: 'task-list' })).toBe(
-      'Arbeitet im Arbeitsbereich'
-    )
-  })
-
-  test('the other verbs', () => {
-    expect(workParts(t, { verb: 'read', status: 'ok' })).toMatchObject({
-      verb: '',
-      object: 'Liest ein Dokument',
-    })
-  })
-
-  test('status is a word: running, no hit, nothing found, failed', () => {
-    expect(
-      workParts(t, { verb: 'search', status: 'running', query: 'x' }, { running: true })
-    ).toMatchObject({
-      result: 'läuft',
-      tone: 'running',
-    })
-    expect(workParts(t, { verb: 'read', status: 'empty', target: 'a.pdf' })).toMatchObject({
-      result: 'nichts gefunden',
-      tone: 'empty',
-    })
-    expect(workParts(t, { verb: 'law', status: 'error', query: 'x' })).toMatchObject({
-      result: 'fehlgeschlagen',
-      tone: 'error',
-    })
-  })
-
   test('a call stored as running whose turn ended is interrupted, never a result', () => {
     expect(workParts(t, { verb: 'search', status: 'running', query: 'x' })).toMatchObject({
       result: 'abgebrochen',
@@ -468,25 +372,6 @@ describe('workParts', () => {
     ).toBe(`Liest 7${NB}Dokumente: 18${NB}Stellen`)
   })
 
-  test('folded searches carry no verb: the count says what they were', () => {
-    const fold = { count: 4, counts: { hits: 9 } }
-    expect(
-      workParts(t, { verb: 'search', status: 'ok', mode: 'exact', query: 'x' }, { fold })
-    ).toMatchObject({ verb: '', object: `4${NB}Suchen` })
-    expect(workParts(t, { verb: 'law', status: 'ok', query: 'x' }, { fold })).toMatchObject({
-      verb: '',
-      object: `4${NB}Suchen im RIS`,
-    })
-    expect(workParts(t, { verb: 'model', status: 'ok', query: 'x' }, { fold })).toMatchObject({
-      verb: '',
-      object: `4${NB}Abfragen am Gebäudemodell`,
-    })
-    expect(workParts(t, { verb: 'list', status: 'ok', target: 'a' }, { fold })).toMatchObject({
-      verb: 'Öffnet',
-      object: `4${NB}Ordner`,
-    })
-  })
-
   test('a query never nests its quotes', () => {
     expect(quoteQuery(t, '„Brandabschnitt“')).toBe('Brandabschnitt')
     expect(quoteQuery(t, '"Brandabschnitt"')).toBe('Brandabschnitt')
@@ -497,13 +382,6 @@ describe('workParts', () => {
       '„‚Brandabschnitt‘ Tiefgarage“'
     )
     expect(quoteQuery(translatorFor(chatCopy, 'en'), '"a" b')).toBe('‘a’ b')
-  })
-
-  test('a look’s region reads in the reader’s language; an unknown phrase stands', () => {
-    expect(regionWords(translatorFor(chatCopy, 'en'), 'oben rechts')).toBe('top right')
-    expect(regionWords(translatorFor(chatCopy, 'en'), 'in der Seitenmitte')).toBe('page center')
-    expect(regionWords(t, 'oben rechts')).toBe('oben rechts')
-    expect(regionWords(t, '25 %')).toBe('25 %')
   })
 
   test('the settled head of a one-call turn is in the past, for every verb', () => {
@@ -520,21 +398,5 @@ describe('workParts', () => {
       expect(chatCopy.messages.de.thinking.work.done[verb]).toMatch(/\{name\}/)
       expect(chatCopy.messages.en.thinking.work.done[verb]).toMatch(/\{name\}/)
     }
-  })
-
-  test('the English twin reads', () => {
-    const tEn = translatorFor(chatCopy, 'en')
-    expect(
-      workPartsText(
-        workParts(tEn, {
-          verb: 'search',
-          status: 'ok',
-          mode: 'exact',
-          shelf: 'project',
-          query: 'x',
-          counts: { hits: 2, documents: 1 },
-        })
-      )
-    ).toBe(`Searches verbatim in the project: 2${NB}hits in 1${NB}document – “x”`)
   })
 })

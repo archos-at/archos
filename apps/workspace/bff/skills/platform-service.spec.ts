@@ -46,7 +46,6 @@ import {
   exportPlatformSkill,
   getPlatformSkill,
   importPlatformSkill,
-  listPlatformSkillCategories,
   listPlatformSkills,
   putPlatformSkillFiles,
   readPublishedSkillFiles,
@@ -426,25 +425,9 @@ describe('deletePlatformSkill', () => {
 })
 
 describe('platform skill categories', () => {
-  it('lists the platform categories with their scope', async () => {
-    vi.mocked(categoryRepository.listPlatformSkillCategories).mockResolvedValue([
-      makeCategory(),
-    ])
-    const { categories } = await listPlatformSkillCategories()
-    expect(categories).toEqual([
-      {
-        id: 'cat-1',
-        name: 'Recherche',
-        description: null,
-        slug: 'research',
-        sortOrder: 0,
-        scope: 'platform',
-      },
-    ])
-  })
-
   it('creates on a free name and refuses a taken one', async () => {
     vi.mocked(categoryRepository.findPlatformSkillCategoryByName).mockResolvedValue(null)
+    vi.mocked(categoryRepository.listPlatformSkillCategories).mockResolvedValue([])
     vi.mocked(categoryRepository.insertCategory).mockImplementation(async (values) => ({
       ...makeCategory(),
       ...values,

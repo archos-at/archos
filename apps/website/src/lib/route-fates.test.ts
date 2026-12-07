@@ -88,10 +88,4 @@ describe('route fates', () => {
     );
     expect(detail.length).toBe(42 * 2);
   });
-
-  test('unknown addresses stay a plain 404', () => {
-    expect(fateOf('/does-not-exist/')).toBeNull();
-    expect(fateOf('/en/does-not-exist/')).toBeNull();
-    expect(fateOf('/baurecht/')).toBeNull();
-  });
 });

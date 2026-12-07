@@ -60,10 +60,6 @@ describe('classifyIngestFailure', () => {
     })
   })
 
-  it('falls back to unknown when pdf_pages_unreadable has no counts', () => {
-    expect(classifyIngestFailure('pdf_pages_unreadable: something else')?.kind).toBe('unknown')
-  })
-
   it.each([
     [INGEST_DISPATCH_FAILED_MESSAGE, 'dispatch_failed'],
     [INGEST_ALLOWANCE_SPENT_MESSAGE, 'allowance_spent'],

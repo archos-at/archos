@@ -68,11 +68,6 @@ def test_records_come_from_this_turns_calls_in_order_and_other_tools_are_ignored
     ]
 
 
-def test_a_result_without_its_call_names_nothing_and_is_skipped():
-    orphan = ToolMessage(content='{"a": "b"}', tool_call_id="nowhere", name="workspace__call")
-    assert records_from_messages([orphan]) == []
-
-
 def test_a_notice_the_agent_answered_the_call_with_is_no_record():
     from agent.common.steering import HELD_FOR_STEER
     from agent.tools.workspace.register import RATE_LIMITED

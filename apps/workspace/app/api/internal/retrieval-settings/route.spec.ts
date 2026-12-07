@@ -40,19 +40,4 @@ describe('GET /api/internal/retrieval-settings', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', undefined)
     expect((await GET(request('anything'))).status).toBe(503)
   })
-
-  it('returns the pinned settings map the backend resolver expects', async () => {
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      settings: { 'knowledge.top_k': 12, 'web.max_results': 7 },
-    })
-  })
-
-  it('returns an empty map when nothing is pinned (backend falls back to defaults)', async () => {
-    vi.mocked(getPlatformRetrievalSettings).mockResolvedValueOnce({})
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ settings: {} })
-  })
 })

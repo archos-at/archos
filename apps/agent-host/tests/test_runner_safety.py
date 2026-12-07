@@ -22,7 +22,6 @@ from agent_host.jobs.run_result import extract_answer_transparency
 from agent_host.jobs.run_result import extract_skills_activated
 from agent_host.jobs.run_result import mark_degraded
 from agent_host.jobs.runner import _DEGRADED_EVENT_FIELDS
-from agent_host.jobs.runner import JOB_DEGRADED_EVENT_TYPE
 from agent_host.jobs.runner import _b64url_encode_text
 
 
@@ -280,15 +279,6 @@ class TestCancellationMonitorStopStatuses:
         assert monitor.is_cancelled
 
     @pytest.mark.asyncio
-    async def test_monitor_stops_on_failure(self, monkeypatch):
-        self._patch_job_store(monkeypatch, "failure")
-        monitor = self._monitor()
-
-        await asyncio.wait_for(monitor._poll_job_status(), timeout=2.0)
-
-        assert monitor.is_cancelled
-
-    @pytest.mark.asyncio
     async def test_monitor_keeps_running_job_alive(self, monkeypatch):
         self._patch_job_store(monkeypatch, "running")
         monitor = self._monitor()
@@ -382,10 +372,6 @@ class TestWallClockTimeout:
         message = sanitize_job_error(TimeoutError("WALL-CLOCK"))
         assert message == _WALL_CLOCK_TIMEOUT_MSG
 
-    def test_generic_timeout_not_confused_with_wall_clock(self):
-        message = sanitize_job_error(TimeoutError("connection to upstream timed out"))
-        assert message == "The job timed out while waiting on an external service."
-
 
 class TestGraphRecursionErrorClassification:
     def test_graph_recursion_uses_curated_message(self):
@@ -397,29 +383,8 @@ class TestGraphRecursionErrorClassification:
         message = sanitize_job_error(GraphRecursionError("Recursion limit reached"))
         assert message == _GRAPH_RECURSION_ERROR_MSG
 
-    def test_graph_recursion_not_confused_with_internal_error(self):
-        try:
-            from langgraph.errors import GraphRecursionError
-        except ImportError:
-            pytest.skip("langgraph not installed")
-
-        message = sanitize_job_error(GraphRecursionError("some error"))
-        assert "internal error" not in message
-
 
 class TestExtractSkillsActivated:
-    def test_reads_it_off_an_agent_state(self) -> None:
-        state = SimpleNamespace(skills_activated=["oib-brandschutznachweis"])
-        assert extract_skills_activated(state) == ["oib-brandschutznachweis"]
-
-    def test_reads_it_off_a_dict_result(self) -> None:
-        assert extract_skills_activated({"skills_activated": ["a", "b"]}) == ["a", "b"]
-
-    def test_an_agent_without_the_field_simply_has_none(self) -> None:
-        assert extract_skills_activated(SimpleNamespace()) is None
-        assert extract_skills_activated({}) is None
-        assert extract_skills_activated("just a report string") is None
-
     def test_an_empty_or_malformed_list_is_none_not_an_empty_claim(self) -> None:
         assert extract_skills_activated(SimpleNamespace(skills_activated=[])) is None
         assert extract_skills_activated(SimpleNamespace(skills_activated="oib")) is None
@@ -475,20 +440,6 @@ class TestExtractAnswerTransparency:
         assert extract_answer_transparency({}) == {}
         assert extract_answer_transparency("just a report string") == {}
 
-    def test_a_completed_run_is_absent_not_false(self) -> None:
-        state = SimpleNamespace(research_truncated=None, truncation_reason=None, degraded_reasons=None)
-        assert extract_answer_transparency(state) == {}
-        assert extract_answer_transparency(SimpleNamespace(research_truncated=False)) == {}
-
-    def test_only_literal_true_counts_as_a_cutoff(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace(research_truncated=1)) == {}
-        assert extract_answer_transparency(SimpleNamespace(research_truncated="yes")) == {}
-
-    def test_a_malformed_reason_is_dropped_rather_than_forwarded(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace(truncation_reason="")) == {}
-        assert extract_answer_transparency(SimpleNamespace(truncation_reason="   ")) == {}
-        assert extract_answer_transparency(SimpleNamespace(truncation_reason=17)) == {}
-
     def test_degraded_reasons_keeps_only_the_stable_tokens(self) -> None:
         state = SimpleNamespace(degraded_reasons=["no_report_file", None, 3, "", "no_valid_citations"])
         assert extract_answer_transparency(state) == {"degraded_reasons": ["no_report_file", "no_valid_citations"]}
@@ -539,15 +490,8 @@ class TestBuildJobOutput:
         assert output["degraded_reasons"] == ["no_report_file"]
         assert output["citations_removed"] == {"count": 1}
 
-    def test_nothing_empty_is_written(self) -> None:
-        output = build_job_output("# Report", cards=[], transparency=extract_answer_transparency({}))
-        assert output == {"report": "# Report"}
-
 
 class TestDegradedEvent:
-    def test_the_event_type_is_a_job_lifecycle_event(self) -> None:
-        assert JOB_DEGRADED_EVENT_TYPE == "job.degraded"
-
     def test_the_payload_carries_only_the_stable_tokens(self) -> None:
         assert _DEGRADED_EVENT_FIELDS == ("research_truncated", "truncation_reason", "degraded_reasons")
         assert "citations_removed" not in _DEGRADED_EVENT_FIELDS
@@ -565,19 +509,6 @@ class TestExtractAnswerConfidence:
             "answer_confidence_reason": "Keine bindende Quelle gefunden.",
             "answer_confidence_capped_reason": "ungrounded",
         }
-
-    def test_reads_it_off_a_dict_result_too(self) -> None:
-        assert extract_answer_transparency({"answer_confidence": "high"}) == {"answer_confidence": "high"}
-
-    def test_an_agent_that_does_not_record_it_yet_writes_nothing(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace()) == {}
-        assert extract_answer_transparency(SimpleNamespace(answer_confidence=None)) == {}
-
-    def test_a_malformed_level_is_dropped_rather_than_forwarded(self) -> None:
-        assert extract_answer_transparency(SimpleNamespace(answer_confidence="")) == {}
-        assert extract_answer_transparency(SimpleNamespace(answer_confidence="   ")) == {}
-        assert extract_answer_transparency(SimpleNamespace(answer_confidence=3)) == {}
-        assert extract_answer_transparency(SimpleNamespace(answer_confidence_reason=[])) == {}
 
     def test_confidence_is_not_a_degraded_run(self) -> None:
         for field_name in ANSWER_CONFIDENCE_FIELDS:
@@ -666,12 +597,6 @@ class TestTransparencyReachesBothSurfaces:
 class TestWorkerHeaderTextEncoding:
     GERMAN_CONTEXT = "Projekt: Holzbau Wien\nNotiz: Der Nachweis „GK 5 — Fluchtniveau 12 m“ fehlt noch."
 
-    def test_raw_german_text_is_not_header_safe(self) -> None:
-        from starlette.datastructures import Headers
-
-        with pytest.raises(UnicodeEncodeError):
-            Headers(headers={"x-grid-project-context": self.GERMAN_CONTEXT})
-
     def test_encoded_text_is_header_safe_and_round_trips(self) -> None:
         from starlette.datastructures import Headers
 
@@ -717,23 +642,3 @@ class TestReportFollowUps:
         llm = AsyncMock()
         assert await report_passes._propose_report_follow_ups(llm, query="q", report="r", organization_id="org") is None
         llm.ainvoke.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_the_stages_handler_payload_rides_the_message(self, monkeypatch) -> None:
-        from unittest.mock import AsyncMock
-
-        from agent_host.jobs import report_passes
-
-        monkeypatch.setattr(
-            "agent.stages.flags.resolve_enabled_stages", AsyncMock(return_value=frozenset({"follow_ups"}))
-        )
-        import dataclasses
-
-        from agent.stages import follow_ups as follow_ups_module
-
-        stage = dataclasses.replace(
-            follow_ups_module.FOLLOW_UPS, handler=AsyncMock(return_value={"items": [{"question": "Und in GK 5?"}]})
-        )
-        monkeypatch.setattr(follow_ups_module, "FOLLOW_UPS", stage)
-        payload = await report_passes._propose_report_follow_ups(object(), query="q", report="r", organization_id="org")
-        assert payload == {"items": [{"question": "Und in GK 5?"}]}

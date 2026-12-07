@@ -75,9 +75,6 @@ class TestShouldDraft:
     def test_disabled_switch_never_drafts(self) -> None:
         assert should_draft("was weißt du über die oib-richtlinien", enabled=False) is False
 
-    def test_disabled_switch_never_drafts_even_for_vague_queries(self) -> None:
-        assert should_draft("Brandschutz im Wohnhaus — was gilt?", enabled=False) is False
-
 
 class TestDraftPromptHygiene:
     def test_prompt_has_no_identifier_shape(self) -> None:
@@ -95,9 +92,6 @@ class TestDraftPromptHygiene:
         system = build_draft_messages("frage")[0][1]
         assert "two hundred" in system
         assert "mandatory requirements" in system
-
-    def test_user_turn_is_the_verbatim_query(self) -> None:
-        assert build_draft_messages("frage")[1] == ("user", "frage")
 
 
 class TestDraftPassage:

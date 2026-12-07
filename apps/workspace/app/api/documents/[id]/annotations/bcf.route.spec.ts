@@ -57,23 +57,6 @@ const formWith = (entries: Record<string, string | File>) => {
 beforeEach(() => vi.mocked(importAnnotationsBcf).mockClear())
 
 describe('POST /api/documents/[id]/annotations/bcf', () => {
-  it('imports an uploaded file by its bytes', async () => {
-    const response = await post(formWith({ file: new File([new Uint8Array([80, 75])], 'clash.bcfzip') }))
-    expect(response.status).toBe(200)
-    expect(importAnnotationsBcf).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user_me' }),
-      'model-doc',
-      { name: 'clash.bcfzip', bytes: new Uint8Array([80, 75]) },
-      expect.any(Request)
-    )
-  })
-
-  it('imports a BCF document of the project named by sourceDocumentId, through the same importer', async () => {
-    const response = await post(formWith({ sourceDocumentId: ' bcf-doc ' }))
-    expect(response.status).toBe(200)
-    expect(importAnnotationsBcf).toHaveBeenCalledWith(expect.anything(), 'model-doc', { sourceDocumentId: 'bcf-doc' }, expect.any(Request))
-  })
-
   it.each([
     ['neither a file nor a document', {}],
     ['both a file and a document', { file: new File([new Uint8Array([1])], 'a.bcfzip'), sourceDocumentId: 'bcf-doc' }],

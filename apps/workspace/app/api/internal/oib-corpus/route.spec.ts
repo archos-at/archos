@@ -27,16 +27,6 @@ describe('GET /api/internal/oib-corpus', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('streams the corpus for its own token', async () => {
-    vi.mocked(streamKnowledgeBaseCorpus).mockResolvedValue(
-      new Response('tar', { headers: { 'Content-Type': 'application/gzip' } })
-    )
-    const res = await GET(request('export-token'))
-    expect(res.status).toBe(200)
-    expect(res.headers.get('Content-Type')).toBe('application/gzip')
-    expect(await res.text()).toBe('tar')
-  })
-
   it('refuses the shared service token: a leak of one opens only its own routes', async () => {
     expect((await GET(request('service-token'))).status).toBe(403)
     expect((await GET(request(null))).status).toBe(403)

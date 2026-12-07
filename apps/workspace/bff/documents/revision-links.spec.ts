@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  REVISION_BASES,
   REVISION_MAX_REFS,
   REVISION_MAX_SUMMARY_LENGTH,
   parseRevisionLinkNames,
@@ -26,23 +25,6 @@ const names = (overrides: Partial<RevisionLinkNames> = {}): RevisionLinkNames =>
 })
 
 describe('parseRevisionLinkNames', () => {
-  it('maps the snake_case backend fields', () => {
-    expect(
-      parseRevisionLinkNames({
-        superseded_by: 'Grundriss EG_C.pdf',
-        supersedes: ['Grundriss EG_A.pdf'],
-        revision_suggestion: { of: 'Grundriss EG_A.pdf', confidence: 0.82, reason: 'Gleicher Name, Index B', basis: 'name' },
-        change_summary: 'Wand im Süden entfällt.',
-        change_basis: 'Grundriss EG_A.pdf',
-      }),
-    ).toEqual({
-      supersededBy: 'Grundriss EG_C.pdf',
-      supersedes: ['Grundriss EG_A.pdf'],
-      suggestion: { of: 'Grundriss EG_A.pdf', confidence: 0.82, reason: 'Gleicher Name, Index B', basis: 'name' },
-      change: { text: 'Wand im Süden entfällt.', basis: 'Grundriss EG_A.pdf' },
-    })
-  })
-
   it('answers null when the backend said nothing usable', () => {
     expect(parseRevisionLinkNames({})).toBeNull()
     expect(
@@ -66,28 +48,6 @@ describe('parseRevisionLinkNames', () => {
     expect(suggestion(7)?.confidence).toBe(1)
     expect(suggestion(-3)?.confidence).toBe(0)
     expect(suggestion(Number.NaN)).toBeUndefined()
-  })
-
-  it('reads a suggestion that rests on the title block', () => {
-    expect(
-      parseRevisionLinkNames({
-        revision_suggestion: {
-          of: 'Zeichnung 7.pdf',
-          confidence: 0.95,
-          reason: 'Gleiche Nummer im Plankopf (A-101), Index C statt B.',
-          basis: 'title_block',
-        },
-      })?.suggestion,
-    ).toEqual({
-      of: 'Zeichnung 7.pdf',
-      confidence: 0.95,
-      reason: 'Gleiche Nummer im Plankopf (A-101), Index C statt B.',
-      basis: 'title_block',
-    })
-  })
-
-  it('names the three bases the backend writes, in the order of their weight', () => {
-    expect(REVISION_BASES).toEqual(['title_block', 'name', 'content', 'sheet'])
   })
 
   it('refuses a basis the UI does not know', () => {

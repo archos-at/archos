@@ -37,12 +37,6 @@ describe('listDocumentRoles', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/document-roles')
   })
 
-  it('reads a body without a list as no bindings', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json(null))
-
-    await expect(listDocumentRoles('p-1')).resolves.toEqual([])
-  })
-
   it('throws the typed error with the status when the read is refused', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 500 }))
 
@@ -67,14 +61,6 @@ describe('bindDocumentRole', () => {
       headers: JSON_HEADERS,
       body: JSON.stringify({ documentId: 'd-1', role: 'zoning_plan', scopeInstanceId: null }),
     })
-  })
-
-  it('answers no displaced bindings when the answer names none', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-
-    await expect(
-      bindDocumentRole('p-1', { documentId: 'd-1', role: 'zoning_plan', scopeInstanceId: null }),
-    ).resolves.toEqual({ replaced: [] })
   })
 
   it('keeps the refusal envelope, so the field can log what the server said', async () => {

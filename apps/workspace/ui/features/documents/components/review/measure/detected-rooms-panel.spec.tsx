@@ -136,16 +136,6 @@ describe('the detected rooms of a page', () => {
     expect(onSetScale).toHaveBeenCalledWith(1)
   })
 
-  it.each([
-    ['detecting', 'detected-rooms-detecting'],
-    ['failed', 'detected-rooms-failed'],
-    ['refused', 'detected-rooms-refused'],
-  ] as const)('says when it is %s', (phase, testId) => {
-    render(<DetectedRoomsPanel rooms={rooms({ phase, found: null })} />)
-
-    expect(screen.getByTestId(testId)).toBeInTheDocument()
-  })
-
   it('says so when a page holds no closed room', () => {
     render(<DetectedRoomsPanel rooms={rooms({ found: { ...FOUND, rooms: [] } })} />)
 

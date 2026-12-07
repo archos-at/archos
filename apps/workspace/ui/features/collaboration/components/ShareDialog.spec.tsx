@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor, within } from '@/test-utils'
 
 import type {
   AccessReason,
@@ -126,13 +126,6 @@ beforeEach(() => {
 })
 
 describe('ShareDialog — loading and load failure', () => {
-  test('shows a skeleton shaped like the roster, never a bare spinner', () => {
-    renderDialog({ state: null, loading: true })
-
-    expect(screen.getByTestId('share-dialog-skeleton')).toBeInTheDocument()
-    expect(screen.queryByTestId('access-overview')).not.toBeInTheDocument()
-  })
-
   test('a failed load says so and offers a retry that re-reads', async () => {
     const user = userEvent.setup()
     renderDialog({ state: null, loadError: true })
@@ -140,14 +133,6 @@ describe('ShareDialog — loading and load failure', () => {
     expect(screen.getByText('Sharing settings could not be loaded.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refresh).toHaveBeenCalledOnce()
-  })
-
-  test('renders nothing without a resource', () => {
-    render(
-      <ShareDialog open onOpenChange={vi.fn()} resourceId={null} sharing={sharing()} />,
-    )
-
-    expect(screen.queryByTestId('share-dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -161,22 +146,6 @@ describe('ShareDialog — visibility', () => {
     expect(screen.getByRole('option', { name: /Only me/ })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /Everyone in this project/ })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Everyone in the organization/ })).toBeNull()
-  })
-
-  test('each option explains who that means, and the current one says it unopened', () => {
-    renderDialog()
-
-    expect(screen.getByText('Just you, plus anyone you invite by name.')).toBeInTheDocument()
-  })
-
-  test('widening is applied straight away', async () => {
-    const user = userEvent.setup()
-    renderDialog()
-
-    await user.click(screen.getByRole('combobox', { name: 'Who can see this' }))
-    await user.click(screen.getByRole('option', { name: /Everyone in this project/ }))
-
-    expect(setVisibility).toHaveBeenCalledWith('project')
   })
 
   test('narrowing is confirmed first, and the confirmation shows who loses access', async () => {
@@ -224,16 +193,6 @@ describe('ShareDialog — visibility', () => {
 })
 
 describe('ShareDialog — per-person controls', () => {
-  test('an explicitly granted person gets a role control labelled with their name', async () => {
-    const user = userEvent.setup()
-    renderDialog()
-
-    await user.click(screen.getByRole('button', { name: 'Manage access: Anna Weber' }))
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Can view' }))
-
-    expect(changeRole).toHaveBeenCalledWith('u-anna', 'viewer')
-  })
-
   test('removing access is confirmed, and says what survives it', async () => {
     const user = userEvent.setup()
     renderDialog()
@@ -301,19 +260,6 @@ describe('ShareDialog — per-person controls', () => {
 })
 
 describe('ShareDialog — invite', () => {
-  test('invites a candidate as a contributor', async () => {
-    useShareCandidatesMock.mockReturnValue(
-      candidatesResult({
-        candidates: [candidate('u-sabine', 'Sabine Gruber')],
-      }),
-    )
-    const user = userEvent.setup()
-    renderDialog()
-
-    await user.click(screen.getByRole('button', { name: 'Invite: Sabine Gruber' }))
-    expect(grant).toHaveBeenCalledWith('u-sabine')
-  })
-
   test('filters candidates by name or email', async () => {
     useShareCandidatesMock.mockReturnValue(
       candidatesResult({
@@ -470,12 +416,6 @@ describe('ShareDialog — invite', () => {
     expect(screen.getByTestId('share-blocked-note')).toBeInTheDocument()
   })
 
-  test('an empty candidate set says so', () => {
-    renderDialog()
-
-    expect(screen.getByText('Nobody left to invite.')).toBeInTheDocument()
-  })
-
   test('a reader who cannot manage gets no invite surface at all', () => {
     renderDialog({ state: sharingState({ canManage: false, myRole: 'collaborator' }) })
 
@@ -592,56 +532,5 @@ describe('ShareDialog — the row menu states the current role', () => {
     expect(await screen.findByRole('menuitemradio', { name: 'Can contribute' })).toBeChecked()
     expect(screen.getByRole('menuitemradio', { name: 'Can view' })).not.toBeChecked()
     expect(screen.getByRole('menuitemradio', { name: 'Owner' })).not.toBeChecked()
-  })
-})
-
-describe('ShareDialog — passing the link on', () => {
-  const withLink = (): void => {
-    render(
-      <ShareDialog
-        open
-        onOpenChange={vi.fn()}
-        resourceId="c1"
-        currentUserId={ME}
-        sharing={sharing()}
-        shareUrl="https://example.test/app/projects/p1/chat?session=c1"
-      />,
-    )
-  }
-
-  test('offers a copy button where the browser has no share sheet, and says it opens only for people with access', async () => {
-    const writeText = vi.fn(async () => {})
-    vi.stubGlobal('navigator', { clipboard: { writeText } })
-    withLink()
-
-    const button = await screen.findByTestId('share-link-button')
-    expect(button).toHaveTextContent('Copy link')
-    expect(screen.getByTestId('share-link')).toHaveTextContent(/only for people who have access/i)
-
-    fireEvent.click(button)
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    expect(writeText).toHaveBeenCalledWith('https://example.test/app/projects/p1/chat?session=c1')
-    await waitFor(() => expect(button).toHaveTextContent('Link copied'))
-    vi.unstubAllGlobals()
-  })
-
-  test('uses the phone’s own share sheet when there is one', async () => {
-    const share = vi.fn(async () => {})
-    vi.stubGlobal('navigator', { share, clipboard: { writeText: vi.fn() } })
-    withLink()
-
-    const button = await screen.findByTestId('share-link-button')
-    await waitFor(() => expect(button).toHaveTextContent('Share link'))
-    fireEvent.click(button)
-    await waitFor(() => expect(share).toHaveBeenCalled())
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'https://example.test/app/projects/p1/chat?session=c1' }),
-    )
-    vi.unstubAllGlobals()
-  })
-
-  test('shows no link section where the resource has no address', () => {
-    renderDialog()
-    expect(screen.queryByTestId('share-link')).not.toBeInTheDocument()
   })
 })

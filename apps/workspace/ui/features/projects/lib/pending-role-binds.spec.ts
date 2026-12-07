@@ -1,12 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createUploadTracker,
-  pendingBindsFromDraft,
   persistedBuildingIds,
   sendPendingBinds,
   withPendingBind,
-  withoutBuilding,
-  withoutPendingBind,
   type PendingRoleBind,
 } from './pending-role-binds'
 
@@ -33,21 +30,6 @@ describe('pending role binds', () => {
     const second: PendingRoleBind = { ...plan('b'), role: 'site_plan' }
 
     expect(withPendingBind([first], second)).toEqual([second])
-  })
-
-  it('removing a building drops its held bindings and no other', () => {
-    const pending = [plan('a', 'bldg2'), plan('b', 'bldg3')]
-
-    expect(withoutBuilding(pending, 'bldg2')).toEqual([plan('b', 'bldg3')])
-  })
-
-  it('taking one back leaves the rest', () => {
-    expect(withoutPendingBind([plan('a'), plan('b')], plan('a'))).toEqual([plan('b')])
-  })
-
-  it('reads back only well-formed entries from a stored draft', () => {
-    expect(pendingBindsFromDraft('nope')).toEqual([])
-    expect(pendingBindsFromDraft([plan('a'), { documentId: 1 }, null])).toEqual([plan('a')])
   })
 
   it('sends each binding in order and returns the refused ones', async () => {

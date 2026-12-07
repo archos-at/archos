@@ -131,20 +131,6 @@ describe('FeedbackExportDialog', () => {
     expect(screen.getByTestId('feedback-export-count')).toHaveTextContent('900 ratings')
   })
 
-  it('switches the link to CSV', async () => {
-    stubCounts({ total: 3 })
-    const user = await open()
-    await user.click(screen.getByRole('radio', { name: 'CSV' }))
-    expect(screen.getByTestId('feedback-export-download')).toHaveAttribute('href', feedbackExportHref(QUERY, 'csv'))
-  })
-
-  it('offers no "without filters" choice when there are none to drop', async () => {
-    stubCounts({ total: 3 })
-    await open(ALL_VOTES)
-    expect(screen.queryByRole('checkbox', { name: /All ratings in the date range/ })).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('feedback-export-summary')).getByText('none')).toBeInTheDocument()
-  })
-
   it('still offers the download when the count is unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
     await open()

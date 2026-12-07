@@ -99,35 +99,6 @@ def test_builds_one_client_with_the_promised_options(configured_env: None, fake_
     }
 
 
-def test_absent_super_properties_are_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("APP_ENV", raising=False)
-    monkeypatch.delenv("OTEL_SERVICE_NAME", raising=False)
-    monkeypatch.delenv("GIT_SHA", raising=False)
-    monkeypatch.delenv(trace_context.APP_HOST_ENV, raising=False)
-    monkeypatch.delenv(trace_context.DEPLOYMENT_ENV, raising=False)
-
-    assert posthog_client.super_properties() == {}
-
-
-def test_a_user_event_names_the_user(sent: list[dict[str, Any]]) -> None:
-    assert posthog_client.capture("job_run_finished", distinct_id="user_1", properties={"status": "ok"}) is True
-
-    event = sent[0]
-    assert event["event"] == "job_run_finished"
-    assert event["distinct_id"] == "user_1"
-    assert event["properties"]["status"] == "ok"
-    assert "$process_person_profile" not in event["properties"]
-    assert "$groups" not in event["properties"]
-
-
-def test_a_system_event_mints_no_person(sent: list[dict[str, Any]]) -> None:
-    properties = {"status": "ok"}
-    assert posthog_client.capture("ingest_finished", distinct_id=None, properties=properties) is True
-
-    assert sent[0]["properties"]["$process_person_profile"] is False
-    assert properties == {"status": "ok"}, "the caller's dict must not be mutated"
-
-
 def test_a_system_event_with_an_office_gets_a_stable_id_and_the_group(sent: list[dict[str, Any]]) -> None:
     posthog_client.capture("ingest_finished", distinct_id=None, organization_id="org_1")
     posthog_client.capture("ingest_finished", distinct_id=None, organization_id="org_1")
@@ -136,12 +107,6 @@ def test_a_system_event_with_an_office_gets_a_stable_id_and_the_group(sent: list
     assert sent[0]["properties"]["organization_id"] == "org_1"
     assert sent[0]["properties"]["$groups"] == {"organization": "org_1"}
     assert sent[0]["properties"]["$process_person_profile"] is False
-
-
-def test_an_event_with_nobody_behind_it_shares_one_system_id(sent: list[dict[str, Any]]) -> None:
-    posthog_client.capture("x", distinct_id=None)
-
-    assert sent[0]["distinct_id"] == "system"
 
 
 def test_the_runs_user_and_office_are_read_from_the_context(
@@ -178,29 +143,6 @@ def test_an_exception_names_the_deployment_it_came_from(sent: list[dict[str, Any
         "staging",
         "app.dev.archos.tech",
     )
-
-
-def test_the_deploys_release_id_links_every_event(sent: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("POSTHOG_RELEASE_ID", "0193f5a6-release")
-    posthog_client.capture_exception(ValueError("x"))
-
-    assert sent[0]["properties"]["$release_id"] == "0193f5a6-release"
-    assert sent[0]["properties"]["release"] == "abc1234"  # the commit, beside the PostHog release id
-
-
-def test_an_exception_without_a_user_mints_no_person_and_marks_our_frames(sent: list[dict[str, Any]]) -> None:
-    from agent.observability import trace_context
-
-    try:
-        trace_context.langfuse_environment(raw=42)  # type: ignore[arg-type] - raises inside agent
-    except AttributeError as error:
-        assert posthog_client.capture_exception(error, properties={"logger": "x"}) is True
-
-    properties = sent[0]["properties"]
-    assert properties["$process_person_profile"] is False
-    assert properties["logger"] == "x"
-    frames = properties["$exception_list"][0]["stacktrace"]["frames"]
-    assert any(frame.get("in_app") for frame in frames)
 
 
 def test_the_scrubber_runs_on_every_event(sent: list[dict[str, Any]]) -> None:

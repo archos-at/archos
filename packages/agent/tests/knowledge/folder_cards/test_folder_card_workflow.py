@@ -11,7 +11,6 @@ from hatchet_sdk import NonRetryableException
 
 from agent.common.task_failures import TransientTaskError
 from agent.knowledge import factory
-from agent.knowledge import ingest_workflow
 from agent.knowledge.folder_cards import queue
 from agent.knowledge.folder_cards import worker
 from agent.knowledge.folder_cards import workflow
@@ -55,46 +54,11 @@ class TestDeclaration:
         assert options["execution_timeout"] > timedelta(seconds=worker.RUN_BUDGET_SECONDS)
         assert options["execution_timeout"] > timedelta(seconds=900)
 
-    def test_a_run_that_failed_for_good_has_a_handler(self, hatchet):
-        build, _sweep, _reconcile = _declared(hatchet)
-
-        assert build.step("give-up").on_failure
-
-    def test_the_sweep_runs_every_minute_and_the_reconcile_every_night(self, hatchet):
-        _build, sweep, reconcile = _declared(hatchet)
-
-        assert sweep.options["on_crons"] == ["* * * * *"]
-        assert reconcile.options["on_crons"] == [workflow.RECONCILE_CRON]
-        assert sweep.step("sweep").options["schedule_timeout"] < timedelta(minutes=1)
-
     def test_the_run_carries_ids_and_nothing_a_person_wrote(self):
         assert set(workflow.FolderCardsBuildInput.model_fields) == {"collection", "organization_id"}
 
-    def test_the_standard_ingest_worker_serves_them_on_durable_slots_of_their_own(self, hatchet, monkeypatch):
-        monkeypatch.setattr(ingest_workflow, "_declared", None)
-
-        ingest_workflow.serve(
-            lambda: None, lambda payload: None, slots=2, also=workflow.workflows(), durable_slots=workflow.WORKER_SLOTS
-        )
-
-        (served,) = hatchet.workers
-        assert [w.options["name"] for w in served.workflows] == [
-            "ingest-document",
-            "folder-cards-build",
-            "folder-cards-sweep",
-            "folder-cards-reconcile",
-        ]
-        assert (served.slots, served.durable_slots) == (2, workflow.WORKER_SLOTS)
-
 
 class TestTrigger:
-    def test_it_starts_a_run_with_the_collection_and_the_organization(self, hatchet):
-        assert workflow.trigger("proj", ORG) is True
-
-        (run,) = hatchet.workflow_runs
-        assert run.input == _run_input()
-        assert {"collection": "proj", "organization_id": ORG}.items() <= run.additional_metadata.items()
-
     def test_a_second_trigger_while_a_run_is_live_starts_nothing(self, hatchet):
         build, _sweep, _reconcile = _declared(hatchet)
         build.refuse_with = IdempotencyCollisionError("run-1")

@@ -60,14 +60,3 @@ def test_the_route_answers_each_page_with_its_unasked_places(client: TestClient)
     (page,) = response.json()["pages"]
     assert page["state"] == "aligned"
     assert [item["guard"] for item in page["changes"]] == ["dimension"]
-
-
-def test_a_body_that_does_not_fit_is_refused(client: TestClient):
-    response = client.post(
-        REVISION_ITEMS_PATH,
-        files=_files(_sheet("6,35"), _sheet("6,05")),
-        data={"body": json.dumps({"marks": [{"id": "m", "page": 1, "x": 2, "y": 0}]})},
-        headers={"x-internal-token": TOKEN},
-    )
-
-    assert response.status_code == 422

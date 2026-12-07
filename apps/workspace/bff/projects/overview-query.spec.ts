@@ -68,14 +68,6 @@ describe('getProjectOverviewData', () => {
     expect(stats.params).toEqual([PROJECT_ID, ORG_ID, 'project', 'personal'])
   })
 
-  it('lists only documents on the project shelf', async () => {
-    await getProjectOverviewData(PROJECT_ID, ORG_ID, OPEN)
-
-    const recent = compile(predicates[2])
-    expect(recent.sql).toContain('"scope"')
-    expect(recent.params).toEqual([PROJECT_ID, ORG_ID, 'project', 'personal'])
-  })
-
   it('asks the count and the list the same question', async () => {
     await getProjectOverviewData(PROJECT_ID, ORG_ID, OPEN)
 

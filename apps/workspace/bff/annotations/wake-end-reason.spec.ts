@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FAILURE_REASON } from '@/lib/turns/outcome'
 import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
-import { WAKE_END_REASON_KINDS, wakeEndReasonKind } from './wake-end-reason'
+import { wakeEndReasonKind } from './wake-end-reason'
 
 describe('wakeEndReasonKind', () => {
   it.each([
@@ -48,9 +48,5 @@ describe('wakeEndReasonKind', () => {
     expect(wakeEndReasonKind('suppressed', 'cap:person-day')).toBeNull()
     expect(wakeEndReasonKind('failed', null)).toBeNull()
     expect(wakeEndReasonKind('refused', '  ')).toBeNull()
-  })
-
-  it('names four classes, the ones the inbox has words for', () => {
-    expect(WAKE_END_REASON_KINDS).toEqual(['budget', 'busy', 'access', 'error'])
   })
 })

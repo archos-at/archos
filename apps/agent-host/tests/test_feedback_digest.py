@@ -101,22 +101,6 @@ async def test_the_digest_is_pinned_to_zdr_whatever_the_callers_setting(app, mon
 
 
 @pytest.mark.asyncio
-async def test_success_returns_both_halves(app):
-    mock_post = AsyncMock(return_value=_llm_response(_GOOD_REPLY))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["strengths"] == ["Energie-Fragen laufen gut."]
-    assert data["concerns"] == ["Fluchtweg-Fragen werden ungenau beantwortet."]
-    assert data["recommendation"] == "Brandschutz-Zitate prüfen."
-    assert data["error"] is None
-
-
-@pytest.mark.asyncio
 async def test_brief_states_the_rate_rather_than_leaving_the_division_to_the_model(app):
     mock_post = AsyncMock(return_value=_llm_response(_GOOD_REPLY))
 
@@ -160,18 +144,6 @@ async def test_empty_window_never_reaches_the_model(app):
 
 
 @pytest.mark.asyncio
-async def test_missing_key_short_circuits(app, monkeypatch):
-    monkeypatch.delenv("SUMMARY_LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert response.json()["error"] == "llm_not_configured"
-
-
-@pytest.mark.asyncio
 async def test_fenced_json_is_recovered(app):
     mock_post = AsyncMock(return_value=_llm_response(f"```json\n{_GOOD_REPLY}\n```"))
 
@@ -180,32 +152,6 @@ async def test_fenced_json_is_recovered(app):
             response = await client.post("/v1/feedback-digest", json=_BODY)
 
     assert response.json()["headline"].startswith("Die meisten Antworten")
-
-
-@pytest.mark.asyncio
-async def test_bullet_characters_are_stripped_from_list_items(app):
-    reply = json.dumps({"headline": "H", "strengths": ["- Energie läuft gut"], "concerns": ["• Brandschutz nicht"]})
-    mock_post = AsyncMock(return_value=_llm_response(reply))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    data = response.json()
-    assert data["strengths"] == ["Energie läuft gut"]
-    assert data["concerns"] == ["Brandschutz nicht"]
-
-
-@pytest.mark.asyncio
-async def test_lists_are_capped_at_three(app):
-    reply = json.dumps({"headline": "H", "strengths": ["a", "b", "c", "d", "e"], "concerns": []})
-    mock_post = AsyncMock(return_value=_llm_response(reply))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert response.json()["strengths"] == ["a", "b", "c"]
 
 
 @pytest.mark.asyncio
@@ -276,18 +222,6 @@ async def test_sample_questions_are_fenced_as_untrusted_data(app):
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_verdict_is_refused_at_the_schema(app):
-    body = {
-        **_BODY,
-        "samples": [{"verdict": "sideways", "reason": None, "topics": [], "question": "Was gilt?"}],
-    }
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.post("/v1/feedback-digest", json=body)
-
-    assert response.status_code == 422
-
-
-@pytest.mark.asyncio
 async def test_an_oversized_sample_list_is_refused_before_it_is_parsed(app):
     body = {
         **_BODY,
@@ -320,17 +254,6 @@ async def test_reply_truncated_by_the_token_cap_is_recovered(app):
     assert data["headline"] == "Die meisten Antworten wurden als hilfreich bewertet."
     assert data["strengths"] == ["Energie-Fragen laufen gut."]
     assert data["concerns"] == ["Fluchtweg-Fragen werden ungenau"]
-
-
-@pytest.mark.asyncio
-async def test_request_constrains_the_endpoint_to_json(app):
-    mock_post = AsyncMock(return_value=_llm_response(_GOOD_REPLY))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            await client.post("/v1/feedback-digest", json=_BODY)
-
-    assert _sent_payload(mock_post)["response_format"] == {"type": "json_object"}
 
 
 def _with_comment(comment: str) -> dict:

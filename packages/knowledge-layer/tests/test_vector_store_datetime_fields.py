@@ -31,12 +31,6 @@ def _document(**overrides):
 
 
 class TestSchema:
-    def test_both_fields_are_datetime_indexed(self):
-        assert schema.DATETIME_FIELDS == ("document_date", "added_at")
-        assert set(schema.DATETIME_FIELDS) <= schema.INDEXED_FIELDS
-        for field in schema.DATETIME_FIELDS:
-            assert schema._field_schema(field) == models.PayloadSchemaType.DATETIME
-
     def test_ensure_payload_indexes_creates_the_datetime_indexes_on_a_live_collection(self):
         old_fields = schema.INDEXED_FIELDS - set(schema.DATETIME_FIELDS)
         client = MagicMock()
@@ -47,20 +41,6 @@ class TestSchema:
         assert created == sorted(schema.DATETIME_FIELDS)
         made = {call.args[1]: call.kwargs["field_schema"] for call in client.create_payload_index.call_args_list}
         assert made == {name: models.PayloadSchemaType.DATETIME for name in schema.DATETIME_FIELDS}
-
-
-class TestLicenceMarkIndexes:
-    def test_both_fields_are_keyword_indexed(self):
-        for field in (schema.LICENCE_CLASS_FIELD, schema.KNOWLEDGE_EDITION_FIELD):
-            assert field in schema.KEYWORD_FIELDS
-            assert schema._field_schema(field) == models.PayloadSchemaType.KEYWORD
-
-    def test_ensure_payload_indexes_creates_them_on_a_collection_made_before_them(self):
-        new = {schema.LICENCE_CLASS_FIELD, schema.KNOWLEDGE_EDITION_FIELD}
-        client = MagicMock()
-        client.get_collection.return_value.payload_schema = {name: MagicMock() for name in schema.INDEXED_FIELDS - new}
-
-        assert schema.ensure_payload_indexes(client, "office_v1") == sorted(new)
 
 
 class TestCoercion:

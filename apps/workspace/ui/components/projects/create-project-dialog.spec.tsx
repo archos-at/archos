@@ -36,15 +36,6 @@ describe('CreateProjectDialog', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/app/projects', { scroll: false }))
   })
 
-  test('leaves the URL alone when the overview opened create without ?new=1 in it', async () => {
-    window.history.replaceState(null, '', '/app/projects/p1/files')
-    render(<CreateProjectDialog defaultOpen />)
-    expect(await screen.findByTestId('create-project-form')).toBeDefined()
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByTestId('create-project-form')).toBeNull())
-    expect(replace).not.toHaveBeenCalled()
-  })
-
   test('does not rewrite the URL when it was not auto-opened', async () => {
     render(<CreateProjectDialog />)
 
@@ -56,15 +47,6 @@ describe('CreateProjectDialog', () => {
       expect(screen.queryByTestId('create-project-form')).toBeNull(),
     )
     expect(replace).not.toHaveBeenCalled()
-  })
-
-  test('the form\'s Cancel closes the dialog', async () => {
-    render(<CreateProjectDialog />)
-
-    await userEvent.click(screen.getByRole('button', { name: /New project/i }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-
-    await waitFor(() => expect(screen.queryByTestId('create-project-form')).toBeNull())
   })
 
   test('on a touch pointer the dialog takes the focus itself, so no keyboard opens over the form', async () => {

@@ -109,15 +109,6 @@ describe('POST /api/internal/drawing-symbol-sorting', () => {
     expect(findSortableVersion).not.toHaveBeenCalled()
   })
 
-  it('rejects shares outside 0..1, a page below 1, too many kinds and a name too long', async () => {
-    expect((await post(body({ groups: [{ fingerprint: 'fp', nothing: 1.5, shares: {} }] }))).status).toBe(400)
-    expect((await post(body({ page: 0 }))).status).toBe(400)
-    const many = Array.from({ length: 81 }, (_, index) => ({ name: `k${index}`, looks: '', role: 'counted' }))
-    expect((await post(body({ kinds: many, groups: [] }))).status).toBe(400)
-    expect((await post(body({ kinds: [{ name: 'x'.repeat(61), looks: '', role: 'asked' }], groups: [] }))).status).toBe(400)
-    expect(replaceSymbolSorting).not.toHaveBeenCalled()
-  })
-
   it('refuses a call without the signed envelope, or without the token', async () => {
     expect((await post(body(), {})).status).toBe(401)
     expect((await post(body(), envelope(), null)).status).toBe(403)

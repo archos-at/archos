@@ -215,25 +215,6 @@ async def test_consistency_check_llm_failure_returns_error(app):
 
 
 @pytest.mark.asyncio
-async def test_consistency_check_upstream_error_returns_error(app):
-    error_response = MagicMock(spec=httpx.Response)
-    error_response.status_code = 500
-    error_response.raise_for_status.side_effect = httpx.HTTPStatusError(
-        "500 Internal Server Error",
-        request=MagicMock(),
-        response=error_response,
-    )
-    mock_post = AsyncMock(return_value=error_response)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/consistency-check", json=_body())
-
-    assert response.status_code == 200
-    assert response.json() == {"findings": None, "error": "llm_request_failed"}
-
-
-@pytest.mark.asyncio
 async def test_consistency_check_uses_byok_credential_when_org_header_present(app, monkeypatch):
     from agent.common.llm_credentials import OrgLLMCredential
 

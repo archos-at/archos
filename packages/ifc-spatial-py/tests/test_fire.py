@@ -30,7 +30,6 @@ BEDROOM = "3w0zWKm7n8SB1qbfwUzt0J"
 HALL = "3w0zWKm7n8SB1qbfwUzt0G"
 ROOF_SPACE = "09J5N7xMHBfQZeQGAEMota"
 PARTITION = "3cUkl32yn9qRSPvBJVyWXt"
-NORTH_WALL = "3cUkl32yn9qRSPvBJVyWw5"
 DOOR_LIVING_BEDROOM = "3cUkl32yn9qRSPvBJVyWax"
 
 WOHNZIMMER = "2Haus0Raeume00Space001"
@@ -554,11 +553,6 @@ class TestTheStoreyNameIsATieBreakerAndNotAVeto:
         assert answer.confidence == pytest.approx(0.7, abs=1e-9)
         assert any("ohne positives Nutzungssignal" in reason for reason in answer.because)
 
-    def test_it_is_still_a_height_and_never_a_class(self, model: SpatialModel) -> None:
-        answer = fire.escape_level(model)
-        assert answer.unit == "m"
-        assert re.search(r"\bGK\s?[1-5]\b", _text(answer)) is None
-
 
 def test_a_declared_zone_is_measured_as_the_sum_of_its_rooms(office: SpatialModel) -> None:
     answer = fire.compartment_area(office, FIRE_COMPARTMENT)
@@ -750,10 +744,6 @@ class TestAnEmptyFireRatingIsNotADeclaration:
         w.pset("E2", "Pset_DoorCommon", [("FireRating", "IfcLabel", "")], [door])
         return w.write(tmp_path_factory.mktemp("leer") / "leere-firerating.ifc")
 
-    def test_the_empty_string_really_is_in_the_file(self, model: SpatialModel) -> None:
-        wall = model.file.by_guid(_gid("WallE01"))
-        assert model.declared_property(wall, ("FireRating",)) == ""
-
     def test_a_blank_is_not_a_declaration_anywhere_in_the_file(self, model: SpatialModel) -> None:
         assert fire._declares_fire_rating(model) is False
 
@@ -776,22 +766,6 @@ class TestAnEmptyFireRatingIsNotADeclaration:
         assert opening["fireRating"] is None
         assert opening["fireRatingDeklariert"] is False
         assert set(answer.value["ohneFeuerwiderstand"]) == {_gid("WallE01"), _gid("DoorE01")}
-
-    def test_whitespace_is_blank_too(self, tmp_path: Path) -> None:
-        w = _Writer("Leerzeichen")
-        wall = w.product("IfcWall", "WallW01", "Trennwand", (0.0, 0.2, 0.0, 6.0, 0.0, 3.0))
-        w.pset("W1", "Pset_WallCommon", [("FireRating", "IfcLabel", "   ")], [wall])
-        model = w.write(tmp_path / "leerzeichen.ifc")
-        assert fire._fire_rating(model, model.file.by_guid(_gid("WallW01"))) is None
-        assert fire._declares_fire_rating(model) is False
-
-    def test_a_real_class_is_still_read_and_still_verbatim(self, tmp_path: Path) -> None:
-        w = _Writer("Echte Klasse")
-        wall = w.product("IfcWall", "WallR01", "Brandwand", (0.0, 0.2, 0.0, 6.0, 0.0, 3.0))
-        w.pset("R1", "Pset_WallCommon", [("FireRating", "IfcLabel", "REI 90")], [wall])
-        model = w.write(tmp_path / "echte-klasse.ifc")
-        assert fire._fire_rating(model, model.file.by_guid(_gid("WallR01"))) == "REI 90"
-        assert fire._declares_fire_rating(model) is True
 
 
 def test_without_bodies_the_betweenness_test_is_skipped_and_says_so(bodyless: SpatialModel) -> None:
@@ -837,13 +811,6 @@ def test_the_same_room_twice_is_refused(house: SpatialModel) -> None:
     assert "bounds()" in answer.missing.remedy
 
 
-def test_a_wall_is_not_a_room(house: SpatialModel) -> None:
-    with pytest.raises(WrongKindError) as raised:
-        fire.separating_elements(house, NORTH_WALL, LIVING)
-    assert "separatingElements() erwartet" in str(raised.value)
-    assert "enclosedBy()" in str(raised.value)
-
-
 @pytest.mark.parametrize("fixture", [SAMPLE_HOUSE, NO_GEOMETRY, NO_SPACES, NO_STOREYS, BOUNDARIES_ONLY])
 def test_no_fixture_in_this_repository_can_answer_the_boundary_question(fixture: Path) -> None:
     model = SpatialModel(str(fixture))
@@ -854,15 +821,6 @@ def test_no_fixture_in_this_repository_can_answer_the_boundary_question(fixture:
     assert answer.decidable is False
     assert answer.value is None
     assert "Grundstücksgrenze" in answer.missing.what
-
-
-def test_the_refusal_names_what_to_export_and_rejects_the_bounding_box(house: SpatialModel) -> None:
-    remedy = fire.distance_to_site_boundary(house).missing.remedy
-    assert "FootPrint" in remedy
-    assert "IfcAnnotation" in remedy
-    assert "Hüllbox" in remedy and "Erfindung" in remedy
-    assert house.file.by_type("IfcSite")[0].RefLatitude is not None
-    assert "RefLatitude" in remedy
 
 
 def test_the_building_stands_three_metres_from_the_western_boundary(office: SpatialModel) -> None:

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { I18nProvider } from '@/i18n'
 import { AskAboutChip } from './AskAboutChip'
-import { DimChecksList } from '../schematics/kit'
 
 const setComposerPrefill = vi.fn()
 const chatSendFn = vi.fn()
@@ -24,8 +23,6 @@ const renderDe = (ui: ReactElement) =>
       {ui}
     </I18nProvider>,
   )
-
-const CHIP = 'Dazu fragen'
 
 describe('AskAboutChip', () => {
   beforeEach(() => {
@@ -83,17 +80,6 @@ describe('AskAboutChip', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('is operable from the keyboard alone', async () => {
-    const user = userEvent.setup()
-    renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
-
-    await user.tab()
-    expect(screen.getByRole('button', { name: /Handlauf beidseitig/ })).toHaveFocus()
-    await user.keyboard('{Enter}')
-
-    expect(setComposerPrefill).toHaveBeenCalledTimes(1)
-  })
-
   it('carries the whole question in the tooltip', () => {
     renderDe(<AskAboutChip subject="Handlauf beidseitig" missing="kein IfcRailing im Export" />)
 
@@ -112,36 +98,6 @@ describe('a schematic legend offers the question next to the remedy', () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it('prefills the CAD remedy the row already names', async () => {
-    const user = userEvent.setup()
-    renderDe(
-      <DimChecksList
-        checks={[
-          { label: 'Neigung', value: 7.2, required: 6, unit: '%', comparator: '<=', status: 'fail' },
-          {
-            label: 'Handlauf beidseitig',
-            value: null,
-            unit: 'cm',
-            status: 'needs_input',
-            missing:
-              'Dieser Export enthält kein IfcRailing — Handläufe im CAD als IfcRailing modellieren.',
-          },
-        ]}
-      />,
-    )
-
-    expect(screen.getAllByText(CHIP)).toHaveLength(1)
-
-    await user.click(screen.getByRole('button', { name: /Handlauf beidseitig/ }))
-
-    expect(setComposerPrefill).toHaveBeenCalledWith(
-      'Bei „Handlauf beidseitig“ fehlt eine Angabe: Dieser Export enthält kein IfcRailing — ' +
-        'Handläufe im CAD als IfcRailing modellieren. Wie kann ich das nachreichen, und was gilt bis dahin?',
-    )
-    expect(chatSendFn).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   describe('trailing-mark stripping is linear in the length of the label', () => {

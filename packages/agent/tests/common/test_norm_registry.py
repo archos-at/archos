@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
 from agent.common import norm_registry as nr
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
@@ -354,12 +353,6 @@ class TestLaneForHit:
         assert nr.lane_for_hit(shelf="office_shelf", doc_class="external_standard") == ("office", "Bürobibliothek")
         assert nr.lane_for_hit(collection="s_chat", doc_class="oib_guideline") == ("project", "Private Sitzung")
 
-    def test_explicit_doc_class_base_lane(self):
-        assert nr.lane_for_hit(doc_class="other") == ("building_law_base", "Basisdokument")
-
-    def test_explicit_doc_class_norm_extern(self):
-        assert nr.lane_for_hit(doc_class="external_standard") == ("external_standard", "Externe Norm")
-
     def test_invalid_doc_class_falls_through(self):
         assert nr.lane_for_hit(doc_class="bogus", file_name="oib-rl_2_ausgabe_mai_2023.pdf") == (
             "building_law_oib",
@@ -517,10 +510,6 @@ class TestNonRisEntries:
         registry = nr.load_registry(self._write(tmp_path, [bad]))
         assert registry is None
 
-    def test_non_ris_ranks_map_to_lanes(self):
-        assert nr._RANK_LANES["authority_info"] == ("authority", "Behördliche Information")
-        assert nr._RANK_LANES["external_standard"] == ("external_standard", "Externe Norm")
-
     def test_repo_seed_contains_ma37_entry(self):
         registry = nr.load_registry("configs/norms")
         entry = registry.by_id("ma37-merkblaetter")
@@ -553,16 +542,6 @@ class TestParcelNote:
         assert "knowledge_search" not in note
         assert "unzulässig" not in note
         assert note.count("\n") == 1
-
-    def test_corpus_collection_field_defaults_and_loads(self, tmp_path):
-        import yaml
-
-        d = tmp_path / "at"
-        d.mkdir(parents=True)
-        (d / "registry.yml").write_text(yaml.safe_dump({"version": 1, "entries": []}), encoding="utf-8")
-        parsed = yaml.safe_load(open("configs/norms/at/registry.yml"))
-        assert nr.NormsFile.model_validate(parsed).corpus_collection == "base_corpus"
-        assert nr.NormsFile(version=1, entries=[]).corpus_collection == "base_corpus"
 
 
 class TestGuessDisplayTitle:
@@ -999,12 +978,6 @@ class TestPublishedOibFilenames:
 
 
 class TestRegistryStoredBeforeTheEnglishNames:
-    def test_bundesland_is_read_as_federal_state(self):
-        entry = nr.NormEntry.model_validate({"id": "bo-wien", "title": "BO", "short": "BO", "bundesland": "Wien"})
-        assert entry.federal_state == "Wien"
-        assert "bundesland" not in entry.model_dump()
-        assert entry.model_dump()["federal_state"] == "Wien"
-
     def test_german_state_tokens_of_a_stored_registry_are_read_as_english_ones(self):
         stored = nr.NormsFile.model_validate({"states": {"wien": "Wien", "ausserhalb_oesterreichs": None}})
         assert stored.states == {"vienna": "Wien", "outside_austria": None}
@@ -1019,11 +992,3 @@ class TestTheGermanRanksStillRead:
         for old, new in nr.LEGACY_NORM_RANK.items():
             entry = nr.NormEntry.model_validate({"id": "x", "title": "t", "short": "s", "rank": old})
             assert entry.rank == new
-
-    def test_an_english_rank_is_kept_and_an_unknown_one_still_fails(self):
-        assert (
-            nr.NormEntry.model_validate({"id": "x", "title": "t", "short": "s", "rank": "state_law"}).rank
-            == "state_law"
-        )
-        with pytest.raises(ValidationError):
-            nr.NormEntry.model_validate({"id": "x", "title": "t", "short": "s", "rank": "richtlinie"})

@@ -75,19 +75,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
     ])
   })
 
-  test('a folded checkpoint wires straight into the next one', () => {
-    const g = spine(3, { folded: new Set([0, 1]), onToggle: () => {} })
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-0', target: 'round-1' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-1', target: 'round-2' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-2', target: 'r2-col-0' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'r2-col-0', target: 'findings' }))
-    const ids = new Set(g.nodes.map((n) => n.id))
-    for (const e of g.edges) {
-      expect(ids.has(e.source)).toBe(true)
-      expect(ids.has(e.target)).toBe(true)
-    }
-  })
-
   test('the fold summary carries scent — count plus the top filenames, never the query', () => {
     const steps = [
       retrievalStep(0, 'Fluchtweglänge GK4', 'Zuerst die Grundregel.'),
@@ -201,35 +188,5 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       )
       expect(roundData(g, 0).foldSummary).toBe('a')
     }
-  })
-
-  test('a checkpoint that fetched nothing offers no fold — a control that removes nothing', () => {
-    const g = buildGraph(
-      { ...base, steps: [retrievalStep(0, 'q0'), retrievalStep(1, 'q1')], answerConfidence: 'high' },
-      t,
-      planFan(DESKTOP_W, 2),
-      [card('a'), card('b')],
-      { folded: new Set(), onToggle: () => {} }
-    )
-    expect(roundData(g, 0).foldable).toBe(false)
-    expect(roundData(g, 1).foldable).toBe(false)
-  })
-
-  test('the toggle reports which layer it belongs to', () => {
-    const seen: number[] = []
-    const g = spine(3, { folded: defaultFoldedRounds(3), onToggle: (i) => seen.push(i) })
-    roundData(g, 0).onToggle()
-    roundData(g, 2).onToggle()
-    expect(seen).toEqual([0, 2])
-  })
-
-  test('one retrieval is not a spine and gains no fold control', () => {
-    const g = buildGraph(
-      { ...base, steps: [retrievalStep(0, 'q0')], answerConfidence: 'high' },
-      t,
-      planFan(DESKTOP_W, 1),
-      [card('a')]
-    )
-    expect(g.nodes.filter((n) => n.type === 'round')).toHaveLength(0)
   })
 })

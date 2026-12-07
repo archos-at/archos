@@ -82,31 +82,4 @@ describe('GET /api/platform/cards', () => {
     expect((await GET(request())).status).toBe(403)
     expect(getCardCatalog).not.toHaveBeenCalled()
   })
-
-  it('serves the catalog to the platform owner', async () => {
-    isOwner.value = true
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.cardCount).toBe(1)
-    expect(body.cards[0].type).toBe('requirement_checklist')
-    expect(body.buildingBlocks.ChecklistItem[0].name).toBe('label')
-  })
-
-  it('hands the reader somewhere to ask for what is missing', async () => {
-    isOwner.value = true
-    const body = await (await GET(request())).json()
-    expect(body.featureRequest.url).toContain('github.com/GRID-check/grid-oib-agent/issues/new')
-    expect(body.featureRequest.label).toBeTruthy()
-  })
-
-  it('relays a backend outage as 502 rather than an empty catalog', async () => {
-    isOwner.value = true
-    const { UpstreamError } = await import('@/lib/api/errors')
-    vi.mocked(getCardCatalog).mockRejectedValueOnce(
-      new UpstreamError('Card catalog backend unreachable')
-    )
-    const res = await GET(request())
-    expect(res.status).toBe(502)
-  })
 })

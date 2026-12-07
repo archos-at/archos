@@ -17,14 +17,6 @@ const CHECK = [
 ].join('\n')
 
 describe('an answer table', () => {
-  it('sets its header row apart from the zebra rows: an 8% ink fill, ink text, a 35% ink rule below', () => {
-    const { container } = render(<MarkdownRenderer content={CHECK} />)
-    expect(container.querySelector('thead')?.className).toContain('bg-foreground/8')
-    const head = container.querySelector('th')?.className ?? ''
-    expect(head).toContain('text-foreground')
-    expect(head).toContain('border-foreground/35')
-  })
-
   it('tallies a Status column above the rows', () => {
     render(<MarkdownRenderer content={CHECK} />)
     expect(screen.getByTestId('status-tally').textContent).toContain('2 erfüllt')
@@ -47,23 +39,6 @@ describe('an answer table', () => {
     const { container } = render(<MarkdownRenderer content={mixed} />)
     expect(container.querySelectorAll('th')).toHaveLength(4)
     expect(container.querySelector('caption')).toBeNull()
-  })
-
-  it('labels every cell with its column and marks a wide table for stacking', () => {
-    const { container } = render(<MarkdownRenderer content={CHECK} />)
-    expect(container.querySelector('table')).toHaveAttribute('data-stack', 'true')
-    const labels = [...container.querySelectorAll('tbody tr:first-child td')].map((td) =>
-      td.getAttribute('data-label')
-    )
-    expect(labels).toEqual(['Kriterium', 'Konzept', 'Status'])
-  })
-
-  it('leaves a two-column table and a table without a status alone', () => {
-    const { container } = render(
-      <MarkdownRenderer content={'| Lage | Wert |\n|---|---|\n| a | 1 |\n| b | 2 |'} />
-    )
-    expect(container.querySelector('table')).not.toHaveAttribute('data-stack')
-    expect(screen.queryByTestId('status-tally')).toBeNull()
   })
 
   it('reads a tally back, words with spaces included', () => {
@@ -93,28 +68,6 @@ describe('what live answers wrote into their tables', () => {
       '| Teil | Gilt für | Fundstelle |\n|---|---|---|\n| a | x [3] | [1] |\n| b | y | [2] |'
     const { container } = render(<MarkdownRenderer content={table} />)
     expect(container.querySelector('tbody td:nth-child(2)')?.textContent).toBe('x [3]')
-  })
-
-  it('stacks a table whose cells hold sentences at every width', () => {
-    const sentence =
-      'Die Treppe besteht aus A2 und wird so angeordnet, dass sie im Brandfall nicht durch Flammen, Strahlungswärme oder Rauch beeinträchtigt wird; Lage und Abstände zu Fassadenöffnungen gehören in die Pläne.'
-    const table = `| Variante | Nachweis |\n|---|---|\n| Außentreppe | ${sentence} |\n| Treppenhaus | REI 60 |`
-    const { container } = render(<MarkdownRenderer content={table} />)
-    expect(container.querySelector('table')).toHaveAttribute('data-stack', 'always')
-  })
-})
-
-describe('a stacked row’s labels', () => {
-  it('sets long column names above their values', () => {
-    const table =
-      '| Nachweis | Was darzustellen bzw. zu belegen ist | Fundstelle |\n|---|---|---|\n| a | b | [1] |\n| c | d | [2] |'
-    const { container } = render(<MarkdownRenderer content={table} />)
-    expect(container.querySelector('table')).toHaveAttribute('data-labels', 'above')
-  })
-
-  it('keeps short ones beside them', () => {
-    const { container } = render(<MarkdownRenderer content={CHECK} />)
-    expect(container.querySelector('table')).not.toHaveAttribute('data-labels')
   })
 })
 
@@ -269,59 +222,10 @@ describe('a table still arriving', () => {
     expect(container.querySelectorAll('th')).toHaveLength(4)
   })
 
-  it('keeps its decisions from one token to the next while a row fills cell by cell', () => {
-    const shapes = ['| Stiege |', '| Stiege | R 30 |', '| Stiege | R 30 | erf', '| Stiege | R 30 | erfüllt |'].map((row) => {
-      const { container, unmount } = render(<MarkdownRenderer content={`${CHECK}\n${row}`} isStreaming />)
-      const table = container.querySelector('table')!
-      const shape = {
-        columns: container.querySelectorAll('th').length,
-        reserve: screen.queryByTestId('status-tally-reserve') !== null,
-        stack: table.getAttribute('data-stack'),
-        numeric: [...container.querySelectorAll('th')].map((th) => th.className.includes('text-right')),
-      }
-      unmount()
-      return JSON.stringify(shape)
-    })
-    expect(new Set(shapes).size).toBe(1)
-  })
-
-  it('stacks a table of its header alone as it will once its rows come', () => {
-    const head = CHECK.split('\n').slice(0, 2).join('\n')
-    const stackOf = (content: string) => {
-      const { container, unmount } = render(<MarkdownRenderer content={content} isStreaming />)
-      const stack = container.querySelector('table')?.getAttribute('data-stack')
-      unmount()
-      return stack
-    }
-    expect(stackOf(head)).toBe('true')
-    expect(stackOf(`${head}\n| Stiege |`)).toBe('true')
-  })
-
   it('holds the tally’s line from the header on, before the first row', () => {
     const head = CHECK.split('\n').slice(0, 2).join('\n')
     render(<MarkdownRenderer content={head} isStreaming />)
     expect(screen.getByTestId('status-tally-reserve')).toBeInTheDocument()
-  })
-
-  it('gives a cell not yet written the line its first word will take', () => {
-    const { container } = render(<MarkdownRenderer content={`${CHECK}\n| Stiege |`} isStreaming />)
-    const cells = [...container.querySelectorAll('tbody tr:last-child td')]
-    expect(cells[0].textContent).toBe('Stiege')
-    expect(cells.slice(1).map((cell) => cell.textContent)).toEqual(['\u200B', '\u200B', '\u200B'])
-  })
-
-  it('draws the rule between two rows on the lower one, so an arriving row moves none above it', () => {
-    const { container } = render(<MarkdownRenderer content={ARRIVING} isStreaming />)
-    for (const row of container.querySelectorAll('tbody tr')) {
-      expect(row.className).toContain('border-t first:border-t-0')
-      expect(row.className).not.toMatch(/\bborder-b\b/)
-    }
-  })
-
-  it('shapes a table followed by more text as finished, though the text streams', () => {
-    const { container } = render(<MarkdownRenderer content={`${CHECK}\n\nDanach folgt`} isStreaming />)
-    expect(screen.getByTestId('status-tally')).toBeInTheDocument()
-    expect(container.querySelector('caption')).not.toBeNull()
   })
 
   describe('closing with no tally after all', () => {

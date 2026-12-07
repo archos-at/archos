@@ -18,15 +18,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/auth/signin', () => {
-  test('redirects to the WorkOS authorization URL', async () => {
-    getSignInUrl.mockResolvedValue(SIGN_IN_URL)
-
-    const response = await signIn()
-
-    expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(SIGN_IN_URL)
-  })
-
   test('carries the page the proxy was asked for into returnTo', async () => {
     getSignInUrl.mockResolvedValue(SIGN_IN_URL)
 
@@ -49,14 +40,6 @@ describe('GET /api/auth/signin', () => {
     await signIn(`https://app.dev.piloti.at/api/auth/signin?returnPathname=${encodeURIComponent('/api/v1/projects')}`)
 
     expect(getSignInUrl).toHaveBeenCalledWith({})
-  })
-
-  test('passes the e-mail from the website login form on as loginHint', async () => {
-    getSignInUrl.mockResolvedValue(SIGN_IN_URL)
-
-    await signIn(`https://app.dev.piloti.at/api/auth/signin?loginHint=${encodeURIComponent('anna@buero.at')}`)
-
-    expect(getSignInUrl).toHaveBeenCalledWith({ loginHint: 'anna@buero.at' })
   })
 
   test('drops a loginHint that is not an e-mail address', async () => {

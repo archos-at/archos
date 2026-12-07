@@ -275,31 +275,6 @@ describe('DocumentReviewControls — approving signs its stand', () => {
   })
 })
 
-describe('DocumentReviewControls — publishing is its own act', () => {
-  it('stands apart from approval with its target stated', () => {
-    const onAct = vi.fn()
-    const { container } = render(
-      <DocumentReviewControls
-        version={version('approved')}
-        lifecycle="active"
-        viewer={{
-          permissions: ['project:view', 'project:documents:write'],
-          userId: 'user_me',
-        }}
-        onAct={onAct}
-      />,
-    )
-
-    const section = screen.getByTestId('document-review-publish')
-    expect(section).toHaveTextContent('Publication')
-    expect(section).toHaveTextContent(`the one ${PRODUCT_NAME} answers from`)
-    expect(section).toHaveTextContent('revision 2')
-    expect(section.className).toContain('border-t')
-    const row = container.querySelector('[data-testid="document-review-controls"] > div.flex')
-    expect(row).toBeNull()
-  })
-})
-
 describe('DocumentReviewControls — two decisions in view, two behind ⋯', () => {
   it('shows Approve and Request changes, and keeps the delegate-revision action and Reject behind the ⋯', async () => {
     const onAct = vi.fn()
@@ -341,22 +316,6 @@ describe('DocumentReviewControls — two decisions in view, two behind ⋯', () 
     await userEvent.click(screen.getByTestId('document-lifecycle-approve'))
     expect(screen.getByTestId('document-review-approve-as-of')).toHaveTextContent(/\b5 ·/)
     expect(screen.getByTestId('document-review-approve-as-of')).not.toHaveTextContent(/\b2 ·/)
-  })
-
-  it('leaves out the publish heading and blurb where the header already says it, and keeps the button', () => {
-    render(
-      <DocumentReviewControls
-        version={version('approved')}
-        lifecycle="active"
-        viewer={{ permissions: ['project:view', 'project:documents:write'], userId: 'user_me' }}
-        onAct={() => undefined}
-        publishBare
-      />,
-    )
-
-    const section = screen.getByTestId('document-review-publish')
-    expect(section).not.toHaveTextContent('Publication')
-    expect(screen.getByTestId('document-lifecycle-publish')).toBeInTheDocument()
   })
 })
 

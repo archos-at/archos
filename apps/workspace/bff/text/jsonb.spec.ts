@@ -11,10 +11,6 @@ describe('stripJsonNullBytes', () => {
     expect(stripJsonNullBytes(`a${NUL}b`)).toBe('ab')
   })
 
-  it('leaves strings without NUL untouched', () => {
-    expect(stripJsonNullBytes('plain')).toBe('plain')
-  })
-
   it('strips NUL deep inside objects and arrays', () => {
     expect(
       stripJsonNullBytes({

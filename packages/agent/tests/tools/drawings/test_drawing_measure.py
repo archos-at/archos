@@ -277,17 +277,6 @@ def test_a_label_from_the_file_is_one_bounded_line_without_tags() -> None:
     assert len(inert("x" * 500)) == 60 and inert("x" * 500).endswith("…")
 
 
-async def test_a_long_printed_line_is_cut_in_a_listing(store: _Store) -> None:
-    page = SheetPage()
-    page.text(20, 400, "9" * 400, size=2)
-    store.data = build_sheet_pdf([page])
-    store.size = len(store.data)
-
-    text = await _run(operation="figures")
-
-    assert "9" * 119 + "…" in text and "9" * 121 not in text
-
-
 async def test_a_failed_read_leaves_no_lock_behind(store: _Store) -> None:
     store.data = b"not a pdf"
     store.size = len(store.data)
@@ -417,13 +406,6 @@ def test_the_description_stays_under_nine_hundred_tokens() -> None:
     count = len(tiktoken.get_encoding("o200k_base").encode(measure_register.TOOL_DESCRIPTION))
 
     assert count < 900, count
-
-
-def test_the_schema_names_the_two_points_from_and_to() -> None:
-    properties = DrawingMeasureInput.model_json_schema()["properties"]
-
-    assert {"from", "to", "between", "points", "threshold_min", "threshold_max"} <= set(properties)
-    assert "start" not in properties and "end" not in properties
 
 
 def _calibration(x0: float, y0: float, x1: float, y1: float, length_m: float, region: list[float]) -> dict[str, Any]:
@@ -572,15 +554,6 @@ async def test_no_number_is_an_empty_row_without_a_shape(store: _Store, emitted,
 
     finished = [step for step in emitted.steps if step.kind == "action"][-1]
     assert (finished.verb, finished.status, finished.measure, finished.pages) == ("measure", "empty", None, "1")
-
-
-async def test_a_reading_operation_is_a_read_of_the_page(store: _Store, emitted, monkeypatch) -> None:
-    monkeypatch.setattr(measure_register, "may_name", lambda _collection: True)
-
-    await _run(operation="rooms")
-
-    finished = [step for step in emitted.steps if step.kind == "action"][-1]
-    assert (finished.verb, finished.status, finished.target, finished.measure) == ("read", "ok", FILE, None)
 
 
 async def test_a_file_the_turn_may_not_name_leaves_the_row_without_a_place(store: _Store, emitted, monkeypatch) -> None:

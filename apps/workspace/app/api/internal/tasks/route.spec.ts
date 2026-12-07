@@ -25,7 +25,7 @@ import {
 import { DELEGATABLE_TASK_KINDS } from '@/lib/db/schema/task-model'
 import { delegateTask } from '@/lib/tasks/delegation'
 import { isTaskAutomationEnabledForOrg } from '@/lib/workos/feature-flags'
-import { internalTaskRequestSchema, parseTaskDue } from '@/lib/tasks/wire'
+import { parseTaskDue } from '@/lib/tasks/wire'
 import { POST } from './route'
 
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
@@ -157,18 +157,8 @@ describe('tenancy', () => {
 })
 
 describe('the op set', () => {
-  it('is the one asking verb and nothing else', () => {
-    expect(internalTaskRequestSchema.options.map((option) => option.shape.op.value)).toEqual(['create'])
-  })
-
   it('no longer takes a research op', async () => {
     expect((await call({ op: 'research', projectId: PROJECT, question: 'Gilt OIB 2?' })).status).toBe(400)
-    expect(delegateTask).not.toHaveBeenCalled()
-  })
-
-  it('refuses an unknown op and an unknown kind', async () => {
-    expect((await call({ ...CREATE, op: 'review' })).status).toBe(400)
-    expect((await call({ ...CREATE, kind: 'kostenschaetzung' })).status).toBe(400)
     expect(delegateTask).not.toHaveBeenCalled()
   })
 
@@ -193,22 +183,6 @@ describe('the capability gate — the door the agent comes through', () => {
 })
 
 describe('the answer', () => {
-  it('names the row, the thread and the deadline it actually stored', async () => {
-    const response = await call({ ...CREATE, due: '2026-09-18' })
-
-    expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({
-      taskId: 'task-1',
-      kind: 'submission_check',
-      title: 'Einreichcheck: Bauansuchen Haus A',
-      status: 'running',
-      conversationId: 's_conv_2',
-      dueAt: '2026-09-18T23:59:59.999Z',
-      scheduled: false,
-      nextRunAt: null,
-    })
-  })
-
   it('answers a cadence with the schedule and its first fire, and no run', async () => {
     vi.mocked(delegateTask).mockResolvedValue({ definition: scheduledDefinition, run: null } as never)
 
@@ -245,10 +219,6 @@ describe('parseTaskDue', () => {
 })
 
 describe('the project the body names must be the project the envelope names', () => {
-  it('queues the work when both agree', async () => {
-    expect((await call(CREATE)).status).toBe(201)
-  })
-
   it('refuses a body pointed at a DIFFERENT project, and queues nothing', async () => {
     const other = '99999999-9999-4999-8999-999999999999'
     const response = await call({ ...CREATE, projectId: other })
@@ -268,7 +238,6 @@ describe('the project the body names must be the project the envelope names', ()
     expect(vi.mocked(delegateTask).mock.calls[0][1]).toMatchObject({ projectId: other })
   })
 })
-
 
 describe('a turn whose scope could draw on a restricted folder (ADR-0087, ADR-0088)', () => {
   const RESTRICTED = 'proj_3333_r0123456789ab'

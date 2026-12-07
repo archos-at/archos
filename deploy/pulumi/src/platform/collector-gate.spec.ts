@@ -177,14 +177,6 @@ describe("the gate, as loadConfig resolves it", () => {
     expect(load(POSTHOG_LOGS).observability.enabled).toBe(true);
   });
 
-  it("is not brought up by err2issue's old keys alone", () => {
-    expect(load({ ...NO_POSTHOG, ...LEFTOVER_ERR2ISSUE_KEYS }).observability.enabled).toBe(false);
-  });
-
-  it("is not brought up by the dashboard's old keys alone", () => {
-    expect(load({ ...NO_POSTHOG, ...LEFTOVER_DASHBOARD_KEYS }).observability.enabled).toBe(false);
-  });
-
   it("skips Langfuse, rather than half-deploying it, without the Connect application it signs in against", () => {
     const values: Record<string, string> = { ...langfuseStackConfig(), ...NO_POSTHOG };
     delete values["grid-oib:otelOidcClientSecret"];

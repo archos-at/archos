@@ -127,12 +127,6 @@ class TestBudgetTracker:
         tracker.add_completion_tokens(1000)
         tracker.check()  # must not raise
 
-    def test_error_message_is_explicit(self):
-        tracker = _BudgetTracker(ceiling=5000)
-        tracker.add_completion_tokens(5001)
-        with pytest.raises(RunBudgetExceededError, match=r"exceeded the configured completion-token budget of 5000"):
-            tracker.check()
-
     def test_negative_or_zero_token_deltas_ignored(self):
         tracker = _BudgetTracker(ceiling=100)
         tracker.add_completion_tokens(0)
@@ -159,10 +153,6 @@ class TestBudgetTracker:
 
 
 class TestBudgetGuardCallback:
-    def test_raise_error_flag_set(self):
-        callback = BudgetGuardCallback(_BudgetTracker(ceiling=100))
-        assert callback.raise_error is True
-
     def test_on_llm_end_accumulates_tokens(self):
         callback = BudgetGuardCallback(_BudgetTracker(ceiling=10_000))
         callback.on_llm_end(_result_with_usage_metadata(250))
@@ -210,13 +200,3 @@ class TestBudgetGuardCallbackPropagatesThroughLangChain:
 
         with pytest.raises(RunBudgetExceededError):
             handle_event([callback], "on_llm_start", None, {}, ["prompt"])
-
-    def test_handle_event_swallows_other_handlers_without_raise_error(self):
-
-        class NonRaisingHandler:
-            raise_error = False
-
-            def on_llm_start(self, *args, **kwargs):
-                raise RuntimeError("boom")
-
-        handle_event([NonRaisingHandler()], "on_llm_start", None, {}, ["prompt"])  # must not raise

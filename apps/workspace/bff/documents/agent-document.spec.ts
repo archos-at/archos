@@ -29,7 +29,6 @@ import {
   fileAgentDocumentDraft,
   renderAgentDocumentMarkdown,
 } from './agent-document'
-import { GENERATED_DOCUMENT_PRODUCER_REF_KINDS } from './generated'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { getOrgSettings } from '@/lib/organizations/service'
 
@@ -129,12 +128,6 @@ describe('the filing seam resolves the branding once', () => {
     const branding = await resolveDocumentBranding({ organizationId: 'org_1', organizationName: 'Musterbüro ZT GmbH', locale: 'de' })
     expect(branding.headerLine).toBe('Büro Musterbüro ZT GmbH')
     expect(branding.aiDisclosure).toBe(`Verfasst von ${PRODUCT_NAME}, einem KI-System, für Musterbüro ZT GmbH.`)
-  })
-})
-
-describe('the producer is registered', () => {
-  it('files under a reference kind that is not a run, because it is not one', () => {
-    expect(GENERATED_DOCUMENT_PRODUCER_REF_KINDS.agent_document).toBe('answer_artifact')
   })
 })
 

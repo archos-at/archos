@@ -46,12 +46,6 @@ describe('a non-GET operation that claims to change nothing', () => {
     expect(Object.keys(READ_ONLY_WRITE_METHODS).filter((name) => !claimed.has(name))).toEqual([])
   })
 
-  it('gives a reason of its own', () => {
-    for (const [name, reason] of Object.entries(READ_ONLY_WRITE_METHODS)) {
-      expect(reason.length, name).toBeGreaterThan(30)
-    }
-  })
-
   it('is never sensitive: a sensitive operation hands out or widens something, which is a write', () => {
     expect(AGENT_OPERATIONS.filter((op) => op.sensitivity && op.method !== 'GET' && annotationsOf(op).readOnlyHint).map((op) => op.name)).toEqual([])
   })

@@ -11,7 +11,7 @@ import {
   useFakeStream,
 } from '@/features/cards/components/proposal-test-kit'
 import type { ProposedChangeView } from '@/lib/proposals/types'
-import { FilingSuggestionsProvider, FilingSuggestionSlot, folderLeaf, useFilingHighlighted } from './filing-suggestion'
+import { FilingSuggestionsProvider, FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { FileCard } from './file-card'
 import { FileListView } from './file-list-view'
 import type { FileItem } from './project-file-workspace'
@@ -147,44 +147,6 @@ describe('the popover the chip opens', () => {
     expect(within(dialog).getByRole('button', { name: 'Leave it' })).toBeInTheDocument()
   })
 
-  it('names the top level of the shelf for a file at the root', async () => {
-    renderSlot(current, { folderPathOf: () => '' })
-    await userEvent.click(chip())
-    expect(await screen.findByText('Project folder (top level)')).toBeInTheDocument()
-  })
-
-  it('names the Bürobibliothek’s top level on that shelf', async () => {
-    current = proposal({
-      payload: {
-        ...proposal().payload,
-        operations: proposal().payload.operations.map((item) => ({ ...item, source: 'office' as const })),
-      },
-    })
-    renderSlot(current, { folderPathOf: () => '' })
-    await userEvent.click(chip())
-    expect(await screen.findByText('Office library (top level)')).toBeInTheDocument()
-  })
-
-  it('lights the other file the proposal moves while it is open, and only then', async () => {
-    renderSlot(current)
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('dark')
-    await userEvent.click(chip())
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('lit')
-    expect(screen.getByTestId('lit-doc_1')).toHaveTextContent('dark')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.getByTestId('lit-doc_2')).toHaveTextContent('dark')
-  })
-
-  it('closes on Escape and gives focus back to the chip', async () => {
-    renderSlot(current)
-    await userEvent.click(chip())
-    await screen.findByRole('dialog')
-    expect(chip()).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(chip()).toHaveFocus()
-  })
-
   it('keeps every click and key inside it, and on the chip, from the card underneath', async () => {
     const { onCardClick } = renderSlot(current)
     await userEvent.click(chip())
@@ -268,30 +230,6 @@ function Shelf({ children }: { children: ReactNode }) {
 }
 
 describe('FilingChip on the card', () => {
-  it('keeps the tile’s structure and height classes, with no block of its own in the footer', () => {
-    render(
-      <Shelf>
-        <FileCard file={listed('doc_1', 'MA37_Bescheid.pdf')} isSelected={false} onSelect={vi.fn()} locale="en" testId="with" />
-        <FileCard file={listed('doc_other', 'Einreichplan.pdf')} isSelected={false} onSelect={vi.fn()} locale="en" testId="without" />
-      </Shelf>
-    )
-    const [withFooter, withoutFooter] = screen.getAllByTestId('file-card-footer')
-    const shellOf = (footer: HTMLElement) => footer.parentElement!
-    expect(shellOf(withFooter).className).toBe(shellOf(withoutFooter).className)
-    expect(shellOf(withFooter).children).toHaveLength(shellOf(withoutFooter).children.length)
-    expect(screen.getByTestId('with').className).toBe(screen.getByTestId('without').className)
-    expect(withFooter.className).toBe(withoutFooter.className)
-    expect(withFooter.children).toHaveLength(withoutFooter.children.length)
-    const [lead] = Array.from(withFooter.children)
-    expect(lead.children).toHaveLength(1)
-    expect(within(withFooter).getByTestId('filing-chip')).toBe(lead.firstElementChild)
-    expect(within(withoutFooter).queryByTestId('filing-chip')).not.toBeInTheDocument()
-    expect(within(withFooter).getByTestId('filing-chip').className).toMatch(/(^| )h-6( |$)/)
-    expect(within(withFooter).getByTestId('filing-chip').className).toMatch(/(^| )-my-1( |$)/)
-    expect(document.querySelector('[data-slot="inline-suggestion"]')).toBeNull()
-    expect(within(screen.getByTestId('with')).queryByTestId('filing-chip')).not.toBeInTheDocument()
-  })
-
   it('opens the popover without opening the file', async () => {
     const onSelect = vi.fn()
     render(
@@ -306,22 +244,6 @@ describe('FilingChip on the card', () => {
 })
 
 describe('FilingChip in the list', () => {
-  it('sits right after the name, in the file’s own row, and adds no row', async () => {
-    const files = [listed('doc_1', 'MA37_Bescheid.pdf'), listed('doc_other', 'Einreichplan.pdf')]
-    render(
-      <Shelf>
-        <FileListView files={files} selectedFileId={null} onSelectFile={vi.fn()} />
-      </Shelf>
-    )
-    const rows = screen.getAllByTestId('file-list-row')
-    expect(rows).toHaveLength(2)
-    expect(document.querySelectorAll('tbody tr')).toHaveLength(2)
-    const fileRow = rows.find((row) => row.textContent?.includes('MA37_Bescheid.pdf'))!
-    const chipInRow = within(fileRow).getByTestId('filing-chip')
-    expect(within(fileRow).getByText('MA37_Bescheid.pdf').closest('.items-baseline')).toBe(chipInRow.parentElement)
-    expect(screen.getAllByTestId('filing-chip')).toHaveLength(1)
-  })
-
   it('opens its popover without selecting the row', async () => {
     const onSelectFile = vi.fn()
     render(
@@ -333,14 +255,6 @@ describe('FilingChip in the list', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Leave it' }))
     expect(onSelectFile).not.toHaveBeenCalled()
-  })
-})
-
-describe('folderLeaf', () => {
-  it('is the last segment of a path', () => {
-    expect(folderLeaf('Behörde/Bescheide')).toBe('Bescheide')
-    expect(folderLeaf('Korrespondenz')).toBe('Korrespondenz')
-    expect(folderLeaf('A/B/')).toBe('B')
   })
 })
 

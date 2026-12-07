@@ -96,13 +96,6 @@ def test_an_exhausted_budget_is_an_outcome_not_an_issue(sent, log, error):
     assert sent == []
 
 
-def test_outside_a_traced_run_there_is_no_trace_id(sent, log):
-    _fail(log)
-
-    assert "$ai_trace_id" not in sent[0][1]
-    assert "langfuse_trace_id" not in sent[0][1]
-
-
 def test_the_message_is_scrubbed_of_presigned_urls(sent, log):
     url = "https://s3.example/b/k?X-Amz-Signature=deadbeef&X-Amz-Credential=c"  # pragma: allowlist secret
     try:

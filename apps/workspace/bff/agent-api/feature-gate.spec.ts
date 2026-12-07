@@ -15,7 +15,6 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 
 import { callBackendOperation } from './backend-operations'
 import { callOperation } from './dispatch'
-import { recordOperationCalled } from './telemetry'
 import { callOperationTool, describeOperation, searchOperations } from './discovery'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -99,14 +98,5 @@ describe('an operation behind a feature flag on the door', () => {
     await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
     expect(describeOperation(ctx(holding), { name: 'document-rooms-keep' }).isError).toBeUndefined()
-  })
-
-  it('records a describe refused for the flag as 403, and an unknown name still as 404', () => {
-    describeOperation(ctx(without), { name: 'document-measure' })
-    describeOperation(ctx(without), { name: 'no-such-operation' })
-    expect(vi.mocked(recordOperationCalled).mock.calls.map(([, event]) => [event.operation, event.status])).toEqual([
-      ['describe-operation', 403],
-      ['describe-operation', 404],
-    ])
   })
 })

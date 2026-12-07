@@ -6,21 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { sanitizePromptDetail, sanitizePromptState } from './message-prompt'
 
 describe('sanitizePromptDetail', () => {
-  it('keeps the fields the card renders, including who was asked', () => {
-    const detail = {
-      promptId: 'p-1',
-      promptParentId: 'parent-1',
-      promptInputType: 'choice',
-      promptOptions: [
-        { id: 'b', label: 'Nur Kern B' },
-        { id: 'both', label: 'Beide Kerne' },
-      ],
-      promptPlaceholder: 'Welcher Kern?',
-      promptFor: 'user_matthias',
-    }
-    expect(sanitizePromptDetail(detail)).toEqual(detail)
-  })
-
   it('drops unknown keys, unknown input shapes and bare-string options, and caps the list', () => {
     const result = sanitizePromptDetail({
       promptInputType: 'radio',

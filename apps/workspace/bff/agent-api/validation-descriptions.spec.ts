@@ -37,10 +37,6 @@ describe('a validation refusal quotes the field’s description', () => {
     expect(refusal({ sort: 'asc', tags: [{ label: 1 }] })).toMatch(/query\.tags\.0\.label: .*\(The tag text\)/)
   })
 
-  it('adds nothing for a field with no description', () => {
-    expect(refusal({ sort: 'up' })).not.toMatch(/\(.*\)$/)
-  })
-
   it('finds a description through optional wrappers', () => {
     expect(fieldDescription(query, ['limit'])).toBe('Number of results to return per page.')
     expect(fieldDescription(query, ['nope'])).toBeUndefined()

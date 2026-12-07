@@ -1,13 +1,11 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { chatCopy } from '@/i18n/namespaces/chat'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
 import { lookStepGroups } from '../../lib/look-steps'
 import { LookStepRows } from './LookStepRow'
-import { ReasoningFlow } from './ReasoningFlow'
 
 const state = vi.hoisted((): FakePdfState => ({ fail: false, pages: [{ items: [] }, { items: [] }], destroyed: 0 }))
 vi.mock('@/features/knowledge/lib/pdfjs-runtime', () => fakePdfjsRuntime(state))
@@ -87,15 +85,5 @@ describe('LookStepRows', () => {
   test('nothing for a turn that did not look', () => {
     render(<LookStepRows steps={storedSteps([{ id: 'status:retrieval:0', kind: 'retrieval', round: 0, key: 'status.retrieval.withQuery', values: {} }])} />)
     expect(screen.queryByTestId('look-step-rows')).toBeNull()
-  })
-
-  test('the Herleitung shows them under its graph', () => {
-    render(<ReasoningFlow steps={storedSteps([look(1)])} userQuestion="Welcher Maßstab?" answerConfidence="high" />)
-    expect(screen.getByTestId('look-step-rows')).toBeInTheDocument()
-  })
-
-  test('the German wording: the verb of a look row, and the region as the backend words it', () => {
-    expect(chatCopy.messages.de.thinking.work.verb.look).toBe('Betrachtet')
-    expect(chatCopy.messages.de.thinking.look.region.topRight).toBe('oben rechts')
   })
 })

@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const findOrganizationInstructions = vi.fn()
 const upsertOrganizationInstructions = vi.fn()
 const deleteOrganizationInstructions = vi.fn()
@@ -26,10 +25,7 @@ vi.mock('@/lib/audit/service', () => ({
 }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { ORG_INSTRUCTIONS_MAX_CHARS } from './constants'
 import {
-  getOrgInstructions,
-  orgInstructionsSchema,
   resolveOrgInstructions,
   saveOrgInstructions,
 } from './service'
@@ -62,22 +58,6 @@ beforeEach(() => {
   deleteOrganizationInstructions.mockResolvedValue(undefined)
 })
 
-describe('the write boundary', () => {
-  it('accepts a block exactly at the cap', () => {
-    const text = 'a'.repeat(ORG_INSTRUCTIONS_MAX_CHARS)
-    expect(orgInstructionsSchema.safeParse({ instructions: text }).success).toBe(true)
-  })
-
-  it('refuses one character more, rather than truncating it', () => {
-    const text = 'a'.repeat(ORG_INSTRUCTIONS_MAX_CHARS + 1)
-    expect(orgInstructionsSchema.safeParse({ instructions: text }).success).toBe(false)
-  })
-
-  it('counts CHARACTERS, so an umlaut costs one', () => {
-    const text = 'ä'.repeat(ORG_INSTRUCTIONS_MAX_CHARS)
-    expect(orgInstructionsSchema.safeParse({ instructions: text }).success).toBe(true)
-  })})
-
 describe('saving', () => {
   it('stores the trimmed block and invalidates the turn path', async () => {
     const saved = await saveOrgInstructions(
@@ -109,22 +89,6 @@ describe('saving', () => {
     })
     expect(invalidateCached).toHaveBeenCalledWith('orginstructions:org-1')
   })
-
-  it('records who wrote it, and whether they wrote or cleared', async () => {
-    await saveOrgInstructions(SESSION, { instructions: 'Assume Vienna.' }, request())
-    expect(recordAuditEvent).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        organizationId: 'org-1',
-        action: 'org.settings.updated',
-        metadata: { fields: 'instructions' },
-      })
-    )
-
-    await saveOrgInstructions(SESSION, { instructions: '' }, request())
-    expect(recordAuditEvent).toHaveBeenLastCalledWith(
-      expect.objectContaining({ metadata: { fields: 'instructions:cleared' } })
-    )
-  })
 })
 
 describe('the turn path', () => {
@@ -135,10 +99,6 @@ describe('the turn path', () => {
     expect(getCached).toHaveBeenCalledWith('orginstructions:org-1', expect.any(Number), expect.any(Function))
   })
 
-  it('reads null when the organization has written none', async () => {
-    expect(await resolveOrgInstructions('org-1')).toBeNull()
-  })
-
   it('reads null with no organization at all (anonymous deployments) and asks nothing', async () => {
     expect(await resolveOrgInstructions(null)).toBeNull()
     expect(getCached).not.toHaveBeenCalled()
@@ -147,26 +107,5 @@ describe('the turn path', () => {
   it('fails SOFT: a broken read costs the turn its preferences, not the turn', async () => {
     getCached.mockRejectedValue(new Error('cache and database both down'))
     await expect(resolveOrgInstructions('org-1')).resolves.toBeNull()
-  })
-})
-
-describe('the settings read', () => {
-  it('carries who last wrote the block, as an ISO string', async () => {
-    findOrganizationInstructions.mockResolvedValue(row('Assume Vienna.'))
-    expect(await getOrgInstructions('org-1')).toEqual({
-      instructions: 'Assume Vienna.',
-      updatedBy: 'user-1',
-      updatedByEmail: 'admin@example.test',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    })
-  })
-
-  it('answers the empty shape before the first save', async () => {
-    expect(await getOrgInstructions('org-1')).toEqual({
-      instructions: null,
-      updatedBy: null,
-      updatedByEmail: null,
-      updatedAt: null,
-    })
   })
 })

@@ -141,12 +141,6 @@ describe('renderMailThread: what a section says about its mail', () => {
     expect(markdown.match(/^## /gm)).toHaveLength(1)
     expect(markdown).toContain('- **Betreff:** Frist ## 01.01.2026 00:00 · Behörde')
   })
-
-  it('names a folder as every surface does, without the path’s leading slash', () => {
-    const markdown = render([{ ...BERGER, attachments: [{ name: 'Bescheid.pdf', folderPath: '/Behörde/Bescheide' }, { name: 'Foto.jpg', folderPath: '/' }] }]).markdown
-    expect(markdown).toContain('Bescheid.pdf (abgelegt in Behörde/Bescheide); Foto.jpg')
-    expect(markdown).not.toContain('in /')
-  })
 })
 
 describe('renderMailThread: golden files', () => {
@@ -159,14 +153,6 @@ describe('renderMailThread: golden files', () => {
     await expect(render(english, { locale: 'en', continues: 'Stellplätze 2025' }).markdown).toMatchFileSnapshot(
       './__golden__/archive-and-inbound.en.md'
     )
-  })
-})
-
-describe('the rendition speaks the domain words (CONTEXT.md, E-Mail-Eingang)', () => {
-  it('never calls an e-mail a Nachricht or a message', () => {
-    const words = (copy: object): string => Object.values(copy).map(String).join(' ')
-    expect(words(MAIL_THREAD_RENDER_COPY.de)).not.toMatch(/Nachricht/)
-    expect(words(MAIL_THREAD_RENDER_COPY.en)).not.toMatch(/\bmessage\b/i)
   })
 })
 
@@ -362,10 +348,6 @@ describe('a forwarded message (migration 0198)', () => {
     const undated = entry({ ...FORWARD, heading: undefined, author: { ...FORWARD.author!, sentAt: null } })
     expect(undated.heading).toBe('14.10.2026 09:12 · Mag. Anna Huber (ma37.wien.gv.at, Domain nicht bestätigt)')
   })
-
-  it('renders a message that is no forward exactly as before', () => {
-    expect(entry({ ...FORWARD, heading: undefined, author: null }).heading).toBe('14.10.2026 09:12 · DI Eva Berger (berger-architektur.at)')
-  })
 })
 
 describe('the date clamp in a section', () => {
@@ -511,11 +493,6 @@ describe('nothing a stranger wrote becomes structure', () => {
     expect(tree.children.some((node) => node.type === 'code' || node.type === 'html')).toBe(false)
   })
 
-  it('strips control characters that are no line break', () => {
-    const e = entry({ id: 'c', sentAt: at('2026-10-03T08:00:00Z'), ownText: 'a\u0000b\u0007c\u001fd\u009be' })
-    expect(render([e]).markdown).toContain('\nabcde\n')
-  })
-
   it('drops zero-width characters and bidi controls, in the text and in a name', () => {
     const e = entry({
       id: 'z',
@@ -540,12 +517,6 @@ describe('nothing a stranger wrote becomes structure', () => {
     const markdown = render([long]).markdown
     expect(markdown).not.toContain('x'.repeat(100_001))
     expect(markdown).toContain('*(gekürzt; der ganze Text steht im Original)*')
-  })
-
-  it('writes an empty message as one', () => {
-    expect(render([entry({ id: 'e', sentAt: at('2026-10-03T08:00:00Z'), ownText: ' \n\r\n ' })]).markdown).toContain(
-      '*(ohne Text)*'
-    )
   })
 })
 

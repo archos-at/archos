@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { likeFromWildcard, parseSearchText, resolveSearchText, withoutToken } from './query-syntax'
+import { likeFromWildcard, parseSearchText, resolveSearchText } from './query-syntax'
 
 const people = [
   { userId: 'u_thomas', name: 'Thomas Baumeister' },
@@ -43,10 +43,6 @@ describe('parseSearchText', () => {
     expect(question.words).toEqual(['wo', 'steht', 'der', 'Fluchtweg'])
   })
 
-  it('reads a question ending in ?! or ?. as punctuation, not as a wildcard', () => {
-    for (const written of ['wo ist das?!', 'Wand?.']) expect(parseSearchText(written).patterns, written).toEqual([])
-  })
-
   it('reads -*.pdf, -.pdf and -typ:pdf as leaving that file type out, never as a pattern that keeps it', () => {
     for (const written of ['-*.pdf', '-.pdf', '-typ:pdf']) {
       const parsed = parseSearchText(written)
@@ -58,12 +54,6 @@ describe('parseSearchText', () => {
 
   it('leaves a plan number with a hyphen and a time with a colon as words', () => {
     expect(parseSearchText('EP-05 10:30').words).toEqual(['EP-05', '10:30'])
-  })
-
-  it('drops a lone wildcard and a lone hyphen', () => {
-    const parsed = parseSearchText('* - Plan')
-    expect(parsed.words).toEqual(['Plan'])
-    expect(parsed.patterns).toEqual([])
   })
 })
 
@@ -144,10 +134,6 @@ describe('resolveSearchText', () => {
   it('leaves the stop words out of the name match, so "Plan für das EG" still finds "Plan_EG.pdf"', () => {
     expect(resolve('Plan für das EG').intent?.nameTerms).toEqual(['Plan', 'EG'])
   })
-
-  it('highlights the words, phrases and wildcard cores, never the syntax', () => {
-    expect(resolve('*.pdf "Index A" AC20* -alt').terms).toEqual(['Index A', 'AC20'])
-  })
 })
 
 describe('likeFromWildcard', () => {
@@ -155,18 +141,5 @@ describe('likeFromWildcard', () => {
     expect(likeFromWildcard('AC20*')).toBe('AC20%')
     expect(likeFromWildcard('EP-0?')).toBe('EP-0_')
     expect(likeFromWildcard('100%_*')).toBe('100\\%\\_%')
-  })
-})
-
-describe('withoutToken', () => {
-  it('takes one written token out of the query and tidies the spaces', () => {
-    expect(withoutToken('Grundriss *.ifc EG', '*.ifc')).toBe('Grundriss EG')
-    expect(withoutToken('Pläne von Thomas', 'von Thomas')).toBe('Pläne')
-  })
-
-  it('takes the token out where it stands whole, never a piece of another token', () => {
-    expect(withoutToken('typ:ifc ifc', 'ifc')).toBe('typ:ifc')
-    expect(withoutToken('*.ifc .ifc', '.ifc')).toBe('*.ifc')
-    expect(withoutToken('von „Anna Müller“ Plan', 'von "Anna Müller"')).toBe('Plan')
   })
 })

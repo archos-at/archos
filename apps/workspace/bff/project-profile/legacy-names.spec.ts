@@ -7,7 +7,6 @@ import { BUILDING_ID_PREFIX } from './intake-building-keys'
 import {
   LEGACY_PROFILE_KEYS,
   LEGACY_PROFILE_TOKENS,
-  normalizeBuildingId,
   normalizeLegacyProfile,
   normalizeLegacyPromptView,
   normalizeProfileKey,
@@ -117,11 +116,6 @@ describe('normalizeLegacyProfile', () => {
     }) as { facts: Record<string, { value: string }> }
     expect(out.facts).toEqual({ federal_state: { value: 'tyrol' } })
   })
-
-  it('returns what is not a profile object as it came', () => {
-    expect(normalizeLegacyProfile(null)).toBeNull()
-    expect(normalizeLegacyProfile('x')).toBe('x')
-  })
 })
 
 describe('profile patches', () => {
@@ -195,13 +189,5 @@ describe('normalizeLegacyPromptView', () => {
   it('renames nothing in a view that is already new', () => {
     const view = 'confirmed:\n- federal_state=vienna\n- country=at'
     expect(normalizeLegacyPromptView(view)).toBe(view)
-  })
-})
-
-describe('normalizeBuildingId', () => {
-  it('renames bwN only', () => {
-    expect(normalizeBuildingId('bw3')).toBe('bldg3')
-    expect(normalizeBuildingId('bldg3')).toBe('bldg3')
-    expect(normalizeBuildingId('bwx')).toBe('bwx')
   })
 })

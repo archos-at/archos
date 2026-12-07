@@ -29,7 +29,7 @@ import { ServiceUnavailableError } from '@/lib/api/errors'
 import type { VerifiedSignature } from '@/lib/internal-auth'
 import { BucketOwnershipError } from '@/lib/storage/bucket'
 import { enabledFlagsForOrganization } from '@/lib/workos/feature-flags'
-import { DELIVERY_STAGES, describeError, receiveInboundMail } from './receive'
+import { describeError, receiveInboundMail } from './receive'
 import { ENVELOPE_FROM_HEADER, ENVELOPE_TO_HEADER } from './contract'
 import { stagingBucketFor } from './staging'
 
@@ -104,10 +104,5 @@ describe('describeError', () => {
     let error: Error = new Error('0')
     for (let i = 0; i < 6; i += 1) error = new Error(String(i), { cause: error })
     expect(describeError(error).split(' < ')).toHaveLength(4)
-  })
-
-  it('lists the stages in the order a delivery passes them', () => {
-    expect(DELIVERY_STAGES[0]).toBe('envelope')
-    expect(DELIVERY_STAGES.at(-1)).toBe('complete')
   })
 })

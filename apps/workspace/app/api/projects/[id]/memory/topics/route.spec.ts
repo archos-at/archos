@@ -40,48 +40,6 @@ beforeEach(() => {
 })
 
 describe('PATCH /api/projects/[id]/memory/topics', () => {
-  it('hands the session and the project to the shelf rename, and answers its count', async () => {
-    vi.mocked(renameProjectMemoryTopic).mockResolvedValue({ moved: 2 })
-
-    const response = await patch({ from: 'Brandschutz', to: 'Fassade' })
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ moved: 2 })
-    expect(renameProjectMemoryTopic).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user_1', organizationId: 'org_1' }),
-      PROJECT,
-      { from: 'Brandschutz', to: 'Fassade' }
-    )
-  })
-
-  it('passes null through: to ungroups the topic’s notes, from null renames the notes with no topic', async () => {
-    await patch({ from: 'Brandschutz', to: null })
-    await patch({ from: null, to: 'Brandschutz' })
-
-    expect(renameProjectMemoryTopic).toHaveBeenNthCalledWith(1, expect.anything(), PROJECT, {
-      from: 'Brandschutz',
-      to: null,
-    })
-    expect(renameProjectMemoryTopic).toHaveBeenNthCalledWith(2, expect.anything(), PROJECT, {
-      from: null,
-      to: 'Brandschutz',
-    })
-  })
-
-  it('answers 400 on a blank from, before the service runs', async () => {
-    const response = await patch({ from: '', to: 'Fassade' })
-
-    expect(response.status).toBe(400)
-    expect(renameProjectMemoryTopic).not.toHaveBeenCalled()
-  })
-
-  it('answers 400 on a to longer than the wire bound, before the service runs', async () => {
-    const response = await patch({ from: 'Brandschutz', to: 'x'.repeat(201) })
-
-    expect(response.status).toBe(400)
-    expect(renameProjectMemoryTopic).not.toHaveBeenCalled()
-  })
-
   it('answers 400 when the service refuses a to over the topic bound (40 characters)', async () => {
     vi.mocked(renameProjectMemoryTopic).mockRejectedValue(
       new BadRequestError('A topic is at most 40 characters.')

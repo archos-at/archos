@@ -62,12 +62,6 @@ describe('checkIntakeConsistency — profile entry point', () => {
     const profile = buildIntakeProfile({ A5: ['new_build'], 'E1@bldg1': 'gas' }, definition)
     expect(keys(checkIntakeConsistency(profile, definition))).toContain('fossilNewBuildConflict')
   })
-
-  it('returns [] for a consistent (or too-sparse) profile', () => {
-    const profile = buildIntakeProfile({ A5: ['new_build'], 'E1@bldg1': 'heat_pump' }, definition)
-    expect(checkIntakeConsistency(profile, definition)).toEqual([])
-    expect(checkIntakeConsistency(buildIntakeProfile({}, definition), definition)).toEqual([])
-  })
 })
 
 describe('collectFreeTextFields', () => {

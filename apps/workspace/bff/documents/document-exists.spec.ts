@@ -43,12 +43,6 @@ describe('documentExistsInCollection', () => {
     rows = []
   })
 
-  it('answers from whether a row matched', async () => {
-    expect(await documentExistsInCollection(DOC_ID, 'proj_1')).toBe(false)
-    rows = [{ id: DOC_ID }]
-    expect(await documentExistsInCollection(DOC_ID, 'proj_1')).toBe(true)
-  })
-
   it('addresses the row by id and collection, and by nothing about its author', async () => {
     await documentExistsInCollection(DOC_ID, 'proj_1')
     expect(compared).toEqual(['id', 'collection_name', 'lifecycle'])

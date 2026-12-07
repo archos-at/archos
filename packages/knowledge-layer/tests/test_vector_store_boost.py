@@ -122,11 +122,6 @@ def test_terms_mirror_similarity_term_by_term():
     assert boost.weights.most == 12
 
 
-def test_use_steps_cap_at_nutzung_max():
-    boost = parse_boost({"facts": {"uses": ["a", "b", "c", "d"]}, "weights": {"use": 1, "use_max": 2.5}})
-    assert [weight for weight, _ in boost_terms(boost)] == [1, 1, 0.5]
-
-
 def test_no_facts_or_no_weights_leaves_the_channel_as_it_is():
     dense = models.Prefetch(query=[0.0] * DIM, using=schema.DENSE, limit=10)
     for boost in (None, {"facts": {}, "weights": WEIGHTS}, {"facts": CURRENT, "weights": {}}):

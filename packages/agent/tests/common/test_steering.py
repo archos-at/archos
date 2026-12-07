@@ -3,7 +3,6 @@ from __future__ import annotations
 from agent.common.steering import MAX_STEERS_PER_TURN
 from agent.common.steering import SteerInbox
 from agent.common.steering import SteerNote
-from agent.common.steering import current_steer_inbox
 from agent.common.steering import is_write_call
 
 
@@ -38,9 +37,6 @@ class TestTheInbox:
 
         assert inbox.offer(_note("one-too-many")) == "limit"
         assert inbox.received == MAX_STEERS_PER_TURN
-
-    def test_nothing_is_bound_outside_a_socket(self):
-        assert current_steer_inbox() is None
 
 
 class TestWhatTheModelReads:

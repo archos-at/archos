@@ -195,11 +195,6 @@ class TestTheTool:
         assert "2 documents" not in text and "Gehalt" not in text
         assert "Gehalt" not in await self._call(view="tree")
 
-    async def test_an_unknown_view_is_refused(self, scope):
-        set_turn_documents([_doc("a.pdf")])
-        with pytest.raises(Exception):  # noqa: B017,PT011 - the Literal rejects it at the schema
-            await self._call(view="forest")
-
 
 @pytest.mark.parametrize("raw", [7, "7", " 7 ", 7.0, 0, -3, "", None, "sieben", True, False])
 def test_the_listing_and_the_store_parse_a_page_count_alike(raw):

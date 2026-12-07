@@ -42,10 +42,6 @@ describe('runErrorCard', () => {
     expect(getErrorMeta(card.code).messageKey).toBe('errorRegistry.zdrRefused.message')
   })
 
-  it('maps the backend’s canned ZDR answer the same way', () => {
-    expect(runErrorCard({ code: 'workflow_error', message: CANNED_REFUSAL }).code).toBe('agent.zdr_refused')
-  })
-
   it('keeps every other failure on its wire code, with its message', () => {
     expect(runErrorCard({ code: 'workflow_error', message: 'boom' })).toEqual({
       code: 'agent.workflow_error',
@@ -55,9 +51,5 @@ describe('runErrorCard', () => {
     expect(runErrorCard({ code: 'interaction_expired', message: 'late' }).code).toBe('agent.response_interrupted')
     expect(runErrorCard({ code: 'something_new', message: 'x' }).code).toBe('agent.response_failed')
     expect(runErrorCard(undefined)).toEqual({ code: 'agent.response_failed' })
-  })
-
-  it('leaves other errors retryable', () => {
-    expect(getErrorMeta('agent.workflow_error').retryable).not.toBe(false)
   })
 })

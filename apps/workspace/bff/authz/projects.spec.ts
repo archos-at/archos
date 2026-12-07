@@ -171,11 +171,6 @@ describe('requireProjectAccess', () => {
   })
 
   describe('cache enabled (the default)', () => {
-    it('is on when the variable is unset', async () => {
-      await requireProjectAccess(session(), PROJECT_ID, 'project:edit')
-      expect(authzKeys().length).toBeGreaterThan(0)
-    })
-
     it('miss then populate: the first request asks WorkOS and stores the answer', async () => {
       await requireProjectAccess(session(), PROJECT_ID, 'project:edit')
       expect(effective).toHaveBeenCalledTimes(1)

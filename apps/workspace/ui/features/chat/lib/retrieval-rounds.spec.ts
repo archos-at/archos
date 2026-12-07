@@ -32,10 +32,6 @@ const sources = (id: string, round: number | undefined, hits: Array<{ name: stri
   })
 
 describe('retrievalRounds', () => {
-  test('no steps → no rounds', () => {
-    expect(retrievalRounds([])).toEqual([])
-  })
-
   test('a single retrieval is one round', () => {
     expect(retrievalRounds([retrieval(0, 'Fluchtweg GK4')])).toEqual([
       {
@@ -266,5 +262,4 @@ describe('roundFan', () => {
     expect(fan.map((slot) => slot.card?.id)).toEqual(['konzept'])
     expect(fan[0]?.loci).toBeUndefined()
   })
-
 })

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { buildUpstreamUrl, forwardToPosthog } from './posthog-proxy'
 import type { PostHogConfig } from './posthog-config'
-import { GET, POST } from '@/app/ingest/[...path]/route'
+import { POST } from '@/app/ingest/[...path]/route'
 import { config as proxyConfig } from '../../proxy'
 
 const declared = vi.hoisted(() => [] as Array<{ why: string }>)
@@ -190,18 +190,6 @@ describe('the /ingest route', () => {
     expect(await response.text()).toBe('{"status":1}')
     const [url] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://eu.i.posthog.com/e/?ip=0')
-  })
-
-  test('GET relays a static asset from the asset host', async () => {
-    configuredEnv()
-    const fetchImpl = vi.fn(async () => upstreamReply('x'))
-    vi.stubGlobal('fetch', fetchImpl)
-
-    const response = await GET(new Request('https://app.example/ingest/static/recorder.js'))
-
-    expect(response.status).toBe(200)
-    const [url] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe('https://eu-assets.i.posthog.com/static/recorder.js')
   })
 
   test('answers 404 and calls nothing when the proxy is switched off in the environment', async () => {

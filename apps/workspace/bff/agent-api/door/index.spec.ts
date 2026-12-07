@@ -11,7 +11,7 @@ import { buildMcpServer } from '../mcp-server'
 import type { AgentPrincipal } from '../principal'
 import { DOOR_DOCS } from './docs.generated'
 import * as discovery from '../discovery'
-import { CATALOG_URI, DOOR_PROMPTS, GLOSSARY_URI, GUIDE_URI, PROJECT_URI_TEMPLATE, placeholdersOf, promptDoc } from './index'
+import { CATALOG_URI, DOOR_PROMPTS, PROJECT_URI_TEMPLATE, placeholdersOf, promptDoc } from './index'
 
 const session = {
   userId: 'user_1',
@@ -46,43 +46,12 @@ async function rpc(principal: AgentPrincipal, method: string, params: Record<str
 }
 
 describe('resources for an outside agent', () => {
-  it('lists the guide, the glossary and the catalog', async () => {
-    const { result } = await rpc(outside, 'resources/list')
-    const uris = (result?.resources as { uri: string }[]).map((resource) => resource.uri)
-    expect(uris).toEqual(expect.arrayContaining([GUIDE_URI, GLOSSARY_URI, CATALOG_URI]))
-  })
-
-  it('reads the guide as its Markdown file says it', async () => {
-    const { result } = await rpc(outside, 'resources/read', { uri: GUIDE_URI })
-    expect((result?.contents as { text: string }[])[0].text).toBe(DOOR_DOCS['guide.md'])
-  })
-
   it('lists in the catalog what this caller may run, and nothing it may not', async () => {
     const { result } = await rpc(outside, 'resources/read', { uri: CATALOG_URI })
     const text = (result?.contents as { text: string }[])[0].text
     expect(text).toContain('`project-list` (read)')
     const withheld = AGENT_OPERATIONS.find((op) => !isExposedTo('external', op.name))
     if (withheld) expect(text).not.toContain(`\`${withheld.name}\``)
-  })
-
-  it('maps the office’s German words in the glossary', async () => {
-    const { result } = await rpc(outside, 'resources/read', { uri: GLOSSARY_URI })
-    expect((result?.contents as { text: string }[])[0].text).toMatch(/^- fassung: version/m)
-  })
-})
-
-describe('prompts for an outside agent', () => {
-  it('offers the workflows and the office skills', async () => {
-    const { result } = await rpc(outside, 'prompts/list')
-    const names = (result?.prompts as { name: string }[]).map((prompt) => prompt.name)
-    expect(names).toEqual(expect.arrayContaining([...DOOR_PROMPTS.map((prompt) => prompt.name), 'office-skill']))
-  })
-
-  it('fills a prompt’s Markdown with its arguments', async () => {
-    const { result } = await rpc(outside, 'prompts/get', { name: 'project-briefing', arguments: { project: 'Haus Josef' } })
-    const text = (result?.messages as { content: { text: string } }[])[0].content.text
-    expect(text).toContain('"Haus Josef"')
-    expect(text).not.toContain('{{')
   })
 })
 

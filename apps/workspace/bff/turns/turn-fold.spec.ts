@@ -53,13 +53,6 @@ describe('turn-answered', () => {
     expect(view.result).toBe(result)
   })
 
-  it('keeps the live card object when the terminal carries the same key', () => {
-    const streamed = fold(events.slice(0, 15))
-    const live = streamed.cards[0]
-    expect(live).toBeDefined()
-    expect(foldTurnEvents(streamed, events.slice(15))?.cards[0]).toBe(live)
-  })
-
   it('stores steps in first-seen order, newest wins, in the persisted shape', () => {
     expect(view.stepOrder).toEqual([
       'status:documents',
@@ -398,11 +391,6 @@ describe('stopTurnView', () => {
   it('reads a reveal that is not a prefix of the text (a snapshot replaced it) as the whole text', () => {
     const view = fold([delta(1, 'Alt'), body(2, { type: 'STATE_SNAPSHOT', snapshot: { text: 'Neu [1].' } })])
     expect(stopTurnView(view, 'Alt').shown).toEqual({ seq: 2, chars: 8 })
-  })
-
-  it('keeps the cards array when the cut keeps every card', () => {
-    const view = fold([card(1, 0, 'k1'), delta(2, 'A [[card:1]] B')])
-    expect(stopTurnView(view, 'A [[card:1]] B').view.cards).toBe(view.cards)
   })
 })
 

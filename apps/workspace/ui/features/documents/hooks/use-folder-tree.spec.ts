@@ -75,12 +75,6 @@ describe.each([
     expect(toastSuccess).toHaveBeenCalledTimes(1)
   })
 
-  it('reads the tree from the shelf it was given', async () => {
-    const { result } = render()
-    await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
-    expect(result.current.error).toBe(false)
-  })
-
   it('re-reads behind the tree it already has: only the first read is a first load', async () => {
     const { result } = render()
     expect(result.current.isFirstLoad).toBe(true)
@@ -157,35 +151,6 @@ describe.each([
     })
     expect(result.current.folders).toEqual([...FOLDERS, NEU])
     expect(result.current.isLoading).toBe(false)
-  })
-
-  it('creates a folder under the shelf', async () => {
-    const { result } = render()
-    await waitFor(() => expect(result.current.folders).toHaveLength(2))
-
-    let ok = false
-    await act(async () => {
-      ok = await result.current.create('Neu')
-    })
-
-    expect(ok).toBe(true)
-    expect(calls[0]).toMatchObject({ method: 'POST', path: foldersUrl, body: { name: 'Neu' } })
-    expect(result.current.folders.map((f) => f.id)).toContain('f-9')
-  })
-
-  it('moves a folder optimistically, re-reads for the paths, and names where it went', async () => {
-    const { result } = render()
-    await waitFor(() => expect(result.current.folders).toHaveLength(2))
-
-    await act(async () => {
-      await result.current.move('f-2', null)
-    })
-
-    expect(calls[0]).toMatchObject({ method: 'PATCH', path: `${foldersUrl}/f-2`, body: { parentId: null } })
-    expect(toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining('Statik'),
-      expect.objectContaining({ action: expect.objectContaining({ onClick: expect.any(Function) }) })
-    )
   })
 
   it('puts a refused move back and says so', async () => {

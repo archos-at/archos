@@ -19,15 +19,6 @@ const role = (over: Partial<RoleSpec> = {}): RoleSpec => ({
 })
 
 describe('RoleCatalog', () => {
-  test('renders a role with the human name of every permission it grants', () => {
-    render(<RoleCatalog roles={[role()]} />)
-
-    const group = screen.getByTestId('role-tier-org')
-    expect(within(group).getByText('Billing Admin')).toBeInTheDocument()
-    expect(within(group).getByText('Manage LLM budgets')).toBeInTheDocument()
-    expect(within(group).getByText('org:budgets:manage')).toBeInTheDocument()
-  })
-
   test('a role that grants nothing says so, with no empty list under it', () => {
     render(<RoleCatalog roles={[role({ permissions: [] })]} />)
 
@@ -86,22 +77,6 @@ describe('RoleCatalog', () => {
 
     const org = screen.getByTestId('role-tier-org')
     expect(within(org).getByText(t('access.roles.platformNotice'))).toBeInTheDocument()
-  })
-
-  test('tier groups appear in reading order and empty tiers are dropped', () => {
-    render(
-      <RoleCatalog
-        roles={[
-          role({ slug: 'folder-reader', name: 'Folder reader', tier: 'folder' }),
-          role({ slug: 'member', name: 'Member', tier: 'org' }),
-        ]}
-      />
-    )
-
-    const rendered = screen
-      .getAllByTestId(/^role-tier-/)
-      .map((section) => section.getAttribute('data-testid'))
-    expect(rendered).toEqual(['role-tier-org', 'role-tier-folder'])
   })
 
   test('renders every shipped role by default', () => {

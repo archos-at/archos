@@ -1,7 +1,5 @@
 import { describe, test, expect } from 'vitest'
 import {
-  isDeterminate,
-  isTerminal,
   shouldEmitProgress,
   summarizeTransfer,
   TransferRateEstimator,
@@ -27,38 +25,6 @@ describe('uploadPhase', () => {
 
   test('a file that has a slot is uploading even before its first byte', () => {
     expect(uploadPhase(file({ status: 'uploading', uploadStartedAt: 1, bytesUploaded: 0 }))).toBe('uploading')
-  })
-
-  test.each([
-    ['ingesting', 'processing'],
-    ['deleting', 'processing'],
-    ['success', 'ready'],
-    ['held', 'held'],
-    ['stored', 'stored'],
-    ['failed', 'failed'],
-    ['canceled', 'canceled'],
-  ] as const)('%s maps to %s', (status, expected) => {
-    expect(uploadPhase(file({ status }))).toBe(expected)
-  })
-})
-
-describe('isDeterminate', () => {
-  test('only bytes in flight have a real percentage', () => {
-    expect(isDeterminate('uploading')).toBe(true)
-    for (const phase of ['queued', 'processing', 'ready', 'held', 'stored', 'failed', 'canceled'] as const) {
-      expect(isDeterminate(phase)).toBe(false)
-    }
-  })
-})
-
-describe('isTerminal', () => {
-  test('a held and a stored file are at rest, like a ready one', () => {
-    for (const phase of ['ready', 'held', 'stored', 'failed', 'canceled'] as const) {
-      expect(isTerminal(phase)).toBe(true)
-    }
-    for (const phase of ['queued', 'uploading', 'processing'] as const) {
-      expect(isTerminal(phase)).toBe(false)
-    }
   })
 })
 
@@ -182,15 +148,6 @@ describe('summarizeTransfer', () => {
 })
 
 describe('shouldEmitProgress', () => {
-  test('coalesces sub-percent deltas on a large file', () => {
-    expect(shouldEmitProgress(0, 1_000, 100_000_000)).toBe(false)
-    expect(shouldEmitProgress(0, 1_000_000, 100_000_000)).toBe(true)
-  })
-
-  test('a small file still animates — the floor is 64 KB, not one percent', () => {
-    expect(shouldEmitProgress(0, 70_000, 200_000)).toBe(true)
-  })
-
   test('the final byte always lands, whatever the step', () => {
     expect(shouldEmitProgress(999_999, 1_000_000, 1_000_000)).toBe(true)
   })

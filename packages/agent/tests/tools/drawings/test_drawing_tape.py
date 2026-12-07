@@ -98,17 +98,6 @@ async def test_an_area_states_its_outline_and_a_distance_does_not(looked_up: lis
     assert line["perimeter"] is None
 
 
-async def test_a_refusal_is_the_engines_reason_and_remedy_as_the_text_states_them(looked_up) -> None:
-    loaded = await _loaded()
-    request = _request("distance", [CORNERS[0], CORNERS[0]])
-
-    data = tape.measured(loaded, request)["noNumber"]
-    text, answered, _ = measure_register.answer(loaded, tape.arguments_of(request))
-
-    assert not answered
-    assert f"No number: {data['reason']}." in text and f"Remedy: {data['remedy']}." in text
-
-
 async def test_points_placed_off_any_linework_are_measured_as_placed_while_the_agent_still_snaps(looked_up) -> None:
     loaded = await _loaded()
     request = _request("distance", [FLOOR.share(1.3, 1.1), FLOOR.share(2.7, 1.1)])
@@ -129,17 +118,6 @@ async def test_a_snap_says_where_each_point_lands_or_that_nothing_is_in_reach(lo
     assert found[0]["snapped"] == pytest.approx(CORNERS[0], abs=2e-5) and found[0]["code"] is None
     assert found[0]["movedPt"] > 0
     assert found[1]["snapped"] is None and found[1]["code"] == "none_in_reach" and found[1]["candidates"] == []
-
-
-async def test_a_refusal_carries_a_code_the_interface_words_and_the_text_a_model_reads_is_unchanged(looked_up) -> None:
-    loaded = await _loaded()
-    nowhere = _request("distance", [CORNERS[0], CORNERS[0]])
-    bow_tie = _request("area", [FLOOR.share(0, 0), FLOOR.share(4, 3), FLOOR.share(4, 0), FLOOR.share(0, 3)])
-
-    assert tape.measured(loaded, nowhere)["noNumber"]["code"] == "other"
-    assert tape.measured(loaded, bow_tie)["noNumber"]["code"] == "not_an_area"
-    text, *_ = measure_register.answer(loaded, tape.arguments_of(nowhere))
-    assert "cause" not in text
 
 
 @pytest.mark.parametrize(

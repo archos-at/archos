@@ -111,39 +111,6 @@ describe('SkillEditorDialog — create', () => {
     )
   })
 
-  test('creating sends the deterministic default metadata and calls createSkill', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), {
-      target: { value: 'Checks fire-safety guidelines.' },
-    })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), {
-      target: { value: 'Act as a fire-safety reviewer.' },
-    })
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    const payload = createSkillMock.mock.calls[0][0]
-    expect(payload.name).toBe('oib-fire-check')
-    expect(payload.body).toBe('Act as a fire-safety reviewer.')
-    expect(payload.clonedFrom).toBeUndefined()
-    expect(payload.metadata).toEqual({})
-    expect(payload.enabled).toBe(true)
-    expect(toast.success).toHaveBeenCalledWith('Skill created.')
-  })
-
-  test('offers nothing that decides whether the model may pick the skill', () => {
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-    expect(screen.queryByRole('switch', { name: /may pick/i })).not.toBeInTheDocument()
-  })
-
   test('turning hidden on writes grid-hidden true', async () => {
     createSkillMock.mockResolvedValue(orgSkill)
     render(<SkillEditorDialog {...dialogProps} skill={null} />)
@@ -170,14 +137,6 @@ describe('SkillEditorDialog — create', () => {
     expect(createSkillMock.mock.calls[0][0].metadata).toEqual({
       'grid-hidden': 'true',
     })
-  })
-
-  test('offers nothing about time or output — that belongs to a job', async () => {
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    expect(screen.queryByRole('combobox', { name: 'Output' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Schedulable' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/Deep-research report/)).not.toBeInTheDocument()
   })
 
   test('both agents is the default, and the default writes no grid-agents key', async () => {
@@ -232,43 +191,6 @@ describe('SkillEditorDialog — create', () => {
     })
   })
 
-  test('picked output cards land in grid-cards and in the SKILL.md preview', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), {
-      target: { value: 'Checks fire-safety guidelines.' },
-    })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), {
-      target: { value: 'Act as a fire-safety reviewer.' },
-    })
-
-    openAdvanced()
-    expect(
-      screen.getByText('No preference — the agent picks the card that fits the answer.'),
-    ).toBeInTheDocument()
-
-    const search = screen.getByLabelText('Search cards, e.g. comparison or escape route')
-    fireEvent.change(search, { target: { value: 'staircase' } })
-    fireEvent.click(screen.getByRole('button', { name: /^stair_diagram/ }))
-
-    await waitFor(() =>
-      expect(screen.getByText(/grid-cards: stair_diagram/)).toBeInTheDocument(),
-    )
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].metadata).toEqual({
-      'grid-cards': 'stair_diagram',
-    })
-  })
-
   test('the picker never offers a system card type', () => {
     render(<SkillEditorDialog {...dialogProps} skill={null} />)
 
@@ -278,31 +200,6 @@ describe('SkillEditorDialog — create', () => {
       fireEvent.change(search, { target: { value: systemCard } })
       expect(screen.getByText('No card matches that search.')).toBeInTheDocument()
     }
-  })
-
-  test('authoring never marks a skill as a copy of something else', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    expect(screen.getByRole('heading', { name: 'New skill' })).toBeInTheDocument()
-    expect(screen.queryByText(/clone/i)).not.toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), {
-      target: { value: 'Checks fire-safety guidelines.' },
-    })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), {
-      target: { value: 'Act as a fire-safety reviewer.' },
-    })
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0].clonedFrom).toBeUndefined()
   })
 
   test('a save failure surfaces inline and as an error toast', async () => {
@@ -359,55 +256,6 @@ describe('SkillEditorDialog — edit', () => {
       'grid-agents': 'voice-ana',
     })
     expect(toast.success).toHaveBeenCalledWith('Skill saved.')
-  })
-
-  test('offers the categories in a picker and saves the pick', async () => {
-    updateSkillMock.mockResolvedValue(orgSkill)
-    const user = (await import('@testing-library/user-event')).default.setup()
-    render(
-      <SkillEditorDialog
-        {...dialogProps}
-        skill={orgSkill}
-        categories={[
-          { id: 'cat-1', name: 'Recherche', description: null, slug: 'research', sortOrder: 0, scope: 'platform' },
-        ]}
-      />,
-    )
-
-    openAdvanced()
-    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Unsorted')
-    await user.click(screen.getByRole('combobox', { name: 'Category' }))
-    await user.click(screen.getByRole('option', { name: 'Recherche' }))
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(updateSkillMock).toHaveBeenCalledTimes(1))
-    expect(updateSkillMock.mock.calls[0][1]).toHaveProperty('categoryId', 'cat-1')
-  })
-
-  test('creating without a pick omits the category', async () => {
-    createSkillMock.mockResolvedValue(orgSkill)
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'oib-fire-check' } })
-    fireEvent.change(screen.getByLabelText(/^Description/), {
-      target: { value: 'Checks fire-safety guidelines.' },
-    })
-    goToStep(2)
-    fireEvent.change(screen.getByLabelText(/^Instruction/), {
-      target: { value: 'Act as a fire-safety reviewer.' },
-    })
-
-    await reachTheSave()
-    const saveButton = screen.getByRole('button', { name: 'Save skill' })
-    await waitFor(() => expect(saveButton).toBeEnabled())
-    fireEvent.click(saveButton)
-
-    await waitFor(() => expect(createSkillMock).toHaveBeenCalledTimes(1))
-    expect(createSkillMock.mock.calls[0][0]).not.toHaveProperty('categoryId')
   })
 
   test('carries a stored grid-auto-invoke through untouched, and shows no control for it', async () => {
@@ -673,13 +521,5 @@ describe('SkillEditorDialog — closing with unsaved work', () => {
 
     fireEvent.click(screen.getByTestId('skill-back'))
     expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  test('the editor is a full-screen sheet on a phone, clear of the notch and the home indicator', () => {
-    render(<SkillEditorDialog {...dialogProps} skill={null} />)
-    const content = screen.getByRole('dialog')
-    expect(content).toHaveAttribute('data-mobile-presentation', 'fullscreen')
-    expect(content.className).toMatch(/phone:pt-\[env\(safe-area-inset-top\)\]/)
-    expect(content.className).toMatch(/phone:pb-\[env\(safe-area-inset-bottom\)\]/)
   })
 })

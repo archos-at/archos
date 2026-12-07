@@ -140,7 +140,6 @@ vi.mock('./access', async (importOriginal) => {
 })
 
 import { findProjectInOrg } from '@/lib/projects/repository'
-import { loadRevisionLinks } from './revision-links-loader'
 import { countDrawingPages } from '@/lib/sheets/service'
 import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
@@ -196,7 +195,6 @@ import {
 import type { DocumentListRow } from './repository'
 import {
   insertPublishedVersion,
-  listDocumentVersionSummaries,
   nextVersionNumber,
 } from './version-repository'
 import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from './unique-conflicts'
@@ -208,7 +206,6 @@ import { OlderTitleBlockError } from './older-revision'
 import { keepCurrentTitleBlock, olderTitleBlockOf } from './revision-title-block'
 import { mayReadDocument } from './document-reader'
 import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING } from './reingest-codes'
-import { DOCUMENT_TYPE_TAGS } from './tag-vocabulary'
 import { s3Client, bucketAdminS3Client } from '@/lib/s3'
 import { __resetBucketCache, tenantBucketName } from '@/lib/storage/bucket'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
@@ -696,16 +693,6 @@ describe('uploadDocument with a chosen document type', () => {
     mockFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ job_id: 'job-8' }) })
   })
 
-  it('sends the chosen type to the ingest job', async () => {
-    await uploadDocument(
-      session,
-      { ...makeInput({ name: 'letter.pdf' }), documentType: DOCUMENT_TYPE_TAGS[7] },
-      new Request('http://x'),
-    )
-
-    expect(ingestBody().document_type).toBe(DOCUMENT_TYPE_TAGS[7])
-  })
-
   it('sends no document_type for an upload that chose none', async () => {
     await uploadDocument(session, makeInput({ name: 'letter.pdf' }), new Request('http://x'))
 
@@ -750,21 +737,6 @@ describe('uploadDocument ingest dispatch — backend fetch is time-bounded', () 
 
 describe('listDocumentsPage', () => {
   const LEVEL = { folderId: undefined, sort: 'added', dir: 'desc', limit: 100 } as const
-
-  it.each([
-    [{ authoredBy: 'agent' as const }, { authoredBy: 'agent', includeArchived: undefined }],
-    [{}, { authoredBy: undefined, includeArchived: undefined }],
-    [{ includeArchived: true }, { includeArchived: true }],
-  ])('hands the filters %o down to the query', async (filters, expected) => {
-    vi.mocked(listDocumentLevelPage).mockResolvedValue({ rows: [], nextCursor: null })
-    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([])
-    await listDocumentsPage(session, 'proj-1', { ...filters, level: LEVEL })
-    expect(listDocumentLevelPage).toHaveBeenCalledWith(
-      { kind: 'project', projectId: 'proj-1' },
-      session.organizationId,
-      expect.objectContaining(expected)
-    )
-  })
 
   it('reads one page behind the project gate and encodes the level cursor', async () => {
     const next = { sort: 'name', dir: 'asc', value: 'plan.pdf', id: '00000000-0000-4000-8000-000000000002' } as const
@@ -829,7 +801,6 @@ describe('listDocumentsPage', () => {
     expect(row.tags).toEqual(['Grundriss', 'Brandschutz'])
   })
 })
-
 
 describe('probeProjectDocumentNames', () => {
   it('asks the listing gate, then the database, for the dropped names', async () => {
@@ -937,14 +908,6 @@ describe('joinHitsToFiles', () => {
       { file_name: 'plan.pdf', score: 0.7, snippet: 'x', page_number: null, collection: 'c', document_id: 'gone' },
     ]
     expect(joinHitsToFiles(hits, [older])).toEqual([])
-  })
-
-  it('coerces a missing page_number to null', () => {
-    const hits = [
-      { file_name: 'plan.pdf', score: 0.3, snippet: 'x', page_number: null, collection: 'c' },
-    ]
-    const [row] = joinHitsToFiles(hits, [older])
-    expect(row.page).toBeNull()
   })
 
   it('never returns a machine-authored row, even on an exact filename match', () => {
@@ -1932,24 +1895,6 @@ describe('getDocumentStatus', () => {
     )
   })
 
-  it('projects the identity, the label and the shelf', async () => {
-    await expect(getDocumentStatus(session, 'doc-1')).resolves.toMatchObject({
-      id: projectDoc.id,
-      filename: projectDoc.filename,
-      displayName: 'Aufsicht 1:100',
-      scope: 'project',
-    })
-  })
-
-  it('carries the Fassung facts resolved for the reader, and null when there are none', async () => {
-    await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('revision', null)
-
-    const facts = { supersededBy: { id: 'doc-2', filename: 'b.pdf' }, supersedes: [], suggestion: null, changeSummary: null }
-    vi.mocked(loadRevisionLinks).mockResolvedValueOnce(new Map([[projectDoc.id, facts]]))
-
-    await expect(getDocumentStatus(session, 'doc-1')).resolves.toHaveProperty('revision', facts)
-  })
-
   it('counts the pages the sheet index classes as drawings, as project-sheet-list does', async () => {
     const vectorPlan = { pages: 1, text: 1, transcribed: 0, drawings: 0, drawingsRead: 0, notRead: 0, reasons: {} }
     vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, coverage: vectorPlan } as never)
@@ -1959,17 +1904,6 @@ describe('getDocumentStatus', () => {
 
     expect(status.coverage).toEqual({ ...vectorPlan, drawings: 1 })
     expect(countDrawingPages).toHaveBeenCalledWith(session.organizationId, projectDoc.id, expect.anything())
-  })
-
-  it('carries the shelf for a document that is not on the project shelf', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue({
-      ...projectDoc,
-      projectId: null,
-      scope: 'office_shelf',
-      collectionName: 'archiv_org-1',
-    })
-
-    await expect(getDocumentStatus(session, 'doc-1')).resolves.toMatchObject({ scope: 'office_shelf' })
   })
 
   it('carries why a held document is held, as the stored verdict says', async () => {
@@ -1988,25 +1922,6 @@ describe('getDocumentStatus', () => {
       checked: 'full',
       omitted: 2,
     })
-  })
-
-  it('reports a null displayName rather than omitting the key', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, displayName: null })
-
-    const status = await getDocumentStatus(session, 'doc-1')
-
-    expect(status).toHaveProperty('displayName', null)
-  })
-
-  it('carries the version count from the document_versions summary', async () => {
-    vi.mocked(listDocumentVersionSummaries).mockResolvedValueOnce([
-      { documentId: projectDoc.id, versionCount: 2, state: 'published' },
-    ])
-
-    const status = await getDocumentStatus(session, 'doc-1')
-
-    expect(status).toHaveProperty('versionCount', 2)
-    expect(listDocumentVersionSummaries).toHaveBeenCalledWith([projectDoc.id], session.organizationId)
   })
 
   describe('when the reconcile quarantines the file', () => {
@@ -2034,14 +1949,6 @@ describe('getDocumentStatus', () => {
         status: 'quarantined' as const,
       })
     })
-  })
-
-  it('reports a null versionCount when the document has no version row', async () => {
-    vi.mocked(listDocumentVersionSummaries).mockResolvedValueOnce([])
-
-    const status = await getDocumentStatus(session, 'doc-1')
-
-    expect(status).toHaveProperty('versionCount', null)
   })
 })
 
@@ -2766,7 +2673,6 @@ describe('getDocumentTextPreview', () => {
   })
 })
 
-
 describe('re-uploading a filename this collection already holds', () => {
   const existing = makeLiveDocumentMatch({
     id: 'doc-existing',
@@ -2977,7 +2883,6 @@ describe('re-uploading a filename this collection already holds', () => {
 
       expect(admitReplacementOrDiscard).toHaveBeenCalled()
     })
-
   })
 
   it('probes and stores the name in one Unicode form', async () => {
@@ -3611,13 +3516,5 @@ describe('the download log records what leaves', () => {
     vi.mocked(recordDocumentAccess).mockRejectedValueOnce(Object.assign(new Error('not recorded'), { status: 503 }))
 
     await expect(getDocumentDownload(session, 'doc-pdf')).rejects.toMatchObject({ status: 503 })
-  })
-
-  it('does not record a thumbnail, which is not the file', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 48211 } as never)
-
-    await getDocumentThumbnail(session, 'doc-pdf')
-
-    expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 })

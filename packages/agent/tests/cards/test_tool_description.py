@@ -66,9 +66,6 @@ class TestModelFacingCardTypes:
 
 
 class TestToolDescription:
-    def test_returns_string(self):
-        assert isinstance(_build_tool_description(), str)
-
     def test_several_cards_are_one_call(self):
         desc = _build_tool_description()
         assert "Several cards are one call: pass a JSON array of card objects." in desc
@@ -237,16 +234,6 @@ class TestShapeHint:
             return  # a surface's entry is the COMPOSE rule (test_surface_card.py)
         assert "shape:" in hint
         assert "Every text field is PLAIN TEXT" in hint
-
-    def test_the_hint_carries_the_worked_example_where_there_is_one(self):
-        hint = _shape_hint_for("daylight_incidence")
-        assert "Worked examples" in hint
-        assert '"type": "daylight_incidence"' in hint
-
-    def test_hint_expands_referenced_blocks(self):
-        hint = _shape_hint_for("daylight_incidence")
-        assert "DimensionCheck = {" in hint
-        assert "NormReference = {" in hint
 
     def test_unknown_type_returns_none(self):
         assert _shape_hint_for("not_a_real_card") is None

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n'
 import { planChecksCopy } from '@/i18n/namespaces/plan-checks'
-import { chipsOf, defaultPoints, defaultTitle, focusFromChips } from './plan-defaults'
-import { checkResult, errorKeyOf, findingSections, findingsSpanFiles, notCheckedPoints, reasonText, uncheckedPoints } from './findings'
+import { defaultPoints, focusFromChips } from './plan-defaults'
+import { checkResult, errorKeyOf, findingSections, notCheckedPoints, reasonText, uncheckedPoints } from './findings'
 import { PlanCheckRequestError } from '@/lib/plan-checks/client'
 import { finishedPlanCheckFixture, planCheckFixture } from '../fixtures'
 
@@ -10,11 +10,6 @@ const t = translatorFor(planChecksCopy, 'en')
 const de = translatorFor(planChecksCopy, 'de')
 
 describe('the focus chips', () => {
-  it('show no focus as general', () => {
-    expect(chipsOf([])).toEqual(['general'])
-    expect(chipsOf(['areas'])).toEqual(['areas'])
-  })
-
   it('clear general when a focus is picked, and the focus when general is pressed', () => {
     expect(focusFromChips([], ['general', 'areas'])).toEqual(['areas'])
     expect(focusFromChips(['areas'], ['areas', 'general'])).toEqual([])
@@ -29,11 +24,6 @@ describe('a plan’s defaults', () => {
     expect(defaultPoints(['areas'], de)).toHaveLength(2)
     expect(defaultPoints([], t)).toHaveLength(3)
     expect(defaultPoints(['areas', 'openings'], t)).toHaveLength(4)
-  })
-
-  it('names the check after its files, without extensions', () => {
-    expect(defaultTitle(['Ground floor.pdf', 'Room schedule.xlsx'], t)).toBe('Plan check: Ground floor · Room schedule')
-    expect(defaultTitle(['A.pdf', 'B.pdf', 'C.pdf'], t)).toBe('Plan check: A and 2 more')
   })
 })
 
@@ -72,12 +62,6 @@ describe('the findings view', () => {
     expect(checkResult(cancelled)).toMatchObject({ headline: 'cancelled', notChecked: 2 })
     expect(uncheckedPoints(cancelled).map((point) => point.reason)).toEqual(['run_stopped', 'run_stopped'])
     expect(uncheckedPoints(planCheckFixture({ status: 'running' }))).toEqual([])
-  })
-
-  it('names a finding’s file only when the findings lie on more than one', () => {
-    const findings = finishedPlanCheckFixture().findingList
-    expect(findingsSpanFiles(findings)).toBe(false)
-    expect(findingsSpanFiles([...findings, { ...findings[0], documentId: 'other' }])).toBe(true)
   })
 
   it('words a refusal from its status and reason, never from the server’s text', () => {

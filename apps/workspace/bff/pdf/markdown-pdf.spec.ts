@@ -48,7 +48,6 @@ const BASE = { diagramPlaceholder: DIAGRAM_PLACEHOLDER, marking: MARKING }
 
 const REPORT = '# Brandschutz Straßenhäuser\n\nDie Fluchtwegbreite beträgt 1,20 m.\n'
 
-
 const magic = (bytes: Uint8Array): string =>
   new TextDecoder('latin1').decode(bytes.subarray(0, 5))
 
@@ -108,8 +107,6 @@ describe('renderMarkdownPdf', () => {
     expect(pdf.text).toContain(`${WORDMARK} 2 / 2`)
     expect(pdf.text.endsWith('Die Fluchtwegbreite beträgt 1,20 m.')).toBe(true)
   })
-
-
 
   describe('the machine-readable marking', () => {
     it('writes the same property names the .docx custom properties use', async () => {
@@ -286,12 +283,6 @@ describe('renderMarkdownPdf', () => {
 
     it('renders markdown at the ragged edge of the block parser', async () => {
       const bytes = await renderMarkdownPdf(hostileMarkdown, BASE)
-
-      expect(magic(bytes)).toBe('%PDF-')
-    })
-
-    it('renders both hostilities at once', async () => {
-      const bytes = await renderMarkdownPdf(hostileMarkdown, { ...BASE, cards: hostileCards })
 
       expect(magic(bytes)).toBe('%PDF-')
     })

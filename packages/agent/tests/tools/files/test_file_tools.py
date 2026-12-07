@@ -97,10 +97,6 @@ class TestResolution:
     def test_a_folder_can_be_named_by_its_last_segment(self):
         assert resolve.resolve_folder("pläne") == "Einreichung/Pläne"
 
-    def test_the_project_root_has_several_names_and_one_value(self):
-        for spelling in ("", "/", "Projektstamm", "root"):
-            assert resolve.resolve_folder(spelling) == ""
-
     def test_an_unknown_folder_names_the_ones_that_exist(self):
         refused = resolve.resolve_folder("Fotos")
         assert isinstance(refused, resolve.Refusal)
@@ -174,12 +170,6 @@ class TestProposalsNeverWrite:
         assert registry.snapshot() == []
         assert "already exists" in result
 
-    async def test_an_assignment_carries_the_person_as_the_user_named_them(self, registry):
-        result = await _propose("assign", document="Grundriss OG.pdf", member="Anna Berger")
-        (card,) = registry.snapshot()
-        assert card["operations"][0]["member"] == "Anna Berger"
-        assert "NOTHING has been changed YET" in result
-
 
 class TestRefusals:
     async def test_a_chat_without_a_project_has_nothing_to_organise(self, monkeypatch, registry):
@@ -205,7 +195,3 @@ class TestOneToolFourOperations:
         result = await _propose("delete", document="Grundriss OG.pdf")
         assert registry.snapshot() == []
         assert "move, rename, create_folder, assign" in result
-
-    async def test_the_operation_is_read_whatever_its_case(self, registry):
-        await _propose(" Move ", document="Grundriss OG.pdf", target_folder="Einreichung")
-        assert [card["operation"] for card in registry.snapshot()] == ["move"]

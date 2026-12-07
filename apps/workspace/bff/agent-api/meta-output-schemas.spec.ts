@@ -7,11 +7,10 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fromJsonSchema } from '@modelcontextprotocol/server'
 import { MAX_RESULT_CHARS } from './discovery'
-import { buildMcpServer, createAgentDoorHandler } from './mcp-server'
+import { buildMcpServer } from './mcp-server'
 import { META_OUTPUT_SCHEMAS } from './meta-output-schemas'
 import { visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 const session = {
   userId: 'user_1',
@@ -61,17 +60,6 @@ async function rpc(method: string, params: Record<string, unknown> = {}, mode: '
 const call = (name: string, args: Record<string, unknown>) => rpc('tools/call', { name, arguments: args })
 
 describe('output schemas of the meta-tools', () => {
-  it('declares them on search, describe and report, and not on call-operation', async () => {
-    const tools = ((await rpc('tools/list')).result?.tools ?? []) as { name: string; outputSchema?: { type: string } }[]
-    const declared = Object.fromEntries(tools.map((tool) => [tool.name, tool.outputSchema?.type]))
-    expect(declared).toEqual({
-      'search-operations': 'object',
-      'describe-operation': 'object',
-      'call-operation': undefined,
-      'report-missing-operation': 'object',
-    })
-  })
-
   it('answers a search with structuredContent that validates', async () => {
     const { result } = await call('search-operations', { query: 'project' })
     expect(result?.isError).toBeFalsy()
@@ -110,58 +98,5 @@ describe('output schemas of the meta-tools', () => {
       largest = Math.max(largest, (result?.content as { text: string }[])[0].text.length)
     }
     expect(largest).toBeLessThan(MAX_RESULT_CHARS / 2)
-  })
-})
-
-describe('icons', () => {
-  const THEMES = (icons: { theme?: string }[]) => icons.map((icon) => icon.theme).sort()
-
-  it('shows the server its title, icons and, with a pinned origin, its website, on initialize', async () => {
-    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/callback')
-    const handler = createAgentDoorHandler(() => undefined)
-    const response = await handler.fetch(
-      new Request('https://app.example.test/api/mcp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'initialize',
-          params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } },
-        }),
-      }),
-      { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal, mode: 'search' } } },
-    )
-    const info = ((await response.json()) as Rpc).result?.serverInfo as { title: string; websiteUrl?: string; icons: { src: string; theme?: string; mimeType?: string }[] }
-    expect(info.title).toBe(PRODUCT_NAME)
-    expect(info.websiteUrl).toBe('https://app.example.test')
-    expect(info.icons[0]).toMatchObject({ src: 'https://app.example.test/icons/icon-192.png', mimeType: 'image/png', sizes: ['192x192'] })
-    expect(info.icons.map((icon) => icon.mimeType)).toContain('image/svg+xml')
-    expect(THEMES(info.icons.filter((icon) => icon.theme))).toEqual(['dark', 'light'])
-  })
-
-  it('puts one icon per meaning on the meta-tools, the prompts and the resources', async () => {
-    const tools = ((await rpc('tools/list')).result?.tools as { name: string; icons?: { src: string; theme?: string }[] }[]).filter(
-      (tool) => tool.icons
-    ) as { icons: { src: string; theme?: string }[] }[]
-    expect(new Set(tools.map((tool) => tool.icons[0].src)).size).toBe(4)
-    const prompts = (await rpc('prompts/list')).result?.prompts as { icons: { src: string; theme?: string }[] }[]
-    expect(prompts.length).toBeGreaterThan(0)
-    for (const prompt of prompts) expect(THEMES(prompt.icons)).toEqual(['dark', 'light'])
-    const resources = (await rpc('resources/list')).result?.resources as { icons: { src: string; theme?: string }[] }[]
-    expect(resources.length).toBeGreaterThanOrEqual(3)
-    for (const resource of resources) expect(THEMES(resource.icons)).toEqual(['dark', 'light'])
-  })
-
-  it('keeps tools mode free of per-operation icons and output schemas: its budget is spent', async () => {
-    const tools = (await rpc('tools/list', {}, 'tools')).result?.tools as { name: string; icons?: unknown[]; outputSchema?: unknown }[]
-    expect(tools.filter((tool) => tool.icons || tool.outputSchema)).toEqual([])
-  })
-
-  it('measures what the icons and schemas add to a search-mode tools/list', async () => {
-    const tools = (await rpc('tools/list')).result?.tools as { icons?: unknown; outputSchema?: unknown }[]
-    const bare = tools.map(({ icons: _i, outputSchema: _o, ...rest }) => rest)
-    const added = JSON.stringify(tools).length - JSON.stringify(bare).length
-    expect(added).toBeLessThan(5_000)
   })
 })

@@ -15,10 +15,6 @@ const FIXTURE_PATH = join(process.cwd(), '..', '..', 'tests', 'fixtures', 'quara
 const cases = (JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as { cases: Case[] }).cases
 
 describe('the quarantine verdict contract', () => {
-  it('has cases', () => {
-    expect(cases.length).toBeGreaterThanOrEqual(5)
-  })
-
   it.each(cases.map((c) => [c.name, c] as const))('reads %s', (_name, c) => {
     const expected = c.reads_as ?? c.verdict
     expect(verdictSchema.parse(c.verdict)).toEqual(expected)

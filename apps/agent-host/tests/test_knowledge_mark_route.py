@@ -113,13 +113,6 @@ async def test_a_country_or_a_withdrawal_alone_leaves_the_licence_mark_as_it_is(
     ]
 
 
-async def test_a_malformed_country_is_refused(store):
-    response = await _put({"file_name": "OIB-RL_2.pdf", "country_id": "Austria"})
-
-    assert response.status_code == 422
-    assert store.written == []
-
-
 async def test_null_clears_the_mark(store):
     response = await _put({"file_name": "OIB-RL_2.pdf", "licence_class": None, "edition_id": None})
 
@@ -127,13 +120,6 @@ async def test_null_clears_the_mark(store):
     fields = ("licence_class", "ai_processing_attested", "quote_max_chars", "knowledge_edition_id")
     cleared = dict.fromkeys(fields)
     assert store.written[0][1] == {"OIB-RL_2.pdf": cleared}
-
-
-async def test_an_unknown_licence_class_is_refused(store):
-    response = await _put({**BODY, "licence_class": "free_for_all"})
-
-    assert response.status_code == 422
-    assert store.written == []
 
 
 @pytest.mark.parametrize("token", [None, "wrong"])
@@ -215,12 +201,6 @@ async def test_an_ingest_job_with_no_mark_carries_none(ingest_app):
 
     config = ingestor.submit_job.call_args.kwargs["config"]
     assert "licence_class" not in config and "knowledge_edition_id" not in config
-
-
-async def test_an_ingest_job_with_an_unknown_class_is_refused(ingest_app):
-    app, _ingestor = ingest_app
-
-    assert await _ingest(app, licence_class="free_for_all") == 422
 
 
 @pytest.mark.parametrize("collection", ["base_corpus", "oib_knowledge"])

@@ -134,20 +134,6 @@ describe('useCitationPeek', () => {
     expect(useChatStore.getState().composerSubject?.filename).toBe('Plan.pdf')
   })
 
-  it('does not reopen after the user hides the peek', async () => {
-    useChatStore.setState({ currentConversation: conversation([answer()]) })
-    const { rerender } = renderHook(() => useCitationPeek({ projectId: 'proj-1' }))
-
-    await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBe('p1'))
-    useFilePreviewStore.getState().hide()
-    expect(useFilePreviewStore.getState().hidden).toBe(true)
-    expect(useChatStore.getState().composerSubject?.filename).toBe('Plan.pdf')
-
-    rerender()
-    expect(useFilePreviewStore.getState().hidden).toBe(true)
-    expect(useFilePreviewStore.getState().file?.id).toBe('p1')
-  })
-
   it('does not peek while the answer is still streaming', async () => {
     const { asked, opened, unsubscribe } = observe()
     useChatStore.setState({

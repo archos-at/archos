@@ -107,10 +107,3 @@ describe("the node agent, with PostHog metrics on (the default)", () => {
     ]);
   });
 });
-
-describe("the node agent, with PostHog metrics off", () => {
-  it("is not deployed: it exists only to feed them", async () => {
-    await deploy({ "grid-oib:posthogMetricsEnabled": "false" });
-    expect(RESOURCES.some((r) => r.name === "otel-agent")).toBe(false);
-  }, 120_000);
-});

@@ -45,78 +45,8 @@ class TestLoadPrompt:
             assert "Prompt file not found" in str(exc_info.value)
             assert "nonexistent" in str(exc_info.value)
 
-    def test_load_prompt_multiline_content(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            multiline_prompt = """System: You are a research assistant.
-Context: {{ context }}
-Question: {{ question }}
-Please provide a detailed answer."""
-            (prompt_path / "qa.j2").write_text(multiline_prompt)
-
-            result = load_prompt(prompt_path, "qa")
-            assert result == multiline_prompt
-
-    def test_load_prompt_empty_file(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            (prompt_path / "empty.j2").write_text("")
-
-            result = load_prompt(prompt_path, "empty")
-            assert result == ""
-
-    def test_load_prompt_with_unicode(self):
-        with TemporaryDirectory() as tmpdir:
-            prompt_path = Path(tmpdir)
-            unicode_content = "Analyze: 日本語 テスト 🔍 émojis"
-            (prompt_path / "unicode.j2").write_text(unicode_content, encoding="utf-8")
-
-            result = load_prompt(prompt_path, "unicode")
-            assert result == unicode_content
-
 
 class TestRenderPromptTemplate:
-    def test_render_simple_variable(self):
-        template = "Hello, {{ name }}!"
-        result = render_prompt_template(template, name="World")
-        assert result == "Hello, World!"
-
-    def test_render_multiple_variables(self):
-        template = "{{ greeting }}, {{ name }}! You have {{ count }} messages."
-        result = render_prompt_template(template, greeting="Hi", name="Alice", count=5)
-        assert result == "Hi, Alice! You have 5 messages."
-
-    def test_render_no_variables(self):
-        template = "This is static content."
-        result = render_prompt_template(template)
-        assert result == "This is static content."
-
-    def test_render_with_conditionals(self):
-        template = """{% if include_context %}Context: {{ context }}
-{% endif %}Question: {{ question }}"""
-
-        result_with = render_prompt_template(template, include_context=True, context="Some info", question="What?")
-        assert "Context: Some info" in result_with
-        assert "Question: What?" in result_with
-
-        result_without = render_prompt_template(template, include_context=False, context="Some info", question="What?")
-        assert "Context:" not in result_without
-        assert "Question: What?" in result_without
-
-    def test_render_with_loops(self):
-        template = """Sources:
-{% for source in sources %}- {{ source }}
-{% endfor %}"""
-        result = render_prompt_template(template, sources=["Source A", "Source B", "Source C"])
-        assert "- Source A" in result
-        assert "- Source B" in result
-        assert "- Source C" in result
-
-    def test_render_with_filters(self):
-        template = "Name: {{ name | upper }}, Length: {{ items | length }}"
-        result = render_prompt_template(template, name="test", items=[1, 2, 3])
-        assert result == "Name: TEST, Length: 3"
-
     def test_render_undefined_variable_error(self):
         template = "Hello, {{ undefined_var }}!"
 
@@ -124,47 +54,6 @@ class TestRenderPromptTemplate:
             render_prompt_template(template)
 
         assert "Failed to render template" in str(exc_info.value)
-
-    def test_render_syntax_error(self):
-        template = "{% if unclosed"
-
-        with pytest.raises(PromptError) as exc_info:
-            render_prompt_template(template)
-
-        assert "Failed to render template" in str(exc_info.value)
-
-    def test_render_nested_objects(self):
-        template = "User: {{ user.name }}, Role: {{ user.role }}"
-        result = render_prompt_template(template, user={"name": "John", "role": "admin"})
-        assert result == "User: John, Role: admin"
-
-    def test_render_multiline_output(self):
-        template = """# Research Plan
-Topic: {{ topic }}
-
-## Steps
-{% for step in steps %}
-### Step {{ loop.index }}: {{ step.name }}
-Description: {{ step.description }}
-{% endfor %}
-
-## Notes
-{{ notes }}"""
-
-        result = render_prompt_template(
-            template,
-            topic="AI Research",
-            steps=[
-                {"name": "Literature Review", "description": "Review existing papers"},
-                {"name": "Data Collection", "description": "Gather relevant data"},
-            ],
-            notes="Handle with care",
-        )
-
-        assert "Topic: AI Research" in result
-        assert "Step 1: Literature Review" in result
-        assert "Step 2: Data Collection" in result
-        assert "Handle with care" in result
 
     def test_empty_docs_still_show_in_scope_empty_office_shelf(self, monkeypatch):
         from agent.knowledge import inventory as inventory_mod

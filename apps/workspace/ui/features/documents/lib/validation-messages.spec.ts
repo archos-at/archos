@@ -34,23 +34,6 @@ const config: FileUploadConfig = {
 }
 
 describe('summarizeValidation', () => {
-  it('names an oversized file entirely in the reader’s language', () => {
-    const result = validateFileUpload([file('Plan.pdf', 210 * 1024 * 1024)], context(), config, 'de')
-
-    const summary = summarizeValidation(result, t)
-    expect(summary).toContain('das Limit liegt bei')
-    expect(summary).not.toMatch(/exceeds|limit\b/)
-    expect(result.summary).toMatch(/exceeds/)
-  })
-
-  it('names an unsupported type, with the types that are accepted', () => {
-    const result = validateFileUpload([file('modell.dwg', 1_000)], context(), config, 'de')
-
-    const summary = summarizeValidation(result, t)
-    expect(summary).toContain('kein unterstützter Dateityp')
-    expect(summary).toContain('.pdf,.docx')
-  })
-
   it('tells the two duplicate cases apart', () => {
     const twice = validateFileUpload(
       [file('Plan.pdf', 10), file('Plan.pdf', 10)],

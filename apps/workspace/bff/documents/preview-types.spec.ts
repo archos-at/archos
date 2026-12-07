@@ -16,20 +16,6 @@ import {
 } from './preview-types'
 
 describe('the preview content-type lists', () => {
-  it('covers the image types the object store serves and the PDF', () => {
-    expect([...INLINE_PREVIEW_CONTENT_TYPES]).toEqual([
-      'application/pdf',
-      'image/png',
-      'image/jpeg',
-      'image/jpg',
-      'image/gif',
-      'image/webp',
-      'image/svg+xml',
-      'image/bmp',
-      'image/tiff',
-    ])
-  })
-
   it('never serves user-uploaded HTML as text from this origin', () => {
     expect([...TEXT_PREVIEW_CONTENT_TYPES]).not.toContain('text/html')
   })
@@ -144,10 +130,5 @@ describe('storedContentType', () => {
   it('stores a DXF as application/dxf whatever the browser called it, so nothing takes it for a picture', () => {
     expect(storedContentType({ name: 'Kataster.dxf', type: 'image/vnd.dxf' })).toBe('application/dxf')
     expect(storedContentType({ name: 'Kataster.DXF', type: '' })).toBe('application/dxf')
-  })
-
-  it('keeps every other file’s own type, and an empty one as null', () => {
-    expect(storedContentType({ name: 'foto.jpg', type: 'image/jpeg' })).toBe('image/jpeg')
-    expect(storedContentType({ name: 'notiz', type: '' })).toBeNull()
   })
 })

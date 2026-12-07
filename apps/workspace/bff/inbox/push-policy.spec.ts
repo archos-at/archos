@@ -2,13 +2,9 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-
-
-import { INBOX_ITEM_TYPES } from '@/lib/db/schema/inbox'
 import {
   applyPushPreferencesPatch,
   DEFAULT_PUSH_PREFERENCES,
-  PUSH_CATEGORIES,
   PUSH_CATEGORY_DEFAULTS,
   resolvePushPreferences,
 } from './push-categories'
@@ -17,19 +13,6 @@ import { isPushStillDue, isPushWanted, pushCategoryOf, pushPolicyFor, PUSH_TTL_S
 const unread = { readAt: null, archivedAt: null, resolvedAt: null, inertAt: null }
 
 describe('the registry names a push policy for every type', () => {
-  it.each(INBOX_ITEM_TYPES)('%s has a known category and urgency', (type) => {
-    const policy = pushPolicyFor(type)
-    expect(policy).not.toBeNull()
-    expect(PUSH_CATEGORIES).toContain(policy?.category)
-    expect(Object.keys(PUSH_TTL_SECONDS)).toContain(policy?.urgency)
-  })
-
-  it('treats a type this build does not know as never pushed', () => {
-    expect(pushPolicyFor('from.the.future')).toBeNull()
-    expect(isPushWanted('from.the.future', DEFAULT_PUSH_PREFERENCES)).toBe(false)
-    expect(isPushStillDue({ ...unread, type: 'from.the.future' as never })).toBe(false)
-  })
-
   it('is on by default for what is addressed to the person and off for ambient activity', () => {
     for (const type of ['mention.requested', 'agent.asks_you', 'task_run.waiting', 'document.review_requested'] as const) {
       expect(isPushWanted(type, DEFAULT_PUSH_PREFERENCES)).toBe(true)

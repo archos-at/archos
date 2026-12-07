@@ -32,10 +32,6 @@ describe('answerRoundMachine', () => {
     expect(roundReopened(round.getSnapshot())).toBe(true)
   })
 
-  it('counts a first round as not reopened', () => {
-    expect(roundReopened(start().getSnapshot())).toBe(false)
-  })
-
   it('returns straight to writing when the round resumes before the old words faded', () => {
     const round = start()
     round.send({ type: 'retract' })

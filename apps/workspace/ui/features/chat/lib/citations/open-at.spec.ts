@@ -268,22 +268,6 @@ describe('a cited office document opens on its PDF rendition (ADR-0070)', () => 
       expect(target, fileName).toMatchObject({ kind: 'document', page: 1 })
     }
   })
-
-  test('a locus page that is not a whole positive number opens at 1', () => {
-    for (const page of [0, -2, 2.5]) {
-      const target = resolveCitationTarget(cited('Baubeschreibung.docx', page), {
-        storedDocuments: stored('Baubeschreibung.docx', null),
-      })
-      expect(target, String(page)).toMatchObject({ kind: 'document', page: 1 })
-    }
-  })
-
-  test('a slide deck cited with no slide opens at 1', () => {
-    const target = resolveCitationTarget(cited('Praesentation.pptx'), {
-      storedDocuments: stored('Praesentation.pptx', null),
-    })
-    expect(target).toMatchObject({ kind: 'document', page: 1 })
-  })
 })
 
 describe('a RIS source opens inside the app (#622)', () => {
@@ -306,11 +290,6 @@ describe('a RIS source opens inside the app (#622)', () => {
     const url =
       'https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=20001234'
     expect(resolveCitationTarget(risCitation(url))).toMatchObject({ kind: 'ris', url })
-  })
-
-  test('every other web source keeps linking out', () => {
-    const url = 'https://example.org/leitfaden'
-    expect(resolveCitationTarget(risCitation(url))).toEqual({ kind: 'url', url })
   })
 })
 

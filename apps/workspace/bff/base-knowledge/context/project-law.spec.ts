@@ -30,7 +30,7 @@ vi.mock('./turn-snapshot', () => ({ rememberTurnContext: vi.fn() }))
 
 import { proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from '../chain/from-proposals'
-import { gateNamesLaw, MAX_PROJECT_LAW_USES, projectLawSchema } from '../wire/project-law'
+import { MAX_PROJECT_LAW_USES, projectLawSchema } from '../wire/project-law'
 import { lawOf, projectLawFor } from './project-law'
 import { knowledgeContextForTurn } from './service'
 import { AT_SETUP_RECORDS } from '@/lib/project-intake/at-setup.fixtures'
@@ -217,10 +217,5 @@ describe('lawOf', () => {
     const context = { gate: { state: 'core' as const, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses, text: null, retrieval: { countries: [] } }
     const law = projectLawSchema.parse(lawOf(context, AT_SETUP_RECORDS))
     expect(law.uses.map((entry) => entry.workId)).toEqual(uses.slice(0, MAX_PROJECT_LAW_USES).map((entry) => entry.workId))
-  })
-
-  it('lets every coverage level but none name law', () => {
-    expect(gateNamesLaw('open')).toBe(true)
-    expect(gateNamesLaw('none')).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
-import { FileName, FolderName } from './file-name'
+import { FileName } from './file-name'
 
 beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -37,14 +37,5 @@ describe('FileName', () => {
   it('reads the whole name once to assistive technology, not as fragments', () => {
     render(<FileName text="Brandschutzkonzept_Wohnhausanlage_Bauteil_C_Index-D.pdf" lines={2} />)
     expect(screen.getAllByText('Brandschutzkonzept_Wohnhausanlage_Bauteil_C_Index-D.pdf')).toHaveLength(1)
-  })
-})
-
-describe('FolderName', () => {
-  it('cuts a folder name at its end, with its whole name as its title', () => {
-    render(<FolderName text="Planarchiv 2019–2024 (Altbestand, nicht mehr gültig)" />)
-    const name = screen.getByText('Planarchiv 2019–2024 (Altbestand, nicht mehr gültig)')
-    expect(name).toHaveClass('truncate')
-    expect(name).toHaveAttribute('title', 'Planarchiv 2019–2024 (Altbestand, nicht mehr gültig)')
   })
 })

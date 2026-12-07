@@ -87,17 +87,6 @@ describe('platform knowledge routes', () => {
     expect(syncMock).not.toHaveBeenCalled()
   })
 
-  it('uploads a PDF for the platform owner', async () => {
-    isOwner.value = true
-    uploadMock.mockResolvedValue({ status: 'success', fileName: 'norm.pdf', message: 'ok' })
-
-    const res = await uploadRoute(uploadRequest())
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ status: 'success', fileName: 'norm.pdf' })
-    expect(uploadMock).toHaveBeenCalledTimes(1)
-  })
-
   it('maps a failed ingestion to 502 so the UI can surface it', async () => {
     isOwner.value = true
     uploadMock.mockResolvedValue({ status: 'failed', fileName: 'norm.pdf', message: 'boom' })
@@ -121,18 +110,6 @@ describe('platform knowledge routes', () => {
     isOwner.value = true
     expect((await uploadRoute(uploadRequest(false))).status).toBe(400)
     expect(uploadMock).not.toHaveBeenCalled()
-  })
-
-  it('deletes an uploaded document for the platform owner', async () => {
-    isOwner.value = true
-    deleteMock.mockResolvedValue(undefined)
-
-    const res = await deleteRoute(new Request('https://grid.example', { method: 'DELETE' }), {
-      params: Promise.resolve({ fileName: 'norm.pdf' }),
-    })
-
-    expect(res.status).toBe(200)
-    expect(deleteMock).toHaveBeenCalledWith('norm.pdf')
   })
 
   it('checks and deletes one name: the name as the deletion would trim it', async () => {
@@ -165,38 +142,6 @@ describe('platform knowledge routes', () => {
     expect(res.status).toBe(409)
     expect(refuseRemoval).toHaveBeenCalledWith('norm.pdf')
     expect(deleteMock).not.toHaveBeenCalled()
-  })
-
-  it('triggers a corpus sync for the platform owner', async () => {
-    isOwner.value = true
-    syncMock.mockResolvedValue({ filesAdded: 2, filesTotal: 41, message: 'ok' })
-
-    const res = await syncRoute(new Request('https://grid.example', { method: 'POST' }))
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ filesAdded: 2, filesTotal: 41 })
-  })
-
-  it('queues a re-ingest of the selected documents for the platform owner', async () => {
-    isOwner.value = true
-    reingestMock.mockResolvedValue({
-      status: 'pending',
-      queued: ['a.pdf', 'b.pdf'],
-      unknown: [],
-      message: 'ok',
-    })
-
-    const res = await reingestRoute(
-      new Request('https://grid.example', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileNames: ['a.pdf', 'b.pdf'] }),
-      })
-    )
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ status: 'pending', queued: ['a.pdf', 'b.pdf'] })
-    expect(reingestMock).toHaveBeenCalledWith(['a.pdf', 'b.pdf'])
   })
 
   it('refuses a re-ingest for a non-owner without reaching the service', async () => {

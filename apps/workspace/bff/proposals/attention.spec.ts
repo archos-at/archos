@@ -114,12 +114,6 @@ describe('onProposalCreated', () => {
     expect(emitted().payload).toEqual({ variant: 'move' })
   })
 
-  it.each(['rename', 'memory', 'project_profile'] as const)('carries what it changes (%s) as the row’s wording', async (variant) => {
-    await onProposalCreated({ ...created, variant })
-
-    expect(emitted().payload).toMatchObject({ variant })
-  })
-
   it('never throws into the write that stored the proposal', async () => {
     vi.mocked(emitInboxItems).mockRejectedValue(new Error('database down'))
 

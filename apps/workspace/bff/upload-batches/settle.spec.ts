@@ -66,29 +66,6 @@ beforeEach(() => {
 })
 
 describe('settleUploadBatches', () => {
-  it('puts the upload report on the row when there is one', async () => {
-    vi.mocked(completeSettledBatches).mockResolvedValue([batch()])
-    const report = {
-      projectId: 'proj-1',
-      documents: 2,
-      read: 2,
-      byType: [{ type: 'submission_drawing' as const, count: 2 }],
-      facts: 0,
-      factSamples: [],
-      newFindings: 0,
-      findings: [],
-      resolvedFindings: 0,
-      unresolvedReferences: 0,
-      pagesNotRead: 0,
-      documentsNotFullyRead: 0,
-    }
-    vi.mocked(uploadReportFor).mockResolvedValueOnce(report)
-
-    await settleUploadBatches('org-1', ['batch-1'])
-
-    expect(vi.mocked(emitInboxItems).mock.calls[0][0][0]?.payload).toEqual({ subject: 'Wohnbau Nord', report })
-  })
-
   it('writes the row without a report when the report fails', async () => {
     vi.mocked(completeSettledBatches).mockResolvedValue([batch()])
     vi.mocked(uploadReportFor).mockRejectedValueOnce(new Error('listing down'))

@@ -5,7 +5,6 @@ from langchain_core.messages import HumanMessage
 
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
-from agent.common.data_sources import DEFAULT_DATA_SOURCES
 from agent.common.data_sources import extract_messages_and_sources
 from agent.common.data_sources import filter_tools_by_sources
 from agent.common.data_sources import format_data_source_tools
@@ -291,23 +290,11 @@ class TestFormatDataSourceTools:
         assert "Web Search" in names
         assert "Knowledge Base" in names
 
-    def test_format_empty_list(self):
-        result = format_data_source_tools([])
-        assert len(result) == 0
-
     def test_format_underscore_replacement_for_unknown(self):
         result = format_data_source_tools(["google_drive"])
 
         assert len(result) == 1
         assert result[0]["name"] == "Google Drive"
-
-
-class TestDefaultDataSources:
-    def test_default_contains_web_search(self):
-        assert "web_search" in DEFAULT_DATA_SOURCES
-
-    def test_default_is_list(self):
-        assert isinstance(DEFAULT_DATA_SOURCES, list)
 
 
 class TestAllMappedToolsFilteredOut:

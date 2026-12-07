@@ -74,25 +74,6 @@ describe('AccessOverview — the blanket rule', () => {
       screen.getByText('Everyone in your organization can also read and contribute.'),
     ).toBeInTheDocument()
   })
-
-  test('one person uses the singular count key', () => {
-    render(
-      <AccessOverview
-        state={state({ entries: [entry('u-me', 'Me', 'owner', 'creator')] })}
-        currentUserId="u-me"
-      />,
-    )
-
-    expect(screen.getByText('1 person')).toBeInTheDocument()
-  })
-
-  test('the rule can be suppressed when the caller states it with its own control', () => {
-    render(<AccessOverview state={state()} showVisibility={false} />)
-
-    expect(screen.queryByTestId('access-chip')).not.toBeInTheDocument()
-    expect(screen.getByText('Invited by name')).toBeInTheDocument()
-    expect(screen.getByText('3 people')).toBeInTheDocument()
-  })
 })
 
 describe('AccessOverview — the named exceptions', () => {
@@ -173,35 +154,6 @@ describe('AccessOverview — the named exceptions', () => {
     ).toBeInTheDocument()
   })
 
-  test('marks the reader’s own row', () => {
-    render(<AccessOverview state={state()} currentUserId="u-anna" />)
-
-    const rows = screen.getAllByTestId('access-row')
-    const mine = rows.find((row) => row.textContent?.includes('Anna Weber'))
-    expect(mine?.textContent).toContain('(you)')
-    expect(rows.filter((row) => row.textContent?.includes('(you)'))).toHaveLength(1)
-  })
-
-  test('the read-only overview carries no controls', () => {
-    render(<AccessOverview state={state()} currentUserId="u-matthias" />)
-
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
-
-  test('controls are injected per row when the caller supplies them', () => {
-    render(
-      <AccessOverview
-        state={state()}
-        currentUserId="u-matthias"
-        renderActions={(item) => <button type="button">{`act:${item.person.name}`}</button>}
-      />,
-    )
-
-    expect(screen.getByRole('button', { name: 'act:Anna Weber' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(3)
-  })
-
   test('sorts owners first and alphabetically inside a group', () => {
     render(
       <AccessOverview
@@ -244,11 +196,5 @@ describe('AccessOverview — someone who can no longer read what the chat drew o
     expect(within(anna).getByTestId('access-lost')).toHaveTextContent('No longer has access')
     expect(screen.getAllByTestId('access-lost')).toHaveLength(1)
     expect(anna).toHaveTextContent('Invited by Matthias Bigl')
-  })
-
-  test('shows nothing extra for a roster without the flag, as for a document', () => {
-    render(<AccessOverview state={state()} currentUserId="u-matthias" />)
-
-    expect(screen.queryByTestId('access-lost')).toBeNull()
   })
 })

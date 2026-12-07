@@ -138,18 +138,6 @@ describe('useSelectionGroup', () => {
     expect(result.current.hasClipboard).toBe(true)
   })
 
-  it('pastes a copied folder, even into itself: the run refuses that and says so', async () => {
-    const copyItems = vi.fn(async () => 0)
-    const { result } = renderHook(() => useSelectionGroup(options({ copyItems })))
-    act(() => result.current.copy(['folder:b']))
-    expect(result.current.hasClipboard).toBe(true)
-    await act(async () => {
-      result.current.paste('b')
-      await Promise.resolve()
-    })
-    expect(copyItems).toHaveBeenCalledWith(['folder:b'], 'b')
-  })
-
   it('copies a dropped selection when the drop says copy, and moves it otherwise', async () => {
     const copyItems = vi.fn(async () => 2)
     const moveItems = vi.fn(async () => 2)

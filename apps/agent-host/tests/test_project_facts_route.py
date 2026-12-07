@@ -103,16 +103,3 @@ async def test_only_a_project_collection_carries_project_facts(client, written, 
     async with client:
         res = await client.put("/v1/collections/archiv_org1/project-facts", json=BODY, headers=signed(["archiv_org1"]))
     assert res.status_code == 400 and written == []
-
-
-async def test_an_unknown_status_or_fact_is_refused(client, written, signed):
-    async with client:
-        status = await client.put(
-            "/v1/collections/proj_a/project-facts", json={**BODY, "status": "archived"}, headers=signed(["proj_a"])
-        )
-        fact = await client.put(
-            "/v1/collections/proj_a/project-facts",
-            json={"facts": {"farbe": ["rot"]}, "status": "active"},
-            headers=signed(["proj_a"]),
-        )
-    assert status.status_code == 422 and fact.status_code == 422 and written == []

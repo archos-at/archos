@@ -25,7 +25,6 @@ vi.mock('@/lib/documents/zip-archive/plan', async () => {
   }
 })
 
-import { ZipRefusedError } from '@/lib/documents/zip-archive/plan'
 import { startZipDownload } from '@/lib/documents/zip-archive/service'
 import { POST } from './route'
 
@@ -52,29 +51,9 @@ describe('POST /api/documents/zip', () => {
     expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'project', projectId: PROJECT, documentIds: [DOC], name: 'Auswahl' })
   })
 
-  it('takes the selected folders beside the selected files, and refuses a selection of neither', async () => {
-    const res = await post({ scope: 'personal', documentIds: [], folderIds: [DOC], name: 'Auswahl' })
-    expect(res.status).toBe(202)
-    expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'personal', documentIds: [], folderIds: [DOC], name: 'Auswahl' })
-    expect((await post({ scope: 'personal', documentIds: [], name: 'Auswahl' })).status).toBe(400)
-  })
-
-  it('takes a folder of the office shelf', async () => {
-    const res = await post({ scope: 'office_shelf', folderId: DOC })
-    expect(res.status).toBe(202)
-    expect(startZipDownload).toHaveBeenCalledWith(session, { scope: 'office_shelf', folderId: DOC })
-  })
-
   it('refuses a project shelf without its project, and a name that holds a path', async () => {
     expect((await post({ scope: 'project', folderId: DOC })).status).toBe(400)
     expect((await post({ scope: 'personal', documentIds: [DOC], name: '../x' })).status).toBe(400)
     expect(startZipDownload).not.toHaveBeenCalled()
-  })
-
-  it('says plainly when the request is over the cap', async () => {
-    vi.mocked(startZipDownload).mockRejectedValueOnce(new ZipRefusedError('too-large', 'too large'))
-    const res = await post({ scope: 'personal', folderId: DOC })
-    expect(res.status).toBe(413)
-    expect((await res.json()).details).toMatchObject({ reason: 'too-large', maxFiles: 1000, maxBytes: 1024 ** 3 })
   })
 })

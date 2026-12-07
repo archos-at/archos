@@ -171,12 +171,6 @@ describe("gotenberg", () => {
       expect(renditionCeiling(cfg as never)).toBeLessThanOrEqual(gotenbergCapacity(cfg as never));
     });
 
-    it("holds the defaults too, for a stack that sets none of the knobs", async () => {
-      const { renditionCeiling, gotenbergCapacity } = await import("../config");
-
-      expect(renditionCeiling(defaults)).toBeLessThanOrEqual(gotenbergCapacity(defaults));
-    });
-
     it("counts a pod that converts two files at once, and fails a pool that outgrows the converter", async () => {
       const { renditionCeiling, gotenbergCapacity, GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
 

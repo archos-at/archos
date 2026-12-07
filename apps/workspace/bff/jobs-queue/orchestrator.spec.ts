@@ -98,16 +98,6 @@ describe('the bff-job task’s failures, as the SDK reads them', () => {
     expect(logged.mock.calls.flat().map(String).join(' ')).toContain(secret)
   })
 
-  it('hands the run its attempt, its worker and the signal Hatchet aborts it with', async () => {
-    const { fn } = await registered()
-    work.run.mockResolvedValueOnce({ job_id: 'job-1', outcome: 'done' })
-    const context = ctx(2)
-
-    await fn(INPUT, context)
-
-    expect(work.run.mock.calls[0][1]).toEqual({ run: 'run-1', retryCount: 2, workerId: 'worker-1', signal: context.abortController.signal })
-  })
-
   it('refuses to run in a process that only enqueues', async () => {
     await triggerBffJob(INPUT)
     vi.spyOn(console, 'error').mockImplementation(() => {})

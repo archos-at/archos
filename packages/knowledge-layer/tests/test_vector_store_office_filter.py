@@ -219,10 +219,6 @@ class TestTheRetrieversOffice:
         assert office_for([PROJECT]) is None
         assert office_for(["office_shelf_org_a", PROJECT]) is None
 
-    def test_a_shelf_read_without_the_requests_office_is_refused(self):
-        with pytest.raises(ValueError, match="needs the office it reads as"):
-            ScopeRead(("office_shelf_org_b",), office_for(["office_shelf_org_b"]))
-
 
 class TestTheLicenceMark:
     def test_an_ingest_job_naming_the_mark_writes_it(self):

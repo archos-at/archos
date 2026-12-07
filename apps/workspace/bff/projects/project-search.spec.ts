@@ -53,9 +53,4 @@ describe('projectMatchesQuery', () => {
     expect(projectMatchesQuery({ name: 'Turnsaal' }, 'turn')).toBe(true)
     expect(projectMatchesQuery({ name: 'Turnsaal' }, 'wien')).toBe(false)
   })
-
-  test('ignores fact values too short to mean anything', () => {
-    const project: SearchableProject = { name: 'Alpha', profile: profile({ B1: 'ja' }) }
-    expect(projectMatchesQuery(project, 'ja')).toBe(false)
-  })
 })

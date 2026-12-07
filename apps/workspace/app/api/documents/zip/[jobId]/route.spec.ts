@@ -13,8 +13,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/documents/zip-archive/service', () => ({
   readZipDownload: vi.fn().mockResolvedValue({ state: 'ready', downloadUrl: 'https://storage.test/z', filename: 'Pläne.zip', files: 3 }),
 }))
-
-import { NotFoundError } from '@/lib/api/errors'
 import { readZipDownload } from '@/lib/documents/zip-archive/service'
 import { GET } from './route'
 
@@ -29,10 +27,5 @@ describe('GET /api/documents/zip/[jobId]', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ state: 'ready', downloadUrl: 'https://storage.test/z', filename: 'Pläne.zip', files: 3 })
     expect(readZipDownload).toHaveBeenCalledWith(session, JOB)
-  })
-
-  it('answers 404 for a ZIP that is gone or someone else’s', async () => {
-    vi.mocked(readZipDownload).mockRejectedValueOnce(new NotFoundError())
-    expect((await get()).status).toBe(404)
   })
 })

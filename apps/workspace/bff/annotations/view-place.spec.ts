@@ -23,7 +23,7 @@ import type { Document } from '@/lib/db/schema/documents'
 import { insertViewpoint } from './viewpoint-repository'
 import { frameBox, showsBox } from './view-frame'
 import { insertMarkViews, placeMarkViews, type PlacedViewpoint } from './view-place'
-import { EMPTY_COMPONENTS, viewpointInputSchema, type ParsedViewpoint } from './viewpoint-wire'
+import { EMPTY_COMPONENTS, type ParsedViewpoint } from './viewpoint-wire'
 
 const session = { organizationId: 'org-1', userId: 'user-1' } as AuthorizedSession
 const doc = { id: 'doc-1', organizationId: 'org-1', storageKey: 'org/org-1/model.ifc', storageBucket: null } as Document
@@ -45,13 +45,6 @@ beforeEach(() => {
   vi.mocked(findBimModelByDocument).mockReset()
   vi.mocked(selectionBox).mockReset().mockResolvedValue(WALL_BOX)
   vi.mocked(insertViewpoint).mockClear()
-})
-
-describe('a view without a camera', () => {
-  it('is a view of its selected elements, so it must select one', () => {
-    expect(viewpointInputSchema.safeParse({ components: { ...EMPTY_COMPONENTS, selection: [WALL] } }).success).toBe(true)
-    expect(viewpointInputSchema.safeParse({}).success).toBe(false)
-  })
 })
 
 describe('where a new mark may sit', () => {

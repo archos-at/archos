@@ -156,19 +156,6 @@ describe("worker-group placement with prod's knobs", () => {
     expect(pdb.spec.selector).toEqual(operatorSet);
   });
 
-  it("selects on the label IPAX sets", () => {
-    expect(NODE_GROUP_LABEL).toBe("k8s.at/node-group");
-  });
-
-  it("sizes prod's ingest workers wide and small on the batch nodes", () => {
-    const [container] = podOf("kubernetes:apps/v1:Deployment", "ingest-worker").spec.containers;
-
-    expect(container.resources).toEqual({
-      requests: { cpu: "1200m", memory: "6Gi" },
-      limits: { cpu: "2", memory: "6Gi" },
-    });
-  });
-
   it("keeps Qdrant's autoscaler annotation on the data group too", () => {
     const pod = podOf("kubernetes:apps/v1:StatefulSet", "qdrant");
 

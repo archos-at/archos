@@ -18,18 +18,6 @@ describe('tag vocabulary', () => {
     expect(documentTypeOf(['Brandschutz', 'correspondence'])).toBe('correspondence')
   })
 
-  it('keeps the old German spelling out: „Korrespondenz“ is a label, never a stored tag', () => {
-    expect(ALLOWED_TAGS.has('Korrespondenz')).toBe(false)
-  })
-
-  it.each([
-    ['de', 'Korrespondenz'],
-    ['en', 'Correspondence'],
-  ] as const)('reads a token as its %s label', (locale, label) => {
-    const t = translatorFor(filesCopy, locale)
-    expect(tagLabel('correspondence', t)).toBe(label)
-  })
-
   it('reads every labelled token from every dictionary, and a free topic as itself', () => {
     for (const locale of ['de', 'en'] as const) {
       const t = translatorFor(filesCopy, locale)

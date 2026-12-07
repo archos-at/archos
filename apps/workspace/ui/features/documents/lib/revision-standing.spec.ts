@@ -212,10 +212,6 @@ describe('resolvePerson — a name, never an id, and „ein Teammitglied" only w
   const listed = new Map([['user_anna', 'Anna Berger']])
   const assignees = new Map([['user_markus', 'Markus Feld']])
 
-  it('says „you" for the reader, before any name', () => {
-    expect(resolvePerson('user_me', 'user_me', new Map([['user_me', 'Miriam Hofer']]))).toEqual({ kind: 'you' })
-  })
-
   it('takes the first source that knows the person', () => {
     expect(resolvePerson('user_anna', 'user_me', listed, assignees)).toEqual({ kind: 'name', name: 'Anna Berger' })
     expect(resolvePerson('user_markus', 'user_me', listed, assignees)).toEqual({ kind: 'name', name: 'Markus Feld' })

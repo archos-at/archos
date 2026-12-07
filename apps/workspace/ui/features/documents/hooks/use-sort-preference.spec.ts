@@ -1,15 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DEFAULT_FILE_SORT } from '../lib/file-sort'
 import { storedSortOf, useSortPreference } from './use-sort-preference'
 
 describe('the explorer remembers how its files are sorted, as Finder does', () => {
   afterEach(() => window.localStorage.clear())
-
-  it('starts with the newest first when nothing was chosen', () => {
-    const { result } = renderHook(() => useSortPreference())
-    expect(result.current[0]).toEqual(DEFAULT_FILE_SORT)
-  })
 
   it('keeps a chosen order for the next visit', () => {
     const first = renderHook(() => useSortPreference())

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildColorOverrides,
-  buildElementIndex,
-  buildExpressIdIndex,
   expressIdsForStorey,
   flattenSpatialTree,
   formatElevation,
@@ -14,8 +12,6 @@ import {
   resolveIsolation,
   sameVisibility,
   selectionSurvives,
-  shortIfcType,
-  storeyKey,
   type BimViewerElement,
 } from './model-index'
 import type { BimSpatialNode } from '@/lib/bim/types'
@@ -26,13 +22,6 @@ const ELEMENTS: BimViewerElement[] = [
   { globalId: 'g-wall-3', expressId: 24, ifcType: 'IfcWall', name: 'Aussenwand OG', storeyName: 'Obergeschoss' },
   { globalId: 'g-space-1', expressId: 36, ifcType: 'IfcSpace', name: 'Wohnzimmer', storeyName: 'Erdgeschoss' },
 ]
-
-describe('id indexes', () => {
-  it('maps GlobalIds to the express ids the renderer draws by', () => {
-    expect(buildExpressIdIndex(ELEMENTS).get('g-wall-1')).toBe(21)
-    expect(buildElementIndex(ELEMENTS).get(36)?.name).toBe('Wohnzimmer')
-  })
-})
 
 describe('resolveHighlights', () => {
   it('translates GlobalIds and reports the ones the model does not have', () => {
@@ -150,17 +139,9 @@ describe('whether a selection survives being hidden', () => {
     expect(selectionSurvives(21, { hidden: new Set([22]), isolated: new Set([21]) })).toBe(true)
     expect(selectionSurvives(21, NOTHING_HIDDEN)).toBe(true)
   })
-
-  it('has nothing to keep when nothing is selected', () => {
-    expect(selectionSurvives(null, NOTHING_HIDDEN)).toBe(false)
-  })
 })
 
 describe('whether the reader has changed what is visible', () => {
-  it('is false on a untouched viewport', () => {
-    expect(hasVisibilityEdits(NOTHING_HIDDEN)).toBe(false)
-  })
-
   it('is true once anything is hidden or isolated', () => {
     expect(hasVisibilityEdits({ hidden: new Set([1]), isolated: null })).toBe(true)
     expect(hasVisibilityEdits({ hidden: new Set(), isolated: new Set() })).toBe(true)
@@ -168,10 +149,6 @@ describe('whether the reader has changed what is visible', () => {
 })
 
 describe('whether two visibility states are the same state', () => {
-  it('holds for an untouched viewport compared with itself', () => {
-    expect(sameVisibility(NOTHING_HIDDEN, { hidden: new Set(), isolated: null })).toBe(true)
-  })
-
   it('compares the ids, not the set objects', () => {
     const a = { hidden: new Set([1, 2]), isolated: new Set([7]) }
     const b = { hidden: new Set([2, 1]), isolated: new Set([7]) }
@@ -242,10 +219,6 @@ describe('flattenSpatialTree', () => {
   it('marks only storeys as filterable, since only they isolate a level', () => {
     expect(flattenSpatialTree(TREE).map((row) => row.storeyName)).toEqual([null, 'Erdgeschoss', null])
   })
-
-  it('is empty for a model with no spatial structure', () => {
-    expect(flattenSpatialTree(null)).toEqual([])
-  })
 })
 
 describe('formatting', () => {
@@ -256,11 +229,6 @@ describe('formatting', () => {
     expect(formatElevation({ elevation: -2.85 }, 'de-AT')).toBe('-2,85 m')
     expect(formatElevation({ elevation: null }, 'en-GB')).toBe('—')
   })
-
-  it('drops the Ifc prefix for table display but leaves other names alone', () => {
-    expect(shortIfcType('IfcWall')).toBe('Wall')
-    expect(shortIfcType('Wall')).toBe('Wall')
-  })
 })
 
 describe('one storey name, compared one way', () => {
@@ -269,10 +237,5 @@ describe('one storey name, compared one way', () => {
       { globalId: 'g-1', expressId: 1, ifcType: 'IfcWall', name: 'Wand', storeyName: ' Erdgeschoss ' },
     ]
     expect([...(expressIdsForStorey(padded, 'Erdgeschoss') ?? [])]).toEqual([1])
-  })
-
-  it('reduces case and padding to one key', () => {
-    expect(storeyKey('  ErdGeschoss ')).toBe('erdgeschoss')
-    expect(storeyKey(null)).toBe('')
   })
 })

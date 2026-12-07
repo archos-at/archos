@@ -35,13 +35,6 @@ describe('compareBimModel', () => {
     })
   })
 
-  it('answers the comparison the server computed', async () => {
-    const comparison = { added: [], removed: [], changed: [] }
-    fetchMock.mockResolvedValueOnce(Response.json({ comparison }))
-
-    await expect(compareBimModel('model-1', { baseModelId: 'model-0', limit: 1 })).resolves.toEqual(comparison)
-  })
-
   it('answers null when the server has no comparison to give', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({}))
 

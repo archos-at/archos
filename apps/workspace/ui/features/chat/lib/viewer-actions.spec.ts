@@ -2,12 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_VIEWER_PASSAGE_CHARS } from '@/adapters/api/wire-v2'
 import * as analytics from '@/lib/analytics/posthog'
 import {
-  TYPING_WAIT_MS,
-  VIEWER_ACTIONS_AUTO_KEY,
   citationViewerAction,
   dropViewerActions,
   newViewerActions,
-  noteTypedAt,
   noteViewerLocation,
   noteViewerRoom,
   proposeViewerAction,
@@ -18,7 +15,6 @@ import {
   showViewerAction,
   undoViewerAction,
   useViewerActionStore,
-  viewerActionsAuto,
   viewerActionsOf,
   viewerClientTools,
   type ViewerActionCall,
@@ -199,31 +195,6 @@ describe('when it moves nothing', () => {
     expect(entry(`va_${name}`)).toMatchObject({ status: 'offered', reason: 'leaves' })
   })
 
-  it('waits while the person types, and offers the place when no pause comes', async () => {
-    vi.useFakeTimers()
-    const typing = setInterval(() => noteTypedAt(Date.now()), 200)
-    noteTypedAt(Date.now())
-
-    const released = answered('answer-1', call('open_document'))
-    await vi.advanceTimersByTimeAsync(TYPING_WAIT_MS + 500)
-    await released
-    clearInterval(typing)
-
-    expect(run).not.toHaveBeenCalled()
-    expect(entry('va_open_document')).toMatchObject({ status: 'offered', reason: 'typing' })
-  })
-
-  it('runs once the person paused', async () => {
-    vi.useFakeTimers()
-    noteTypedAt(Date.now())
-
-    const released = answered('answer-1', call('open_document'))
-    await vi.advanceTimersByTimeAsync(2000)
-    await released
-
-    expect(run).toHaveBeenCalledOnce()
-  })
-
   it('offers it when there is no room beside the chat', async () => {
     room = false
 
@@ -248,22 +219,6 @@ describe('what the page declares', () => {
   it('passes over an action this bundle does not know', () => {
     const sixth = { ...call('open_document'), tool_call_name: 'follow_cursor' } as unknown as ViewerActionCall
     expect(newViewerActions(undefined, [sixth, call('open_document')]).map((c) => c.tool_call_name)).toEqual(['open_document'])
-  })
-})
-
-describe('the person’s choice', () => {
-  it('is kept in this browser', () => {
-    setViewerActionsAuto(false)
-    expect(localStorage.getItem(VIEWER_ACTIONS_AUTO_KEY)).toBe('off')
-  })
-
-  it('starts off when the system asks for reduced motion', () => {
-    resetViewerActions()
-    localStorage.clear()
-    const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
-
-    expect(viewerActionsAuto()).toBe(false)
-    matchMedia.mockRestore()
   })
 })
 

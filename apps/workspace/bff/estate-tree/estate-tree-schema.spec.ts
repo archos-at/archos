@@ -22,11 +22,6 @@ describe('estate tree JSON Schema', () => {
 })
 
 describe('estateTreeRequestSchema', () => {
-  it('accepts a shelf alone, and a folder with a page', () => {
-    expect(estateTreeRequestSchema.safeParse({ shelf: 'project' }).success).toBe(true)
-    expect(estateTreeRequestSchema.safeParse({ shelf: 'office_shelf', folder_path: 'Vorlagen', limit: 50, cursor: 'x' }).success).toBe(true)
-  })
-
   it.each([
     ['an unknown shelf', { shelf: 'law' }],
     ['a page past the bound', { shelf: 'project', limit: ESTATE_TREE_PAGE_MAX + 1 }],

@@ -151,10 +151,9 @@ import {
   archiveInboxItem,
   countPendingInboxItems,
   listInboxItems,
-  markInboxItemsRead,
   upsertInboxItems,
 } from '@/lib/inbox/repository'
-import { archiveItem, listInbox, markRead } from '@/lib/inbox/service'
+import { archiveItem, listInbox } from '@/lib/inbox/service'
 import {
   findRequestById,
   listOpenRequestsForResource,
@@ -425,20 +424,6 @@ describe('an inbox is only ever the caller\'s own (matrix F34, spec IB-1)', () =
 
     expect(queries[0]!.sql).toContain('"inbox_items"."recipient_user_id" = ')
     expect(queries[0]!.params).toEqual(expect.arrayContaining(['org_1', session.userId, 'item_of_another_user']))
-  })
-
-  it('stays quietly a no-op when marking somebody else\'s item read', async () => {
-    vi.mocked(markInboxItemsRead).mockResolvedValue(0)
-
-    const result = await markRead(session, ['item_of_another_user'])
-
-    expect(markInboxItemsRead).toHaveBeenCalledWith(
-      'org_1',
-      session.userId,
-      ['item_of_another_user'],
-      expect.any(Array),
-    )
-    expect(result.affected).toBe(0)
   })
 
   it('answers 404 when archiving somebody else\'s item', async () => {

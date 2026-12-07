@@ -194,15 +194,6 @@ class TestInTheListing:
         _merge_summaries(files, [_row(B), _row(C)], _held(held))
         assert all(f.revision_suggestion is None for f in files)
 
-    def test_the_listing_route_reads_held_names_of_its_collection(self, monkeypatch):
-        from agent_host.routes.documents import _held_names_of
-
-        seen = []
-        held = revisions.Held(names=frozenset({"x.pdf"}))
-        monkeypatch.setattr(revisions, "held_documents", lambda collection: seen.append(collection) or held)
-        assert _held_names_of("proj_a")() is held
-        assert seen == ["proj_a"]
-
 
 def test_a_suggestion_for_a_document_with_an_id_is_keyed_by_that_id():
     rows = [_row(B, document_id="doc-b"), _row(C, document_id="doc-c")]

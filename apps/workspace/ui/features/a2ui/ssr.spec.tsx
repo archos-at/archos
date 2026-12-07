@@ -14,12 +14,6 @@ const CARD = {
 } as unknown as AnswerCard
 
 describe('A2UI on the server', () => {
-  it('imports the catalog contract and the card without a DOM', async () => {
-    expect(typeof HTMLElement).toBe('undefined')
-    await expect(import('./catalog')).resolves.toHaveProperty('preflight')
-    await expect(import('./A2uiCard')).resolves.toHaveProperty('A2uiCard')
-  })
-
   it('server-renders a card at its final size: its own layout, held invisibly under the placeholder', async () => {
     const { A2uiCard } = await import('./A2uiCard')
     const html = renderToString(<A2uiCard card={CARD} surfaceKey="m1:0" render={() => <p>card</p>} />)

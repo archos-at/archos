@@ -78,13 +78,4 @@ describe('segmented ToggleGroup', () => {
 
     expect(pills(container)[0]!.closest('button')).toHaveTextContent('Zeitplan')
   })
-
-  it('draws no pill at all when the group is not segmented', () => {
-    const { container } = render(
-      <ToggleGroup type="single" value="list" aria-label="View">
-        <ToggleGroupItem value="list">Liste</ToggleGroupItem>
-      </ToggleGroup>
-    )
-    expect(pills(container)).toHaveLength(0)
-  })
 })

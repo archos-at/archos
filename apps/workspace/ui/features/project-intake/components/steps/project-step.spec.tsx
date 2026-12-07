@@ -55,16 +55,6 @@ describe('ProjectStep', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  test('shows what the dialog took in one card: name, address with Gemeinde and Bundesland, status with its period, description', async () => {
-    renderStep('fresh')
-    const card = await screen.findByRole('region', { name: 'Project' })
-    expect(await within(card).findByTestId('project-step-name')).toHaveTextContent('Aufstockung Lacknergasse')
-    expect(within(card).getByTestId('project-step-status')).toHaveTextContent(/Ongoing · since Oct 2026/)
-    expect(within(card).getByTestId('project-step-address')).toHaveTextContent('Lacknergasse 12, 1170 Wien')
-    expect(within(card).getByTestId('project-step-place')).toHaveTextContent(/^Wien$/) // Gemeinde and Bundesland are one: said once
-    expect(within(card).getByTestId('project-step-description')).toHaveTextContent(/Aufstockung eines Gründerzeithauses/)
-  })
-
   test('a past project read for reference says it closes after the review, with its period', async () => {
     renderStep('closing')
     await waitFor(() => expect(screen.getByTestId('project-step-status')).toHaveTextContent(/Completed, closes after the review · Mar 2019 – Aug 2022/))

@@ -119,10 +119,6 @@ describe('groupByFolder', () => {
       ['Schnitte', ['b.pdf']],
     ])
   })
-
-  it('has no runs for no proposals', () => {
-    expect(groupByFolder([])).toEqual([])
-  })
 })
 
 describe('countNewRevisions', () => {

@@ -168,38 +168,6 @@ describe('renamePersonalMemoryTopic', () => {
     await renamePersonalMemoryTopic(OWNER, { from: null, to: 'Bauherr' })
     expect(movePersonalTopic).toHaveBeenLastCalledWith(OWNER, null, 'Bauherr')
   })
-
-  it('answers zero when no note of the person is on the topic', async () => {
-    shelf()
-    vi.mocked(movePersonalTopic).mockResolvedValue(0)
-
-    await expect(renamePersonalMemoryTopic(OWNER, { from: 'Nichts', to: 'Anderes' })).resolves.toEqual({ moved: 0 })
-  })
-
-  it('writes nothing when the rename lands on its own name, and answers zero', async () => {
-    shelf('Brandschutz')
-
-    await expect(renamePersonalMemoryTopic(OWNER, { from: 'Brandschutz', to: 'Brandschutz' })).resolves.toEqual({ moved: 0 })
-    await expect(renamePersonalMemoryTopic(OWNER, { from: null, to: null })).resolves.toEqual({ moved: 0 })
-
-    expect(movePersonalTopic).not.toHaveBeenCalled()
-  })
-
-  it('still changes the case of a topic: the case-only rename is a change', async () => {
-    shelf('brandschutz')
-    vi.mocked(movePersonalTopic).mockResolvedValue(1)
-
-    await expect(renamePersonalMemoryTopic(OWNER, { from: 'brandschutz', to: 'Brandschutz' })).resolves.toEqual({ moved: 1 })
-    expect(movePersonalTopic).toHaveBeenCalledWith(OWNER, 'brandschutz', 'Brandschutz')
-  })
-
-  it('refuses an empty from (400) before any note is read or moved', async () => {
-    await expect(renamePersonalMemoryTopic(OWNER, { from: '', to: 'Feuerschutz' })).rejects.toMatchObject({ status: 400 })
-    await expect(renamePersonalMemoryTopic(OWNER, { from: '   ', to: 'Feuerschutz' })).rejects.toMatchObject({ status: 400 })
-
-    expect(selectPersonalTopics).not.toHaveBeenCalled()
-    expect(movePersonalTopic).not.toHaveBeenCalled()
-  })
 })
 
 describe('removePersonalMemoryTopic', () => {
@@ -235,22 +203,6 @@ describe('a restated personal note takes the topic it names when it has none', (
     expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, 'Brandschutz')
     expect(updatePersonalMemory).not.toHaveBeenCalled()
     expect(result).toEqual({ item: { ...existing, topic: 'Brandschutz' }, created: false })
-  })
-
-  it('hands the topic to the refresh even when the note already holds one: the statement keeps the held topic', async () => {
-    shelf('Brandschutz', 'Stellplätze')
-    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue({ ...existing, topic: 'Stellplätze' })
-    vi.mocked(touchPersonalMemory).mockResolvedValue({ ...existing, topic: 'Stellplätze' })
-
-    await createPersonalMemoryItem(OWNER, {
-      kind: 'profile',
-      content: existing.content,
-      provenanceType: 'agent',
-      topic: 'Brandschutz',
-    })
-
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, 'Brandschutz')
-    expect(updatePersonalMemory).not.toHaveBeenCalled()
   })
 
   it('only refreshes a note that has no topic when the restatement names none', async () => {

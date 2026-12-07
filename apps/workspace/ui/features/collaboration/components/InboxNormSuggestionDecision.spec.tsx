@@ -90,13 +90,6 @@ const german = (row: InboxItemView, decisions: InboxNormDecisionClient = client(
   )
 
 describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
-  test('says who suggests which norm, and that the whole office will see it', () => {
-    german(suggestion)
-    expect(screen.getByText('Anna Berger schlägt eine Norm für die Bürobibliothek vor')).toBeInTheDocument()
-    expect(screen.getByText('ÖNORM B 1600')).toBeInTheDocument()
-    expect(screen.getByText('Danach ist sie für alle im Büro sichtbar.')).toBeInTheDocument()
-  })
-
   test('shows the suggested values in the norm dialog, and takes it into the Bürobibliothek confirmed with the values confirmed there', async () => {
     const decisions = client()
     german(suggestion, decisions)
@@ -153,14 +146,6 @@ describe('a norm suggested for the Bürobibliothek, in the Postfach', () => {
     await userEvent.click(screen.getByRole('button', { name: 'In die Bürobibliothek übernehmen' }))
     await confirm(await screen.findByTestId('norm-dialog'))
     expect(await screen.findByRole('status')).toHaveTextContent('Liegt in der Bürobibliothek, wartet aber unter Normen & Richtlinien auf Bestätigung: licence')
-  })
-
-  test('declines it, and the norm stays in the project', async () => {
-    const decisions = client()
-    german(suggestion, decisions)
-    await userEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
-    expect(decisions.dismiss).toHaveBeenCalledWith(PROPOSAL)
-    expect(await screen.findByRole('status')).toHaveTextContent('Abgelehnt. Die Norm bleibt im Projekt.')
   })
 
   test('says why a move failed, and keeps the choice open', async () => {

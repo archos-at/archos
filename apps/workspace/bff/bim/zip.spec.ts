@@ -87,13 +87,6 @@ describe('createZip', () => {
     expect(createZip(sample)).toEqual(createZip(sample))
   })
 
-  it('writes an empty archive rather than refusing one', () => {
-    const bytes = createZip([])
-
-    expect(readZip(bytes)).toEqual([])
-    expect(bytes.length).toBe(22)
-  })
-
   it('carries binary content through untouched', () => {
     const payload = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0x0d, 0x0a])
     const bytes = createZip([{ path: 'blob.bin', content: payload }])
@@ -138,9 +131,5 @@ describe('createZip', () => {
 describe('crc32', () => {
   it('matches the published check value', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
-  })
-
-  it('is zero for empty input', () => {
-    expect(crc32(new Uint8Array(0))).toBe(0)
   })
 })

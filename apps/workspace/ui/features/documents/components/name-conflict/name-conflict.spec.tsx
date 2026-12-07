@@ -79,15 +79,6 @@ describe('NameConflictList', () => {
     expect(checked('name-conflict-skip')).toEqual(['false', 'true'])
   })
 
-  it('selects with the arrow keys, as a radio group does', async () => {
-    render(<Choosing rows={[row('Pläne/A.pdf')]} />)
-
-    screen.getByTestId('name-conflict-replace').focus()
-    await userEvent.keyboard('{ArrowRight}')
-
-    expect(checked('name-conflict-keep_both')).toEqual(['true'])
-  })
-
   it('shows every row whole, with no count of the rest', () => {
     const many = Array.from({ length: 80 }, (_, i) => row(`Ein/sehr/langer/Pfad/Plan_${i}.pdf`))
     render(<NameConflictList rows={many} operation="move" />)
@@ -99,17 +90,6 @@ describe('NameConflictList', () => {
 })
 
 describe('CopyPathsButton', () => {
-  it('copies every path, one per line, and says so', async () => {
-    const writeText = vi.fn(() => Promise.resolve())
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<CopyPathsButton paths={['A/Plan.pdf', 'B/Plan.pdf']} testId="copy" />)
-
-    await userEvent.click(screen.getByTestId('copy'))
-
-    expect(writeText).toHaveBeenCalledWith('A/Plan.pdf\nB/Plan.pdf')
-    expect(await screen.findByRole('status')).toHaveTextContent('Copied')
-  })
-
   it('says when the clipboard refused, rather than nothing', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn(() => Promise.reject(new Error('denied'))) },

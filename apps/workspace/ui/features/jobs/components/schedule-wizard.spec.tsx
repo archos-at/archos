@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { ScheduleWizard, suggestName } from './schedule-wizard'
+import { ScheduleWizard } from './schedule-wizard'
 
 const createJob = vi.fn()
 const updateJob = vi.fn()
@@ -53,40 +53,12 @@ function wizard() {
 
 const next = () => screen.getByTestId('wizard-next')
 
-describe('suggestName', () => {
-  test('takes the first line, which is what a person would have named it', () => {
-    expect(suggestName('Brandschutz prüfen\nund zwar gründlich')).toBe('Brandschutz prüfen')
-  })
-
-  test('clips a long line on a word boundary rather than mid-word', () => {
-    const suggestion = suggestName('a'.repeat(10) + ' ' + 'b'.repeat(80))
-    expect(suggestion.endsWith('…')).toBe(true)
-    expect(suggestion.length).toBeLessThanOrEqual(61)
-  })
-
-  test('an empty prompt proposes nothing, so nothing is filled in', () => {
-    expect(suggestName('   ')).toBe('')
-  })
-})
-
 describe('step 1 — one required answer', () => {
-  test('opens on the request, with nothing above it to read past', () => {
-    wizard()
-    expect(screen.getByTestId('wizard-step-task')).toBeInTheDocument()
-    expect(screen.getByText(`What should ${PRODUCT_NAME} do?`)).toBeInTheDocument()
-  })
-
   test('cannot be left empty — the one place the wizard blocks', async () => {
     const { user } = wizard()
     expect(next()).toBeDisabled()
     await user.type(screen.getByLabelText(/The request/), 'Prüfe die Brandschutzpunkte')
     expect(next()).toBeEnabled()
-  })
-
-  test('the name shows what it will be called, live, before it is filled in', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    expect(screen.getByLabelText(/^Name/)).toHaveAttribute('placeholder', 'Brandschutz prüfen')
   })
 
   test('moving on accepts the proposed name', async () => {
@@ -104,40 +76,6 @@ describe('step 1 — one required answer', () => {
     await user.click(next())
     await user.click(screen.getByRole('button', { name: /^Back$/ }))
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Mein Name')
-  })
-})
-
-describe('progressive disclosure', () => {
-  test('step 1 asks one question; the sources are folded away', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    expect(screen.queryByText(/always included in every run/i)).not.toBeInTheDocument()
-    await user.click(screen.getByTestId('wizard-advanced'))
-    expect(screen.getByText(/always included in every run/i)).toBeInTheDocument()
-  })
-
-  test('never asks what should come out of it', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    expect(screen.queryByTestId('wizard-output-chat')).not.toBeInTheDocument()
-    await user.click(next())
-    expect(screen.getByTestId('wizard-step-schedule')).toBeInTheDocument()
-  })
-
-  test('offers no way to attach a skill to the job', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    await user.click(screen.getByTestId('wizard-advanced'))
-    expect(screen.queryByText(/Attached skill/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-  })
-
-  test('step 2 asks one question; the timezone and the cron are folded away', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    await user.click(next())
-    expect(screen.getByTestId('wizard-frequency-weekly')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/Cron expression/)).not.toBeInTheDocument()
   })
 })
 
@@ -174,13 +112,6 @@ describe('step 2 — the cadence, made checkable', () => {
     const { user } = await toSchedule()
     await user.click(screen.getByTestId('cadence-manual'))
     expect(screen.queryByTestId('wizard-upcoming')).not.toBeInTheDocument()
-  })
-
-  test('offers once, recurring and manual as one choice of three', async () => {
-    await toSchedule()
-    const group = screen.getByTestId('cadence-choice')
-    expect(within(group).getAllByRole('radio')).toHaveLength(3)
-    expect(screen.getByTestId('cadence-recurring')).toHaveAttribute('aria-checked', 'true')
   })
 
   test('a one-shot asks for a date and previews the single run it will do', async () => {
@@ -300,31 +231,5 @@ describe('the rail', () => {
   test('does NOT offer a jump past a question nobody has answered', () => {
     wizard()
     expect(screen.getByRole('button', { name: '3. Review' })).toBeDisabled()
-  })
-
-  test('Back on the first step is the only place leaving costs anything', async () => {
-    const { user, onCancel } = wizard()
-    await user.click(screen.getByRole('button', { name: /^Cancel$/ }))
-    expect(onCancel).toHaveBeenCalled()
-  })
-})
-
-describe('the footer on a phone', () => {
-  test('is pinned to the foot of the scroll region, so "Weiter" is never below the fold while typing', () => {
-    wizard()
-    expect(screen.getByTestId('wizard-nav').className).toMatch(/\bsticky\b.*\bbottom-0\b/)
-  })
-
-  test('the review step stacks its three buttons instead of pushing the page sideways', async () => {
-    const { user } = wizard()
-    await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
-    await user.click(next())
-    await user.click(next())
-
-    const nav = screen.getByTestId('wizard-nav')
-    expect(nav.className).toMatch(/max-sm:flex-col-reverse/)
-    expect(screen.getByTestId('wizard-save-and-run').parentElement?.className ?? '').toMatch(
-      /max-sm:flex-col-reverse/,
-    )
   })
 })

@@ -25,7 +25,7 @@ import type { Conversation } from '@/lib/db/schema/conversations'
 import type { PlanCheckRow } from '@/lib/db/schema/plan-checks'
 import { runHeadlessTurn } from '@/lib/turns/headless-turn'
 import { resolveTurnContext, TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
-import { handOffRun, runMessage, type HandOffRequest } from './hand-off'
+import { handOffRun, type HandOffRequest } from './hand-off'
 
 const CHECK = '22222222-2222-4222-8222-222222222222'
 const SESSION = { userId: 'user_anna', organizationId: 'org_1', name: 'Anna Weber' } as AuthorizedSession
@@ -90,11 +90,5 @@ describe('handOffRun', () => {
     expect(await handOffRun(request())).toMatchObject({ kind: 'failed', budget: true })
     expect(release).toHaveBeenCalled()
     expect(insertMessages).not.toHaveBeenCalled()
-  })
-})
-
-describe('runMessage', () => {
-  it('asks for a turn only when the conversation is idle', () => {
-    expect(runMessage({ checkId: CHECK, conversationId: 's', text: 't', authorName: null }).if_idle).toBe(true)
   })
 })

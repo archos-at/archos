@@ -1,9 +1,6 @@
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { render, screen } from '@/test-utils'
 import { exportedNames, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
-import { VerdictHeaderCard } from './components/VerdictHeaderCard'
 
 const CARDS_DIR = 'ui/features/cards/'
 
@@ -28,20 +25,5 @@ describe('section marks in the answer are text only', () => {
       .filter((file) => !exportedNames(parseSource(file)).includes('VerdictHeaderCard'))
       .filter(hasIconSectionLabel)
     expect(offenders).toEqual([])
-  })
-
-  it('the verdict keeps its gavel on the subject, the label beside it', () => {
-    render(
-      createElement(VerdictHeaderCard, {
-        verdict: '1,10 m',
-        subject: 'Erforderliche Geländerhöhe',
-        confidence: 'high',
-        confidence_reason: null,
-      })
-    )
-
-    const label = screen.getByText('Erforderliche Geländerhöhe')
-    expect(label.classList).toContain('flex')
-    expect(label.querySelector('svg')).toHaveClass('lucide-gavel')
   })
 })

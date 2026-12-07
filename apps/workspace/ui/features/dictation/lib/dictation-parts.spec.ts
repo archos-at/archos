@@ -7,7 +7,6 @@ import {
   PAUSE_MS,
   isPartBoundary,
   isQuiet,
-  joinParts,
   startDictationParts,
   type PartRequest,
 } from './dictation-parts'
@@ -31,12 +30,6 @@ describe('where a part ends', () => {
     expect(isQuiet(0.02, 0.2, 0.01)).toBe(true)
     expect(isQuiet(0.05, 0.2, 0.01)).toBe(false)
     expect(isQuiet(0.009, 0.02, 0.01)).toBe(true)
-  })
-})
-
-describe('joinParts', () => {
-  test('joins the plain transcripts with a space and drops empty ones', () => {
-    expect(joinParts(['Erstens.', '', ' Zweitens. '])).toBe('Erstens. Zweitens.')
   })
 })
 

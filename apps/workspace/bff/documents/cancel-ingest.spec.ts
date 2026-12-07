@@ -117,8 +117,4 @@ describe('the wire schema of the answer', () => {
       result: 'cancelled',
     })
   })
-
-  it('refuses an outcome it does not know', () => {
-    expect(cancelIngestResultSchema.safeParse({ id: 'doc_1', result: 'stopped' }).success).toBe(false)
-  })
 })

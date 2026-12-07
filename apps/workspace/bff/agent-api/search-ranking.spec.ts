@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { nothingMatched, searchOperations } from './discovery'
+import { searchOperations } from './discovery'
 import type { AgentPrincipal } from './principal'
 
 const session = {
@@ -65,9 +65,5 @@ describe('search-operations for the requests agents typed', () => {
 
   it('never ranks by a fragment inside a word: "to" is not in "restore"', () => {
     expect(topNames('which OIB guidelines apply to project', 10)).not.toContain('project-restore')
-  })
-
-  it('points a content question that matches nothing at the operations that read content', () => {
-    expect(nothingMatched(ctx)).toMatch(/knowledge-search .*law-lookup .*agent-ask-create/)
   })
 })

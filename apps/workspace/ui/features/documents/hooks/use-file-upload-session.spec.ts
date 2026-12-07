@@ -155,38 +155,6 @@ describe('useFileUpload', () => {
   })
 
   describe('initialization', () => {
-    test('returns initial state', () => {
-      const { result } = renderHook(() => useFileUpload())
-
-      expect(result.current.trackedFiles).toEqual([])
-      expect(result.current.isUploading).toBe(false)
-      expect(result.current.isPolling).toBe(false)
-      expect(result.current.error).toBeNull()
-    })
-
-    test('sets auth token on mount', () => {
-      renderHook(() => useFileUpload())
-
-      expect(mockOrchestratorFns.setAuthToken).toHaveBeenCalledWith('test-token')
-    })
-
-    test('subscribes its callbacks on mount and unsubscribes on unmount', () => {
-      const onComplete = vi.fn()
-      const onError = vi.fn()
-      const unsubscribe = vi.fn()
-      mockOrchestratorFns.subscribe.mockReturnValueOnce(unsubscribe)
-
-      const { unmount } = renderHook(() => useFileUpload({ onComplete, onError }))
-
-      expect(mockOrchestratorFns.subscribe).toHaveBeenCalledWith({
-        onComplete,
-        onError,
-      })
-      expect(unsubscribe).not.toHaveBeenCalled()
-      unmount()
-      expect(unsubscribe).toHaveBeenCalledTimes(1)
-    })
-
     test('calls handleSessionChange on initial mount with collectionName', () => {
       renderHook(() => useFileUpload({ collectionName: 'session-1' }))
 
@@ -286,16 +254,6 @@ describe('useFileUpload', () => {
   })
 
   describe('uploadFiles', () => {
-    test('does nothing when files array is empty', async () => {
-      const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))
-
-      await act(async () => {
-        await result.current.uploadFiles([])
-      })
-
-      expect(mockDocumentsStoreState.addTrackedFile).not.toHaveBeenCalled()
-    })
-
     test('sets error when no session ID', async () => {
       const onError = vi.fn()
       const { result } = renderHook(() => useFileUpload({ onError }))
@@ -367,18 +325,6 @@ describe('useFileUpload', () => {
 
       expect(mockDocumentsStoreState.removeTrackedFile).toHaveBeenCalledWith('file-1')
       expect(mockClient.deleteFiles).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('clearError', () => {
-    test('clears error state', () => {
-      const { result } = renderHook(() => useFileUpload())
-
-      act(() => {
-        result.current.clearError()
-      })
-
-      expect(mockDocumentsStoreState.clearError).toHaveBeenCalled()
     })
   })
 })

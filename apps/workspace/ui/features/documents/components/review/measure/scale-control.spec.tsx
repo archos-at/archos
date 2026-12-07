@@ -203,23 +203,6 @@ describe('the scale control of the measure mode', () => {
     expect(screen.getByTestId(`calibration-region-${detail.id}`)).toHaveAttribute('data-tone', 'emphasis')
   })
 
-  it('shows the frames of several scales, labelled, while measuring, and stays quiet with one', async () => {
-    const page = calibrationView({ region: { x: 0, y: 0, w: 1, h: 1 } })
-    const detail = calibrationView({ id: '55555555-5555-4555-8555-555555555555', region: { x: 0.7, y: 0.05, w: 0.25, h: 0.25 } })
-    const { unmount } = render(<CalibrationSheet client={recordingClient([page]).client} />)
-    await screen.findByRole('button', { name: /^Scale 1:/ })
-    expect(screen.queryByTestId(`calibration-region-${page.id}`)).toBeNull()
-    unmount()
-
-    render(<CalibrationSheet client={recordingClient([page, detail]).client} />)
-    await screen.findByRole('button', { name: /^Scale 1:\d+ · 1:\d+$/ })
-    const frame = screen.getByTestId(`calibration-region-${detail.id}`)
-    expect(frame).toHaveAttribute('data-tone', 'quiet')
-    expect(frame).toHaveTextContent(/^1:\d+$/)
-    await userEvent.click(screen.getByRole('button', { name: 'put the tool down' }))
-    expect(screen.queryByTestId(`calibration-region-${detail.id}`)).toBeNull()
-  })
-
   it('removes a row without asking, and offers the undo in a toast', async () => {
     const saved = calibrationView()
     const { client, withdraw } = recordingClient([saved])

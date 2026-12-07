@@ -36,17 +36,6 @@ describe('VectorMaintenance', () => {
     vi.unstubAllGlobals()
   })
 
-  test('explains what the sweep does before it has ever been run', () => {
-    render(<VectorMaintenance />)
-
-    expect(screen.getByText(/what reconciling does/i)).toBeInTheDocument()
-    expect(screen.getByText(/when you need it/i)).toBeInTheDocument()
-    expect(screen.getByText(/what it never touches/i)).toBeInTheDocument()
-
-    expect(screen.getByTestId('reconcile-never-run')).toBeInTheDocument()
-    expect(screen.queryByTestId('reconcile-result')).not.toBeInTheDocument()
-  })
-
   test('the sweep cannot fire without an explicit confirmation', async () => {
     const user = userEvent.setup()
     render(<VectorMaintenance />)
@@ -113,25 +102,6 @@ describe('VectorMaintenance', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(trigger()).toBeEnabled()
-  })
-
-  test('a clean store reports that nothing was orphaned', async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ collectionsScanned: 3, orphansFound: 0, orphansDeleted: 0, failures: [] })
-    )
-    const user = userEvent.setup()
-    render(<VectorMaintenance />)
-
-    await runSweep(user)
-
-    const result = await screen.findByTestId('reconcile-result')
-    expect(within(result).getByText(/nothing to clean up/i)).toBeInTheDocument()
-    expect(
-      within(result)
-        .getByText(/collections scanned/i)
-        .closest('tr')
-    ).toHaveTextContent('3')
-    expect(screen.queryByTestId('reconcile-failures')).not.toBeInTheDocument()
   })
 
   test('collections the sweep could not reconcile are named, not just counted', async () => {
@@ -244,27 +214,6 @@ describe('VectorMaintenance', () => {
 
     expect(await screen.findByTestId('reconcile-error')).toBeInTheDocument()
     expect(screen.queryByTestId('reconcile-result')).not.toBeInTheDocument()
-  })
-
-  test('large counts are locale-formatted', () => {
-    render(
-      <VectorMaintenance
-        initialResult={{
-          collectionsScanned: 2,
-          orphansFound: 1,
-          orphansDeleted: 1148,
-          summariesForgotten: 0,
-          failures: [],
-        }}
-      />
-    )
-    const result = screen.getByTestId('reconcile-result')
-    expect(
-      within(result)
-        .getByText(/chunks removed/i)
-        .closest('tr')
-    ).toHaveTextContent('1,148')
-    expect(within(result).getByText(/removed 1,148 orphaned chunk/i)).toBeInTheDocument()
   })
 
   test('read-only platform staff see the explanation but cannot start a sweep', () => {

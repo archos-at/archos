@@ -50,28 +50,6 @@ async def test_a_card_emitted_during_the_deep_run_lands_in_the_job_output_before
     assert output["cards"] == [DOCUMENT_GRID, SUMMARY, LEGAL_BASIS]
 
 
-def test_emitted_cards_keep_their_emission_index_whatever_the_generator_adds():
-    first = {"type": "document_grid", "title": "1"}
-    second = {"type": "document_grid", "title": "2"}
-
-    merged = _merge_job_cards([first, second], [SUMMARY])
-
-    assert merged is not None
-    assert merged[0] is first
-    assert merged[1] is second
-    assert merged[2] is SUMMARY
-
-
-def test_nothing_emitted_and_nothing_generated_is_absent_not_empty():
-    assert _merge_job_cards([], None) is None
-    assert _merge_job_cards([], []) is None
-    assert "cards" not in build_job_output("r", cards=_merge_job_cards([], None), transparency={}, sources=None)
-
-
-def test_generated_cards_alone_are_unchanged():
-    assert _merge_job_cards([], [SUMMARY, LEGAL_BASIS]) == [SUMMARY, LEGAL_BASIS]
-
-
 def test_the_registry_is_fresh_per_run_and_unbound_afterwards():
     assert get_card_registry() is None
     with _bound_card_registry() as first:

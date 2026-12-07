@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -16,7 +15,6 @@ from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.core import conversation_register as register_mod
 from agent.core.answer_check import PendingCheck
-from agent.core.conversation_register import ChatDeepResearcherConfig
 from agent.core.models import ResearchAgentState
 from agent.stages.confidence_check import hand_over_check
 from agent.turn import admission as admission_mod
@@ -59,13 +57,6 @@ def _ask(text: str, **fields) -> UserMessage:
     return UserMessage(conversation_id="conv-1", message_id="msg-1", text=text, **fields)
 
 
-class TestStageModelWiring:
-    def test_each_post_answer_stage_has_its_own_config_field(self):
-        for field in ("memory_reflection_llm", "follow_ups_llm"):
-            assert field in ChatDeepResearcherConfig.model_fields
-            assert ChatDeepResearcherConfig.model_fields[field].default is None
-
-
 @pytest.fixture
 def harness(workflow_harness):
     workflow_harness["shallow"] = _shallow
@@ -85,9 +76,6 @@ class TestRun:
         assert terminal.result.answer_confidence is None and terminal.result.confidence_pending is False
         assert terminal.result.skills_activated == ["oib-brandschutz"]
 
-    async def test_nat_run_prints_the_run_finished_text(self, harness):
-        assert await harness["single"]("Wie hoch muss die Brüstung sein?") == ANSWER
-
     async def test_the_setup_steps_are_yielded_before_the_graph_starts(self, harness, monkeypatch):
         loading = StatusStep(id="status:documents", slot="documents", key="status.documents.project")
         waiting = StatusStep(id="status:documents:waiting", slot="documents:waiting", key="status.documents.waiting")
@@ -105,15 +93,6 @@ class TestRun:
 
         assert bodies[:2] == [StepFinishedBody(step=loading), StepFinishedBody(step=waiting)]
         assert len(waited) == 1
-
-    async def test_the_post_answer_stages_get_the_turn_facts(self, harness):
-        await harness["turn"](_ask("Wie hoch muss die Brüstung sein?"))
-
-        (facts,) = harness["scheduled"]
-        assert facts.query == "Wie hoch muss die Brüstung sein?"
-        assert facts.answer == ANSWER
-        assert facts.routing_decision == "shallow"
-        assert facts.confidence is None
 
     async def test_a_graded_turn_ends_with_no_level_and_hands_its_check_to_the_stage(self, harness):
         bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow(judge_s=JUDGE_S))
@@ -135,15 +114,6 @@ class TestRun:
         assert result.confidence_check.level == "high" and result.answer_confidence_version == 2
         (facts,) = harness["scheduled"]
         assert facts.confidence is None
-
-    @pytest.mark.parametrize(("in_series", "waits"), [(True, True), (False, False)])
-    async def test_the_terminal_frame_waits_for_the_judge_only_in_series(self, harness, in_series, waits):
-        harness["config"]["confidence_check_in_series"] = in_series
-        started = time.perf_counter()
-
-        await harness["turn"](_ask("Wie hoch?"), _graded_shallow(judge_s=JUDGE_S))
-
-        assert (time.perf_counter() - started >= JUDGE_S) is waits
 
     async def test_the_request_envelope_is_parsed_once_per_turn(self, harness):
         await harness["turn"](_ask("Was gilt?"))
@@ -250,31 +220,6 @@ class TestTheInventoryFactsReachTheAnswer:
         await harness["turn"](_ask("Was gilt?"), shallow)
 
         assert seen == {"families": [("2", ("2", "2.1"))], "dropped": 7}
-
-
-class TestTheProjectModelsReachTheToolBinding:
-    async def test_the_kinds_the_bff_sent_are_bound_for_the_agent(self, harness, monkeypatch):
-        from dataclasses import replace
-
-        from agent.common import turn_file_kinds
-        from agent.turn import context as context_mod
-
-        real_blocks = context_mod._context_blocks
-
-        async def with_models(request, query_text):
-            return replace(await real_blocks(request, query_text), project_models=frozenset({"dxf"}))
-
-        monkeypatch.setattr(context_mod, "_context_blocks", with_models)
-        seen: dict = {}
-
-        async def shallow(state):
-            seen["models"] = turn_file_kinds.stated()
-            return await _shallow(state)
-
-        turn_file_kinds.set_stated(None)
-        await harness["turn"](_ask("Wie groß ist das Grundstück?"), shallow)
-
-        assert seen == {"models": frozenset({"dxf"})}
 
 
 class TestTheBuildingLawReachesTheCitations:

@@ -345,10 +345,6 @@ describe("the platform MCP gateway, switched on", () => {
     expect(intra.podSelector.matchExpressions[0].values).toContain("platform-mcp-gateway");
   });
 
-  it("keeps serving for a moment after it is told to stop, while Envoy drops the endpoint", () => {
-    expect(pod().containers[0].lifecycle).toEqual({ preStop: { sleep: { seconds: 5 } } });
-  });
-
   it("runs the pinned image, two replicas, with the shared session key from its Secret", () => {
     const deployment = find<Deployment>(TYPE.deployment, "platform-mcp-gateway");
     expect(deployment.spec.replicas).toBe(2);

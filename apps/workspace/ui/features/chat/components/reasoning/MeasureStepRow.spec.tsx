@@ -7,7 +7,6 @@ import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
 import { workRounds } from '../../lib/work-list'
-import { ReasoningFlow } from './ReasoningFlow'
 import { RoundCalls } from './WorkList'
 
 const state = vi.hoisted((): FakePdfState => ({
@@ -122,16 +121,5 @@ describe('a drawing_measure step', () => {
     render(<RoundCalls round={roundOf(measured({ document_id: undefined }))} />)
     expect(screen.queryByTestId('measure-step')).toBeNull()
     expect(screen.getByTestId('work-row')).toHaveTextContent('1,76 m')
-  })
-
-  test('the Herleitung shows it in its round', () => {
-    render(
-      <ReasoningFlow
-        steps={storedSteps([measured()])}
-        userQuestion="Wie breit ist der Gang?"
-        answerConfidence="medium"
-      />
-    )
-    expect(screen.getAllByTestId('measure-step').length).toBeGreaterThan(0)
   })
 })

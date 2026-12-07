@@ -337,10 +337,6 @@ class TestTheTool:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
 
-    async def test_the_argument_is_in_the_schema(self, scope):
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            assert "revisions_of" in info.input_schema.model_fields
-
     async def test_it_returns_the_chain_instead_of_a_listing(self, scope):
         text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="project")
 

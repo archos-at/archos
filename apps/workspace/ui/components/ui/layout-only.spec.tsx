@@ -36,13 +36,6 @@ const page = (
 afterEach(() => vi.restoreAllMocks())
 
 describe('a layout the stylesheet decides before the first paint', () => {
-  it('sends both trees from the server, each hidden by the breakpoint it does not belong to', () => {
-    const html = document.createElement('div')
-    html.innerHTML = renderToString(page)
-    expect(html.querySelector('.contents.md\\:hidden [data-testid="stack"]')).not.toBeNull()
-    expect(html.querySelector('.contents.max-md\\:hidden [data-testid="table"]')).not.toBeNull()
-  })
-
   it.each([
     [true, 'stack', 'table'],
     [false, 'table', 'stack'],

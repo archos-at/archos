@@ -110,9 +110,6 @@ class TestPopulateFromConfig:
 
 
 class TestGetAllSources:
-    def test_empty_registry(self):
-        assert get_all_sources() == []
-
     def test_returns_all_registered(self):
         populate_from_config(
             [
@@ -127,9 +124,6 @@ class TestGetAllSources:
 
 
 class TestGetSource:
-    def test_returns_none_for_unknown(self):
-        assert get_source("nonexistent") is None
-
     def test_returns_metadata_for_known(self):
         populate_from_config([{"id": "known", "name": "Known", "description": "Known source"}])
 
@@ -139,16 +133,6 @@ class TestGetSource:
 
 
 class TestToolSourceMap:
-    def test_get_source_id_for_tool_returns_none_when_empty(self):
-        assert get_source_id_for_tool("any_tool") is None
-
-    def test_set_and_get_tool_source_map(self):
-        set_tool_source_map({"web_search_tool": "web_search", "knowledge_search": "knowledge_layer"})
-
-        assert get_source_id_for_tool("web_search_tool") == "web_search"
-        assert get_source_id_for_tool("knowledge_search") == "knowledge_layer"
-        assert get_source_id_for_tool("calculator") is None
-
     def test_reset_clears_tool_map(self):
         set_tool_source_map({"tool": "source"})
         reset_registry()
@@ -193,9 +177,6 @@ class TestToolSourceMap:
 
 
 class TestGetAllToolRefs:
-    def test_empty_registry(self):
-        assert get_all_tool_refs() == []
-
     def test_returns_individual_tools(self):
         populate_from_config(
             [

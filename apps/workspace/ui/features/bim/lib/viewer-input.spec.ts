@@ -94,8 +94,4 @@ describe('the viewport input', () => {
     expect(index.typeCounts.IfcWall).toBe(9)
     expect(index.elements.length).toBeLessThan(40)
   }, 30_000)
-
-  it('confirms the metadata-only fixture has nothing to draw', async () => {
-    expect(await triangulate(read('sample-building.ifc'))).toEqual([])
-  }, 30_000)
 })

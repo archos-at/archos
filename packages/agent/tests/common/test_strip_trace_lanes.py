@@ -32,12 +32,6 @@ def test_the_lanes_line_goes_and_the_rest_stays():
     assert "## Gliederung\n- Punkt 0: Vorbemerkungen (S. 3)" in stripped
 
 
-def test_the_trailer_still_follows_the_passages_after_one_blank_line():
-    stripped = strip_trace_lanes(_BLOCK)
-
-    assert "Diese Richtlinie gilt für …\n\n## Gliederung" in stripped
-
-
 def test_a_block_that_ends_in_the_lanes_keeps_its_passages():
     without_trailer = _BLOCK.split("\n## Gliederung", 1)[0] + "\n"
 

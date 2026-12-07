@@ -19,16 +19,6 @@ describe('SourceBasisTrigger', () => {
     })
   })
 
-  // The composer mounts with every switch of project or scope; the label it shows then is where things stand,
-  // not a change, so it stands at once (it slid 4px in from the right on every mount).
-  test('a single basis label mounts standing, without its entrance', () => {
-    render(<SourceBasisTrigger />)
-    const label = screen.getByRole('button').querySelector<HTMLElement>('span.inline-flex span.inline-flex')
-    expect(label).not.toBeNull()
-    expect(label!.style.opacity).not.toBe('0')
-    expect(label!.style.transform).not.toMatch(/translateX\(4px\)/)
-  })
-
   test('names no basis while the source catalog loads, so it never reads "Project knowledge only" first', () => {
     useLayoutStore.setState({ sourceCatalog: { phase: 'loading' } })
     render(<SourceBasisTrigger />)

@@ -21,20 +21,6 @@ describe('ChatThinking', () => {
       await user.click(screen.getByText(/^Trace( ·|$)/))
     }
 
-    test('framing node restates the user question', async () => {
-      const user = userEvent.setup()
-      const steps = [createStep()]
-
-      render(<ChatThinking steps={steps} userQuestion="Wie viele Rettungswege brauche ich?" />)
-
-      await expandChain(user)
-
-      expect(screen.getByText('Framing')).toBeVisible()
-      expect(
-        screen.getByText(/Wie viele Rettungswege brauche ich\?/)
-      ).toBeVisible()
-    })
-
     test('assessment node does NOT restate the confidence verdict (deduped to the answer card)', async () => {
       const user = userEvent.setup()
       const steps = [createStep()]

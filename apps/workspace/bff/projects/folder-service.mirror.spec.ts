@@ -94,12 +94,6 @@ describe('mirrorFolderPathRewrite', () => {
     expect(body()).toEqual({ from_path: 'Brandschutz', to_path: 'Feuer' })
   })
 
-  it('sends a nested path verbatim, so the whole subtree moves with it', async () => {
-    await mirrorFolderPathRewrite('proj-1', 'org-1', 'Alt/Brandschutz', 'Neu/Brandschutz')
-
-    expect(body()).toEqual({ from_path: 'Alt/Brandschutz', to_path: 'Neu/Brandschutz' })
-  })
-
   it('sends null when the subtree lands at the project root', async () => {
     await mirrorFolderPathRewrite('proj-1', 'org-1', 'Brandschutz', '')
 

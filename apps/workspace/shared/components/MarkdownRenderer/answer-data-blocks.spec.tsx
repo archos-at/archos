@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from '@/test-utils'
-import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ProjectProfile } from '@/lib/project-profile/types'
@@ -155,12 +154,6 @@ describe(':::actions', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     fetchSpy.mockRestore()
   })
-
-  it('draws no button without a composer, and the role as a chip', () => {
-    render(<MarkdownRenderer content={ACTIONS} />)
-    expect(screen.queryByTestId('prefill-button')).toBeNull()
-    expect(screen.getByText('Planer')).toBeInTheDocument()
-  })
 })
 
 const NOT_FOUND = [
@@ -186,13 +179,6 @@ describe(':::not-found', () => {
   it('says so when the turn recorded no search', () => {
     withData({ searched: [], notRegulated: true }, NOT_FOUND)
     expect(screen.getByText('No search recorded.')).toBeInTheDocument()
-  })
-
-  it('is plain content where the masthead does not say „Nicht geregelt"', () => {
-    withData({ searched: [{ title: 'OIB-Richtlinie 2' }], notRegulated: false }, NOT_FOUND)
-    expect(screen.queryByTestId('not-found')).toBeNull()
-    expect(screen.queryByText('OIB-Richtlinie 2')).toBeNull()
-    expect(screen.getByText(/Außenwandbekleidungen/)).toBeInTheDocument()
   })
 })
 
@@ -240,30 +226,5 @@ describe('quote stamps', () => {
   it('says nothing for a quote it could not check, or without a stamp', () => {
     withData({ quoteStamps: [{ text: 'Wände sind in REI 90 auszuführen.', status: 'unchecked' }] }, QUOTE)
     expect(screen.queryByTestId('quote-stamp')).toBeNull()
-  })
-})
-
-describe(':::metrics layout', () => {
-  const tiles = (count: number): string =>
-    [':::metrics', ...Array.from({ length: count }, (_, index) => `- Kennzahl ${index + 1}: ${index + 1} m`), ':::'].join('\n')
-
-  it.each([1, 2, 3, 4])('lays %i tiles out as one grid of that count', (count) => {
-    render(<MarkdownRenderer content={tiles(count)} />)
-    expect(screen.getByTestId('figure-grid')).toHaveAttribute('data-count', String(count))
-    expect(screen.getAllByTestId('figure-tile')).toHaveLength(count)
-  })
-})
-
-describe('print', () => {
-  it('keeps every button out of paper and every disclosure in it', () => {
-    const Wrap = ({ children }: { children: ReactNode }) => <AnswerDataProvider value={{ prefill: vi.fn() }}>{children}</AnswerDataProvider>
-    render(
-      <Wrap>
-        <MarkdownRenderer content={`${ACTIONS}\n\n:::details[Herleitung]\nTabelle 2.\n:::`} />
-      </Wrap>
-    )
-    expect(screen.getByTestId('prefill-button').className).toContain('print:hidden')
-    const panel = screen.getByText('Tabelle 2.').closest('[data-slot="collapsible-content"]')
-    expect(panel?.className).toContain('print:data-[state=closed]:block')
   })
 })

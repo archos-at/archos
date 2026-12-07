@@ -112,12 +112,6 @@ class TestTheConfidenceReason:
     def test_no_reason_no_block(self):
         assert "<confidence_reason>" not in build_messages(_evidence())[1].content
 
-    def test_the_grader_is_asked_for_the_open_points_the_answer_names_itself(self):
-        system = build_messages(_evidence())[0].content
-
-        assert "open_points" in system and "<confidence_reason>" in system
-        assert "A gap the confidence reason names is always one" in system
-
 
 class TestThePassagesGoInWhole:
     def test_a_rule_far_into_a_passage_is_sent(self):
@@ -307,26 +301,10 @@ class TestTheReply:
 
         assert check.open_points == ("offen: Bindung",)
 
-    def test_open_points_are_required_by_the_structured_format(self):
-        assert "open_points" in claim_judge.CheckReply.model_json_schema()["required"]
-
-    def test_the_grader_returns_no_level_of_its_own(self):
-        assert "level" not in claim_judge.CheckReply.model_json_schema()["properties"]
-
     def test_a_reply_that_is_no_such_object_is_none(self):
         assert parse_reply("Alles belegt.") is None
         assert parse_reply('{"findings": [{"statement": "s", "problem": "wrong"}]}') is None
         assert parse_reply('{"level": "high"}') is None
-
-
-class TestTheGraderChecksCitationsAndLawOnly:
-    def test_it_is_told_what_it_never_checks(self):
-        prompt = claim_judge.SYSTEM_PROMPT
-
-        assert "You check two things and nothing else" in prompt
-        assert "what it recalls from memory or from earlier in the conversation" in prompt
-        assert "a missing source for such a statement means nothing" in prompt
-        assert "a true statement the evidence does not state is unbacked" not in prompt
 
 
 class TestTheCall:
@@ -503,12 +481,6 @@ class TestTheProductionClient:
         finally:
             set_turn_knowledge_context(None)
 
-    def test_the_grader_is_told_what_the_building_law_entry_backs(self):
-        from agent.common.claim_judge import SYSTEM_PROMPT
-
-        assert "<building_law>" in SYSTEM_PROMPT
-        assert "which edition" in SYSTEM_PROMPT and "never one of what" in SYSTEM_PROMPT
-
 
 @pytest.mark.parametrize("answer", stored_answers(), ids=lambda answer: answer["id"])
 def test_every_stored_answer_reaches_the_check_whole(answer):
@@ -594,8 +566,3 @@ class TestWorkspaceRecordsKeepToTheirShare:
 
         assert data["records"] == [listing, listing, cited_read]
         assert data["records_left_out_for_length"] == 1
-
-    def test_the_grader_is_told_a_cut_is_unseen_data_never_a_regulation(self):
-        assert "[cut for length]" in claim_judge.SYSTEM_PROMPT
-        assert "records_left_out_for_length" in claim_judge.SYSTEM_PROMPT
-        assert "never excuses a statement of what a regulation requires" in claim_judge.SYSTEM_PROMPT

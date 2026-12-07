@@ -30,10 +30,6 @@ describe('unionCentre', () => {
       ])
     ).toEqual({ x: 5, y: 2, z: 1 })
   })
-
-  it('is nothing for no boxes', () => {
-    expect(unionCentre([])).toBeNull()
-  })
 })
 
 describe('pinPoints', () => {

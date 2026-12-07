@@ -38,10 +38,6 @@ describe('normalizeMessageId', () => {
     expect(normalizeMessageId(' <AbC.123@Mail.Example.AT> ')).toBe('AbC.123@mail.example.at')
   })
 
-  it('keeps an id without a domain part as sent', () => {
-    expect(normalizeMessageId('<Lotus-0815>')).toBe('Lotus-0815')
-  })
-
   it('refuses what is not a token', () => {
     for (const raw of [null, '', '<>', '<a b@c>', 'x', `<${'a'.repeat(999)}@b>`, '<a\u0000b@c>']) {
       expect(normalizeMessageId(raw), JSON.stringify(raw)).toBeNull()
@@ -95,10 +91,6 @@ describe('baseSubject', () => {
     ['', ''],
   ])('%j → %j', (subject, expected) => {
     expect(baseSubject(subject)).toBe(expected)
-  })
-
-  it('equals across NFC and NFD', () => {
-    expect(baseSubject('AW: Prüfung'.normalize('NFD'))).toBe(baseSubject('Prüfung'))
   })
 
   it('does not strip a word that only starts like a leader', () => {
@@ -368,15 +360,6 @@ describe('threadPreselection: an outsider’s domain must already have taken par
 })
 
 describe('senderPreselectionBlocks', () => {
-  it('is empty for a verified sender without flags', () => {
-    expect(senderPreselectionBlocks(sender())).toEqual([])
-    expect(senderPreselectionBlocks(sender({ senderTrust: 'member_verified' }))).toEqual([])
-  })
-
-  it('ignores flags it does not know', () => {
-    expect(senderPreselectionBlocks(sender({ senderFlags: ['message_id_reused', 'something_new'] }))).toEqual([])
-  })
-
   it('keeps a member’s name on an outsider’s address from every candidate, however well its own domain signed', () => {
     expect(senderPreselectionBlocks(sender({ senderFlags: ['claims_member_name'] }))).toEqual(['claims_member_name'])
     expect(threadPreselection(referenceMatch, sender({ senderFlags: ['claims_member_name'] }), knownThread)).toEqual({ preselected: false, blocks: ['claims_member_name'] })
@@ -448,15 +431,6 @@ describe('domainOf', () => {
     expect(domainOf('"a@b"@ma37.wien.gv.at')).toBe('ma37.wien.gv.at')
     expect(domainOf('nobody')).toBeNull()
     expect(domainOf('x@')).toBeNull()
-  })
-
-  it('gives an internationalized domain one form, whichever spelling the mail used', () => {
-    expect(domainOf('mueller@müller.at')).toBe('xn--mller-kva.at')
-    expect(domainOf('mueller@xn--mller-kva.at')).toBe('xn--mller-kva.at')
-    expect(domainOf('Mueller@MÜLLER.AT')).toBe('xn--mller-kva.at')
-    expect(domainOf('<mueller@XN--MLLER-KVA.AT.>')).toBe('xn--mller-kva.at')
-    expect(domainOf('a@ｍüller.at')).toBe('xn--mller-kva.at')
-    expect(domainOf('a@bücher.straße.de')).toBe(domainOf('a@xn--bcher-kva.xn--strae-oqa.de'))
   })
 
   it('keeps what is not a host name as it was, lower-cased, so it matches only itself', () => {

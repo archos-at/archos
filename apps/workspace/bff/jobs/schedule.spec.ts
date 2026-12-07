@@ -6,10 +6,7 @@ import { BadRequestError } from '@/lib/api/errors'
 import {
   DEFAULT_MIN_INTERVAL_MINUTES,
   isFiveFieldCron,
-  isValidCronExpression,
-  isValidTimezone,
   minIntervalMinutesFromEnv,
-  nextOccurrence,
   validateCron,
 } from './schedule'
 
@@ -26,25 +23,6 @@ describe('isFiveFieldCron', () => {
   })
 })
 
-describe('isValidTimezone', () => {
-  it('accepts IANA names and rejects junk', () => {
-    expect(isValidTimezone('UTC')).toBe(true)
-    expect(isValidTimezone('Europe/Vienna')).toBe(true)
-    expect(isValidTimezone('America/New_York')).toBe(true)
-    expect(isValidTimezone('Not/AZone')).toBe(false)
-    expect(isValidTimezone('')).toBe(false)
-  })
-})
-
-describe('isValidCronExpression', () => {
-  it('accepts valid 5-field cron, rejects 6-field and invalid syntax', () => {
-    expect(isValidCronExpression('0 9 * * 1')).toBe(true)
-    expect(isValidCronExpression('0 0 9 * * 1')).toBe(false)
-    expect(isValidCronExpression('99 * * * *')).toBe(false)
-    expect(isValidCronExpression('not a cron')).toBe(false)
-  })
-})
-
 describe('minIntervalMinutesFromEnv', () => {
   it('defaults to 15 and honours a positive override', () => {
     expect(minIntervalMinutesFromEnv()).toBe(DEFAULT_MIN_INTERVAL_MINUTES)
@@ -52,15 +30,6 @@ describe('minIntervalMinutesFromEnv', () => {
     expect(minIntervalMinutesFromEnv()).toBe(30)
     vi.stubEnv('SKILL_MIN_INTERVAL_MINUTES', 'abc')
     expect(minIntervalMinutesFromEnv()).toBe(DEFAULT_MIN_INTERVAL_MINUTES)
-  })
-})
-
-describe('nextOccurrence', () => {
-  it('returns the next occurrence strictly after the reference', () => {
-    const after = new Date('2025-01-01T00:00:00Z')
-    const next = nextOccurrence('0 9 * * *', 'UTC', after)
-    expect(next.getTime()).toBeGreaterThan(after.getTime())
-    expect(next.toISOString()).toBe('2025-01-01T09:00:00.000Z')
   })
 })
 

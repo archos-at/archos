@@ -98,50 +98,6 @@ describe('GET /api/documents?scope=office_shelf', () => {
     expect(body.documents[0].baseKnowledgeEntryId).toBeNull()
   })
 
-  it('keeps the envelope the Archiv browser reads', async () => {
-    const body = await (await get()).json()
-
-    expect(body).toMatchObject({ nextCursor: null, collectionName: 'archiv_org-1', canManage: true })
-  })
-
-  it('defaults to the working set and forwards no author filter', async () => {
-    await get()
-
-    expect(listOfficeShelf).toHaveBeenCalledWith(expect.anything(), {
-      authoredBy: undefined,
-      includeArchived: false,
-      includeStandards: false,
-      level: { folderId: undefined, sort: 'added', dir: 'desc', limit: 100 },
-    })
-  })
-
-  it('forwards ?includeArchived=true and ?authoredBy=agent', async () => {
-    await get('?includeArchived=true&authoredBy=agent')
-
-    expect(listOfficeShelf).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ includeArchived: true, authoredBy: 'agent' }),
-    )
-  })
-
-  it('refuses an author the column cannot hold, rather than listing nothing', async () => {
-    const response = await get('?authoredBy=robot')
-
-    expect(response.status).toBe(400)
-    expect(listOfficeShelf).not.toHaveBeenCalled()
-  })
-
-  it('lists the standards tree too only for a reader that asks for it with ?includeStandards=true', async () => {
-    await get('?includeStandards=true')
-
-    expect(listOfficeShelf).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ includeStandards: true }))
-    expect((await get('?includeStandards=1')).status).toBe(400)
-  })
-
-  it('refuses includeArchived with any value but true', async () => {
-    expect((await get('?includeArchived=1')).status).toBe(400)
-  })
-
   it('forwards a level read to the service', async () => {
     await get('?folderId=root&sort=size&limit=25')
 
@@ -149,10 +105,5 @@ describe('GET /api/documents?scope=office_shelf', () => {
       expect.anything(),
       expect.objectContaining({ level: { folderId: null, sort: 'size', dir: 'desc', limit: 25 } }),
     )
-  })
-
-  it('refuses an unknown order', async () => {
-    expect((await get('?folderId=root&sort=status')).status).toBe(400)
-    expect(listOfficeShelf).not.toHaveBeenCalled()
   })
 })

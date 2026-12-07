@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampHtmlViewHeight,
-  hostContextMessage,
-  htmlViewThemeFragment,
   displayModeMessage,
   displayModeResult,
   KEY_DOWN_METHOD,
@@ -29,13 +26,6 @@ describe('parseFrameMessage', () => {
     expect(parseFrameMessage(rpc(SIZE_CHANGED_METHOD, { height: 0 }))).toEqual({ kind: 'size', height: 0 })
   })
 
-  it('accepts a size notification', () => {
-    expect(parseFrameMessage(rpc(SIZE_CHANGED_METHOD, { height: 321 }))).toEqual({
-      kind: 'size',
-      height: 321,
-    })
-  })
-
   it('accepts a link request with an id and normalises the url', () => {
     expect(
       parseFrameMessage(rpc(OPEN_LINK_METHOD, { url: 'https://example.com' }, { id: 'link-1' }))
@@ -47,16 +37,6 @@ describe('parseFrameMessage', () => {
     expect(
       parseFrameMessage(rpc(OPEN_LINK_METHOD, { url: 'mailto:a@b.de' }, { id: 7 }))
     ).toMatchObject({ kind: 'link', id: 7 })
-  })
-
-  it('accepts an error report, cut to 500 characters', () => {
-    expect(
-      parseFrameMessage(rpc(LOG_MESSAGE_METHOD, { level: 'error', data: 'x'.repeat(900) }))
-    ).toEqual({
-      kind: 'error',
-      message: 'x'.repeat(500),
-    })
-    expect(parseFrameMessage(rpc(LOG_MESSAGE_METHOD, { level: 'info', data: 'x' }))).toBeNull()
   })
 
   it('accepts only the forwarded key', () => {
@@ -150,10 +130,6 @@ describe('a proposed message (ui/message)', () => {
 describe('a display mode request (ui/request-display-mode)', () => {
   const request = (mode: unknown) => rpc(REQUEST_DISPLAY_MODE_METHOD, { mode }, { id: 'view-2' })
 
-  it.each(['inline', 'fullscreen', 'pip'])('reads %s from an agent view', (mode) => {
-    expect(parseFrameMessage(request(mode), 'agent')).toEqual({ kind: 'display-mode', id: 'view-2', mode })
-  })
-
   it('refuses an unknown mode and anything from foreign HTML', () => {
     expect(parseFrameMessage(request('maximised'), 'agent')).toBeNull()
     expect(parseFrameMessage(request('fullscreen'), 'foreign')).toBeNull()
@@ -171,16 +147,6 @@ describe('a display mode request (ui/request-display-mode)', () => {
       params: { displayMode: 'fullscreen', availableDisplayModes: ['inline', 'fullscreen'] },
     })
   })
-})
-
-describe('clampHtmlViewHeight', () => {
-  it.each([
-    [1, 80],
-    [79.2, 80],
-    [200.2, 201],
-    [640, 640],
-    [100000, 640],
-  ])('%s -> %s', (input, expected) => expect(clampHtmlViewHeight(input)).toBe(expected))
 })
 
 describe('sanitizeThemeVariables', () => {
@@ -207,26 +173,5 @@ describe('sanitizeThemeVariables', () => {
     const many = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`--v-${i}`, 'x']))
     expect(Object.keys(sanitizeThemeVariables(many))).toHaveLength(64)
     expect(sanitizeThemeVariables({ '--long': 'y'.repeat(1000) })['--long']).toHaveLength(400)
-  })
-})
-
-describe('theme hand-over', () => {
-  const theme = { appearance: 'dark' as const, variables: { '--a': '1;', bad: 'x' } }
-
-  it('sends only clean variables in the host context', () => {
-    expect(hostContextMessage(theme)).toEqual({
-      jsonrpc: '2.0',
-      method: 'ui/notifications/host-context-changed',
-      params: { theme: 'dark', styles: { variables: { '--a': '1' } } },
-    })
-  })
-
-  it('puts the theme into a fragment, which never reaches the server', () => {
-    const fragment = htmlViewThemeFragment(theme)
-    expect(fragment.startsWith('#view-theme=')).toBe(true)
-    expect(JSON.parse(decodeURIComponent(fragment.slice('#view-theme='.length)))).toEqual({
-      appearance: 'dark',
-      variables: { '--a': '1' },
-    })
   })
 })

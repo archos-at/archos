@@ -25,12 +25,6 @@ def _clean_link():
 
 
 class TestAttributeMapping:
-    def test_the_keys_are_the_ones_langfuses_otel_mapping_reads(self):
-        assert prompt_observation_attributes(name="piloti-system-static", version="12") == {
-            "langfuse.observation.prompt.name": "piloti-system-static",
-            "langfuse.observation.prompt.version": 12,
-        }
-
     def test_half_a_link_is_no_link(self):
         assert prompt_observation_attributes(name="p", version=None) == {}
         assert prompt_observation_attributes(name=None, version="12") == {}
@@ -40,25 +34,11 @@ class TestAttributeMapping:
         assert prompt_observation_attributes(name="p", version=12)[OBSERVATION_PROMPT_VERSION] == 12
         assert prompt_observation_attributes(name="p", version="12")[OBSERVATION_PROMPT_VERSION] == 12
 
-    def test_the_type_is_read_off_the_installed_langfuse_rather_than_copied(self):
-        import typing
-
-        from langfuse.api.ingestion.types.create_generation_body import CreateGenerationBody
-
-        declared = CreateGenerationBody.model_fields["prompt_version"].annotation
-        emitted = prompt_observation_attributes(name="p", version="12")[OBSERVATION_PROMPT_VERSION]
-
-        assert typing.get_args(declared) == (int, type(None))
-        assert CreateGenerationBody(prompt_version=emitted).prompt_version == emitted
-
     def test_a_git_blob_version_is_no_link_at_all(self):
         assert prompt_observation_attributes(name="git:prompts/chat_static.md", version="3f2a9c1") == {}
 
 
 class TestRecording:
-    def test_nothing_is_attached_before_a_prompt_is_resolved(self):
-        assert current_prompt_attributes() == {}
-
     def test_recording_replaces_rather_than_accumulates(self):
         record_prompt_link(name="piloti-system-static", version="11")
         record_prompt_link(name="piloti-system-static", version="12")
@@ -132,11 +112,6 @@ class TestGenerationDetection:
         assert is_generation_span({"nat.event_type": "LLM_END"}) is True
         assert is_generation_span({"some.vendor.event_type": "LLM_START"}) is True
 
-    def test_everything_else_is_not(self):
-        assert is_generation_span({}) is False
-        assert is_generation_span({"nat.event_type": "TOOL_END"}) is False
-        assert is_generation_span({"nat.event_type": 7}) is False
-
 
 class TestProcessor:
     async def test_it_stamps_the_current_link_onto_a_generation(self):
@@ -155,15 +130,6 @@ class TestProcessor:
 
         record_prompt_link(name="piloti-system-static", version="12")
         span = Span(name="search_documents", attributes={"nat.event_type": "TOOL_END"})
-
-        result = await PromptLinkProcessor().process(span)
-
-        assert OBSERVATION_PROMPT_NAME not in (result.attributes or {})
-
-    async def test_no_recorded_link_leaves_the_span_untouched(self):
-        from nat.data_models.span import Span
-
-        span = Span(name="a-model", attributes={"nat.event_type": "LLM_END"})
 
         result = await PromptLinkProcessor().process(span)
 

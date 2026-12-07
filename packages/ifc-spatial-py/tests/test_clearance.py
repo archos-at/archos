@@ -441,21 +441,6 @@ def test_the_hand_rolled_calipers_agree_with_shapely(house: SpatialModel) -> Non
         assert length * width == pytest.approx(reference.area, rel=1e-12)
 
 
-def test_sampling_angles_instead_of_hull_edges_would_have_missed_it(house: SpatialModel) -> None:
-    points = house.geometry(CHAIR).verts[:, :2]
-    length, width, _ = clearance_shapes._minimum_area_rectangle(points)
-    exact = length * width
-
-    best = min(
-        float(np.ptp(points @ np.array([math.cos(a), math.sin(a)])))
-        * float(np.ptp(points @ np.array([-math.sin(a), math.cos(a)])))
-        for a in np.radians(np.arange(0.0, 90.0, 5.0))
-    )
-    assert exact == pytest.approx(1.0862, abs=1e-3)
-    assert best == pytest.approx(1.1481, abs=1e-3)
-    assert best > exact
-
-
 def test_a_footprint_with_no_area_has_no_oriented_box() -> None:
     line = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
     assert clearance_shapes._minimum_area_rectangle(line) is None

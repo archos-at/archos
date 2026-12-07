@@ -52,13 +52,6 @@ describe('a facet click', () => {
     expect(both.filters.parties).toEqual([{ role: 'authority', name: 'MA 37' }, { role: 'authority' }])
     expect(toggleFacet(both, 'partyRole', 'authority').filters.parties).toEqual([{ role: 'authority', name: 'MA 37' }])
   })
-
-  it('ignores a value the query cannot name', () => {
-    expect(toggleFacet(EMPTY_SEARCH_STATE, 'documentType', 'castle')).toBe(EMPTY_SEARCH_STATE)
-    expect(toggleFacet(EMPTY_SEARCH_STATE, 'state', 'gone')).toBe(EMPTY_SEARCH_STATE)
-    expect(toggleFacet(EMPTY_SEARCH_STATE, 'tag', 'Unsinn')).toBe(EMPTY_SEARCH_STATE)
-    expect(toggleFacet(EMPTY_SEARCH_STATE, 'changedFact', 'colour')).toBe(EMPTY_SEARCH_STATE)
-  })
 })
 
 describe('the chips of the filters that are set', () => {

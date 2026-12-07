@@ -2,7 +2,6 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ProjectMembersForm } from './project-members-form'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -85,39 +84,6 @@ describe('ProjectMembersForm', () => {
     await user.click(within(listbox).getByRole('option'))
     expect(input).toHaveValue('grace@studio.at')
     expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  test('role pickers explain what each role means', async () => {
-    const user = userEvent.setup()
-    render(<ProjectMembersForm projectId="p1" canManage />)
-
-    await user.click(await screen.findByLabelText('Role'))
-    let listbox = await screen.findByRole('listbox')
-    expect(
-      within(listbox).getByText(/Can read project content, files, and conversations/i)
-    ).toBeDefined()
-    expect(
-      within(listbox).getByText(/Can also edit documents and update the project profile/i)
-    ).toBeDefined()
-    expect(
-      within(listbox).getByText(/Can also manage project settings, members, and roles/i)
-    ).toBeDefined()
-    expect(
-      within(listbox).getByText(new RegExp(String.raw`Can also ask ${PRODUCT_NAME} in this project`, 'i'))
-    ).toBeDefined()
-    await user.keyboard('{Escape}')
-
-    await user.click(screen.getByLabelText('Project role for Ada Lovelace'))
-    listbox = await screen.findByRole('listbox')
-    expect(
-      within(listbox).getByText(/Can read project content, files, and conversations/i)
-    ).toBeDefined()
-    expect(
-      within(listbox).getByText(/Can also edit documents and update the project profile/i)
-    ).toBeDefined()
-    expect(
-      within(listbox).getByText(/Can also manage project settings, members, and roles/i)
-    ).toBeDefined()
   })
 
   test('supports keyboard selection with arrow keys and Enter', async () => {

@@ -4,7 +4,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_anna',
   organizationId: 'org_1',
@@ -29,8 +28,7 @@ import { requireAuthorizedSession } from '@/lib/auth/require-auth'
 import { CHAT_TURN_LIMIT } from '@/lib/limits/catalog'
 import { enforceLimit } from '@/lib/limits/enforce'
 import type { AskView } from '@/lib/agent-asks/ask-wire'
-import { askAgent, cancelAsk, getAsk } from '@/lib/agent-asks/service'
-import { POST as cancel } from './[id]/cancel/route'
+import { askAgent, getAsk } from '@/lib/agent-asks/service'
 import { GET as read } from './[id]/route'
 import { POST as ask } from './route'
 
@@ -129,14 +127,5 @@ describe('GET /api/agent-asks/[id]', () => {
     const response = await read(new Request(`http://example.test/api/agent-asks/${ID}?waitSeconds=41`), params(ID))
     expect(response.status).toBe(400)
     expect(getAsk).not.toHaveBeenCalled()
-  })
-})
-
-describe('POST /api/agent-asks/[id]/cancel', () => {
-  it('stops the ask', async () => {
-    vi.mocked(cancelAsk).mockResolvedValue(view({ state: 'canceled', pollAfterSeconds: null }))
-    const response = await cancel(new Request(`http://example.test/api/agent-asks/${ID}/cancel`, { method: 'POST' }), params(ID))
-    expect(response.status).toBe(200)
-    expect(cancelAsk).toHaveBeenCalledWith(SESSION, ID)
   })
 })

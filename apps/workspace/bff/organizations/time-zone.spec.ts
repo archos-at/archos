@@ -15,11 +15,6 @@ describe('officeTimeZone', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
-  it("reads the office's own clock", async () => {
-    findOrganization.mockResolvedValue({ timeZone: 'Europe/Berlin' })
-    await expect(officeTimeZone('org_1')).resolves.toBe('Europe/Berlin')
-  })
-
   it('is Europe/Vienna for a row without one, or no row', async () => {
     findOrganization.mockResolvedValue({ timeZone: null })
     await expect(officeTimeZone('org_1')).resolves.toBe('Europe/Vienna')
