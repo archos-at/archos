@@ -128,6 +128,8 @@ updates:
       # (ADR-0103). Moving it to 7 removes that API. It goes when 7.1's lands.
       - dependency-name: "typescript-api"
         versions: [">=7"]
+      - dependency-name: "bun-types"
+        versions: ["1.4.5"]
       # The runtime is Node 22 (`FROM node:22-slim` in the Dockerfiles,
       # node-version "22" in CI), so newer @types/node majors type APIs that
       # crash at runtime. Lift this when the runtime moves to a new major, and
