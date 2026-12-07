@@ -39,6 +39,38 @@ describe('the DOM classes a worker shares between spec files', () => {
     expect(prototype.clientWidth).toBe(0)
   })
 
+  it('puts back the attributes of a member a file only froze, so the next file can stub it', () => {
+    const scrollTo = () => undefined
+    const prototype = { scrollTo }
+    const firstSeen = Object.getOwnPropertyDescriptor(prototype, 'scrollTo')
+    nextSpecFile(prototype)
+
+    Object.defineProperty(prototype, 'scrollTo', { writable: false, enumerable: false })
+    nextSpecFile(prototype)
+
+    expect(Object.getOwnPropertyDescriptor(prototype, 'scrollTo')).toEqual(firstSeen)
+  })
+
+  it('refuses to start a file over a member that was added and cannot be removed', () => {
+    class Panel {}
+    nextSpecFile(Panel.prototype)
+
+    Object.defineProperty(Panel.prototype, 'getBoundingClientRect', { value: () => ({ height: 640 }) })
+
+    expect(() => nextSpecFile(Panel.prototype)).toThrow(/Panel\.prototype\.getBoundingClientRect with configurable: false/)
+  })
+
+  it('refuses to start a file over a member that was locked to a new value', () => {
+    class Panel {
+      scrollIntoView() {}
+    }
+    nextSpecFile(Panel.prototype)
+
+    Object.defineProperty(Panel.prototype, 'scrollIntoView', { value: () => 'left behind', configurable: false })
+
+    expect(() => nextSpecFile(Panel.prototype)).toThrow(/Panel\.prototype\.scrollIntoView with configurable: false/)
+  })
+
   it('covers every node class of the page, not a list of method names', () => {
     const covered = domNodePrototypes()
 
