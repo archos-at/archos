@@ -1,5 +1,6 @@
 import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { projectLawFor } from '@/lib/base-knowledge/context/project-law'
 import { lawWithheldAt } from './classification'
@@ -21,12 +22,20 @@ import { findProjectInOrg, findProjectProfileInOrg } from '@/lib/projects/reposi
 import { setProjectStatus } from '@/lib/projects/service'
 import { maskAnswerText } from '@/lib/upload-screening/service'
 import { onIntakeCompleted, onIntakeReady } from './attention'
-import { BUILDING_REFUSALS, planBuildingOperation, type BuildingRefusal } from './buildings'
+import { BUILDING_REFUSALS, buildingsOf, planBuildingOperation, type BuildingRefusal } from './buildings'
 import { planDecisions } from './decisions'
 import { documentEvidence, reasonFromEvidence } from './evidence'
 import { computeNeeds } from './needs'
 import { readSetupRecords } from './setup-records'
 import { planRecord, planWithdraw, staticRefusal, type ScreenedValue } from './record'
+import {
+  dismissedProposal,
+  planProposal,
+  planProposalConfirmation,
+  proposalValueRefusal,
+  buildingRelativeKey,
+  type ScreenedProposalValue,
+} from './proposals'
 import { setupUnpublished } from './setup-scope'
 import { patchForKeys } from './profile-edits'
 import {
@@ -36,8 +45,10 @@ import {
   endIntakeReading,
   findProjectIntake,
   findProjectIntakeByJobId,
+  replaceIntakeProposals,
   requestIntakeRerun,
   setIntakeReadingFiles,
+  type ProposalsChange,
 } from './repository'
 import { mintIntakeJobId, submitIntakeRun, type IntakeTrigger } from './run'
 import { enqueueIntakeRead } from './trigger'
@@ -46,7 +57,8 @@ import {
   MAX_INTAKE_NEEDS,
   MAX_UNREAD_FILES,
   STALE_READING_REASON,
-  type BuildingOperation,
+  type BuildingProposal,
+  type BuildingRequestOperation,
   type DocumentRead,
   type IntakeBuildingResponse,
   type IntakeDecision,
@@ -55,6 +67,8 @@ import {
   type IntakeView,
   type InternalIntakeNeedsResponse,
   type InternalIntakeProgressResponse,
+  type InternalIntakeProposeResponse,
+  type ProposalDecision,
   type InternalIntakeRecordResponse,
   type InternalIntakeWithdrawResponse,
   type Need,
@@ -357,8 +371,9 @@ function buildingRefused(refusal: BuildingRefusal): Error {
 export async function applyBuildingOperation(
   session: AuthorizedSession,
   projectId: string,
-  operation: BuildingOperation
+  operation: BuildingRequestOperation
 ): Promise<IntakeBuildingResponse> {
+  if (operation.action === 'confirm' || operation.action === 'dismiss') return decideProposal(session, projectId, operation)
   await requireProfileWriter(session, projectId)
   const row = await requireIntake(session.organizationId, projectId)
   const context = { userId: session.userId, now: new Date().toISOString(), dismissed: row.dismissed }
@@ -368,6 +383,89 @@ export async function applyBuildingOperation(
     return { value: planned.buildingId, before: profile, after: planned.profile, keys: planned.changedKeys }
   })
   return { buildingId, intake: await viewOf(session, row) }
+}
+
+const proposalsChanged = () =>
+  new ConflictError('The proposed buildings changed meanwhile. Try again.', { reason: 'proposals-changed' })
+
+async function changeProposals(
+  organizationId: string,
+  projectId: string,
+  change: (row: ProjectIntakeRow) => Omit<ProposalsChange, 'expected'> | null
+): Promise<ProjectIntakeRow | null> {
+  for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt += 1) {
+    const row = await requireIntake(organizationId, projectId)
+    const wanted = change(row)
+    if (!wanted) return null
+    const saved = await replaceIntakeProposals(organizationId, projectId, { expected: row.proposedBuildings, ...wanted })
+    if (saved) return saved
+  }
+  throw proposalsChanged()
+}
+
+const noSuchProposal = () => new NotFoundError('This project has no such proposed building.')
+
+function scoreProposal(row: ProjectIntakeRow, session: AuthorizedSession, proposal: BuildingProposal, decision: 'accepted' | 'dismissed') {
+  if (!row.traceId || proposal.readingId !== row.jobId) return Promise.resolve()
+  return recordDecisionScore({
+    organizationId: row.organizationId,
+    subject: 'intake_suggestion',
+    subjectId: `${proposal.readingId}-${proposal.id}`,
+    decision,
+    decidedBy: session.userId,
+    traceId: row.traceId,
+  })
+}
+
+async function decideProposal(
+  session: AuthorizedSession,
+  projectId: string,
+  decision: ProposalDecision
+): Promise<IntakeBuildingResponse> {
+  await requireProfileWriter(session, projectId)
+  const { organizationId } = session
+  const found: { proposal?: BuildingProposal } = {}
+  const claimed = await changeProposals(organizationId, projectId, (row) => {
+    const proposal = row.proposedBuildings.find((candidate) => candidate.id === decision.proposalId)
+    found.proposal = proposal
+    if (!proposal) return null
+    const next = row.proposedBuildings.filter((candidate) => candidate !== proposal)
+    return decision.action === 'dismiss' ? { next, dismissed: [dismissedProposal(proposal)] } : { next }
+  })
+  const decided = found.proposal
+  if (!claimed || !decided) throw noSuchProposal()
+  if (decision.action === 'dismiss') {
+    await scoreProposal(claimed, session, decided, 'dismissed')
+    return { buildingId: null, intake: await viewOf(session, claimed) }
+  }
+  const buildingId = await confirmProposal(session, projectId, claimed, decided).catch(async (error: unknown) => {
+    await changeProposals(organizationId, projectId, (row) => ({ next: [...row.proposedBuildings, decided] })).catch(
+      (restoring: unknown) => console.warn(`[project-intake] proposal ${decided.id} of ${projectId} could not be restored:`, restoring)
+    )
+    throw error
+  })
+  await scoreProposal(claimed, session, decided, 'accepted')
+  return { buildingId, intake: await viewOf(session, claimed) }
+}
+
+async function confirmProposal(
+  session: AuthorizedSession,
+  projectId: string,
+  row: ProjectIntakeRow,
+  proposal: BuildingProposal
+): Promise<string> {
+  const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
+  const context = {
+    userId: session.userId,
+    now: new Date().toISOString(),
+    dismissed: row.dismissed,
+    record: { needs: { mode: row.mode, dismissed: row.dismissed, records }, records, lawWithheld },
+  }
+  return writeProfile(session, projectId, (profile) => {
+    const planned = planProposalConfirmation(profile, definition, proposal, context)
+    if (!planned.ok) throw buildingRefused(planned.refusal)
+    return { value: planned.buildingId, before: profile, after: planned.profile, keys: planned.changedKeys }
+  })
 }
 
 export async function completeIntake(session: AuthorizedSession, projectId: string, request?: Request): Promise<IntakeView> {
@@ -471,6 +569,59 @@ export async function recordIntakeValues(
     const value = { results: plan.results, opened: plan.opened.slice(0, MAX_INTAKE_NEEDS) }
     return { value, before: current, after: plan.profile, keys: plan.changedKeys }
   })
+}
+
+async function screenProposalValues(
+  organizationId: string,
+  values: readonly RecordValue[],
+  readableFiles: ReadonlySet<string>
+): Promise<ScreenedProposalValue[]> {
+  return Promise.all(
+    values.map(async (value): Promise<ScreenedProposalValue> => {
+      const key = buildingRelativeKey(value.key)
+      const refusal = proposalValueRefusal(value, { definition, readableFiles })
+      if (refusal) return { key, held: null, refusal }
+      const evidence = await documentEvidence(value.evidence, { organizationId })
+      return { key, held: { key, value: value.value, evidence, reason: reasonFromEvidence(evidence) }, refusal: null }
+    })
+  )
+}
+
+export async function proposeIntakeBuilding(
+  session: AuthorizedSession,
+  projectId: string,
+  jobId: string,
+  input: { name: string; evidence: RecordValue['evidence']; values: readonly RecordValue[] }
+): Promise<InternalIntakeProposeResponse> {
+  const { organizationId } = session
+  const values = input.values.map((value) => ({
+    ...value,
+    key: normalizeProfileKey(value.key),
+    value: normalizeProfileValue(value.key, value.value),
+  }))
+  await requireCurrentReading(session, projectId, jobId)
+  const [documents, profile] = await Promise.all([readableDocuments(organizationId, projectId), loadProfile(organizationId, projectId)])
+  const readableFiles = new Set(documents.map((document) => document.fileName))
+  if (!readableFiles.has(input.evidence.fileName)) {
+    return { outcome: 'refused', reason: 'unreadable-file', proposalId: null, buildingId: null, values: [] }
+  }
+  const [evidence, screened] = await Promise.all([
+    documentEvidence(input.evidence, { organizationId }),
+    screenProposalValues(organizationId, values, readableFiles),
+  ])
+  const buildings = buildingsOf(profile, definition)
+  const planned: { result?: InternalIntakeProposeResponse } = {}
+  await changeProposals(organizationId, projectId, (row) => {
+    if (row.status !== 'reading' || row.jobId !== jobId) throw staleReading()
+    const plan = planProposal(row.proposedBuildings, buildings, row.dismissed, { name: input.name, evidence, values: screened }, {
+      readingId: jobId,
+      newId: () => `proposal-${randomUUID()}`,
+    })
+    planned.result = plan.result
+    return plan.result.outcome === 'refused' ? null : { next: plan.proposals }
+  })
+  if (!planned.result) throw proposalsChanged()
+  return planned.result
 }
 
 export async function withdrawIntakeValues(

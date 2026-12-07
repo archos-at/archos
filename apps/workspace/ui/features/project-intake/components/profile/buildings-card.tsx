@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -13,17 +13,19 @@ import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
 import {
   MAX_BUILDING_NAME_LENGTH,
   MAX_INTAKE_BUILDINGS,
-  type BuildingOperation,
+  type BuildingRequestOperation,
   type DerivationReview,
   type IntakeBuilding,
+  type ProposedBuildingView,
 } from '@/lib/project-intake/types'
 import { usePressed } from '../../hooks/use-pressed'
 import { displayValue } from '../../lib/display'
 
-export type ChangeBuilding = (operation: BuildingOperation) => Promise<string | null>
+export type ChangeBuilding = (operation: BuildingRequestOperation) => Promise<string | null>
 
 interface BuildingsCardProps {
   buildings: readonly IntakeBuilding[]
+  proposals: readonly ProposedBuildingView[]
   derivations: readonly DerivationReview[]
   canDecide: boolean
   busy: boolean
@@ -31,7 +33,7 @@ interface BuildingsCardProps {
   onAnswer: () => void
 }
 
-export function BuildingsCard({ buildings, derivations, canDecide, busy, onChangeBuilding, onAnswer }: BuildingsCardProps): JSX.Element {
+export function BuildingsCard({ buildings, proposals, derivations, canDecide, busy, onChangeBuilding, onAnswer }: BuildingsCardProps): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<IntakeBuilding | null>(null)
@@ -91,6 +93,9 @@ export function BuildingsCard({ buildings, derivations, canDecide, busy, onChang
           />
         ))}
       </ul>
+      {proposals.length > 0 && (
+        <ProposedBuildings proposals={proposals} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
+      )}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -105,6 +110,88 @@ export function BuildingsCard({ buildings, derivations, canDecide, busy, onChang
         }}
       />
     </section>
+  )
+}
+
+function ProposedBuildings({
+  proposals,
+  canDecide,
+  busy,
+  onChangeBuilding,
+}: Pick<BuildingsCardProps, 'proposals' | 'canDecide' | 'busy' | 'onChangeBuilding'>): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  return (
+    <div className="border-border/60 border-t px-4 pb-4 pt-3 md:px-[18px]" data-testid="profile-proposed-buildings">
+      <h3 className="text-sm font-medium">{t('buildings.proposed.heading')}</h3>
+      <p className="text-muted-foreground mt-0.5 max-w-prose text-[13px]">{t('buildings.proposed.description')}</p>
+      <ul className="mt-2 flex flex-col gap-2">
+        {proposals.map((proposal) => (
+          <ProposalRow key={proposal.id} proposal={proposal} canDecide={canDecide} busy={busy} onChangeBuilding={onChangeBuilding} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ProposalRow({
+  proposal,
+  canDecide,
+  busy,
+  onChangeBuilding,
+}: { proposal: ProposedBuildingView } & Pick<BuildingsCardProps, 'canDecide' | 'busy' | 'onChangeBuilding'>): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const [confirming, confirm] = usePressed()
+  const [dismissing, dismiss] = usePressed()
+  const { evidence } = proposal
+  const source =
+    evidence.page === null
+      ? t('buildings.proposed.sourceNoPage', { name: evidence.fileName })
+      : t('buildings.proposed.source', { name: evidence.fileName, page: evidence.page })
+  return (
+    <li
+      className="border-border flex flex-col gap-2 rounded-[8px] border border-dashed px-3 py-2.5 md:flex-row md:items-start md:gap-3.5"
+      data-testid={`profile-proposed-building-${proposal.id}`}
+    >
+      <div className="min-w-0 flex-1">
+        <span className="text-[15px] font-medium md:text-sm">{proposal.name}</span>
+        <blockquote className="text-muted-foreground mt-1 text-[13px] italic">„{evidence.quote}“</blockquote>
+        <p className="text-muted-foreground mt-0.5 text-xs">
+          {source}
+          {proposal.values > 0 && <> · {t('buildings.proposed.values', { count: proposal.values })}</>}
+        </p>
+      </div>
+      {canDecide && (
+        <span className="flex shrink-0 items-center gap-2">
+          <BusyButton
+            type="button"
+            size="sm"
+            icon={<Check aria-hidden />}
+            busy={confirming}
+            blocked={busy || dismissing}
+            busyLabel={t('buildings.proposed.confirmBusy')}
+            aria-label={t('buildings.proposed.confirmAria', { name: proposal.name })}
+            onClick={() => confirm(() => onChangeBuilding({ action: 'confirm', proposalId: proposal.id }))}
+            data-attr="project-setup-confirm-proposed-building"
+          >
+            {t('buildings.proposed.confirm')}
+          </BusyButton>
+          <BusyButton
+            type="button"
+            size="sm"
+            variant="ghost"
+            icon={<X aria-hidden />}
+            busy={dismissing}
+            blocked={busy || confirming}
+            busyLabel={t('buildings.proposed.dismiss')}
+            aria-label={t('buildings.proposed.dismissAria', { name: proposal.name })}
+            onClick={() => dismiss(() => onChangeBuilding({ action: 'dismiss', proposalId: proposal.id }))}
+            data-attr="project-setup-dismiss-proposed-building"
+          >
+            {t('buildings.proposed.dismiss')}
+          </BusyButton>
+        </span>
+      )}
+    </li>
   )
 }
 

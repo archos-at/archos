@@ -5,6 +5,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import {
   finishIntakeReading,
   intakeNeeds,
+  proposeIntakeBuilding,
   recordIntakeValues,
   reportIntakeProgress,
   withdrawIntakeValues,
@@ -29,6 +30,12 @@ export const POST = internalApiRoute(
           return recordIntakeValues(session, projectId, body.jobId, body.values)
         case 'withdraw':
           return withdrawIntakeValues(session, projectId, body.jobId, body.keys)
+        case 'propose':
+          return proposeIntakeBuilding(session, projectId, body.jobId, {
+            name: body.name,
+            evidence: body.evidence,
+            values: body.values,
+          })
         case 'progress':
           return reportIntakeProgress(session, projectId, body.jobId, body.filesOpened)
         case 'finish':

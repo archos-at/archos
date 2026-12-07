@@ -7,10 +7,12 @@ import { projectIntakes, type NewProjectIntakeRow, type ProjectIntakeRow } from 
 import { withTenant } from '@/lib/db/tenant-context'
 import { geocodeResultSchema } from '@/lib/geocoding/types'
 import {
+  buildingProposalSchema,
   closingIntentSchema,
   dismissedValueSchema,
   documentReadSchema,
   intakeCountsSchema,
+  type BuildingProposal,
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
@@ -36,6 +38,7 @@ const lenientArray = <T extends z.ZodType>(item: T) =>
 const documentsReadColumn = lenientArray(documentReadSchema)
 const dismissedColumn = lenientArray(dismissedValueSchema)
 const readingFilesColumn = lenientArray(z.string().min(1).max(512))
+const proposedBuildingsColumn = lenientArray(buildingProposalSchema)
 
 function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
   return {
@@ -46,6 +49,7 @@ function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
     documentsRead: documentsReadColumn.parse(row.documentsRead),
     dismissed: dismissedColumn.parse(row.dismissed),
     readingFiles: readingFilesColumn.parse(row.readingFiles),
+    proposedBuildings: proposedBuildingsColumn.parse(row.proposedBuildings),
   }
 }
 
@@ -193,18 +197,49 @@ export async function endIntakeReading(
   return first(rows)
 }
 
+export interface ProposalsChange {
+  expected: readonly BuildingProposal[]
+  next: readonly BuildingProposal[]
+  dismissed?: readonly DismissedValue[]
+}
+
+function keptDismissed(values: readonly DismissedValue[]) {
+  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
+  return sql`(
+    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
+    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
+    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
+  )`
+}
+
+export async function replaceIntakeProposals(
+  organizationId: string,
+  projectId: string,
+  change: ProposalsChange
+): Promise<ProjectIntakeRow | null> {
+  const dismissed = change.dismissed && change.dismissed.length > 0 ? { dismissed: keptDismissed(change.dismissed) } : {}
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectIntakes)
+      .set({ proposedBuildings: sql`${JSON.stringify(change.next)}::jsonb`, ...dismissed, updatedAt: new Date() })
+      .where(
+        and(
+          ofProject(organizationId, projectId),
+          sql`${projectIntakes.proposedBuildings} = ${JSON.stringify(change.expected)}::jsonb`
+        )
+      )
+      .returning()
+  )
+  return first(rows)
+}
+
 export async function addIntakeDismissed(
   organizationId: string,
   projectId: string,
   values: readonly DismissedValue[]
 ): Promise<ProjectIntakeRow | null> {
   if (values.length === 0) return findProjectIntake(organizationId, projectId)
-  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
-  const kept = sql`(
-    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
-    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
-    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
-  )`
+  const kept = keptDismissed(values)
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)

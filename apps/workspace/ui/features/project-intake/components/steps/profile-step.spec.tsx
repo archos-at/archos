@@ -6,6 +6,7 @@ import {
   PROFILE_CONFIRMED,
   PROFILE_HIGH_RISE,
   PROFILE_NOT_ENTITLED,
+  PROFILE_PROPOSED_BUILDINGS,
   PROFILE_READONLY,
   PROFILE_REVIEW,
   PROFILE_SEVERAL_BUILDINGS,
@@ -127,6 +128,42 @@ describe('ProfileStep', () => {
 
       setup({ ...PROFILE_CONFIRMED, canDecide: false, canComplete: false })
       expect(screen.queryByTestId('profile-buildings')).not.toBeInTheDocument()
+    })
+
+    describe('that the reading proposes', () => {
+      const [turm, hof] = PROFILE_PROPOSED_BUILDINGS.proposedBuildings
+      const proposal = (id: string) => within(screen.getByTestId(`profile-proposed-building-${id}`))
+
+      it('shows each with its name, the quote that names it and where it stands, apart from the buildings', () => {
+        setup(PROFILE_PROPOSED_BUILDINGS)
+
+        expect(screen.getByText('Found in the documents')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText('Haus A – Turm')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText('„Haus A – Turm: 9 Obergeschoße, 1 Untergeschoß, Fluchtniveau 25,0 m“')).toBeInTheDocument()
+        expect(proposal(turm.id).getByText(/Baubeschreibung_Testgasse\.pdf, p\. 1 · 5 values found for it/)).toBeInTheDocument()
+        expect(screen.queryByTestId(`profile-building-${turm.id}`)).not.toBeInTheDocument()
+        expect(screen.getAllByTestId(/^profile-building-bldg/)).toHaveLength(1)
+      })
+
+      it('takes one over on a yes, and dismisses another, one at a time', async () => {
+        onChangeBuilding.mockResolvedValue('bldg2')
+        setup(PROFILE_PROPOSED_BUILDINGS)
+
+        await userEvent.click(proposal(turm.id).getByRole('button', { name: 'Take over Haus A – Turm as a building' }))
+        expect(onChangeBuilding).toHaveBeenCalledWith({ action: 'confirm', proposalId: turm.id })
+
+        await userEvent.click(proposal(hof.id).getByRole('button', { name: 'Dismiss Haus B – Hofhaus' }))
+        expect(onChangeBuilding).toHaveBeenLastCalledWith({ action: 'dismiss', proposalId: hof.id })
+        expect(onChangeBuilding).toHaveBeenCalledTimes(2)
+      })
+
+      it('shows them to a reader without the controls', () => {
+        setup({ ...PROFILE_PROPOSED_BUILDINGS, canDecide: false, canComplete: false })
+
+        expect(proposal(turm.id).getByText('Haus A – Turm')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^Take over / })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /^Dismiss / })).not.toBeInTheDocument()
+      })
     })
   })
 

@@ -124,6 +124,24 @@ export const PROFILE_SEVERAL_BUILDINGS: IntakeView = {
   ],
 }
 
+export const PROFILE_PROPOSED_BUILDINGS: IntakeView = {
+  ...PROFILE_REVIEW,
+  proposedBuildings: [
+    {
+      id: 'proposal-0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
+      name: 'Haus A – Turm',
+      evidence: { kind: 'document', fileName: 'Baubeschreibung_Testgasse.pdf', page: 1, quote: 'Haus A – Turm: 9 Obergeschoße, 1 Untergeschoß, Fluchtniveau 25,0 m' },
+      values: 5,
+    },
+    {
+      id: 'proposal-1b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c',
+      name: 'Haus B – Hofhaus',
+      evidence: { kind: 'document', fileName: 'Baubeschreibung_Testgasse.pdf', page: 1, quote: 'Haus B – Hofhaus: 3 Obergeschoße, Fluchtniveau 7,0 m' },
+      values: 4,
+    },
+  ],
+}
+
 export const PROFILE_SITE_UNKNOWN: IntakeView = { ...PROFILE_REVIEW, applicableLaw: { gate: 'site_unknown', uses: [], factLabels: {} } }
 
 export const PROFILE_UNCURATED: IntakeView = {
@@ -147,6 +165,7 @@ export const PROFILE_STEP_FIXTURES = {
   confirmed: PROFILE_CONFIRMED,
   highRise: PROFILE_HIGH_RISE,
   severalBuildings: PROFILE_SEVERAL_BUILDINGS,
+  proposedBuildings: PROFILE_PROPOSED_BUILDINGS,
   siteUnknown: PROFILE_SITE_UNKNOWN,
   notEntitled: PROFILE_NOT_ENTITLED,
   uncurated: PROFILE_UNCURATED,

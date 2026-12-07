@@ -103,6 +103,7 @@ const VIEW: IntakeView = {
   ],
   derivations: [],
   buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
+  proposedBuildings: [],
   canDecide: true,
   canComplete: true,
   readingProgress: {

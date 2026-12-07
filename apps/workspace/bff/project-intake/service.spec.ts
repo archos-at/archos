@@ -19,6 +19,7 @@ vi.mock('./repository', () => ({
   endIntakeReading: vi.fn(),
   findProjectIntake: vi.fn(),
   findProjectIntakeByJobId: vi.fn(),
+  replaceIntakeProposals: vi.fn(),
   requestIntakeRerun: vi.fn(),
   setIntakeReadingFiles: vi.fn(),
 }))
@@ -84,6 +85,7 @@ import {
   endIntakeReading,
   findProjectIntake,
   findProjectIntakeByJobId,
+  replaceIntakeProposals,
   requestIntakeRerun,
   setIntakeReadingFiles,
 } from './repository'
@@ -96,6 +98,7 @@ import {
   getIntakeView,
   intakeNeeds,
   MAX_WRITE_ATTEMPTS,
+  proposeIntakeBuilding,
   recordIntakeValues,
   reportIntakeProgress,
   runIntakeReadSlice,
@@ -104,7 +107,7 @@ import {
   withdrawIntakeValues,
 } from './service'
 import { enqueueIntakeRead } from './trigger'
-import type { Need, RecordValue } from './types'
+import type { BuildingProposal, Need, RecordValue } from './types'
 
 const ORG = 'org_1'
 const PROJECT = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
@@ -140,6 +143,7 @@ const intake = (overrides: Partial<ProjectIntakeRow> = {}): ProjectIntakeRow => 
   documentsRead: [],
   dismissed: [],
   readingFiles: [],
+  proposedBuildings: [],
   counts: null,
   summary: null,
   startedAt: new Date(NOW),
@@ -930,6 +934,127 @@ describe('applyBuildingOperation', () => {
   it('needs profile write', async () => {
     vi.mocked(requireProjectAccess).mockRejectedValue(new NotFoundError())
     await expect(applyBuildingOperation(SESSION, PROJECT, { action: 'add' })).rejects.toBeInstanceOf(NotFoundError)
+    expect(patchProjectProfile).not.toHaveBeenCalled()
+  })
+})
+
+describe('a building the reading proposes', () => {
+  const PROPOSAL_ID = 'proposal-0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c'
+  const proposed = (overrides: Partial<BuildingProposal> = {}): BuildingProposal => ({
+    id: PROPOSAL_ID,
+    name: 'Haus B – Hofhaus',
+    evidence: { kind: 'document', fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus' },
+    readingId: JOB,
+    values: [
+      {
+        key: 'storeys_above_ground',
+        value: 3,
+        evidence: { kind: 'document', fileName: 'Baubeschreibung.pdf', page: 1, quote: '3 Obergeschoße' },
+        reason: 'Baubeschreibung.pdf, S. 1: „3 Obergeschoße"',
+      },
+    ],
+    ...overrides,
+  })
+  const confirmedFact = (value: string) => ({ value, confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: NOW })
+  const saved = (call = 0) => vi.mocked(replaceIntakeProposals).mock.calls[call][2]
+
+  beforeEach(() => {
+    vi.mocked(replaceIntakeProposals).mockImplementation(async (_org, _project, change) =>
+      intake({ proposedBuildings: [...change.next], dismissed: [...(change.dismissed ?? [])] })
+    )
+  })
+
+  it('is held on the intake with its quote and values, and writes nothing to the profile', async () => {
+    useProfile({ ...emptyProfile(), facts: { 'building_type@bldg1': confirmedFact('building') } })
+
+    const answer = await proposeIntakeBuilding(SESSION, PROJECT, JOB, {
+      name: 'Haus B – Hofhaus',
+      evidence: { fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus, Max Mustermann' },
+      values: [value('storeys_above_ground@bldg1', 3, { fileName: 'Baubeschreibung.pdf', page: 1 }), value('federal_state', 'vienna')],
+    })
+
+    expect(answer).toMatchObject({ outcome: 'proposed', buildingId: null })
+    expect(answer.values).toEqual([
+      { key: 'storeys_above_ground', outcome: 'held' },
+      { key: 'federal_state', outcome: 'refused', reason: 'unknown-key' },
+    ])
+    expect(patchProjectProfile).not.toHaveBeenCalled()
+    const [stored] = saved().next
+    expect(stored).toMatchObject({
+      id: answer.proposalId,
+      name: 'Haus B – Hofhaus',
+      readingId: JOB,
+      evidence: { kind: 'document', fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus, [Name]' },
+      values: [{ key: 'storeys_above_ground', value: 3 }],
+    })
+    expect(saved().expected).toEqual([])
+  })
+
+  it('is refused as a stale reading from a run that is no longer the intake’s, before anything is stored', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ jobId: 'intake-job-0' }))
+
+    await expect(
+      proposeIntakeBuilding(SESSION, PROJECT, JOB, { name: 'Haus B', evidence: { fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B' }, values: [] })
+    ).rejects.toMatchObject({ details: { reason: 'stale-reading' } })
+    expect(replaceIntakeProposals).not.toHaveBeenCalled()
+  })
+
+  it('is not proposed again by the same reading once a person dismissed it', async () => {
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()] }))
+
+    const dismissed = await applyBuildingOperation(SESSION, PROJECT, { action: 'dismiss', proposalId: PROPOSAL_ID })
+
+    expect(dismissed.buildingId).toBeNull()
+    expect(saved()).toMatchObject({ next: [], dismissed: [{ key: 'building_proposal', value: 'Haus B – Hofhaus' }] })
+    expect(dismissed.intake.proposedBuildings).toEqual([])
+    expect(patchProjectProfile).not.toHaveBeenCalled()
+
+    vi.mocked(findProjectIntake).mockResolvedValue(
+      intake({ dismissed: [{ key: 'building_proposal', value: 'Haus B – Hofhaus' }] })
+    )
+    const again = await proposeIntakeBuilding(SESSION, PROJECT, JOB, {
+      name: 'Haus B – Hofhaus',
+      evidence: { fileName: 'Baubeschreibung.pdf', page: 1, quote: 'Haus B – Hofhaus' },
+      values: [],
+    })
+    expect(again).toMatchObject({ outcome: 'refused', reason: 'dismissed', proposalId: null })
+    expect(replaceIntakeProposals).toHaveBeenCalledTimes(1)
+  })
+
+  it('becomes a building on a yes, with the values the reading found for it as suggestions', async () => {
+    useProfile({ ...emptyProfile(), facts: { 'building_type@bldg1': confirmedFact('building') } })
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()] }))
+
+    const answer = await applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })
+
+    expect(answer.buildingId).toBe('bldg2')
+    expect(saved()).toMatchObject({ expected: [proposed()], next: [] })
+    expect(op('/facts/building_name@bldg2')?.value).toMatchObject({ value: 'Haus B – Hofhaus', confidence: 'confirmed' })
+    expect(op('/assumptions/storeys_above_ground@bldg2')?.value).toMatchObject({
+      value: 3,
+      source: 'agent_suggested',
+      readingId: JOB,
+      evidence: [{ kind: 'document', fileName: 'Baubeschreibung.pdf', page: 1, quote: '3 Obergeschoße' }],
+    })
+  })
+
+  it('puts the proposal back when the building cannot be written', async () => {
+    vi.mocked(findProjectIntake)
+      .mockResolvedValueOnce(intake({ status: 'ready', proposedBuildings: [proposed()] }))
+      .mockResolvedValue(intake({ status: 'ready' }))
+    vi.mocked(patchProjectProfile).mockRejectedValue(new ForbiddenError())
+
+    await expect(applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
+      ForbiddenError
+    )
+    expect(saved(1).next).toEqual([proposed()])
+  })
+
+  it('answers 404 for a proposal the intake does not hold, writing nothing', async () => {
+    await expect(applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
+      NotFoundError
+    )
+    expect(replaceIntakeProposals).not.toHaveBeenCalled()
     expect(patchProjectProfile).not.toHaveBeenCalled()
   })
 })

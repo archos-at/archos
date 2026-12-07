@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import difflib
+import re
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
 CLOSEST_KEYS = 3
+_BUILDING_SEGMENT = re.compile(r"^bldg[1-9]\d*$")
+
+
+def _without_building(key: str) -> str:
+    parts = key.split("@")
+    return "@".join(part for index, part in enumerate(parts) if index != 1 or not _BUILDING_SEGMENT.match(part))
 
 
 @dataclass
@@ -31,6 +38,13 @@ class IntakeSession:
         self.needs = {str(need["key"]): need for need in needs}
         self.mode = str(body.get("mode") or self.mode)
         self.decisive_open = sum(1 for need in needs if need.get("decisive") and need.get("state") == "open")
+
+    def building_need(self, relative_key: str) -> dict[str, Any] | None:
+        wanted = _without_building(relative_key)
+        for key, need in self.needs.items():
+            if need.get("buildingId") and _without_building(key) == wanted:
+                return need
+        return None
 
     def closest_keys(self, key: str) -> list[str]:
         return difflib.get_close_matches(key, list(self.needs), n=CLOSEST_KEYS, cutoff=0.5)

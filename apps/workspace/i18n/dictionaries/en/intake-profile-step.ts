@@ -67,6 +67,18 @@ export const intakeProfileStep = {
     removeConfirm: 'Remove the building',
     class: 'GK {value}',
     classOpen: 'Gebäudeklasse still open',
+    proposed: {
+      heading: 'Found in the documents',
+      description: 'The reading found these buildings. Each becomes a building only once you take it over; its values then come with it as suggestions.',
+      source: '{name}, p. {page}',
+      sourceNoPage: '{name}',
+      values: '{count, plural, one {# value found for it} other {# values found for it}}',
+      confirm: 'Take over',
+      confirmAria: 'Take over {name} as a building',
+      confirmBusy: 'Taking over …',
+      dismiss: 'Dismiss',
+      dismissAria: 'Dismiss {name}',
+    },
   },
   rules: {
     heading: 'What applies to this project',
