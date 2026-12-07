@@ -143,8 +143,8 @@ describe('ProfileStep', () => {
         expect(proposal(turm.id).getByText(/Baubeschreibung_Testgasse\.pdf, p\. 1 · 5 values found for it/)).toBeInTheDocument()
         expect(screen.queryByTestId(`profile-building-${turm.id}`)).not.toBeInTheDocument()
         expect(screen.getByTestId('profile-building-bldg1')).toHaveTextContent('Bauwerk 1')
-        expect(screen.queryByTestId('profile-building-bldg2')).not.toBeInTheDocument()
-      })
+        expect(screen.getByTestId('profile-building-bldg2')).toHaveTextContent('Bauwerk 2')
+        expect(screen.queryByTestId('profile-building-bldg3')).not.toBeInTheDocument()      })
 
       it('takes one over on a yes, and dismisses another, one at a time', async () => {
         onChangeBuilding.mockResolvedValue('bldg2')
