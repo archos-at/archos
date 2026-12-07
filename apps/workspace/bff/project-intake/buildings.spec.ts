@@ -2,7 +2,9 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
+import { modeKeyFor } from '@/lib/project-profile/intake-building-keys'
 import { projectIntakeDefinitionV1 as definition } from '@/lib/project-profile/intake-definition'
+import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
@@ -117,6 +119,82 @@ describe('adding a building', () => {
     const recorded = record(plan(before, { action: 'add', name: 'Haus B' }).profile)
     expect(recorded.results).toEqual([{ key: found.key, outcome: 'suggested' }])
     expect(recorded.profile.assumptions[found.key]?.value).toBe('building')
+  })
+})
+
+describe('adding a building to a profile that keeps the Bestand without a building id', () => {
+  const legacy = () => {
+    const profile = profileWith(
+      { existing_year_built: 1962, heritage_protection: false, major_renovation: true, work_type: ['extension'] },
+      {},
+      ['structural_intervention']
+    )
+    profile.facts.existing_year_built = {
+      ...profile.facts.existing_year_built,
+      evidence: [{ kind: 'document', fileName: 'Energieausweis.pdf', page: 2, quote: 'Baujahr 1962' }],
+    }
+    return profile
+  }
+  const bestandOf = (profile: ProjectProfile) => {
+    const { answers } = answersFromProfile(profile, definition)
+    return {
+      C2: answers['C2@bldg1'],
+      CB1: answers['CB1@bldg1'],
+      CB1_mode: answers[modeKeyFor('CB1@bldg1')],
+      CB3: answers['CB3@bldg1'],
+      CB4: answers['CB4@bldg1'],
+      CB5: answers['CB5@bldg1'],
+      CB6: answers['CB6@bldg1'],
+    }
+  }
+
+  it('keeps Bauwerk 1’s Bestand answers once a second Bauwerk exists', () => {
+    const before = legacy()
+    const after = plan(before, { action: 'add', name: 'Haus B' }).profile
+
+    expect(bestandOf(after)).toEqual(bestandOf(before))
+    expect(bestandOf(after)).toEqual({
+      C2: 'existing',
+      CB1: 1962,
+      CB1_mode: 'value',
+      CB3: 'no',
+      CB4: ['extension'],
+      CB5: 'open',
+      CB6: 'yes',
+    })
+  })
+
+  it('moves the Bestand keys onto bldg1 with their provenance, and leaves no bare key behind', () => {
+    const before = legacy()
+    const planned = plan(before, { action: 'add', name: 'Haus B' })
+    const after = planned.profile
+
+    expect(after.facts['existing_year_built@bldg1']).toEqual(before.facts.existing_year_built)
+    expect(after.unknowns).toContain('structural_intervention@bldg1')
+    const bare = ['existing_year_built', 'heritage_protection', 'structural_intervention', 'major_renovation']
+    expect(bare.filter((key) => key in after.facts || key in after.assumptions || after.unknowns.includes(key))).toEqual([])
+
+    const operations = patchForKeys(before, after, planned.changedKeys)
+    expect(operations).toContainEqual({ op: 'remove', path: '/facts/existing_year_built' })
+    expect(operations.map((operation) => operation.path)).toEqual(
+      expect.arrayContaining(['/facts/existing_year_built@bldg1', '/facts/construction_status@bldg1', '/facts/existing_measures@bldg1'])
+    )
+  })
+
+  it('keeps an estimated Baujahr an estimate', () => {
+    const before = profileWith({}, { existing_year_built: 1962 })
+    const after = plan(before, { action: 'add' }).profile
+
+    expect(bestandOf(after)).toMatchObject({ C2: 'existing', CB1: 1962, CB1_mode: 'estimated' })
+    expect(after.assumptions['existing_year_built@bldg1']).toEqual(before.assumptions.existing_year_built)
+  })
+
+  it('lets an answer already on bldg1 win over the bare key it shadowed', () => {
+    const before = profileWith({ existing_year_built: 1962, 'existing_year_built@bldg1': 1958 })
+    const after = plan(before, { action: 'add' }).profile
+
+    expect(bestandOf(after).CB1).toBe(1958)
+    expect('existing_year_built' in after.facts).toBe(false)
   })
 })
 
