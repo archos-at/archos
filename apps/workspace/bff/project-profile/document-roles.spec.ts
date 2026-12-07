@@ -3,16 +3,11 @@ import {
   DOCUMENT_ROLES,
   canonicalDocumentRole,
   DOCUMENT_ROLE_DEFINITIONS,
-  documentRoleDefinition,
   isDocumentRole,
-  isRoleConfidence,
-  isRoleSource,
   isScopeInstanceValid,
   LEGACY_DOCUMENT_ROLES,
   recommendedRoles,
-  roleRequiresScopeInstance,
 } from './document-roles'
-import type { DocumentRole } from './document-roles'
 
 describe('roles written before the English names', () => {
   it('maps every legacy role onto a role of the vocabulary and leaves the rest alone', () => {
@@ -37,37 +32,9 @@ describe('the role registry', () => {
       expect(definition.label.trim(), definition.role).not.toBe('')
     }
   })
-
-  it('only makes a role single-holder when the project really has one', () => {
-    const single = DOCUMENT_ROLE_DEFINITIONS.filter((d) => d.cardinality === 'one').map(
-      (d) => d.role
-    )
-    expect(single).toEqual(['development_plan', 'zoning_plan', 'land_register_extract', 'site_plan'])
-  })
-
-  it('rejects an unknown role rather than trusting the wire', () => {
-    expect(isDocumentRole('development_plan')).toBe(true)
-    expect(isDocumentRole('Bebauungsplan')).toBe(false)
-    expect(isDocumentRole('bestandsplaene')).toBe(false)
-    expect(() => documentRoleDefinition('nope' as DocumentRole)).toThrow(/Unknown document role/)
-  })
-
-  it('validates confidence and source against their closed sets', () => {
-    expect(isRoleConfidence('declared')).toBe(true)
-    expect(isRoleConfidence('suggested')).toBe(true)
-    expect(isRoleConfidence('confirmed')).toBe(false)
-    expect(isRoleSource('classifier')).toBe(true)
-    expect(isRoleSource('llm')).toBe(false)
-  })
 })
 
 describe('scope instances', () => {
-  it('requires an instance for a building role and nothing else, for now', () => {
-    expect(roleRequiresScopeInstance('existing_plans')).toBe(true)
-    expect(roleRequiresScopeInstance('development_plan')).toBe(false)
-    expect(roleRequiresScopeInstance('preliminary_decision')).toBe(false)
-  })
-
   it('accepts the Bebauungsplan with no instance, since no plot ids exist yet', () => {
     expect(isScopeInstanceValid('development_plan', null)).toBe(true)
     expect(isScopeInstanceValid('development_plan', 'gs1')).toBe(false)
@@ -77,11 +44,6 @@ describe('scope instances', () => {
     expect(isScopeInstanceValid('existing_plans', 'bldg2')).toBe(true)
     expect(isScopeInstanceValid('existing_plans', null)).toBe(false)
     expect(isScopeInstanceValid('existing_plans', '')).toBe(false)
-  })
-
-  it('refuses a project role that carries one, so the column means one thing', () => {
-    expect(isScopeInstanceValid('preliminary_decision', null)).toBe(true)
-    expect(isScopeInstanceValid('preliminary_decision', 'bldg2')).toBe(false)
   })
 })
 

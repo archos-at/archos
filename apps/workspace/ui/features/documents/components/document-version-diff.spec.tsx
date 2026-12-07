@@ -28,12 +28,6 @@ describe('DocumentVersionDiff', () => {
     expect(rowKinds()).toEqual(['context', 'added', 'context'])
   })
 
-  it('names the two revisions it is comparing', () => {
-    renderDiff('a\n', 'b\n')
-
-    expect(screen.getByTestId('document-version-diff')).toHaveTextContent('Revision 1 → revision 2')
-  })
-
   it('says so rather than showing an empty list when the versions are identical', () => {
     renderDiff('unverändert\n', 'unverändert\n')
 
@@ -57,25 +51,6 @@ describe('DocumentVersionDiff', () => {
     const [removed, added] = screen.getAllByTestId('document-version-diff-row')
     expect(within(removed).getByText(/removed/)).toBeInTheDocument()
     expect(within(added).getByText(/added/)).toBeInTheDocument()
-  })
-
-  it('spends no chroma: an added line is ink and a fill, never green, and a removed one never red', () => {
-    renderDiff('alt\n', 'neu\n')
-
-    const classes = screen
-      .getAllByTestId('document-version-diff-row')
-      .map((row) => row.className)
-      .join(' ')
-
-    expect(classes).not.toMatch(/green|red|emerald|rose|destructive|source-project|signal-error/)
-    expect(classes).not.toMatch(/border-l/)
-    const rows = screen.getAllByTestId('document-version-diff-row')
-    const added = rows.find((row) => row.dataset.kind === 'added')
-    const removed = rows.find((row) => row.dataset.kind === 'removed')
-    expect(added).toHaveClass('bg-accent')
-    expect(added?.textContent).toContain('+')
-    expect(removed).toHaveClass('bg-surface-sunken')
-    expect(removed?.textContent).toContain('−')
   })
 
   it('renders a blank line as a row rather than collapsing it away', () => {

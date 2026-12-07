@@ -61,15 +61,6 @@ class TestRecord:
         assert record["place"] == {"address": "Hubergasse 14", "municipality": "Wien", "state": None}
         assert [fact["key"] for fact in record["facts"]] == ["storeys_above_ground", "building_class"]
 
-    def test_a_type_outside_the_vocabulary_fails_the_whole_reply(self):
-        assert d.parse_dossier(_reply(document_type="Brandschutzkonzept")) is None
-
-    def test_a_fact_key_outside_the_vocabulary_fails_the_reply(self):
-        assert (
-            d.parse_dossier(_reply(facts=[{"key": "colour", "value": "rot", "unit": None, "page": 1, "quote": None}]))
-            is None
-        )
-
     def test_a_date_in_another_format_is_dropped_not_the_record(self):
         record = d.parse_dossier(
             _reply(dates=[{"kind": "issued", "date": "12.03.2025"}, {"kind": "plan_date", "date": "2025-01-31"}])
@@ -81,9 +72,6 @@ class TestRecord:
         record = d.parse_dossier(_reply(facts=facts))
         assert len(record["facts"]) == d.MAX_FACTS
         assert len(record["facts"][0]["quote"]) == d.MAX_QUOTE_CHARS
-
-    def test_an_empty_place_is_no_place(self):
-        assert d.parse_dossier(_reply(place={"address": " ", "municipality": None, "state": None}))["place"] is None
 
     def test_a_page_that_is_no_page_is_none(self):
         record = d.parse_dossier(

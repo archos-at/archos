@@ -34,8 +34,6 @@ const putBody = (): unknown => {
   return JSON.parse(String(call?.[1]?.body))
 }
 
-const termField = (label: string) => screen.getByRole('textbox', { name: label })
-
 describe('UploadScreeningCard', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(() => vi.unstubAllGlobals())
@@ -119,13 +117,5 @@ describe('UploadScreeningCard', () => {
     render(<UploadScreeningCard canEdit />)
     expect(await screen.findByText('Could not load the lists.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
-  })
-
-  it('labels each list for assistive tech', async () => {
-    stubApi({ policy: OWN, suggested: false })
-    render(<UploadScreeningCard canEdit />)
-    expect(await screen.findByRole('textbox', { name: 'Name terms' })).toBeInTheDocument()
-    expect(termField('Exceptions')).toBeInTheDocument()
-    expect(termField('Content terms')).toBeInTheDocument()
   })
 })

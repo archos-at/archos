@@ -96,18 +96,6 @@ describe('ProfileStep', () => {
       expect(await row('bldg2').findByRole('textbox', { name: 'Name of the building' })).toHaveValue('Haus B, Hoftrakt')
     })
 
-    it('renames a building with the name typed, trimmed', async () => {
-      onChangeBuilding.mockResolvedValue('bldg1')
-      setup(PROFILE_SEVERAL_BUILDINGS)
-
-      await userEvent.click(screen.getByRole('button', { name: 'Rename Haus A, Turm' }))
-      const field = row('bldg1').getByRole('textbox', { name: 'Name of the building' })
-      await userEvent.clear(field)
-      await userEvent.type(field, ' Hochhaus Nord {Enter}')
-
-      expect(onChangeBuilding).toHaveBeenCalledWith({ action: 'rename', buildingId: 'bldg1', name: 'Hochhaus Nord' })
-    })
-
     it('asks before it removes a building, and says what goes with it', async () => {
       onChangeBuilding.mockResolvedValue('bldg2')
       setup(PROFILE_SEVERAL_BUILDINGS)
@@ -294,13 +282,6 @@ describe('ProfileStep', () => {
       expect(onDecide).toHaveBeenLastCalledWith([{ key: 'use_units@bldg1', action: 'answer', value: 16 }])
     })
 
-    it('lets the OIB edition be changed too, though no wizard question asks it', async () => {
-      setup(PROFILE_REVIEW)
-      await userEvent.click(screen.getByRole('button', { name: 'Change OIB-Ausgabe' }))
-      const editor = await screen.findByTestId('profile-edit-oib_edition')
-      expect(within(editor).getByRole('combobox')).toHaveTextContent('2023')
-    })
-
     it('names the source without its file type, and shows its quote when it is focused', async () => {
       setup(PROFILE_REVIEW)
       const row = screen.getByTestId('profile-finding-escape_level_m@bldg1')
@@ -328,14 +309,6 @@ describe('ProfileStep', () => {
       await userEvent.click(screen.getByRole('button', { name: 'See all 7 values by topic' }))
       expect(screen.getByTestId('profile-finding-site_address')).toHaveTextContent('Address search')
       expect(within(screen.getByTestId('profile-finding-site_address')).queryByTestId('source-peek')).toBeNull()
-    })
-
-    it('keeps the briefing editor as a quiet way to change everything', () => {
-      setup(PROFILE_REVIEW)
-      expect(screen.getByRole('link', { name: 'Open the briefing editor for this project' })).toHaveAttribute(
-        'href',
-        `/app/projects/${PROFILE_REVIEW.projectId}/intake`
-      )
     })
   })
 

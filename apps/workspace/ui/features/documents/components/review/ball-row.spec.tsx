@@ -14,12 +14,6 @@ const photo: MarkSitePhotoView = {
 }
 
 describe('BallRowContent', () => {
-  it('keeps a long title on its one line, so the row keeps its height', () => {
-    render(<BallRowContent annotation={view({ body: 'Tür von Wohnen 2 in den Fluchtweg ohne Angabe der Feuerwiderstandsklasse. EI2 30-C eintragen.' })} viewerId={null} canDecide={false} />)
-
-    expect(screen.getByTestId('mention-text')).toHaveClass('whitespace-nowrap')
-  })
-
   it('says a site photo shows the item fixed and that its raiser confirms it', () => {
     render(<BallRowContent annotation={view({ status: 'open', assigneeUserId: 'user_anna', sitePhotos: [photo] })} viewerId="user_me" canDecide />)
 

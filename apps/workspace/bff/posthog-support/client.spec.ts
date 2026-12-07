@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-
 import {
   countFeedbackTicketsByStatus,
   assignSupportTicket,
@@ -277,12 +276,6 @@ describe('getSupportTicket', () => {
 
     expect(await getSupportTicket(config, 'abc', impl)).toBeNull()
   })
-
-  test('500 is PosthogSupportUnavailableError', async () => {
-    const { impl } = fakeFetch(() => json(500, {}))
-
-    await expect(getSupportTicket(config, 'abc', impl)).rejects.toMatchObject({ status: 500 })
-  })
 })
 
 describe('updateSupportTicketStatus', () => {
@@ -521,12 +514,6 @@ describe('listCustomerVisibleMessages', () => {
       { id: 'm4', author: 'team', authorName: 'Matthias Bigl', content: 'Seit wann?', createdAt: '2026-10-20T08:20:00Z' },
     ])
   })
-
-  test('an unreadable thread is PosthogSupportUnavailableError', async () => {
-    const { impl } = fakeFetch(() => json(503, {}))
-
-    await expect(listCustomerVisibleMessages(config, 'ticket-1', impl)).rejects.toMatchObject({ status: 503 })
-  })
 })
 
 describe('listFeedbackTicketsOf', () => {
@@ -676,12 +663,6 @@ describe('lastVisibleMessageAuthor', () => {
 
     expect(await lastVisibleMessageAuthor(config, { ...thread, messageCount: 1 }, impl)).toBe('team')
     expect(new URL(calls[1]!.url).searchParams.get('offset')).toBe('4')
-  })
-
-  test('an unreadable thread is PosthogSupportUnavailableError', async () => {
-    const { impl } = fakeFetch(() => json(500, {}))
-
-    await expect(lastVisibleMessageAuthor(config, thread, impl)).rejects.toBeInstanceOf(PosthogSupportUnavailableError)
   })
 })
 

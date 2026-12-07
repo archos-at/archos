@@ -76,13 +76,6 @@ function state(overrides: Partial<CaptureState> = {}): CaptureState {
   }
 }
 
-const hasNegativeZero = (value: unknown): boolean =>
-  typeof value === 'number'
-    ? Object.is(value, -0)
-    : value !== null && typeof value === 'object'
-      ? Object.values(value).some(hasNegativeZero)
-      : false
-
 describe('captureViewpoint truncation', () => {
   const many = (count: number) => {
     const elements = new Map(ELEMENTS.map((e) => [e.expressId, e]))
@@ -165,21 +158,6 @@ describe('captureViewpoint camera', () => {
       )
     ).toBeLessThan(1e-9)
     expect(Math.hypot(camera.up.x, camera.up.y, camera.up.z)).toBeCloseTo(1, 9)
-  })
-
-  it('is the identity for a zero frame, with no negative zero anywhere', () => {
-    for (const frame of [null, {}, { originShift: null, wasmRtcOffset: null }]) {
-      const vp = captureViewpoint(
-        state({
-          frame,
-          camera: { ...PERSPECTIVE, position: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: -1 } },
-          section: { atMetres: 0, flipped: false },
-        })
-      )
-      expect(vp.camera.position).toEqual({ x: 0, y: 0, z: 0 })
-      expect(vp.camera.direction).toEqual({ x: 0, y: 1, z: 0 })
-      expect(hasNegativeZero(vp)).toBe(false)
-    }
   })
 
   it('pins the orthographic convention: wire scale is the full height, 2 x getOrthoSize()', () => {

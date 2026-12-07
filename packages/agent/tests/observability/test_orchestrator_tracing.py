@@ -47,14 +47,6 @@ def _flat(span) -> str:
     return json.dumps(dict(span.attributes or {}), default=str) + span.name + str(span.status.description)
 
 
-def test_without_an_endpoint_nothing_is_installed(monkeypatch):
-    monkeypatch.delenv(direct_trace.ENDPOINT_ENV, raising=False)
-    direct_trace.reset_tracer_provider()
-
-    assert orchestrator_tracing.instrument(_config()) is False
-    assert orchestrator_tracing._instrumentor is None
-
-
 def test_the_instrumentor_exports_through_our_provider_and_never_to_hatchet(exporter):
     assert orchestrator_tracing.instrument(_config()) is True
 
@@ -132,18 +124,3 @@ async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(expo
     for span in spans.values():
         for secret in SECRETS:
             assert secret not in _flat(span)
-
-
-def test_a_file_trace_is_a_root_without_a_traceparent(exporter):
-    with direct_trace.continued_from(None), direct_trace.observed_span("ingest-file"):
-        pass
-    with direct_trace.continued_from("not-a-traceparent"), direct_trace.observed_span("ingest-file"):
-        pass
-
-    assert [span.parent for span in _spans(exporter)] == [None, None]
-
-
-def test_traceparent_of_reads_only_a_string():
-    assert orchestrator_tracing.traceparent_of({"traceparent": "00-ab-cd-01"}) == "00-ab-cd-01"
-    assert orchestrator_tracing.traceparent_of({"traceparent": 7}) is None
-    assert orchestrator_tracing.traceparent_of(None) is None

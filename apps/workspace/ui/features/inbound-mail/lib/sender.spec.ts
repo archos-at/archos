@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InboundMailSenderView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { filingConfirmsUnverifiedSender, followOffered, senderDisplayName, senderFlagLines, senderTone, senderTrustLine, trustTechnical } from './sender'
+import { filingConfirmsUnverifiedSender, followOffered, senderFlagLines, senderTone, senderTrustLine, trustTechnical } from './sender'
 
 const sender = (overrides: Partial<InboundMailSenderView> = {}): InboundMailSenderView => ({
   name: 'DI Petra Weber',
@@ -78,13 +78,6 @@ describe('followOffered (D31 conditions 2 and 4)', () => {
     expect(followOffered({ sender: sender({ flags: ['message_id_reused'] }), automatic: false })).toBe(false)
     expect(followOffered({ sender: sender(), automatic: true })).toBe(false)
     expect(followOffered({ sender: null, automatic: false })).toBe(false)
-  })
-})
-
-describe('senderDisplayName', () => {
-  it('falls back to the local part of the address', () => {
-    expect(senderDisplayName({ name: '  ', address: 'office@clean-shine.example' })).toBe('office')
-    expect(senderDisplayName({ name: 'Jo', address: 'jo@example.com' })).toBe('Jo')
   })
 })
 

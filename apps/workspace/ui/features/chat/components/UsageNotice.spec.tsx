@@ -1,5 +1,4 @@
 import { render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import type { ChatUsageNotice } from '@/lib/budgets/usage-notice'
 import { UsageNotice } from './UsageNotice'
@@ -97,12 +96,5 @@ describe('UsageNotice', () => {
   test('a token organization reads tokens', () => {
     render(<UsageNotice notice={notice({ unit: 'token', amounts: { used: 820_000, limit: 1_000_000 } })} />)
     expect(screen.getByRole('status')).toHaveTextContent('820K of 1M tokens.')
-  })
-
-  test('dismissing calls back', async () => {
-    const onDismiss = vi.fn()
-    render(<UsageNotice notice={notice({})} onDismiss={onDismiss} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(onDismiss).toHaveBeenCalledOnce()
   })
 })

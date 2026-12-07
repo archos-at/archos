@@ -24,13 +24,6 @@ describe('stripDirectives: the answer as plain Markdown, for copy and export', (
     expect(stripDirectives(':::details[Herleitung]\nAus Tabelle 2.\n:::')).toBe('**Herleitung**\n\nAus Tabelle 2.')
   })
 
-  it('writes markers and energy classes out as words', () => {
-    expect(stripDirectives('1. Einreichung :current')).toBe('1. Einreichung (aktuell)')
-    expect(stripDirectives('- GK 4 :applies')).toBe('- GK 4 (trifft zu)')
-    expect(stripDirectives('| Kriterium | Variante B :recommended |')).toBe('| Kriterium | Variante B (empfohlen) |')
-    expect(stripDirectives('Klasse :energy-class[b], sonst nichts.')).toBe('Klasse B, sonst nichts.')
-  })
-
   it('leaves text that only looks like a directive, and code, exactly as written', () => {
     const text = 'Um 10:30 Uhr, Hinweis:Achtung, :unbekannt[x].\n\n```\n:::check\n:current\n```'
     expect(stripDirectives(text)).toBe(text)

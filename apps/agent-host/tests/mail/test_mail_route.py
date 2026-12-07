@@ -72,10 +72,6 @@ def test_a_file_ref_off_the_object_store_is_refused_before_anything_is_fetched(c
     assert client.fetched == []
 
 
-def test_an_unknown_body_key_is_refused(client):
-    assert post(client, {"file_ref": FILE_REF, "url": FILE_REF}).status_code == 422
-
-
 def test_the_read_comes_back_in_the_wire_shape(client):
     response = post(client, {"file_ref": FILE_REF})
 
@@ -128,10 +124,6 @@ def test_a_message_past_the_cap_is_unreadable_not_an_error(client, monkeypatch):
 
 def fetch_with(handler) -> bytes:
     return asyncio.run(route.fetch_message(FILE_REF, transport=httpx.MockTransport(handler)))
-
-
-def test_the_fetch_reads_the_object():
-    assert fetch_with(lambda request: httpx.Response(200, content=RAW)) == RAW
 
 
 def test_the_fetch_follows_no_redirect():

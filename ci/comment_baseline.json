@@ -34,7 +34,6 @@
   "apps/workspace/bff/proxy/ws-upgrade-headers.js": 31,
   "apps/workspace/bff/turns/turn-headers.js": 19,
   "apps/workspace/eslint-rules/card-type-scale.mjs": 47,
-  "apps/workspace/eslint-rules/card-type-scale.spec.mjs": 6,
   "apps/workspace/eslint-rules/global-cache-keys.mjs": 20,
   "apps/workspace/eslint-rules/index.mjs": 8,
   "apps/workspace/eslint-rules/lint-config.spec.mjs": 18,

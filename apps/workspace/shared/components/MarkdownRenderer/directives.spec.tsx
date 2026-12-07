@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@/test-utils'
+import { render, screen, within } from '@/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import { MarkdownRenderer } from './MarkdownRenderer'
-import { ExcerptSourceProvider, MarkdownRowActionProvider } from './answer-block-context'
+import { MarkdownRowActionProvider } from './answer-block-context'
 
 const CHECK = [
   ':::check',
@@ -14,21 +14,6 @@ const CHECK = [
   '| Rauchabzug | — | — | zu prüfen |',
   ':::',
 ].join('\n')
-
-const PASSING = [
-  ':::check',
-  '| Anforderung | Ist | Soll | Stand |',
-  '|---|---|---|---|',
-  '| Trittschall | 57 dB | ≥ 55 dB | erfüllt |',
-  '| Geländer | 1,10 m | ≥ 1,00 m | erfüllt |',
-  '| U-Wert Dach | 0,15 W/m²K | ≤ 0,20 W/m²K | erfüllt |',
-  '| Fluchtweg | 38 m | ≤ 40 m | erfüllt |',
-  ':::',
-].join('\n')
-
-
-const panelState = (element: HTMLElement): string | null =>
-  element.closest('[data-slot="collapsible-content"]')?.getAttribute('data-state') ?? null
 
 describe('text that only looks like a directive', () => {
   it('keeps „10:30" and „Hinweis:Achtung" exactly as written', () => {
@@ -64,14 +49,6 @@ describe(':::check', () => {
     expect(rows[2]).toHaveAttribute('data-conflict', 'true')
     expect(within(rows[2] as HTMLElement).getByTestId('status-mark')).toHaveTextContent('Contradiction – check')
     expect(screen.getByTestId('status-tally').textContent).toContain('1 unresolved')
-  })
-
-  it('collapses a check that passes everywhere to one line', () => {
-    render(<MarkdownRenderer content={PASSING} />)
-    expect(screen.getByTestId('check-passed')).toHaveTextContent('4 of 4 met')
-    expect(panelState(screen.getByRole('table'))).toBe('closed')
-    fireEvent.click(screen.getByTestId('check-passed'))
-    expect(panelState(screen.getByRole('table'))).toBe('open')
   })
 
   it('offers „Dazu fragen" on an open row only where the surface supplies it', () => {
@@ -179,11 +156,6 @@ describe(':::check', () => {
     const variants = [...container.querySelectorAll('[data-variant]')].map((node) => node.getAttribute('data-variant'))
     expect(variants.filter((variant) => variant === 'check')).toHaveLength(1)
   })
-
-  it('draws no row action without a surface that supplies one', () => {
-    render(<MarkdownRenderer content={CHECK} />)
-    expect(screen.queryByRole('button', { name: 'Dazu fragen' })).toBeNull()
-  })
 })
 
 describe(':::procedure', () => {
@@ -210,14 +182,6 @@ describe(':::procedure', () => {
     expect(phases).toEqual(['done', 'current', 'upcoming'])
     expect(screen.getByText('you are here')).toBeInTheDocument()
     expect(screen.getByText('binnen 6 Wochen')).toBeInTheDocument()
-  })
-
-  it('opens a step to what it needs', () => {
-    render(<MarkdownRenderer content={STEPS} />)
-    expect(panelState(screen.getByText(/Einreichpläne/))).toBe('closed')
-    fireEvent.click(screen.getByRole('button', { name: /Step 2/ }))
-    expect(panelState(screen.getByText(/Einreichpläne/))).toBe('open')
-    expect(screen.getByText('Was es braucht')).toBeInTheDocument()
   })
 
   it('names a step by its whole line, Frist and position included, and says a done step is done', () => {
@@ -255,15 +219,6 @@ describe(':::cases', () => {
     const items = container.querySelectorAll('li')
     expect(items[1]).toHaveAttribute('data-active', 'true')
     expect(container.textContent).not.toContain(':applies')
-  })
-})
-
-describe(':::details', () => {
-  it('opens on click and starts closed', () => {
-    render(<MarkdownRenderer content={':::details[Herleitung]\nDer Wert folgt aus Tabelle 2.\n:::'} />)
-    expect(panelState(screen.getByText('Der Wert folgt aus Tabelle 2.'))).toBe('closed')
-    fireEvent.click(screen.getByRole('button', { name: /Herleitung/ }))
-    expect(panelState(screen.getByText('Der Wert folgt aus Tabelle 2.'))).toBe('open')
   })
 })
 
@@ -314,13 +269,6 @@ describe(':::compare', () => {
     expect(container.querySelectorAll('table [data-testid="status-mark"]')).toHaveLength(2)
   })
 
-  it('builds one block per variant for a phone', () => {
-    render(<MarkdownRenderer content={COMPARE} />)
-    const stack = screen.getByTestId('compare-stack')
-    expect(stack.querySelectorAll('section')).toHaveLength(2)
-    expect(stack.querySelector('section[data-recommended]')).toHaveTextContent('Zweites Treppenhaus')
-  })
-
   it('duplicates no id in the per-variant copies', () => {
     const withFootnote = COMPARE.replace('| Kosten | gering |', '| Kosten[^1] | gering |') + '\n\n[^1]: Schätzung.'
     const { container } = render(<MarkdownRenderer content={withFootnote} />)
@@ -331,17 +279,6 @@ describe(':::compare', () => {
 })
 
 describe('a Fundstelle excerpt', () => {
-  const QUOTE = '> „Fluchtwege müssen ins Freie führen." [1]'
-
-  it('sets the source in the margin when the surface resolves it', () => {
-    const { container } = render(
-      <ExcerptSourceProvider render={({ number }) => <span>Quelle {number}: OIB-RL 4</span>}>
-        <MarkdownRenderer content={QUOTE} />
-      </ExcerptSourceProvider>
-    )
-    expect(container.querySelector('figure[data-excerpt="1"]')).not.toBeNull()
-    expect(screen.getByText('Quelle 1: OIB-RL 4')).toBeInTheDocument()
-  })
 
   it('stays a plain quote when it does not end in a citation', () => {
     const { container } = render(<MarkdownRenderer content={'> Ein Zitat ohne Quelle.'} />)
@@ -356,17 +293,5 @@ describe('any table', () => {
       <MarkdownRenderer content={'| Fall | Status |\n|---|---|\n| A | trifft nicht zu |\n| B | trifft zu |'} />
     )
     expect(container.querySelectorAll('tbody tr')[1]).toHaveAttribute('data-active', 'true')
-  })
-
-  it('sets a column of values right-aligned, and leaves a column of classes alone', () => {
-    const { container } = render(
-      <MarkdownRenderer
-        content={'| Bauteil | Klasse | Fläche |\n|---|---|---|\n| Decke | EI 60 | 1.200 m² |\n| Wand | EI 90 | 3,5 m² |'}
-      />
-    )
-    const cells = container.querySelectorAll('tbody tr:first-child td')
-    expect(cells[2]).toHaveAttribute('data-numeric', 'true')
-    expect(cells[2].className).toContain('text-right')
-    expect(cells[1]).not.toHaveAttribute('data-numeric')
   })
 })

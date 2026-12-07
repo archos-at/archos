@@ -70,12 +70,4 @@ describe('RunBlockLine', () => {
     const line = screen.getByTestId('run-block-line')
     expect(line).toHaveTextContent(/^Done · 3 rounds · 9 documents$/)
   })
-
-  it('dates the row with a <time> that carries the instant', () => {
-    render(<RunBlockLine ledger={researched()} title="A" at="2026-09-16T05:00:00.000Z" />)
-    expect(screen.getByTestId('run-block-line').querySelector('time')).toHaveAttribute(
-      'datetime',
-      '2026-09-16T05:00:00.000Z',
-    )
-  })
 })

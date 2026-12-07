@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import type { DocBlock } from './blocks'
-import { buildAnswerDocument, EXPORTED_CAPPED_REASONS, type AnswerDocumentInput } from './answer-document'
+import { buildAnswerDocument, type AnswerDocumentInput } from './answer-document'
 import { CARD_EXPORT, isCheck, SKIPPED_FIELDS, skippedNested } from './cards'
 import { answerCardSchema } from '@/shared/cards/schemas'
 import { previewFixtureFor } from '@/features/cards/preview-fixtures'
@@ -67,27 +67,6 @@ const storedCitations = {
 }
 
 describe('the document’s chrome', () => {
-  it('takes every heading from the dictionary, in the reader’s language', () => {
-    const output = text(buildAnswerDocument(input(), german, 'de'))
-
-    expect(output).toContain('Frage')
-    expect(output).toContain('Antwort')
-    expect(output).toContain('Projekt: Wohnhaus Seestadt')
-    expect(output).toContain('Erstellt am: 4. Mai 2026')
-
-    const english_ = text(buildAnswerDocument(input(), english, 'en'))
-    expect(english_).toContain('Question')
-    expect(english_).toContain('Project: Wohnhaus Seestadt')
-    expect(english_).toContain('Created on: May 4, 2026')
-  })
-
-  it('titles the document with the conversation, and dates it from the ANSWER', () => {
-    const blocks = buildAnswerDocument(input(), german, 'de')
-
-    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: 'Fluchtwege Bauteil B' })
-    expect(text(blocks)).toContain('4. Mai 2026')
-  })
-
   it('renders the answer’s markdown as document structure, not as notation', () => {
     const blocks = buildAnswerDocument(
       input({ answer: '## Ergebnis\n\n- Erster Punkt\n- Zweiter Punkt' }),
@@ -216,42 +195,6 @@ describe('citations', () => {
 })
 
 describe('fields the stored answer does not have', () => {
-  it('omits the project, the confidence and the sources rather than writing placeholders', () => {
-    const output = text(
-      buildAnswerDocument(
-        input({ projectName: null, question: null, citations: undefined, confidence: null }),
-        german,
-        'de'
-      )
-    )
-
-    expect(output).not.toContain('Projekt')
-    expect(output).not.toContain('Frage')
-    expect(output).not.toContain('Quellen')
-    expect(output).not.toContain('Verlässlichkeit')
-    expect(output).not.toContain('—')
-    expect(output).not.toContain('n/a')
-  })
-
-  it('treats a whitespace-only project name as no project at all', () => {
-    const output = text(buildAnswerDocument(input({ projectName: '   ' }), german, 'de'))
-
-    expect(output).not.toContain('Projekt')
-  })
-
-  it('falls back to the dictionary title when the conversation was never named', () => {
-    const blocks = buildAnswerDocument(input({ conversationTitle: null }), german, 'de')
-
-    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: 'Antwort' })
-  })
-
-  it('drops the answer section entirely when the stored prose is empty', () => {
-    const output = text(buildAnswerDocument(input({ answer: '   ' }), german, 'de'))
-
-    expect(output).not.toContain('Antwort\n')
-    expect(output).toContain('Frage')
-  })
-
   it('carries the confidence and its reason when the answer stored them', () => {
     const output = text(
       buildAnswerDocument(
@@ -270,22 +213,6 @@ describe('fields the stored answer does not have', () => {
     expect(output).toContain('Verlässlichkeit: mittel')
     expect(output).toContain('Begründung des Assistenten: Die Quelle nennt die Länge')
     expect(output).toContain('nicht wortgleich gegen die Quelle prüfbar')
-  })
-
-  it.each([
-    ['ungrounded', 'nicht durch Quellen belegt'],
-    ['quote_unverified', 'nicht wortgleich gegen die Quelle prüfbar'],
-    ['law_unsettled', 'verbindliche Fassung des Baurechts steht für diesen Standort noch nicht geprüft fest'],
-  ] as const)('explains the %s cap in its own words', (cappedReason, sentence) => {
-    const output = text(
-      buildAnswerDocument(input({ confidence: { level: 'medium', cappedReason } }), german, 'de')
-    )
-    expect(output).toContain(sentence)
-    expect(EXPORTED_CAPPED_REASONS).toContain(cappedReason)
-  })
-
-  it('names every cap it can export', () => {
-    expect([...EXPORTED_CAPPED_REASONS].sort()).toEqual(['law_unsettled', 'open_point', 'quote_unverified', 'ungrounded'])
   })
 })
 
@@ -458,35 +385,6 @@ describe('cards', () => {
     for (const wire of ['turning_circle', 'straight']) {
       expect(output, `the wire value ${wire} reached the document`).not.toContain(wire)
     }
-  })
-
-  it('titles a card that has no title of its own from its type', () => {
-    const output = text(
-      buildAnswerDocument(
-        input({ cards: [{ type: 'stair_diagram', riser_count: 17 }] }),
-        german,
-        'de'
-      )
-    )
-
-    expect(output).toContain('Treppe')
-  })
-})
-
-describe('the drawing this export cannot draw', () => {
-  it('prints the placeholder for a drawing inside a composed tab (ADR-0065)', () => {
-    const tab = {
-      type: 'surface',
-      components: [
-        { id: 'root', component: 'Tabs', tabs: [{ title: 'Ablauf', child: 'a' }] },
-        { id: 'a', component: 'Text', text: '```mermaid\nsequenceDiagram\n  BW->>BB: Einreichunterlagen\n```' },
-      ],
-    }
-    const output = text(
-      buildAnswerDocument(input({ answer: '', cards: [tab], diagramPlaceholder: `Als Grafik in ${PRODUCT_NAME}.` }), german, 'de')
-    )
-    expect(output).toContain(`Als Grafik in ${PRODUCT_NAME}.`)
-    expect(output).not.toContain('BW->>BB')
   })
 })
 

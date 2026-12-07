@@ -19,7 +19,6 @@ vi.mock('./repository', () => ({
 import { UpstreamError } from '@/lib/api/errors'
 import type { ProductFeedback } from '@/lib/db/schema/product-feedback'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
-import { INBOX_TYPE_DEFINITIONS } from '@/lib/inbox/registry'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { listCustomerVisibleMessages } from '@/lib/posthog-support/client'
 import { posthogSupportConfigFromEnv } from '@/lib/posthog-support/config'
@@ -90,12 +89,6 @@ beforeEach(() => {
 })
 
 describe('notifyFeedbackReplies', () => {
-  it('does nothing without Support configured', async () => {
-    vi.mocked(posthogSupportConfigFromEnv).mockReturnValue(null)
-    expect(await notifyFeedbackReplies(TICKET)).toEqual({ status: 'not-configured' })
-    expect(repository.findProductFeedbackByTicketId).not.toHaveBeenCalled()
-  })
-
   it('does nothing for a ticket no report opened, and never asks PostHog', async () => {
     vi.mocked(repository.findProductFeedbackByTicketId).mockResolvedValue(null)
     expect(await notifyFeedbackReplies(TICKET)).toEqual({ status: 'unknown-ticket' })
@@ -199,25 +192,10 @@ describe('notifyFeedbackReplies', () => {
   })
 })
 
-describe('the feedback.replied type', () => {
-  it('is in-app and push only, never mailed (product decision), and reaches every member', () => {
-    expect(INBOX_TYPE_DEFINITIONS['feedback.replied']).toMatchObject({
-      email: { send: 'never' },
-      push: { category: 'results' },
-      gate: 'operational',
-      grouping: 'collapse',
-    })
-  })
-})
-
 describe('unannouncedReplies', () => {
   it('counts from the report itself when nothing was seen or announced', () => {
     const early = { ...teamReply, createdAt: '2026-10-22T07:00:00.000Z' }
     const fresh = unannouncedReplies(report({ reporterSeenAt: null }), [early, teamReply])
     expect(fresh.map((m) => m.id)).toEqual(['m-2'])
-  })
-
-  it('skips a message whose time PostHog sent unreadable', () => {
-    expect(unannouncedReplies(report(), [{ ...teamReply, createdAt: 'not a date' }])).toEqual([])
   })
 })

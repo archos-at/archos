@@ -58,10 +58,4 @@ describe('JOB_HANDLERS.project_intake_read', () => {
     expect(await JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload, attempts: 1 })).toMatchObject({ done: true })
     expect(runIntakeReadSlice).not.toHaveBeenCalled()
   })
-
-  it('refuses a payload that does not parse, so the queue counts a failed attempt', async () => {
-    await expect(
-      JOB_HANDLERS.project_intake_read({ organizationId: 'org-1', payload: { projectId: 'nope' }, attempts: 1 })
-    ).rejects.toThrow()
-  })
 })

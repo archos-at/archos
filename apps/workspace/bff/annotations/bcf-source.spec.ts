@@ -34,12 +34,6 @@ beforeEach(() => {
 })
 
 describe('the BCF file an import brings onto a model', () => {
-  it('passes an upload through untouched, reading no document', async () => {
-    const upload = { name: 'clash.bcfzip', bytes: new Uint8Array([1]) }
-    await expect(bcfBytesOf(session, model, upload, MAX)).resolves.toBe(upload)
-    expect(getAccessibleDocument).not.toHaveBeenCalled()
-  })
-
   it('reads a document of the model’s project with the caller’s own read right, by its name and stored bytes', async () => {
     const read = await bcfBytesOf(session, model, { sourceDocumentId: 'bcf-1' }, MAX)
 

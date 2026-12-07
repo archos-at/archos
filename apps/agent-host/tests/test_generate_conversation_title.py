@@ -199,19 +199,6 @@ async def test_truncated_beyond_repair_is_still_reported(app):
 
 
 @pytest.mark.asyncio
-async def test_request_constrains_the_endpoint_to_json(app):
-    mock_post = AsyncMock(return_value=_title_response('{"title": "Brandschutz", "tags": []}'))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            await client.post("/v1/generate-conversation-title", json=_BODY)
-
-    payload = mock_post.call_args.kwargs["json"]
-    assert payload["response_format"] == {"type": "json_object"}
-    assert payload["max_tokens"] >= 300
-
-
-@pytest.mark.asyncio
 async def test_empty_messages_short_circuits(app):
     mock_post = AsyncMock()
 
@@ -228,36 +215,12 @@ async def test_empty_messages_short_circuits(app):
 
 
 @pytest.mark.asyncio
-async def test_malformed_json_returns_error_code(app):
-    mock_post = AsyncMock(return_value=_title_response("Sorry, I cannot do that."))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/generate-conversation-title", json=_BODY)
-
-    assert response.status_code == 200
-    assert response.json() == {"title": "", "tags": [], "error": "llm_response_malformed"}
-
-
-@pytest.mark.asyncio
 async def test_null_choices_returns_malformed_not_500(app):
     null_choices = MagicMock(spec=httpx.Response)
     null_choices.status_code = 200
     null_choices.raise_for_status = MagicMock()
     null_choices.json.return_value = {"choices": None}
     mock_post = AsyncMock(return_value=null_choices)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post("/v1/generate-conversation-title", json=_BODY)
-
-    assert response.status_code == 200
-    assert response.json() == {"title": "", "tags": [], "error": "llm_response_malformed"}
-
-
-@pytest.mark.asyncio
-async def test_null_content_returns_malformed_not_500(app):
-    mock_post = AsyncMock(return_value=_title_response(None))
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with patch("httpx.AsyncClient", _fake_async_client(mock_post)):

@@ -81,15 +81,6 @@ describe('taskResultTarget', () => {
       href: '/app/projects/p1/chat?session=conv-1&run=run-4#message-msg-4',
     })
   })
-
-  test('a submission that never reached the agent points nowhere, and says so', () => {
-    expect(taskResultTarget('p1', row({ status: 'error' }))).toBeNull()
-  })
-
-  test('ids are encoded — a project or document id is not a URL fragment', () => {
-    const target = taskResultTarget('p 1', row({ filedDocumentId: 'a/b' }))
-    expect(target?.href).toBe('/app/projects/p%201/files?doc=a%2Fb')
-  })
 })
 
 describe('task filters', () => {

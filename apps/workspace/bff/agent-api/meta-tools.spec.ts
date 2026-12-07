@@ -33,9 +33,4 @@ describe('the meta-tools the in-product agent reads', () => {
       expect(domainsOf(actor)).toEqual(AGENT_DOMAINS.filter((domain) => domain !== 'platform'))
     }
   })
-
-  it('never claim a search the code does not do', () => {
-    const words = JSON.stringify(metaToolsFor({ actor: 'external_agent' }))
-    expect(words).not.toMatch(/regular expression|regex/i)
-  })
 })

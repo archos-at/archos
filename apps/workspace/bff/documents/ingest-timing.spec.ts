@@ -34,10 +34,4 @@ describe('timingOf', () => {
     expect(timing.stageSeconds).toEqual({ text: 1.2, vision: 25.4, dossier: 3 })
     expect(timing.reading).toEqual({ pages: 40, pagesFullyRead: 38, pagesNotRead: 2, pagesOverRenderCap: 0, rastersOverCap: 7 })
   })
-
-  it('reads nothing from metadata that is missing or not an object', () => {
-    for (const metadata of [undefined, null, 'x', [1], { stage_seconds: 'x', coverage: [2] }]) {
-      expect(timingOf({ metadata })).toMatchObject({ stageSeconds: {}, reading: {} })
-    }
-  })
 })

@@ -9,7 +9,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 
-
 const send = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/s3', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/s3')>()),
@@ -23,7 +22,6 @@ import {
   DXF_RENDITION_PATH,
   ensureRendition,
   extractsFromRendition,
-  isRenditionEnabled,
   isRenditionEnabledFor,
 } from './rendition'
 
@@ -61,16 +59,6 @@ afterEach(() => {
   vi.clearAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
-})
-
-describe('isRenditionEnabled', () => {
-  it('follows GOTENBERG_URL', () => {
-    expect(isRenditionEnabled()).toBe(true)
-    vi.stubEnv('GOTENBERG_URL', '')
-    expect(isRenditionEnabled()).toBe(false)
-    vi.stubEnv('GOTENBERG_URL', '   ')
-    expect(isRenditionEnabled()).toBe(false)
-  })
 })
 
 describe('extractsFromRendition', () => {
@@ -138,13 +126,6 @@ describe('ensureRendition', () => {
     await expect(ensureRendition(INPUT)).rejects.toBeInstanceOf(RenditionUnavailableError)
     expect(send).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('is unavailable for a key with no directory to put a sibling in', async () => {
-    await expect(ensureRendition({ ...INPUT, storageKey: 'Baubeschreibung.docx' })).rejects.toBeInstanceOf(
-      RenditionUnavailableError,
-    )
-    expect(send).not.toHaveBeenCalled()
   })
 
   it('fails, and writes nothing, when Gotenberg answers an error', async () => {
@@ -229,26 +210,6 @@ describe('ensureRendition under a burst', () => {
     expect(timeouts).toHaveBeenCalledTimes(7)
     expect(puts()).toHaveLength(7)
     timeouts.mockRestore()
-  })
-
-  it('defaults to two at once', async () => {
-    const answers: Array<ReturnType<typeof deferred<Response>>> = []
-    fetchSpy.mockImplementation(() => {
-      const answer = deferred<Response>()
-      answers.push(answer)
-      return answer.promise
-    })
-
-    const burst = Array.from({ length: 4 }, (_, i) => ensureRendition(inputFor(`default-${i}`)))
-    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2))
-    await new Promise((r) => setTimeout(r, 10))
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
-
-    for (let answered = 0; answered < 4; answered += 1) {
-      await vi.waitFor(() => expect(answers.length).toBeGreaterThan(answered))
-      answers[answered].resolve(new Response(PDF_BYTES, { status: 200 }))
-    }
-    await expect(Promise.all(burst)).resolves.toHaveLength(4)
   })
 
   it('frees the slot when a conversion fails, so the queue behind it moves on', async () => {

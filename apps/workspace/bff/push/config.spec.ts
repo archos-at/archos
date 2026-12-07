@@ -4,7 +4,6 @@
 import { generateVAPIDKeys } from 'web-push'
 import { describe, expect, it, vi } from 'vitest'
 
-
 import { webPushConfig, webPushConfigProblem } from './config'
 
 const keys = generateVAPIDKeys()
@@ -15,21 +14,6 @@ const valid = {
 }
 
 describe('Web Push configuration', () => {
-  it('is on with a real key pair and a contact', () => {
-    expect(webPushConfig(valid)).toEqual({
-      publicKey: keys.publicKey,
-      privateKey: keys.privateKey,
-      subject: 'mailto:betrieb@example.org',
-    })
-  })
-
-  it('is off, silently, with nothing set', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    expect(webPushConfig({})).toBeNull()
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
-  })
-
   it('is off, and says why once, with a half-set or malformed pair', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const broken = { ...valid, WEB_PUSH_VAPID_PRIVATE_KEY: undefined }

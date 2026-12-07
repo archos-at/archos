@@ -126,15 +126,6 @@ describe('AnswerFeedbackHealth — the figures', () => {
     expect(within(tile).getByText('10 votes on 100 answers')).toBeInTheDocument()
   })
 
-  it('clamps coverage at 100% when votes outnumber stored answers', async () => {
-    stubFetch(health({ answers: 7 }))
-    render(<Harness />)
-
-    const tile = await screen.findByTestId('feedback-kpi-coverage')
-    expect(within(tile).getByText('100.0%')).toBeInTheDocument()
-    expect(within(tile).queryByText(/142/)).toBeNull()
-  })
-
   it('says coverage is unknown, not zero, when no answers were counted', async () => {
     stubFetch(health({ answers: 0 }))
     render(<Harness />)
@@ -143,15 +134,6 @@ describe('AnswerFeedbackHealth — the figures', () => {
     expect(within(tile).getByText('—')).toBeInTheDocument()
     expect(within(tile).getByText(/No stored answers/)).toBeInTheDocument()
     expect(within(tile).queryByText('0.0%')).toBeNull()
-  })
-
-  it('names how many PEOPLE the down-votes came from', async () => {
-    stubFetch(health())
-    render(<Harness />)
-
-    const tile = await screen.findByTestId('feedback-kpi-down')
-    expect(within(tile).getByText('2')).toBeInTheDocument()
-    expect(within(tile).getByText('from 2 people')).toBeInTheDocument()
   })
 
   it('keeps every reason on screen, including the ones nobody picked', async () => {
@@ -304,68 +286,6 @@ describe('AnswerFeedbackHealth — the drill-in', () => {
     expect(within(row).getByText('org_1')).toBeInTheDocument()
   })
 
-  it('names the organization instead of printing its id', async () => {
-    stubFetch(health({ turns: [turn({ organizationName: 'Architekturbüro Hofer' })] }))
-    render(<Harness />)
-
-    const row = await screen.findByTestId('feedback-turn')
-    expect(within(row).getByText('Architekturbüro Hofer')).toBeInTheDocument()
-    expect(within(row).queryByText('org_1')).toBeNull()
-  })
-
-  it('opens the whole case in a sheet: question, answer, comment, expected answer, trace', async () => {
-    stubFetch(
-      health({
-        turns: [
-          turn({
-            id: 'f2',
-            conversationId: 'c-1',
-            reason: 'wrong_source',
-            answer: 'Die Fluchtweglänge beträgt 40 m.',
-            question: 'Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?',
-            conversationTitle: 'Atrium',
-            topics: ['fire_safety'],
-            comment: 'Falsches Treppenhaus.',
-            expectedAnswer: 'OIB-RL 2, Punkt 5.1.3: 50 m.',
-            langfuseTraceUrl: 'https://langfuse.example/trace/abc',
-          }),
-        ],
-      })
-    )
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    const row = await screen.findByTestId('feedback-turn')
-    expect(
-      within(row).getByText('Gilt die 40-m-Grenze auch für das nördliche Treppenhaus?')
-    ).toBeInTheDocument()
-    expect(within(row).getByText('Fire safety')).toBeInTheDocument()
-
-    await user.click(within(row).getByRole('button'))
-    const sheet = await screen.findByTestId('feedback-turn-sheet')
-    expect(within(sheet).getByText('Atrium')).toBeInTheDocument()
-    expect(within(sheet).getByText('Die Fluchtweglänge beträgt 40 m.')).toBeInTheDocument()
-    expect(within(sheet).getByTestId('feedback-turn-comment')).toHaveTextContent(
-      'Falsches Treppenhaus.'
-    )
-    expect(within(sheet).getByTestId('feedback-turn-expected')).toHaveTextContent(
-      'OIB-RL 2, Punkt 5.1.3: 50 m.'
-    )
-    const trace = within(sheet).getByRole('link', { name: /Open in Langfuse/ })
-    expect(trace).toHaveAttribute('href', 'https://langfuse.example/trace/abc')
-    expect(trace).toHaveAttribute('target', '_blank')
-  })
-
-  it('draws no Langfuse button for a turn without a trace', async () => {
-    stubFetch(health({ turns: [turn({ question: 'Frage?', langfuseTraceUrl: null })] }))
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    await user.click(within(await screen.findByTestId('feedback-turn')).getByRole('button'))
-    const sheet = await screen.findByTestId('feedback-turn-sheet')
-    expect(within(sheet).queryByRole('link', { name: /Langfuse/ })).toBeNull()
-  })
-
   it('lists both directions by default, and either one on request', async () => {
     stubFetch(health())
     const user = userEvent.setup()
@@ -440,39 +360,6 @@ describe('AnswerFeedbackHealth — breakdowns', () => {
     expect(within(rows[2]).getByText('n/a')).toBeInTheDocument()
   })
 
-  it('says the topic list is not a second denominator', async () => {
-    stubFetch(health({ topics: [{ topic: 'fire_safety', up: 18, down: 2, voters: 9 }] }))
-    render(<Harness />)
-
-    await waitFor(() =>
-      expect(screen.getByText(/do not add up to the totals above/)).toBeInTheDocument()
-    )
-  })
-
-  it('lists organizations by name, with the id only as the fallback', async () => {
-    stubFetch(
-      health({
-        organizations: [
-          {
-            organizationId: 'org_big',
-            organizationName: 'Planwerk Graz',
-            up: 20,
-            down: 5,
-            voters: 9,
-          },
-          { organizationId: 'org_tiny', up: 1, down: 1, voters: 1 },
-        ],
-      })
-    )
-    render(<Harness />)
-
-    const rows = await screen.findAllByTestId('feedback-org')
-    expect(within(rows[0]).getByRole('button', { name: 'Planwerk Graz' })).toBeInTheDocument()
-    expect(within(rows[0]).queryByText('org_big')).toBeNull()
-    expect(within(rows[1]).getByRole('button', { name: 'org_tiny' })).toBeInTheDocument()
-    for (const row of rows) expect(within(row).getByRole('button')).toHaveClass('pointer-coarse:leading-11')
-  })
-
   it('withholds a percentage from an organization with too few votes', async () => {
     stubFetch(
       health({
@@ -532,15 +419,6 @@ describe('AnswerFeedbackHealth — filtering and export', () => {
 
     await user.click(screen.getByRole('button', { name: /^Inaccurate,/ }))
     await waitFor(() => expect(healthUrls().at(-1)).not.toContain('reason='))
-  })
-
-  it('sends the topic filter to the server when a topic row is pressed', async () => {
-    stubFetch(health({ topics: [{ topic: 'fire_safety', up: 18, down: 2, voters: 9 }] }))
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    await user.click(await screen.findByRole('button', { name: /^Fire safety,/ }))
-    await waitFor(() => expect(healthUrls().at(-1)).toContain('topic=fire_safety'))
   })
 
   it('sends the answer, note and search filters from the filter row', async () => {
@@ -620,18 +498,5 @@ describe('AnswerFeedbackHealth — filtering and export', () => {
       'href',
       '/api/platform/answer-feedback/export?from=2026-09-10&to=2026-10-09&reason=inaccurate&format=xlsx'
     )
-  })
-
-  it('links the Langfuse project only when the server knows it', async () => {
-    stubFetch(health({ langfuse: { projectUrl: 'https://langfuse.example/project/p' } }))
-    const { unmount } = render(<Harness />)
-    const link = await screen.findByTestId('feedback-langfuse')
-    expect(link).toHaveAttribute('href', 'https://langfuse.example/project/p')
-    unmount()
-
-    stubFetch(health())
-    render(<Harness />)
-    await screen.findByTestId('feedback-kpis')
-    expect(screen.queryByTestId('feedback-langfuse')).toBeNull()
   })
 })

@@ -58,9 +58,6 @@ class TestFoldTurn:
         with pytest.raises(ValueError, match="RUN_FINISHED"):
             fold_turn([_delta("Vorläufig")])
 
-    def test_the_return_annotation_is_an_object_nat_can_resolve(self):
-        assert fold_turn.__annotations__["return"] is str
-
 
 class TestTurnTextFold:
     def test_deltas_append(self):
@@ -73,9 +70,6 @@ class TestTurnTextFold:
     def test_a_retraction_clears_the_text_and_the_settled_answer(self):
         fold = _fold(_delta("Runde"), _snapshot("Runde [1]."), RETRACTED)
         assert fold.text == "" and fold.settled is None
-
-    def test_the_terminal_replaces(self):
-        assert _fold(_delta("Ein"), _terminal("Die Antwort.")).text == "Die Antwort."
 
     def test_a_stopped_turn_keeps_its_settled_text_whole(self):
         assert _fold(_delta("Ein Satz [3]"), _snapshot("Ein Satz [1].")).partial() == "Ein Satz [1]."

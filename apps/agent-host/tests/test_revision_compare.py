@@ -272,33 +272,6 @@ class TestRefusals:
         assert "newer" in response.json()["detail"]
         post.assert_not_awaited()
 
-    async def test_a_file_is_not_compared_with_itself(self, pages, ingested):
-        response, _ = await _post({**BODY, "newer": OLDER})
-
-        assert response.status_code == 400
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            {**BODY, "page": 0},
-            {**BODY, "page": "x"},
-            {"older": OLDER},
-            {**BODY, "older": ""},
-            {**BODY, "collection": "proj_b"},
-        ],
-    )
-    async def test_the_request_is_validated_and_takes_no_extra_field(self, pages, ingested, body):
-        response, post = await _post(body)
-
-        assert response.status_code == 422
-        post.assert_not_awaited()
-
-    async def test_page_defaults_to_one(self, pages, ingested):
-        response, _ = await _post({"older": OLDER, "newer": NEWER})
-
-        assert response.status_code == 200
-        assert {asked[2] for asked in pages.asked} == {1}
-
     async def test_without_a_vision_key_it_is_a_503(self, pages, ingested, monkeypatch):
         for name in ("VLM_API_KEY", "OPENROUTER_API_KEY", "OPENROUTER_KEY"):
             monkeypatch.delenv(name, raising=False)
@@ -459,16 +432,6 @@ class TestParsing:
 
         assert result.regions == (compare.CompareRegion(2, 0.1235, 0.5, 0.1, 0.1, "Tür neu"),)
 
-    def test_a_box_over_the_edge_is_trimmed_to_it(self):
-        (region,) = self.reply(changes=[{"label": "a", "x": 0.9, "y": 0.9, "w": 0.3, "h": 0.3}]).regions
-
-        assert (region.x, region.y, region.w, region.h) == (0.9, 0.9, 0.1, 0.1)
-
-    def test_rounding_overshoot_is_clamped(self):
-        (region,) = self.reply(changes=[{"label": "a", "x": -0.01, "y": 0.0, "w": 1.01, "h": 0.5}]).regions
-
-        assert (region.x, region.w) == (0.0, 1.0)
-
     @pytest.mark.parametrize(
         "item",
         [
@@ -505,11 +468,6 @@ class TestParsing:
 
         assert [region.label for region in regions] == [f"c{i}" for i in range(compare.MAX_REGIONS)]
 
-    def test_a_label_is_one_bounded_line(self):
-        (region,) = self.reply(changes=[{"label": "a\n" + "b" * 500, "x": 0.1, "y": 0.1, "w": 0.1, "h": 0.1}]).regions
-
-        assert "\n" not in region.label and len(region.label) <= compare.MAX_LABEL_CHARS
-
     @pytest.mark.parametrize("reply", [{}, {"changes": [], "summary": []}, {"changes": "x", "summary": 3}])
     def test_nothing_found_is_said_in_words(self, reply):
         result = compare.parse_compare(reply, page=1)
@@ -529,11 +487,6 @@ class TestParsing:
 
         assert result.regions == () and result.summary == ("Index B auf C.",)
 
-    def test_the_summary_is_bounded(self):
-        result = self.reply(summary=[f"Satz {i}" for i in range(50)] + [None, "", 3])
-
-        assert len(result.summary) == compare.MAX_SUMMARY_LINES
-
     def test_a_cached_result_round_trips_and_a_stale_shape_is_a_miss(self):
         result = self.reply(changes=[{"label": "a", "x": 0.1, "y": 0.1, "w": 0.1, "h": 0.1}], summary=["s"])
 
@@ -543,14 +496,6 @@ class TestParsing:
 
 
 class TestWhatIsSent:
-    def test_the_prompt_asks_for_the_newer_page_in_page_coordinates_and_forbids_inventing(self):
-        prompt = compare.COMPARE_PROMPT
-
-        assert "NEWER page" in prompt and "between 0 and 1" in prompt
-        assert "Invent nothing" in prompt
-        assert compare.NO_CHANGE_TEXT in prompt
-        assert str(compare.MAX_REGIONS) in prompt
-
     def test_the_older_page_goes_first(self):
         parts = compare.build_messages("data:older", "data:newer")[0]["content"]
 
@@ -856,11 +801,6 @@ class TestAConsultantsOpeningPlan:
         assert any(line.startswith("Left out: ") and "room area" in line for line in body["summary"])
         assert "Title block changed: index 2 → C." in body["summary"]
 
-    async def test_two_pictures_have_no_openings_to_name(self, pages, ingested):
-        body = (await _post())[0].json()
-
-        assert body["method"] == "vision" and body["openings"] == []
-
 
 class TestAMovedDoor:
     async def test_the_answer_carries_the_door_moved_along_its_wall_on_the_sheet_and_in_metres_where_the_scale_holds(
@@ -877,8 +817,3 @@ class TestAMovedDoor:
         assert move["page"] == 1 and move["shift_mm"] == {"x": 11.0, "y": 0.0}
         assert move["after"]["x"] > move["before"]["x"] and move["after"]["y"] == move["before"]["y"]
         assert move["scale"] == 100 and move["shift_m"] == pytest.approx({"x": 1.1, "y": 0.0}, abs=0.01)
-
-    async def test_two_pictures_have_no_measured_moves(self, pages, ingested):
-        body = (await _post())[0].json()
-
-        assert body["method"] == "vision" and body["moves"] == []

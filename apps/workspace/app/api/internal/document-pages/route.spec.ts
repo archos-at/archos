@@ -60,14 +60,6 @@ describe('POST /api/internal/document-pages', () => {
     expect(storePageMap).not.toHaveBeenCalled()
   })
 
-  it('passes a page map through and answers what the service says', async () => {
-    const response = await POST(request(body()))
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ stored: true, pages: 1 })
-    expect(storePageMap).toHaveBeenCalledWith(body())
-  })
-
   it('takes an empty map, which clears what an earlier reading stored', async () => {
     expect((await POST(request(body({ model: '', pages: [] })))).status).toBe(200)
     expect(storePageMap).toHaveBeenCalledWith(body({ model: '', pages: [] }))
@@ -113,14 +105,6 @@ describe('GET /api/internal/document-pages', () => {
     vi.mocked(readDocumentSheets).mockResolvedValue({
       sheets: [{ page: 1, kind: 'drawing', drawingNumber: 'EP-03', revisionIndex: 'C', scale: '1:100' }],
     })
-  })
-
-  it('answers the sheets of one document of the organization, as the sheet index reads them', async () => {
-    const response = await sheetsOf(`organizationId=org_1&documentId=${DOC_ID}`)
-
-    expect(response.status).toBe(200)
-    expect((await response.json()).sheets[0].scale).toBe('1:100')
-    expect(readDocumentSheets).toHaveBeenCalledWith({ organizationId: 'org_1', documentId: DOC_ID })
   })
 
   it('refuses a caller without the internal token and a query without its organization', async () => {

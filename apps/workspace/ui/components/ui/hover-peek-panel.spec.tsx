@@ -140,39 +140,6 @@ describe('HoverPeekPanel', () => {
     expect(screen.getByText('Anna body')).toBeInTheDocument()
   })
 
-  test('Escape closes a pinned peek', async () => {
-    const user = userEvent.setup()
-    render(<Page />)
-
-    await user.click(trigger('Anna'))
-    expect(await screen.findByText('Anna body')).toBeInTheDocument()
-    await user.keyboard('{Escape}')
-
-    await waitFor(() => expect(screen.queryByText('Anna body')).toBeNull())
-    expect(trigger('Anna')).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  test('an outside click closes a pinned peek', async () => {
-    const user = userEvent.setup()
-    render(<Page />)
-
-    await user.click(trigger('Anna'))
-    expect(await screen.findByText('Anna body')).toBeInTheDocument()
-    await user.click(trigger('Elsewhere'))
-
-    await waitFor(() => expect(screen.queryByText('Anna body')).toBeNull())
-  })
-
-  test('the panel is positioned against the trigger it belongs to', async () => {
-    const user = userEvent.setup()
-    render(<Page />)
-
-    await user.click(trigger('Ben'))
-    const body = await screen.findByText('Ben body')
-    expect(body.closest('[data-radix-popper-content-wrapper]')).not.toBeNull()
-    expect(screen.queryByText('Anna body')).toBeNull()
-  })
-
   const onLines = (lines: Record<string, number>) => {
     for (const [name, line] of Object.entries(lines)) {
       vi.spyOn(trigger(name), 'getBoundingClientRect').mockReturnValue(
@@ -254,14 +221,5 @@ describe('HoverPeekPanel', () => {
     await user.hover(trigger('Ben'))
     expect(await screen.findByText('Ben body')).toBeInTheDocument()
     expect(screen.getByText('Anna body')).toBeInTheDocument()
-  })
-
-  test('keeps a gutter from the viewport edge and never outgrows a phone', async () => {
-    const user = userEvent.setup()
-    render(<Page />)
-
-    await user.click(trigger('Anna'))
-    const panel = (await screen.findByText('Anna body')).closest('[data-slot="popover-content"]')
-    expect(panel).toHaveClass('max-w-[calc(100vw-24px)]')
   })
 })

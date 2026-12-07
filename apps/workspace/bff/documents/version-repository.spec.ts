@@ -432,12 +432,4 @@ describe('listDocumentVersionObjects — past the first page', () => {
     expect(objects).toHaveLength(501)
     expect(objects.map((object) => object.storageKey)).toContain('k/v502')
   })
-
-  it('asks once when the history fits one page', async () => {
-    pages.push([[1, 'k/v1', null]])
-    await expect(listDocumentVersionObjects('doc_1', 'org_1')).resolves.toEqual([
-      { storageKey: 'k/v1', storageBucket: null },
-    ])
-    expect(captured).toHaveLength(1)
-  })
 })

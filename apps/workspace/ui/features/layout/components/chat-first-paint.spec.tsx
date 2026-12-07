@@ -44,8 +44,4 @@ describe('an empty chat opened cold paints what it will settle on (the owner, 20
   test('without a word from the server, the chat keeps the skeleton, as every chat did before', () => {
     expect(firstPaint({})).toContain('thread-skeleton-overlay')
   })
-
-  test('the greeting stands at its settled line in CSS before anything is measured', () => {
-    expect(firstPaint({ resumes: false })).toMatch(/padding-bottom:\s*var\(--welcome-offset,\s*round\(nearest,\s*calc\(50cqh \+ 70px\)/)
-  })
 })

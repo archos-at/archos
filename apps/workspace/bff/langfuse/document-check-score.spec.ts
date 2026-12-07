@@ -3,7 +3,6 @@
  */
 import { describe, expect, it } from 'vitest'
 
-
 import { DOCUMENT_CHECK_SCORE_NAME, toDocumentCheckScore } from './document-check-score'
 
 describe('toDocumentCheckScore', () => {
@@ -18,9 +17,5 @@ describe('toDocumentCheckScore', () => {
       dataType: 'NUMERIC',
       value: 2,
     })
-  })
-
-  it('writes zero: checked, everything agrees', () => {
-    expect(toDocumentCheckScore({ checkId: 'c-1', traceId: 't-1', findings: 0 }).value).toBe(0)
   })
 })

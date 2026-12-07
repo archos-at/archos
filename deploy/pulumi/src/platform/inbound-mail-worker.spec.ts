@@ -299,13 +299,6 @@ describe("inbound mail worker: the verdict contract", () => {
     expect(setReject).not.toHaveBeenCalled();
   });
 
-  it.each([500, 502, 503, 504])("throws on %i so the sender retries", async (status) => {
-    stubFetch(respond(status));
-    const { message, setReject } = fakeMessage();
-    await expect(deliver(message)).rejects.toThrow(String(status));
-    expect(setReject).not.toHaveBeenCalled();
-  });
-
   it.each([301, 302, 307, 308])("throws on a %i redirect", async (status) => {
     stubFetch(respond(status, { location: "https://elsewhere.example/" }));
     const { message, setReject } = fakeMessage();

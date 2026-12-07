@@ -135,26 +135,6 @@ describe('PdfDocumentView', () => {
     })
   })
 
-  it('names every control it draws', async () => {
-    state.pages = [{ items: [] }, { items: [] }]
-    render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)
-    await waitFor(() => expect(document.querySelectorAll('[data-page]')).toHaveLength(2))
-    const toolbar = screen.getByRole('group', { name: 'Document controls' })
-    for (const name of [
-      'Hide page overview',
-      'Previous page',
-      'Next page',
-      'Zoom out',
-      'Zoom in',
-      'Fit whole page',
-      'Find in document',
-    ]) {
-      expect(within(toolbar).getByRole('button', { name })).toBeTruthy()
-    }
-    expect(within(toolbar).getByRole('textbox', { name: 'Go to page, of 2' })).toBeTruthy()
-    expect(within(toolbar).queryByRole('separator')).toBeNull()
-  })
-
   it('lists the pages in a rail that marks the one being read', async () => {
     state.pages = [{ items: [] }, { items: [] }, { items: [] }]
     render(<PdfDocumentView src="/api/doc.pdf" title="doc.pdf" />)

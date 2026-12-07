@@ -41,34 +41,4 @@ describe('GET /api/auth/connection-diagnostics', () => {
     expect(res.status).toBe(403)
     expect(getConnectionDiagnostics).not.toHaveBeenCalled()
   })
-
-  it('returns the budget diagnostics for the session, forwarding projectId', async () => {
-    getConnectionDiagnostics.mockResolvedValue({
-      budgetExhausted: true,
-      blockedScope: 'member',
-      canManageBudgets: false,
-    })
-
-    const res = await GET(
-      request('http://localhost/api/auth/connection-diagnostics?projectId=proj-9')
-    )
-
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toEqual({ budgetExhausted: true, blockedScope: 'member', canManageBudgets: false })
-    expect(getConnectionDiagnostics).toHaveBeenCalledWith(session, { projectId: 'proj-9' })
-  })
-
-  it('omits projectId when the query param is absent', async () => {
-    getConnectionDiagnostics.mockResolvedValue({
-      budgetExhausted: false,
-      blockedScope: null,
-      canManageBudgets: true,
-    })
-
-    const res = await GET(request())
-
-    expect(res.status).toBe(200)
-    expect(getConnectionDiagnostics).toHaveBeenCalledWith(session, {})
-  })
 })

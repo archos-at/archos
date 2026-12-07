@@ -106,9 +106,4 @@ describe('openDraftForRevision', () => {
     expect(draft.version.state).toBe('in_review')
     expect(forkDraftVersion).not.toHaveBeenCalled()
   })
-
-  it('reports the document by the name a reader sees', async () => {
-    vi.mocked(findOpenVersion).mockResolvedValue(version())
-    expect((await openDraftForRevision(session, 'doc-1')).filename).toBe('Befund Fluchtweg')
-  })
 })

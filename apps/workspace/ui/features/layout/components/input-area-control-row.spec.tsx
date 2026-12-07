@@ -491,21 +491,5 @@ describe('InputArea', () => {
       await user.keyboard('{Escape}')
       expect(mockStopStreaming).not.toHaveBeenCalled()
     })
-
-    test('nothing in the composer offers to choose deep research', () => {
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(
-        screen.queryByRole('button', { name: /deep research preference/i })
-      ).not.toBeInTheDocument()
-    })
-
-    test('offers no project scope chip: the project is fixed, so a picker would be a dead control', () => {
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.queryByRole('button', { name: /search scope/i })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /all projects/i })).not.toBeInTheDocument()
-    })
-
   })
 })

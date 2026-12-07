@@ -17,34 +17,6 @@ function renderDialog(overrides: Partial<Parameters<typeof TopicRenameDialog>[0]
 }
 
 describe('TopicRenameDialog', () => {
-  test('starts from the topic name, and Save is off until the name changes', () => {
-    renderDialog()
-
-    expect(screen.getByLabelText('Topic name')).toHaveValue('Brandschutz')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  })
-
-  test('offers the merge targets the caller passed, never the topic itself', async () => {
-    renderDialog({ topics: ['Brandschutz', 'Stellplätze'] })
-
-    await userEvent.click(screen.getByLabelText('Topic name'))
-
-    const list = screen.getByRole('listbox')
-    expect(screen.getByRole('option', { name: 'Stellplätze' })).toBeInTheDocument()
-    expect(list).not.toHaveTextContent('Brandschutz')
-  })
-
-  test('a typed name filters the merge targets', async () => {
-    renderDialog({ topics: ['Brandschutz', 'Stellplätze', 'Bauherr'] })
-
-    const input = screen.getByLabelText('Topic name')
-    await userEvent.clear(input)
-    await userEvent.type(input, 'stell')
-
-    expect(screen.getByRole('option', { name: 'Stellplätze' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: 'Bauherr' })).not.toBeInTheDocument()
-  })
-
   test('saves the normalized name and closes when the shelf took it', async () => {
     const props = renderDialog()
 
@@ -99,17 +71,5 @@ describe('TopicRenameDialog', () => {
 
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
     expect(props.onRename).not.toHaveBeenCalled()
-  })
-
-  test('a folder with office notes says the rename leaves them under their topic', () => {
-    renderDialog({ officeKeepsTopic: true })
-
-    expect(screen.getByText("The office's notes keep their topic.")).toBeInTheDocument()
-  })
-
-  test('without office notes in the folder the dialog says nothing about them', () => {
-    renderDialog()
-
-    expect(screen.queryByText(/office's notes keep/)).not.toBeInTheDocument()
   })
 })

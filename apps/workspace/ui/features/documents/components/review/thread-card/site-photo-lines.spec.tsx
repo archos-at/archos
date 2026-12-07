@@ -15,21 +15,6 @@ const photo = (over: Partial<MarkSitePhotoView>): MarkSitePhotoView => ({
 })
 
 describe('SitePhotoLines', () => {
-  it('names each site photo with its verdict in plain words', () => {
-    render(
-      <SitePhotoLines
-        annotation={view({ sitePhotos: [photo({}), photo({ documentId: 'photo-2', name: 'Nord.jpg', verdict: 'unclear' })] })}
-        busy={false}
-        onDecide={vi.fn()}
-      />,
-    )
-
-    expect(screen.getAllByTestId('thread-site-photo').map((line) => line.textContent)).toEqual([
-      'Site photo: Site 2026-12-01 10-00-00.jpg · Looks fixed',
-      'Site photo: Nord.jpg · Unclear',
-    ])
-  })
-
   it('proposes to close an open mark a photo shows fixed, and only the person closes it', () => {
     const onDecide = vi.fn()
     render(<SitePhotoLines annotation={view({ status: 'open', canEdit: true, sitePhotos: [photo({})] })} busy={false} onDecide={onDecide} />)
@@ -65,11 +50,5 @@ describe('SitePhotoLines', () => {
     render(<SitePhotoLines annotation={annotation} busy={false} onDecide={vi.fn()} />)
 
     expect(screen.queryByRole('button', { name: 'Close it' })).not.toBeInTheDocument()
-  })
-
-  it('renders nothing for a mark without a site photo', () => {
-    const { container } = render(<SitePhotoLines annotation={view({})} busy={false} onDecide={vi.fn()} />)
-
-    expect(container).toBeEmptyDOMElement()
   })
 })

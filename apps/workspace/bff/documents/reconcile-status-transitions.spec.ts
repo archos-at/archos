@@ -232,19 +232,6 @@ describe('reconcileDocumentStatuses enrichment on a status transition', () => {
     expect(collectionCalls()).toHaveLength(2)
   })
 
-  it('keeps steady-state reads of unchanged terminal rows on the cache', async () => {
-    makeDbMock()
-    const listing = { current: [indexedPlan] as unknown[] }
-    routeBackend({}, listing)
-    const row = makeRow({ status: 'completed', updatedAt: new Date(Date.now() - 60_000) })
-
-    await reconcileDocumentStatuses([row], 'org-1', 'read')
-    await reconcileDocumentStatuses([row], 'org-1', 'read')
-    await reconcileDocumentStatuses([row], 'org-1', 'read')
-
-    expect(collectionCalls()).toHaveLength(1)
-  })
-
   it('refreshes once for a row written after the cached listing, e.g. a transition another read made', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-29T10:00:00Z'))

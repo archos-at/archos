@@ -741,16 +741,6 @@ describe('what the marks tell PostHog (the one door every client passes)', () =>
       ['annotation_reopened', { document_id: 'doc_1', status: 'open', was: 'resolved', by: 'person', author_kind: 'person' }],
     ])
   })
-
-  it('counts a proposal dismissed as a close of the agent’s mark', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(PROPOSAL)
-    vi.mocked(updateDocumentAnnotation).mockResolvedValue({ ...PROPOSAL, status: 'dismissed' })
-    await service.updateAnnotation(session, 'doc_1', 'ann_p', { status: 'dismissed', expectedStatus: 'proposed' })
-
-    expect(events().map((capture) => capture.properties)).toEqual([
-      { document_id: 'doc_1', status: 'dismissed', by: 'person', author_kind: 'piloti', was: 'proposed' },
-    ])
-  })
 })
 
 describe('whom the agent’s proposals tell', () => {

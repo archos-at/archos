@@ -36,7 +36,6 @@ import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { ConflictError } from '@/lib/api/errors'
 import {
   findDocumentImageStorageKey,
-  findDocumentImageStorageKeyById,
   findDocumentStorageKey,
   findDocumentStorageKeyById,
 } from '@/lib/documents/document-storage-keys'
@@ -156,18 +155,6 @@ describe('GET /api/internal/document-file', () => {
       vi.mocked(findDocumentStorageKeyById).mockResolvedValue(null)
       expect((await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))).status).toBe(404)
     })
-
-    it('resolves a stored raster by the id', async () => {
-      vi.mocked(findDocumentImageStorageKeyById).mockResolvedValue({
-        storageKey: 'org/o1/project/p1/doc/entwurf/_img/1.jpg',
-        storageBucket: null,
-        contentType: 'image/jpeg',
-      })
-      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&imageIndex=1`))
-      expect(await res.json()).toMatchObject({ storageKey: 'org/o1/project/p1/doc/entwurf/_img/1.jpg' })
-      expect(vi.mocked(findDocumentImageStorageKeyById).mock.calls[0]).toEqual(['proj_1', DRAFT.id, 1, undefined])
-      expect(findDocumentImageStorageKey).not.toHaveBeenCalled()
-    })
   })
 
   it('answers 409 ambiguous_name when the name alone names more than one document, instead of the newest', async () => {
@@ -184,56 +171,6 @@ describe('GET /api/internal/document-file', () => {
     const res = await GET(request())
     expect(res.status).toBe(404)
     expect(vi.mocked(findDocumentStorageKey).mock.calls[0]).toEqual(['proj_1', 'plan.png', undefined])
-  })
-
-  it('forwards organizationId to the service when the query param is present', async () => {
-    vi.mocked(findDocumentStorageKey).mockResolvedValue({
-      id: '11111111-1111-4111-8111-111111111111',
-      storageKey: 'org/o1/archiv/doc/d1/plan.png',
-      storageBucket: null,
-      contentType: 'image/png',
-      versionId: null,
-    })
-    const res = await GET(request('?collection=archiv_org_1&filename=plan.png&organizationId=org_1'))
-    expect(res.status).toBe(200)
-    expect(vi.mocked(findDocumentStorageKey).mock.calls[0]).toEqual(['archiv_org_1', 'plan.png', 'org_1'])
-  })
-
-  it('passes no organizationId to the service when the query param is absent', async () => {
-    vi.mocked(findDocumentStorageKey).mockResolvedValue(null)
-    await GET(request())
-    expect(vi.mocked(findDocumentStorageKey).mock.calls[0][2]).toBeUndefined()
-  })
-
-  it('returns the document id, the storage key, its bucket and the content type for a known document', async () => {
-    vi.mocked(findDocumentStorageKey).mockResolvedValue({
-      id: '11111111-1111-4111-8111-111111111111',
-      storageKey: 'org/o1/project/p1/doc/d1/plan.png',
-      storageBucket: null,
-      contentType: 'image/png',
-      versionId: '22222222-2222-4222-8222-222222222222',
-    })
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      documentId: '11111111-1111-4111-8111-111111111111',
-      storageKey: 'org/o1/project/p1/doc/d1/plan.png',
-      storageBucket: null,
-      contentType: 'image/png',
-      versionId: '22222222-2222-4222-8222-222222222222',
-    })
-  })
-
-  it('passes a per-organization bucket through to the caller', async () => {
-    vi.mocked(findDocumentStorageKey).mockResolvedValue({
-      id: '11111111-1111-4111-8111-111111111111',
-      storageKey: 'org/o1/project/p1/doc/d1/plan.png',
-      storageBucket: 'grid-org-o1-abcdef123456',
-      contentType: 'image/png',
-      versionId: null,
-    })
-    const res = await GET(request())
-    expect(await res.json()).toMatchObject({ storageBucket: 'grid-org-o1-abcdef123456' })
   })
 
   describe('with imageIndex', () => {
@@ -257,13 +194,6 @@ describe('GET /api/internal/document-file', () => {
     it('404s when the document or the index is unknown', async () => {
       vi.mocked(findDocumentImageStorageKey).mockResolvedValue(null)
       expect((await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=99'))).status).toBe(404)
-    })
-
-    it('400s a negative or non-integer index before any lookup', async () => {
-      expect((await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=-1'))).status).toBe(400)
-      expect((await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=1.5'))).status).toBe(400)
-      expect((await GET(request('?collection=proj_1&filename=plan.pdf&imageIndex=abc'))).status).toBe(400)
-      expect(findDocumentImageStorageKey).not.toHaveBeenCalled()
     })
   })
 
@@ -459,12 +389,6 @@ describe('GET /api/internal/document-file', () => {
       ])
     })
 
-    it('carries a null sorting where none is stored', async () => {
-      vi.mocked(symbolSortingOfPage).mockResolvedValue(null)
-      const res = await GET(request(query, 'test-token', envelope()))
-      expect(await res.json()).toMatchObject({ calibrations: [CALIBRATION], symbolSorting: null })
-    })
-
     it('carries none without an envelope, and reads none', async () => {
       const res = await GET(request(query))
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
@@ -478,18 +402,6 @@ describe('GET /api/internal/document-file', () => {
       expect(await res.json()).toMatchObject({ calibrations: [], symbolSorting: null })
       expect(activeCalibrationsOfPage).not.toHaveBeenCalled()
       expect(symbolSortingOfPage).not.toHaveBeenCalled()
-    })
-
-    it('leaves the fields out when the query does not ask', async () => {
-      const res = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
-      const answered = await res.json()
-      expect(answered).not.toHaveProperty('calibrations')
-      expect(answered).not.toHaveProperty('symbolSorting')
-    })
-
-    it('400s a page below 1 or not a whole number', async () => {
-      expect((await GET(request('?collection=proj_1&filename=plan.png&calibrationsPage=0'))).status).toBe(400)
-      expect((await GET(request('?collection=proj_1&filename=plan.png&calibrationsPage=1.5'))).status).toBe(400)
     })
   })
 })

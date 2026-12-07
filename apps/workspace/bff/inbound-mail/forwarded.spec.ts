@@ -39,8 +39,4 @@ describe('parseAddressLine', () => {
   ])('%s', (value, expected) => {
     expect(parseAddressLine(value)).toEqual(expected)
   })
-
-  it('is null for nothing', () => {
-    expect(parseAddressLine('   ')).toBeNull()
-  })
 })

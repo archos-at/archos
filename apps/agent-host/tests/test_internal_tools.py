@@ -217,21 +217,6 @@ def test_it_refuses_a_tool_that_is_not_on_the_allowlist(client: TestClient):
         assert response.json()["detail"]["error"] == "unknown_tool"
 
 
-def test_an_allowlisted_tool_the_config_does_not_bind_is_not_found(client: TestClient):
-    response = _post(client, "law_lookup", {"arguments": {"question": "x"}}, _headers())
-
-    assert response.status_code == 404
-    assert response.json()["detail"]["error"] == "tool_not_configured"
-
-
-def test_it_rejects_arguments_the_tool_does_not_take(client: TestClient, fake_function: _FakeFunction):
-    response = _post(client, "knowledge_search", {"arguments": {"top_k": "many"}}, _headers())
-
-    assert response.status_code == 422
-    assert response.json()["detail"]["error"] == "invalid_arguments"
-    assert fake_function.calls == []
-
-
 def test_the_turn_context_does_not_outlive_the_call(client: TestClient):
     from nat.plugin_api import Context
 

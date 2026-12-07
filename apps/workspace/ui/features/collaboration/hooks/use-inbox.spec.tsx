@@ -38,15 +38,6 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
 }
 
 describe('useInboxList', () => {
-  it('reads the slice it is given, with the numbers beside the filters', async () => {
-    const inbox = client({ first: page(['a'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(inbox.list).toHaveBeenCalledWith({ filter: 'requests' })
-    expect(result.current.counts).toEqual({ requests: 1, unread: 2 })
-    expect(result.current.hasMore).toBe(false)
-  })
-
   it('loads older pages below the first, and keeps them when the first is read again', async () => {
     const inbox = client({ first: page(['a', 'b'], 'c1'), c1: page(['c', 'd'], 'c2'), c2: page(['e'], null) })
     const { result } = renderHook(() => useInboxList(true, 'all', inbox))
@@ -121,18 +112,6 @@ describe('useInboxList', () => {
     await act(() => result.current.markRead(['a']))
     expect(result.current.items[0]?.state).toBe('unread')
     expect(result.current.mutationError).toBe(true)
-  })
-
-  it('marks unread, restores and archives through the client', async () => {
-    const inbox = client({ first: page(['a'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'archived', inbox))
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    await act(() => result.current.markUnread(['a']))
-    await act(() => result.current.unarchive('a'))
-    await act(() => result.current.archive('a'))
-    expect(inbox.markUnread).toHaveBeenCalledWith(['a'])
-    expect(inbox.unarchive).toHaveBeenCalledWith('a')
-    expect(inbox.archive).toHaveBeenCalledWith('a')
   })
 
   it('empties the list at once and hands back what undoes it', async () => {

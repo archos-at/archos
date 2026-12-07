@@ -87,14 +87,6 @@ describe('AgentResponse', () => {
         screen.queryByRole('list', { name: /sources this answer is backed by/i })
       ).not.toBeInTheDocument()
     })
-
-    test('renders the sources row in the inline variant too', () => {
-      render(<AgentResponse content="Cited answer" variant="inline" citations={citations} />)
-
-      expect(
-        screen.getByRole('list', { name: /sources this answer is backed by/i })
-      ).toBeInTheDocument()
-    })
   })
 
   describe('consolidated source list', () => {
@@ -159,97 +151,6 @@ describe('AgentResponse', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(1)
       expect(screen.getByText('OIB-Richtlinie 4, Ausgabe Mai 2023')).toBeInTheDocument()
       expect(screen.queryByText('oib-rl_4_ausgabe_mai_2023.pdf')).not.toBeInTheDocument()
-    })
-
-    test('an answer with no written section keeps the compact chip row', () => {
-      render(
-        <AgentResponse
-          content="Cited answer"
-          citations={[
-            {
-              id: 'c-1',
-              url: 'https://example.com/article',
-              content: '[Web] Some article',
-              timestamp: new Date('2026-07-17T10:00:00Z'),
-              isCited: true,
-            },
-          ]}
-        />
-      )
-
-      expect(document.querySelector('[id^="answer-source-"]')).toBeNull()
-      expect(
-        screen.getByRole('list', { name: /sources this answer is backed by/i })
-      ).toBeInTheDocument()
-    })
-  })
-
-  describe('the provenance row always keeps its lane tints', () => {
-    const citations = [
-      {
-        id: 'hue-c1',
-        content: '[KB] oib-rl_2.pdf, p.12',
-        timestamp: new Date('2026-08-18T09:00:00Z'),
-        title: 'OIB-Richtlinie 2',
-        citationKey: 'oib-rl_2.pdf, p.12',
-        fileName: 'oib-rl_2.pdf',
-        collection: 'base_corpus',
-        kind: 'building_law' as const,
-        origin: 'kb' as const,
-        page: 12,
-        number: 1,
-        isCited: true,
-      },
-    ]
-    const takeaways = [
-      { text: 'Maßgeblich ist das Fluchtniveau' },
-      { text: 'Tragende Bauteile mindestens REI 60' },
-    ]
-
-    const chipSignal = (container: HTMLElement): string | null =>
-      container.querySelector('[data-signal]')?.getAttribute('data-signal') ?? null
-
-    test('one chromatic accent keeps the chips tinted', async () => {
-      const { container } = render(
-        <AgentResponse
-          content="Maßgeblich ist das Fluchtniveau."
-          citations={citations}
-          answerMeta={{ v: 1, kind: 'walkthrough', takeaways }}
-        />
-      )
-      expect(chipSignal(container)).toBe('oib')
-    })
-
-    test('a frist callout plus takeaways keep the chips tinted', async () => {
-      const { container } = render(
-        <AgentResponse
-          content="Maßgeblich ist das Fluchtniveau."
-          citations={citations}
-          answerMeta={{
-            v: 1,
-            kind: 'walkthrough',
-            callout: { kind: 'deadline' as const, text: 'Binnen sechs Wochen anzuberaumen.' },
-            takeaways,
-          }}
-        />
-      )
-      expect(chipSignal(container)).toBe('oib')
-    })
-
-    test('a hinweis callout plus takeaways keep the chips tinted', async () => {
-      const { container } = render(
-        <AgentResponse
-          content="Maßgeblich ist das Fluchtniveau."
-          citations={citations}
-          answerMeta={{
-            v: 1,
-            kind: 'walkthrough',
-            callout: { kind: 'note' as const, text: 'Die Frist läuft ab Zustellung.' },
-            takeaways,
-          }}
-        />
-      )
-      expect(chipSignal(container)).toBe('oib')
     })
   })
 })

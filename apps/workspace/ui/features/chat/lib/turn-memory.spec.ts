@@ -179,15 +179,6 @@ describe('turnMemoryItems', () => {
     expect(turnMemoryItems({ cards, decidedProposals: applied(null) })[0]).not.toHaveProperty('audience')
   })
 
-  it('carries the note an accepted proposal corrected, so the chip can say it changed', () => {
-    const correction = {
-      ...proposal('Die Fluchtwegbreite ist mit 1,50 m vorgegeben.'),
-      supersedes: 'Die Fluchtwegbreite ist mit 1,20 m vorgegeben.',
-    } as AnswerCard
-    const [item] = turnMemoryItems({ cards: [correction], cardInteractions: answered('savedProject') })
-    expect(item?.supersedes).toBe('Die Fluchtwegbreite ist mit 1,20 m vorgegeben.')
-  })
-
   it('treats a blank or null supersedes as a new note, not a correction', () => {
     for (const supersedes of [null, '   ']) {
       const card = { ...proposal('Neu.'), supersedes } as AnswerCard

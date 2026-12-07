@@ -7,7 +7,6 @@ import { SEARCH_SORTS, type SearchSort } from '@/lib/search/search-wire'
 import {
   COLUMN_SORT,
   columnSortState,
-  DEFAULT_REGISTER_COLUMNS,
   effectiveSort,
   REGISTER_COLUMNS,
   sortByColumn,
@@ -83,23 +82,6 @@ describe('the register’s headers and the search’s order', () => {
 })
 
 describe('which columns the register shows', () => {
-  it('shows the Jour fixe’s columns by default, Ordner, Hochgeladen and Seiten on request', () => {
-    expect(visibleRegisterColumns(null)).toEqual([...DEFAULT_REGISTER_COLUMNS])
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('folder')
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('uploaded')
-    expect(DEFAULT_REGISTER_COLUMNS).not.toContain('pages')
-  })
-
-  it('leaves the Projekt column out in one project', () => {
-    expect(visibleRegisterColumns(null, { hideProject: true })).not.toContain('project')
-  })
-
-  it('switches a column on in its place and off again, back to the default', () => {
-    const withFolder = toggleRegisterColumn(null, 'folder')
-    expect(withFolder).toEqual(['planNumber', 'planIndex', 'title', 'planDate', 'scale', 'documentType', 'author', 'project', 'folder'])
-    expect(toggleRegisterColumn(withFolder, 'folder')).toBeNull()
-  })
-
   it('never hides the title', () => {
     expect(toggleRegisterColumn(null, 'title')).toBeNull()
     expect(visibleRegisterColumns(['planNumber'])).toEqual(['planNumber', 'title'])

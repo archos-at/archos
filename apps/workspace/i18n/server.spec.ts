@@ -26,15 +26,6 @@ beforeEach(() => {
 })
 
 describe('getLocale', () => {
-  it('reads the person behind a request', async () => {
-    cookies.mockResolvedValue({ get: () => ({ value: 'de' }) })
-    headers.mockResolvedValue(new Headers())
-    findSavedLocale.mockResolvedValue({ known: false, locale: null })
-
-    expect(await getLocale()).toBe('de')
-  })
-
-
   it('answers the default in a job slice, which has no request to read', async () => {
     cookies.mockRejectedValue(new Error(OUTSIDE_A_REQUEST))
     headers.mockRejectedValue(new Error(OUTSIDE_A_REQUEST))

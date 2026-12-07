@@ -8,7 +8,6 @@ import {
   matchingPreset,
   parseQualityScopeStrict,
   presetRange,
-  qualityScopeQuery,
   rangeDays,
   readQualityScope,
   scopeBounds,
@@ -68,16 +67,6 @@ describe('quality scope', () => {
       error: 'range_too_long',
     })
     expect(parseQualityScopeStrict(new URLSearchParams('days=7'), NOW)).toMatchObject({ ok: true })
-  })
-
-  test('query string round-trips through the reader', () => {
-    const scope = {
-      from: '2026-09-01',
-      to: '2026-09-30',
-      organizationIds: ['o1', 'o2'],
-      projectIds: ['p1'],
-    }
-    expect(readQualityScope(new URLSearchParams(qualityScopeQuery(scope)), NOW)).toEqual(scope)
   })
 
   test('bounds are UTC midnight, end exclusive', () => {

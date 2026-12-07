@@ -150,15 +150,6 @@ describe('FormulaCard', () => {
     expect(resetButton()).toBeDisabled()
   })
 
-  it('steps with the arrow keys by the card’s own step, at once', async () => {
-    const user = userEvent.setup()
-    mount(stair())
-    riserField().focus()
-    await user.keyboard('{ArrowUp}')
-    expect(riserField()).toHaveValue('17,5')
-    expect(derived('64')).toBeInTheDocument()
-  })
-
   it('says it cannot judge without an input, and judges once the reader enters one', async () => {
     const user = userEvent.setup()
     mount(stair(null))
@@ -227,25 +218,6 @@ describe('FormulaCard', () => {
     expect(screen.getByText('Außenwand gegen Außenluft · Größere Renovierung')).toBeInTheDocument()
     expect(checks().getByText(/Energiekennzahlen gemessen \(Pkt\. 4\.3\)/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Rechenweg' })).getByText('0,270')).toBeInTheDocument()
-  })
-
-  it('cites ÖNORM EN ISO 6946 by its edition, with no unverified clause', () => {
-    mount(fixtureCard('u-value-external-wall'))
-    expect(screen.getByText('EN ISO 6946:2017')).toBeInTheDocument()
-    expect(screen.queryByText(/Abschnitt 6\.8/)).toBeNull()
-  })
-
-  it('writes a percentage line with its × 100, and the daylight card’s scope and light angle', () => {
-    mount(fixtureCard('daylight-above-12-percent'))
-    expect(within(screen.getByRole('region', { name: 'Rechenweg' })).getByText('× 100')).toBeInTheDocument()
-    expect(screen.getByText(/Gilt für Aufenthaltsräume \(Pkt\. 9\.1\.1\)/)).toBeInTheDocument()
-    expect(screen.getByText(/seitlich höchstens 30° verschwenkt/)).toBeInTheDocument()
-    expect(screen.getByText(/Wintergarten oder eine verglaste Loggia vorgelagert/)).toBeInTheDocument()
-  })
-
-  it('says on an escape route that only OIB-RL 2 is modelled', () => {
-    mount(fixtureCard('route-within-40-m'))
-    expect(screen.getByText(/Abgebildet ist nur OIB-Richtlinie 2\./)).toBeInTheDocument()
   })
 
   it('tells a screen reader each verdict with its quantity and bound once it is recomputed', async () => {

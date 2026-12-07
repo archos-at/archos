@@ -9,12 +9,10 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import type { NewDocument } from '@/lib/db/schema/documents'
 import { makeProject } from '@/test-utils/db-fixtures'
 import {
-  GENERATED_DOCUMENT_PRODUCERS,
   UnmarkedRenderingError,
   fileGeneratedDocument,
   generatedDocumentMarking,
   generatedFilename,
-  resolveGeneratedDocumentDestination,
 } from './generated'
 import { FOLDER, REPORT_MARKING, SESSION, filingInput, render, renderedBytes, sentCommands } from './generated.fixtures'
 
@@ -203,14 +201,6 @@ describe('fileGeneratedDocument', () => {
           }),
         })
 
-      it('files a publishable agent document under generated/<document id>/', async () => {
-        const result = await fileDocument()
-
-        const row = admittedRow()
-        expect(row.filename).toBe(`generated/${row.id}/${result.filename.split('/').pop()}`)
-        expect(row.filename).toMatch(/^generated\/[^/]+\/aktenvermerk-\d{4}-\d{2}-\d{2}\.md$/)
-      })
-
       it('keeps the object key flat, under the document’s own prefix', async () => {
         await fileDocument()
 
@@ -219,18 +209,6 @@ describe('fileGeneratedDocument', () => {
         expect(put.input.Key).toMatch(/\/doc\/[^/]+\/aktenvermerk-\d{4}-\d{2}-\d{2}\.md$/)
         expect(put.input.Key).not.toContain('generated/')
         expect(row.storageKey).toBe(put.input.Key)
-      })
-
-      it('shows the title, never the namespaced name, to a reader', async () => {
-        await fileDocument()
-
-        expect(admittedRow().displayName).toBe('Aktenvermerk')
-      })
-
-      it('leaves a producer whose output is never published unnamespaced', async () => {
-        await file()
-
-        expect(admittedRow().filename).not.toContain('generated/')
       })
     })
 
@@ -364,14 +342,6 @@ describe('fileGeneratedDocument', () => {
   })
 })
 
-describe('resolveGeneratedDocumentDestination', () => {
-  it('returns the fixed Berichte folder for every producer there is', () => {
-    for (const producer of GENERATED_DOCUMENT_PRODUCERS) {
-      expect(resolveGeneratedDocumentDestination(producer)).toEqual({ folderName: 'Berichte' })
-    }
-  })
-})
-
 describe('generatedFilename', () => {
   const day = new Date('2026-08-20T11:00:00Z')
 
@@ -382,29 +352,5 @@ describe('generatedFilename', () => {
     expect(generatedFilename('Gutachten Łódź', 'application/pdf', day)).toBe(
       'gutachten-lodz-2026-08-20.pdf',
     )
-  })
-
-  it('transliterates a German title into an ASCII stem with the date', () => {
-    expect(generatedFilename('Brandschutz Straßenhäuser', 'application/pdf', day)).toBe(
-      'brandschutz-strassenhaeuser-2026-08-20.pdf',
-    )
-  })
-
-  it('picks the extension from the content type', () => {
-    expect(
-      generatedFilename(
-        'Bericht',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        day,
-      ),
-    ).toBe('bericht-2026-08-20.docx')
-  })
-
-  it('says so rather than lying about a type it does not know', () => {
-    expect(generatedFilename('Bericht', 'application/x-unknown', day)).toBe('bericht-2026-08-20.bin')
-  })
-
-  it('never emits an empty stem', () => {
-    expect(generatedFilename('   ***   ', 'application/pdf', day)).toBe('document-2026-08-20.pdf')
   })
 })

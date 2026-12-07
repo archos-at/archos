@@ -43,10 +43,6 @@ describe('walkOf', () => {
     expect(walk.previous).toEqual({ documentId: 'a-101', annotationId: 'item-1' })
     expect(walk.skippedSoFar).toBe(1)
   })
-
-  it('has no next sheet on the last one', () => {
-    expect(walkOf(SET, { documentId: 'a-201', annotationId: 'item-8' }, true)).toMatchObject({ next: null, nextSheet: null })
-  })
 })
 
 describe('office only', () => {

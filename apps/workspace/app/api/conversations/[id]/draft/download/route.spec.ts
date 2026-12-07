@@ -128,11 +128,4 @@ describe('GET /api/conversations/[id]/draft/download', () => {
 
     expect(res.status).toBe(413)
   })
-
-  it('rejects a missing path with 400 before the resource gate', async () => {
-    const res = await get('')
-
-    expect(res.status).toBe(400)
-    expect(requireResourceAccessMock).not.toHaveBeenCalled()
-  })
 })

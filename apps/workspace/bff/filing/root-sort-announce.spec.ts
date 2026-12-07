@@ -119,13 +119,6 @@ describe('announceRootSortRun', () => {
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 
-  it('says nothing when the project is gone', async () => {
-    vi.mocked(findProjectInOrg).mockResolvedValueOnce(null)
-    await announceRootSortRun(run())
-
-    expect(emitInboxItems).not.toHaveBeenCalled()
-  })
-
   it('logs and resolves when the inbox write fails: it never fails the job that called it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     vi.mocked(emitInboxItems).mockRejectedValueOnce(new Error('database refused'))

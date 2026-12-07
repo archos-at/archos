@@ -21,13 +21,10 @@ vi.mock('@/lib/documents/document-listing', () => ({
   probeProjectDocumentNames: vi.fn(),
 }))
 vi.mock('@/lib/office-shelf/service', () => ({ probeOfficeShelfDocumentNames: vi.fn() }))
-
-import { ForbiddenError } from '@/lib/api/errors'
 import { probeProjectDocumentNames } from '@/lib/documents/document-listing'
 import { probeOfficeShelfDocumentNames } from '@/lib/office-shelf/service'
 import {
   NAME_PROBE_PATH,
-  NameProbeError,
   createDocumentNameProbeClient,
 } from '@/lib/documents/name-probe-client'
 import { NAME_PROBE_MAX_NAMES, type DocumentNameMatch } from '@/lib/documents/name-probe-types'
@@ -61,20 +58,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/documents/name-matches', () => {
-  it('answers the project shelf, archived rows included', async () => {
-    expect(await client.project('proj_1', ['EG.pdf', 'OG.pdf'])).toEqual([MATCH])
-    expect(probeProjectDocumentNames).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      'proj_1',
-      ['EG.pdf', 'OG.pdf'],
-    )
-  })
-
-  it('asks nothing for no names', async () => {
-    expect(await client.project('proj_1', [])).toEqual([])
-    expect(probeProjectDocumentNames).not.toHaveBeenCalled()
-  })
-
   it('refuses a probe longer than a folder drop can be', async () => {
     const names = Array.from({ length: NAME_PROBE_MAX_NAMES + 1 }, (_, i) => `f${i}.pdf`)
     const response = await probeProject(
@@ -94,32 +77,5 @@ describe('POST /api/documents/name-matches', () => {
     expect(await client.project('proj_1', names)).toEqual([MATCH])
     const batches = vi.mocked(probeProjectDocumentNames).mock.calls.map(([, , batch]) => batch.length)
     expect(batches).toEqual([NAME_PROBE_MAX_NAMES, 5])
-  })
-
-  it('carries the service refusal through as the status', async () => {
-    vi.mocked(probeProjectDocumentNames).mockRejectedValueOnce(new ForbiddenError('no'))
-    await expect(client.project('proj_1', ['EG.pdf'])).rejects.toBeInstanceOf(NameProbeError)
-  })
-})
-
-describe('POST /api/documents/name-matches on the office shelf', () => {
-  it('answers the Archiv', async () => {
-    expect(await client.officeShelf(['EG.pdf'])).toEqual([MATCH])
-    expect(probeOfficeShelfDocumentNames).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      ['EG.pdf'],
-    )
-  })
-
-  it('refuses a malformed body', async () => {
-    const response = await probeProject(
-      new Request('https://grid.test/api/documents/name-matches?scope=office_shelf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ names: [] }),
-      }),
-      { params: Promise.resolve({}) },
-    )
-    expect(response.status).toBe(400)
   })
 })

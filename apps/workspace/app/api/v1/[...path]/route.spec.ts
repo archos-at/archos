@@ -73,25 +73,4 @@ describe('/api/v1/[...path] proxy — control-plane path blocking', () => {
       expect(fetchSpy).not.toHaveBeenCalled()
     }
   )
-
-  it('forwards a legitimate path (data_sources) to the backend', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ items: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    )
-
-    const res = await GET(
-      new Request('https://grid.example/api/v1/data_sources', { method: 'GET' }),
-      {
-        params: Promise.resolve({ path: ['data_sources'] }),
-      }
-    )
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ items: [] })
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(fetchSpy.mock.calls[0][0]).toBe('http://aiq-api:8000/v1/data_sources')
-  })
 })

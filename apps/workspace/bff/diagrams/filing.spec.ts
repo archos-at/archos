@@ -163,14 +163,6 @@ describe('a diagram is two files', () => {
       'diagram_pdf',
     ])
   })
-
-  it('names both files after the diagram, with the extension telling them apart', async () => {
-    await file()
-    expect(admitted().map((row) => row.filename)).toEqual([
-      expect.stringMatching(/^ablauf-einreichung-\d{4}-\d{2}-\d{2}\.svg$/),
-      expect.stringMatching(/^ablauf-einreichung-\d{4}-\d{2}-\d{2}\.pdf$/),
-    ])
-  })
 })
 
 describe('every rule of the existing feature still applies', () => {
@@ -309,18 +301,6 @@ describe('a partial filing is recoverable rather than rolled back', () => {
     expect(filed.svg.documentId).toBeTruthy()
     expect(filed.pdf).toBeNull()
     expect(admitted().map((row) => row.authoredByProducer)).toEqual(['diagram_svg', 'diagram_pdf'])
-  })
-
-  it('leaves the operator the reason it does not put in front of the reader', async () => {
-    admitOrDiscard.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('quota'))
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    await file()
-
-    expect(logged).toHaveBeenCalledWith(
-      expect.stringContaining('the SVG was filed and the PDF was not'),
-      expect.objectContaining({ answerRef: 'msg_42-1a2b3c4d', cause: expect.stringContaining('quota') }),
-    )
   })
 
   it('still throws when the SVG itself cannot be filed, because there is no half to report', async () => {

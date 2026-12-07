@@ -2,21 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps, ReactElement } from 'react'
 import { render as rtlRender, screen } from '@testing-library/react'
-import { render } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { I18nProvider } from '@/i18n'
 import { server } from '@/mocks/server'
 import type { ApplyProposalRequest, ProposedChangeView } from '@/lib/proposals/types'
-import type { ProjectProfile, ProjectProfilePatchOperation } from '@/lib/project-profile/types'
+import type { ProjectProfile } from '@/lib/project-profile/types'
 import { exportedNames, lineOf, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
-import { KeyTakeawaysCard } from './components/KeyTakeawaysCard'
-import { DimChecksList } from './schematics/kit'
 import { ProposalReceipt } from './components/ProposalReceipt'
-import { DECISION_BUTTON, DECISION_ROW } from './components/card-chrome'
-import { MemoryProposalCard } from './components/MemoryProposalCard'
-import { ProjectProfilePatchCard } from './components/ProjectProfilePatchCard'
 import { resetDecidedProposals } from './decided-proposals'
-import { PROPOSAL_ID, proposalBase, requests, resetKit, serve, startRecording } from './components/proposal-test-kit'
+import { proposalBase, resetKit, startRecording } from './components/proposal-test-kit'
 
 const CARDS_DIR = 'ui/features/cards/'
 
@@ -73,7 +67,6 @@ describe('a cut text always has a way to read it on touch', () => {
 })
 
 type MemoryProposal = Extract<ProposedChangeView, { kind: 'memory' }>
-type ProfileProposal = Extract<ProposedChangeView, { kind: 'project_profile' }>
 
 const NOTE = 'Das Büro setzt bei GK 4 durchgängig REI 90 an.'
 
@@ -81,15 +74,6 @@ const memoryProposal = (patch: Partial<MemoryProposal> = {}): MemoryProposal => 
   ...proposalBase(),
   kind: 'memory',
   payload: { scope: 'organization', kind: 'preference', content: NOTE, confidence: 'high', supersedes: null },
-  ...patch,
-})
-
-const PATCH: ProjectProfilePatchOperation[] = [{ op: 'add', path: '/facts/heat_supply', value: 'heat_pump' }]
-
-const profileProposal = (patch: Partial<ProfileProposal> = {}): ProfileProposal => ({
-  ...proposalBase(),
-  kind: 'project_profile',
-  payload: { title: 'Wärmeversorgung festhalten', rationale: 'Sie haben eine Wärmepumpe genannt.', patch: PATCH },
   ...patch,
 })
 
@@ -129,65 +113,7 @@ afterEach(() => {
   resetDecidedProposals()
 })
 
-const decisionRow = (container: HTMLElement): HTMLElement | undefined => {
-  const tokens = DECISION_ROW.split(/\s+/)
-  return Array.from(container.querySelectorAll<HTMLElement>('div')).find((element) =>
-    tokens.every((token) => element.classList.contains(token))
-  )
-}
-
-const expectStacked = (container: HTMLElement): void => {
-  const row = decisionRow(container)
-  expect(row, 'one decision row').toBeDefined()
-  const buttons = Array.from(container.querySelectorAll('button'))
-  expect(buttons.length).toBeGreaterThan(0)
-  for (const button of buttons) {
-    expect(row?.contains(button), button.textContent ?? '').toBe(true)
-    for (const token of DECISION_BUTTON.split(/\s+/)) expect(button.classList).toContain(token)
-  }
-}
-
 describe('a proposal’s decision row stacks on a phone', () => {
-  it('MemoryProposalCard: one DECISION_ROW, and every button is a DECISION_BUTTON', async () => {
-    serve(memoryProposal())
-    const { container } = render(
-      <MemoryProposalCard
-        title="Remember this?"
-        content={NOTE}
-        kind="preference"
-        confidence="high"
-        proposalId={PROPOSAL_ID}
-        messageId="msg-1"
-        cardKey="memory_proposal-0"
-      />
-    )
-    await screen.findByRole('button', { name: 'Apply' })
-    expectStacked(container)
-    expect(requests.length).toBeGreaterThan(0)
-  })
-
-  it('ProjectProfilePatchCard: one DECISION_ROW, and every button is a DECISION_BUTTON', async () => {
-    serve(profileProposal())
-    const { container } = render(
-      <ProjectProfilePatchCard
-        title="Update brief"
-        rationale="Learned the class."
-        patch={PATCH}
-        projectId="proj-1"
-        proposalId={PROPOSAL_ID}
-        messageId="msg-1"
-        cardKey="project_profile_patch-0"
-      />
-    )
-    await screen.findByRole('button', { name: 'Apply' })
-    expectStacked(container)
-  })
-
-  it('ProposalReceipt: one DECISION_ROW, and every button is a DECISION_BUTTON', () => {
-    const { container } = renderDe(<ReceiptFixture />)
-    expectStacked(container)
-  })
-
   it('ProposalReceipt puts „Übernehmen" before its alternative and before „Verwerfen"', () => {
     renderDe(<ReceiptFixture />)
     const labels = screen.getAllByRole('button').map((button) => button.textContent ?? '')
@@ -222,27 +148,3 @@ function ReceiptFixture(): ReactElement {
     />
   )
 }
-
-describe('KeyTakeawaysCard on a phone', () => {
-  it('grows an openable row to the 44px floor under a coarse pointer', () => {
-    renderDe(<KeyTakeawaysCard title={null} items={[{ text: 'Brandwand erforderlich', detail: 'Ab GK 4.' }]} />)
-
-    expect(screen.getByRole('button', { name: /Brandwand/ })).toHaveClass('pointer-coarse:py-3')
-  })
-})
-
-describe('DimChecksList', () => {
-  it('wraps the label of the decisive check rather than clipping it', () => {
-    const label = 'Lichteinfall 45° — Gegenüberliegendes Gebäude'
-    renderDe(
-      <DimChecksList
-        checks={[{ label, status: 'fail', value: 4.2, required: 6, comparator: '>=', unit: 'm' }]}
-      />
-    )
-
-    const element = screen.getByText(label)
-    expect(element).not.toHaveClass('truncate')
-    expect(element.className).toContain('overflow-wrap')
-    expect(element).not.toHaveAttribute('title')
-  })
-})

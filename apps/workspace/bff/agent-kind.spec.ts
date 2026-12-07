@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_KIND, AGENT_KINDS, isAgentKind } from './agent-kind'
+import { AGENT_KIND, isAgentKind } from './agent-kind'
 import { LEGACY_AGENT_KIND } from './legacy-agent-kind'
 
 describe('the agent actor kind', () => {
@@ -13,9 +13,5 @@ describe('the agent actor kind', () => {
     expect(isAgentKind('')).toBe(false)
     expect(isAgentKind(null)).toBe(false)
     expect(isAgentKind(undefined)).toBe(false)
-  })
-
-  it('lists both values', () => {
-    expect(AGENT_KINDS).toEqual([AGENT_KIND, LEGACY_AGENT_KIND])
   })
 })

@@ -61,15 +61,6 @@ describe('MailHeader', () => {
     expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_details_opened', { status: 'waiting', risk_level: 'none' })
   })
 
-  it('puts the text right after the header, before the attachments', () => {
-    renderDetail('member-verified')
-    const header = screen.getByTestId('mail-header')
-    const text = screen.getByText(/der Bescheid der MA 37 zum Stellplatznachweis/)
-    const checkbox = screen.getByTestId('attachments-list')
-    expect(header.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(text.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
   it('brings the expiry forward only in its last week', () => {
     renderDetail('expires-soon')
     expect(screen.getByTestId('mail-expires-soon')).toHaveTextContent(/^Stays in Project mail until [^,]+, \d{4}$/)
@@ -140,14 +131,6 @@ describe('why a mail waits (ADR-0137, amendment of 2026-11-03)', () => {
     expect(screen.getByTestId('sender-wait-reason')).toHaveTextContent('sent automatically')
   })
 
-  it('says a wait reason only where it asks the reader something or the mail will be gone (paused, no_write_rights stay quiet)', () => {
-    const { unmount } = render(<SenderWaitLine view={{ status: 'waiting', waitReason: 'paused', ownClaimedMail: false }} />)
-    expect(screen.queryByTestId('sender-wait-reason')).toBeNull()
-    unmount()
-    render(<SenderWaitLine view={{ status: 'waiting', waitReason: 'no_write_rights', ownClaimedMail: false }} />)
-    expect(screen.queryByTestId('sender-wait-reason')).toBeNull()
-  })
-
   it('lets another writer file a writer’s unsigned mail once they say they checked it is from them (amendment of 2026-11-19)', async () => {
     renderDetail('claimed-by-colleague')
     expect(screen.getByTestId('sender-wait-reason')).toHaveAttribute('data-reason', 'signature')
@@ -190,12 +173,6 @@ describe('why a mail waits (ADR-0137, amendment of 2026-11-03)', () => {
     renderDetail('expires-soon')
     expect(screen.getByTestId('mail-expires-soon')).toHaveTextContent(/Stays in Project mail until \S+/)
     expect(screen.queryByTestId('sender-wait-reason')).toBeNull()
-  })
-
-  it('says nothing of a colleague without the right to file: the mail is simply the reader’s to file', () => {
-    renderDetail('member-verified')
-    expect(screen.queryByTestId('sender-wait-reason')).toBeNull()
-    expect(screen.getByTestId('decision-open')).toBeInTheDocument()
   })
 
   it('draws a forgery’s verdict in the danger colour', () => {

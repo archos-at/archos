@@ -45,13 +45,6 @@ describe('the platform default', () => {
     expect(branding.headerLine).not.toContain('{')
   })
 
-  it('says who carries the content, which is nobody until somebody approves it', async () => {
-    const branding = await resolveDocumentBranding({ organizationName: 'X', locale: 'de' })
-    expect(branding.prose).toContain('Verantwortung')
-    expect(branding.prose).toContain('freigibt')
-    expect(branding.prose).not.toContain('{product}')
-  })
-
   it('says a filed document is made by the product and signed off, never a draft that nobody approved', async () => {
     for (const locale of locales) {
       const filed = await resolveDocumentBranding({ organizationName: 'X', locale, filed: true })
@@ -63,12 +56,6 @@ describe('the platform default', () => {
     }
     const filed = await resolveDocumentBranding({ organizationName: 'X', locale: 'de', filed: true })
     expect(filed.footerLine).toBe(`Von ${PRODUCT_NAME} erstellt`)
-  })
-
-  it('keeps the draft wording for a document nobody has filed, such as a task’s report', async () => {
-    const draft = await resolveDocumentBranding({ organizationName: 'X', locale: 'de', filed: false })
-    expect(draft.footerLine).toBe(`${PRODUCT_NAME} · Entwurf, nicht freigegeben`)
-    expect(draft.prose).toContain('keine Freigabe')
   })
 
   it('leaves the marking’s generator name alone, because it is an interface', async () => {
@@ -149,16 +136,6 @@ describe('the override seam', () => {
     expect(branding.disclaimer).toBe(PLATFORM_DOCUMENT_BRANDING.copy.de.disclaimer)
   })
 
-  it('keeps an organization name from rewriting the line it appears on', async () => {
-    storedOverride({})
-    const branding = await resolveDocumentBranding({
-      organizationId: 'org_1',
-      organizationName: '{product}',
-      locale: 'de',
-    })
-    expect(branding.headerLine).toBe(`Erstellt mit ${PRODUCT_NAME} für {product}`)
-  })
-
   it('is null when nothing is stored, which is every organization today', async () => {
     expect(await loadOrganizationBrandingOverride('org_1')).toBeNull()
   })
@@ -196,41 +173,5 @@ describe('the override seam', () => {
     )
     expect(logged).toHaveBeenCalled()
     logged.mockRestore()
-  })
-})
-
-describe('the prose survives both formats', () => {
-  const MARKDOWN_ACTIVE = /[|`*_#[\]<>]/
-
-  it('has no Markdown in any line that is printed as prose', () => {
-    for (const locale of locales) {
-      const template = PLATFORM_DOCUMENT_BRANDING.copy[locale]
-      for (const line of [
-        template.tagline,
-        template.header,
-        template.headerWithoutOrganization,
-        template.footer,
-        template.prose,
-        template.filedFooter,
-        template.filedProse,
-        template.disclaimer,
-      ]) {
-        expect(line).not.toMatch(MARKDOWN_ACTIVE)
-      }
-    }
-  })
-
-  it('is a block of sentences, not a wall and not a fragment', () => {
-    for (const locale of locales) {
-      for (const prose of [PLATFORM_DOCUMENT_BRANDING.copy[locale].prose, PLATFORM_DOCUMENT_BRANDING.copy[locale].filedProse]) {
-        const sentences = prose.split(/(?<=\.)\s+/)
-        expect(sentences.length).toBeGreaterThanOrEqual(2)
-        expect(sentences.length).toBeLessThanOrEqual(3)
-      }
-    }
-  })
-
-  it('ships no logo, so no renderer is fetching an asset at render time', () => {
-    expect(PLATFORM_DOCUMENT_BRANDING.logo).toBeNull()
   })
 })

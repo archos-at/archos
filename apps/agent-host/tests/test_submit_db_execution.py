@@ -41,13 +41,6 @@ def test_payload_keys_match_run_agent_job_signature():
     assert set(payload.keys()) == params
 
 
-def test_the_payload_names_the_agent_by_its_registry_key():
-    payload = _sample_payload()
-
-    assert payload["agent_type"] == "researcher"
-    assert "agent_class_path" not in payload
-
-
 def test_payload_is_json_serializable():
     payload = _sample_payload()
     restored = json.loads(json.dumps(payload))

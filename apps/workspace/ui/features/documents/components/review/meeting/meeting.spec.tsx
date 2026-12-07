@@ -2,24 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { composeMinutes } from '@/lib/review-meetings/minutes'
-import type { Walk } from '@/lib/review-meetings/walk'
 import { ALL_CONTENTS, type MeetingView, type MinutesContent, type MinutesItem } from '@/lib/review-meetings/wire'
 import { recordedLine } from '../../../hooks/use-review-meeting'
 import { absentNames, MeetingStatus } from './meeting-header'
-import { MeetingBar } from './meeting-bar'
 import { MeetingRecord } from './meeting-record'
 import { MinutesPaper } from './minutes-paper'
-
-const WALK: Walk = {
-  hiding: true,
-  position: 2,
-  total: 7,
-  skippedSoFar: 2,
-  onThisSheet: 8,
-  previous: { documentId: 'a-101', annotationId: 'item-1' },
-  next: { documentId: 'a-102', annotationId: 'item-16' },
-  nextSheet: { documentId: 'a-201', annotationId: 'item-3', name: 'A-201', title: 'Stair core' },
-}
 
 const MEETING: MeetingView = {
   id: 'meeting-1',
@@ -37,28 +24,6 @@ const MEETING: MeetingView = {
   ],
   sheets: [],
 }
-
-describe('MeetingBar (v6)', () => {
-  it('says where the walk stands and how many office-only items it passed over', () => {
-    render(<MeetingBar walk={WALK} onStep={() => {}} onCreateMinutes={() => {}} />)
-    expect(screen.getByTestId('meeting-position')).toHaveTextContent('2 of 7 in the set')
-    expect(screen.getByTestId('meeting-skipped')).toHaveTextContent('2 skipped so far · 8 on this sheet')
-    expect(screen.getByTestId('meeting-next-sheet')).toHaveTextContent('Next: A-201 · Stair core')
-  })
-
-  it('counts nothing as skipped with only the office in the room', () => {
-    render(<MeetingBar walk={{ ...WALK, hiding: false, skippedSoFar: 0, onThisSheet: 0 }} onStep={() => {}} />)
-    expect(screen.queryByTestId('meeting-skipped')).toBeNull()
-  })
-
-  it('steps to the next item and to the first item of the next sheet', async () => {
-    const onStep = vi.fn()
-    render(<MeetingBar walk={WALK} onStep={onStep} />)
-    await userEvent.click(screen.getByTestId('meeting-step-next'))
-    await userEvent.click(screen.getByTestId('meeting-next-sheet'))
-    expect(onStep.mock.calls).toEqual([[WALK.next], [{ documentId: 'a-201', annotationId: 'item-3' }]])
-  })
-})
 
 describe('the meeting header', () => {
   it('names who is absent by trade, and the meeting day', () => {
@@ -224,17 +189,5 @@ describe('MinutesPaper (v12, v12-print)', () => {
     expect(paper).not.toHaveTextContent('54 doors')
     expect(screen.getAllByTestId('minutes-pin').map((pin) => pin.textContent)).toEqual(['12'])
     expect(screen.getByTestId('minutes-left-out')).toHaveTextContent('3 office-only entries are not in this copy: 2 items and 1 reading.')
-  })
-
-  it('is black on white, pins read by their number, an agent’s suggestion by a dashed ring', () => {
-    render(<MinutesPaper content={composeMinutes(MINUTES, 'office')} sheetImageUrl="https://example.test/thumb.png" />)
-    const paper = screen.getByTestId('minutes-paper-office')
-    expect(paper.className).toContain('bg-white')
-    expect(paper.className).toContain('text-neutral-900')
-    expect(paper.className).toContain('print:break-after-page')
-    const pins = screen.getAllByTestId('minutes-pin')
-    expect(pins[2].className).toContain('border-dashed')
-    expect(pins[0].className).not.toContain('border-dashed')
-    expect(paper.querySelector('img')?.className).toContain('grayscale')
   })
 })

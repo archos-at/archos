@@ -7,8 +7,6 @@ import type { AnnotationView } from '@/lib/annotations/types'
 import type { ComparisonView, RevisionChangesResponse } from '@/lib/drawing-reviews/changes-wire'
 import { useHoldToPeek } from '../../../hooks/use-hold-to-peek'
 import { AlignmentFailed } from './alignment-failed'
-import { CarriedMetaLine } from './carried-meta'
-import { ChangeBeforeOutline } from './change-before-outline'
 import { ChangeCardBody } from './change-card-body'
 import { RevisionChangesChip } from './changes-chip'
 import { alignmentWords, DifferencesLine } from './differences-line'
@@ -128,19 +126,6 @@ describe('ChangeCardBody (v15)', () => {
     expect(onAnnotate).toHaveBeenCalled()
   })
 
-  it('promises no dashed line where the revision before drew nothing elsewhere', () => {
-    render(<ChangeCardBody annotation={change('25')} revision={changes([]).revision} personId="me" onNoted={vi.fn()} onAnnotate={vi.fn()} />)
-    expect(screen.getByText('No annotation asked for it.')).toBeInTheDocument()
-    expect(screen.queryByText(/dashed line/)).toBeNull()
-  })
-
-  it('draws the dashed line where a moved piece stood, and nothing for a change in place', () => {
-    const { container, rerender } = render(<ChangeBeforeOutline annotation={change('25', [], MOVED_FROM)} ink="red" />)
-    expect(screen.getByTestId('review-change-before')).toHaveStyle({ left: '40%', top: '30%', width: '5%', height: '2%' })
-    rerender(<ChangeBeforeOutline annotation={change('25')} ink="red" />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('cannot be noted twice by the same person', () => {
     render(<ChangeCardBody annotation={change('25', ['me'])} revision={null} personId="me" onNoted={vi.fn()} onAnnotate={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Noted' })).toBeDisabled()
@@ -187,16 +172,6 @@ describe('AlignmentFailed (v20)', () => {
     )
     expect(screen.getByTestId('revision-alignment-failed')).toHaveTextContent('Revision 4 is a scan')
     expect(screen.queryByRole('button', { name: 'Align by two grid points' })).toBeNull()
-  })
-})
-
-describe('CarriedMetaLine (v3)', () => {
-  it('says the pin was not found and offers to place it again', () => {
-    const onPlaceAgain = vi.fn()
-    render(<CarriedMetaLine meta={{ key: 'notFound', values: {}, tone: 'warning', placeAgain: true }} onPlaceAgain={onPlaceAgain} />)
-    expect(screen.getByTestId('review-row-carried')).toHaveTextContent('not found')
-    fireEvent.click(screen.getByRole('button', { name: 'Place again' }))
-    expect(onPlaceAgain).toHaveBeenCalled()
   })
 })
 

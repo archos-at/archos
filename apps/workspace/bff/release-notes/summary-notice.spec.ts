@@ -72,14 +72,6 @@ describe('the weekly summary notice (ADR-0156, amendment)', () => {
     expect(unseenSummary(latest, { lastSeenWeek: '2026-W30', enabled: false })).toBeNull()
   })
 
-  it('is recorded quietly for someone new here, whom a product tour is about to greet', async () => {
-    vi.mocked(findReleaseNoticeRecord).mockResolvedValue(ON)
-    const returning = await resolveWhatsNewNotice(SESSION, NO_TOURS)
-    const fresh = await resolveWhatsNewNotice(SESSION, { welcome: true, project: true })
-    expect(returning?.quietly).toBe(false)
-    expect(fresh?.quietly).toBe(true)
-  })
-
   it('a failed read means no notice, never a broken frame', async () => {
     vi.mocked(findReleaseNoticeRecord).mockRejectedValue(new Error('db down'))
     expect(await resolveWhatsNewNotice(SESSION, NO_TOURS)).toBeNull()

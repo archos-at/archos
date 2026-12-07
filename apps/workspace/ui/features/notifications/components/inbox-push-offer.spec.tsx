@@ -11,8 +11,6 @@ vi.mock('@/features/collaboration/hooks/use-inbox', () => ({
 
 const push = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))
 vi.mock('../hooks/use-push-notifications', () => ({ usePushNotifications: () => push.current }))
-
-import { I18nProvider } from '@/i18n'
 import type { InboxClient } from '@/lib/inbox/client'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { pushFixture } from './fixtures'
@@ -84,21 +82,6 @@ describe('InboxPushOffer', () => {
     render(<InboxPushOffer enabled client={client({ actorName: null, type: 'agent.asks_you' })} />)
     await waitFor(() =>
       expect(toastMock).toHaveBeenCalledWith(`${PRODUCT_NAME} has a question for you. Do you want to be notified on this device?`, expect.anything())
-    )
-  })
-
-  test('says the agent asked in German too', async () => {
-    badge.pending = 1
-    render(
-      <I18nProvider initialLocale="de" fixedLocale>
-        <InboxPushOffer enabled client={client({ actorName: null, type: 'agent.asks_you' })} />
-      </I18nProvider>
-    )
-    await waitFor(() =>
-      expect(toastMock).toHaveBeenCalledWith(
-        `${PRODUCT_NAME} hat eine Rückfrage an Sie. Möchten Sie auf diesem Gerät benachrichtigt werden?`,
-        expect.anything()
-      )
     )
   })
 

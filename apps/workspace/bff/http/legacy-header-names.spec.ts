@@ -10,10 +10,6 @@ describe('legacy header names', () => {
     expect(legacyHeaderName('X-Request-Context')).toBe('X-grid-Request-Context')
   })
 
-  it('maps a renamed header to the name it had before', () => {
-    expect(legacyHeaderName('x-chat-mode')).toBe('x-aiq-mode')
-  })
-
   it('reads the current name first, then the old one', () => {
     expect(readHeader(new Headers({ 'x-internal-token': 'new', 'x-grid-internal-token': 'old' }), 'x-internal-token')).toBe('new')
     expect(readHeader(new Headers({ 'X-Grid-Request-Context': 'old' }), 'X-Request-Context')).toBe('old')

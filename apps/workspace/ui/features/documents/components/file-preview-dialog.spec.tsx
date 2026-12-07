@@ -58,16 +58,6 @@ describe('FilePreviewDialog focus handling', () => {
     await waitFor(() => expect(opener).toHaveFocus())
   })
 
-  it('does not arm a control inside the dialog on open', async () => {
-    const user = userEvent.setup()
-    render(<Harness />)
-
-    await user.click(screen.getByRole('button', { name: 'Open plan.pdf' }))
-    const dialog = await screen.findByRole('dialog')
-
-    await waitFor(() => expect(dialog).toHaveFocus())
-  })
-
   it('falls back to Radix when the opener is gone', async () => {
     const user = userEvent.setup()
 

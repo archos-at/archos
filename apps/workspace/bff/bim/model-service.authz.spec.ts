@@ -133,31 +133,6 @@ describe('queryAccessibleModel', () => {
     expect(runBimQuery).toHaveBeenCalledTimes(1)
   })
 
-  it('sends model_check_run with counts only for a compliance run', async () => {
-    vi.mocked(runBimQuery).mockResolvedValueOnce({
-      complianceSummary: {
-        rulesApplicable: 9,
-        rulesNotApplicable: 3,
-        rulesFailing: 2,
-        rulesUndecidable: 4,
-        rulesPassing: 3,
-        rulesEmpty: 0,
-        elementsFailed: 11,
-        elementsUndecidable: 5,
-      },
-    } as Awaited<ReturnType<typeof runBimQuery>>)
-
-    await queryAccessibleModel(SESSION, 'model-a', { op: 'compliance' } as Parameters<typeof queryAccessibleModel>[2])
-
-    expect(captureServer).toHaveBeenCalledTimes(1)
-    expect(captureServer).toHaveBeenCalledWith({
-      event: 'model_check_run',
-      distinctId: 'user-1',
-      organizationId: 'org-1',
-      properties: { rules: 9, rules_not_applicable: 3, failed: 2, undecidable: 4 },
-    })
-  })
-
   it('sends no model_check_run for other ops', async () => {
     await queryAccessibleModel(SESSION, 'model-a', { op: 'overview' } as Parameters<typeof queryAccessibleModel>[2])
 

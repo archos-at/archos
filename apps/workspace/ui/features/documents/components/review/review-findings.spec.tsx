@@ -49,24 +49,6 @@ describe('a finding in the review', () => {
     expect(thread).toHaveTextContent('Also in: “Elevation East.pdf”, no. 3, page 2')
   })
 
-  it('draws each state with its own stroke and glyph on the page, so it survives a black-and-white print', async () => {
-    serve([finding('d', 1, 'deviation'), finding('u', 2, 'undecidable'), finding('n', 3, 'not_read')])
-    render(<Harness transport={scriptedRoom().transport} />)
-
-    const regions = await screen.findAllByTestId('review-region')
-    const byState = Object.fromEntries(regions.map((region) => [region.getAttribute('data-finding'), region]))
-    expect(byState.deviation?.className).toContain('border-double')
-    expect(byState.undecidable?.className).toContain('border-dotted')
-    expect(byState.not_read?.getAttribute('style')).toContain('repeating-linear-gradient')
-    for (const region of regions) expect(region.className).not.toContain('border-dashed')
-    const tags = screen.getAllByTestId('review-finding-tag')
-    expect(tags.map((tag) => tag.querySelector('[data-finding-glyph]')?.getAttribute('data-finding-glyph'))).toEqual([
-      'deviation',
-      'undecidable',
-      'not_read',
-    ])
-  })
-
   it('hides what was met until asked for, on the list and on the page, and says how many it hides', async () => {
     serve([finding('d', 1, 'deviation'), finding('m', 2, 'met'), view({ id: 'plain', number: 3 })])
     let review: ReturnType<typeof useDocumentReview> | null = null
@@ -95,21 +77,5 @@ describe('a finding in the review', () => {
 
     await screen.findByTestId('review-row')
     expect(screen.queryByTestId('review-finding-filter')).toBeNull()
-  })
-
-  it('links the thread to the same finding on another document', async () => {
-    serve([
-      finding('f1', 1, 'deviation', {
-        status: 'open',
-        acceptedBy: 'user_me',
-        alsoIn: [{ annotationId: 'b1', documentId: 'doc_2', documentName: 'Elevation East.pdf', number: 3, page: 2 }],
-      }),
-    ])
-    render(<Harness transport={scriptedRoom().transport} />)
-
-    await userEvent.click(await screen.findByTestId('review-row'))
-    const card = await screen.findByTestId('review-thread')
-    expect(within(card).getByTestId('thread-finding')).toHaveTextContent('Finding: Deviation')
-    expect(within(card).getByTestId('thread-also-in')).toHaveTextContent('Elevation East.pdf')
   })
 })

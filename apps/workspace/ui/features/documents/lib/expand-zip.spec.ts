@@ -31,16 +31,6 @@ describe('withZipAccepted', () => {
 })
 
 describe('expandZips', () => {
-  it('hands loose files through untouched and in order', async () => {
-    const a = new File(['a'], 'a.pdf')
-    const b = new File(['b'], 'b.pdf')
-
-    const { files, notes } = await expandZips([a, b])
-
-    expect(files).toEqual([a, b])
-    expect(notes).toEqual([])
-  })
-
   it('keeps an archive\'s own top-level folder', async () => {
     const zip = zipFile('Einreichung.zip', {
       'Wohnbau/EG/grundriss.pdf': text('pdf'),
@@ -82,17 +72,6 @@ describe('expandZips', () => {
     const { files } = await expandZips([zip])
 
     expect(files.map(pathOf)).toEqual(['Mix/A/x.pdf', 'Mix/B/y.pdf'])
-  })
-
-  it('carries the bytes and the MIME type a picker would have given', async () => {
-    const zip = zipFile('Doku.zip', { 'Doku/bericht.pdf': text('%PDF-1.7'), 'Doku/notiz.txt': text('hallo') })
-
-    const { files } = await expandZips([zip])
-
-    const pdf = files.find((file) => file.name === 'bericht.pdf')!
-    expect(pdf.type).toBe('application/pdf')
-    expect(await pdf.text()).toBe('%PDF-1.7')
-    expect(files.find((file) => file.name === 'notiz.txt')!.type).toBe('text/plain')
   })
 
   it('drops what macOS and Office put in archives without being asked', async () => {

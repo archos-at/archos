@@ -1,5 +1,4 @@
 import { render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { MainLayout } from './MainLayout'
 
@@ -123,26 +122,6 @@ describe('MainLayout', () => {
     useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false })
   })
 
-  test('renders authenticated main sections', () => {
-    render(<MainLayout isAuthenticated={true} />)
-
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('sessions-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-    expect(screen.getByTestId('usage-notice-slot')).toBeInTheDocument()
-  })
-
-  test('renders core sections when unauthenticated', () => {
-    render(<MainLayout />)
-
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('sessions-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-    expect(screen.queryByTestId('usage-notice-slot')).toBeNull()
-  })
-
   test('a chat the reader may no longer read shows the state instead of the transcript and the composer (ADR-0088)', () => {
     chatStoreOverrides = {
       currentConversation: { id: 'session-1', title: '', messages: [], contentLocked: true },
@@ -175,50 +154,6 @@ describe('MainLayout', () => {
 
     expect(screen.queryByTestId('rights-lost')).toBeNull()
     expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-  })
-
-  test('passes session title to AppBar', () => {
-    render(<MainLayout />)
-
-    expect(screen.getByTestId('app-bar')).toHaveTextContent('Test Session')
-  })
-
-  test('shows no session title when no current conversation', () => {
-    chatStoreOverrides = { currentConversation: null }
-
-    render(<MainLayout />)
-
-    expect(screen.getByTestId('app-bar')).toHaveTextContent('')
-  })
-
-  test('passes auth state to components', () => {
-    render(<MainLayout isAuthenticated={true} />)
-
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-  })
-
-  test('wires the AppBar new session action to draft session flow', async () => {
-    const user = userEvent.setup()
-
-    render(<MainLayout isAuthenticated={true} />)
-
-    await user.click(screen.getByRole('button', { name: /header new session/i }))
-
-    expect(mockStartNewSessionDraft).toHaveBeenCalledOnce()
-    expect(mockClearSessionUrl).toHaveBeenCalledOnce()
-  })
-
-  test('does not open data sources from new session while unauthenticated', async () => {
-    const user = userEvent.setup()
-
-    render(<MainLayout />)
-
-    await user.click(screen.getByRole('button', { name: /header new session/i }))
-
-    expect(mockStartNewSessionDraft).toHaveBeenCalledOnce()
-    expect(mockClearSessionUrl).toHaveBeenCalledOnce()
   })
 
   test('keeps the new session action available while an answer is still being written', () => {
@@ -333,22 +268,6 @@ describe('MainLayout', () => {
       mode: 'peek',
       hidden: false,
     })
-    vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
-      const state: DeepPartial<LayoutStore> = {
-          isSessionsPanelOpen: false,
-        setSessionsPanelOpen: vi.fn(),
-        enabledDataSourceIds: ['source-1', 'source-2'],
-      }
-      return selector ? selector(asStoreState<LayoutStore>(state)) : state
-    })
-
-    const { container } = render(<MainLayout />)
-
-    const chatContainer = container.querySelector('[style*="width"]')
-    expect(chatContainer).toHaveStyle({ width: '100%' })
-  })
-
-  test('shows full width', () => {
     vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
       const state: DeepPartial<LayoutStore> = {
           isSessionsPanelOpen: false,

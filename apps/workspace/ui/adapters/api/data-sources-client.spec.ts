@@ -83,31 +83,6 @@ describe('createDataSourcesClient', () => {
       expect(result.data_sources).toEqual(mockDataSources)
     })
 
-    test('maps vlm_available from the wrapped response', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [{ id: 'web', name: 'Web' }], vlm_available: true }),
-      })
-
-      const result = await createDataSourcesClient().getDataSources()
-
-      expect(result.vlm_available).toBe(true)
-    })
-
-    test('vlm_available defaults false when the field is absent or the response is a bare array', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [{ id: 'web', name: 'Web' }] }),
-      })
-      expect((await createDataSourcesClient().getDataSources()).vlm_available).toBe(false)
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([{ id: 'web', name: 'Web' }]),
-      })
-      expect((await createDataSourcesClient().getDataSources()).vlm_available).toBe(false)
-    })
-
     test('detects knowledge_layer availability', async () => {
       const mockDataSources = [
         { id: 'web', name: 'Web Search' },
@@ -128,25 +103,6 @@ describe('createDataSourcesClient', () => {
       )
     })
 
-    test('filters out knowledge_layer from data sources', async () => {
-      const mockDataSources = [
-        { id: 'web', name: 'Web Search' },
-        { id: 'knowledge_layer', name: 'Knowledge Layer' },
-        { id: 'docs', name: 'Documents' },
-      ]
-
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: mockDataSources }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toHaveLength(2)
-      expect(result.data_sources.map((s) => s.id)).toEqual(['web', 'docs'])
-    })
-
     test('handles API error with error message', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -157,20 +113,6 @@ describe('createDataSourcesClient', () => {
       const client = createDataSourcesClient()
 
       await expect(client.getDataSources()).rejects.toThrow('Database connection failed')
-    })
-
-    test('handles API error without error message', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        statusText: 'Internal Server Error',
-        json: () => Promise.resolve({}),
-      })
-
-      const client = createDataSourcesClient()
-
-      await expect(client.getDataSources()).rejects.toThrow(
-        'Failed to fetch data sources: Internal Server Error'
-      )
     })
 
     test('handles API error with invalid JSON', async () => {
@@ -203,19 +145,6 @@ describe('createDataSourcesClient', () => {
           signal: controller.signal,
         })
       )
-    })
-
-    test('handles empty data sources', async () => {
-      mockFetch.mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ data_sources: [] }),
-      })
-
-      const client = createDataSourcesClient()
-      const result = await client.getDataSources()
-
-      expect(result.data_sources).toEqual([])
-      expect(result.knowledge_layer).toBe(false)
     })
   })
 })

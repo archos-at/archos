@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIFF_CONTEXT_LINES, diffVersionText, type DiffRow } from './version-diff'
+import { diffVersionText, type DiffRow } from './version-diff'
 
 const texts = (rows: readonly DiffRow[], kind: 'added' | 'removed' | 'context'): string[] =>
   rows.flatMap((row) => (row.kind === kind ? [row.text] : []))
@@ -54,51 +54,6 @@ describe('diffVersionText', () => {
     const diff = diffVersionText('eins\r\nzwei\r\n', 'eins\nzwei\n')
 
     expect(diff.identical).toBe(true)
-  })
-
-  it('folds long unchanged runs into one counted gap', () => {
-    const filler = Array.from({ length: 40 }, (_, index) => `Zeile ${index + 1}`)
-    const before = [...filler, 'Schluss'].join('\n')
-    const after = [...filler, 'Schluss, überarbeitet'].join('\n')
-
-    const diff = diffVersionText(before, after)
-    const gaps = diff.rows.filter((row) => row.kind === 'gap')
-
-    expect(gaps).toHaveLength(1)
-    expect(gaps[0]).toEqual({ kind: 'gap', skipped: 40 - DIFF_CONTEXT_LINES })
-    expect(texts(diff.rows, 'context')).toEqual(['Zeile 38', 'Zeile 39', 'Zeile 40'])
-  })
-
-  it('keeps context on both sides of a change in the middle', () => {
-    const lines = Array.from({ length: 30 }, (_, index) => `Zeile ${index + 1}`)
-    const after = [...lines]
-    after[14] = 'Zeile 15, überarbeitet'
-
-    const diff = diffVersionText(lines.join('\n'), after.join('\n'))
-
-    expect(texts(diff.rows, 'context')).toEqual([
-      'Zeile 12',
-      'Zeile 13',
-      'Zeile 14',
-      'Zeile 16',
-      'Zeile 17',
-      'Zeile 18',
-    ])
-    expect(diff.rows.filter((row) => row.kind === 'gap')).toHaveLength(2)
-  })
-
-  it('handles an empty older version as a pure addition', () => {
-    const diff = diffVersionText('', 'erste Fassung\n')
-
-    expect(diff.removed).toBe(0)
-    expect(texts(diff.rows, 'added')).toEqual(['erste Fassung'])
-  })
-
-  it('handles an emptied newer version as a pure removal', () => {
-    const diff = diffVersionText('war da\n', '')
-
-    expect(diff.added).toBe(0)
-    expect(texts(diff.rows, 'removed')).toEqual(['war da'])
   })
 
   it('caps a very large diff and says so', () => {

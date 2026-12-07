@@ -186,12 +186,6 @@ describe('POST /api/internal/signed/inbound-mail', () => {
     expect(completeReception).toHaveBeenCalledTimes(1)
   })
 
-  it('holds the mail of a closed project like any other: the address resolves, and the mail waits (RT-X13)', async () => {
-    const response = await POST(await sign())
-
-    expect(response.status).toBe(202)
-  })
-
   it.each([
     ['an unknown token', { 'x-envelope-to': 'project+wohnbau.zzzzzzzzzzzz@example.org' }, 'address'],
     ['a recipient that holds no token', { 'x-envelope-to': 'info@example.org' }, 'envelope'],

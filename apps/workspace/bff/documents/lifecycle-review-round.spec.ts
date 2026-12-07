@@ -279,26 +279,6 @@ describe('transitionDocumentVersion — effects', () => {
     )
   })
 
-  it('leaves the order absent when the caller states none', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 1 }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(
-      version({ state: 'in_review', versionNumber: 1 }),
-    )
-    vi.mocked(findPreviousVersion).mockResolvedValue(null)
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', {
-      reviewerUserIds: ['user_a'],
-    })
-
-    const emissions = vi.mocked(emitInboxItems).mock.calls[0][0]
-    expect(emissions[0].payload).toMatchObject({
-      orderMessage: null,
-      dueAt: null,
-      excerpt: null,
-      previousVersionId: null,
-    })
-  })
-
   it('names the previous version for a real diff link', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 3 }))
     vi.mocked(compareAndSwapVersionState).mockResolvedValue(

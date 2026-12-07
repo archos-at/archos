@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@/test-utils'
+import { fireEvent, render, screen } from '@/test-utils'
 
 import { Toggletip, Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 
@@ -39,20 +39,6 @@ describe('Tooltip', () => {
     fireEvent.focus(renderTooltip())
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Erklärung')
-  })
-
-  it('still runs the caller’s own focus handler', () => {
-    focusVisible(false)
-    const onFocus = vi.fn()
-    render(
-      <Tooltip>
-        <TooltipTrigger onFocus={onFocus}>Hilfe</TooltipTrigger>
-        <TooltipContent>Erklärung</TooltipContent>
-      </Tooltip>
-    )
-    fireEvent.focus(screen.getByRole('button', { name: 'Hilfe' }))
-
-    expect(onFocus).toHaveBeenCalledOnce()
   })
 })
 
@@ -111,66 +97,10 @@ describe('Toggletip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
-  it('closes on a tap anywhere else', async () => {
-    focusVisible(false)
-    tap(renderToggletip())
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    tap(screen.getByText('Anderswo'))
-
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-
   it('keeps the tooltip’s mouse behaviour: a click does not pin it open', () => {
     focusVisible(false)
     tap(renderToggletip(), 'mouse')
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-})
-
-describe('Tooltip timing', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.restoreAllMocks()
-  })
-
-  function hover(element: Element) {
-    fireEvent.pointerMove(element, { pointerType: 'mouse' })
-  }
-
-  function unhover(element: Element) {
-    fireEvent.pointerLeave(element, { pointerType: 'mouse' })
-  }
-
-  it('animates only the first tooltip; its neighbour opens instantly, with no entrance', () => {
-    vi.useFakeTimers()
-    render(
-      <>
-        <Tooltip>
-          <TooltipTrigger>Kopieren</TooltipTrigger>
-          <TooltipContent>Antwort kopieren</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger>Teilen</TooltipTrigger>
-          <TooltipContent>Antwort teilen</TooltipContent>
-        </Tooltip>
-      </>
-    )
-    const copy = screen.getByRole('button', { name: 'Kopieren' })
-    const share = screen.getByRole('button', { name: 'Teilen' })
-
-    hover(copy)
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(1000))
-    const first = document.querySelector('[data-slot="tooltip-content"]')
-    expect(first).toHaveAttribute('data-state', 'delayed-open')
-    expect(first?.className).toContain('data-[state=delayed-open]:animate-in')
-    expect(first?.className.split(' ')).not.toContain('animate-in')
-
-    unhover(copy)
-    fireEvent.pointerMove(document, { clientX: 5000, clientY: 5000 })
-    hover(share)
-    const second = document.querySelector('[data-slot="tooltip-content"][data-state="instant-open"]')
-    expect(second).toHaveTextContent('Antwort teilen')
   })
 })

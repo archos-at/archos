@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { holderOf as serverHolderOf } from '@/lib/drawing-reviews/holder'
-import { ballCount, ballGroups, ballOf, focusDots, holderOf, nextStepOf, roleOf, restingFocus, waitsOn } from './review-balls'
+import { ballCount, ballGroups, ballOf, holderOf, nextStepOf, restingFocus, waitsOn } from './review-balls'
 
 const mark = (number: number, overrides: Partial<AnnotationView> = {}): AnnotationView =>
   ({
@@ -138,22 +138,6 @@ describe('changes and responses', () => {
     expect(anna).toMatchObject({ response: false, toNote: 0 })
     expect(groups.map((group) => group.key)).toEqual(['note', 'person:guest_lena', 'person:u_anna'])
     expect(also.map((person) => person.userId)).toEqual(['guest_jakob'])
-  })
-
-  it('names a trade when there is one, else what the person does when it is drafting or following', () => {
-    expect(roleOf({ label: 'Structural', does: 'responds' })).toEqual({ label: 'Structural' })
-    expect(roleOf({ label: null, does: 'drafts' })).toEqual({ does: 'drafts' })
-    expect(roleOf({ label: null, does: 'reviews' })).toBeNull()
-  })
-})
-
-describe('focusDots', () => {
-  it('turns the rest of the sheet into dots only while another person’s work or the closed items are open', () => {
-    expect(focusDots('person:u_anna')).toBe(true)
-    expect(focusDots('closed')).toBe(true)
-    expect(focusDots('you')).toBe(false)
-    expect(focusDots('unassigned')).toBe(false)
-    expect(focusDots(null)).toBe(false)
   })
 })
 

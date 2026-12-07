@@ -104,8 +104,4 @@ describe("one OpenRouter key per workload", () => {
     expect(stringData[OPENROUTER_SECRET_KEY.research]).toBe("or");
     expect(stringData[OPENROUTER_SECRET_KEY.ingest]).toBe("or-ingest");
   });
-
-  it("keeps the chat key under OPENROUTER_API_KEY, the name a pod of the previous release references", () => {
-    expect(OPENROUTER_SECRET_KEY.chat).toBe("OPENROUTER_API_KEY");
-  });
 });

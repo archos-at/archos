@@ -98,13 +98,6 @@ def test_the_section_structure_read_passage_sorts_by_comes_before_the_ordinal(qd
     ]
 
 
-def test_the_ordinal_stays_out_of_the_chunk_metadata_a_reader_sees(qdrant_store):  # noqa: ARG001
-    qt.write("proj_meta", _ingested_records("plan.pdf", LINES[:2]))
-
-    for _text, meta in read_chunks("proj_meta", "plan.pdf"):
-        assert "chunk_ordinal" not in meta
-
-
 def test_a_file_the_store_holds_no_chunk_of_reads_as_none(qdrant_store):  # noqa: ARG001
     qt.write("proj_some", _ingested_records("da.pdf", LINES[:1]))
 

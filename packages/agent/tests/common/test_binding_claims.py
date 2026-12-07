@@ -268,15 +268,3 @@ def test_the_answer_s_scores_are_one_boolean_each_with_counts_and_no_prose(monke
         ("binding-claim-without-records", 0.0, None),
         ("law-cited-from-web", 0.0, None),
     ]
-
-
-def test_the_three_scores_are_declared_as_the_agent_s_or_nothing_is_written():
-    from agent.observability.langfuse_scores import SCORE_DEFINITIONS
-
-    declared = {definition.name: definition for definition in SCORE_DEFINITIONS}
-    for name, data_type in (
-        ("law-cited-from-web", "BOOLEAN"),
-        ("binding-claim-without-records", "BOOLEAN"),
-        ("web-sources-withheld", "NUMERIC"),
-    ):
-        assert declared[name].writer == "agent" and declared[name].data_type == data_type

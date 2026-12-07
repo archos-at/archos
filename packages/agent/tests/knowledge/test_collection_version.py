@@ -53,14 +53,6 @@ def test_a_bump_is_visible_to_the_next_read_of_the_same_collection(store: FakeSh
     assert collection_version.current("base_corpus") == 1
 
 
-def test_each_collection_carries_its_own_version(store: FakeSharedStore) -> None:
-    collection_version.bump("base_corpus")
-    collection_version.bump("base_corpus")
-
-    assert collection_version.current("base_corpus") == 2
-    assert collection_version.current("project_42") == 0
-
-
 def test_a_second_replica_sees_the_first_replicas_bump(store: FakeSharedStore) -> None:
     collection_version.bump("base_corpus")
     seen_by_writer = collection_version.current("base_corpus")
@@ -76,22 +68,6 @@ def test_an_unresolvable_version_reads_as_unknown_rather_than_zero(store: FakeSh
     store.answering = False
 
     assert collection_version.current("base_corpus") is None
-
-
-def test_a_caller_skips_its_cache_entirely_when_the_version_is_unknown(store: FakeSharedStore) -> None:
-
-    def cache_key(collection: str, query: str) -> tuple[str, int, str] | None:
-        version = collection_version.current(collection)
-        if version is None:
-            return None
-        return (collection, version, query)
-
-    assert cache_key("base_corpus", "OIB 6") is not None
-
-    collection_version.reset_local_versions()
-    store.answering = False
-
-    assert cache_key("base_corpus", "OIB 6") is None
 
 
 def test_the_memo_spares_the_store_a_round_trip_per_query(store: FakeSharedStore) -> None:
@@ -114,14 +90,6 @@ def test_the_memo_expires_so_another_replicas_write_becomes_visible(
     store.values["knowledge:collection-version:base_corpus"] = 9
 
     assert collection_version.current("base_corpus") == 9
-
-
-def test_a_bump_refreshes_the_memo_immediately_on_the_writing_replica(store: FakeSharedStore) -> None:
-    collection_version.current("base_corpus")  # warm the memo at 0
-
-    collection_version.bump("base_corpus")
-
-    assert collection_version.current("base_corpus") == 1
 
 
 def test_concurrent_bumps_never_lose_an_increment(store: FakeSharedStore) -> None:

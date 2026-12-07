@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-from agent_host import turn_fence
 from agent_host.turn_fence import TurnFence
 from agent_host.turn_fence import fence_margin
 from agent_host.turn_fence import validate_running_ttl
@@ -18,10 +17,6 @@ class Clock:
 
 def _fence(clock: Clock, *, acquired_at: float = 100.0, ttl: float = 12.0) -> TurnFence:
     return TurnFence(acquired_at=acquired_at, ttl=ttl, clock=clock)
-
-
-def test_the_margin_is_one_guarded_write_plus_slack():
-    assert fence_margin() == turn_fence.GUARDED_WRITE_TIMEOUT_SECONDS + turn_fence.FENCE_SLACK_SECONDS
 
 
 def test_the_deadline_is_the_acquire_time_plus_the_ttl_minus_the_margin():

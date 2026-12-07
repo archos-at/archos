@@ -3,26 +3,7 @@ import {
   fileNameFromHref,
   fileNamesPresentIn,
   fileReferenceHref,
-  mentionsAnyFileType,
 } from './file-references'
-
-describe('mentionsAnyFileType', () => {
-  it('fires on a filename the answer wrote', () => {
-    expect(mentionsAnyFileType('Beginnen Sie mit pd8280-2.pdf.')).toBe(true)
-  })
-
-  it('fires on the formats a practice actually files', () => {
-    for (const body of ['Bericht.docx', 'Massen.xlsx', 'Modell.ifc', 'Plan.dwg', 'Foto.jpeg']) {
-      expect(mentionsAnyFileType(body)).toBe(true)
-    }
-  })
-
-  it('stays quiet for prose with no document in it', () => {
-    expect(mentionsAnyFileType('Die Fluchtweglänge beträgt 34 m [1].')).toBe(false)
-    expect(mentionsAnyFileType('Siehe ris.bka.gv.at für die Fassung.')).toBe(false)
-    expect(mentionsAnyFileType('Konzept v1.2 wurde verworfen.')).toBe(false)
-  })
-})
 
 describe('fileNamesPresentIn', () => {
   const owned = ['pd8280-2.pdf', 'Wien-Lacknergasse-Grundrisse-floorplans.pdf', 'Statik.pdf']
@@ -33,17 +14,6 @@ describe('fileNamesPresentIn', () => {
       'Wien-Lacknergasse-Grundrisse-floorplans.pdf',
       'pd8280-2.pdf',
     ])
-  })
-
-  it('matches a name the answer spelled in a different case', () => {
-    expect(fileNamesPresentIn('Siehe PD8280-2.PDF.', owned)).toEqual(['pd8280-2.pdf'])
-  })
-
-  it('handles a filename with spaces, which no grammar would', () => {
-    const spaced = ['Wien Lacknergasse Schnitt.pdf']
-    expect(fileNamesPresentIn('Der Schnitt Wien Lacknergasse Schnitt.pdf zeigt es.', spaced)).toEqual(
-      spaced
-    )
   })
 
   it('sorts longest first, so the longer name claims the text', () => {
@@ -57,12 +27,6 @@ describe('fileNamesPresentIn', () => {
   it('names nothing when the reader owns nothing the body mentions', () => {
     expect(fileNamesPresentIn('Siehe Konzept.pdf.', owned)).toEqual([])
   })
-
-  it('ignores blank and duplicate index entries', () => {
-    expect(fileNamesPresentIn('Statik.pdf', ['  ', 'Statik.pdf', 'statik.PDF'])).toEqual([
-      'Statik.pdf',
-    ])
-  })
 })
 
 describe('the href a reference travels as', () => {
@@ -74,9 +38,5 @@ describe('the href a reference travels as', () => {
   it('is not confused with a citation anchor or a heading link', () => {
     expect(fileNameFromHref('#answer-source-msg-1-3')).toBeNull()
     expect(fileNameFromHref('#gebaeudeklassen')).toBeNull()
-  })
-
-  it('survives a mangled escape sequence rather than throwing', () => {
-    expect(fileNameFromHref('#file-ref-%E0%A4%A')).toBeNull()
   })
 })

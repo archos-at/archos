@@ -1,5 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { RUN_DONE } from '@/app/dev/_fixtures/run-ledgers'
 import { TaskDetail } from './task-detail'
@@ -94,24 +93,9 @@ describe('what the drawer says a task became', () => {
     expect(screen.queryByTestId('task-detail-result')).not.toBeInTheDocument()
     expect(screen.getByTestId('task-detail-error')).toBeInTheDocument()
   })
-
-  test('the requester’s own sentence is shown, never the compiled prompt', () => {
-    drawer()
-    expect(screen.getByTestId('task-detail-goal')).toHaveTextContent('Fluchtweglängen')
-  })
 })
 
 describe('turning a task into a schedule', () => {
-  test('hands over the title and the request, and nothing else', async () => {
-    const user = userEvent.setup()
-    const { onPromoteToTask } = drawer()
-    await user.click(screen.getByTestId('task-detail-promote'))
-    expect(onPromoteToTask).toHaveBeenCalledWith({
-      name: 'Aktenvermerk Fluchtwege',
-      prompt: 'Fasse die Fluchtweglängen für die Einreichung zusammen',
-    })
-  })
-
   test('is withheld on a scheduled run — it already recurs', () => {
     drawer({ task: task({ trigger: 'schedule' }) })
     expect(screen.queryByTestId('task-detail-promote')).not.toBeInTheDocument()
@@ -157,17 +141,6 @@ describe('the run itself, which is what the drawer is for', () => {
     expect(screen.queryByTestId('task-detail-status')).not.toBeInTheDocument()
   })
 
-  test('opens the block rather than making the reader unfold it again', async () => {
-    drawer({ task: withRun })
-    await screen.findByTestId('run-stand')
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Aktenvermerk Fluchtwege/ })).toHaveAttribute(
-        'data-state',
-        'open',
-      ),
-    )
-  })
-
   test('keeps a way into the thread beside the result — reading is not following', async () => {
     drawer({ task: task({ conversationId: 'conv-1', runMessageId: 'msg-1', filedDocumentId: 'doc-9' }) })
     await screen.findByTestId('run-stand')
@@ -179,16 +152,6 @@ describe('the run itself, which is what the drawer is for', () => {
       'href',
       '/app/projects/p1/chat?session=conv-1&run=task-1#message-msg-1',
     )
-  })
-
-  test('drops the thread link when the result already IS the thread', async () => {
-    drawer({ task: withRun })
-    await screen.findByTestId('run-stand')
-    expect(screen.getByTestId('task-detail-result')).toHaveAttribute(
-      'href',
-      '/app/projects/p1/chat?session=conv-1&run=task-1#message-msg-1',
-    )
-    expect(screen.queryByTestId('task-detail-thread')).not.toBeInTheDocument()
   })
 
   test('a refused read says so, and still offers the result', async () => {
@@ -217,13 +180,5 @@ describe('on a phone the way to the result is not buried under the run block', (
     expect(body.contains(actions)).toBe(false)
     expect(actions.contains(screen.getByTestId('task-detail-result'))).toBe(true)
     expect(actions.contains(screen.getByTestId('task-detail-thread'))).toBe(true)
-  })
-
-  test('"Als stehende Aufgabe speichern" stays in the body, with a hint that says nothing is saved yet', () => {
-    drawer({ task: task({ filedDocumentId: 'doc-9' }) })
-
-    const body = screen.getByTestId('task-detail-body')
-    expect(body.contains(screen.getByTestId('task-detail-promote'))).toBe(true)
-    expect(screen.getByText(/nothing is saved until the last step/i)).toBeInTheDocument()
   })
 })

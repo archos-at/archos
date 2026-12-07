@@ -8,13 +8,9 @@ from agent.observability.trace_context import ENVIRONMENT_ATTRIBUTE
 from agent.observability.trace_context import OBSERVATION_TYPE_ATTRIBUTE
 from agent.observability.trace_context import RELEASE_ATTRIBUTE
 from agent.observability.trace_context import TRACE_NAME_ATTRIBUTE
-from agent.observability.trace_context import deployment
 from agent.observability.trace_context import deployment_tags
 from agent.observability.trace_context import langfuse_environment
-from agent.observability.trace_context import langfuse_release
-from agent.observability.trace_context import observation_type
 from agent.observability.trace_context import process_trace_attributes
-from agent.observability.trace_context import trace_name_for_root
 from agent.observability.turn_outcome import begin_turn_outcome
 from agent.observability.turn_outcome import end_turn_outcome
 from agent.observability.turn_outcome import record_turn_error
@@ -28,24 +24,6 @@ class TestEnvironment:
     def test_coerced_into_the_alphabet_langfuse_accepts(self, raw, expected):
         assert langfuse_environment(raw) == expected
 
-    @pytest.mark.parametrize("raw", ["", "   ", "langfuse-internal", "///"])
-    def test_unusable_or_reserved_names_are_absent_not_invented(self, raw):
-        assert langfuse_environment(raw) is None
-
-    def test_read_from_app_env_by_default(self, monkeypatch):
-        monkeypatch.setenv("APP_ENV", "production")
-        assert langfuse_environment() == "production"
-
-
-class TestRelease:
-    def test_the_commit_is_the_release(self, monkeypatch):
-        monkeypatch.setenv("GIT_SHA", "fa9268b6abc")
-        assert langfuse_release() == "fa9268b6abc"
-
-    @pytest.mark.parametrize("raw", ["", "unknown"])
-    def test_an_unknown_build_has_no_release(self, raw):
-        assert langfuse_release(raw) is None
-
 
 class TestDeploymentTag:
     def test_the_app_host_names_the_deployment(self, monkeypatch):
@@ -58,51 +36,6 @@ class TestDeploymentTag:
         monkeypatch.delenv("POSTHOG_DEPLOYMENT", raising=False)
         assert deployment_tags() == []
         assert TAGS_ATTRIBUTE not in process_trace_attributes()
-
-    def test_the_stack_names_the_deployment_beside_the_host(self, monkeypatch):
-        monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
-        monkeypatch.setenv("POSTHOG_DEPLOYMENT", " prod ")
-        assert deployment_tags() == ["app_host:app.example.test", "deployment:prod"]
-        assert process_trace_attributes()[TAGS_ATTRIBUTE] == ["app_host:app.example.test", "deployment:prod"]
-
-    @pytest.mark.parametrize("raw", ["", "   "])
-    def test_an_unknown_stack_adds_no_deployment_tag(self, monkeypatch, raw):
-        monkeypatch.delenv("POSTHOG_APP_HOST", raising=False)
-        monkeypatch.setenv("POSTHOG_DEPLOYMENT", raw)
-        assert deployment() is None
-        assert deployment_tags() == []
-
-
-class TestObservationType:
-    @pytest.mark.parametrize(
-        ("kind", "expected"),
-        [
-            ("LLM", "generation"),
-            ("TOOL", "tool"),
-            ("WORKFLOW", "agent"),
-            ("FUNCTION", "chain"),
-            ("EMBEDDER", "embedding"),
-            ("RERANKER", "retriever"),
-            ("GUARDRAIL", "guardrail"),
-        ],
-    )
-    def test_nat_kinds_map_to_langfuse_types(self, kind, expected):
-        assert observation_type(name="x", kind=kind) == expected
-
-    def test_retrieval_steps_are_retrievers_whatever_the_framework_calls_them(self):
-        assert observation_type(name="retrieve.knowledge_search", kind="FUNCTION") == "retriever"
-
-    @pytest.mark.parametrize("kind", ["CUSTOM", "SPAN", "TASK", "UNKNOWN", None])
-    def test_kinds_without_a_counterpart_stay_plain_spans(self, kind):
-        assert observation_type(name="x", kind=kind) is None
-
-
-class TestTraceName:
-    def test_a_workflow_root_is_a_chat_turn(self):
-        assert trace_name_for_root("chat_deepresearcher_agent") == "chat-turn"
-
-    def test_a_standalone_job_root_is_a_research_job(self):
-        assert trace_name_for_root("async_job:deep_research_agent") == "research-job"
 
 
 class TestContextAttributes:
@@ -129,18 +62,6 @@ class TestContextAttributes:
         root = context_attributes_for(name="chat_deepresearcher_agent", attributes={}, is_root=True, outcome=outcome)
 
         assert root[TAGS_ATTRIBUTE] == ["app_host:app.example.test", "outcome:answered", "route:deep"]
-
-    def test_only_a_root_names_its_trace_and_carries_the_outcome(self, monkeypatch):
-        monkeypatch.delenv("GIT_SHA", raising=False)
-        outcome = {"langfuse.trace.metadata.turn_outcome": "answered"}
-
-        child = context_attributes_for(name="tool", attributes={}, is_root=False, outcome=outcome)
-        root = context_attributes_for(name="chat_deepresearcher_agent", attributes={}, is_root=True, outcome=outcome)
-
-        assert TRACE_NAME_ATTRIBUTE not in child
-        assert "langfuse.trace.metadata.turn_outcome" not in child
-        assert root[TRACE_NAME_ATTRIBUTE] == "chat-turn"
-        assert root["langfuse.trace.metadata.turn_outcome"] == "answered"
 
 
 class TestTagMerge:

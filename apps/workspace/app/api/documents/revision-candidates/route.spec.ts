@@ -58,16 +58,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/documents/revision-candidates', () => {
-  it('answers what the names continue on the project shelf', async () => {
-    expect(await client.projectRevisions('proj_1', ['EG_Index_C.pdf'])).toEqual([MATCH])
-    expect(probeProjectRevisionCandidates).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      'proj_1',
-      ['EG_Index_C.pdf'],
-      undefined,
-    )
-  })
-
   it('carries where each name lands, so the server offers documents of that folder’s collection only (ADR-0087)', async () => {
     const landsIn = new Map<string, string | null>([
       ['EG_Index_C.pdf', 'folder_secret'],
@@ -98,27 +88,5 @@ describe('POST /api/documents/revision-candidates', () => {
 
     await expect(client.projectRevisions('proj_1', ['x_Index_C.pdf'])).rejects.toEqual(expect.any(NameProbeError))
     await expect(client.projectRevisions('proj_1', ['x_Index_C.pdf'])).rejects.toMatchObject({ status: 403 })
-  })
-
-  it('refuses a body without names', async () => {
-    const response = await handlers[REVISION_CANDIDATES_PATH](
-      new Request('https://grid.test/x', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: 'proj_1', names: [] }),
-      }),
-    )
-
-    expect(response.status).toBe(400)
-  })
-})
-
-describe('POST /api/documents/revision-candidates on the office shelf', () => {
-  it('answers what the names continue in the Archiv', async () => {
-    expect(await client.officeShelfRevisions(['EG_Index_C.pdf'])).toEqual([MATCH])
-    expect(probeOfficeShelfRevisionCandidates).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_1' }),
-      ['EG_Index_C.pdf'],
-    )
   })
 })

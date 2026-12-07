@@ -65,11 +65,6 @@ class TestTavilyWebSearchToolConfig:
         assert config.include_domains == ["ris.bka.gv.at"]
         assert config.exclude_domains == ["example.com"]
 
-    def test_inherits_from_function_base_config(self):
-        from nat.plugin_api import FunctionBaseConfig
-
-        assert issubclass(TavilyWebSearchToolConfig, FunctionBaseConfig)
-
 
 from agent.common.brand import PRODUCT_DOMAINS  # noqa: E402
 

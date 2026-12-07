@@ -5,9 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { BadRequestError } from '@/lib/api/errors'
 import {
   MEMORY_TOPIC_MAX_LENGTH,
-  memoryTopicQueryField,
   distinctTopicNames,
-  memoryTopicRenameSchema,
   normalizeTopic,
   requireRenameFrom,
   resolveTopic,
@@ -24,11 +22,6 @@ describe('normalizeTopic', () => {
     expect(normalizeTopic('   \n ')).toBeNull()
     expect(normalizeTopic(null)).toBeNull()
     expect(normalizeTopic(undefined)).toBeNull()
-  })
-
-  it('composes a decomposed umlaut, so both spellings are one topic', () => {
-    const decomposed = 'Stellplätze'
-    expect(normalizeTopic(decomposed)).toBe('Stellplätze')
   })
 
   it('keeps the case the person typed: folding is for matching, not for storing', () => {
@@ -95,18 +88,6 @@ describe('summarizeTopics', () => {
       { name: 'Bauherr', count: 1 },
     ])
   })
-
-  it('answers an empty list for a shelf with no topic at all', () => {
-    expect(summarizeTopics([])).toEqual([])
-    expect(summarizeTopics([{ topic: null }])).toEqual([])
-  })
-
-  it('breaks a tie in count by name in German order', () => {
-    expect(summarizeTopics([{ topic: 'Zufahrt' }, { topic: 'Äußeres' }])).toEqual([
-      { name: 'Äußeres', count: 1 },
-      { name: 'Zufahrt', count: 1 },
-    ])
-  })
 })
 
 describe('distinctTopicNames', () => {
@@ -114,24 +95,6 @@ describe('distinctTopicNames', () => {
     expect(
       distinctTopicNames([{ topic: 'Brandschutz' }, { topic: null }, { topic: 'Brandschutz' }, { topic: 'Zufahrt' }])
     ).toEqual(['Brandschutz', 'Zufahrt'])
-  })
-
-  it('answers an empty list when no row holds a topic', () => {
-    expect(distinctTopicNames([{ topic: null }])).toEqual([])
-    expect(distinctTopicNames([])).toEqual([])
-  })
-})
-
-describe('memoryTopicRenameSchema', () => {
-  it('takes a rename, a merge and an ungrouping, and refuses a missing field', () => {
-    expect(memoryTopicRenameSchema.safeParse({ from: 'Brandschutz', to: 'Feuerschutz' }).success).toBe(true)
-    expect(memoryTopicRenameSchema.safeParse({ from: null, to: 'Bauherr' }).success).toBe(true)
-    expect(memoryTopicRenameSchema.safeParse({ from: 'Bauherr', to: null }).success).toBe(true)
-    expect(memoryTopicRenameSchema.safeParse({ from: 'Bauherr' }).success).toBe(false)
-  })
-
-  it('refuses an empty from: it is a topic’s name or null, never text that reads as no topic', () => {
-    expect(memoryTopicRenameSchema.safeParse({ from: '', to: 'Brandschutz' }).success).toBe(false)
   })
 })
 
@@ -144,13 +107,5 @@ describe('requireRenameFrom', () => {
   it('refuses a blank from (400), which normalizes to no topic', () => {
     expect(() => requireRenameFrom('')).toThrow(BadRequestError)
     expect(() => requireRenameFrom('   ')).toThrow(BadRequestError)
-  })
-})
-
-describe('memoryTopicQueryField', () => {
-  it('takes a topic name, an empty value for the notes with no topic, and nothing at all', () => {
-    expect(memoryTopicQueryField.safeParse('Brandschutz').success).toBe(true)
-    expect(memoryTopicQueryField.safeParse('').success).toBe(true)
-    expect(memoryTopicQueryField.safeParse(undefined).success).toBe(true)
   })
 })

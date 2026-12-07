@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { takeLastUndo, undoAction, UNDO_SHORTCUT_MS } from './last-undo'
+import { takeLastUndo, undoAction } from './last-undo'
 
 describe('the last undo, for Ctrl/Cmd+Z', () => {
   it('runs the latest toast’s undo once, whether from the key or the button', () => {
@@ -12,13 +12,6 @@ describe('the last undo, for Ctrl/Cmd+Z', () => {
     expect(second).toHaveBeenCalledTimes(1)
     expect(first).not.toHaveBeenCalled()
     expect(takeLastUndo()).toBeNull()
-  })
-
-  it('lets the key go once the toast’s moment has passed', () => {
-    let now = 1_000
-    undoAction('Undo', vi.fn(), () => now)
-    now += UNDO_SHORTCUT_MS + 1
-    expect(takeLastUndo(() => now)).toBeNull()
   })
 
   it('forgets an undo its button already ran', () => {

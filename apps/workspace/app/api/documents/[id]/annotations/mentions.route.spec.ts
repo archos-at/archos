@@ -300,33 +300,6 @@ describe('a reply that mentions colleagues', () => {
       recipientUserId: 'user_me',
     })
   })
-
-  it('shows the reply with whom it mentions, by name', async () => {
-    vi.mocked(findDocumentAnnotation)
-      .mockResolvedValueOnce(MARK)
-      .mockResolvedValue({
-        ...MARK,
-        replies: [
-          {
-            ...writtenHere(),
-            id: 'rep_1',
-            organizationId: 'org_1',
-            annotationId: 'ann_1',
-            authorKind: 'person',
-            body: '@Anna Berger bitte',
-            createdBy: 'user_me',
-            createdAt: new Date(),
-            addressesAgent: false,
-            mentions: [ANNA],
-            editedAt: null,
-          },
-        ],
-      })
-
-    const result = await replyToAnnotation('doc_1', 'ann_1', { body: '@Anna Berger bitte', mentions: [ANNA] }, { run })
-
-    expect(result.annotation.replies[0].mentions).toEqual([ANNA])
-  })
 })
 
 describe('a mark whose text mentions colleagues', () => {

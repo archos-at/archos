@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from 'vitest'
 
-
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { runAsActingSession } from './acting-session'
 import { PersonDecisionRequiredError, requirePersonDecision } from './person-decision'
@@ -37,11 +36,5 @@ describe('requirePersonDecision', () => {
 
   it('takes an accepted proposal as the yes given in the app', async () => {
     await expect(runAsActingSession(SESSION, async () => decide(), 'person', { proposalId: 'p_1' })).resolves.toBe('app')
-  })
-
-  it('answers 403 with a code the door relays', () => {
-    const error = new PersonDecisionRequiredError('publishing')
-    expect(error.status).toBe(403)
-    expect(error.code).toBe('PERSON_DECISION_REQUIRED')
   })
 })

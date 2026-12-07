@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_READ_FAMILIES, KNOWN_DOCUMENT_STATUSES, documentReadFamily, documentStatusFacts } from './document-status'
 import {
-  SURFACE_STATES,
   readFamilyOfState,
   stateOfReadFamily,
   surfaceStateOf,
@@ -61,9 +60,5 @@ describe('families and states', () => {
     expect(readFamilyOfState('uploading')).toBe('reading')
     expect(documentReadFamily('uploading')).toBe('reading')
     expect(documentReadFamily('quasi-ready')).toBe('reading')
-  })
-
-  it('lists every state once', () => {
-    expect(new Set(SURFACE_STATES).size).toBe(SURFACE_STATES.length)
   })
 })

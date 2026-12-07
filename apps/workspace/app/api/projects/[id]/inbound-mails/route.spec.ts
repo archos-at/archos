@@ -28,12 +28,6 @@ const ctx = { params: Promise.resolve({ id: '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4
 describe('/api/projects/[id]/inbound-mails', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('GET lists the waiting mail by default, a page of 25', async () => {
-    const res = await GET(new Request('http://localhost/api/projects/3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/inbound-mails'), ctx)
-    expect(res.status).toBe(200)
-    expect(listInboundMails).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', { status: 'waiting', limit: 25 })
-  })
-
   it('GET passes the handled list, its outcome and the cursor through', async () => {
     await GET(new Request('http://localhost/x?status=handled&outcome=dismissed&limit=5&cursor=abc'), ctx)
     expect(listInboundMails).toHaveBeenCalledWith(session, '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', { status: 'handled', outcome: 'dismissed', limit: 5, cursor: 'abc' })

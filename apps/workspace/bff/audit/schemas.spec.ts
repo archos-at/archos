@@ -73,11 +73,6 @@ describe('audit schema coverage', () => {
     expect(orphans).toEqual([])
   })
 
-  it('takes an action off the awaiting list the moment it has an emitter, so the list only shrinks', () => {
-    expect(AWAITING_EMITTER_AUDIT_ACTIONS.filter((action) => EMITTED_ACTIONS.has(action))).toEqual([])
-    expect(AWAITING_EMITTER_AUDIT_ACTIONS.filter((action) => !(action in REGISTRY))).toEqual([])
-  })
-
   it('writes no retired action: those stay registered for history only', () => {
     expect(RETIRED_AUDIT_ACTIONS.filter((action) => EMITTED_ACTIONS.has(action))).toEqual([])
     expect(RETIRED_AUDIT_ACTIONS.filter((action) => !(action in REGISTRY))).toEqual([])

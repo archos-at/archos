@@ -110,13 +110,6 @@ describe.skipIf(!url)('BIM aggregates, schedule and take-off against live Postgr
     ])
   })
 
-  it('reports the model health it computed at extraction', async () => {
-    const result = await run({ op: 'health' })
-    expect(result.health?.score).toBeGreaterThan(0)
-    expect(result.health?.totals.error).toBe(0)
-    expect(result.summary).toContain('Modellprüfung')
-  })
-
   it('attaches no caveat when the model has nothing to qualify', async () => {
     const result = await run({ op: 'aggregate', filter: {}, metric: 'count', groupBy: 'storey', limit: 50 })
     expect(result.caveat).toBeNull()

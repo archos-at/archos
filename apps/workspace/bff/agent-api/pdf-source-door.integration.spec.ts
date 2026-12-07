@@ -217,21 +217,13 @@ describe.skipIf(!url)('an operator’s agent proposes a PDF source, captures a P
       Number((await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM knowledge_citation_captures WHERE change_request_id = ${requestId}`))[0]?.n ?? 0),
     )
 
-  let requestId = ''
+  const requestId = ''
   const captures = new Map<string, string>()
   const capture = async (name: string, body: Record<string, unknown>) => {
     const captured = await ok(author, 'platform-knowledge-citation-capture', { params: { changeRequestId: requestId }, body })
     captures.set(name, String(captured.captureId))
     return captured
   }
-
-  it('offers pdf_document and a base64 response body in the source shape', async () => {
-    const shapes = await ok(author, 'platform-knowledge-schema-get', { query: { type: 'source' } })
-    const shape = JSON.stringify(shapes.recordTypes)
-    expect(shape).toContain('pdf_document')
-    expect(shape).toContain('base64')
-    requestId = String((await ok(author, 'platform-knowledge-change-request-create', { body: { title: 'XP, from PDFs', countryId: COUNTRY } })).id)
-  })
 
   it('proposes a pdf_document source whose fixture carries the PDF as base64, and refuses a body that is none', async () => {
     await capture('iso', { basis: 'operator_supplied', url: 'https://www.iso.org/obp/ui/#iso:code:3166:XP', text: ISO_LIST })

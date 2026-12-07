@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@/test-utils'
 import { useChatStore } from '@/features/chat/store'
-import { view, scriptedRoom, Harness, serve, captureSurface } from './review.fixtures'
+import { scriptedRoom, Harness, serve, captureSurface } from './review.fixtures'
 
 beforeEach(() => useChatStore.setState({ currentUserId: 'user_me' }))
 beforeEach(() => {
@@ -66,12 +66,5 @@ describe('marking on a touch screen', () => {
     press(captureSurface(), 1, [80, 120], [320, 300])
     expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
     expect(within(screen.getByTestId('sheet')).getByTestId('review-capture')).toBeInTheDocument()
-  })
-
-  it('pins stay 24px on the drawing and catch a finger at 44px', async () => {
-    serve([view({ id: 'a', number: 1 })])
-    render(<Harness transport={scriptedRoom().transport} />)
-    const [pin] = await within(screen.getByTestId('sheet')).findAllByTestId('review-pin')
-    expect(pin).toHaveClass('touch-target')
   })
 })

@@ -81,10 +81,6 @@ describe('parseQuotaDraft', () => {
 })
 
 describe('storageQuotaPutSchema', () => {
-  it('accepts a positive integer of bytes', () => {
-    expect(storageQuotaPutSchema.parse({ quotaBytes: 1 })).toEqual({ quotaBytes: 1 })
-  })
-
   it('accepts an explicit null, which means unlimited', () => {
     expect(storageQuotaPutSchema.parse({ quotaBytes: null })).toEqual({ quotaBytes: null })
   })

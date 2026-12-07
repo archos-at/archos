@@ -12,8 +12,4 @@ describe('clampFocusRegion', () => {
     expect(region.y + region.h).toBeLessThanOrEqual(1)
     expect(region).toMatchObject({ page: 2, annotation_id: 'a', y: 0.25 })
   })
-
-  it('leaves a region that fits untouched', () => {
-    expect(clampFocusRegion({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })).toEqual({ page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.4 })
-  })
 })

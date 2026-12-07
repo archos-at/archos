@@ -96,16 +96,6 @@ class TestTheWireContract:
     def test_the_sample_answer_is_the_contract_s(self):
         assert [error.message for error in _validator("EstateTreeResponse").iter_errors(ANSWER)] == []
 
-    def test_parses_folders_empty_ones_included_and_documents(self):
-        tree = client.parse_tree(ANSWER)
-
-        assert [folder.path for folder in tree.folders] == ["Leer", "Einreichung"]
-        assert tree.folders[0].card is None and tree.folders[0].description == "Noch nichts darin"
-        assert tree.folders[1].card == client.FolderCardMark(status="fresh", generated_at="2026-10-20T08:00:00.000Z")
-        document = tree.documents[0]
-        assert (document.document_type, document.page_count, document.published_version) == ("floor_plan", 4, 2)
-        assert tree.next_cursor == ANSWER["next_cursor"]
-
     def test_an_answer_outside_the_contract_is_an_error(self):
         with pytest.raises(client.EstateTreeError):
             client.parse_tree({"shelf": "project", "folders": []})

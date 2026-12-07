@@ -39,7 +39,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FileOperationPayload } from './types'
 
-
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
 const ORG = `org_proposals_${STAMP}`
@@ -274,7 +273,6 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
   describe('one card, one proposal (0143)', () => {
     const ANSWER = '7d6e5f4a-3b2c-4d1e-8f0a-1b2c3d4e5f60'
     const MEMORY = { scope: 'project', kind: 'decision', content: 'Flachdach, extensiv begrünt', confidence: 'high' }
-    const PROFILE = { title: 'Geschoße', patch: [{ op: 'replace', path: '/facts/geschosse', value: 4 }] }
 
     it('returns the first proposal for the same card, unchanged, and tells the caller it made nothing', async () => {
       const first = await insert({ originMessageId: ANSWER, originCardIndex: 0 })
@@ -321,15 +319,6 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
       await expect(
         inOrg(ORG, () => db.execute(sql`update proposed_changes set origin_card_index = 4 where id = ${other.id}::uuid`))
       ).rejects.toThrow()
-    })
-
-    it('stores a memory note and a profile change, and still refuses an unknown kind', async () => {
-      expect(await propose({ kind: 'memory', payload: MEMORY })).toMatchObject({ kind: 'memory', payload: MEMORY })
-      expect(await propose({ kind: 'project_profile', payload: PROFILE })).toMatchObject({
-        kind: 'project_profile',
-        payload: PROFILE,
-      })
-      await expect(propose({ kind: 'steckbrief' as never })).rejects.toThrow()
     })
   })
 

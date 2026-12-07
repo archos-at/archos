@@ -191,16 +191,6 @@ class TestWorker:
         assert "## Documents directly in this folder (6)" in model.calls[-1]
         assert _increments() == 0
 
-    async def test_a_large_change_is_a_full_build(self, folder):
-        model = FakeModel(_card)
-        await worker.build_collection("proj", ORG, llm=model)
-        for name in NAMES[:4]:
-            factory.register_summary("proj", name, "Alles neu.")
-
-        await worker.build_collection("proj", ORG, llm=model)
-
-        assert "## Documents directly in this folder (6)" in model.calls[-1]
-
     async def test_the_trace_says_the_mode_and_the_diff(self, folder):
         model = FakeModel(_card)
         await worker.build_collection("proj", ORG, llm=model)

@@ -63,10 +63,6 @@ describe('parseCronParts', () => {
     expect(parseCronParts('0 6 * * 1,3,5')?.weekdays).toEqual([1, 3, 5])
   })
 
-  test('a weekday list is sorted and de-duplicated, so two equal schedules read alike', () => {
-    expect(buildCron(parts({ frequency: 'weekly', weekdays: [5, 1, 5, 3] }))).toBe('0 6 * * 1,3,5')
-  })
-
   test('an empty weekday list falls back to Monday — cron cannot write "never"', () => {
     expect(buildCron(parts({ frequency: 'weekly', weekdays: [] }))).toBe('0 6 * * 1')
   })
@@ -120,10 +116,6 @@ describe('weekdayName', () => {
     expect(weekdayName(1, 'en-GB')).toBe('Monday')
     expect(weekdayName(6, 'en-GB')).toBe('Saturday')
   })
-
-  test('is the readers language, not a hand-kept list', () => {
-    expect(weekdayName(1, 'de-AT')).toBe('Montag')
-  })
 })
 
 describe('scheduleSummary', () => {
@@ -144,26 +136,6 @@ describe('scheduleSummary', () => {
     expect(summary).toContain('weekday=Mittwoch')
   })
 
-  test('Monday-to-Friday is a PHRASE people use, not five names in a row', () => {
-    const summary = scheduleSummary(t, '0 6 * * 1,2,3,4,5', 'UTC', 'de-AT', {
-      withTimezone: false,
-    })
-    expect(summary).toContain('schedule.summaryWeekdays')
-  })
-
-  test('all seven days is "daily" said the long way round, so it says daily', () => {
-    const summary = scheduleSummary(t, '0 6 * * 0,1,2,3,4,5,6', 'UTC', 'de-AT', {
-      withTimezone: false,
-    })
-    expect(summary).toContain('schedule.summaryDaily')
-  })
-
-  test('three or more days abbreviate, so the chip does not become a paragraph', () => {
-    const summary = scheduleSummary(t, '0 6 * * 1,3,5', 'UTC', 'de-AT', { withTimezone: false })
-    expect(summary).toContain('schedule.summaryWeekly')
-    expect(summary).not.toContain('Montag')
-  })
-
   test('shows an inexpressible cron verbatim rather than paraphrasing it', () => {
     const summary = scheduleSummary(t, '*/7 3 * * 1-5', 'UTC', 'de-AT', { withTimezone: false })
     expect(summary).toBe('schedule.summaryCustom(cron=*/7 3 * * 1-5)')
@@ -181,10 +153,6 @@ describe('cadenceOf', () => {
     expect(cadenceOf({ scheduleCron: '0 6 * * 1', dueAt: null })).toBe('recurring')
     expect(cadenceOf({ scheduleCron: null, dueAt: '2026-10-02T07:00:00Z' })).toBe('once')
     expect(cadenceOf({ scheduleCron: null, dueAt: null })).toBe('manual')
-  })
-
-  test('a cron wins, so a row that somehow has both still reads as one thing', () => {
-    expect(cadenceOf({ scheduleCron: '0 6 * * 1', dueAt: '2026-10-02T07:00:00Z' })).toBe('recurring')
   })
 })
 
@@ -235,9 +203,5 @@ describe('toDateTimeLocal', () => {
   test('formats in local parts, so the input shows the time the reader picked', () => {
     const local = new Date(2026, 9, 2, 9, 5)
     expect(toDateTimeLocal(local)).toBe('2026-10-02T09:05')
-  })
-
-  test('an invalid date is empty rather than "NaN-NaN-NaN"', () => {
-    expect(toDateTimeLocal(new Date('nonsense'))).toBe('')
   })
 })

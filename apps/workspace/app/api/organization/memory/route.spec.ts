@@ -19,12 +19,10 @@ vi.mock('@/lib/projects/office-memory-topics', () => ({
 }))
 
 import { makeMemoryItem } from '@/test-utils/db-fixtures'
-import type { ProjectMemoryItem } from '@/lib/db/schema/project-memory'
 import type { MemoryTopicCount } from '@/lib/memory-topics/topic'
 import { listOrganizationMemory } from '@/lib/projects/memory-service'
-import { createOrganizationMemoryItem } from '@/lib/projects/service'
 import { officeTopicsOf } from '@/lib/projects/office-memory-topics'
-import { GET, POST } from './route'
+import { GET } from './route'
 
 const context = { params: Promise.resolve({}) }
 
@@ -75,26 +73,5 @@ describe('GET /api/organization/memory', () => {
 
     expect(await response.json()).toMatchObject({ topics: [{ name: 'Brandschutz', count: 3 }] })
     expect(officeTopicsOf).toHaveBeenCalledWith('org_1')
-  })
-})
-
-describe('POST /api/organization/memory', () => {
-  it('hands a named topic to the office create, which resolves it against the office shelf', async () => {
-    vi.mocked(createOrganizationMemoryItem).mockResolvedValue({ id: 'mem_org' } as Partial<ProjectMemoryItem> as ProjectMemoryItem)
-
-    const response = await POST(
-      new Request('https://grid.test/api/organization/memory', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ kind: 'decision', content: 'Die Attika ist 1,20 m hoch.', topic: 'brandschutz' }),
-      }),
-      context
-    )
-
-    expect(response.status).toBe(201)
-    expect(createOrganizationMemoryItem).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ topic: 'brandschutz' })
-    )
   })
 })

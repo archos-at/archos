@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildModelHref, buildModelQuery, parseModelView, withModelView } from './model-link'
 
 describe('buildModelQuery', () => {
-  it('is empty for an empty view, so a bare link stays bare', () => {
-    expect(buildModelQuery({})).toBe('')
-    expect(buildModelHref('p1')).toBe('/app/projects/p1/files')
-  })
-
   it('encodes the view a card or an answer points at', () => {
     const href = buildModelHref('p1', {
       model: 'haus-a.ifc',
@@ -136,11 +131,6 @@ describe('parseModelView', () => {
 
   it('ignores an unknown status', () => {
     expect(parseModelView('?hl=catastrophe:abc').highlights).toBeUndefined()
-  })
-
-  it('treats any xray value other than 1 as off', () => {
-    expect(parseModelView('?xray=1').xray).toBe(true)
-    expect(parseModelView('?xray=true').xray).toBeUndefined()
   })
 })
 

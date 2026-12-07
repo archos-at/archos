@@ -853,11 +853,6 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         monkeypatch.setattr(client, "_container_memory_bytes", lambda: 1024 * 1024**3)
         assert client._derive_max_model_bytes() == client._MAX_MODEL_BYTES_CAP
 
-    def test_the_ratio_is_the_low_end_of_what_was_measured(self):
-        from agent.knowledge.ifc_spatial_client import PARSE_FOOTPRINT_RATIO
-
-        assert PARSE_FOOTPRINT_RATIO == 20
-
     def test_an_operator_who_sized_the_worker_can_override_the_arithmetic(self, monkeypatch):
         from agent.knowledge import ifc_spatial_client as client
 

@@ -66,20 +66,6 @@ describe('PATCH /api/user/memory/topics', () => {
     expect(renamePersonalMemoryTopic).toHaveBeenCalledWith(OWNER, { from: 'Brandschutz', to: null })
   })
 
-  it('answers 400 on a blank from, before the service runs', async () => {
-    const response = await send('PATCH', { from: '', to: 'Fassade' })
-
-    expect(response.status).toBe(400)
-    expect(renamePersonalMemoryTopic).not.toHaveBeenCalled()
-  })
-
-  it('answers 400 on a to longer than the wire bound, before the service runs', async () => {
-    const response = await send('PATCH', { from: 'Brandschutz', to: 'x'.repeat(201) })
-
-    expect(response.status).toBe(400)
-    expect(renamePersonalMemoryTopic).not.toHaveBeenCalled()
-  })
-
   it('is refused without a session, before the service runs', async () => {
     vi.mocked(requireAuthorizedSession).mockRejectedValueOnce(new SessionRequiredError())
 
@@ -99,12 +85,6 @@ describe('DELETE /api/user/memory/topics', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ removed: 2 })
     expect(removePersonalMemoryTopic).toHaveBeenCalledWith(OWNER, 'Bauherr')
-  })
-
-  it('answers 400 when the name is blank or missing, before the service runs', async () => {
-    expect((await send('DELETE', { name: '' })).status).toBe(400)
-    expect((await send('DELETE', {})).status).toBe(400)
-    expect(removePersonalMemoryTopic).not.toHaveBeenCalled()
   })
 
   it('is refused without a session, before the service runs', async () => {

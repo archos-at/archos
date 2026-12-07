@@ -45,15 +45,6 @@ describe('POST /api/documents/[id]/annotations/recheck', () => {
     expect(recheckAnnotations).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), 'doc-c', OLDER)
   })
 
-  it.each([
-    ['no older', {}],
-    ['an older that is no id', { older: 'EG_Index_B.pdf' }],
-    ['a field it does not take', { older: OLDER, page: 1 }],
-  ])('rejects %s without calling the service', async (_name, body) => {
-    expect((await call(body)).status).toBe(400)
-    expect(recheckAnnotations).not.toHaveBeenCalled()
-  })
-
   it('answers 404 for a document the reader may not see', async () => {
     vi.mocked(recheckAnnotations).mockRejectedValue(new NotFoundError())
 

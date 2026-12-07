@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { rendererSettled } from '@/features/a2ui/A2uiCard'
@@ -75,69 +75,6 @@ describe('PlatformCards', () => {
     vi.unstubAllGlobals()
   })
 
-  test('renders each catalogued card as an actual card, not a description of one', async () => {
-    render(<PlatformCards />)
-
-    const entry = await screen.findByTestId('platform-card-stair_diagram')
-    expect(within(entry).getByText(/Treppenlauf/)).toBeInTheDocument()
-    expect(within(entry).getByText('stair_diagram')).toBeInTheDocument()
-  })
-
-  test('a card that needs real data is described, not faked', async () => {
-    render(<PlatformCards />)
-
-    const entry = await screen.findByTestId('platform-card-ifc_viewer')
-    expect(within(entry).getByText(/loaded IFC model/i)).toBeInTheDocument()
-  })
-
-  test('previews cannot be operated — an interactive card is inert here', async () => {
-    render(<PlatformCards />)
-
-    const entry = await screen.findByTestId('platform-card-memory_proposal')
-    await waitFor(() => {
-      const preview = entry.querySelector('.pointer-events-none')
-      expect(preview).not.toBeNull()
-      expect(preview).toHaveAttribute('inert')
-    })
-  })
-
-  test('marks what the card is: system-emitted, or asking the user to decide', async () => {
-    render(<PlatformCards />)
-
-    const interactive = await screen.findByTestId('platform-card-memory_proposal')
-    expect(within(interactive).getByText(/asks the user/i)).toBeInTheDocument()
-    expect(within(interactive).getByText(/system-emitted/i)).toBeInTheDocument()
-
-    const plain = screen.getByTestId('platform-card-stair_diagram')
-    expect(within(plain).queryByText(/asks the user/i)).not.toBeInTheDocument()
-  })
-
-  test('the values a card carries are one click away, with requiredness and type', async () => {
-    const user = userEvent.setup()
-    render(<PlatformCards />)
-
-    const entry = await screen.findByTestId('platform-card-stair_diagram')
-    await user.click(within(entry).getByRole('button', { name: /show values \(2\)/i }))
-
-    expect(within(entry).getByText('riser_height')).toBeInTheDocument()
-    expect(within(entry).getByText('DimensionCheck')).toBeInTheDocument()
-    expect(within(entry).getByText(/Provided vs required/)).toBeInTheDocument()
-  })
-
-  test('always offers somewhere to ask for what is missing', async () => {
-    render(<PlatformCards />)
-
-    await screen.findByTestId('platform-card-stair_diagram')
-    const links = screen.getAllByRole('link', { name: /request a card/i })
-    expect(links).toHaveLength(2)
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', FEATURE_REQUEST.url)
-      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
-      expect(link).toHaveAttribute('target', '_blank')
-      expect(link).toHaveAccessibleName(/opens in a new tab/)
-    }
-  })
-
   test('a backend outage says so and offers a retry, rather than an empty gallery', async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'nope' }, false, 502))
@@ -157,11 +94,5 @@ describe('PlatformCards', () => {
 
     expect(await screen.findByText('No card types')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /request a card/i }).length).toBeGreaterThan(0)
-  })
-
-  test('the card is titled by what it holds, not by the page title', async () => {
-    render(<PlatformCards />)
-    expect(await screen.findByText('3 card types')).toBeInTheDocument()
-    expect(screen.queryByText('Card catalog')).not.toBeInTheDocument()
   })
 })

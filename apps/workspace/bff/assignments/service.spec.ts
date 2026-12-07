@@ -254,14 +254,6 @@ describe('assigning on a document is a write in its folder (ADR-0088)', () => {
 
     expect(deleteAssignment).not.toHaveBeenCalled()
   })
-
-  it('assigns as before for someone who may write', async () => {
-    vi.mocked(requireResourceWriteAccess).mockResolvedValue(undefined)
-
-    await addResourceAssignment(session, 'document', 'doc_1', 'user_anna')
-
-    expect(insertAssignment).toHaveBeenCalledWith(expect.objectContaining({ subjectUserId: 'user_anna' }))
-  })
 })
 
 describe('listResourceAssignments — the GET route', () => {

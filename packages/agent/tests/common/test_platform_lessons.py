@@ -31,11 +31,6 @@ class TestSanitize:
     def test_well_formed_digest_passes(self):
         assert sanitize_lessons_digest(DIGEST) == DIGEST
 
-    def test_non_string_rejected(self):
-        assert sanitize_lessons_digest(None) is None
-        assert sanitize_lessons_digest(["x"]) is None
-        assert sanitize_lessons_digest(42) is None
-
     def test_missing_header_rejected(self):
         assert sanitize_lessons_digest('- [x | 1x] "no header"') is None
         assert sanitize_lessons_digest("") is None

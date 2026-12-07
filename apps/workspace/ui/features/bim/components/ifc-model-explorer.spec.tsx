@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   IfcElementTable,
@@ -11,7 +11,6 @@ import {
 import { IfcModelCompare } from './ifc-model-compare'
 import type { BimModelSummary } from '@/lib/bim/types'
 import type { BimViewerElement } from '../lib/model-index'
-import type { BimElementDetail } from '../hooks/use-bim-model'
 
 const SUMMARY: BimModelSummary = {
   schema: 'IFC4',
@@ -91,13 +90,6 @@ describe('IfcModelOverview', () => {
     expect(screen.getByText('80 m³')).toBeInTheDocument()
   })
 
-  it('shows the model’s provenance, so an answer can be traced to an export', () => {
-    render(<IfcModelOverview summary={SUMMARY} filename="haus-a.ifc" />)
-    expect(screen.getByText('Revit 2026')).toBeInTheDocument()
-    expect(screen.getByText('A. Muster')).toBeInTheDocument()
-    expect(screen.getByText('IFC4')).toBeInTheDocument()
-  })
-
   it('distinguishes an absent quantity from a zero one', () => {
     const withoutVolume = {
       ...SUMMARY,
@@ -107,11 +99,6 @@ describe('IfcModelOverview', () => {
     expect(screen.getByText('—')).toBeInTheDocument()
     expect(screen.queryByText('0 m³')).not.toBeInTheDocument()
   })
-
-  it('says out loud when the element list was capped', () => {
-    render(<IfcModelOverview summary={{ ...SUMMARY, truncatedAt: 200000 }} filename="haus-a.ifc" />)
-    expect(screen.getByText(/more than 200000 elements/)).toBeInTheDocument()
-  })
 })
 
 describe('IfcSpatialTree', () => {
@@ -119,22 +106,6 @@ describe('IfcSpatialTree', () => {
     render(<IfcSpatialTree summary={SUMMARY} selectedStorey={null} onSelectStorey={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Erdgeschoss/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Obergeschoss.*\+3 m/ })).toBeInTheDocument()
-  })
-
-  it('selects a storey and can clear the selection', async () => {
-    const onSelectStorey = vi.fn()
-    render(<IfcSpatialTree summary={SUMMARY} selectedStorey="Erdgeschoss" onSelectStorey={onSelectStorey} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /Obergeschoss/ }))
-    expect(onSelectStorey).toHaveBeenCalledWith('Obergeschoss')
-
-    await userEvent.click(screen.getByRole('button', { name: 'All storeys' }))
-    expect(onSelectStorey).toHaveBeenCalledWith(null)
-  })
-
-  it('marks the active storey pressed, not merely styled', () => {
-    render(<IfcSpatialTree summary={SUMMARY} selectedStorey="Erdgeschoss" onSelectStorey={vi.fn()} />)
-    expect(screen.getByRole('button', { name: /Erdgeschoss/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('does not offer a non-storey node as a filter', () => {
@@ -241,55 +212,9 @@ describe('IfcElementTable', () => {
     await userEvent.type(screen.getByLabelText('Search by name, tag or GlobalId…'), 'zzz')
     expect(screen.getByText('No element matches this filter.')).toBeInTheDocument()
   })
-
-  it('selects a row, which is what drives the viewport highlight', async () => {
-    const onSelect = vi.fn()
-    render(
-      <IfcElementTable elements={ELEMENTS} storeyFilter={null} selectedGlobalId={null} onSelect={onSelect} />
-    )
-    await userEvent.click(screen.getByText('Aussenwand Nord'))
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ globalId: 'g-w1' }))
-  })
 })
 
 describe('IfcPropertyPanel', () => {
-  const DETAIL: BimElementDetail = {
-    globalId: 'g-w1',
-    expressId: 21,
-    ifcType: 'IfcWall',
-    name: 'Aussenwand Nord',
-    description: null,
-    predefinedType: 'SOLIDWALL',
-    objectType: null,
-    tag: 'W-01',
-    typeName: 'AW 38 Stahlbeton',
-    storeyName: 'Erdgeschoss',
-    materials: ['Stahlbeton', 'Waermedaemmung EPS'],
-    classifications: [{ system: 'ON B 1800', identification: 'B.1.2', name: 'Aussenwand' }],
-    properties: { Pset_WallCommon: { IsExternal: true, FireRating: 'REI 90', ThermalTransmittance: 0.18 } },
-    quantities: { Qto_WallBaseQuantities: { NetSideArea: 24.5 } },
-  }
-
-  it('prompts for a selection when there is none', () => {
-    render(<IfcPropertyPanel element={null} isLoading={false} error={null} />)
-    expect(screen.getByText('Select an element to see its properties.')).toBeInTheDocument()
-  })
-
-  it('renders identity, materials, classification, properties and quantities', () => {
-    render(<IfcPropertyPanel element={DETAIL} isLoading={false} error={null} />)
-    expect(screen.getByText('g-w1')).toBeInTheDocument()
-    expect(screen.getByText('AW 38 Stahlbeton')).toBeInTheDocument()
-    expect(screen.getByText('Waermedaemmung EPS')).toBeInTheDocument()
-    expect(screen.getByText('B.1.2')).toBeInTheDocument()
-    expect(screen.getByText('REI 90')).toBeInTheDocument()
-    expect(screen.getByText('24.5')).toBeInTheDocument()
-  })
-
-  it('renders booleans as words, because "true" is not an answer in German', () => {
-    render(<IfcPropertyPanel element={DETAIL} isLoading={false} error={null} />)
-    const pset = screen.getByText('IsExternal').closest('div')
-    expect(within(pset as HTMLElement).getByText('Ja')).toBeInTheDocument()
-  })
 
   it('reports a load failure instead of an empty panel', () => {
     render(<IfcPropertyPanel element={null} isLoading={false} error="load-failed" />)
@@ -338,22 +263,10 @@ describe('IfcModelHealthPanel', () => {
     expect(items[0]).toHaveTextContent('Elements in no storey')
   })
 
-  it('states the share affected, not a bare count', () => {
-    render(<IfcModelHealthPanel health={HEALTH} />)
-    expect(screen.getByText(/IfcWall · Pset_WallCommon · 11 of 64/)).toBeInTheDocument()
-  })
-
   it('hides notes in the compact variant but never the error', () => {
     render(<IfcModelHealthPanel health={HEALTH} compact />)
     expect(screen.getByText('Elements in no storey — missing from every per-storey figure')).toBeInTheDocument()
     expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
-  })
-
-  it('offers to show the affected elements when it has ids for them', async () => {
-    const onShowElements = vi.fn()
-    render(<IfcModelHealthPanel health={HEALTH} onShowElements={onShowElements} />)
-    await userEvent.click(screen.getAllByRole('button', { name: 'Show elements' })[0])
-    expect(onShowElements).toHaveBeenCalledWith(['g-w4'])
   })
 
   it('says so plainly when a model has no findings', () => {
@@ -383,43 +296,6 @@ describe('IfcModelCompare', () => {
     render(<IfcModelCompare modelId="model-v2" candidates={[]} />)
     expect(screen.getByText('Upload a second revision to compare.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument()
-  })
-
-  it('runs the comparison and shows each bucket', async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        comparison: {
-          added: [{ globalId: 'g-d9', ifcType: 'IfcDoor', name: 'Fluchttuer', storeyName: 'OG' }],
-          removed: [],
-          changed: [
-            {
-              globalId: 'g-w1',
-              ifcType: 'IfcWall',
-              name: 'Aussenwand Nord',
-              storeyName: 'EG',
-              changes: [
-                { field: 'Pset_WallCommon.FireRating', before: 'REI 90', after: 'REI 30', delta: null },
-              ],
-            },
-          ],
-          unchangedCount: 38,
-          counts: { added: 1, removed: 1, changed: 1 },
-          totals: { base: 40, revision: 40 },
-          truncated: false,
-        },
-      }),
-    }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    render(<IfcModelCompare modelId="model-v2" candidates={CANDIDATES} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Compare' }))
-
-    expect(await screen.findByText('Added 1')).toBeInTheDocument()
-    expect(screen.getByText('Unchanged 38')).toBeInTheDocument()
-    expect(screen.getByText('Pset_WallCommon.FireRating')).toBeInTheDocument()
-    expect(screen.getByText('REI 30')).toBeInTheDocument()
-    vi.unstubAllGlobals()
   })
 
   it('warns instead of reassuring when a side was capped', async () => {

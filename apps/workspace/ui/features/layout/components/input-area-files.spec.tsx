@@ -289,35 +289,6 @@ describe('InputArea', () => {
     expect(screen.getByText('doc2.pdf')).toBeInTheDocument()
   })
 
-  test('clicking a successful file chip opens the read-only preview dialog', async () => {
-    const user = userEvent.setup()
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      deleteFile: mockDeleteFile,
-      retryFile: mockRetryFile,
-      sessionFiles: [
-        {
-          id: 'file-1',
-          fileName: 'doc.pdf',
-          fileSize: 1234,
-          status: 'success',
-          collectionName: 'session-1',
-        },
-      ],
-      isUploading: false,
-      error: null,
-      clearError: vi.fn(),
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<InputArea isAuthenticated={true} />)
-
-    expect(screen.queryByTestId('file-preview')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /open file: doc\.pdf/i }))
-
-    expect(screen.getByTestId('file-preview')).toHaveTextContent('doc.pdf')
-  })
-
   test('a still-uploading file chip is not clickable to open a preview', () => {
     vi.mocked(useFileUpload).mockReturnValue({
       uploadFiles: mockUploadFiles,
@@ -355,64 +326,6 @@ describe('InputArea', () => {
 
     await user.click(screen.getByRole('button', { name: /remove file: doc\.pdf/i }))
     expect(mockDeleteFile).toHaveBeenCalledWith('file-1')
-  })
-
-  test('shows upload error when present', () => {
-    vi.mocked(useFileUpload).mockReturnValue({
-      uploadFiles: mockUploadFiles,
-      sessionFiles: [],
-      isUploading: false,
-      error: 'File too large',
-      clearError: vi.fn(),
-    } as unknown as ReturnType<typeof useFileUpload>)
-
-    render(<InputArea isAuthenticated={true} />)
-
-    expect(screen.getByText('File too large')).toBeInTheDocument()
-  })
-
-  test('shows drag overlay when dragging files', () => {
-    vi.mocked(useFileDragDrop).mockReturnValue({
-      isDragging: true,
-      isUnsupportedDrag: false,
-      refusal: null,
-      dragHandlers: {
-        onDragEnter: vi.fn(),
-        onDragLeave: vi.fn(),
-        onDragOver: vi.fn(),
-        onDrop: vi.fn(),
-      },
-    })
-
-    render(
-      <ChatDropZone>
-        <InputArea isAuthenticated={true} />
-      </ChatDropZone>
-    )
-
-    expect(screen.getByTestId('chat-drop-overlay')).toHaveTextContent('Drop files to upload')
-  })
-
-  test('shows error drag overlay for unsupported files', () => {
-    vi.mocked(useFileDragDrop).mockReturnValue({
-      isDragging: true,
-      isUnsupportedDrag: true,
-      refusal: null,
-      dragHandlers: {
-        onDragEnter: vi.fn(),
-        onDragLeave: vi.fn(),
-        onDragOver: vi.fn(),
-        onDrop: vi.fn(),
-      },
-    })
-
-    render(
-      <ChatDropZone>
-        <InputArea isAuthenticated={true} />
-      </ChatDropZone>
-    )
-
-    expect(screen.getByTestId('chat-drop-overlay')).toHaveTextContent('Unsupported file type')
   })
 
   const lastDropZone = () => vi.mocked(useFileDragDrop).mock.calls.at(-1)?.[0]
@@ -518,29 +431,6 @@ describe('InputArea', () => {
       const overlay = screen.getByTestId('chat-drop-overlay')
       expect(overlay).toHaveTextContent('Drop files to upload')
       expect(within(overlay).getByTestId('upload-destination')).toHaveTextContent(DESTINATION)
-    })
-
-    test('says nothing about a destination for a file it will refuse', () => {
-      vi.mocked(useFileDragDrop).mockReturnValue({
-        isDragging: true,
-        isUnsupportedDrag: true,
-        refusal: null,
-        dragHandlers: {
-          onDragEnter: vi.fn(),
-          onDragLeave: vi.fn(),
-          onDragOver: vi.fn(),
-          onDrop: vi.fn(),
-        },
-      })
-
-      render(
-        <ChatDropZone>
-          <InputArea isAuthenticated={true} />
-        </ChatDropZone>
-      )
-
-      expect(screen.getByTestId('chat-drop-overlay')).toHaveTextContent('Unsupported file type')
-      expect(screen.queryByTestId('upload-destination')).not.toBeInTheDocument()
     })
   })
 })

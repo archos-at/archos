@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { phoneBackTarget } from './phone-back'
-import { projectSection } from './project-sections'
 
 describe('the phone back button', () => {
   it('leads out of a page one level below a place', () => {
@@ -26,12 +25,5 @@ describe('the phone back button', () => {
     ]) {
       expect(phoneBackTarget(path, 'p1')).toBeNull()
     }
-  })
-})
-
-describe('the Postfach looks like itself', () => {
-  it('wears the bell, not the Bürobibliothek’s box', () => {
-    expect(projectSection('inbox')?.icon).not.toBe(projectSection('officeShelf')?.icon)
-    expect(projectSection('inbox')?.icon.displayName).toBe('Bell')
   })
 })

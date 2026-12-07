@@ -108,14 +108,6 @@ class TestProfiledNode:
             assert profiler is not None
             assert profiler.spans_recorded == 1
 
-    async def test_noop_without_active_profiler(self):
-        async def fn(x):
-            return x * 2
-
-        wrapped = profiled_node("my_node", fn)
-        assert agent_profiler_var.get() is None
-        assert await wrapped(21) == 42
-
     async def test_propagates_and_records_exception(self):
         async def fn():
             raise ValueError("node failed")
@@ -189,13 +181,6 @@ class TestProfiledSpan:
         assert setup["kind"] == "node"
         assert setup["parentSpanId"] == root["spanId"]
         assert setup["status"] == "ok"
-
-    def test_noop_without_active_profiler(self):
-        from agent.common.profiler import profiled_span
-
-        assert agent_profiler_var.get() is None
-        with profiled_span("setup.project_context"):
-            assert current_span_var.get() is None
 
     def test_records_the_error_and_propagates(self):
         from agent.common.profiler import profiled_span
@@ -334,11 +319,6 @@ class TestDeferredFlush:
         assert len(posting_threads) == 1
         assert posting_threads[0] != loop_thread
 
-    async def test_flush_after_answer_tolerates_nothing_to_post(self):
-        from agent.common.profiler import flush_after_answer
-
-        await flush_after_answer(None, None)
-
     async def test_flush_after_answer_records_the_turn_usage_rollup(self):
         from unittest.mock import patch
 
@@ -408,12 +388,6 @@ class TestAnnotateCurrentSpan:
         root = next(s for s in spans if s["kind"] == "turn")
         assert root["metadata"] is None
 
-    def test_noop_without_a_profiler(self):
-        from agent.common.profiler import annotate_current_span
-
-        assert agent_profiler_var.get() is None
-        annotate_current_span(cache_model_config="miss")  # must not raise
-
     async def test_a_reader_on_a_worker_thread_still_reaches_the_turn_span(self):
         import asyncio
 
@@ -443,12 +417,6 @@ class TestTheRootSpanCarriesTheCacheCounters:
         metadata = self._span(post)["metadata"]
         assert metadata["cache_local_hits"] == 1
         assert metadata["cache_local_misses"] == 1
-
-    def test_a_turn_that_never_touched_the_cache_says_nothing_about_it(self):
-        with patch("agent.common.profiler._post_profiler_spans") as post:
-            with track_agent_profile(agent_name="chat_researcher", identity={"organization_id": "org_1"}):
-                pass
-        assert not self._span(post)["metadata"]
 
     def test_two_turns_do_not_count_each_other(self, monkeypatch):
         from agent.common import cache

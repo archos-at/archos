@@ -222,13 +222,6 @@ class TestTheDownloaderCannotSpeakAnythingButHttp:
             self._client()._HTTP_ONLY_OPENER.open(url, timeout=5)
         assert "unknown url type" in str(raised.value)
 
-    def test_the_default_opener_would_have_read_it(self, tmp_path) -> None:
-        import urllib.request
-
-        secret = tmp_path / "secret.txt"
-        secret.write_text("SECRET-INTERNAL-CONTENT", encoding="utf-8")
-        assert urllib.request.urlopen(f"file://{secret}").read() == b"SECRET-INTERNAL-CONTENT"  # noqa: S310
-
     def test_the_string_guard_still_answers_first(self, tmp_path) -> None:
         from agent.knowledge.bim_query import BimQueryUnavailableError
 

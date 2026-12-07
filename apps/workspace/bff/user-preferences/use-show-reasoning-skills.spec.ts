@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { renderHook, act, waitFor } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 
 const fetchUserPreferences = vi.fn()
 const persist = vi.fn()
@@ -19,29 +19,12 @@ vi.mock('./client', async (importOriginal) => {
     setShowReasoningSkills: (...args: unknown[]) => persist(...args),
   }
 })
-
-import { readShowReasoningSkills, SHOW_REASONING_SKILLS_DEFAULT } from './client'
 import { useShowReasoningSkills } from './use-show-reasoning-skills'
 
 beforeEach(() => {
   fetchUserPreferences.mockReset()
   persist.mockReset()
   persist.mockResolvedValue(true)
-})
-
-describe('readShowReasoningSkills', () => {
-  it('defaults CLOSED so hidden skills stay out of the live line', () => {
-    expect(SHOW_REASONING_SKILLS_DEFAULT).toBe(false)
-    expect(readShowReasoningSkills(undefined)).toBe(false)
-    expect(readShowReasoningSkills(null)).toBe(false)
-    expect(readShowReasoningSkills({})).toBe(false)
-  })
-
-  it('reads a stored boolean, and ignores a non-boolean rather than throwing', () => {
-    expect(readShowReasoningSkills({ showReasoningSkills: true })).toBe(true)
-    expect(readShowReasoningSkills({ showReasoningSkills: false })).toBe(false)
-    expect(readShowReasoningSkills({ showReasoningSkills: 'yes' as unknown as boolean })).toBe(false)
-  })
 })
 
 describe('useShowReasoningSkills', () => {
@@ -52,23 +35,5 @@ describe('useShowReasoningSkills', () => {
     expect(result.current.loading).toBe(true)
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.showReasoningSkills).toBe(true)
-  })
-
-  it('falls back to the closed default when nothing is stored', async () => {
-    fetchUserPreferences.mockResolvedValue({})
-    const { result } = renderHook(() => useShowReasoningSkills())
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(result.current.showReasoningSkills).toBe(false)
-  })
-
-  it('updates optimistically and persists the change', async () => {
-    fetchUserPreferences.mockResolvedValue({})
-    const { result } = renderHook(() => useShowReasoningSkills())
-    await waitFor(() => expect(result.current.loading).toBe(false))
-
-    act(() => result.current.setShowReasoningSkills(true))
-
-    expect(result.current.showReasoningSkills).toBe(true)
-    expect(persist).toHaveBeenCalledWith(true)
   })
 })

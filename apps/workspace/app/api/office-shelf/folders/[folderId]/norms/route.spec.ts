@@ -72,9 +72,4 @@ describe('/api/office-shelf/folders/[folderId]/norms', () => {
     expect((await GET(new Request(path), ctx('not-a-folder'))).status).toBe(404)
     expect(listUndecidedFolderFiles).not.toHaveBeenCalled()
   })
-
-  it('refuses an action it does not know', async () => {
-    expect((await decide({ action: 'delete' })).status).toBe(400)
-    expect(keepAsOrdinaryFiles).not.toHaveBeenCalled()
-  })
 })

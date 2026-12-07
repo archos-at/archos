@@ -21,14 +21,6 @@ function row(overrides: Partial<InboxEmailCandidate> = {}): InboxEmailCandidate 
 const minutes = (n: number) => new Date(T0.getTime() + n * 60_000)
 
 describe('emailDueAt', () => {
-  it('is the last activity plus the type delay', () => {
-    expect(emailDueAt(row())).toEqual(minutes(60))
-  })
-
-  it('is immediate for a type whose delay is zero', () => {
-    expect(emailDueAt(row({ type: 'feedback.submitted' }))).toEqual(T0)
-  })
-
   it('is never for an in-app-only type', () => {
     expect(emailDueAt(row({ type: 'conversation.activity' }))).toBeNull()
   })
@@ -40,14 +32,6 @@ describe('emailDueAt', () => {
 })
 
 describe('isEmailDue — a reminder, not a copy', () => {
-  it('is not due before the delay has passed', () => {
-    expect(isEmailDue(row(), minutes(59))).toBe(false)
-  })
-
-  it('is due once the delay has passed and nothing has happened', () => {
-    expect(isEmailDue(row(), minutes(60))).toBe(true)
-  })
-
   it.each([
     ['read', { readAt: minutes(5) }],
     ['archived', { archivedAt: minutes(5) }],

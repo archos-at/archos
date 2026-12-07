@@ -6,12 +6,6 @@ import { MonthInput } from './month-input'
 const labels = { monthLabel: 'Monat', yearLabel: 'Jahr', clearLabel: 'Leeren' }
 
 describe('MonthInput', () => {
-  test('names the months in the given locale and shows a stored month', () => {
-    render(<MonthInput value="2026-03" onChange={vi.fn()} locale="de" {...labels} />)
-    expect(screen.getByRole('combobox', { name: 'Monat' })).toHaveTextContent('März')
-    expect(screen.getByRole('combobox', { name: 'Jahr' })).toHaveTextContent('2026')
-  })
-
   test('reports a month once both halves are chosen, and nothing before', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

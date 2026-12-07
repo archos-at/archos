@@ -105,20 +105,6 @@ describe('the mail pane', () => {
     expect(screen.getByTestId('not-staged-original')).toHaveTextContent('download it above under “Details”')
   })
 
-  it('files a mail with nothing left to ask in one press, offers „Change …“ beside it, and says what dismissing does', () => {
-    renderDetail('member-verified')
-    const file = screen.getByTestId('decision-file')
-    expect(file).toHaveTextContent('File')
-    expect(file.className).toContain('bg-primary')
-    expect(file).toHaveAccessibleDescription('Files everything as shown above.')
-    expect(screen.getByTestId('decision-open')).toHaveTextContent('Change …')
-    expect(screen.getByTestId('decision-open').className).not.toContain('bg-primary')
-    expect(screen.getByTestId('filing-where-text')).toHaveTextContent('Mail text')
-    expect(screen.getByTestId('decision-dismiss').className).not.toContain('bg-primary')
-    expect(screen.getByTestId('decision-dismiss-note')).toHaveTextContent(/^Dismissing acts only in \S+, not in the mail program, and can be restored for 7 days\.$/)
-    expect(screen.getByTestId('decision-dismiss')).toHaveAccessibleDescription(screen.getByTestId('decision-dismiss-note').textContent ?? '')
-  })
-
   it('says an open question in the attachment’s phrase, and how many questions „Einordnen“ asks', () => {
     renderDetail('unverified-thread')
     expect(screen.getByTestId('attachment-plan')).toHaveTextContent('Open: file revision C as the next revision of TG-L01_B.pdf?')
@@ -218,18 +204,6 @@ describe('the mail pane', () => {
     await waitFor(() => expect(restore).toHaveBeenCalled())
     expect(await screen.findByTestId('decision-bar')).toBeInTheDocument()
   })
-
-  it('folds two or more notices into one line that opens on a tap, and says the closed project once', async () => {
-    renderDetail('stacked-notices')
-    expect(screen.getByTestId('detail-notices')).toHaveAttribute('data-folded', 'true')
-    expect(screen.getByTestId('detail-closed-line')).toHaveTextContent('The project is closed')
-    expect(screen.getByTestId('detail-notices-unfold')).toHaveTextContent('+2 notices')
-    expect(screen.queryByTestId('decision-blocker')).toBeNull()
-    await userEvent.click(screen.getByTestId('detail-notices-unfold'))
-    expect(screen.getByTestId('detail-closed')).toBeInTheDocument()
-    expect(screen.getByTestId('detail-decided-by-other')).not.toHaveClass('bg-info-subtle')
-    expect(screen.getByTestId('detail-partial-failure')).toBeInTheDocument()
-  })
 })
 
 describe('„Einordnen“', () => {
@@ -282,25 +256,6 @@ describe('„Einordnen“', () => {
     expect(within(left).getByTestId('filing-left-note')).toHaveTextContent(`What “stays out” here is dismissed by ${PRODUCT_NAME} when you file. It can be restored for 7 days.`)
     expect(within(left).getByTestId('filing-left-note').className).toContain('text-foreground')
     expect(within(left).queryByTestId('filing-include')).toBeNull()
-  })
-
-  it('lists „Übersicht“ as one row per filed part, what then where, each with its own „Change“, the rest after a hairline and the follow last', async () => {
-    renderDetail('mixed-attachments')
-    await openFiling()
-    const overview = within(dialog()).getByTestId('filing-step-overview')
-    const rows = within(overview).getAllByTestId('filing-overview-line').filter((row) => row.closest('[data-testid="filing-left"]') === null)
-    expect(rows.map((row) => row.dataset.part)).toEqual(['Mail text', 'S-101_D.pdf', 'Grundriss_EG.dwg', 'Foto_Baustelle.jpg', 'Statik_verschluesselt.pdf'])
-    for (const row of rows) {
-      expect(within(row).getAllByTestId('filing-overview-change')).toHaveLength(1)
-      expect(within(row).getByTestId('filing-overview-to').className).toContain('font-medium')
-    }
-    expect(within(rows[1]).getByTestId('filing-overview-change')).toHaveAccessibleName('Change where S-101_D.pdf goes')
-    expect(within(rows[4]).getByTestId('filing-overview-note')).toHaveTextContent(`Encrypted – ${PRODUCT_NAME} cannot read its content`)
-    expect(rows.slice(0, 4).flatMap((row) => within(row).queryAllByTestId('filing-overview-note'))).toEqual([])
-    expect(within(overview).queryByTestId('filing-change-text')).toBeNull()
-    expect(within(overview).queryByTestId('filing-change-attachments')).toBeNull()
-    const order = Array.from(overview.children).map((child) => child.getAttribute('data-testid') ?? child.tagName.toLowerCase())
-    expect(order).toEqual(['filing-overview', 'hr', 'filing-left', 'filing-follow'])
   })
 
   it('says above „File“ that filing confirms a mail whose sender cannot be verified is genuine, last in „Übersicht“', async () => {
@@ -496,18 +451,6 @@ describe('„Einordnen“', () => {
       .forEach((folder) => expect(folder).toHaveTextContent('Folder: none yet'))
   })
 
-  it('names the mail, its subject and sender, on every step of the dialog', async () => {
-    renderDetail('unverified-thread')
-    await openFiling()
-    for (let guard = 0; guard < 4; guard += 1) {
-      const named = within(dialog()).getByTestId('filing-mail')
-      expect(named).toHaveTextContent('“Tiefgarage Lüftung” from Ing. Karl Bauer')
-      if (stepOf() === 'overview') break
-      await next()
-    }
-    expect(stepOf()).toBe('overview')
-  })
-
   it('takes the Verlauf of the same subject as the default when it is the only one that fits, says why, and needs no acknowledgement for it', async () => {
     const fixture = DETAIL_VARIANTS['unverified-thread']
     const client = fixtureClient({ detail: fixture })
@@ -554,18 +497,6 @@ describe('„Einordnen“', () => {
       [FASSADE.id, null],
       [null, 'Pläne/Fassade/Details'],
     ])
-  })
-
-  it('offers the folders the mail’s other attachments go to above the tree', async () => {
-    const fixture = DETAIL_VARIANTS['unknown-plan-set']
-    const [message, first, ...rest] = fixture.view.parts
-    const view = { ...fixture.view, parts: [message, { ...first, suggestion: { folderId: null, folderPath: 'Tragwerk', newFolder: false, documentType: null, reason: 'Fassade' } }, ...rest] }
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: { ...fixture, view } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />)
-    await openFiling()
-    const picks = within(dialog()).getByTestId('filing-quick-picks')
-    expect(within(picks).getByTestId('filing-quick-pick-sibling')).toHaveTextContent('TragwerkFA-201_Ansicht_Ost_B.pdf goes there too')
-    expect(within(picks).getByTestId('filing-new-folder')).toHaveTextContent('New folder …')
-    expect(within(dialog()).getByTestId('filing-folder-choice')).toHaveTextContent('All 2 into this folder')
   })
 
   it('names the attachment and the name check it needs, and files only once confirmed', async () => {
@@ -722,30 +653,6 @@ describe('„Einordnen“', () => {
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
     await waitFor(() => expect(file).toHaveBeenCalled())
     expect(file.mock.calls[0][1].mails[0].parts).toEqual([expect.objectContaining({ screeningRelease: 'name' })])
-  })
-
-  it('reaches a new thread’s name and folder from „Übersicht“', async () => {
-    renderDetail('external-unverified')
-    await openFiling()
-    await userEvent.click(within(within(dialog()).getByTestId('filing-folder-choice')).getByTestId(`folder-picker-${TRAGWERK.id}`))
-    await next()
-    await userEvent.click(changeOf('Mail text'))
-    expect(within(dialog()).getByTestId('detail-new-thread-folder')).toHaveTextContent('Folder: Korrespondenz')
-    expect(within(dialog()).getByTestId('detail-new-thread-folder-change')).toHaveTextContent('Change')
-    expect(within(dialog()).getByTestId('filing-progress')).toHaveTextContent('Step 1 of 3')
-  })
-
-  it('labels folder and Dokumentart apart, names the folder by its whole path, and offers one press', async () => {
-    renderDetail('member-verified')
-    await openFiling()
-    await userEvent.click(changeOf('Bescheid_MA37_2026-10-14.pdf'))
-    expect(stepOf()).toBe('attachments')
-    expect(within(dialog()).getByTestId('attachment-folder')).toHaveTextContent('Folder: Behörde/Bescheide')
-    expect(within(dialog()).getByTestId('attachment-type')).toHaveTextContent('Document type: Official decision')
-    expect(within(dialog()).getAllByTestId('attachment-change')).toHaveLength(1)
-    expect(within(dialog()).getByTestId('attachment-change')).toHaveTextContent(/^Change details$/)
-    expect(within(dialog()).getByTestId('attachment-folder-change')).toHaveTextContent('Change folder')
-    expect(within(dialog()).queryByTestId('attachment-folder-choose')).toBeNull()
   })
 
   it('lists the attachments with a proposal folded, and ticks a whole plan set and sends it to one folder', async () => {

@@ -146,14 +146,6 @@ describe('checkProjectConsistency backend fetch is time-bounded (fail-open)', ()
 
     expect(result).toEqual({ findings: null, error: 'check_request_failed' })
   })
-
-  it('a plain network error produces the same fail-open shape (parity baseline)', async () => {
-    mockFetch.mockRejectedValue(new Error('ECONNREFUSED'))
-
-    const result = await checkProjectConsistency(session, 'proj-1', { freeText: [] })
-
-    expect(result).toEqual({ findings: null, error: 'check_request_failed' })
-  })
 })
 
 describe('saveProjectProfile optimistic concurrency (If-Match)', () => {

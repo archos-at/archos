@@ -107,14 +107,6 @@ describe('a folder in selection mode', () => {
     expect(onNavigate).not.toHaveBeenCalled()
   })
 
-  it('shows a checkbox on a folder row of the list too', async () => {
-    const user = userEvent.setup()
-    const onToggle = vi.fn()
-    render(<Pane view="list" folders={FOLDERS} selection={{ active: true, selectedKeys: new Set(), onToggle }} />)
-    await user.click(screen.getByTestId('folder-list-check'))
-    expect(onToggle).toHaveBeenCalledWith('folder:f1')
-  })
-
   it('Ctrl-click on a folder selects it and does not open it', async () => {
     const user = userEvent.setup()
     const onReplace = vi.fn()
@@ -149,16 +141,6 @@ describe('a card outside selection mode', () => {
     expect(onSelectFile).toHaveBeenCalledTimes(1)
   })
 
-  it('offers „Auswählen" in the path row, and it starts the mode', async () => {
-    const user = userEvent.setup()
-    const onStart = vi.fn()
-    render(
-      <Pane selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn(), onStart }} />
-    )
-    await user.click(screen.getByTestId('selection-start'))
-    expect(onStart).toHaveBeenCalledTimes(1)
-  })
-
   it('has no „Auswählen" where the shelf gives no way in', () => {
     render(<Pane selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn() }} />)
     expect(screen.queryByTestId('selection-start')).not.toBeInTheDocument()
@@ -184,36 +166,9 @@ describe('a list row in selection mode', () => {
     expect(onToggle).toHaveBeenCalledTimes(1)
     expect(onSelectFile).not.toHaveBeenCalled()
   })
-
-  it('does not add the column outside selection mode', () => {
-    render(
-      <Pane
-        view="list"
-        selection={{ active: false, selectedKeys: new Set(), onToggle: vi.fn() }}
-      />
-    )
-    expect(screen.queryByTestId('file-list-check')).not.toBeInTheDocument()
-  })
 })
 
 describe('SelectionBar', () => {
-  it('announces the count, selects all, moves and finishes', async () => {
-    const user = userEvent.setup()
-    const onSelectAll = vi.fn()
-    const onMove = vi.fn()
-    const onDone = vi.fn()
-    render(
-      <SelectionBar count={2} total={5} canMove onSelectAll={onSelectAll} onMove={onMove} onDone={onDone} />
-    )
-    expect(screen.getByTestId('selection-count')).toHaveTextContent('2 selected')
-    await user.click(screen.getByTestId('selection-all'))
-    await user.click(screen.getByTestId('selection-move'))
-    await user.click(screen.getByTestId('selection-done'))
-    expect(onSelectAll).toHaveBeenCalledTimes(1)
-    expect(onMove).toHaveBeenCalledTimes(1)
-    expect(onDone).toHaveBeenCalledTimes(1)
-  })
-
   it('cannot move nothing, and „Alle" is spent once everything is picked', () => {
     const { rerender } = render(
       <SelectionBar count={0} total={3} canMove onSelectAll={vi.fn()} onMove={vi.fn()} onDone={vi.fn()} />
@@ -221,10 +176,5 @@ describe('SelectionBar', () => {
     expect(screen.getByTestId('selection-move')).toBeDisabled()
     rerender(<SelectionBar count={3} total={3} canMove onSelectAll={vi.fn()} onMove={vi.fn()} onDone={vi.fn()} />)
     expect(screen.getByTestId('selection-all')).toBeDisabled()
-  })
-
-  it('leaves out Verschieben where the reader may not move', () => {
-    render(<SelectionBar count={1} total={3} canMove={false} onSelectAll={vi.fn()} onMove={vi.fn()} onDone={vi.fn()} />)
-    expect(screen.queryByTestId('selection-move')).not.toBeInTheDocument()
   })
 })

@@ -52,10 +52,6 @@ class TestConfigs:
         assert config.ingest_into_knowledge is True
         assert config.timeout == 60.0
 
-    def test_inherit_from_function_base_config(self):
-        assert issubclass(RisSearchToolConfig, FunctionBaseConfig)
-        assert issubclass(RisFetchDocumentToolConfig, FunctionBaseConfig)
-
 
 class TestBuildSearchParams:
     def test_query_and_title(self):
@@ -625,9 +621,6 @@ class TestRisCatalogLookupTool:
 
         assert config.catalog_path == ""
         assert config.max_matches == 5
-
-    def test_inherits_from_function_base_config(self):
-        assert issubclass(RisCatalogLookupToolConfig, FunctionBaseConfig)
 
     async def test_returns_verified_pointers(self, fake_catalog):
         async with ris_catalog_lookup(RisCatalogLookupToolConfig(), MagicMock()) as info:

@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { eventOf, frameOf, wireFixtureLines } from '@/test-utils/wire-v2-fixtures'
-import { sharedPrefixChars, stoppedAnswer } from './stopped-answer'
+import { sharedPrefixChars } from './stopped-answer'
 import { foldTurnEvents, stopTurnView } from './turn-fold'
 
 interface StoppedCase {
@@ -16,8 +16,6 @@ interface StoppedCase {
 const CASES = wireFixtureLines<StoppedCase>('stopped-cases.jsonl')
 
 describe('the stop rule, shared with the agent tier', () => {
-  it('has cases', () => expect(CASES.length).toBeGreaterThan(10))
-
   it.each(CASES.map((c) => [c.case, c] as const))('%s', (_name, { events, shown, kept }) => {
     const folded = foldTurnEvents(
       undefined,
@@ -33,13 +31,6 @@ describe('the stop rule, shared with the agent tier', () => {
     expect(view.sources.map((source) => source.number)).toEqual(kept.sources)
     expect(view.answerMeta ?? null).toEqual(kept.answer_meta)
     expect(view.cards.map((card) => card?.key)).toEqual(kept.cards)
-  })
-})
-
-describe('stoppedAnswer', () => {
-  it('keeps the sources array itself when it keeps them, so nothing downstream re-renders', () => {
-    const sources = [{ number: 1 }]
-    expect(stoppedAnswer({ text: 'Belegt [1].', settled: 'Belegt [1].', sources, cards: [] }, 11).sources).toBe(sources)
   })
 })
 

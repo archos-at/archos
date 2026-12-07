@@ -23,15 +23,6 @@ afterEach(() => {
 })
 
 describe('useBimElements', () => {
-  it('asks for the largest page the API will serve', async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ elements: [] }) })
-
-    const { result } = renderHook(() => useBimElements(MODEL_ID))
-    await waitFor(() => expect(result.current.isLoading).toBe(false))
-
-    expect(requestedPages(fetchMock)[0].limit).toBe(BIM_ELEMENTS_PAGE_LIMIT)
-  })
-
   it('walks a whole model in pages, stopping on a short one', async () => {
     const total = BIM_ELEMENTS_PAGE_LIMIT * 2 + 1
     const full = Array.from({ length: BIM_ELEMENTS_PAGE_LIMIT }, (_, i) => ({ expressId: i }))

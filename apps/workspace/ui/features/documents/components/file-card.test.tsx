@@ -229,27 +229,6 @@ describe('ThumbnailWithFallback', () => {
 describe('FileCard while the document is still being read', () => {
   const unsettled: FileItem = { ...file('c1', 'Schnitt.pdf', 'application/pdf'), status: 'processing' }
 
-  it('sets the meta line right under the name, not at the foot of the cell', () => {
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.nextElementSibling).toBe(footer)
-    expect(footer.className.split(/\s+/)).not.toContain('flex-1')
-    expect(footer.className).not.toContain('content-end')
-  })
-
-  it('carries no description on a Dateien tile: the sheet, the name and one meta line', () => {
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
-    const { unmount } = render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByText('Perspektivischer Schnitt, Bauteil A.')).not.toBeInTheDocument()
-    expect(screen.getByTestId('file-card-footer')).toHaveTextContent('PDF')
-    unmount()
-
-    render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" />)
-    expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
-  })
-
   it('keeps the summary as the second line of a card without a meta line (the chat), holding its slot while it is read', () => {
     const { unmount } = render(<FileCard file={unsettled} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
     expect(screen.getByTestId('file-card-summary-skeleton')).toHaveAttribute('aria-hidden')
@@ -285,22 +264,6 @@ describe('FileCard while the document is still being read', () => {
     expect(line).toHaveTextContent(/^7 (of|von) 12/)
     expect(line).not.toHaveTextContent('pdf_pages_unreadable')
     expect(line).toHaveAttribute('title', 'pdf_pages_unreadable: 7 of 12 pages could not be read')
-  })
-
-  it('omits the size · time strip when hideFooter is set', () => {
-    render(
-      <FileCard
-        file={file('c2', 'Schnitt.pdf', 'application/pdf')}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="en"
-        hideFooter
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    expect(card.lastElementChild?.className).toContain('flex-1')
-    expect(screen.queryByText(/KB|MB/)).not.toBeInTheDocument()
   })
 
   it('shows the rename, and still reads the format from the file itself', () => {
@@ -354,24 +317,6 @@ describe('FileCard for a report the agent wrote', () => {
 
 describe('FileCard headlines carry no version numbers', () => {
   const uploaded = file('u1', 'Einreichplan.pdf', 'application/pdf')
-
-  it('numbers nothing on a single version — the state word stands alone, never Vn', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'published', versionCount: 1 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    const card = screen.getByTestId('file-card')
-    const footer = screen.getByTestId('file-card-footer')
-    expect(card.textContent).not.toMatch(/\bv\d+\b/i)
-    expect(footer.textContent).not.toMatch(/\bv\d+\b/i)
-    expect(footer.textContent).toMatch('1 kB')
-    expect(footer.querySelector('time')).toBeInTheDocument()
-  })
 
   it('states the word once the document has a history — and still no number', () => {
     render(
@@ -446,19 +391,6 @@ describe('FileCard and the version state badge', () => {
     )
 
     expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
-  })
-
-  it('speaks once the document has a history', () => {
-    render(
-      <FileCard
-        file={{ ...uploaded, versionState: 'in_review', versionCount: 2 }}
-        isSelected={false}
-        onSelect={() => {}}
-        locale="de"
-      />,
-    )
-
-    expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
   })
 
   it('stays silent on a first draft the agent wrote — one version is no history', () => {

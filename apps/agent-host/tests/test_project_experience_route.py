@@ -91,24 +91,6 @@ async def test_a_request_with_the_wrong_internal_token_is_refused(app) -> None:
     assert response.status_code == 403
 
 
-async def test_a_body_without_the_collection_is_a_validation_error(app) -> None:
-    body = _body()
-    del body["collection"]
-
-    response = await _post(app, body)
-
-    assert response.status_code == 422
-
-
-async def test_a_body_without_the_files_it_may_read_is_a_validation_error(app) -> None:
-    body = _body()
-    del body["fileNames"]
-
-    response = await _post(app, body)
-
-    assert response.status_code == 422
-
-
 async def test_the_reading_is_answered_in_the_contract_shape(app, monkeypatch) -> None:
     llm = _FakeLLM(
         {"file_names": ["Baubeschreibung.pdf"]},

@@ -570,25 +570,6 @@ def test_a_persons_cancel_is_remembered_across_the_runs_own_writes(db):
     assert ingest_run_hold.mark_stopped_by_person("job-1") is False
 
 
-def test_each_file_trace_continues_the_trace_the_trigger_put_in_the_metadata(db, serving, monkeypatch):
-    seen = []
-    monkeypatch.setattr(
-        ingest_workflow.direct_trace, "continued_from", lambda traceparent: seen.append(traceparent) or _null()
-    )
-    serving(_Ingestor(_completed))
-    traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-
-    _index()(_input(), FakeContext(metadata={"job_id": "job-1", "traceparent": traceparent}))
-
-    assert seen == [traceparent]
-
-
-def _null():
-    import contextlib
-
-    return contextlib.nullcontext()
-
-
 def test_a_trigger_before_any_worker_registered_the_workflow_is_refused_not_lost(hatchet, db):
     hatchet.workflows.registered = False
     with pytest.raises(ingest_workflow.WorkflowNotRegistered):

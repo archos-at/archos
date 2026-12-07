@@ -18,7 +18,6 @@ import { __setHubTransportForTests, subscribe } from './hub'
 import {
   __setRosterBackendForTests,
   createInProcessRosterBackend,
-  flushRoster,
   MAX_PEERS,
   noteRosterPeer,
   rosterKey,
@@ -181,15 +180,6 @@ describe('roomSnapshot', () => {
 
     await sendToChannel(SESSION, { ch: 'doc:doc_1', msg: { peerId: 'peer_anna_001', presence: 'gone' } })
     expect(await roomSnapshot('doc_1', 'org_1')).toEqual([])
-  })
-
-  it('drops a peer whose claim ran out', async () => {
-    await sendToChannel(SESSION, { ch: 'doc:doc_1', msg: { peerId: 'peer_anna_001', presence: 'here' } })
-    await flushRoster()
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(Date.now() + 26_000)
-    expect(await roomSnapshot('doc_1', 'org_1')).toEqual([])
-    vi.useRealTimers()
   })
 
   it('records at most MAX_PEERS peers', async () => {

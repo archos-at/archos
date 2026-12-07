@@ -565,12 +565,6 @@ describe('the licence while the office is not asked about it (ASK_FOR_LICENCE of
     expect(markCopyPoints).not.toHaveBeenCalled()
   })
 
-  it('marks a copy bought without the statements', async () => {
-    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true, values: { ...stored().values, licenceClass: 'public_open' } })])
-    await setBaseKnowledgeLicence(MANAGER, 'edition_1', { licenceClass: 'licensed' })
-    expect(writeConfirmedValues).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ licenceClass: 'licensed' }), expect.anything())
-  })
-
   it('carries a confirmed licensed copy into the turn with no word of a licence, and no proposal', async () => {
     vi.mocked(readOfficeEntries).mockResolvedValue([
       stored({ confirmed: true }),

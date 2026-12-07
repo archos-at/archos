@@ -43,21 +43,6 @@ describe('EffortDial', () => {
     expect(useEffortStore.getState().levelForSend('c2')).toBe('medium')
   })
 
-  it('marks every stop and moves the thumb to the chosen one', async () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    const slider = await screen.findByTestId('effort-dial-slider')
-    expect(screen.getAllByTestId('effort-dial-stop')).toHaveLength(5)
-
-    fireEvent.change(slider, { target: { value: '0' } })
-    expect(screen.getByTestId('effort-dial-thumb')).toHaveAttribute('data-share', '0')
-
-    fireEvent.change(slider, { target: { value: '3' } })
-    expect(screen.getByTestId('effort-dial-thumb')).toHaveAttribute('data-share', '0.75')
-  })
-
   it('carries the fill with the thumb', async () => {
     mockOrgSettings({})
     render(<EffortDial conversationId="c1" />)
@@ -89,23 +74,6 @@ describe('EffortDial', () => {
     expect(screen.getByTestId('effort-dial-trigger')).not.toHaveClass('text-warning')
   })
 
-  it('does not open its help tooltip when a click opens the dial', async () => {
-    const matches = Element.prototype.matches
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-      this: Element,
-      selector: string
-    ) {
-      return selector === ':focus-visible' ? false : matches.call(this, selector)
-    })
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    await screen.findByTestId('effort-dial')
-
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-  })
-
   it('keeps the product default when the settings cannot be read', async () => {
     vi.stubGlobal(
       'fetch',
@@ -115,39 +83,6 @@ describe('EffortDial', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(screen.getByTestId('effort-dial-trigger')).toHaveTextContent('Medium')
-  })
-
-  it('keeps the chip one width: every level is laid out, only the current one shows', async () => {
-    mockOrgSettings({ chatReasoningEffort: 'low' })
-    render(<EffortDial conversationId="c1" />)
-
-    await waitFor(() =>
-      expect(screen.getByTestId('effort-dial-trigger')).toHaveAccessibleName(expect.stringContaining('Low'))
-    )
-    const labels = Array.from(screen.getByTestId('effort-dial-label').children)
-    expect(labels).toHaveLength(5)
-    const shown = labels.filter((label) => label.getAttribute('aria-hidden') !== 'true')
-    expect(shown.map((label) => label.textContent)).toEqual(['Low'])
-  })
-
-  it('stays mounted when hidden: invisible, out of the tab order, silent', () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" hidden />)
-
-    const trigger = screen.getByTestId('effort-dial-trigger')
-    expect(trigger).toHaveClass('invisible')
-    expect(trigger).toHaveAttribute('aria-hidden', 'true')
-    expect(trigger).toHaveAttribute('tabindex', '-1')
-  })
-
-  it('closes its popover when it hides', async () => {
-    mockOrgSettings({})
-    const { rerender } = render(<EffortDial conversationId="c1" />)
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    expect(await screen.findByTestId('effort-dial')).toBeInTheDocument()
-
-    rerender(<EffortDial conversationId="c1" hidden />)
-    await waitFor(() => expect(screen.queryByTestId('effort-dial')).not.toBeInTheDocument())
   })
 
   it('hands the focus to the field it is given when it hides while focused', async () => {

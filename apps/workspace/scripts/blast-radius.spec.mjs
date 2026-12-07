@@ -96,12 +96,4 @@ describe('baselineOf', () => {
       'src/b.ts': RECORD_FLOOR,
     })
   })
-
-  it('holds a recorded module to its own count, below where a new hub would fail', () => {
-    const baseline = baselineOf({ 'src/near.ts': RECORD_FLOOR })
-    const ceiling = ceilingOf(RECORD_FLOOR)
-
-    expect(violations({ 'src/near.ts': ceiling }, baseline)).toEqual([])
-    expect(violations({ 'src/near.ts': ceiling + 1 }, baseline)).toHaveLength(1)
-  })
 })

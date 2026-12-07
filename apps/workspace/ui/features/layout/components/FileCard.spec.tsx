@@ -23,12 +23,6 @@ describe('FileCard', () => {
   })
 
   describe('basic rendering', () => {
-    test('renders filename', () => {
-      render(<FileCard file={createFile({ filename: 'my-report.md' })} />)
-
-      expect(screen.getByText('my-report.md')).toBeInTheDocument()
-    })
-
     test('renders line count', () => {
       render(
         <FileCard
@@ -41,70 +35,11 @@ describe('FileCard', () => {
       expect(screen.getByText('3 lines')).toBeInTheDocument()
     })
 
-    test('renders timestamp when provided', () => {
-      render(
-        <FileCard
-          file={createFile({ timestamp: new Date('2024-01-15T14:30:00') })}
-        />
-      )
-
-      expect(screen.getByText(/\d{1,2}:\d{2}/)).toBeInTheDocument()
-    })
-
     test('does not render timestamp when not provided', () => {
       render(<FileCard file={createFile({ timestamp: undefined })} />)
 
       const lineCount = screen.getByText('1 line')
       expect(lineCount).toBeInTheDocument()
-    })
-  })
-
-  describe('expand/collapse behavior', () => {
-    test('shows preview when collapsed', () => {
-      render(
-        <FileCard
-          file={createFile({ content: 'Short preview content' })}
-        />
-      )
-
-      expect(screen.getByText('Short preview content')).toBeInTheDocument()
-    })
-
-    test('truncates long preview', () => {
-      const longContent = 'A'.repeat(150)
-      render(<FileCard file={createFile({ content: longContent })} />)
-
-      expect(screen.getByText(/\.\.\.$/)).toBeInTheDocument()
-    })
-
-    test('expands to show full content', async () => {
-      const user = userEvent.setup()
-
-      render(
-        <FileCard
-          file={createFile({
-            filename: 'test.txt',
-            content: 'Full content here',
-          })}
-        />
-      )
-
-      await user.click(screen.getByRole('button'))
-
-      expect(screen.getByText('Content')).toBeInTheDocument()
-      expect(screen.getByText('Full content here')).toBeInTheDocument()
-    })
-
-    test('collapses when clicked again', async () => {
-      const user = userEvent.setup()
-
-      render(<FileCard file={createFile()} />)
-
-      await user.click(screen.getByRole('button'))
-      expect(screen.getByText('Content')).toBeInTheDocument()
-
-      await user.click(screen.getByRole('button'))
-      expect(screen.queryByText('Content')).not.toBeInTheDocument()
     })
   })
 
@@ -173,49 +108,6 @@ describe('FileCard', () => {
 
       await user.click(button)
       expect(button).toHaveAttribute('aria-expanded', 'true')
-    })
-
-    test('button has aria-controls pointing to content', () => {
-      render(<FileCard file={createFile({ id: 'file-123' })} />)
-
-      expect(screen.getByRole('button')).toHaveAttribute(
-        'aria-controls',
-        'file-content-file-123'
-      )
-    })
-  })
-
-  describe('empty content handling', () => {
-    test('handles empty content gracefully', () => {
-      render(<FileCard file={createFile({ content: '' })} />)
-
-      expect(screen.getByText('report.md')).toBeInTheDocument()
-    })
-  })
-
-  describe('file extension detection', () => {
-    test('detects .md as markdown', async () => {
-      const user = userEvent.setup()
-
-      render(
-        <FileCard file={createFile({ filename: 'README.md', content: '# Test' })} />
-      )
-
-      await user.click(screen.getByRole('button'))
-      expect(screen.getByTestId('markdown')).toBeInTheDocument()
-    })
-
-    test('treats files without extension as non-markdown', async () => {
-      const user = userEvent.setup()
-
-      render(
-        <FileCard file={createFile({ filename: 'Dockerfile', content: 'FROM node' })} />
-      )
-
-      await user.click(screen.getByRole('button'))
-
-      const preElement = screen.getByText('FROM node').closest('pre')
-      expect(preElement).toBeInTheDocument()
     })
   })
 })

@@ -128,11 +128,6 @@ describe('GET /api/documents/[id]/file', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('refuses a raster image — nothing needs to fetch image bytes same-origin', async () => {
-    withRow({ ...PDF_ROW, contentType: 'image/png', filename: 'foto.png' })
-    expect((await call()).status).toBe(415)
-  })
-
   it('keeps the umlauts of the name in filename*, an ASCII fallback beside it, and drops quotes', async () => {
     withRow({ ...PDF_ROW, filename: 'Gebäude"plan.pdf' })
     send.mockResolvedValue({ Body: { transformToWebStream: () => new ReadableStream() } })

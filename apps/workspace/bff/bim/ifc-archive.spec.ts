@@ -17,7 +17,6 @@
 import { describe, expect, it } from 'vitest'
 import { createZip } from './zip'
 
-
 import { IfcArchiveError, isZipArchive, readArchiveModelEntries, unwrapIfcArchive } from './ifc-archive'
 
 const STEP = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n"
@@ -79,14 +78,6 @@ describe('readArchiveModelEntries', () => {
 })
 
 describe('unwrapIfcArchive', () => {
-  it('returns a plain IFC unchanged, so callers never branch on the extension', async () => {
-    const plain = asArrayBuffer(new TextEncoder().encode(STEP))
-    const result = await unwrapIfcArchive(plain, GENEROUS)
-
-    expect(result.archived).toBe(false)
-    expect(result.bytes).toBe(plain)
-  })
-
   it('opens a container and hands back the model', async () => {
     const result = await unwrapIfcArchive(archive([{ path: 'haus.ifc', content: STEP }]), GENEROUS)
 

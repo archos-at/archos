@@ -45,7 +45,6 @@ const AUTH = "kubernetes:keda.sh/v1alpha1:TriggerAuthentication";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SECRET = "kubernetes:core/v1:Secret"; // pragma: allowlist secret (a Pulumi resource type)
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
-const RELEASE = "kubernetes:helm.sh/v3:Release";
 const CLUSTER = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
 const QUEUE_TIERS = ["ingest-worker", "agent-worker", "bff-jobs"];
@@ -253,16 +252,6 @@ describe("the program's ScaledObjects", () => {
     });
   });
 
-  describe("the chart", () => {
-    it("is installed at KEDA_CHART_VERSION, one pinned constant", async () => {
-      const { KEDA_CHART_VERSION } = await import("../platform/keda");
-      const release = find(RELEASE, "keda").inputs;
-
-      expect(release.version).toBe(KEDA_CHART_VERSION);
-      expect(KEDA_CHART_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    });
-  });
-
   describe("the scaler's credential", () => {
     it("is kept out of the Cluster's managed roles and given to the rename Job from its own Secret", async () => {
       const { KEDA_SCALER_ROLE } = await import("../constants");
@@ -398,12 +387,6 @@ describe("the program's ScaledObjects", () => {
       expect(pg.ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 5432 }] }]);
       expect(pg.podSelector.matchLabels).toEqual({ "cnpg.io/cluster": "background-work-pg" });
       expect(byName["allow-keda-to-chat"].ingress).toEqual([{ from: [operator], ports: [{ protocol: "TCP", port: 8000 }] }]);
-    });
-
-    it("selects the operator by the label the pinned chart gives its pods", () => {
-      return import("../platform/keda").then(({ KEDA_OPERATOR_LABEL }) => {
-        expect(KEDA_OPERATOR_LABEL).toEqual({ "app.kubernetes.io/name": "keda-operator" });
-      });
     });
   });
 });

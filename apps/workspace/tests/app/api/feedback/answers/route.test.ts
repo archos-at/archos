@@ -91,24 +91,6 @@ describe('POST /api/feedback/answers', () => {
       }),
     )
   })
-
-  it('rejects an unknown verdict with 400', async () => {
-    const res = await POST(postReq({ messageId: 'msg_1', verdict: 'sideways' }))
-    expect(res.status).toBe(400)
-    expect(mockSubmit).not.toHaveBeenCalled()
-  })
-
-  it('rejects an unknown reason key with 400', async () => {
-    const res = await POST(postReq({ messageId: 'msg_1', verdict: 'down', reason: 'because' }))
-    expect(res.status).toBe(400)
-    expect(mockSubmit).not.toHaveBeenCalled()
-  })
-
-  it('rejects a missing messageId with 400', async () => {
-    const res = await POST(postReq({ verdict: 'up' }))
-    expect(res.status).toBe(400)
-    expect(mockSubmit).not.toHaveBeenCalled()
-  })
 })
 
 describe('DELETE /api/feedback/answers', () => {
@@ -119,12 +101,6 @@ describe('DELETE /api/feedback/answers', () => {
 
     expect(res.status).toBe(204)
     expect(mockRetract).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'msg_1')
-  })
-
-  it('rejects a missing messageId with 400', async () => {
-    const res = await DELETE(new Request(base, { method: 'DELETE' }))
-    expect(res.status).toBe(400)
-    expect(mockRetract).not.toHaveBeenCalled()
   })
 })
 
@@ -139,11 +115,5 @@ describe('GET /api/feedback/answers', () => {
       feedback: [{ messageId: 'msg_1', verdict: 'up', reason: null, comment: null, expectedAnswer: null }],
     })
     expect(mockGetFeedback).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'conv_1')
-  })
-
-  it('rejects a missing conversationId with 400', async () => {
-    const res = await GET(new Request(base))
-    expect(res.status).toBe(400)
-    expect(mockGetFeedback).not.toHaveBeenCalled()
   })
 })

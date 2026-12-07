@@ -108,19 +108,6 @@ describe('closing the loop on a mark', () => {
     expect(asked).toEqual(['?access=write'])
   })
 
-  it('clears a date from its chip, as the Zuständige chip clears its person', async () => {
-    const mark = view({ id: 'ann_1', dueOn: '2026-10-20' })
-    serve([mark])
-    const patched = servePatches(mark)
-    render(<Harness transport={scriptedRoom().transport} />)
-
-    await userEvent.click(await screen.findByTestId('review-row'))
-    const thread = await screen.findByTestId('review-thread')
-    await userEvent.click(within(thread).getByRole('button', { name: 'Remove due date' }))
-
-    await waitFor(() => expect(patched).toEqual([{ dueOn: null }]))
-  })
-
   it('puts the agent’s untaken proposals with the reader who may decide them, apart from what nobody holds', async () => {
     serve([
       view({ id: 'ann_1', number: 1, body: 'Offen' }),

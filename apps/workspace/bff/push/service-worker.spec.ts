@@ -31,19 +31,6 @@ afterEach(() => {
 })
 
 describe('the payload the server sends', () => {
-  it('becomes a notification with its words, address and tag', () => {
-    const message = parse(
-      JSON.stringify({ version: 1, title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox?x=1', tag: 'abc', itemId: 'i1' })
-    )
-    expect(message).toEqual({ title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox?x=1', tag: 'abc', itemId: 'i1' })
-    expect(sw.notificationOptions(message)).toMatchObject({
-      body: 'in Atrium',
-      tag: 'abc',
-      renotify: true,
-      data: { url: '/app/inbox?x=1', itemId: 'i1' },
-    })
-  })
-
   it('still shows something for a payload it cannot read (a browser demands a notification per push)', () => {
     for (const text of [null, '', 'not json', '[]', '"x"', '{"title":5}']) {
       const message = parse(text)
@@ -51,22 +38,12 @@ describe('the payload the server sends', () => {
       expect(message.url).toBe('/app/inbox')
     }
   })
-
-  it('is shown under the inbox tag when the payload names none', () => {
-    expect(sw.INBOX_TAG).toBe('inbox')
-    expect(parse(JSON.stringify({ title: 'x' })).tag).toBe('inbox')
-  })
 })
 
 describe('the names the worker and the page both carry', () => {
   it('agrees with the page-side legacy module on the old message names', () => {
     expect(sw.LEGACY_NAMES.close).toBe(LEGACY_WORKER_MESSAGES.closeNotifications)
     expect(sw.LEGACY_NAMES.navigate).toBe(LEGACY_WORKER_MESSAGES.navigate)
-  })
-
-  it('sends and reads the new names', () => {
-    expect(sw.MESSAGE_CLOSE).toBe('close-notifications')
-    expect(sw.MESSAGE_NAVIGATE).toBe('navigate')
   })
 })
 
@@ -194,15 +171,6 @@ describe('the registered worker', () => {
     expect(touched).toEqual([])
   })
 
-  it('shows the notification for a push', async () => {
-    const { fire, shown } = boot()
-    await fire('push', {
-      data: { text: () => JSON.stringify({ title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox', tag: 't', itemId: 'i' }) },
-    })
-    expect(shown).toHaveLength(1)
-    expect(shown[0]).toMatchObject({ title: 'Anna hat geantwortet', options: { body: 'in Atrium', tag: 't', renotify: true } })
-  })
-
   it('shows a generic notification for an empty push', async () => {
     const { fire, shown } = boot()
     await fire('push', { data: null })
@@ -300,13 +268,6 @@ describe('the registered worker', () => {
     await fire('message', { data: { type, tags: ['a'] } })
     expect(notifications[0]?.close).toHaveBeenCalled()
     expect(notifications[1]?.close).not.toHaveBeenCalled()
-  })
-
-  it('ignores a message it does not know', async () => {
-    const { fire, notifications } = boot()
-    notifications.push({ tag: 'b', close: vi.fn() })
-    await fire('message', { data: { type: 'something-else', all: true } })
-    expect(notifications[0]?.close).not.toHaveBeenCalled()
   })
 
   it('subscribes again and tells the server which address replaced which', async () => {

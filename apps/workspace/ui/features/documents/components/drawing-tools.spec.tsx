@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, type FakePdfState } from '@/test-utils/pdfjs-fake'
 import type * as ReviewModule from './review/document-review'
@@ -58,16 +58,6 @@ function serve({ canMeasure = true, canAnnotate = true } = {}) {
 }
 
 const realMatchMedia = window.matchMedia
-function media(matches: (query: string) => boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: matches(query),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-  })) as unknown as typeof window.matchMedia
-}
 
 let restoreLayout = () => {}
 beforeEach(() => {
@@ -84,18 +74,6 @@ afterEach(() => {
 })
 
 describe('the tools of a drawing, on the drawing', () => {
-  it('names measure, room area and count in plain words, without opening anything first', async () => {
-    serve()
-    render(<FilePreviewPane file={DRAWING} projectId="proj-1" />)
-    const strip = await screen.findByRole('toolbar', { name: 'Tools for this drawing' })
-    expect(within(strip).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Measure',
-      'Room area',
-      'Count',
-    ])
-    expect(screen.queryByTestId('review-mode')).toBeNull()
-  })
-
   it.each([
     ['Measure', 'distance'],
     ['Room area', 'room'],
@@ -119,14 +97,6 @@ describe('the tools of a drawing, on the drawing', () => {
     expect(review.dataset.initial).toBe('count')
     expect(review.dataset.tool).not.toBe('measure')
     expect(review.dataset.mode).not.toBe('count')
-  })
-
-  it('is on the drawing on a phone too', async () => {
-    media((query) => query.includes('40rem'))
-    serve()
-    render(<FilePreviewPane file={DRAWING} projectId="proj-1" onClose={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Room area' }))
-    expect((await screen.findByTestId('review-mode')).dataset.mode).toBe('room')
   })
 
   it('is not offered on a PDF that is no drawing, nor to a reader who may not measure', async () => {

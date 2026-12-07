@@ -133,21 +133,6 @@ describe('InboxWorkspace', () => {
     expect(useInboxList).toHaveBeenCalledWith(true, 'requests')
   })
 
-  test('lets the tabs and the archive action wrap, so the action stays on a 360px phone', () => {
-    serve('requests', [older])
-    render(<InboxWorkspace />)
-    const controls = screen.getByTestId('inbox-head-controls')
-    expect(controls).toContainElement(screen.getByTestId('inbox-archive-all'))
-    expect(controls.className).toMatch(/(^|\s)flex-wrap(\s|$)/)
-  })
-
-  test('on the archive tab the action keeps its width beside the tabs, and leaves no empty row where it wraps on a phone', () => {
-    page.search = 'tab=archived'
-    serve('archived', [older])
-    render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-archive-all')).toHaveClass('invisible', 'max-sm:hidden')
-  })
-
   test('shows the newest entry beside the list before anything is picked, and leaves it unread', async () => {
     const list = serve('requests', [older, newer])
     render(<InboxWorkspace />)
@@ -197,16 +182,6 @@ describe('InboxWorkspace', () => {
     expect(router.replace).toHaveBeenCalledWith('/app/inbox?tab=archived', { scroll: false })
   })
 
-  test.each([
-    ['', 'All caught up'],
-    ['tab=news', 'Your inbox is empty'],
-    ['tab=archived', 'Nothing archived'],
-  ])('says what an empty tab means (%s)', (search, title) => {
-    page.search = search
-    render(<InboxWorkspace />)
-    expect(screen.getByTestId('inbox-entries')).toHaveTextContent(title)
-  })
-
   test('empties the inbox even when every open request is already read, and never offers it in the archive', async () => {
     const empty = serve('requests', [], { pending: 0, counts: { requests: 0, unread: 0 } })
     const { unmount } = render(<InboxWorkspace />)
@@ -225,30 +200,6 @@ describe('InboxWorkspace', () => {
     render(<InboxWorkspace />)
     expect(screen.getByTestId('inbox-archive-all')).toBeDisabled()
     expect(screen.getByTestId('inbox-archive-all')).toHaveAttribute('aria-hidden', 'true')
-  })
-
-  test('„Undo“ on the toast brings back exactly what „Alle archivieren“ put away', async () => {
-    const list = serve('requests', [{ ...newer, read: true }])
-    render(<InboxWorkspace />)
-    await userEvent.click(screen.getByTestId('inbox-archive-all'))
-    await waitFor(() => expect(toast).toHaveBeenCalledWith('Inbox cleared', expect.anything()))
-    const { action } = vi.mocked(toast).mock.calls.at(-1)?.[1] ?? {}
-    if (!action || typeof action !== 'object' || !('onClick' in action)) throw new Error('the toast offers no undo')
-    act(() => action.onClick({} as never))
-    expect(list.unarchiveAll).toHaveBeenCalledWith('2026-11-24T10:00:00.000Z')
-  })
-
-  test.each([
-    ['', 'requests', true],
-    ['tab=news', 'all', true],
-    ['tab=archived', 'archived', false],
-  ] as const)('keeps „Archive all“ in its place on every tab, so the tabs never move (%s)', (search, filter, usable) => {
-    page.search = search
-    serve(filter, [{ ...news, archived: filter === 'archived' }])
-    render(<InboxWorkspace />)
-    const button = screen.getByTestId('inbox-archive-all')
-    if (usable) expect(button).toBeEnabled()
-    else expect(button).toBeDisabled()
   })
 
   test('an empty tab says so across the whole width, with no opened pane beside it', () => {

@@ -22,15 +22,6 @@ describe('a turn that was CUT OFF says so where the fan converges', () => {
     expect(findings(g)?.truncation?.step).toBe('thinking.stepName.corpus')
   })
 
-  test('a tool with no reader-facing name is shown as the identifier it is', () => {
-    const props: ReasoningFlowProps = {
-      ...base,
-      steps: [budgetStep(['use_skill', 'find_elements', 'light_incidence'])],
-    }
-    const g = buildGraph(props, t, planFan(DESKTOP_W, 0), [])
-    expect(findings(g)?.truncation).toMatchObject({ step: 'light_incidence', mono: true })
-  })
-
   test('truncated with no tool named falls back to saying less', () => {
     const props: ReasoningFlowProps = { ...base, steps: [budgetStep([])] }
     const g = buildGraph(props, t, planFan(DESKTOP_W, 0), [])

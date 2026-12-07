@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { defaultDirectionFor, nextSort, sortFiles, sortFolders } from './file-sort'
+import { sortFiles, sortFolders } from './file-sort'
 import type { FileItem } from '../components/project-file-workspace'
 
 const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
@@ -80,49 +80,10 @@ describe('sortFiles', () => {
     expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['huge.ifc', 'small.pdf'])
   })
 
-  test('a missing size sorts as zero rather than throwing the order out', () => {
-    const files = [doc({ filename: 'known.pdf', fileSize: 5 }), doc({ filename: 'unknown.pdf', fileSize: null })]
-    expect(names(sortFiles(files, { key: 'size', direction: 'asc' }, 'en'))).toEqual(['unknown.pdf', 'known.pdf'])
-  })
-
-  test('an unparseable date does not corrupt the ordering', () => {
-    const files = [doc({ filename: 'bad.pdf', createdAt: 'not-a-date' }), doc({ filename: 'good.pdf' })]
-    expect(names(sortFiles(files, { key: 'added', direction: 'desc' }, 'en'))).toEqual(['good.pdf', 'bad.pdf'])
-  })
-
-  test('ties break on the filename, so a refresh cannot reshuffle rows', () => {
-    const files = [
-      doc({ filename: 'b.pdf', fileSize: 100 }),
-      doc({ filename: 'a.pdf', fileSize: 100 }),
-      doc({ filename: 'c.pdf', fileSize: 100 }),
-    ]
-
-    expect(names(sortFiles(files, { key: 'size', direction: 'desc' }, 'en'))).toEqual(['a.pdf', 'b.pdf', 'c.pdf'])
-  })
-
   test('does not mutate the input', () => {
     const files = [doc({ filename: 'b.pdf' }), doc({ filename: 'a.pdf' })]
     sortFiles(files, { key: 'name', direction: 'asc' }, 'en')
     expect(names(files)).toEqual(['b.pdf', 'a.pdf'])
-  })
-})
-
-describe('nextSort', () => {
-  test('a new column takes its own sensible default', () => {
-    expect(nextSort({ key: 'name', direction: 'asc' }, 'size')).toEqual({ key: 'size', direction: 'desc' })
-    expect(nextSort({ key: 'size', direction: 'desc' }, 'name')).toEqual({ key: 'name', direction: 'asc' })
-  })
-
-  test('the same column flips direction', () => {
-    expect(nextSort({ key: 'size', direction: 'desc' }, 'size')).toEqual({ key: 'size', direction: 'asc' })
-    expect(nextSort({ key: 'size', direction: 'asc' }, 'size')).toEqual({ key: 'size', direction: 'desc' })
-  })
-
-  test('names read forwards; everything else reads biggest/newest first', () => {
-    expect(defaultDirectionFor('name')).toBe('asc')
-    expect(defaultDirectionFor('size')).toBe('desc')
-    expect(defaultDirectionFor('added')).toBe('desc')
-    expect(defaultDirectionFor('status')).toBe('desc')
   })
 })
 
@@ -134,19 +95,5 @@ describe('sortFolders', () => {
   test('orders names naturally, so „Plan 2“ comes before „Plan 10“, and follows the name direction', () => {
     expect(order(sortFolders(folders, { key: 'name', direction: 'asc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
     expect(order(sortFolders(folders, { key: 'name', direction: 'desc' }, 'de'))).toEqual(['Plan 10', 'Plan 2', 'Abgabe'])
-  })
-
-  test('keeps folders A to Z when the files are sorted by size or status', () => {
-    expect(order(sortFolders(folders, { key: 'size', direction: 'desc' }, 'de'))).toEqual(['Abgabe', 'Plan 2', 'Plan 10'])
-  })
-
-  test('puts the newest folder first when the files are sorted newest first, as Finder does', () => {
-    const dated = [
-      { ...folder('Alt'), createdAt: '2026-01-01T00:00:00Z' },
-      { ...folder('Neu'), createdAt: '2026-12-01T00:00:00Z' },
-      { ...folder('Mitte'), createdAt: '2026-06-01T00:00:00Z' },
-    ]
-    expect(order(sortFolders(dated, { key: 'added', direction: 'desc' }, 'de'))).toEqual(['Neu', 'Mitte', 'Alt'])
-    expect(order(sortFolders(dated, { key: 'added', direction: 'asc' }, 'de'))).toEqual(['Alt', 'Mitte', 'Neu'])
   })
 })

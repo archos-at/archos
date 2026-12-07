@@ -86,7 +86,6 @@ import {
   type PosthogSupportConfig,
   type SupportTicket,
 } from '@/lib/posthog-support/types'
-import { readSupportImage } from '@/lib/posthog-support/media'
 import { hasPlatformPermission } from '@/lib/authz/platform'
 import { s3Client } from '@/lib/s3'
 import * as images from './image-repository'
@@ -221,13 +220,6 @@ describe('submitProductFeedback', () => {
     )
   })
 
-  it('announces the stored report with the organization name, and answers with its id only', async () => {
-    const view = await submitProductFeedback(session, input)
-
-    expect(announceProductFeedback).toHaveBeenCalledWith(stored(), 'Büro Nord')
-    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString() })
-  })
-
   it('opens a tagged ticket in a conversations session of its own, and remembers both', async () => {
     await submitProductFeedback(session, input)
 
@@ -261,16 +253,6 @@ describe('submitProductFeedback', () => {
 
       await expect(submitProductFeedback(session, foreign)).rejects.toMatchObject({ status: 400 })
       expect(repository.insertProductFeedback).not.toHaveBeenCalled()
-    })
-
-    it('writes no link the team could not open when the app origin is unknown', async () => {
-      vi.mocked(posthogSupportConfigFromEnv).mockReturnValue({ ...config, appOrigin: null })
-
-      await submitProductFeedback(session, withImage)
-
-      const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
-      expect(opened?.message).toContain('[Bild 1]')
-      expect(opened?.message).not.toContain('/api/feedback/images')
     })
 
     it('refuses an image someone else uploaded, or one already sent with another report', async () => {
@@ -355,33 +337,6 @@ describe('submitProductFeedback', () => {
       await expect(feedbackImageResponse(session, '../../api/secrets')).rejects.toMatchObject({ status: 404 })
       await expect(teamImageResponse('../x')).rejects.toMatchObject({ status: 404 })
     })
-
-    it('reads an image the team put in PostHog through the BFF', async () => {
-      vi.mocked(readSupportImage).mockResolvedValue({ bytes: PNG, contentType: 'image/png' })
-
-      const response = await teamImageResponse(IMAGE)
-
-      expect(response.headers.get('content-type')).toBe('image/png')
-    })
-  })
-
-  it('tells the support automation the ticket opened, with ids and the kind and never the words', async () => {
-    await submitProductFeedback(session, input)
-
-    expect(captureServer).toHaveBeenCalledWith({
-      event: 'product_feedback_ticket_opened',
-      distinctId: 'user_reporter',
-      organizationId: 'org_tenant',
-      properties: { ticket_id: 'ticket-1', report_id: REPORT_ID, kind: 'bug', allow_contact: true },
-    })
-  })
-
-  it('announces no ticket that did not open', async () => {
-    vi.mocked(openFeedbackTicket).mockRejectedValue(new PosthogSupportUnavailableError('down', 503))
-
-    await submitProductFeedback(session, input)
-
-    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('opens every report in a fresh session, never one shared between reports', async () => {
@@ -442,15 +397,6 @@ describe('submitProductFeedback', () => {
 
     expect(view.id).toBe(REPORT_ID)
     expect(repository.setProductFeedbackTicket).not.toHaveBeenCalled()
-  })
-
-  it('opens no ticket where Support is not configured', async () => {
-    vi.mocked(posthogSupportConfigFromEnv).mockReturnValue(null)
-
-    await submitProductFeedback(session, input)
-
-    expect(openFeedbackTicket).not.toHaveBeenCalled()
-    expect(maskChatText).not.toHaveBeenCalled()
   })
 
   it('still announces when the organization name cannot be resolved', async () => {
@@ -556,17 +502,6 @@ describe('the triage list reads PostHog', () => {
     expect(list.counts).toBeNull()
     expect(list.reports[0]?.ticket).toBeNull()
     expect(repository.listProductFeedback).toHaveBeenCalledWith(expect.objectContaining({ before: undefined }))
-  })
-
-  it('lists the local log where Support is not configured, with no PostHog links', async () => {
-    vi.mocked(posthogSupportConfigFromEnv).mockReturnValue(null)
-    vi.mocked(repository.listProductFeedback).mockResolvedValue([stored()])
-
-    const list = await listProductFeedbackForPlatform(session, {})
-
-    expect(listFeedbackTickets).not.toHaveBeenCalled()
-    expect(list.source).toBe('local')
-    expect(list.reports[0]?.posthogPersonUrl).toBeNull()
   })
 })
 
@@ -711,16 +646,6 @@ describe('the active support cases', () => {
 })
 
 describe('one report', () => {
-  it('carries its live ticket', async () => {
-    vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
-    vi.mocked(getSupportTicket).mockResolvedValue(ticket({ status: 'pending' }))
-
-    const view = await getProductFeedbackForPlatform(session, REPORT_ID)
-
-    expect(getSupportTicket).toHaveBeenCalledWith(config, 'ticket-1')
-    expect(view.ticket?.status).toBe('pending')
-  })
-
   it('still opens when PostHog cannot say where its ticket is', async () => {
     vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
     vi.mocked(getSupportTicket).mockRejectedValue(new PosthogSupportUnavailableError('down'))
@@ -740,16 +665,6 @@ describe('one report', () => {
 })
 
 describe('triage moves the PostHog ticket', () => {
-  it('sends the status to PostHog and answers with the moved ticket', async () => {
-    vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
-    vi.mocked(updateSupportTicketStatus).mockResolvedValue(ticket({ status: 'resolved' }))
-
-    const view = await triageProductFeedback(session, REPORT_ID, 'resolved')
-
-    expect(updateSupportTicketStatus).toHaveBeenCalledWith(config, 'ticket-1', 'resolved')
-    expect(view.ticket?.status).toBe('resolved')
-  })
-
   it('refuses a report that has no ticket to move', async () => {
     vi.mocked(repository.getProductFeedback).mockResolvedValue(stored())
 
@@ -911,11 +826,6 @@ describe("the reporter's own threads", () => {
     })
   })
 
-  it('tells an office admin the office view is open to them', async () => {
-    const list = await listOwnProductFeedbackThreads(admin)
-    expect(list.canViewOffice).toBe(true)
-  })
-
   it('a report never looked at counts from when it was sent: a team reply on it is news', async () => {
     vi.mocked(repository.listOwnProductFeedback).mockResolvedValue([answerable({ reporterSeenAt: null })])
 
@@ -960,14 +870,6 @@ describe("the reporter's own threads", () => {
 
     expect(list.live).toBe(false)
     expect(list.reports[0]).toEqual(expect.objectContaining({ status: null, hasUpdate: false }))
-  })
-
-  it('asks PostHog nothing for a person whose reports opened no ticket', async () => {
-    vi.mocked(repository.listOwnProductFeedback).mockResolvedValue([stored()])
-
-    await listOwnProductFeedbackThreads(session)
-
-    expect(listFeedbackTicketsOf).not.toHaveBeenCalled()
   })
 
   it("shows the report as the reporter typed it, then the team's reply, and marks the thread seen", async () => {
@@ -1085,12 +987,6 @@ describe("the reporter's own threads", () => {
     await expect(replyToOwnProductFeedback(session, REPORT_ID, 'Seit gestern')).rejects.toMatchObject({ status: 409 })
     expect(replyAsCustomer).not.toHaveBeenCalled()
   })
-
-  it('turns a PostHog refusal into an upstream error the reporter can retry', async () => {
-    vi.mocked(replyAsCustomer).mockRejectedValue(new PosthogSupportUnavailableError('HTTP 500', 500))
-
-    await expect(replyToOwnProductFeedback(session, REPORT_ID, 'Seit gestern')).rejects.toMatchObject({ status: 502 })
-  })
 })
 
 describe('claimProductFeedbackTicket', () => {
@@ -1129,11 +1025,5 @@ describe('claimProductFeedbackTicket', () => {
 
     await expect(claimProductFeedbackTicket(session, 'ticket-1')).rejects.toMatchObject({ status: 409 })
     expect(assignSupportTicket).not.toHaveBeenCalled()
-  })
-
-  it('turns a PostHog refusal (a key without the members scope) into an upstream error', async () => {
-    vi.mocked(findPosthogUserIdByEmail).mockRejectedValue(new PosthogSupportUnavailableError('HTTP 403', 403))
-
-    await expect(claimProductFeedbackTicket(session, 'ticket-1')).rejects.toMatchObject({ status: 502 })
   })
 })

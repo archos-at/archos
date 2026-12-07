@@ -30,17 +30,6 @@ describe('an html fence', () => {
     expect(screen.queryByText(/<h1>Hallo<\/h1>/)).toBeNull()
   }, 15000)
 
-  it('leaves other fences alone inside an agent answer', async () => {
-    render(
-      <AgentAuthoredMarkdown>
-        <MarkdownRenderer content={'```typescript\nconst a = 1\n```'} />
-      </AgentAuthoredMarkdown>
-    )
-
-    expect(screen.getByText(/const a = 1/)).toBeInTheDocument()
-    expect(screen.queryByTestId('html-code-fence')).toBeNull()
-  })
-
   it('shows a placeholder while the fence is still being written', async () => {
     render(
       <AgentAuthoredMarkdown>

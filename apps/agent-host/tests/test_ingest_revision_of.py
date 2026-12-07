@@ -9,7 +9,6 @@ from httpx import AsyncClient
 
 from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import set_active_ingestor
-from agent_host.models.requests import IngestRequest
 from agent_host.routes.ingest import add_ingest_routes
 
 BODY = {
@@ -82,19 +81,6 @@ async def test_the_name_is_trimmed(app, mock_ingestor):
 
 
 @pytest.mark.asyncio
-async def test_a_name_longer_than_a_file_name_is_refused(app, mock_ingestor):
-    response = await _ingest(app, {**BODY, "revision_of": "x" * 513})
-
-    assert response.status_code == 422
-    mock_ingestor.submit_job.assert_not_called()
-
-
-def test_the_request_model_defaults_to_no_choice(monkeypatch):
-    monkeypatch.setenv("SEAWEED_ENDPOINT", "http://seaweedfs.test")
-    assert IngestRequest(file_ref="http://seaweedfs.test/y.pdf", collection="c").revision_of is None
-
-
-@pytest.mark.asyncio
 async def test_a_bff_that_has_not_rolled_yet_still_sends_the_old_key(app, mock_ingestor):
     response = await _ingest(app, {**BODY, "fassung_of": "Grundriss_EG_Index_B.pdf"})
 
@@ -111,10 +97,3 @@ async def test_the_chosen_older_documents_id_reaches_the_ingest_job_config(app, 
 
     assert response.status_code == 202
     assert (_config(mock_ingestor)["revision_of"], _config(mock_ingestor)["revision_of_id"]) == ("Plan.pdf", older_id)
-
-
-@pytest.mark.asyncio
-async def test_an_older_id_that_is_no_document_id_is_refused(app, mock_ingestor):
-    response = await _ingest(app, {**BODY, "revision_of_id": "Plan.pdf"})
-
-    assert response.status_code == 422

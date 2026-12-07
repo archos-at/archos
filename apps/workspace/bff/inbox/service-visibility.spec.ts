@@ -123,12 +123,6 @@ describe('visibleInboxTypes gate — the inbox is not collaboration-only', () =>
 })
 
 describe('viewInboxItemAs — the row as its recipient would be shown it', () => {
-  it('words a reachable item with its address', async () => {
-    const view = await viewInboxItemAs(session, row({ type: 'mention.requested', groupKey: 'g', anchorId: 'm1' }))
-    expect(view?.href).toBe('/app/projects/proj_1/chat?session=conv_1#message-m1')
-    expect(view?.actorName).toBe('Anna Berger')
-  })
-
   it('answers null when the target is no longer reachable', async () => {
     vi.mocked(resolveResourceAccess).mockRejectedValue(new NotFoundError())
     expect(await viewInboxItemAs(session, row())).toBeNull()

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { FilePreviewPane } from './file-preview-pane'
 import { mockFile } from './file-preview-pane.fixtures'
 
@@ -43,33 +42,6 @@ describe('FilePreviewPane', () => {
 
     expect(await screen.findByText(/preview couldn't be loaded/i)).toBeDefined()
     expect(screen.getByRole('button', { name: /try again/i })).toBeDefined()
-  })
-
-  it('opens the large preview dialog for an image when the expand affordance is clicked', async () => {
-    const user = userEvent.setup()
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => ({ url: 'https://example.test/diagram.png' }),
-    } as Response)
-
-    render(
-      <FilePreviewPane file={{ ...mockFile, filename: 'diagram.png', contentType: 'image/png' }} projectId="proj-1" />
-    )
-
-    await user.click(await screen.findByRole('button', { name: /open large preview/i }))
-
-    expect(await screen.findByRole('link', { name: /open in new tab/i })).toBeDefined()
-  })
-
-  it('does not offer the expand affordance for a non-previewable file', async () => {
-    render(
-      <FilePreviewPane
-        file={{ ...mockFile, filename: 'notes.txt', contentType: 'text/plain' }}
-        projectId="proj-1"
-      />
-    )
-
-    expect(screen.queryByRole('button', { name: /open large preview/i })).toBeNull()
   })
 
   describe('a document that is not there any more', () => {

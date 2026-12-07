@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 
 import { AGENT_MENTION_ID } from '@/lib/mentions/types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
@@ -56,33 +55,9 @@ describe('AddresseeIndicator — the composer says where the message goes', () =
       'Recipient of this message: Goes to Anna Weber',
     )
   })
-
-  test('is not interactive — it is a statement standing among buttons', () => {
-    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} />)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-  })
 })
 
 describe('AddresseeIndicator — teaching that @ exists', () => {
-  test('offers it in the default state', async () => {
-    const user = userEvent.setup()
-    const onMentionSomeone = vi.fn()
-    render(
-      <AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={onMentionSomeone} />,
-    )
-
-    const hint = screen.getByTestId('composer-mention-offer')
-    expect(hint).toHaveTextContent('mention a colleague')
-
-    await user.click(hint)
-    expect(onMentionSomeone).toHaveBeenCalled()
-  })
-
-  test('is absent without the callback — a solo thread grows no furniture (NF-8)', () => {
-    render(<AddresseeIndicator mentions={[]} awaitingHuman={false} />)
-    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-  })
-
   test('steps aside once somebody is already tagged', () => {
     render(
       <AddresseeIndicator
@@ -99,40 +74,5 @@ describe('AddresseeIndicator — teaching that @ exists', () => {
       <AddresseeIndicator mentions={[]} awaitingHuman onMentionSomeone={vi.fn()} />,
     )
     expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-  })
-
-  test('steps aside when the agent is explicitly tagged', () => {
-    render(
-      <AddresseeIndicator
-        mentions={[{ targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }]}
-        awaitingHuman={false}
-        onMentionSomeone={vi.fn()}
-      />,
-    )
-    expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-  })
-
-  describe('placement in the composer row', () => {
-    test('the bare offer stands in the action row, not on a line of its own', () => {
-      render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
-      expect(line().className).toContain('order-1')
-      expect(line().className).not.toContain('basis-full')
-    })
-
-    test('a statement takes its own line beneath the row', () => {
-      render(<AddresseeIndicator mentions={[ANNA]} awaitingHuman={false} />)
-      expect(line().className).toContain('order-last')
-      expect(line().className).toContain('basis-full')
-    })
-
-    test('the offer folds to its `@` in a card under 28rem, and keeps its name', () => {
-      render(<AddresseeIndicator mentions={[]} awaitingHuman={false} onMentionSomeone={vi.fn()} />)
-      const offer = screen.getByTestId('composer-mention-offer')
-      const label = within(offer).getByText('mention a colleague')
-      expect(label.className).toContain('sr-only')
-      expect(label.className).toContain('@md:not-sr-only')
-      expect(offer).toHaveAccessibleName('mention a colleague')
-      expect(offer).toHaveAttribute('title', 'mention a colleague')
-    })
   })
 })

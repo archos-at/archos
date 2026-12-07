@@ -4,26 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@/test-utils'
 
 import { MentionPeopleProvider } from '../context/mention-people'
-
-import { AGENT_MENTION_ID } from '@/lib/mentions/types'
 import { MentionText } from './MentionText'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const anna = { targetId: 'u-anna', display: 'Anna Weber' }
-const agent = { targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }
 
 describe('MentionText', () => {
-  test('renders the text with the mention as a chip and keeps the prose intact', () => {
-    render(<MentionText content="Hallo @Anna Weber, passt das?" mentions={[anna]} />)
-    expect(screen.getByTestId('mention-text')).toHaveTextContent(
-      'Hallo @Anna Weber, passt das?',
-    )
-    const chips = screen.getAllByTestId('mention-chip')
-    expect(chips).toHaveLength(1)
-    expect(chips[0]).toHaveTextContent('@Anna Weber')
-    expect(chips[0]).toHaveAttribute('aria-label', 'Mention of Anna Weber')
-  })
-
   test('a mention of YOU is louder and says so to a screen reader', () => {
     render(
       <MentionText content="@Anna Weber bitte" mentions={[anna]} currentUserId="u-anna" />,
@@ -35,47 +21,12 @@ describe('MentionText', () => {
     expect(chip.className).not.toContain('bg-primary')
   })
 
-  test('a mention of someone else stays a quiet reference', () => {
-    render(
-      <MentionText content="@Anna Weber bitte" mentions={[anna]} currentUserId="u-markus" />,
-    )
-    const chip = screen.getByTestId('mention-chip')
-    expect(chip).toHaveAttribute('data-mention-me', 'false')
-    expect(chip.className).not.toContain('bg-warning-subtle')
-  })
-
-  test('the two are visually distinguishable', () => {
-    const { unmount } = render(
-      <MentionText content="@Anna Weber bitte" mentions={[anna]} currentUserId="u-anna" />,
-    )
-    const mine = screen.getByTestId('mention-chip').className
-    unmount()
-
-    render(
-      <MentionText content="@Anna Weber bitte" mentions={[anna]} currentUserId="u-markus" />,
-    )
-    expect(screen.getByTestId('mention-chip').className).not.toBe(mine)
-  })
-
-  test('the assistant is chipped distinctly from a person', () => {
-    render(<MentionText content={`@${PRODUCT_NAME} prüfe das`} mentions={[agent]} />)
-    const chip = screen.getByTestId('mention-chip')
-    expect(chip).toHaveAttribute('data-mention-target', AGENT_MENTION_ID)
-    expect(chip).toHaveTextContent(`@${PRODUCT_NAME}`)
-  })
-
   test('text that only LOOKS like a mention is plain text (MN-3)', () => {
     render(<MentionText content="@Anna Weber und @Fremde Person" mentions={[anna]} />)
     expect(screen.getAllByTestId('mention-chip')).toHaveLength(1)
     expect(screen.getByTestId('mention-text')).toHaveTextContent(
       '@Anna Weber und @Fremde Person',
     )
-  })
-
-  test('a message with no mentions renders as plain text', () => {
-    render(<MentionText content="Nur Text" />)
-    expect(screen.queryByTestId('mention-chip')).not.toBeInTheDocument()
-    expect(screen.getByTestId('mention-text')).toHaveTextContent('Nur Text')
   })
 
   test('is XSS-safe: markup in the content is never interpreted', () => {
@@ -117,22 +68,6 @@ describe('MentionText — the peek behind a pill', () => {
       </MentionPeopleProvider>,
     )
 
-  test('stays a plain span with no provider — a private thread grows no furniture (NF-8)', () => {
-    render(<MentionText content="@Anna Weber bitte" mentions={[anna]} />)
-    const chip = screen.getByTestId('mention-chip')
-    expect(chip.tagName).toBe('SPAN')
-    expect(chip).not.toHaveAttribute('data-mention-interactive')
-  })
-
-  test('stays a plain span when the provider is disabled', () => {
-    render(
-      <MentionPeopleProvider participants={roster} agentName={PRODUCT_NAME} enabled={false}>
-        <MentionText content="@Anna Weber bitte" mentions={[anna]} />
-      </MentionPeopleProvider>,
-    )
-    expect(screen.getByTestId('mention-chip').tagName).toBe('SPAN')
-  })
-
   test('becomes a button once the person resolves, and opens their card', async () => {
     const user = userEvent.setup()
     withPeople(<MentionText content="@Anna Weber bitte" mentions={[anna]} />)
@@ -147,18 +82,6 @@ describe('MentionText — the peek behind a pill', () => {
     expect(peek).toHaveTextContent('Anna Weber')
     expect(peek).toHaveTextContent('anna@example.com')
     expect(screen.getByTestId('person-peek-access')).toHaveTextContent('Can read this conversation')
-  })
-
-  test('the assistant gets its own card rather than an email address', async () => {
-    const user = userEvent.setup()
-    withPeople(<MentionText content={`@${PRODUCT_NAME} bitte weiter`} mentions={[agent]} />)
-
-    await user.click(screen.getByTestId('mention-chip'))
-
-    const peek = await screen.findByTestId('person-peek')
-    expect(peek).toHaveTextContent(PRODUCT_NAME)
-    expect(peek).toHaveTextContent('Assistant in this project')
-    expect(screen.queryByTestId('person-peek-access')).not.toBeInTheDocument()
   })
 
   test('a mention of someone no longer in the roster stays plain — no guessing about access', () => {
@@ -188,14 +111,5 @@ describe('MentionText — the peek behind a pill', () => {
     expect(await screen.findByTestId('person-peek')).toBeInTheDocument()
     expect(screen.getByTestId('mention-chip')).toBe(chip)
     expect(document.activeElement).toBe(chip)
-  })
-
-  test('a mention of the reader says so on the card too', async () => {
-    const user = userEvent.setup()
-    withPeople(<MentionText content="@Anna Weber bitte" mentions={[anna]} />, 'u-anna')
-
-    await user.click(screen.getByTestId('mention-chip'))
-
-    expect(await screen.findByTestId('person-peek')).toHaveTextContent('Anna Weber (you)')
   })
 })

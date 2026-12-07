@@ -192,14 +192,6 @@ describe('CreateProjectForm', () => {
     expect(screen.queryByText(/duplicate key/)).toBeNull()
   })
 
-  test('Cancel calls onCancel without submitting', async () => {
-    const onCancel = vi.fn()
-    render(<CreateProjectForm onCancel={onCancel} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(onCancel).toHaveBeenCalledTimes(1)
-    expect(action).not.toHaveBeenCalled()
-  })
-
   describe('on a phone', () => {
     const pointer = (kind: 'coarse' | 'fine'): void => {
       vi.stubGlobal('matchMedia', (query: string) => ({

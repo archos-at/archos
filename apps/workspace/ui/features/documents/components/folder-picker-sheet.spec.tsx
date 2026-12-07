@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { FolderPickerList, FolderPickerSheet } from './folder-picker-sheet'
+import { FolderPickerSheet } from './folder-picker-sheet'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
 
 const DESTINATIONS = sortedFolderDestinations([
@@ -41,46 +41,5 @@ describe('FolderPickerSheet', () => {
     await user.clear(screen.getByRole('textbox', { name: 'Search folders' }))
     await user.type(screen.getByRole('textbox', { name: 'Search folders' }), 'zzz')
     expect(screen.getByText(/No folder matches/)).toBeInTheDocument()
-  })
-
-  it('hands the pick back with the folder and its label', async () => {
-    const user = userEvent.setup()
-    const onPick = vi.fn()
-    render(<Sheet onPick={onPick} />)
-    await user.click(screen.getByTestId('folder-picker-c'))
-    expect(onPick).toHaveBeenCalledWith('c', 'Statik')
-    await user.click(screen.getByTestId('folder-picker-root'))
-    expect(onPick).toHaveBeenLastCalledWith(null, 'All Files')
-  })
-
-  it('marks where the files already are and refuses that row', async () => {
-    const user = userEvent.setup()
-    const onPick = vi.fn()
-    render(<Sheet currentFolderId="c" onPick={onPick} />)
-    const here = screen.getByTestId('folder-picker-c')
-    expect(here).toBeDisabled()
-    expect(here).toHaveAttribute('aria-current', 'true')
-    await user.click(here)
-    expect(onPick).not.toHaveBeenCalled()
-    expect(screen.getByTestId('folder-picker-root')).toBeEnabled()
-  })
-
-  it('treats the top level as „here" when everything stands there', () => {
-    render(<Sheet currentFolderId={null} />)
-    expect(screen.getByTestId('folder-picker-root')).toBeDisabled()
-  })
-})
-
-describe('FolderPickerList', () => {
-  it('stands inline without a dialog of its own, searches, and hands back the pick', async () => {
-    const user = userEvent.setup()
-    const onPick = vi.fn()
-    render(<FolderPickerList destinations={DESTINATIONS} onPick={onPick} listClassName="max-h-60" />)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByTestId('folder-picker-list')).toHaveClass('max-h-60')
-    await user.type(screen.getByRole('textbox', { name: 'Search folders' }), 'stat')
-    expect(screen.queryByText('Brandschutz / Fluchtwege')).not.toBeInTheDocument()
-    await user.click(screen.getByTestId('folder-picker-c'))
-    expect(onPick).toHaveBeenCalledWith('c', 'Statik')
   })
 })

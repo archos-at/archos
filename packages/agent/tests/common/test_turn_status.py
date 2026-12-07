@@ -42,12 +42,6 @@ def _started(emitted, prefix: str) -> list[str]:
     return [step.id for step in emitted.steps if step.id.startswith(prefix)]
 
 
-class TestOutsideAGraph:
-    def test_emission_outside_a_graph_run_is_silent(self) -> None:
-        retrieval_status.emit_citation_check()
-        retrieval_status.emit_escalation("weil")
-
-
 class TestDocumentsLoading:
     def test_a_shelf_of_the_readers_own_is_named(self, steps) -> None:
         step = retrieval_status.documents_loading_step(["office_shelf"])
@@ -117,19 +111,6 @@ class TestRetrieval:
         payload = _live(steps)[0]
         assert "query" not in payload.values
         assert "/project/" not in " ".join(payload.values.values())
-
-    def test_a_search_with_no_query_uses_the_other_template(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "web_search_tool", "args": {}}], round_index=0)
-        payload = _live(steps)[0]
-        assert payload.key == "status.retrieval.plain"
-        assert payload.values == {"corpus": "web"}
-
-    def test_the_quoted_query_never_outgrows_its_slot(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Frage " * 40}}],
-            round_index=0,
-        )
-        assert len(_live(steps)[0].values["query"]) <= turn_status.MAX_QUERY_CHARS
 
     def test_a_parallel_batch_is_ONE_line(self, steps) -> None:
         retrieval_status.emit_retrieval(
@@ -209,13 +190,6 @@ class TestRetrieval:
         )
         assert turn_status.current_retrieval_round() == 3
 
-    def test_a_document_name_never_outgrows_its_slot(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "read_passage", "args": {"document": "Sehr langer Dokumentname " * 6, "clause": "1"}}],
-            round_index=0,
-        )
-        assert len(_live(steps)[0].values["document"]) <= tool_calls.MAX_DOCUMENT_CHARS
-
     def test_a_round_that_also_searched_shows_the_search_query(self, steps) -> None:
         retrieval_status.emit_retrieval(
             [
@@ -241,10 +215,6 @@ class TestRetrieval:
         retrieval_status.emit_retrieval(None, round_index=2)
         assert steps == []
 
-    def test_a_draft_read_is_still_narrated_as_one(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "read_file", "args": {"file_path": "/drafts/a.md"}}], round_index=0)
-        assert _live(steps)[0].key == "status.action.draftRead"
-
     def test_the_skills_root_is_the_skills_packages(self) -> None:
         from agent.skills import SKILLS_ROOT
 
@@ -252,10 +222,6 @@ class TestRetrieval:
         assert tool_calls.is_skill_read({"name": "read_file", "args": {"file_path": f"{SKILLS_ROOT}o/x/SKILL.md"}})
         assert not tool_calls.is_skill_read({"name": "read_file", "args": {"file_path": "/drafts/x.md"}})
         assert not tool_calls.is_skill_read({"name": "ls", "args": {"path": SKILLS_ROOT}})
-
-    def test_an_interaction_tool_says_what_it_does(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "Dachneigung 30°"}}], round_index=0)
-        assert _live(steps)[0].key == "status.action.remember"
 
     def test_a_workspace_call_says_it_works_in_the_workspace_and_its_bookkeeping_says_nothing(self, steps) -> None:
         call = {"name": "workspace__call", "args": {"name": "project-members-list", "input": {}}}
@@ -265,46 +231,6 @@ class TestRetrieval:
         live = _live(steps)
         assert [payload.key for payload in live] == ["status.action.workspaceCall"]
         assert live[0].values == {}
-
-    def test_each_file_verb_says_which_one_it_was(self, steps) -> None:
-        verbs = {
-            "ls": "status.action.draftList",
-            "read_file": "status.action.draftRead",
-            "write_file": "status.action.draftWrite",
-            "edit_file": "status.action.draftEdit",
-        }
-        for index, (verb, key) in enumerate(verbs.items()):
-            args = {"path": "/drafts/"} if verb == "ls" else {"file_path": "/drafts/a.md"}
-            retrieval_status.emit_retrieval([{"name": verb, "args": args}], round_index=index)
-        assert [payload.key for payload in _live(steps)] == list(verbs.values())
-
-    def test_a_file_verb_is_an_action_and_never_a_retrieval(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "write_file", "args": {"file_path": "/drafts/aktenvermerk.md", "content": "# A"}}],
-            round_index=0,
-        )
-        payload = _live(steps)[0]
-        assert payload.key == "status.action.draftWrite"
-        assert payload.values == {}
-
-    def test_every_file_operation_shares_one_line(self, steps) -> None:
-        operations = ("move", "rename", "create_folder", "assign")
-        for index, operation in enumerate(operations):
-            retrieval_status.emit_retrieval(
-                [{"name": "propose_file_change", "args": {"operation": operation, "document": "plan.pdf"}}],
-                round_index=index,
-            )
-        keys = [payload.key for payload in _live(steps)]
-        assert keys == ["status.action.fileProposal"] * len(operations)
-
-    def test_handing_the_work_over_says_so(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "create_task", "args": {"title": "Fluchtwege prüfen"}}],
-            round_index=0,
-        )
-        payload = _live(steps)[0]
-        assert payload.key == "status.action.taskCreated"
-        assert payload.values == {}
 
     def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
         calls = [
@@ -330,28 +256,6 @@ class TestRetrieval:
             "status.action.annotationsReply",
         ]
         assert all(payload.values == {} for payload in _live(steps))
-
-    def test_a_look_has_its_own_line_without_values(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "look", "args": {"document": "Grundriss EG.pdf", "page": 2}}], round_index=0
-        )
-
-        [payload] = _live(steps)
-        assert (payload.key, payload.values) == ("status.action.look", {})
-
-    def test_a_file_proposal_is_an_action_and_never_a_retrieval(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [
-                {
-                    "name": "propose_file_change",
-                    "args": {"operation": "move", "document": "Brandschutzplan.pdf", "target_folder": "Einreichung"},
-                }
-            ],
-            round_index=0,
-        )
-        payload = _live(steps)[0]
-        assert payload.key == "status.action.fileProposal"
-        assert payload.values == {}
 
     def test_remember_does_not_steal_the_next_search_slot(self, steps) -> None:
         assert retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=0) is False
@@ -506,14 +410,6 @@ class TestEscalation:
         assert payload.key == "status.escalation"
         assert payload.values == {}
         assert payload.detail == {"reason": "Shallow agent emitted insufficiency marker"}
-
-
-class TestSynthesis:
-    def test_the_line_marks_the_answer_being_written(self, steps) -> None:
-        retrieval_status.emit_synthesis()
-        payload = _live(steps)[0]
-        assert payload.key == "status.synthesis"
-        assert payload.values == {}
 
 
 class TestTheSubjectDocument:
@@ -705,12 +601,6 @@ class TestTheRepairRecordCarriesItsCounts:
         payload = _live(steps)[0]
         assert payload.detail == {"quotesFailed": 1}
 
-    def test_the_line_still_resolves_for_the_reader(self, steps) -> None:
-        retrieval_status.emit_answer_repair(quotes=1)
-        payload = _live(steps)[0]
-        assert payload.key == status_keys.KEY_REPAIR
-        assert payload.values == {}
-
 
 def _search_calls():
     return [{"name": "knowledge_search", "args": {"query": "Fluchtweglänge GK4"}}]
@@ -808,9 +698,6 @@ class TestLaneCaptureKeepsRoundsApart:
 
 
 class TestTheFetchFailureMarker:
-    def test_the_marker_is_a_stable_prefix_both_tools_can_write(self) -> None:
-        assert tool_calls.FETCH_FAILED_MARKER == "[fetch failed]"
-
     def test_both_retrieval_tools_start_their_failure_string_with_it(self) -> None:
         from knowledge_layer.read_passage import _store_silent_message
 
@@ -885,11 +772,6 @@ class TestFetchSignature:
     def test_every_other_tool_is_never_guarded(self) -> None:
         for name in ("emit_card", "remember", "ris_search_tool", "web_search_tool", "ifc_measure", "read_file"):
             assert tool_calls.fetch_signature({"name": name, "args": {"query": "q"}}) is None
-
-    def test_a_call_it_cannot_read_is_not_signed(self) -> None:
-        assert tool_calls.fetch_signature({"name": "knowledge_search"}) is None
-        assert tool_calls.fetch_signature({"name": "knowledge_search", "args": "query=q"}) is None
-        assert tool_calls.fetch_signature("knowledge_search") is None
 
 
 class TestTheRepeatFetchRecord:

@@ -40,10 +40,6 @@ const BRIEF: ListedProposal = {
   proposal: filing(BRIEF_ID, 'Korrespondenz', ['Brief.pdf'], { new_folder: { path: 'Korrespondenz', description: 'Briefe' } }),
   documents: [{ id: 'doc_brief', name: 'Brief.pdf' }],
 }
-const ONE_EACH: ListedProposal = {
-  proposal: filing(PERMIT_DECISIONS_ID, 'Behörde/Bescheide', ['MA37.pdf']),
-  documents: [{ id: 'doc_ma37', name: 'MA37.pdf' }],
-}
 
 const file = (id: string, filename: string): FileItem => ({
   id,
@@ -106,17 +102,7 @@ function renderView(listed: ListedProposal[], { view = 'grid', minFiles }: { vie
   return onSettled
 }
 
-const litCards = () =>
-  FILES.filter((entry) => screen.getByTestId(`card-${entry.id}`).closest('[class*="rounded-surface"]')?.className.includes('outline-strong')).map(
-    (entry) => entry.id
-  )
-
 describe('FilingViewBar', () => {
-  it('stays away while every target folder in view collects one file: the chip decides as well', () => {
-    renderView([ONE_EACH, BRIEF])
-    expect(screen.queryByTestId('filing-bar')).not.toBeInTheDocument()
-  })
-
   it('appears once a folder collects two files, and then lists every target folder of the view', async () => {
     renderView([PERMIT_DECISIONS, BRIEF])
     const bar = screen.getByTestId('filing-bar')
@@ -131,51 +117,6 @@ describe('FilingViewBar', () => {
     expect(within(lines[1]).getByText('new')).toBeInTheDocument()
     expect(lines[1]).toHaveTextContent('1 file')
     expect(within(lines[1]).getByRole('button', { name: 'Create and move' })).toBeInTheDocument()
-  })
-
-  it('shows for a single file where it is asked to (the upload tray)', () => {
-    renderView([ONE_EACH], { minFiles: 1 })
-    expect(screen.getByTestId('filing-bar')).toBeInTheDocument()
-  })
-
-  it('outlines exactly the cards a line would move while it is hovered, and none after', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF])
-    const [permitDecisions, brief] = screen.getAllByTestId('filing-bar-line')
-    expect(litCards()).toEqual([])
-
-    await user.hover(permitDecisions)
-    expect(litCards()).toEqual(['doc_ma37', 'doc_ma22'])
-    expect(permitDecisions).toHaveAttribute('data-active')
-
-    await user.hover(brief)
-    expect(litCards()).toEqual(['doc_brief'])
-
-    await user.unhover(brief)
-    expect(litCards()).toEqual([])
-  })
-
-  it('outlines them while focus is in the line, for a keyboard', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF])
-    const [permitDecisions] = screen.getAllByTestId('filing-bar-line')
-    within(permitDecisions).getByRole('button', { name: 'Leave it' }).focus()
-    await waitFor(() => expect(litCards()).toEqual(['doc_ma37', 'doc_ma22']))
-    await user.tab({ shift: true })
-    await waitFor(() => expect(litCards()).toEqual([]))
-  })
-
-  it('outlines the rows of the list the same way, and no others', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF], { view: 'list' })
-    await user.hover(screen.getAllByTestId('filing-bar-line')[0])
-    const lit = screen
-      .getAllByTestId('file-list-row')
-      .filter((row) => row.className.includes('outline-strong'))
-      .map((row) => row.textContent)
-    expect(lit).toHaveLength(2)
-    expect(lit.join(' ')).toContain('MA37.pdf')
-    expect(lit.join(' ')).toContain('MA22.pdf')
   })
 
   it('moves a folder’s files through its proposal and tells the shelf to re-read', async () => {

@@ -5,7 +5,6 @@ import { changeFactsOf, changeItemOf, changeKindOf, changeTitle, movedBy } from 
 import type { BackendChange } from './revision-items-backend'
 
 const en = translatorFor(filesCopy, 'en')
-const de = translatorFor(filesCopy, 'de')
 
 const found = (overrides: Partial<BackendChange> = {}): BackendChange => ({
   page: 1,
@@ -39,10 +38,6 @@ describe('changeTitle', () => {
     ['linework only', found({ area: 'Stair' }), 'Stair: lines changed'],
   ])('%s', (_, change, title) => {
     expect(changeTitle(en, change, 'en')).toBe(title)
-  })
-
-  it('says it in German for a German reader', () => {
-    expect(changeTitle(de, found({ area: 'TOP 4', change: value('1.80', '2.10') }), 'de')).toBe('TOP 4: 2.10, war 1.80')
   })
 })
 

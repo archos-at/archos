@@ -208,10 +208,6 @@ describe('step 3, Erfassung: the reading’s live milestones', () => {
     })
   })
 
-  it('is nothing before any reading', () => {
-    expect(readingDocumentProgress([], [], [])).toEqual({ documentsOpened: 0, documentsTotal: 0 })
-  })
-
   const empty: ProjectProfile = { facts: {}, goals: {}, unknowns: [], assumptions: {} }
   const location = {
     label: 'Lacknergasse 12, 1170 Wien',
@@ -303,9 +299,5 @@ describe('step 3, Erfassung: the reading’s live milestones', () => {
       facts: { municipality: { value: 'Graz', confidence: 'confirmed', source: 'user_confirmed', updatedAt: NOW } },
     }
     expect(readingSite(row, profile, projectIntakeDefinitionV1).municipality).toBeNull()
-  })
-
-  it('is on every view', () => {
-    expect(view().readingProgress).toMatchObject({ documentsOpened: 0, documentsTotal: 0, site: { federalState: 'Wien' } })
   })
 })

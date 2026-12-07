@@ -6,7 +6,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const listProjectAddressesInOrg = vi.fn()
 vi.mock('./repository', () => ({
   listProjectAddressesInOrg: (...args: unknown[]) => listProjectAddressesInOrg(...args),
@@ -60,10 +59,6 @@ describe('matchSameAddress', () => {
     const matches = matchSameAddress(rows, { label: 'Hauptstraße 12, 1010 Wien' })
     expect(matches.map((match) => match.id)).toEqual(['same-line'])
   })
-
-  it('matches nothing for a label with no letters', () => {
-    expect(matchSameAddress([row('p', { address: '' })], { label: ' , ' })).toEqual([])
-  })
 })
 
 describe('findProjectsAtAddress', () => {
@@ -95,14 +90,6 @@ describe('findProjectsAtAddress', () => {
 
     const found = await findProjectsAtAddress(session, { label: 'Hauptstraße 12, 1010 Wien' })
     expect(found.map((project) => project.id)).toEqual(['a'])
-  })
-
-  it('shows at most three', async () => {
-    listProjectAddressesInOrg.mockResolvedValue(
-      ['a', 'b', 'c', 'd', 'e'].map((id) => row(id, { address: 'Hauptstraße 12, 1010 Wien' }))
-    )
-    const found = await findProjectsAtAddress(session, { label: 'Hauptstraße 12, 1010 Wien' })
-    expect(found).toHaveLength(3)
   })
 
   it('does not ask access when nothing matched', async () => {

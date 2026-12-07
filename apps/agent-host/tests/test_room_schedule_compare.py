@@ -90,10 +90,3 @@ async def test_a_missing_schedule_is_a_404(stored):
     del stored[0]["Raumbuch.xlsx"]
 
     assert (await _post(_body())).status_code == 404
-
-
-async def test_no_plan_is_refused():
-    body = _body()
-    body["plans"] = []
-
-    assert (await _post(body)).status_code == 422

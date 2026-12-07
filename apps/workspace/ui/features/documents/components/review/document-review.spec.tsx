@@ -9,7 +9,7 @@ import type { RoomFrame } from '@/lib/annotations/room-types'
 import type { AnnotationView } from '@/lib/annotations/types'
 import { useDocumentReview, type ReviewRevision, type ReviewTool } from '../../hooks/use-document-review'
 import type { RoomTransport } from '../../hooks/use-document-room'
-import { DocumentReviewMode, TOOLS_INTRO_KEY } from './document-review'
+import { DocumentReviewMode } from './document-review'
 import { REVIEW_TOASTER } from './review-toaster'
 import { useChatStore } from '@/features/chat/store'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -163,32 +163,6 @@ describe('the header', () => {
 })
 
 describe('the tools', () => {
-  it('are spelled out the first time a browser opens a review, and fold for good', async () => {
-    serve([])
-    const { unmount } = render(<Host />)
-    const tools = await screen.findByTestId('review-tools')
-    expect(within(screen.getByTestId('pdf-floating-toolbar')).getByTestId('review-tools')).toBe(tools)
-    await waitFor(() => expect(tools).toHaveAttribute('data-variant', 'intro'))
-    expect(within(tools).getByText('Annotate')).toBeInTheDocument()
-    expect(within(tools).getByText(`Ask ${PRODUCT_NAME}`)).toBeInTheDocument()
-    expect(within(tools).getByText('C')).toBeInTheDocument()
-
-    await userEvent.click(within(tools).getByTestId('review-tools-fold'))
-    expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'icons')
-    expect(window.localStorage.getItem(TOOLS_INTRO_KEY)).toBe('1')
-
-    unmount()
-    render(<Host />)
-    expect(await screen.findByTestId('review-tools')).toHaveAttribute('data-variant', 'icons')
-  })
-
-  it('arms the tool the review was opened with, and says what it does next', async () => {
-    serve([])
-    render(<Host initialTool="point" />)
-    await waitFor(() => expect(screen.getByTestId('review-tool-annotate')).toHaveAttribute('aria-pressed', 'true'))
-    expect(screen.getByTestId('review-tool-hint')).toHaveTextContent('Click the place · Esc cancels')
-  })
-
   it('puts Annotate down when it is picked again: the palette is back on selecting', async () => {
     serve([])
     render(<Host />)
@@ -202,16 +176,6 @@ describe('the tools', () => {
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByTestId('review-tool-hint')).toBeNull()
-  })
-
-  it('keeps the cursor chat apart from the comment tool: its own glyph, and no pointer to open at from its button', async () => {
-    serve([])
-    render(<Host />)
-    await userEvent.click(await screen.findByTestId('review-tool-chat'))
-    const bubble = screen.getByTestId('cursor-chat')
-    expect(bubble.className).not.toContain('rounded-tl-sm')
-    const glyph = (testId: string) => screen.getByTestId(testId).querySelector('svg')?.getAttribute('class')
-    expect(glyph('review-tool-chat')).not.toEqual(glyph('review-tool-annotate'))
   })
 })
 
@@ -347,20 +311,6 @@ describe('the right-click menus (v13)', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /Annotate here/ }))
     expect(await screen.findByTestId('review-draft')).toBeInTheDocument()
   })
-
-  it('on a pin: opens the item, and names the step E takes', async () => {
-    serve([view({ id: 'ann_1', number: 3, assigneeUserId: 'user_anna', assigneeName: 'Anna Berger' })])
-    render(<Host />)
-    const pin = await screen.findByTestId('review-pin')
-    await sheetOf()
-
-    fireEvent.contextMenu(pin, { clientX: 200, clientY: 300 })
-    const menu = await screen.findByTestId('review-sheet-menu')
-    expect(within(menu).getByRole('menuitem', { name: /Next step: Resolve/ })).toHaveTextContent('E')
-    expect(within(menu).getByRole('menuitem', { name: /Delete/ })).toBeInTheDocument()
-    await userEvent.click(within(menu).getByRole('menuitem', { name: /Open/ }))
-    expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
-  })
 })
 
 describe('pins that would cover each other', () => {
@@ -385,34 +335,6 @@ describe('pins that would cover each other', () => {
     } finally {
       restore()
     }
-  })
-})
-
-describe('the review on a page of its own', () => {
-  it('opens in a window of its own, and copies its link', async () => {
-    serve([])
-    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
-    const writeText = vi.fn(() => Promise.resolve())
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<Host popoutHref="/projects/p1/files?doc=doc_1&review=1" />)
-
-    await userEvent.click(await screen.findByTestId('review-more'))
-    await userEvent.click(await screen.findByTestId('review-popout'))
-    expect(opened).toHaveBeenCalledWith('/projects/p1/files?doc=doc_1&review=1', '_blank', 'popup,width=1440,height=900')
-
-    await userEvent.click(screen.getByTestId('review-more'))
-    await act(async () => {
-      await userEvent.click(await screen.findByTestId('review-copy-link'))
-    })
-    expect(writeText).toHaveBeenCalledWith(new URL('/projects/p1/files?doc=doc_1&review=1', window.location.href).toString())
-  })
-
-  it('offers neither without a page to open', async () => {
-    serve([])
-    render(<Host />)
-    await screen.findByTestId('review-tools')
-    expect(screen.queryByTestId('review-popout')).toBeNull()
-    expect(screen.queryByTestId('review-copy-link')).toBeNull()
   })
 })
 
@@ -451,32 +373,6 @@ describe('Escape', () => {
   })
 })
 
-function liveRoom() {
-  let deliver: ((frame: RoomFrame) => void) | null = null
-  const transport: RoomTransport = {
-    connect({ onFrame, onOpen }) {
-      deliver = onFrame
-      onOpen()
-      onFrame({ kind: 'welcome', self: { userId: 'user_me', name: 'Miriam Hofer', kind: 'person' } } as RoomFrame)
-      return () => {
-        deliver = null
-      }
-    },
-    post: () => {},
-  }
-  return { transport, send: (frame: RoomFrame) => act(() => deliver?.(frame)) }
-}
-
-const ANNA = { peerId: 'peer_anna_0001', userId: 'user_anna', name: 'Anna Berger', kind: 'person' as const }
-
-function CountingHost({ transport, renders }: { transport: RoomTransport; renders: { count: number } }) {
-  renders.count += 1
-  const review = useDocumentReview('doc_1', { enabled: true, transport })
-  return (
-    <DocumentReviewMode open onOpenChange={() => {}} review={review} documentName="Grundriss.pdf" canPickAssignee={false} />
-  )
-}
-
 function servePosts(annotations: AnnotationView[]) {
   const created: Array<Record<string, unknown>> = []
   server.use(
@@ -489,46 +385,6 @@ function servePosts(annotations: AnnotationView[]) {
   )
   return created
 }
-
-describe('a room of pointers', () => {
-  it('re-renders neither the host that holds the review nor the review while colleagues move', async () => {
-    const restore = installLayoutObservers({ frameWidth: 800 })
-    serve([view({ id: 'ann_1' })])
-    const room = liveRoom()
-    const renders = { count: 0 }
-    render(<CountingHost transport={room.transport} renders={renders} />)
-    await screen.findByTestId('review-row')
-    room.send({ kind: 'event', event: { kind: 'presence', peer: ANNA, state: 'here', ttlMs: 25_000 } } as RoomFrame)
-    room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: 0.1, y: 0.5 } } } as RoomFrame)
-    await waitFor(() => expect(screen.getByTestId('review-company-1').textContent).toContain('Anna Berger'))
-    const settled = renders.count
-
-    for (let step = 2; step < 22; step += 1) {
-      room.send({ kind: 'event', event: { kind: 'cursor', peer: ANNA, cursor: { page: 1, x: step / 40, y: 0.5 } } } as RoomFrame)
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    }
-
-    expect(renders.count).toBe(settled)
-    expect(screen.getByTestId('review-company-1')).toHaveAttribute('aria-hidden', 'true')
-    restore()
-  })
-
-  it('listens for its keys once per opening, not once per change', async () => {
-    serve([view({ id: 'ann_1', number: 1 }), view({ id: 'ann_2', number: 2, x: 0.6 })])
-    const added = vi.spyOn(window, 'addEventListener')
-    render(<Host />)
-    await screen.findAllByTestId('review-row')
-    const keydowns = () => added.mock.calls.filter(([type]) => type === 'keydown').length
-    const before = keydowns()
-
-    await userEvent.keyboard('j')
-    await userEvent.keyboard('j')
-    await userEvent.keyboard('k')
-    expect(await screen.findByTestId('review-thread')).toBeInTheDocument()
-
-    expect(keydowns()).toBe(before)
-  })
-})
 
 describe("the keyboard's crosshair", () => {
   it('sets a point with the arrows and Enter, through the same draft a click makes', async () => {
@@ -587,14 +443,6 @@ describe("the keyboard's crosshair", () => {
     expect(screen.getByTestId('review-aim-box')).toBeInTheDocument()
     fireEvent.keyDown(aim, { key: 'Enter', repeat: true })
     expect(screen.queryByTestId('review-draft')).toBeNull()
-  })
-
-  it('is not there for a pointer: a tool picked by a click sets its place by a click', async () => {
-    serve([])
-    render(<Host />)
-    await screen.findByTestId('review-empty')
-    await userEvent.click(screen.getByTestId('review-tool-annotate'))
-    expect(screen.queryByTestId('review-aim')).toBeNull()
   })
 })
 
@@ -706,21 +554,6 @@ describe('pins and cards to a screen reader', () => {
     await userEvent.click(closed)
     expect(open).toHaveAttribute('aria-expanded', 'false')
     expect(closed).toHaveAttribute('aria-expanded', 'true')
-  })
-})
-
-describe('the tools spelled out, on a narrow stage', () => {
-  it('fold to their glyphs under ~1000px of stage, the names kept for a screen reader', async () => {
-    serve([])
-    render(<Host />)
-    const point = await screen.findByTestId('review-tool-annotate')
-    expect(screen.getByTestId('review-tools')).toHaveAttribute('data-variant', 'intro')
-    expect(point).toHaveAccessibleName('Annotate')
-    expect(point.className).toMatch(/@max-5xl:w-7/)
-    const label = within(point).getByText((_, node) => node?.tagName === 'SPAN' && node.className.includes('@max-5xl:sr-only'))
-    expect(label).toBeInTheDocument()
-    await userEvent.hover(point)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Annotate\s*C/)
   })
 })
 

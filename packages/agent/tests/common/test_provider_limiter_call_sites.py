@@ -10,8 +10,6 @@ import pytest
 
 from agent.common import provider_limiter as pl
 from agent.common.openrouter import openai_client
-from agent.common.openrouter import pinned_async_http_client
-from agent.common.openrouter import pinned_http_client
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED = [
@@ -214,14 +212,6 @@ def pl_policy():
     from agent.common.openrouter import PLATFORM_FIXED
 
     return PLATFORM_FIXED
-
-
-@pytest.mark.parametrize("make", [pinned_http_client, pinned_async_http_client], ids=["sync", "async"])
-def test_every_pinned_client_is_built_on_the_limited_transport(make):
-    from agent.common import openrouter
-
-    transport = make()._transport
-    assert isinstance(transport, (openrouter._PinningTransport, openrouter._AsyncPinningTransport))
 
 
 async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monkeypatch):

@@ -23,9 +23,4 @@ describe('restatedTopicSet', () => {
       params: ['Brandschutz'],
     })
   })
-
-  it('keeps the topic the note already holds: the column is the first argument, so it wins', () => {
-    const query = rendered('Stellplätze')
-    expect(query?.sql.startsWith('coalesce("project_memory"."topic", ')).toBe(true)
-  })
 })

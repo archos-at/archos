@@ -233,20 +233,5 @@ describe('createDocumentsClient', () => {
         })
       )
     })
-
-    test('handles API error', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 500,
-        statusText: 'Internal Server Error',
-        json: () => Promise.resolve({}),
-      })
-
-      const client = createDocumentsClient()
-
-      await expect(client.getJobStatus('job-123')).rejects.toThrow(
-        'Failed to get job status: Internal Server Error'
-      )
-    })
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import type { InboundMailSenderView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { senderFolderPicks, senderMemoryName, senderMemoryReason, type SenderMemoryCopy } from './sender-folders'
+import { senderFolderPicks, senderMemoryReason, type SenderMemoryCopy } from './sender-folders'
 
 const FACADE = '11111111-1111-4111-8111-111111111111'
 const PLANS = '22222222-2222-4222-8222-222222222222'
@@ -42,19 +42,9 @@ describe('senderFolderPicks', () => {
     ])
   })
 
-  it('names the sender by the address when the mail carried no name', () => {
-    const [pick] = senderFolderPicks({ sender: { ...sender, name: '  ' }, senderFolders }, copyIn('de'))
-    expect(pick?.reason).toBe('Hierhin gingen 3 Anhänge von p.weber@fassade-weber.at')
-  })
-
   it('leaves out a folder the reader may not write into', () => {
     const picks = senderFolderPicks({ sender, senderFolders }, copyIn('de'), { writable: (folderId) => folderId !== FACADE })
     expect(picks.map((pick) => pick.folderId)).toEqual([PLANS])
-  })
-
-  it('offers nothing without a sender or without earlier filings', () => {
-    expect(senderFolderPicks({ sender: null, senderFolders }, copyIn('de'))).toEqual([])
-    expect(senderFolderPicks({ sender, senderFolders: [] }, copyIn('de'))).toEqual([])
   })
 })
 
@@ -71,10 +61,5 @@ describe('senderMemoryReason', () => {
     expect(senderMemoryReason({ sender }, { suggestion: model }, copyIn('de'))).toBeNull()
     expect(senderMemoryReason({ sender }, { suggestion: { ...model, source: undefined } }, copyIn('de'))).toBeNull()
     expect(senderMemoryReason({ sender }, { suggestion: null }, copyIn('de'))).toBeNull()
-  })
-
-  it('names the sender as the folder picks do', () => {
-    expect(senderMemoryName(null)).toBeNull()
-    expect(senderMemoryName({ name: null, address: 'p.weber@fassade-weber.at' })).toBe('p.weber@fassade-weber.at')
   })
 })

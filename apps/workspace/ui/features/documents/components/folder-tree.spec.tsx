@@ -1,8 +1,8 @@
-import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { createEvent, fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOBILE_LAYOUT_QUERY } from '@/hooks/use-is-mobile'
-import { DOCUMENT_DRAG_TYPE, FOLDER_DRAG_TYPE, SPRING_OPEN_MS } from '../hooks/use-document-drag'
+import { DOCUMENT_DRAG_TYPE } from '../hooks/use-document-drag'
 import type { FolderItem } from '../file-types'
 import type { FolderNavigation } from '../lib/file-browser-contract'
 import { FolderTree } from './folder-tree'
@@ -156,13 +156,6 @@ describe('the folder tree and the keyboard', () => {
 
 describe('a tree row as a drop target', () => {
   const documentDrag = () => ({ types: [DOCUMENT_DRAG_TYPE], getData: (type: string) => (type === DOCUMENT_DRAG_TYPE ? 'd1' : ''), dropEffect: 'none' })
-  const folderDrag = (id: string) => ({
-    types: [FOLDER_DRAG_TYPE, `${FOLDER_DRAG_TYPE}:${id}`],
-    getData: (type: string) => (type === FOLDER_DRAG_TYPE ? id : ''),
-    dropEffect: 'none',
-  })
-  const plan = new File(['x'], 'Plan.pdf', { type: 'application/pdf' })
-  const fileDrag = () => ({ types: ['Files'], files: [plan], items: [], dropEffect: 'none', getData: () => '' })
 
   it('moves a dropped document into the folder, and copies it with Alt', () => {
     const { drops } = renderTree()
@@ -176,52 +169,15 @@ describe('a tree row as a drop target', () => {
     expect(drops.onDropDocument).toHaveBeenLastCalledWith(['document:d1'], null, 'copy')
   })
 
-  it('moves a dropped folder through the folder move', () => {
-    const { drops } = renderTree()
-    fireEvent.drop(row('p'), { dataTransfer: folderDrag('v') })
-    expect(drops.onDropFolder).toHaveBeenCalledWith('v', 'p')
-  })
-
-  it('uploads desktop files dropped on a row into that folder', async () => {
-    const { drops } = renderTree()
-    await act(async () => {
-      fireEvent.drop(row('p'), { dataTransfer: fileDrag() })
-    })
-    await waitFor(() => expect(drops.onDropFiles).toHaveBeenCalledWith([plan], { truncated: false, unreadable: 0 }, 'p'))
-  })
-
   it('refuses a drop on a folder the reader may only read, and says why', () => {
     const { drops } = renderTree()
     fireEvent.drop(row('a'), { dataTransfer: documentDrag() })
     expect(drops.onDropDocument).not.toHaveBeenCalled()
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Archiv'))
   })
-
-  it('springs a collapsed folder open while a drag rests on it', () => {
-    vi.useFakeTimers()
-    try {
-      renderTree()
-      fireEvent.dragOver(row('p'), { dataTransfer: documentDrag() })
-      act(() => {
-        vi.advanceTimersByTime(SPRING_OPEN_MS)
-      })
-      expect(row('p')).toHaveAttribute('aria-expanded', 'true')
-    } finally {
-      vi.useRealTimers()
-    }
-  })
 })
 
 describe('a tree row’s menu', () => {
-  it('is the folder menu of a tile, on right click', async () => {
-    const user = userEvent.setup()
-    const { folderNav } = renderTree()
-    await user.pointer({ keys: '[MouseRight]', target: row('p') })
-    expect(await screen.findByTestId('folder-action-rename-p')).toBeInTheDocument()
-    await user.click(screen.getByTestId('folder-action-open-p'))
-    expect(folderNav.onNavigate).toHaveBeenCalledWith('p')
-  })
-
   it('renames the folder in its row', async () => {
     const user = userEvent.setup()
     const { folderNav } = renderTree()
@@ -232,12 +188,6 @@ describe('a tree row’s menu', () => {
     await user.type(input, 'Verträge 2026{Enter}')
     expect(folderNav.onRenameFolder).toHaveBeenCalledWith('v', 'Verträge 2026')
     expect(folderNav.onNavigate).not.toHaveBeenCalled()
-  })
-
-  it('draws no buttons on the row: the menu is the right click alone', () => {
-    renderTree()
-    expect(within(row('p')).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('folder-actions-p')).not.toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiRequestError } from './api-error'
-import { detachMailThreadEntry, followMailThread, mailThreadEntryOriginalUrl, unfollowMailThread } from './mail-thread-client'
+import { detachMailThreadEntry, followMailThread, unfollowMailThread } from './mail-thread-client'
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -32,9 +32,5 @@ describe('mail-thread-client', () => {
     const refused = await detachMailThreadEntry('p', 't', 'e', { target: { action: 'create', name: 'X' } }).catch((error: unknown) => error)
     expect(refused).toBeInstanceOf(ApiRequestError)
     expect(refused).toMatchObject({ status: 409, reason: 'upload_refused', details: { reason: 'upload_refused', failure: 'quota' } })
-  })
-
-  it('builds the original’s link, never fetching it', () => {
-    expect(mailThreadEntryOriginalUrl('p', 't', 'e')).toBe('/api/projects/p/mail-threads/t/entries/e/original')
   })
 })

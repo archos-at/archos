@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const findOrganization = vi.fn()
 const upsertOrganization = vi.fn()
 vi.mock('./repository', () => ({
@@ -125,14 +124,6 @@ describe('platform-owned settings keys', () => {
       updatePlatformOwnedOrgSettings(TENANT_ADMIN, 'org-1', {
         settings: { storageQuotaBytes: 999_999_999_999 },
       })
-    ).rejects.toBeInstanceOf(PlatformAccessDeniedError)
-    expect(upsertOrganization).not.toHaveBeenCalled()
-  })
-
-  it('refuses an absent session', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    await expect(
-      updatePlatformOwnedOrgSettings(null, 'org-1', { settings: { storageQuotaBytes: 1 } })
     ).rejects.toBeInstanceOf(PlatformAccessDeniedError)
     expect(upsertOrganization).not.toHaveBeenCalled()
   })

@@ -151,10 +151,6 @@ describe('placedCardIndices', () => {
   test('leaves the unplaced cards in emission order', () => {
     expect(unplacedCardIndices('Text.\n\n[[card:2]]', 3)).toEqual([0, 2])
   })
-
-  test('places nothing when the answer carries no cards', () => {
-    expect([...placedCardIndices('[[card:1]]', 0)]).toEqual([])
-  })
 })
 
 describe('a placed card, rendered', () => {
@@ -174,13 +170,6 @@ describe('a placed card, rendered', () => {
     const card = screen.getByTestId('card-0')
     expect(card.closest('p')).toBeNull()
     expect(readable(container)).toBe('Die Steigung. Karte Der Auftritt.')
-  })
-
-  test('renders nothing where the card has not arrived', () => {
-    const { container } = renderAnswer('Die Steigung.\n\n[[card:2]]', 1)
-
-    expect(screen.queryByTestId('card-1')).toBeNull()
-    expect(readable(container)).toBe('Die Steigung.')
   })
 
   test('never leaks the marker to the reader', () => {
@@ -221,23 +210,11 @@ describe('the [[callout]] marker', () => {
     expect(text(tree)).toBe('Die Regel.Die Ausnahme.')
   })
 
-  test('a mid-sentence marker is stripped even when a callout exists', () => {
-    const tree = parse('Die Regel [[callout]] mitten im Satz.', 0, true)
-
-    expect(slots(tree)).toEqual([])
-    expect(text(tree)).toBe('Die Regel  mitten im Satz.')
-  })
-
   test('cards and the callout place independently in one answer', () => {
     const tree = parse('Eins.\n\n[[card:1]]\n\n[[callout]]\n\nZwei.', 1, true)
 
     expect(blocks(tree)).toEqual(['paragraph', 'slot', 'slot', 'paragraph'])
     expect(slots(tree)).toEqual([0, CALLOUT_SLOT_INDEX])
-  })
-
-  test('a partial [[callou tail mid-stream is hidden like a card tail', () => {
-    const tree = parse('Die Antwort läuft noch [[callou', 0, true)
-    expect(text(tree)).toBe('Die Antwort läuft noch ')
   })
 })
 

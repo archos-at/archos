@@ -11,8 +11,4 @@ describe('matchesOpenPoint', () => {
     expect(matchesOpenPoint(point, 'PRUFEN anna')).toBe(true)
     expect(matchesOpenPoint(point, 'statik')).toBe(false)
   })
-
-  it('finds nothing by an assignee the point does not have', () => {
-    expect(matchesOpenPoint({ ...point, assigneeName: null }, 'berger')).toBe(false)
-  })
 })

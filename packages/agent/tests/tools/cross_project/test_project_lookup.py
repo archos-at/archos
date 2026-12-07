@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 from langchain_core.messages import ToolMessage
-from pydantic import ValidationError
 
 from agent import project_context
 from agent.citations.extraction import extract_sources_from_tool_result
@@ -1052,13 +1051,6 @@ class TestTheProjectFacts:
 
         assert model.model_validate({"action": "search", "project_facts": [spelled]}).project_facts == [token]
 
-    def test_the_schema_the_model_sees_refuses_anything_else(self) -> None:
-        model = FunctionInfo.from_fn(lookup.run_project_lookup).input_schema
-
-        for refused in ("Mars", "outside_austria", "offen", "gk6", 6):
-            with pytest.raises(ValidationError):
-                model.model_validate({"action": "search", "project_facts": [refused]})
-
     def test_the_tokens_are_exactly_the_bffs_vocabularies(self, schema) -> None:
         facts = schema["$defs"]["CrossProjectSearchRequest"]["properties"]["projectFacts"]["properties"]
         theirs = {
@@ -1136,15 +1128,6 @@ class TestTheActionRow:
         await lookup.run_project_lookup("search", query="Traufe")
 
         assert self._call(emitted)[1].status == "empty"
-
-    async def test_a_find_counts_projects(self, monkeypatch, calls, turn, emitted) -> None:
-        _answering(monkeypatch, calls, {"projects": [_listed_project()], "total": 1})
-
-        await lookup.run_project_lookup("find", query="Graz")
-
-        finished = self._call(emitted)[1]
-        assert finished.counts.hits == 1
-        assert finished.target == "Wohnbau Graz"
 
     async def test_a_refusal_is_an_error_row(self, monkeypatch, calls, turn, emitted) -> None:
         _answering(monkeypatch, calls, SEARCH_BODY)

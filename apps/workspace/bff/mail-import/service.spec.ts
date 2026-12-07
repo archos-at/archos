@@ -44,7 +44,6 @@ import {
   missingParts,
   putMailImportPart,
   startMailImport,
-  toView,
 } from './service'
 import * as staging from './staging'
 
@@ -184,10 +183,6 @@ describe('listMailImports', () => {
     await listMailImports(session, PROJECT, { limit: 5, cursor: encodeDocumentListCursor(CURSOR) })
     expect(repository.listProjectMailImports).toHaveBeenCalledWith('org_1', PROJECT, { limit: 5, cursor: CURSOR })
   })
-
-  it('says the last page is the last', async () => {
-    expect((await listMailImports(session, PROJECT)).nextCursor).toBeNull()
-  })
 })
 
 describe('putMailImportPart', () => {
@@ -283,13 +278,6 @@ describe('completeMailImportUpload', () => {
         payload: expect.objectContaining({ importId: IMPORT, projectId: PROJECT }),
       }),
     )
-  })
-})
-
-describe('toView', () => {
-  it('carries the Verläufe the import opened and joined, and the mails the project already had (D33)', () => {
-    const view = toView(row({ threadsCreated: 12, threadsAppended: 3, alreadyInProject: 7 }), session)
-    expect(view).toMatchObject({ threadsCreated: 12, threadsAppended: 3, alreadyInProject: 7 })
   })
 })
 

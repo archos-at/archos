@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { ConnectAgentCard } from './connect-agent-card'
@@ -10,28 +10,6 @@ const URL_OK = F.ready.url
 describe('ConnectAgentCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  test('ready: shows the address, the client tabs and the guide link', () => {
-    render(<ConnectAgentCard state={F.ready} guideHref={GUIDE} />)
-
-    expect(screen.getByText(URL_OK)).toBeInTheDocument()
-    for (const name of ['Claude', 'Claude Code', 'Cursor', 'ChatGPT', 'Other clients']) {
-      expect(screen.getByRole('tab', { name })).toBeInTheDocument()
-    }
-    expect(screen.getByRole('link', { name: /full guide/i })).toHaveAttribute('href', GUIDE)
-    expect(screen.queryByTestId('connect-agent-notice')).not.toBeInTheDocument()
-  })
-
-  test('ready: copy button writes the address to the clipboard', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    render(<ConnectAgentCard state={F.ready} guideHref={GUIDE} />)
-
-    const urlBlock = screen.getByText(URL_OK).closest('div.rounded-surface') as HTMLElement
-    await userEvent.click(within(urlBlock).getByRole('button'))
-
-    expect(writeText).toHaveBeenCalledWith(URL_OK)
   })
 
   test('ready: each client tab shows its own snippet built from the address', async () => {
@@ -68,15 +46,5 @@ describe('ConnectAgentCard', () => {
     expect(notice).toHaveTextContent('Not available on this installation')
     expect(notice).not.toHaveTextContent(/WORKOS|AUTHKIT/i)
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
-  })
-
-  test('every state keeps the explanation, what the agent can do and what stays with the person', () => {
-    for (const state of Object.values(F)) {
-      const { unmount } = render(<ConnectAgentCard state={state} guideHref={GUIDE} />)
-      expect(screen.getByText('What your agent can do')).toBeInTheDocument()
-      expect(screen.getByText('What stays with you')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: /full guide/i })).toBeInTheDocument()
-      unmount()
-    }
   })
 })

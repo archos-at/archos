@@ -127,15 +127,6 @@ describe('request errors through @posthog/next', () => {
     expect(beforeCapture(capture(new Error('Failed to find the project'), '/app/projects'))).not.toBe(false)
   })
 
-  test('adds where it came from, and takes a thrown non-Error value', () => {
-    vi.stubEnv('OTEL_SERVICE_NAME', 'grid-ui')
-
-    expect(beforeCapture(capture('plain string'))).toMatchObject({
-      source: 'bff-on-request-error',
-      service: 'grid-ui',
-    })
-  })
-
   test('one fingerprint gets a burst per window, then nothing until the window ends', () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_000_000)

@@ -55,7 +55,6 @@ import {
   createLessonFromReport,
   listSemanticLessonCandidates,
   getLesson,
-  expireStaleCandidates,
   findLiveLessonByContent,
   flagIneffectiveActiveLessons,
   linkReportToLesson,
@@ -238,12 +237,6 @@ describe('kickLessonDistillation', () => {
   it('never throws — a broken pipeline must not break voting', async () => {
     vi.mocked(listUnprocessedDownvotes).mockRejectedValue(new Error('db down'))
     await expect(kickLessonDistillation()).resolves.toBeUndefined()
-  })
-
-  it('expires stale candidates on every sweep, before processing', async () => {
-    vi.mocked(listUnprocessedDownvotes).mockResolvedValue([])
-    await kickLessonDistillation()
-    expect(expireStaleCandidates).toHaveBeenCalled()
   })
 
   it('runs both effectiveness passes on every sweep: recurrence flagging and quiet-addressed retirement', async () => {

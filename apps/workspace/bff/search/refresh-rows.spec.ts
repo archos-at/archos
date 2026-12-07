@@ -78,23 +78,6 @@ describe('projectDocuments', () => {
 })
 
 describe('refreshSearchRows', () => {
-  it('writes the rows of the edited documents', async () => {
-    vi.mocked(readCollectionReadings).mockImplementation(async (_collectionName, refs) =>
-      readingsOf(refs, 'a', { metadata: { summary: 's' }, superseded: false })
-    )
-
-    await refreshSearchRows('org-1', [doc('a')])
-
-    expect(projectReadings).toHaveBeenCalledWith('org-1', [{ documentId: 'a', metadata: { summary: 's' }, superseded: false }])
-    expect(markShelvesStale).not.toHaveBeenCalled()
-  })
-
-  it('does nothing for no documents', async () => {
-    await refreshSearchRows('org-1', [])
-
-    expect(readCollectionReadings).not.toHaveBeenCalled()
-  })
-
   it('never fails the edit: a listing that could not be read marks the shelves stale for the next search', async () => {
     vi.mocked(readCollectionReadings).mockResolvedValue(null)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

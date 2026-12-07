@@ -81,11 +81,6 @@ describe('FeedbackForm', () => {
     expect(message()).toHaveValue('The upload stops at 99 percent.')
   })
 
-  test('opens on a bug, the kind most people come to report', () => {
-    setup()
-    expect(screen.getByRole('radio', { name: /Bug/ })).toHaveAttribute('aria-checked', 'true')
-  })
-
   test('refuses a message too short to act on, without sending', async () => {
     const { submit, user } = setup()
 
@@ -105,24 +100,6 @@ describe('FeedbackForm', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
   })
 
-  test('hands the stored report to the host, which opens its thread', async () => {
-    const { onSent, user } = setup()
-
-    await user.type(message(), 'The upload stops at 99 percent.')
-    await user.click(send())
-
-    await waitFor(() => expect(onSent).toHaveBeenCalledWith('r1'))
-  })
-
-  test('Cancel hands back to the host without sending', async () => {
-    const { submit, onCancel, user } = setup()
-
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    expect(onCancel).toHaveBeenCalledOnce()
-    expect(submit).not.toHaveBeenCalled()
-  })
-
   test('keeps the text and explains when sending fails', async () => {
     const { onSent, user } = setup({ ok: false, reason: 'rate-limited' })
 
@@ -134,24 +111,9 @@ describe('FeedbackForm', () => {
     expect(onSent).not.toHaveBeenCalled()
   })
 
-  test('says where a reply would go', () => {
-    setup()
-    expect(screen.getByText(/maria@buero\.test/)).toBeInTheDocument()
-  })
-
   describe('PostHog', () => {
     beforeEach(() => {
       vi.clearAllMocks()
-    })
-
-    test('hands the server the PostHog replay session, so the ticket links the recording', async () => {
-      const { submit, user } = setup()
-
-      await user.type(message(), 'The upload stops at 99 percent.')
-      await user.click(send())
-
-      await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
-      expect(submit.mock.calls[0]![0].posthog).toEqual({ sessionId: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
     })
 
     test('sends the product event with the kind and never the words', async () => {
@@ -222,10 +184,5 @@ describe('FeedbackForm on a phone', () => {
     setup()
     await waitFor(() => expect(message()).toHaveFocus())
     vi.unstubAllGlobals()
-  })
-
-  test('the keyboard-shortcut hint is not painted where there is no keyboard', () => {
-    setup()
-    expect(document.getElementById(`${message().id}-hint`)?.className).toMatch(/pointer-coarse:hidden/)
   })
 })

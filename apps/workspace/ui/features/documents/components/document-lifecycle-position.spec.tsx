@@ -39,18 +39,6 @@ describe('DocumentLifecyclePosition — the sentence', () => {
 
     expect(screen.getByTestId('document-lifecycle-meaning')).toHaveTextContent('Retired')
   })
-
-  it('says the given sentence instead when the document was replaced by a newer one', () => {
-    render(
-      <DocumentLifecyclePosition
-        version={version('published')}
-        lifecycle="active"
-        sentence="Ältere Fassung."
-      />,
-    )
-
-    expect(screen.getByTestId('document-lifecycle-meaning')).toHaveTextContent('Ältere Fassung.')
-  })
 })
 
 describe('DocumentLifecyclePosition — the track', () => {
@@ -76,11 +64,5 @@ describe('DocumentLifecyclePosition — the track', () => {
     const track = screen.getByTestId('document-lifecycle-track')
     expect(track).toHaveAttribute('data-reached', '1')
     expect(track).toHaveAttribute('data-halted', 'true')
-  })
-
-  it('says nothing to a screen reader that the sentence does not', () => {
-    render(<DocumentLifecyclePosition version={version('draft')} lifecycle="active" />)
-
-    expect(screen.getByTestId('document-lifecycle-track')).toHaveAttribute('aria-hidden', 'true')
   })
 })

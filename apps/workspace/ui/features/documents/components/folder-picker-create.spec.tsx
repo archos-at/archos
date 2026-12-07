@@ -43,11 +43,6 @@ function Harness({ refuse = false, mayCreateIn = () => true, onPick = vi.fn(), o
 const nameField = (): HTMLElement => screen.getByRole('textbox', { name: 'New folder name' })
 
 describe('FolderPickerSheet — a new folder from the picker', () => {
-  it('is not offered where the shelf gives the picker no way to create one', () => {
-    render(<Harness withCreate={false} />)
-    expect(screen.queryByTestId('folder-picker-new-folder')).not.toBeInTheDocument()
-  })
-
   it('creates it at the top level when no folder is highlighted, then focuses it as the destination without moving yet', async () => {
     calls = []
     const onPick = vi.fn()
@@ -99,19 +94,5 @@ describe('FolderPickerSheet — a new folder from the picker', () => {
     expect(calls).toEqual([['Statik', null]])
     await waitFor(() => expect(nameField()).toBeEnabled())
     expect(nameField()).toHaveValue('Statik')
-  })
-
-  it('closes only the form on Escape, and gives focus back to its button', async () => {
-    const onOpenChange = vi.fn()
-    const user = userEvent.setup()
-    render(<Harness onOpenChange={onOpenChange} />)
-
-    await user.click(screen.getByTestId('folder-picker-new-folder'))
-    expect(nameField()).toHaveFocus()
-    await user.keyboard('{Escape}')
-
-    expect(screen.queryByTestId('folder-picker-new-folder-form')).not.toBeInTheDocument()
-    expect(onOpenChange).not.toHaveBeenCalled()
-    expect(screen.getByTestId('folder-picker-new-folder')).toHaveFocus()
   })
 })

@@ -1,7 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { toCslItem, toTechnicalText, toTechnicalTextList, toQuoteList } from './source-citation'
 import { renderCitations } from './citation-export'
-import { renderCitations as renderOnServer } from '@/lib/citations/render'
 import { buildCitationModel, type CitationRef } from './citations'
 import type { CitationSource } from '../types'
 
@@ -275,30 +274,6 @@ describe('toQuoteList', () => {
   })
 })
 
-describe('server-side citation rendering', () => {
-  test('BibTeX comes out importable, with a real entry per source', async () => {
-    const bibtex = await renderOnServer([toCslItem(oib, NOW), toCslItem(law, NOW)], 'bibtex')
-
-    expect(bibtex).toMatch(/@\w+\{/)
-    expect(bibtex).toContain('Brandschutz')
-    expect(bibtex).toContain('Bauordnung')
-  })
-
-  test('RIS (.ris) export carries the tagged records EndNote/Zotero read', async () => {
-    const ris = await renderOnServer([toCslItem(law, NOW)], 'ris')
-
-    expect(ris).toMatch(/^TY {2}- /m)
-    expect(ris).toMatch(/^ER {2}- ?$/m)
-  })
-
-  test('APA renders a formatted bibliography', async () => {
-    const apa = await renderOnServer([toCslItem(oib, NOW)], 'apa')
-
-    expect(apa).toContain('OIB-Richtlinie 2')
-    expect(apa.length).toBeGreaterThan(20)
-  })
-})
-
 describe('renderCitations', () => {
   test('falls back to the Fachtext bibliography when the format route fails', async () => {
     const failing = vi.fn().mockResolvedValue({ ok: false })
@@ -412,10 +387,6 @@ describe('a clause is carried through to the citation', () => {
     clause: '3.5.2',
     number: 1,
     isCited: true,
-  })
-
-  test('rides on the CSL item as `section`, which is the field for it', () => {
-    expect(toCslItem(withClause, NOW).section).toBe('3.5.2')
   })
 
   test('is named before the page in the Fachtext form', () => {

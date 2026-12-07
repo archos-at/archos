@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { collectionDocumentsUrl, collectionFileRef, collectionFileUrl, purgeIngestedChunks } from './collection-file-ref'
+import { collectionFileRef, collectionFileUrl, purgeIngestedChunks } from './collection-file-ref'
 
 const row = {
   id: 'doc_7',
@@ -67,18 +67,6 @@ describe('collectionFileRef', () => {
 describe('the URL builders', () => {
   const ref = collectionFileRef({ ...row, authoredBy: 'user' })
   if (!ref) throw new Error('unreachable: the fixture row is human-authored')
-
-  it('builds the collection-level documents endpoint', () => {
-    expect(collectionDocumentsUrl('http://backend:8000', ref)).toBe(
-      'http://backend:8000/v1/collections/proj_abc/documents',
-    )
-  })
-
-  it('builds a per-file endpoint that names the document by its id', () => {
-    expect(collectionFileUrl('http://backend:8000', ref, '/visual-details')).toBe(
-      'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc_7/visual-details',
-    )
-  })
 
   it('tells two documents of one name in different folders apart, on every per-file endpoint', () => {
     const inDraft = collectionFileRef({ ...row, id: 'doc_entwurf', filename: 'Plan.pdf', authoredBy: 'user' })

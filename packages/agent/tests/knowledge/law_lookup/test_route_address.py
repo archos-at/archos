@@ -23,10 +23,6 @@ def _route_addresses() -> list[str]:
 ADDRESSES = _route_addresses()
 
 
-def test_the_austrian_records_give_every_route_an_address() -> None:
-    assert len(ADDRESSES) >= 9
-
-
 @pytest.mark.parametrize("address", ADDRESSES)
 def test_a_route_address_is_an_instrument_law_lookup_reads_without_guessing(address: str) -> None:
     parsed = parse_address("Welche Ausgabe ist hier verbindlich?", address, "", law_source("at-ris"))

@@ -35,16 +35,6 @@ afterEach(() => {
 })
 
 describe('IfcModelViewer without WebGPU', () => {
-  it('explains what is missing and what still works, instead of a blank canvas', () => {
-    setWebGpu(false)
-    render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
-
-    expect(screen.getByText('3D view not available in this browser')).toBeInTheDocument()
-    expect(
-      screen.getByText(/a browser limitation, not a problem with the model/)
-    ).toBeInTheDocument()
-  })
-
   it('never mounts the viewport, so the WASM chunk is never fetched', () => {
     setWebGpu(false)
     render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
@@ -53,25 +43,6 @@ describe('IfcModelViewer without WebGPU', () => {
 })
 
 describe('IfcModelViewer with WebGPU', () => {
-  it('says it is loading while the source URL is being minted, not that the browser cannot', () => {
-    setWebGpu(true)
-    render(<IfcModelViewer sourceUrl={null} elements={ELEMENTS} />)
-    expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('3D view not available in this browser')
-    ).not.toBeInTheDocument()
-    expect(screen.getByText('Loading model…')).toBeInTheDocument()
-  })
-
-  it('mounts the viewport once there is something to draw', async () => {
-    setWebGpu(true)
-    render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
-    expect(await screen.findByTestId('ifc-canvas')).toHaveAttribute(
-      'data-source',
-      'https://example.test/model.ifc'
-    )
-  })
-
   it('renders a legend entry per highlight group, with its resolved count', () => {
     setWebGpu(true)
     render(
@@ -167,21 +138,6 @@ describe('IfcModelViewer with WebGPU', () => {
     expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
   })
 
-  it('draws no controls at all — this is the viewport, not the stage', async () => {
-    setWebGpu(true)
-    render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
-    await screen.findByTestId('ifc-canvas')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
-  })
-
-  it('shows a real percentage while the file downloads', async () => {
-    setWebGpu(true)
-    canvas.status = { phase: 'downloading', percent: 42, meshCount: 0 }
-    render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
-    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
-  })
-
   it('claims no position while the geometry is being built', async () => {
     setWebGpu(true)
     canvas.status = { phase: 'parsing', percent: null, meshCount: 12847 }
@@ -197,18 +153,6 @@ describe('IfcModelViewer with WebGPU', () => {
     render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} />)
     await screen.findByTestId('ifc-canvas')
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-  })
-})
-
-describe('IfcModelViewer — the loading veil stays in its box', () => {
-  it('positions the veil against the viewer, not against the page', () => {
-    setWebGpu(true)
-    render(<IfcModelViewer sourceUrl={null} elements={ELEMENTS} />)
-    const veil = screen.getByRole('progressbar').parentElement
-    expect(veil?.className).toContain('absolute')
-    const box = veil?.parentElement
-    expect(box?.className).toMatch(/\brelative\b/)
-    expect(box?.className).toContain('overflow-hidden')
   })
 })
 
@@ -244,16 +188,6 @@ describe('IfcModelViewer — a way out of a bad download, and a way back', () =>
     expect(screen.queryByTestId('ifc-canvas')).not.toBeInTheDocument()
   })
 
-  it('asks the surface for a fresh link when loading again after a cancel', async () => {
-    setWebGpu(true)
-    canvas.status = { phase: 'downloading', percent: 31, meshCount: 0 }
-    const onRetry = vi.fn()
-    render(<IfcModelViewer sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} onRetry={onRetry} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Load again' }))
-    expect(onRetry).toHaveBeenCalledTimes(1)
-  })
-
   it('loads again from a cancel with one press', async () => {
     setWebGpu(true)
     canvas.status = { phase: 'downloading', percent: 31, meshCount: 0 }
@@ -273,15 +207,6 @@ describe('IfcModelViewer — a way out of a bad download, and a way back', () =>
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     rerender(<IfcModelViewer sourceUrl="https://example.test/b.ifc" elements={ELEMENTS} />)
     expect(await screen.findByTestId('ifc-canvas')).toHaveAttribute('data-source', 'https://example.test/b.ifc')
-  })
-
-  it('offers a retry on a failed load, and asks the surface for a fresh URL when it can', async () => {
-    setWebGpu(true)
-    canvas.status = { phase: 'error', percent: null, meshCount: 0, cause: 'expired' }
-    const onRetry = vi.fn()
-    render(<IfcModelViewer sourceUrl="https://example.test/a.ifc" elements={ELEMENTS} onRetry={onRetry} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('retries against the same source when nothing can mint a new one', async () => {

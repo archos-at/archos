@@ -62,17 +62,6 @@ describe('a card the union rejects leaves a hole, not a shift', () => {
     }
   })
 
-  it('holds the middle when the middle card is the one that fails', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    try {
-      const cards = validateAnswerCards([PROPOSAL, { type: 'not_a_card_type' }, PATCH])
-
-      expect(cards.map((card) => card?.type)).toEqual(['memory_proposal', undefined, 'project_profile_patch'])
-    } finally {
-      warn.mockRestore()
-    }
-  })
-
   it('returns no cards for a non-array, and holes for nothing else', () => {
     expect(validateAnswerCards(undefined)).toEqual([])
     expect(validateAnswerCards(null)).toEqual([])

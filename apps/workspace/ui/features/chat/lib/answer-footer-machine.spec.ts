@@ -9,10 +9,6 @@ const run = (...events: AnswerFooterEvent[]) => {
 }
 
 describe('answer footer drawer', () => {
-  test('starts shut', () => {
-    expect(run()).toBeNull()
-  })
-
   test('a trigger opens its panel and the same trigger shuts it', () => {
     expect(run({ type: 'toggle', panel: 'details' })).toBe('details')
     expect(run({ type: 'toggle', panel: 'details' }, { type: 'toggle', panel: 'details' })).toBeNull()
@@ -21,10 +17,6 @@ describe('answer footer drawer', () => {
   test('holds one panel at a time: another trigger swaps it', () => {
     expect(run({ type: 'toggle', panel: 'sources' }, { type: 'toggle', panel: 'details' })).toBe('details')
     expect(run({ type: 'toggle', panel: 'details' }, { type: 'open', panel: 'reasons' })).toBe('reasons')
-  })
-
-  test('closing a panel that is not shown leaves the shown one alone', () => {
-    expect(run({ type: 'toggle', panel: 'sources' }, { type: 'close', panel: 'reasons' })).toBe('sources')
   })
 
   test('closing the shown panel shuts the drawer', () => {

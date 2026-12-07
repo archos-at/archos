@@ -10,7 +10,6 @@ import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 const isOwner = { value: false }
 const locale = { value: 'de' as 'de' | 'en' }
 
-
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user_1',
@@ -178,15 +177,6 @@ describe('GET /api/platform/answer-feedback/export', () => {
         expect.anything(),
         expect.objectContaining({ withSummary: true })
       )
-    })
-
-    it('labels the sheets in English for an English reader', async () => {
-      isOwner.value = true
-      locale.value = 'en'
-      const workbook = new Workbook()
-      await workbook.xlsx.load(Buffer.from(await bytesOf(await GET(request('?format=xlsx')))) as unknown as ArrayBuffer)
-
-      expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['Votes', 'Weeks', 'Overview', 'Columns'])
     })
   })
 

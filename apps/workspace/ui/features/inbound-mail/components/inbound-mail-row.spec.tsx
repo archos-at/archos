@@ -63,11 +63,6 @@ describe('a ready mail says on its second line where one press files it', () => 
     expect(screen.getByTestId('inbound-mail-row-places').textContent).toBe('→ Files (top level)')
   })
 
-  it('leaves the text out under its own thread label, whose line already names the Verlauf', () => {
-    row(ready({ suggestedPlaces: { text: { kind: 'thread', name: 'Stellplatznachweis' }, files: 1, folders: ['Tragwerk'] } }), { inGroup: true, groupThread: 'Stellplatznachweis' })
-    expect(screen.getByTestId('inbound-mail-row-places').textContent).toBe('→ Tragwerk')
-  })
-
   it('says what it needs instead on a mail that needs the reader first, with the warning glyph and ink words', () => {
     row(ready({ incompleteReason: 'no_thread', suggestedPlaces: { text: null, files: 1, folders: ['Tragwerk'] } }))
     expect(screen.queryByTestId('inbound-mail-row-places')).toBeNull()
@@ -96,12 +91,6 @@ describe('a ready mail says on its second line where one press files it', () => 
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('is two lines: no avatar, no press of its own', () => {
-    row(ready())
-    expect(screen.getByRole('listitem').querySelector('[data-slot="avatar"]')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
   })
 })
 

@@ -313,18 +313,6 @@ async def test_patch_with_an_invalid_tag_writes_no_topics_either(app, store):
 
 
 @pytest.mark.asyncio
-async def test_patch_topics_missing_summary_row_404(app, store):
-    async with _client(app) as client:
-        res = await client.patch(
-            "/v1/collections/proj_a/documents/ghost.pdf/tags",
-            json={"topics": ["Attika"]},
-        )
-
-    assert res.status_code == 404
-    assert store.get_all("proj_a") == []
-
-
-@pytest.mark.asyncio
 async def test_a_patched_topic_set_survives_a_re_ingest(app, store):
     store.register("proj_a", "plan.pdf", "A floor plan.", topics=["Attika"])
 

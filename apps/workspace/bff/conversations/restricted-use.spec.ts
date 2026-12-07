@@ -7,7 +7,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { AccessFolder, FolderClearance } from '@/lib/authz/folder-access'
 import type { ConversationAudienceRow } from './restricted-use-repository'
 
-
 const COLLECTION = 'proj_alpha'
 const VERTRAEGE_ID = '01234567-89ab-4cde-8f01-23456789abcd'
 const PERSONAL_ID = 'ba987654-3210-4cde-8f01-23456789abcd'
@@ -255,10 +254,6 @@ describe('admitRestrictedUse — the record of use, by source folder', () => {
 })
 
 describe('recordedRestrictedFolders — judged at read time', () => {
-  it('is empty for a chat that drew on nothing', async () => {
-    expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([])
-  })
-
   it('drops a folder since opened to every member: loosening opens what was derived from it', async () => {
     state.recorded = [VERTRAEGE_ID, OPENED_ID]
     expect(await recordedRestrictedFolders(CONV, ORG)).toEqual([VERTRAEGE_ID])

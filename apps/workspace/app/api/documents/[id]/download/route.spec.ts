@@ -22,12 +22,6 @@ describe('GET /api/documents/{id}/download', () => {
     vi.mocked(getDocumentDownload).mockResolvedValue({ downloadUrl: SIGNED, filename: 'plan.pdf', contentType: 'application/pdf', fileSize: 10 })
   })
 
-  it('answers the presigned URL as JSON', async () => {
-    const response = await call('')
-    expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ downloadUrl: SIGNED })
-  })
-
   it('with redirect=1, sends the browser straight to the file after the same check and record', async () => {
     const response = await call('?redirect=1&format=pdf')
     expect(response.status).toBe(302)

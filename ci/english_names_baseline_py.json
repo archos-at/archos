@@ -7,7 +7,6 @@
   "packages/agent/src/agent/tools/bim/query_build.py": 3,
   "packages/agent/tests/common/test_citation_pipeline_contract.py": 4,
   "packages/agent/tests/common/test_key_cited_links.py": 3,
-  "packages/agent/tests/common/test_norm_registry.py": 1,
   "packages/agent/tests/common/test_turn_status.py": 1,
   "packages/agent/tests/core/test_retrieval_ledger.py": 3,
   "packages/ifc-spatial-py/tests/test_fire.py": 5,

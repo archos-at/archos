@@ -171,14 +171,6 @@ describe.skipIf(!url)('BIM queries against live Postgres: overview and element f
     expect(classified.total).toBe(2)
   })
 
-  it('reads one element in full by GlobalId', async () => {
-    const result = await run({ op: 'element', globalId: '0GridFixture00Wall0001' })
-    expect(result.element?.name).toBe('Aussenwand Nord')
-    expect(result.element?.properties['Pset_WallCommon']).toMatchObject({ FireRating: 'REI 90' })
-    expect(result.element?.quantities['Qto_WallBaseQuantities']).toMatchObject({ NetSideArea: 24.5 })
-    expect(result.element?.materials).toEqual(['Stahlbeton', 'Waermedaemmung EPS', 'Aussenputz'])
-  })
-
   it('reports an exact total below the ceiling', async () => {
     const result = await run({ op: 'elements', filter: { ifcTypes: ['IfcWall'] }, limit: 25, offset: 0 })
 

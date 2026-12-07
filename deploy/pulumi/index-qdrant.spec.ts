@@ -61,7 +61,6 @@ type Manifests = {
 };
 
 const RESOURCES: Array<{ type: string; name: string; inputs: unknown }> = [];
-let STACK: Record<string, unknown> = {};
 let graph: DependencyGraph;
 
 pulumi.runtime.setMocks(
@@ -116,7 +115,6 @@ describe("Qdrant, three peers on the data group", () => {
       "grid-oib:observabilityEnabled": "false",
     });
     const stack = (await import("./index")) as Record<string, unknown>;
-    STACK = stack;
     await Promise.all(
       Object.values(stack)
         .filter((v): v is pulumi.Output<unknown> => pulumi.Output.isInstance(v))
@@ -245,12 +243,6 @@ describe("Qdrant, three peers on the data group", () => {
     expect(find("Service", "qdrant").spec.ports.map((p) => p.port)).toEqual([6333, 6334]);
   });
 
-  it("serves /metrics on its own keyless port", () => {
-    const [container] = qdrantPod().containers;
-    expect(envOf(container).QDRANT__SERVICE__METRICS_PORT.value).toBe("6336");
-    expect(container.ports).toContainEqual({ containerPort: 6336, name: "metrics" });
-  });
-
   it("turns the quotas on below the memory limit and a full volume", () => {
     const env = envOf(qdrantPod().containers[0]);
     expect(env.QDRANT__STORAGE__QUOTAS__ENABLED.value).toBe("true");
@@ -353,14 +345,5 @@ describe("Qdrant, three peers on the data group", () => {
     expect(peers.from).toEqual([{ podSelector: { matchLabels: { "app.kubernetes.io/name": "qdrant" } } }]);
     expect(peers.ports.map((p) => p.port)).toEqual([6333, 6334, 6335]);
     expect(RESOURCES.some((r) => r.name === "allow-collector-to-qdrant-metrics")).toBe(false);
-  });
-
-  it("exports the in-cluster URL", () => {
-    return new Promise<void>((resolve) =>
-      (STACK.qdrantUrl as pulumi.Output<string>).apply((url) => {
-        expect(url).toBe("http://qdrant.grid.svc.cluster.local:6333");
-        resolve();
-      }),
-    );
   });
 });

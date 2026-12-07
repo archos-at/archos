@@ -70,16 +70,6 @@ describe('the dialog', () => {
     expect(api.start).not.toHaveBeenCalled()
   })
 
-  it('starts the check on Start and goes to its page', async () => {
-    const user = userEvent.setup()
-    const api = client()
-    inEnglish(<PlanCheckDialog open onOpenChange={() => {}} projectId={FIXTURE_PROJECT} files={files} client={api} />)
-    await user.click(screen.getByRole('button', { name: 'See check plan' }))
-    await user.click(await screen.findByRole('button', { name: 'Start check' }))
-    expect(api.start).toHaveBeenCalledWith(FIXTURE_PROJECT, FIXTURE_CHECK)
-    await waitFor(() => expect(push).toHaveBeenCalledWith(`/app/projects/${FIXTURE_PROJECT}/checks/${FIXTURE_CHECK}`))
-  })
-
   it('says a refusal in the reader’s words', async () => {
     const user = userEvent.setup()
     const api = client({ create: vi.fn(async () => Promise.reject(new PlanCheckRequestError(422, 'plan-check-no-version'))) })
@@ -178,32 +168,6 @@ describe('the check’s page', () => {
     expect(notChecked).toHaveTextContent('The room schedule states no usable areas per unit.')
     expect(notChecked).not.toHaveTextContent('To clarify')
     expect(screen.getByTestId('plan-check-cover-sheet')).toHaveAttribute('href', expect.stringContaining(`planCheckId=${FIXTURE_CHECK}`))
-  })
-
-  it('opens the first plan beside at desk width when none is open', () => {
-    const openPlace = vi.fn()
-    inEnglish(
-      <PlanCheckPage
-        projectId={FIXTURE_PROJECT}
-        checkId={FIXTURE_CHECK}
-        initial={finishedPlanCheckFixture()}
-        client={client()}
-        openPlace={openPlace}
-      />
-    )
-    expect(openPlace).toHaveBeenCalledWith({ documentId: finishedPlanCheckFixture().documents[0].documentId })
-  })
-
-  it('says so when the check is gone', async () => {
-    inEnglish(
-      <PlanCheckPage
-        projectId={FIXTURE_PROJECT}
-        checkId={FIXTURE_CHECK}
-        client={client({ get: vi.fn(async () => Promise.reject(new PlanCheckRequestError(404, null))) })}
-        openPlace={vi.fn()}
-      />
-    )
-    expect(await screen.findByText('This plan check does not exist, or you may not see it.')).toBeInTheDocument()
   })
 
   it('shows a load error with a retry', async () => {

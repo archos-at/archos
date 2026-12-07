@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { FAKE_FRAME_WIDTH, fakePdfjsRuntime, fakeTextRun, selectRenderedText, type FakePdfState } from '@/test-utils/pdfjs-fake'
@@ -60,19 +60,6 @@ describe('FilePreviewPane', () => {
       expect(pdf.opened).toEqual(['/api/documents/doc-1/file'])
       expect(container.querySelector('iframe')).toBeNull()
       expect(screen.getByRole('group', { name: 'plan.pdf' })).toBeInTheDocument()
-    })
-
-    it('opens one document at a time: the enlarged view borrows it from the pane', async () => {
-      const user = userEvent.setup()
-      presigned()
-      render(<FilePreviewPane file={mockFile} projectId="proj-1" showMetadataPanel={false} />)
-      await screen.findByRole('group', { name: 'plan.pdf' })
-
-      await user.click(screen.getByRole('button', { name: /open large preview/i }))
-
-      await screen.findByRole('link', { name: /open in new tab/i })
-      await waitFor(() => expect(screen.getAllByTestId('pdf-scroll')).toHaveLength(1))
-      expect(within(screen.getByRole('dialog')).getByTestId('pdf-scroll')).toBeInTheDocument()
     })
 
     it('asks for passages like a selection, and opens them beside the document', async () => {

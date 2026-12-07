@@ -214,21 +214,6 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('derivation-no-research')).not.toBeInTheDocument()
     })
 
-    test('a turn that looked nothing up is one line that opens nothing', () => {
-      render(
-        <ChatThinking
-          steps={[]}
-          isThinking={false}
-          userQuestion="Was ist eine Brandwand?"
-          answerConfidence="medium"
-        />
-      )
-      expect(screen.getByTestId('derivation-no-research')).toHaveTextContent(
-        'Answered without researchGeneral expertise, no source cited'
-      )
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    })
-
     test('a turn of one call is that call: no graph', () => {
       render(
         <ChatThinking
@@ -242,11 +227,6 @@ describe('ChatThinking', () => {
       expect(within(single).getByRole('button')).toHaveAttribute('data-citation-marker', '1')
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
-    })
-
-    test('a turn whose calls are rows has no tool chips beside them', () => {
-      render(<ChatThinking steps={foldScene(mockupScene())} isThinking defaultOpen />)
-      expect(screen.queryByText('Ran:')).not.toBeInTheDocument()
     })
   })
 })

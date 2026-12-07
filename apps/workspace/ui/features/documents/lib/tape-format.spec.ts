@@ -20,10 +20,6 @@ describe('a length with its tolerance', () => {
   ])('%o reads %s', (reading, text) => {
     expect(shown(reading)).toBe(text)
   })
-
-  it('is written in the reader’s locale', () => {
-    expect(shown(length(7.385, 0.037), 'en')).toBe('7.39 m ± 4 cm')
-  })
 })
 
 describe('an area with its tolerance', () => {

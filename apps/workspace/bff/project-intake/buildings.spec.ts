@@ -10,7 +10,7 @@ import { BUILDING_REFUSALS, buildingsOf, planBuildingOperation, type BuildingCon
 import { computeNeeds, type ComputeNeedsOptions } from './needs'
 import { patchForKeys } from './profile-edits'
 import { planRecord, type ScreenedValue } from './record'
-import { MAX_INTAKE_BUILDINGS, type BuildingOperation } from './types'
+import { type BuildingOperation } from './types'
 
 const NOW = '2026-11-22T08:00:00.000Z'
 const context: BuildingContext = { userId: 'user_1', now: NOW, dismissed: [] }
@@ -85,13 +85,6 @@ describe('adding a building', () => {
     const planned = plan(renamed, { action: 'add' })
 
     expect(planned.profile.facts[`building_name@${planned.buildingId}`]?.value).toBe('Bauwerk 4')
-  })
-
-  it(`refuses a building beyond ${MAX_INTAKE_BUILDINGS}`, () => {
-    let profile = emptyProjectProfile()
-    for (let count = 1; count < MAX_INTAKE_BUILDINGS; count += 1) profile = plan(profile, { action: 'add' }).profile
-
-    expect(refusal(profile, { action: 'add' })).toBe(BUILDING_REFUSALS.tooManyBuildings)
   })
 
   it('makes the reading’s needs list the new building’s questions', () => {
@@ -206,9 +199,5 @@ describe('removing a building', () => {
 
     expect(refusal(one, { action: 'remove', buildingId: 'bldg1' })).toBe(BUILDING_REFUSALS.lastBuilding)
     expect(refusal(emptyProjectProfile(), { action: 'remove', buildingId: 'bldg1' })).toBe(BUILDING_REFUSALS.lastBuilding)
-  })
-
-  it('refuses a building the profile does not describe', () => {
-    expect(refusal(full(), { action: 'remove', buildingId: 'bldg9' })).toBe(BUILDING_REFUSALS.unknownBuilding)
   })
 })

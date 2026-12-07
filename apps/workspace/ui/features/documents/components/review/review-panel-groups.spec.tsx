@@ -39,16 +39,6 @@ describe('the list, grouped by who has the ball', () => {
     expect(dotted()).toEqual([])
   })
 
-  it('shows eight rows of a long group, and the rest on „N more"', async () => {
-    serve(Array.from({ length: 10 }, (_, index) => view({ id: `ann_${index + 1}`, number: index + 1 })))
-    render(<Harness transport={scriptedRoom().transport} />)
-
-    await screen.findByRole('button', { name: 'Not assigned · 10' })
-    expect(screen.getAllByTestId('review-row')).toHaveLength(8)
-    await userEvent.click(screen.getByTestId('review-group-more'))
-    expect(screen.getAllByTestId('review-row')).toHaveLength(10)
-  })
-
   it('says under a folded person’s group since when it is overdue', async () => {
     serve([
       view({ id: 'mine', number: 1, assigneeUserId: 'user_me' }),

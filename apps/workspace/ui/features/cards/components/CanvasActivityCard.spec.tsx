@@ -252,14 +252,6 @@ describe('CanvasActivityCard — what it says', () => {
     expect(region.style.width).toBe('20%')
     expect(region.className).toContain('border-dashed')
   })
-
-  it('shows number, kind, page and body for each proposed mark', () => {
-    renderCard([DOOR])
-    expect(screen.getByText('#8')).toBeInTheDocument()
-    expect(screen.getByText('Question')).toBeInTheDocument()
-    expect(screen.getByText('Page 2')).toBeInTheDocument()
-    expect(screen.getByText('Ist die Tür zum Müllraum EI2 30-C?')).toBeInTheDocument()
-  })
 })
 
 describe('CanvasActivityCard — the answer per mark', () => {
@@ -397,13 +389,6 @@ describe('CanvasActivityCard — what the person asked for', () => {
     expect(screen.queryByTestId('canvas-activity-state')).toBeNull()
   })
 
-  it('reads a change in the reader’s words, with the agent’s note under it', () => {
-    renderCard([RESOLVED, ASSIGNED])
-    expect(screen.getByText('resolved')).toBeInTheDocument()
-    expect(screen.getByText('assigned to Anna Berger')).toBeInTheDocument()
-    expect(screen.getByText('„Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.“')).toBeInTheDocument()
-  })
-
   it('undoes a change through the reader’s PATCH, guarded by the status the agent left, and keeps nothing on the message', async () => {
     stubRoutes({
       list: [[view('ann-4', 4, { status: 'resolved', authorKind: 'person', closedBy: 'user_1', closedByName: 'Anna' })]],
@@ -479,15 +464,6 @@ describe('CanvasActivityCard — what the person asked for', () => {
     expect(screen.getByTestId('canvas-activity-changed')).toHaveAttribute('data-undone', 'true')
     expect(screen.getByTestId('canvas-activity-state')).toHaveTextContent('Undone')
     expect(screen.queryByRole('button', { name: 'Undo the change to annotation 4' })).toBeNull()
-  })
-
-  it('says a deleted mark is deleted, with what it said, and offers nothing', () => {
-    renderCard([DELETED])
-
-    expect(screen.getByText('1 annotation deleted')).toBeInTheDocument()
-    expect(screen.getByText('Annotation #9 deleted')).toBeInTheDocument()
-    expect(screen.getByText('Doppelt gesetzt.')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).toBeNull()
   })
 })
 

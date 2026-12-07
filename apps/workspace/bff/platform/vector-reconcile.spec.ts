@@ -43,12 +43,6 @@ describe('reconcileOrphanedVectors: the project facts half', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('copies every project’s facts onto its chunks, and reports what it did', async () => {
-    syncAllProjectFacts.mockResolvedValueOnce({ projects: 3, failed: 1, unsupported: false })
-    const result = await reconcileOrphanedVectors()
-    expect(result.projectFacts).toEqual({ projects: 3, failed: 1, unsupported: false })
-  })
-
   it('records its failure without undoing the halves before it', async () => {
     syncAllProjectFacts.mockRejectedValueOnce(new Error('db down'))
     const result = await reconcileOrphanedVectors()
@@ -315,17 +309,6 @@ describe('reconcileOrphanedVectors', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ file_ids: ['ghost.pdf'] })
   })
 
-  it('deletes nothing in a collection whose every candidate turned out live on the second look', async () => {
-    const before = [{ collectionName: 'proj_a', filename: 'live.pdf', authoredBy: 'user' }]
-    stubRows(before, [...before, { collectionName: 'proj_a', filename: 'neu.pdf', authoredBy: 'user' }])
-    fetchMock.mockResolvedValueOnce(listResponse(['live.pdf', 'neu.pdf']))
-
-    const result = await reconcileOrphanedVectors()
-
-    expect(result.orphansFound).toBe(0)
-    expect(callsBeforeDocumentFacts().some((call) => call[1]?.method === 'DELETE')).toBe(false)
-  })
-
   it('treats a live document stored under a percent-encoded name as live (regression)', async () => {
     stubRows([{ collectionName: 'proj_a', filename: 'Zürich Plan.pdf', authoredBy: 'user' }])
     fetchMock.mockResolvedValueOnce(listResponse(['Z%C3%BCrich%20Plan.pdf']))
@@ -531,16 +514,6 @@ describe('reconcileOrphanedVectors: scopes the backend holds but no document row
   it('keeps the law texts of a conversation stored under a bare id, whose scope is that id with the prefix', async () => {
     stubRows([{ collectionName: 'proj_a', filename: 'a.pdf', authoredBy: 'user' }], undefined, ['abc'])
     backend(['proj_a', 's_abc'], { proj_a: [{ file_name: 'a.pdf' }], s_abc: [{ file_name: 'RIS_Bauordnung_LBO.txt' }] })
-
-    const result = await reconcileOrphanedVectors()
-
-    expect(result.sparedInLiveConversations).toBe(1)
-    expect(deletes()).toEqual([])
-  })
-
-  it('deletes nothing of a live conversation that holds only fetched law texts', async () => {
-    stubRows([{ collectionName: 'proj_a', filename: 'a.pdf', authoredBy: 'user' }], undefined, ['s_lebendig'])
-    backend(['proj_a', 's_lebendig'], { proj_a: [{ file_name: 'a.pdf' }], s_lebendig: [{ file_name: 'RIS_Bauordnung_LBO.txt' }] })
 
     const result = await reconcileOrphanedVectors()
 

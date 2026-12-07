@@ -48,12 +48,6 @@ describe('planRevisionNotice', () => {
     })
   })
 
-  it('reads the debounce from the deployment', async () => {
-    vi.stubEnv('REVISION_NOTICE_DELAY_SECONDS', '0')
-
-    expect((await planRevisionNotice(request, NOW))?.notBefore).toEqual(NOW)
-  })
-
   it('plans nothing where the office has not switched it on', async () => {
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
 

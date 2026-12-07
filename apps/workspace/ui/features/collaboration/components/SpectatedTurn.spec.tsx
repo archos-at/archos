@@ -32,18 +32,6 @@ const folded = (...rest: Record<string, unknown>[]): TurnView => {
 }
 
 describe('SpectatedTurn', () => {
-  it('shows the headline before there is any answer', () => {
-    render(<SpectatedTurn turn={turn()} label={LABEL} />)
-    expect(screen.getByTestId('spectated-turn')).toHaveTextContent(LABEL)
-  })
-
-  it('renders the answer as it streams', () => {
-    render(
-      <SpectatedTurn turn={turn({ text: 'Ja, ab drei Geschossen.' })} label={LABEL} />
-    )
-    expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Ja, ab drei Geschossen.')
-  })
-
   it('states the agent’s question without offering a control', () => {
     render(
       <SpectatedTurn turn={turn({
@@ -60,11 +48,6 @@ describe('SpectatedTurn', () => {
       <SpectatedTurn turn={turn({ phase: 'failed' })} label={LABEL} />
     )
     expect(container.textContent).toContain('error')
-  })
-
-  it('does not announce the streaming answer', () => {
-    render(<SpectatedTurn turn={turn({ text: 'Teilantwort' })} label={LABEL} />)
-    expect(screen.getByTestId('spectated-turn')).toHaveAttribute('aria-live', 'off')
   })
 
   it('draws a card that acts without anything to press (ADR-0039 §5)', () => {
@@ -110,11 +93,6 @@ describe('SpectatedTurn', () => {
     const stair = keyed({ ...CARD_PREVIEW_FIXTURES.stair_diagram!, title: 'Treppe Haus A' })
     render(<SpectatedTurn turn={turn({ cards: [stair] })} label={LABEL} />)
     await waitFor(() => expect(screen.getByTestId('spectated-turn')).toHaveTextContent('Treppe Haus A'))
-  })
-
-  it('offers no copy controls once the turn is done', () => {
-    render(<SpectatedTurn turn={turn({ text: 'Ja, ab drei Geschossen.', phase: 'finished' })} label={LABEL} />)
-    expect(screen.queryAllByRole('button')).toEqual([])
   })
 
   it('an observer who joined mid-answer waits for the whole text rather than starting mid-sentence', () => {

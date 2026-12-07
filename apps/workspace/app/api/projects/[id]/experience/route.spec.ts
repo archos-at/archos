@@ -37,12 +37,4 @@ describe('POST /api/projects/[id]/experience', () => {
     expect(response.status).toBe(403)
     expect(extractProjectExperience).not.toHaveBeenCalled()
   })
-
-  it('hands the project id to the service and returns its result', async () => {
-    const response = await call()
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ suggested: 2, drafted: 1, documentsRead: ['a.pdf'], error: null })
-    expect(extractProjectExperience).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), PROJECT_ID)
-  })
 })

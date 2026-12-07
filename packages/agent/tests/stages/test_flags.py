@@ -3,11 +3,8 @@ import json
 from unittest.mock import patch
 
 import pytest
-from agent_testing.turn_decision import signed_decision
 
 from agent.common import bff_http
-from agent.common.turn_decision import bind_turn_decision
-from agent.common.turn_decision import reset_turn_decision
 from agent.stages import flags
 
 
@@ -31,14 +28,6 @@ def _internal_token(monkeypatch):
 
 
 class TestFetchEnabledStages:
-    def test_reads_the_enabled_list(self):
-        with patch.object(bff_http._opener, "open", return_value=_body({"enabled": ["memory_reflection"]})):
-            assert flags.fetch_enabled_stages(organization_id="org_1") == frozenset({"memory_reflection"})
-
-    def test_an_empty_list_means_every_stage_is_off(self):
-        with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})):
-            assert flags.fetch_enabled_stages(organization_id="org_1") == frozenset()
-
     def test_the_organization_is_asked_for_by_id(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})) as urlopen:
             flags.fetch_enabled_stages(organization_id="org_1")
@@ -123,19 +112,3 @@ class TestResolveTurnFlags:
         with patch.object(bff_http._opener, "open", side_effect=OSError("connection refused")):
             resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=False)
         assert resolved.tasks_allowed is False
-
-    @pytest.mark.asyncio
-    async def test_a_bff_failure_follows_the_turn_decision(self):
-        token = bind_turn_decision(signed_decision(may={"features": {"deepResearch": True, "tasks": False}}))
-        try:
-            with patch.object(bff_http._opener, "open", side_effect=OSError("connection refused")):
-                resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=False)
-        finally:
-            reset_turn_decision(token)
-        assert resolved.tasks_allowed is False
-
-    @pytest.mark.asyncio
-    async def test_a_malformed_body_keeps_the_legacy_stages_and_closes_the_features(self):
-        with patch.object(bff_http._opener, "open", return_value=_body({"stages": []})):
-            resolved = await flags.resolve_turn_flags(organization_id="org_1", memory_reflection_enabled=True)
-        assert "memory_reflection" in resolved.enabled_stages

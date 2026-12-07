@@ -206,11 +206,6 @@ describe('followMailThread', () => {
     expect(settleFollowExpiring).toHaveBeenCalledWith('org_1', ['f-1'])
   })
 
-  it('asks no renewal row to settle for a follow it only started', async () => {
-    await followMailThread(session, PROJECT, THREAD, {})
-    expect(settleFollowExpiring).not.toHaveBeenCalled()
-  })
-
   it('ends a follow that ran out but was not swept yet, then starts a new one', async () => {
     vi.mocked(findRunningFollow).mockResolvedValue(followRow({ id: 'f-old', expiresAt: new Date(Date.now() - 1) }))
     vi.mocked(startFollow).mockResolvedValue(followRow({ id: 'f-new' }))

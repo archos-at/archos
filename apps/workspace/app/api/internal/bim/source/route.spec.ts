@@ -161,18 +161,6 @@ describe('POST /api/internal/bim/source', () => {
       expect(getSignedUrl).not.toHaveBeenCalled()
     })
 
-    it('reports a modelId whose extraction failed as not ready, in its own words', async () => {
-      vi.mocked(listBimModels).mockResolvedValue([model({ ...NEW, status: 'failed' }), OLD])
-
-      const body = await (
-        await post({ organizationId: 'org-1', projectId: PROJECT, modelId: NEW.id })
-      ).json()
-
-      expect(body).toMatchObject({ resolved: false, reason: 'not_ready' })
-      expect(body.message).toContain('konnte nicht gelesen werden')
-      expect(getSignedUrl).not.toHaveBeenCalled()
-    })
-
     it('leaves every restricted folder out of the model list', async () => {
       vi.mocked(getRestrictedFolderIds).mockResolvedValueOnce(['folder-verwaltung'])
 

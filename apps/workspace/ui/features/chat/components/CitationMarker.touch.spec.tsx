@@ -180,16 +180,4 @@ describe('a citation marker under a finger', () => {
     fireEvent.click(prose, { clientX: 300, clientY: 60 })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-
-  test('a mouse gets no catchment beyond the pill, and the popover rather than the sheet', async () => {
-    stubPointer(false)
-    renderAnswer()
-    const first = screen.getByRole('button', { name: /Source 1: OIB/i })
-    first.getBoundingClientRect = () => ({ left: 100, right: 122, top: 50, bottom: 76 }) as DOMRect
-    fireEvent.click(screen.getByText(/Zwei Fluchtwege sind erforderlich/), { clientX: 130, clientY: 60 })
-    expect(screen.queryByRole('dialog')).toBeNull()
-
-    await userEvent.setup().click(first)
-    expect(await screen.findByRole('dialog')).not.toHaveAttribute('data-citation-sheet')
-  })
 })

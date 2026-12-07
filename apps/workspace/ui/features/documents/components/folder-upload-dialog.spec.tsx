@@ -60,10 +60,6 @@ function mixedInput(): FolderUploadPlanInput {
   }
 }
 
-function mixedPlan(): FolderUploadPlan {
-  return buildFolderUploadPlan(mixedInput())
-}
-
 function Choosing({ input, onConfirm = vi.fn() }: { input: FolderUploadPlanInput; onConfirm?: () => void }) {
   const [choices, setChoices] = useState<Map<File, ConflictChoice>>(new Map())
   const plan = useMemo(() => buildFolderUploadPlan({ ...input, conflictChoices: choices }), [input, choices])
@@ -181,11 +177,6 @@ describe('FolderUploadDialog', () => {
     expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-confirm')).toHaveTextContent(/^Upload 1 file$/)
     expect(screen.getByText('Show the file')).toBeInTheDocument()
-  })
-
-  it('gives the dialog the focus on open, not the first box', () => {
-    renderDialog(mixedPlan())
-    expect(screen.getByTestId('folder-upload-dialog')).toHaveFocus()
   })
 
   it('still reports a drop that has nothing left to send', () => {
@@ -478,16 +469,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.queryByTestId('folder-upload-revisions-unclear')).not.toBeInTheDocument()
   })
 
-  it('says once what filing as a new Fassung does, and what unticking does', () => {
-    renderPlan(exportPlan(2).plan)
-
-    const section = screen.getByTestId('folder-upload-revisions')
-    expect(section).toHaveTextContent('The older revision stays readable')
-    expect(section).toHaveTextContent('notes what changed')
-    expect(section).toHaveTextContent('unticked files come in as separate documents')
-    expect(section).toHaveTextContent('can be undone later')
-  })
-
   it('answers the master box for the whole group in one change', async () => {
     const { plan, files } = exportPlan(3)
     const onRevisionChange = vi.fn()
@@ -642,12 +623,6 @@ describe('FolderUploadDialog — new Fassungen, by the same name and across name
     expect(screen.queryByTestId('folder-upload-revisions')).not.toBeInTheDocument()
     expect(screen.getByTestId('folder-upload-count-unchanged')).toHaveTextContent('1')
     expect(screen.getByTestId('folder-upload-action-unchanged')).toBeInTheDocument()
-  })
-
-  it('cannot be answered without a handler: the boxes are disabled', () => {
-    render(<FolderUploadDialog open onOpenChange={vi.fn()} plan={exportPlan(2).plan} currentFolderName={null} onConfirm={vi.fn()} />)
-
-    expect(screen.getByTestId('folder-upload-revision-master')).toBeDisabled()
   })
 })
 

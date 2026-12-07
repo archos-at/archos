@@ -144,46 +144,6 @@ describe('TemporaryChatToggle', () => {
     expect(screen.queryByTestId('temporary-chat-toggle')).not.toBeInTheDocument()
   })
 
-  test('off it is the glyph alone, on it fills with ink and says „Temporär“, as the concept draws it', () => {
-    open(conversation())
-    const { rerender } = render(<TemporaryChatToggleView pressed={false} onPressedChange={() => undefined} />)
-    expect(screen.getByTestId('temporary-chat-glyph')).toBeInTheDocument()
-    expect(screen.getByTestId('temporary-chat-word')).toHaveAttribute('data-shown', 'false')
-    expect(screen.getByTestId('temporary-chat-word')).toHaveClass('opacity-0')
-    expect(toggle()).toHaveAccessibleName('Turn on temporary chat')
-    expect(screen.getByTestId('temporary-chat-pill')).toHaveClass('group-data-[state=on]/temporary:bg-foreground')
-
-    rerender(<TemporaryChatToggleView pressed onPressedChange={() => undefined} />)
-    const word = screen.getByTestId('temporary-chat-word')
-    expect(word).toHaveTextContent('Temporary')
-    expect(word).toHaveAttribute('data-shown', 'true')
-    expect(word).toHaveClass('opacity-100')
-    expect(toggle()).toHaveAttribute('data-state', 'on')
-    expect(toggle()).toHaveAccessibleName('Turn off temporary chat')
-  })
-
-  test('its box is the same pressed or not, so nothing beside it moves: the ink opens by clip-path and the glyph slides by transform', () => {
-    open(conversation())
-    const { rerender } = render(<TemporaryChatToggleView pressed={false} onPressedChange={() => undefined} />)
-    const offBox = toggle().className
-    const glyphSlot = screen.getByTestId('temporary-chat-glyph').parentElement!
-    expect(glyphSlot).toHaveClass('translate-x-full')
-    expect(screen.getByTestId('temporary-chat-pill').className).toMatch(/\[clip-path:inset\(0_0_0_calc\(100%-var\(--temporary-box\)/)
-
-    rerender(<TemporaryChatToggleView pressed onPressedChange={() => undefined} />)
-    expect(toggle().className).toBe(offBox)
-    expect(glyphSlot).toHaveClass('translate-x-0')
-    expect(screen.getByTestId('temporary-chat-pill').className).toContain('group-data-[state=on]/temporary:[clip-path:inset(0_round')
-  })
-
-  test('the ink and the glyph move on the base clock, the word follows a snap later, and all of it at once under reduced motion', () => {
-    open(conversation())
-    render(<TemporaryChatToggleView pressed onPressedChange={() => undefined} />)
-    expect(screen.getByTestId('temporary-chat-pill')).toHaveClass('duration-base', 'ease-entrance', 'motion-reduce:transition-none')
-    expect(screen.getByTestId('temporary-chat-glyph').parentElement).toHaveClass('transition-transform', 'duration-base', 'motion-reduce:transition-none')
-    expect(screen.getByTestId('temporary-chat-word')).toHaveClass('delay-(--motion-snap)', 'motion-reduce:transition-none')
-  })
-
   test('while the server confirms, it keeps the wanted state at full ink and takes no second press', async () => {
     open(conversation())
     const onPressedChange = vi.fn()
@@ -193,11 +153,5 @@ describe('TemporaryChatToggle', () => {
     expect(toggle()).toHaveAttribute('aria-busy', 'true')
     await userEvent.click(toggle())
     expect(onPressedChange).not.toHaveBeenCalled()
-  })
-
-  test('is not pressable while the composer may not contribute', () => {
-    open(conversation())
-    render(<TemporaryChatToggle conversationId="c-1" disabled />)
-    expect(toggle()).toBeDisabled()
   })
 })

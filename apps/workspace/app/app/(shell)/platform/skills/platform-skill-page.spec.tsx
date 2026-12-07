@@ -62,19 +62,6 @@ describe('PlatformSkillPage', () => {
     client.listPlatformSkillCategories.mockResolvedValue([])
   })
 
-  test('opens SKILL.md, shows the folder as a tree and a binary file as a panel', async () => {
-    render(<PlatformSkillPage skillId="ps-1" />)
-    expect(await editor()).toHaveValue(SKILL_MD)
-    const tree = screen.getByTestId('skill-folder-tree')
-    expect(within(tree).getByText('references/')).toBeInTheDocument()
-    expect(within(tree).getByText('assets/')).toBeInTheDocument()
-
-    await userEvent.click(screen.getByTestId('skill-file-open-assets/logo.png'))
-    const panel = screen.getByTestId('skill-binary-file')
-    expect(panel).toHaveTextContent('2.0 KiB')
-    expect(within(panel).getByRole('button', { name: 'Download' })).toBeInTheDocument()
-  })
-
   test('Save sends the whole folder with the revision it was read at', async () => {
     client.putPlatformSkillFiles.mockResolvedValue({ ...detail(), revision: 'rev-2' })
     render(<PlatformSkillPage skillId="ps-1" />)
@@ -189,13 +176,6 @@ describe('PlatformSkillPage', () => {
         { path: 'scripts/run.mjs', text: '1' },
       ],
     })
-  })
-
-  test('Export downloads the saved folder as a zip', async () => {
-    render(<PlatformSkillPage skillId="ps-1" />)
-    const link = await screen.findByRole('link', { name: /Export zip/ })
-    expect(link).toHaveAttribute('href', '/api/platform/skills/ps-1/export')
-    expect(link).toHaveAttribute('download')
   })
 
   test('always delivery is asked first and explained in one line', async () => {

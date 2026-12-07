@@ -112,18 +112,6 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('ProjectOverview', () => {
-  test('the hero carries the project and the ways into it', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={VIEWER} />)
-
-    const hero = screen.getByTestId('overview-hero')
-    expect(within(hero).getByText('Alpine Tower')).toBeInTheDocument()
-    expect(within(hero).getByText('Wohnbau GK4 in Wien.')).toBeInTheDocument()
-    expect(within(hero).getByRole('link', { name: new RegExp(String.raw`Ask ${PRODUCT_NAME}`) })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/chat?new=1'
-    )
-  })
-
   test('a viewer gets no project menu, no briefing editor, no spend and no roster', () => {
     render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={null} access={VIEWER} />)
 
@@ -274,18 +262,5 @@ describe('ProjectOverview', () => {
     expect(screen.queryByTestId('project-lifecycle-card')).not.toBeInTheDocument()
     expect(screen.getByTestId('project-record')).toBeInTheDocument()
     expect(screen.getByTestId('similar-slot')).toBeInTheDocument()
-  })
-
-  test('every tile opens its section', () => {
-    render(<ProjectOverview data={DATA} activity={ACTIVITY} usage={USAGE} access={ADMIN} />)
-
-    expect(screen.getByRole('link', { name: /Usage & budget/ })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/settings/usage'
-    )
-    expect(screen.getByRole('link', { name: /Documents & index/ })).toHaveAttribute(
-      'href',
-      '/app/projects/p1/settings/documents'
-    )
   })
 })

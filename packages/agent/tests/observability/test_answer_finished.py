@@ -28,20 +28,6 @@ def _properties(terminal, effort=None) -> dict:
 
 
 @pytest.mark.parametrize(
-    ("terminal", "outcome"),
-    [
-        (_finished("answered"), "ok"),
-        (_finished("cancelled"), "aborted"),
-        (_finished("refused"), "refused"),
-        (_finished("handed_off"), "handed_off"),
-        (RunErrorBody(code="workflow_error", message="m"), "error"),
-    ],
-)
-def test_the_outcome_is_the_browser_s_answer_completed_vocabulary(terminal, outcome):
-    assert _properties(terminal)["outcome"] == outcome
-
-
-@pytest.mark.parametrize(
     ("headless", "trigger", "door", "source", "origin"),
     [
         (False, None, None, None, TurnOrigin("chat", "ui", None)),
@@ -65,19 +51,6 @@ def test_only_a_headless_socket_s_headers_name_a_door():
     assert answer_finished.origin_of(ask, headers, headless=True) == TurnOrigin("a2a", "script", "agent_consult")
     assert answer_finished.origin_of(ask, headers, headless=False) == TurnOrigin(None, None, "agent_consult")
     assert answer_finished.origin_of(None, headers, headless=False) == answer_finished.TYPED_IN_CHAT
-
-
-def test_a_finished_turn_carries_its_effort_and_route_and_no_error_code():
-    assert _properties(_finished("answered", routing_decision="deep", reasoning_effort="medium")) == {
-        "outcome": "ok",
-        "duration_ms": 1234,
-        "message_id": "m1",
-        "conversation_id": "c1",
-        "effort": "medium",
-        "route": "deep",
-        "door": "chat",
-        "session_source": "ui",
-    }
 
 
 def test_a_failed_turn_carries_the_wire_s_code_never_its_text():

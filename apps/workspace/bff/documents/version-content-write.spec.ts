@@ -97,12 +97,6 @@ describe('versionWriteKey', () => {
     )
   })
 
-  it('has no version-1 shortcut: a rewrite of version 1 still gets its own object', () => {
-    expect(versionWriteKey('org/o/session/s_1/doc/d/plan.md', 1, 'ffffffffffff')).toBe(
-      'org/o/session/s_1/doc/d/v1/ffffffffffff/plan.md',
-    )
-  })
-
   it('still gives a key that predates the shelf layout a directory of its own', () => {
     expect(versionWriteKey('legacy/plan.md', 2, 'ffffffffffff')).toBe(
       'legacy/v2/ffffffffffff/plan.md',

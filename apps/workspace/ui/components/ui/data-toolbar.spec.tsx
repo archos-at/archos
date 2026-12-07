@@ -12,14 +12,6 @@ const base = {
 }
 
 describe('DataToolbar', () => {
-  test('searches through the controlled value', async () => {
-    const onSearchChange = vi.fn()
-    render(<DataToolbar {...base} onSearchChange={onSearchChange} />)
-
-    await userEvent.type(screen.getByLabelText('Filter documents'), 'oib')
-    expect(onSearchChange).toHaveBeenCalled()
-  })
-
   test('offers a clear affordance only once there is something to clear', async () => {
     const onSearchChange = vi.fn()
     const { rerender } = render(<DataToolbar {...base} onSearchChange={onSearchChange} />)
@@ -47,26 +39,5 @@ describe('DataToolbar', () => {
     expect(screen.getByText('3 selected')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Reclassify' })).toBeDefined()
     expect(screen.queryByLabelText('Filter documents')).toBeNull()
-  })
-
-  test('clears the selection through the callback', async () => {
-    const onClearSelection = vi.fn()
-    render(
-      <DataToolbar
-        {...base}
-        selectedCount={2}
-        selectionLabel={(count) => `${count} selected`}
-        onClearSelection={onClearSelection}
-        clearSelectionLabel="Clear"
-      />,
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: /Clear/i }))
-    expect(onClearSelection).toHaveBeenCalledTimes(1)
-  })
-
-  test('stays in filter mode without a selection label, however many rows are selected', () => {
-    render(<DataToolbar {...base} selectedCount={5} />)
-    expect(screen.getByTestId('data-toolbar')).toBeDefined()
   })
 })

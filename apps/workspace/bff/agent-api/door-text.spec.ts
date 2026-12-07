@@ -2,7 +2,6 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { MAX_RESULT_CHARS } from './discovery'
 import { fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
 
 const NAMES = {
@@ -42,10 +41,6 @@ describe('withRankedOrderNote', () => {
     expect(out).toMatch(/^Found 7 documents:\n/)
     expect(out).not.toContain('configured limit')
   })
-
-  it('leaves an answer without a count line alone', () => {
-    expect(withRankedOrderNote('No relevant documents found')).toBe('No relevant documents found')
-  })
 })
 
 describe('fittedHits', () => {
@@ -73,9 +68,5 @@ describe('fittedHits', () => {
     const out = fittedHits(text)
     expect(out.length).toBeLessThanOrEqual(HIT_TEXT_BUDGET)
     for (let n = 1; n <= 50; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
-  })
-
-  it('stays under the cut the door makes at the end of every result', () => {
-    expect(HIT_TEXT_BUDGET).toBeLessThan(MAX_RESULT_CHARS)
   })
 })

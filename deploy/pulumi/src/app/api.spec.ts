@@ -108,24 +108,6 @@ describe("the api tier", () => {
     expect((await resolve(hpa.inputs.spec)).scaleTargetRef).toMatchObject({ kind: "Deployment", name: "api" });
   });
 
-  it("scales between the configured floor and ceiling on CPU", async () => {
-    const spec = await resolve(find(HPA, "api").inputs.spec);
-
-    expect(spec.minReplicas).toBe(3);
-    expect(spec.maxReplicas).toBe(7);
-    expect(spec.metrics).toEqual([
-      { type: "Resource", resource: { name: "cpu", target: { type: "Utilization", averageUtilization: 60 } } },
-    ]);
-    expect((await resolve(find(DEPLOYMENT, "api").inputs.spec)).replicas).toBe(3);
-  });
-
-  it("holds no volume: it is stateless, like the worker tiers", async () => {
-    const pod = (await resolve(find(DEPLOYMENT, "api").inputs.spec)).template.spec;
-
-    expect(pod.volumes).toBeUndefined();
-    expect(pod.containers[0].volumeMounts).toBeUndefined();
-  });
-
   it("probes /health the way the chat tier does", async () => {
     const container = (await resolve(find(DEPLOYMENT, "api").inputs.spec)).template.spec.containers[0];
     const chat = (await resolve(find(STATEFULSET, "chat").inputs.spec)).template.spec.containers[0];

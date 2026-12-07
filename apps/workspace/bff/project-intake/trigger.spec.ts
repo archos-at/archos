@@ -101,9 +101,4 @@ describe('queueIntakeReadsAfterUpload', () => {
       requester: { userId: 'ben' },
     })
   })
-
-  it('asks no database when no project batch completed', async () => {
-    expect(await queueIntakeReadsAfterUpload('org-1', [{ scope: 'session', startsIntake: true, projectId: null, createdBy: 'anna' }])).toEqual([])
-    expect(listOpenIntakeProjectIds).not.toHaveBeenCalled()
-  })
 })

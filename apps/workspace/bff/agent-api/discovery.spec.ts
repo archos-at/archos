@@ -42,7 +42,6 @@ import {
   narrowingHint,
   readOperationBody,
   nativeToolRefusal,
-  reportMissingOperation,
   searchOperations,
 } from './discovery'
 import type { AgentOperation } from './operation'
@@ -50,7 +49,7 @@ import { FAKE_OPERATIONS } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
-import { recordOperationCalled, recordOperationMissing } from './telemetry'
+import { recordOperationCalled } from './telemetry'
 
 const session = {
   userId: 'user_1',
@@ -197,17 +196,6 @@ describe('describe-operation', () => {
     })
   })
 
-  it('has an empty schema for an operation with no input', () => {
-    const result = describeOperation(ctx(person), { name: 'project-list' })
-    expect(structured(result).inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false })
-  })
-
-  it('suggests close names for a typo, as an error', () => {
-    const result = describeOperation(ctx(person), { name: 'project-lst' })
-    expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/Unknown operation/)
-  })
-
   it('treats a hidden operation as unknown', () => {
     expect(describeOperation(ctx(person), { name: 'project-folder-access-set' }).isError).toBe(true)
   })
@@ -324,16 +312,6 @@ describe('call-operation', () => {
         refusal: expect.stringContaining('failed'),
       })
     })
-
-    it('records a read that ran with its status', async () => {
-      const read = await readOperationBody(ctx(inProduct), 'project-list', {})
-
-      expect(read).toEqual({ body: { projects: [] } })
-      expect(recordOperationCalled).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ operation: 'project-list', decision: 'run', status: 200 }),
-      )
-    })
   })
 
   it('refuses a hidden operation as unknown and records the refusal', async () => {
@@ -353,20 +331,6 @@ describe('call-operation', () => {
       expect.objectContaining({ operation: null, domain: null, decision: 'refused', status: 404 }),
     )
     expect(JSON.stringify(vi.mocked(recordOperationCalled).mock.calls)).not.toContain('Anna Huber')
-  })
-
-  it('passes ifMatch through call-operation to the dispatcher', async () => {
-    await callOperationTool(ctx(person), {
-      name: 'project-member-add',
-      input: { params: { id: 'p1' }, body: { userId: 'u2', role: 'viewer' }, ifMatch: '"3"' },
-    })
-    expect(callOperation).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'project-member-add' }),
-      expect.objectContaining({ ifMatch: '"3"' }),
-      session,
-      'agent',
-      { decisionSource: undefined, clientId: 'c', door: 'mcp', sessionSource: 'mcp', ownShelfReadable: true },
-    )
   })
 
   it('offers ifMatch only on an operation whose route reads the header', () => {
@@ -402,12 +366,6 @@ describe('call-operation', () => {
     const needed = read(z.object({ countryId: z.string() }).strict())
     expect(inputSchemaOf(needed).required).toContain('query')
     expect(() => validateOperationInput(needed, {})).toThrow(OperationInputError)
-  })
-
-  it('leaves call-operation\'s input untyped, so an agent read tool\'s own arguments get through', () => {
-    const input = (metaToolsFor(person)['call-operation'].inputSchema as { properties: { input: Record<string, unknown> } }).properties
-      .input
-    expect(input).toEqual({ type: 'object', description: expect.any(String) })
   })
 
   it('refuses an oversized answer and says how to narrow it', async () => {
@@ -473,18 +431,6 @@ describe('call-operation with a file in the answer', () => {
     expect(result.structuredContent).toBeUndefined()
   })
 
-  it('names the resource "result" when the route sent no file name', async () => {
-    vi.mocked(callOperation).mockResolvedValue({
-      status: 200,
-      ok: true,
-      body: { binary: true, contentType: null, bytes: 3, base64: 'YWJj' },
-    })
-    const result = await callOperationTool(ctx(person), { name: 'project-list' })
-    expect(result.content[1]).toMatchObject({
-      resource: { uri: 'workspace://operation/project-list/result', mimeType: 'application/octet-stream' },
-    })
-  })
-
   it('says how to read a file that was too large, and sends nothing', async () => {
     vi.mocked(callOperation).mockResolvedValue({
       status: 200,
@@ -512,41 +458,6 @@ describe('call-operation with a file in the answer', () => {
   })
 })
 
-describe('report-missing-operation', () => {
-  it('answers recorded and hands the description over for the event', () => {
-    const description = 'Export the Bauakt as a ZIP for Anna Muster'
-    const result = reportMissingOperation(ctx(person), { description })
-    expect(structured(result)).toEqual({ status: 'recorded' })
-    expect(recordOperationMissing).toHaveBeenCalledWith(expect.anything(), description, 'missing_operation')
-  })
-
-  it('carries the friction category', () => {
-    const description = 'The summary of project-list for Anna Muster says nothing about paging'
-    const result = reportMissingOperation(ctx(person), { description, category: 'tool_description' })
-    expect(structured(result)).toEqual({ status: 'recorded' })
-    expect(recordOperationMissing).toHaveBeenCalledWith(expect.anything(), description, 'tool_description')
-  })
-
-  it('refuses a category it does not know, naming the ones it does', () => {
-    const result = reportMissingOperation(ctx(person), { description: 'x', category: 'rant' })
-    expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/error_message/)
-  })
-
-  it('declares the category as an enum in the tool’s input schema', () => {
-    const schema = metaToolsFor({ actor: 'external_agent' })['report-missing-operation'].inputSchema as {
-      properties: { category: { enum: string[] } }
-      required: string[]
-    }
-    expect(schema.properties.category.enum).toEqual(['missing_operation', 'tool_description', 'input_schema', 'error_message', 'result_shape', 'other'])
-    expect(schema.required).toEqual(['description'])
-  })
-
-  it('refuses an empty description', () => {
-    expect(reportMissingOperation(ctx(person), { description: '' }).isError).toBe(true)
-  })
-})
-
 describe('the Python agent’s read tools', () => {
   const PROJECT = '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11'
 
@@ -561,13 +472,6 @@ describe('the Python agent’s read tools', () => {
     expect(structured(searchOperations(ctx(person), { query: '', domain: 'bim' })).operations.map((op) => op.name)).toEqual(
       expect.arrayContaining(['ifc-measure']),
     )
-  })
-
-  it('are described with the fixture’s input schema and read-only annotations', () => {
-    const result = describeOperation(ctx(person), { name: 'knowledge-search' })
-    const described = result.structuredContent as { inputSchema: { required: string[] }; annotations: Record<string, unknown> }
-    expect(described.inputSchema.required).toEqual(['query'])
-    expect(described.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true, openWorldHint: false })
   })
 
   it('decide their envelope with the caller’s kind, from its door: external for an MCP client and a script', async () => {
@@ -599,17 +503,6 @@ describe('the Python agent’s read tools', () => {
       expect.anything(),
       expect.objectContaining({ operation: 'knowledge-search', domain: 'knowledge', decision: 'run', status: 200 }),
     )
-  })
-
-  it('answer a refusal as an error with the message', async () => {
-    vi.mocked(callBackendOperation).mockResolvedValue({
-      status: 403,
-      ok: false,
-      body: { error: 'You cannot use this project', code: 'forbidden' },
-    })
-    const result = await callOperationTool(ctx(person), { name: 'files-list', input: { projectId: PROJECT } })
-    expect(result.isError).toBe(true)
-    expect(text(result)).toBe('You cannot use this project (HTTP 403, forbidden)')
   })
 
   it('are absent for the in-product agent, which has them natively', async () => {

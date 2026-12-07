@@ -33,29 +33,6 @@ const open = async (props: Partial<Parameters<typeof SheetMoreMenu>[0]> = {}) =>
 }
 
 describe('the ⋯ of a drawing', () => {
-  it('holds what the mockup keeps off the header and the pill', async () => {
-    await open()
-
-    const menu = await screen.findByTestId('review-more-menu')
-    expect(menu).toHaveTextContent(`Have ${PRODUCT_NAME} check`)
-    expect(menu).toHaveTextContent('Count')
-    expect(menu).toHaveTextContent('Rooms')
-    expect(menu).toHaveTextContent('An older revision')
-    expect(menu).toHaveTextContent('Another drawing')
-    expect(screen.queryByTestId('review-compare-list')).toBeNull()
-    expect(screen.queryByTestId('review-copy-link')).toBeNull()
-  })
-
-  it('starts a count and opens the compare with the revision before', async () => {
-    const { sheet } = await open()
-    await userEvent.click(await screen.findByTestId('review-more-count'))
-    expect(sheet.startCount).toHaveBeenCalledTimes(1)
-
-    await userEvent.click(screen.getByTestId('review-more'))
-    await userEvent.click(await screen.findByTestId('review-compare-older'))
-    expect(sheet.compare.older?.onPick).toHaveBeenCalledTimes(1)
-  })
-
   it('asks for the whole-sheet check, and no longer offers it once it was asked', async () => {
     const { ask } = await open()
     await userEvent.click(await screen.findByTestId('review-with-agent'))

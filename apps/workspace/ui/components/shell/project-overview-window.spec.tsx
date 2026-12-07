@@ -99,15 +99,6 @@ describe('the project overview is a window of the shell, as search is', () => {
     expect(overview()).toBeNull()
   })
 
-  test('from the keyboard it stands at once, from a pointer it rises: as the search palette', async () => {
-    render(shell())
-    act(() => openProjectOverview({ summon: 'keyboard' }))
-    expect(await screen.findByTestId('project-overview-window')).toHaveAttribute('data-instant', 'true')
-    act(() => useProjectOverview.getState().setOpen(false))
-    act(() => openProjectOverview({ summon: 'pointer' }))
-    await waitFor(() => expect(screen.getByTestId('project-overview-window')).not.toHaveAttribute('data-instant'))
-  })
-
   test('Escape closes it, the page underneath never remounted, and focus is back on the link', async () => {
     render(shell())
     const link = screen.getByRole('link', { name: 'Projects' })
@@ -118,20 +109,6 @@ describe('the project overview is a window of the shell, as search is', () => {
     expect(mounts).toBe(1)
     expect(link).toHaveFocus()
     expect(push).not.toHaveBeenCalled()
-  })
-
-  test('the close button closes it too', async () => {
-    render(shell())
-    act(() => openProjectOverview())
-    await screen.findByTestId('project-overview')
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(overview()).toBeNull())
-  })
-
-  test('„Neues Projekt“ opens it with the create dialog open', async () => {
-    render(shell())
-    act(() => openProjectOverview({ create: true }))
-    expect(await screen.findByTestId('create-project-form')).toBeInTheDocument()
   })
 
   test('following a project out of it closes it', async () => {

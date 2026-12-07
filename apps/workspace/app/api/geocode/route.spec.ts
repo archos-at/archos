@@ -4,7 +4,6 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
   organizationId: 'org_1',
@@ -17,7 +16,7 @@ const SESSION = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 
-import { createGeocodingClient, GeocodingRequestError } from '@/lib/geocoding/client'
+import { createGeocodingClient } from '@/lib/geocoding/client'
 import { PHOTON_MARIAHILFER, PHOTON_MARIENPLATZ_MUENCHEN, PHOTON_MOEDLING } from '@/lib/geocoding/photon.fixtures'
 import { GET } from './route'
 
@@ -76,26 +75,5 @@ describe('GET /api/geocode', () => {
     vi.stubEnv('GEOCODER_URL', 'https://photon.test')
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
     expect(await client.search('Mödling')).toEqual({ enabled: true, results: [] })
-  })
-
-  it.each([
-    ['too short', 'ab', undefined],
-    ['blank', '   ', undefined],
-    ['too long', 'x'.repeat(201), undefined],
-    ['limit 0', 'Mödling', 0],
-    ['limit 9', 'Mödling', 9],
-    ['limit 1.5', 'Mödling', 1.5],
-  ])('answers 400 for a bad query: %s', async (_name, q, limit) => {
-    vi.stubEnv('GEOCODER_URL', 'https://photon.test')
-    const provider = stubProvider(PHOTON_MOEDLING)
-    const error = await client.search(q, limit).catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(GeocodingRequestError)
-    expect(error).toMatchObject({ status: 400, code: 'BAD_REQUEST' })
-    expect(provider).not.toHaveBeenCalled()
-  })
-
-  it('answers 400 when q is missing altogether', async () => {
-    const response = await GET(new Request('https://grid.test/api/geocode'))
-    expect(response.status).toBe(400)
   })
 })

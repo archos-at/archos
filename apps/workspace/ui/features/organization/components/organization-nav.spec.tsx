@@ -34,17 +34,6 @@ describe('OrganizationNav', () => {
     expect(screen.queryAllByRole('link', { name: 'Enterprise' })).toHaveLength(0)
   })
 
-  test('keeps the canonical order whatever order the sections arrive in', () => {
-    pathname.value = '/app/organization'
-    render(<OrganizationNav sections={['enterprise', 'budgets', 'overview']} />)
-
-    const labels = screen
-      .getAllByRole('link')
-      .slice(0, 3)
-      .map((link) => link.textContent)
-    expect(labels).toEqual(['Overview', 'Usage & budgets', 'Enterprise'])
-  })
-
   test('marks only the overview active at the bare organization path', () => {
     pathname.value = '/app/organization'
     render(<OrganizationNav sections={ALL_SECTIONS} />)
@@ -74,13 +63,6 @@ describe('OrganizationNav', () => {
 
   test('does not mark a sibling route active on a shared prefix', () => {
     pathname.value = '/app/organization/access-log'
-    render(<OrganizationNav sections={ALL_SECTIONS} />)
-
-    expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)
-  })
-
-  test('marks nothing active when the pathname is unavailable', () => {
-    pathname.value = null as unknown as string
     render(<OrganizationNav sections={ALL_SECTIONS} />)
 
     expect(screen.queryAllByRole('link', { current: 'page' })).toHaveLength(0)

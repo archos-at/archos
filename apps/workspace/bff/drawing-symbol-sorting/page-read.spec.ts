@@ -30,12 +30,6 @@ describe('symbolSortingOfPage', () => {
     ])
   })
 
-  it('answers null where nothing is stored', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
-    vi.mocked(readSymbolSorting).mockResolvedValue(null)
-    expect(await symbolSortingOfPage('org_1', TARGET)).toBeNull()
-  })
-
   it('answers null, and reads nothing, where the organization does not hold the entitlement', async () => {
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
     expect(await symbolSortingOfPage('org_1', TARGET)).toBeNull()

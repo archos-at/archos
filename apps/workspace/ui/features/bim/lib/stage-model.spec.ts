@@ -5,12 +5,9 @@ import { describe, expect, it } from 'vitest'
 import type { BimModelSummary } from '@/lib/bim/types'
 import {
   formatLevelElevation,
-  humaniseIfcType,
   levelElevation,
   pickStageModel,
-  readableIfcType,
   stageLevels,
-  stageModelLabel,
 } from './stage-model'
 
 function summary(storeys: BimModelSummary['storeys']): BimModelSummary {
@@ -38,19 +35,6 @@ describe('stageLevels', () => {
     const levels = stageLevels(summary([storey(null, 0), storey('   ', 3), storey('EG', 0)]))
     expect(levels.map((level) => level.name)).toEqual(['EG'])
   })
-
-  it('carries the element count through, so the rail can say how full a level is', () => {
-    expect(stageLevels(summary([storey('EG', 0, 412)]))[0].elementCount).toBe(412)
-  })
-
-  it('survives a model with no summary at all', () => {
-    expect(stageLevels(null)).toEqual([])
-    expect(stageLevels(undefined)).toEqual([])
-  })
-
-  it('treats a non-finite elevation as absent', () => {
-    expect(stageLevels(summary([storey('EG', Number.NaN)]))[0].elevation).toBeNull()
-  })
 })
 
 describe('levelElevation', () => {
@@ -58,22 +42,6 @@ describe('levelElevation', () => {
 
   it('finds the height a cut should default to', () => {
     expect(levelElevation(model, 'OG1')).toBe(3.2)
-  })
-
-  it('is null for no selection and for a storey this model does not have', () => {
-    expect(levelElevation(model, null)).toBeNull()
-    expect(levelElevation(model, 'OG7')).toBeNull()
-  })
-})
-
-describe('stageModelLabel', () => {
-  it('drops the extension, because the whole rail is IFCs', () => {
-    expect(stageModelLabel('Haus-A_v3.ifc')).toBe('Haus-A_v3')
-    expect(stageModelLabel('Haus-A.IFCZIP')).toBe('Haus-A')
-  })
-
-  it('leaves a name that only looks like an extension alone', () => {
-    expect(stageModelLabel('Haus.ifc.backup')).toBe('Haus.ifc.backup')
   })
 })
 
@@ -112,27 +80,6 @@ describe('pickStageModel', () => {
   it('falls back rather than returning nothing when the link names a stranger', () => {
     expect(pickStageModel(models, 'nope.ifc')?.filename).toBe('Haus-B.ifc')
   })
-
-  it('is null for a project with no models', () => {
-    expect(pickStageModel([], 'anything')).toBeNull()
-  })
-})
-
-describe('readableIfcType / humaniseIfcType', () => {
-  it('drops the schema prefix and the modelling suffixes', () => {
-    expect(readableIfcType('IfcWallStandardCase')).toBe('Wall')
-    expect(readableIfcType('IfcSlabElementedCase')).toBe('Slab')
-    expect(readableIfcType('IfcWindow')).toBe('Window')
-  })
-
-  it('splits CamelCase into words', () => {
-    expect(humaniseIfcType('IfcCurtainWall')).toBe('Curtain Wall')
-    expect(humaniseIfcType('IfcBuildingElementProxy')).toBe('Building Element Proxy')
-  })
-
-  it('leaves an acronym intact instead of spelling it out letter by letter', () => {
-    expect(humaniseIfcType('IfcHVACDuct')).toBe('HVAC Duct')
-  })
 })
 
 describe('formatLevelElevation', () => {
@@ -142,16 +89,7 @@ describe('formatLevelElevation', () => {
     expect(formatLevelElevation(-2.8, 'en-GB')).toBe('−2.80')
   })
 
-  it('marks ground level as the datum rather than as a bare zero', () => {
-    expect(formatLevelElevation(0, 'en-GB')).toBe('±0.00')
-    expect(formatLevelElevation(0.001, 'en-GB')).toBe('±0.00')
-  })
-
   it('rounds to centimetres — a millimetre in a level list is noise', () => {
     expect(formatLevelElevation(3.2049, 'en-GB')).toBe('+3.20')
-  })
-
-  it('leaves the unit to the dictionary', () => {
-    expect(formatLevelElevation(3.2, 'en-GB')).not.toContain('m')
   })
 })

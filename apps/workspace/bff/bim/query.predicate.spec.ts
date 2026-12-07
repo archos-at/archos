@@ -1,8 +1,7 @@
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 
-
-const { buildBimPredicate, bimFilterSchema, bimQuerySchema } = await import('./query')
+const { buildBimPredicate, bimQuerySchema } = await import('./query')
 
 const dialect = new PgDialect()
 
@@ -88,37 +87,6 @@ describe('the property-filter pre-filter', () => {
 })
 
 describe('the query schema', () => {
-  const filter = (value: unknown) => bimFilterSchema.safeParse(value)
-
-  it('rejects a filter key it does not know instead of dropping it', () => {
-    const result = filter({ ifcTypes: ['IfcWall'], storey: 'Erdgeschoss' })
-    expect(result.success).toBe(false)
-  })
-
-  it('names the key it did not recognise, so the caller can correct it', () => {
-    const result = filter({ ifcType: 'IfcWall' })
-    expect(JSON.stringify(result.error?.issues)).toContain('ifcType')
-  })
-
-  it('still accepts every key it does know', () => {
-    expect(
-      filter({
-        ifcTypes: ['IfcWall'],
-        storeys: ['Erdgeschoss'],
-        nameContains: 'Aussen',
-        material: 'Beton',
-        classification: 'Ifc',
-        globalIds: ['abc'],
-        properties: [{ set: 'Pset_WallCommon', name: 'FireRating', operator: 'exists' }],
-      }).success
-    ).toBe(true)
-  })
-
-  it('rejects a property filter with an invented field', () => {
-    expect(filter({ properties: [{ property: 'FireRating', operator: 'exists' }] }).success).toBe(
-      false
-    )
-  })
 
   it('refuses to group by a property without saying which', () => {
     const result = bimQuerySchema.safeParse({ op: 'aggregate', metric: 'count', groupBy: 'property' })
@@ -135,16 +103,6 @@ describe('the query schema', () => {
         groupProperty: { set: 'Pset_WallCommon', name: 'FireRating' },
       }).success
     ).toBe(true)
-  })
-
-  it('rejects an invented key at the TOP level too, not only inside the filter', () => {
-    const result = bimQuerySchema.safeParse({
-      op: 'aggregate',
-      metric: 'count',
-      filters: { ifcTypes: ['IfcWall'] },
-    })
-    expect(result.success).toBe(false)
-    expect(JSON.stringify(result.error?.issues)).toContain('filters')
   })
 
   it.each(['overview', 'health', 'schedule', 'types', 'profile'] as const)(

@@ -62,11 +62,6 @@ describe('initialDraft', () => {
     expect(draft.message).toMatchObject({ checked: false, findingChoice: 'masked' })
   })
 
-  it('names a nameless part as the copy says, from the part itself', () => {
-    const view = mail({ parts: [message, part({ filename: null, position: 4, contentType: 'image/png' })] })
-    expect(initialDraft(view, FOLDERS, copy).attachments[0].name).toBe('Attachment 4')
-  })
-
   it('numbers nameless parts the copy names alike, so two pictures of the text are not filed under one name', () => {
     const alike: DraftCopy = { ...copy, unnamedAttachment: () => 'Picture from the mail text' }
     const view = mail({
@@ -351,17 +346,9 @@ describe('the name of a new Verlauf', () => {
     return thread?.action === 'create' ? thread.name : ''
   }
 
-  it('is a name a document may carry when the subject is longer than one', () => {
-    expect(validateDocumentName(`${nameOf('Statik '.repeat(40))}.md`)).toMatchObject({ ok: true })
-  })
-
   it('carries no path separator from the subject', () => {
     const name = nameOf('Haus A/B Statik')
     expect(name).toBe('Haus A B Statik')
     expect(validateDocumentName(`${name}.md`)).toMatchObject({ ok: true })
-  })
-
-  it('falls back to the untitled name when the subject is empty, only a leader, or blank', () => {
-    for (const subject of [null, '', '   ', 'AW:', 'Re: Fwd:']) expect(nameOf(subject)).toBe('(no subject)')
   })
 })

@@ -3,7 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const api = vi.hoisted(() => ({ create: vi.fn(), constructed: vi.fn() }))
 vi.mock('@langfuse/client', () => ({
   LangfuseClient: class {
@@ -129,15 +128,6 @@ describe('recordDecisionScore — finding the turn', () => {
     expect(api.create.mock.calls[0][0]).toMatchObject({ id: 'piloti-decision-annotation-mark-1', value: 'accepted' })
   })
 
-  it('reads an undone change’s turn from the change itself', async () => {
-    rows.changes = [{ messageId: MESSAGE }]
-
-    await decision({ subject: 'change', subjectId: 'chg-1', decision: 'undone' })
-
-    expect(getAnswerTraceId).toHaveBeenCalledWith(MESSAGE, ORG)
-    expect(api.create.mock.calls[0][0]).toMatchObject({ id: 'piloti-decision-change-chg-1', value: 'undone' })
-  })
-
   it('puts an intake suggestion’s decision on the reading’s own trace, without looking for a turn', async () => {
     await decision({ subject: 'intake_suggestion', subjectId: 'intake-job-1-escape_level_m@bldg1', traceId: 'trace-reading' })
 
@@ -173,13 +163,6 @@ describe('recordDecisionScore — finding the turn', () => {
   it('posts nothing for a held mail’s suggestion without a trace', async () => {
     await decision({ subject: 'inbound_mail_suggestion', subjectId: 'part-1', traceId: null })
 
-    expect(api.create).not.toHaveBeenCalled()
-  })
-
-  it('posts nothing for an intake suggestion whose reading left no trace', async () => {
-    await expect(decision({ subject: 'intake_suggestion', subjectId: 's', traceId: null })).resolves.toBeUndefined()
-
-    expect(getAnswerTraceId).not.toHaveBeenCalled()
     expect(api.create).not.toHaveBeenCalled()
   })
 

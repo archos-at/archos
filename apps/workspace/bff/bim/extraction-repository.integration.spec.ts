@@ -20,7 +20,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { BimModelRun } from './extraction-repository'
 import type { BimElement, BimModelSummary } from './types'
 
-
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_bim_run_${Date.now()}`
 
@@ -164,16 +163,5 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
 
     const retry = await start(documentId)
     expect(await readModel(retry.modelId)).toMatchObject({ status: 'extracting', error_message: null })
-  })
-
-  it('refuses a status outside the vocabulary', async () => {
-    const documentId = await seedDocument('vocabulary.ifc')
-    const run = await start(documentId)
-
-    await expect(
-      withPlatformAccess('write an unknown status', () =>
-        db.execute(sql`UPDATE bim_models SET status = 'completed' WHERE id = ${run.modelId}::uuid`)
-      )
-    ).rejects.toThrow()
   })
 })

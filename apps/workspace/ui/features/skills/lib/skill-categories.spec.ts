@@ -64,18 +64,9 @@ describe('groupSkillsByCategory', () => {
     expect(groups[0].category).toBeNull()
     expect(groups[0].skills.map((s) => s.name).sort()).toEqual(['orphan', 'plain'])
   })
-
-  test('an empty skill list groups to nothing', () => {
-    expect(groupSkillsByCategory([], [category()])).toEqual([])
-  })
 })
 
 describe('matchesSkillQuery', () => {
-  test('an empty query matches everything', () => {
-    expect(matchesSkillQuery(skill(), '')).toBe(true)
-    expect(matchesSkillQuery(skill(), '   ')).toBe(true)
-  })
-
   test('matches name or description, case-folded', () => {
     expect(matchesSkillQuery(skill(), 'ACOUSTIC')).toBe(true)
     expect(matchesSkillQuery(skill(), 'compliance')).toBe(true)

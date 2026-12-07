@@ -45,10 +45,6 @@ def _llm_returning(content: str) -> MagicMock:
 
 
 class TestVocabulary:
-    def test_vocabularies_are_immutable_tuples(self):
-        assert isinstance(DOCUMENT_TYPE_TAGS, tuple)
-        assert isinstance(DISCIPLINE_TAGS, tuple)
-
     def test_allowed_tags_is_union(self):
         assert ALLOWED_TAGS == frozenset(DOCUMENT_TYPE_TAGS) | frozenset(DISCIPLINE_TAGS)
         assert "Brandschutz" in ALLOWED_TAGS

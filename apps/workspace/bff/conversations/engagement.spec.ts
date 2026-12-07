@@ -11,9 +11,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => mockDb }))
 
 import {
   countDistinctHumanAuthors,
-  findStoredEngagement,
   resolveEngagement,
-  setEngagement,
   suggestEngagement,
 } from './engagement'
 
@@ -24,15 +22,6 @@ const stubSelect = (rows: unknown[]) => {
     limit: () => Promise.resolve(rows),
   }
   mockDb.select.mockReturnValue(chain)
-}
-
-const stubUpdate = (rows: unknown[]) => {
-  const chain = {
-    set: () => chain,
-    where: () => chain,
-    returning: () => Promise.resolve(rows),
-  }
-  mockDb.update.mockReturnValue(chain)
 }
 
 beforeEach(() => {
@@ -52,11 +41,6 @@ describe('suggestEngagement', () => {
 })
 
 describe('countDistinctHumanAuthors', () => {
-  it('reads the distinct-author count', async () => {
-    stubSelect([{ count: 3 }])
-    await expect(countDistinctHumanAuthors('conv_1', 'org-1')).resolves.toBe(3)
-  })
-
   it('treats an empty thread as nobody rather than throwing', async () => {
     stubSelect([])
     await expect(countDistinctHumanAuthors('conv_1', 'org-1')).resolves.toBe(0)
@@ -96,28 +80,5 @@ describe('resolveEngagement', () => {
       suggestion: null,
     })
     expect(mockDb.select).not.toHaveBeenCalled()
-  })
-})
-
-describe('findStoredEngagement', () => {
-  it('returns the column, and null for a thread that has none', async () => {
-    stubSelect([{ engagement: 'mention' }])
-    await expect(findStoredEngagement('conv_1', 'org-1')).resolves.toBe('mention')
-
-    stubSelect([{ engagement: null }])
-    await expect(findStoredEngagement('conv_1', 'org-1')).resolves.toBeNull()
-
-    stubSelect([])
-    await expect(findStoredEngagement('conv_1', 'org-1')).resolves.toBeNull()
-  })
-})
-
-describe('setEngagement', () => {
-  it('reports whether the row actually changed', async () => {
-    stubUpdate([{ id: 'conv_1' }])
-    await expect(setEngagement('conv_1', 'org_1', 'mention')).resolves.toBe(true)
-
-    stubUpdate([])
-    await expect(setEngagement('conv_1', 'org_1', 'mention')).resolves.toBe(false)
   })
 })

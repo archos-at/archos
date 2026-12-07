@@ -340,12 +340,6 @@ describe('runHandler', () => {
       )
     })
 
-    it('has no handler for the retired file_research_report kind: a leftover job dies as an unknown kind', async () => {
-      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload: { runId: 'run-1' } }))
-
-      await expect(runJobSlice()).rejects.toThrow('No handler for job kind "file_research_report"')
-    })
-
     it('tells a handler when the attempt it runs is the last one the queue gives', async () => {
       takenRow.mockResolvedValue(row({ kind: 'bim_extract', payload: document, attempts: 3 }))
 

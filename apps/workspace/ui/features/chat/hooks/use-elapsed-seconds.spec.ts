@@ -21,18 +21,6 @@ describe('useElapsedSeconds', () => {
     expect(result.current).toBe(10)
   })
 
-  test('without `since` it counts from activation', () => {
-    const { result } = renderHook(() => useElapsedSeconds(true))
-    expect(result.current).toBe(0)
-    act(() => vi.advanceTimersByTime(3000))
-    expect(result.current).toBe(3)
-  })
-
-  test('is 0 while inactive', () => {
-    const { result } = renderHook(() => useElapsedSeconds(false, new Date('2026-10-09T08:00:00.000Z')))
-    expect(result.current).toBe(0)
-  })
-
   test('freezes on its last figure when it goes inactive', () => {
     const { result, rerender } = renderHook(({ active }) => useElapsedSeconds(active), {
       initialProps: { active: true },

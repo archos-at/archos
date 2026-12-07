@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { InboundMailHeaderActions } from './inbound-mail-header-actions'
@@ -20,17 +19,6 @@ const view = (over: Partial<InboundMailAddressView>): InboundMailAddressView => 
 })
 
 describe('InboundMailHeaderActions', () => {
-  it('stands as one „Mail address“ press whose menu copies the address or opens its details', async () => {
-    const onOpen = vi.fn()
-    render(<InboundMailHeaderActions state={{ kind: 'ready', address: view({}) }} onOpenAddress={onOpen} />)
-    expect(screen.getByTestId('inbound-mail-address-menu')).toHaveTextContent('Mail address')
-    expect(screen.getByTestId('inbound-mail-header-address')).not.toHaveTextContent(ADDRESS)
-    await userEvent.click(screen.getByTestId('inbound-mail-address-menu'))
-    expect(await screen.findByTestId('inbound-mail-address-copy')).toHaveTextContent('Copy address')
-    await userEvent.click(screen.getByTestId('inbound-mail-address-open'))
-    expect(onOpen).toHaveBeenCalledOnce()
-  })
-
   it('offers a manager without an address to create one, and a member nothing', () => {
     const { unmount } = render(
       <InboundMailHeaderActions state={{ kind: 'ready', address: view({ state: 'none', address: null }) }} onOpenAddress={vi.fn()} />

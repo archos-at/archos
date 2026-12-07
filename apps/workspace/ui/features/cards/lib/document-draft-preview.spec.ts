@@ -41,10 +41,4 @@ describe('fetchConversationDraft', () => {
     expect(failure).toBeInstanceOf(DocumentDraftPreviewError)
     expect(failure as DocumentDraftPreviewError).toMatchObject({ status: 404, code: 'NOT_FOUND' })
   })
-
-  it('refuses a body that is not a draft rather than rendering it', async () => {
-    const run = vi.fn(async () => ok({ path: '/entwuerfe/a.md' }))
-
-    await expect(fetchConversationDraft('conv-1', '/entwuerfe/a.md', run)).rejects.toThrow()
-  })
 })

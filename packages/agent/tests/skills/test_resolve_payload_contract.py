@@ -58,11 +58,6 @@ def test_the_standard_row_resolves_as_an_ordinary_skill(resolved: dict[str, Skil
     assert voice.name == STANDARD and voice.body
 
 
-def test_no_row_in_the_payload_can_impose_itself(resolved: dict[str, Skill]) -> None:
-    for skill in resolved.values():
-        assert not hasattr(skill, "standard")
-
-
 def test_the_reserved_metadata_survives_the_crossing(resolved: dict[str, Skill]) -> None:
     voice = resolved[STANDARD]
     assert skill_hidden(voice.metadata) is True

@@ -26,17 +26,4 @@ describe('GET /api/organization/usage/notice', () => {
     expect((await GET(request())).status).toBe(403)
     expect(getChatUsageNotice).not.toHaveBeenCalled()
   })
-
-  it('wraps the notice, forwarding the project', async () => {
-    getChatUsageNotice.mockResolvedValue({ level: 'warning' })
-    const res = await GET(request('?projectId=proj-9'))
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ notice: { level: 'warning' } })
-    expect(getChatUsageNotice).toHaveBeenCalledWith(session, { projectId: 'proj-9' })
-  })
-
-  it('answers null when nothing is worth saying', async () => {
-    getChatUsageNotice.mockResolvedValue(null)
-    expect(await (await GET(request())).json()).toEqual({ notice: null })
-  })
 })

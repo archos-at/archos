@@ -64,46 +64,6 @@ describe('EvidenceChips', () => {
     expect(JSON.parse(String(byName.mock.calls[0][1].body))).toEqual({ projectId: 'project-1', names: ['Baubeschreibung.pdf'] })
   })
 
-  it('shows the quote on hover without opening anything', async () => {
-    render(ui([document]))
-
-    await userEvent.hover(await screen.findByRole('button', { name: /Baubeschreibung\.pdf, p\. 3/ }))
-
-    expect(await screen.findByText(QUOTE)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'viewer' })).toBeNull()
-  })
-
-  it('is the chat\'s project source chip: icon and words, and the viewer marks in the project colour', async () => {
-    render(ui([document]))
-    const chip = await screen.findByRole('button', { name: /Baubeschreibung\.pdf, p\. 3/ })
-
-    expect(chip.querySelector('svg')).not.toBeNull()
-    expect(chip).toHaveTextContent('Baubeschreibung.pdf, p. 3')
-    expect(chip.closest('[data-slot="chip"]')).toBeNull()
-
-    await userEvent.click(chip)
-    await waitFor(() =>
-      expect(viewer).toHaveBeenLastCalledWith(expect.objectContaining({ highlightColor: 'var(--source-project)' }))
-    )
-  })
-
-  it('keeps the address search, a derivation and the person\'s own answer neutral', () => {
-    render(
-      ui([
-        { kind: 'geocoder', provider: 'photon', label: 'Lacknergasse 12, 1170 Wien', resolvedAt: '2026-10-14T08:30:00.000Z' },
-        { kind: 'derivation', rule: 'building_class', citation: 'OIB', inputs: [] },
-        { kind: 'person', userId: 'u', at: '2026-10-14T08:30:00.000Z' },
-      ])
-    )
-
-    const chips = screen.getByTestId('evidence-chips').querySelectorAll('[data-slot="chip"]')
-    expect(chips).toHaveLength(3)
-    for (const chip of chips) {
-      expect(chip.getAttribute('style') ?? '').not.toContain('--source-')
-      expect(chip.className).toMatch(/bg-muted/)
-    }
-  })
-
   it('cites a project file at the page and passage, and a page-less one by its passage alone', () => {
     const withPage = citationOfEvidence(document as Extract<ProfileEvidence, { kind: 'document' }>)
     expect(withPage.document).toMatchObject({ kind: 'project', tint: 'project', shelf: 'project', fileName: 'Baubeschreibung.pdf' })

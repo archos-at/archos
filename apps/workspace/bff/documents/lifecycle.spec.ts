@@ -271,36 +271,6 @@ describe('transitionDocumentVersion — guards', () => {
     expect(JSON.stringify(vi.mocked(captureServer).mock.calls)).not.toContain('GK stimmt')
   })
 
-  it('sends an approval as one step to published, as a person', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version())
-    approvedInOneStep()
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
-
-    expect(vi.mocked(captureServer).mock.calls[0][0].properties).toMatchObject({
-      change: 'approve',
-      state: 'published',
-      by: 'person',
-    })
-  })
-
-  it('sends it as the agent when a run moved the version', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue({ ...document, screeningOutcome: 'clean' })
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'in_review' }))
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', {
-      reviewerUserIds: ['user_a'],
-      actingHuman: false,
-    })
-
-    expect(vi.mocked(captureServer).mock.calls[0][0].properties).toMatchObject({
-      change: 'submit',
-      state: 'in_review',
-      by: 'agent',
-    })
-  })
-
   it('sends nothing for a move that is not part of the release flow, or for a refused one', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', contentHash: null }))
     await replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', null)
@@ -317,19 +287,6 @@ describe('transitionDocumentVersion — guards', () => {
     await expect(transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')).rejects.toMatchObject({
       status: 409,
     })
-  })
-
-  it('records a request for changes on the round, with its comment', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version())
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'changes_requested' }))
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'request_changes', { comment: ' Maße prüfen ' })
-    expect(compareAndSwapVersionState).toHaveBeenCalledWith(
-      'ver_1',
-      'org_1',
-      'in_review',
-      expect.objectContaining({ state: 'changes_requested' }),
-      { kind: 'decide', outcome: 'changes_requested', decidedBy: session.userId, comment: 'Maße prüfen' },
-    )
   })
 })
 

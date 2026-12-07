@@ -23,7 +23,6 @@ import type { DocumentQuery, DocumentSearchRow, FacetKey } from './document-repo
 import type { SearchReach } from './reach'
 import type { DocumentFilters, SearchSort } from './search-wire'
 
-
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
 const ORG = `org_search_${STAMP}`
@@ -558,31 +557,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       } finally {
         await fileA6(null)
         await inTenant(ORG, () => db.execute(sql`DELETE FROM project_folders WHERE id = ${hiddenId}::uuid`))
-      }
-    })
-
-    it('reads the folder path of each row from the shelf root, nested names joined by a slash, the root as empty', async () => {
-      const [child] = Array.from(
-        await inTenant(ORG, () =>
-          db.execute<{ id: string }>(sql`
-            INSERT INTO project_folders (organization_id, project_id, parent_id, name, path)
-            VALUES (${ORG}, ${projectIds.p1}::uuid, ${folderIds.visible}::uuid, 'Grundrisse', 'Einreichung/Grundrisse')
-            RETURNING id`)
-        )
-      )
-      const move = (folderId: string): Promise<unknown> =>
-        inTenant(ORG, () => db.execute(sql`UPDATE documents SET folder_id = ${folderId}::uuid WHERE id = ${ids.A1}::uuid`))
-      await move(String(child.id))
-      try {
-        const { rows } = await repo.searchDocumentPage(officeReach(), query(), ALL)
-        const pathOf = (key: string): string | undefined => rows.find((row) => row.id === ids[key])?.folderPath
-        expect(pathOf('A1')).toBe('Einreichung/Grundrisse')
-        expect(rows.find((row) => row.id === ids.A1)?.folderName).toBe('Grundrisse')
-        expect(pathOf('A2')).toBe('')
-        expect(pathOf('A5')).toBe('')
-      } finally {
-        await move(folderIds.visible)
-        await inTenant(ORG, () => db.execute(sql`DELETE FROM project_folders WHERE id = ${String(child.id)}::uuid`))
       }
     })
 

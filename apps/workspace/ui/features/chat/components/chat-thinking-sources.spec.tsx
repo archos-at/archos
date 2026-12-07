@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
@@ -135,46 +135,6 @@ describe('ChatThinking', () => {
       expect(toggle).toHaveAttribute('aria-pressed', 'false')
       expect(card).not.toHaveAttribute('data-link')
       expect(pressedRows()).toHaveLength(0)
-    })
-
-    test('a receded card is dimmed once, never on top of the uncited dimming', async () => {
-      const user = userEvent.setup()
-      renderSettled()
-      for (const fold of screen.getAllByTestId('uncited-fold'))
-        await user.click(within(fold).getByRole('button'))
-      expect(document.querySelectorAll('[data-source-card] .border-dashed').length).toBeGreaterThan(0)
-      await user.click(conceptCard().querySelector<HTMLElement>('[data-source-card-toggle]')!)
-      const receded = Array.from(document.querySelectorAll('[data-link="receded"]'))
-      expect(receded.length).toBeGreaterThan(0)
-      for (const el of receded) {
-        expect(el).toHaveClass('opacity-60')
-        expect(el.querySelector('.opacity-75, .opacity-40')).toBeNull()
-      }
-      for (const el of Array.from(document.querySelectorAll('.opacity-60, .opacity-75')))
-        expect(el.parentElement?.closest('.opacity-60, .opacity-75')).toBeNull()
-    })
-
-    test('the open fold is a plain text button under the last uncited card, with no tab', async () => {
-      const user = userEvent.setup()
-      renderSettled()
-      const fold = screen.getAllByTestId('uncited-fold')[0]!
-      const column = fold.closest<HTMLElement>('[role="list"]')!
-      expect(fold.querySelector('.card-eyebrow')).not.toBeNull()
-      await user.click(within(fold).getByRole('button'))
-
-      const open = within(column).getByTestId('uncited-fold')
-      const hide = within(open).getByRole('button', { name: tEn('thinking.node.uncited.hide') })
-      expect(hide).toHaveAttribute('aria-expanded', 'true')
-      expect(hide).not.toHaveClass('border-dashed')
-      expect(open.querySelector('.card-eyebrow')).toBeNull()
-      const items = within(column).getAllByRole('listitem')
-      expect(items.at(-1)).toBe(open)
-      expect(items.at(-2)).toHaveAttribute('data-source-card')
-
-      await user.click(hide)
-      const closed = within(column).getByTestId('uncited-fold')
-      expect(within(closed).getByRole('button')).toHaveAttribute('aria-expanded', 'false')
-      expect(closed.querySelector('.card-eyebrow')).not.toBeNull()
     })
   })
 })

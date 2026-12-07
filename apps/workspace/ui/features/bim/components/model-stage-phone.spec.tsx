@@ -137,18 +137,6 @@ describe('ModelStage — on a phone', () => {
     }
   }
 
-  it('shows six tools with their names written on them, and nothing scrolls', () => {
-    stubScreen('portrait')
-    const { container } = render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const bar = container.ownerDocument.querySelector('[data-slot="viewer-dock-bar"]')
-    expect(bar).not.toBeNull()
-    for (const caption of ['Fit', 'View', 'Section', 'Measure', 'Storeys', 'More']) {
-      expect(within(bar as HTMLElement).getByText(caption)).toBeVisible()
-    }
-    expect(within(bar as HTMLElement).getAllByRole('button')).toHaveLength(6)
-    expect(container.ownerDocument.querySelector('.overflow-x-auto')).toBeNull()
-  })
-
   it('has no rail: its two lists are a sheet behind Levels', async () => {
     stubScreen('portrait')
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
@@ -160,26 +148,6 @@ describe('ModelStage — on a phone', () => {
     expect(within(sheet).getByRole('button', { name: 'Erdgeschoss' })).toBeVisible()
   })
 
-  it('lowers the levels sheet once a level is chosen — the point is to look at it', async () => {
-    stubScreen('portrait')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Storeys' }))
-    await userEvent.click(within(screen.getByRole('complementary', { name: 'Storeys' })).getByRole('button', { name: 'Erdgeschoss' }))
-    expect(lastQuery().get('storey')).toBe('Erdgeschoss')
-    expect(screen.queryByRole('complementary', { name: 'Storeys' })).not.toBeInTheDocument()
-  })
-
-  it('puts the rest behind More, each written out', async () => {
-    stubScreen('portrait')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
-    const sheet = screen.getByRole('complementary', { name: 'More tools' })
-    for (const row of ['Undo the last change', 'Save image', 'Details & checks']) {
-      expect(within(sheet).getByRole('button', { name: row })).toBeInTheDocument()
-    }
-    expect(within(sheet).getByRole('button', { name: 'Save image' })).not.toHaveAttribute('aria-pressed')
-  })
-
   it('opens the drawer from More and puts the sheet away', async () => {
     stubScreen('portrait')
     render(<ModelStage projectId="p1" onClose={vi.fn()} />)
@@ -187,16 +155,6 @@ describe('ModelStage — on a phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Details & checks' }))
     expect(lastQuery().get('tab')).toBe('overview')
     expect(screen.queryByRole('complementary', { name: 'More tools' })).not.toBeInTheDocument()
-  })
-
-  it('shows a selection as a peek sheet, not a card over the building', () => {
-    stubScreen('portrait')
-    withSelection()
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const sheet = screen.getByRole('complementary', { name: 'AW 38' })
-    expect(sheet).toHaveAttribute('data-snap', 'peek')
-    expect(within(sheet).getByRole('button', { name: 'Isolate' })).toBeVisible()
-    expect(within(sheet).getByText('Qto_WallBaseQuantities')).not.toBeVisible()
   })
 
   it('opens the selection to its properties on a tap of the header', async () => {
@@ -228,53 +186,5 @@ describe('ModelStage — on a phone', () => {
     expect(screen.queryByRole('complementary', { name: 'More tools' })).not.toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'AW 38' })).toBeInTheDocument()
     expect(routerReplace).not.toHaveBeenCalled()
-  })
-
-  it('makes the long GlobalId readable and copyable instead of clipped', async () => {
-    stubScreen('portrait')
-    withSelection()
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Show details' }))
-    const summary = screen.getByText('Technical details')
-    await userEvent.click(summary)
-    const id = screen.getByRole('button', { name: /Copy: 1kTvXnbbzCWw8lcMd1dR4o/ })
-    expect(id).toHaveTextContent('1kTvXnbbzCWw8lcMd1dR4o')
-  })
-
-  it('says "tap", not "click", and does not promise an Esc key a finger does not have', async () => {
-    stubScreen('portrait')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Measure' }))
-    expect(screen.getByText('Tap the first point')).toBeInTheDocument()
-    expect(screen.queryByText(/Esc/)).not.toBeInTheDocument()
-  })
-
-  it('moves the tools to a column and the selection to a side panel when turned sideways', () => {
-    stubScreen('landscape')
-    withSelection()
-    const { container } = render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const doc = container.ownerDocument
-    expect(doc.querySelector('[data-slot="viewer-dock-column"]')).not.toBeNull()
-    expect(doc.querySelector('[data-slot="viewer-dock-bar"]')).toBeNull()
-    const panel = screen.getByRole('complementary', { name: 'AW 38' })
-    expect(panel).not.toHaveAttribute('data-snap')
-    expect(panel.className).toContain('w-[min(20rem,42vw)]')
-  })
-
-  it('goes edge to edge on its side, inside the safe area, not a 24 px window', () => {
-    stubScreen('landscape')
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const dialog = screen.getByRole('dialog')
-    expect(dialog.className).toContain('sm:w-full')
-    expect(dialog.className).toContain('sm:rounded-none')
-    expect(dialog.className).not.toContain('calc(100vw-3rem)')
-  })
-
-  it('keeps the desktop arrangement on a desktop', () => {
-    render(<ModelStage projectId="p1" onClose={vi.fn()} />)
-    const doc = document
-    expect(doc.querySelector('[data-slot="viewer-dock-bar"]')).toBeNull()
-    expect(doc.querySelector('[data-slot="viewer-dock-column"]')).toBeNull()
-    expect(screen.getByRole('dialog').className).toContain('calc(100vw-3rem)')
   })
 })

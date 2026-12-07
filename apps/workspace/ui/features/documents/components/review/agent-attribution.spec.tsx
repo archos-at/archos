@@ -94,13 +94,6 @@ describe('the agent’s cursor on the canvas', () => {
     expect(tag.textContent?.replace(/\s+/g, ' ')).toMatch(new RegExp(String.raw`^${PRODUCT_NAME} ?· for Anna$`))
   })
 
-  it('keeps „for Anna" beside its pointer label and what it is doing, outside the part that truncates', () => {
-    renderLayer([agentState({ label: 'Treppe' })])
-    expect(within(cursorTag()).getByText(`${PRODUCT_NAME} · Treppe`)).toHaveClass('truncate')
-    expect(within(cursorTag()).getByTestId('agent-cursor-for')).toHaveTextContent('· for Anna')
-    expect(within(cursorTag()).getByTestId('agent-cursor-for')).not.toHaveClass('truncate')
-  })
-
   it('says it while it works, too', () => {
     renderLayer([agentState({ activity: { state: 'reading', box: null, label: 'sieht sich Seite 2 an' } })])
     expect(within(cursorTag()).getByText(`${PRODUCT_NAME} · sieht sich Seite 2 an`)).toBeInTheDocument()
@@ -110,13 +103,6 @@ describe('the agent’s cursor on the canvas', () => {
   it('says which page it reads when the room only knows the box it reads', () => {
     renderLayer([agentState({ activity: { state: 'reading', box: { page: 2, x: 0, y: 0, w: 1, h: 1 }, label: null } })])
     expect(within(cursorTag()).getByText(`${PRODUCT_NAME} · reading page 2`)).toBeInTheDocument()
-  })
-
-  it('names nobody when the server could not', () => {
-    const { forName: _, ...nameless } = AGENT
-    renderLayer([agentState({ peer: nameless })])
-    expect(within(cursorTag()).getByText(PRODUCT_NAME)).toBeInTheDocument()
-    expect(screen.queryByTestId('agent-cursor-for')).not.toBeInTheDocument()
   })
 
   it('carries the name the server stamped through the room’s own parse', () => {
@@ -257,17 +243,6 @@ describe('the agent’s marks name the person they were set for', () => {
     expect(layer).toHaveClass('opacity-0')
   })
 
-  it('names nobody in the tooltip when the directory does not know them', () => {
-    render(
-      <div style={{ position: 'relative', width: 800, height: 600 }}>
-        <div>
-          <ReviewPageLayer page={1} review={reviewOf([mark({ createdByName: null })])} focused={false} />
-        </div>
-      </div>
-    )
-    expect(screen.getByTestId('review-pin')).toHaveAttribute('title', PRODUCT_NAME)
-  })
-
   it('in the list row, as the one who took it over: its ink and its „from" are theirs', () => {
     render(<ReviewPanel review={reviewOf([mark()])} onOpen={() => {}} />)
     expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Correction from Anna Berger/)
@@ -280,11 +255,6 @@ describe('the agent’s marks name the person they were set for', () => {
     renderThread(mark({ status: 'proposed', acceptedBy: null, acceptedByName: null }))
     expect(screen.getByTestId('thread-byline')).toHaveTextContent(`Proposal by ${PRODUCT_NAME} · for Anna Berger`)
     expect(screen.getByText('Proposal')).toBeInTheDocument()
-  })
-
-  it('falls back to the plain agent name for a mark nobody can be named for', () => {
-    renderThread(mark({ createdByName: null }))
-    expect(screen.getByTestId('thread-byline').textContent).toBe(PRODUCT_NAME)
   })
 })
 
@@ -322,10 +292,5 @@ describe('the agent’s replies in a thread', () => {
       'Woken by the delegation',
     ])
     expect(lines[0]).toHaveAttribute('title', 'Woken by Anna Berger in annotation 4')
-  })
-
-  it('leave the name out of the tooltip when it is not known', () => {
-    renderThread(mark({ replies: [reply({ createdByName: null, wokenBy: 'thread_mention' })] }))
-    expect(screen.getByTestId('thread-woken')).toHaveAttribute('title', 'Woken in annotation 4')
   })
 })

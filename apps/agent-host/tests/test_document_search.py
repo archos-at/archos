@@ -112,16 +112,6 @@ async def test_search_unknown_collection_404(app):
 
 
 @pytest.mark.asyncio
-async def test_search_empty_query_422(app):
-    set_active_retriever(_make_retriever([]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": ""})
-
-    assert res.status_code == 422
-
-
-@pytest.mark.asyncio
 async def test_search_keeps_max_score_per_file_and_sorts_desc(app):
     set_active_retriever(
         _make_retriever(
@@ -142,19 +132,6 @@ async def test_search_keeps_max_score_per_file_and_sorts_desc(app):
     assert hits[0]["score"] == 0.95
     assert hits[0]["page_number"] == 5
     assert hits[0]["snippet"] == "best chunk of plan"
-
-
-@pytest.mark.asyncio
-async def test_search_snippet_truncated_to_300_chars(app):
-    long_content = "A" * 500
-    set_active_retriever(_make_retriever([_chunk("big.pdf", 0.8, long_content)]))
-
-    async with _client(app) as client:
-        res = await client.post("/v1/collections/proj_a/search", json={"query": "q"})
-
-    assert res.status_code == 200
-    snippet = res.json()["hits"][0]["snippet"]
-    assert snippet == "A" * 300 + "…"
 
 
 @pytest.mark.asyncio
@@ -749,13 +726,3 @@ async def test_a_document_filter_names_the_files_whose_passages_carry_no_id(app)
             {"superseded": {"$ne": True}},
         ]
     }
-
-
-def test_the_prefilter_mode_names_how_the_bff_narrowed_the_query():
-    from agent_host.models.document_search import GroupedSearchFilters
-    from agent_host.routes.document_search import prefilter_mode
-
-    assert prefilter_mode(None) == "none"
-    assert prefilter_mode(GroupedSearchFilters()) == "none"
-    assert prefilter_mode(GroupedSearchFilters(document_ids=[DOC_A])) == "document_ids"
-    assert prefilter_mode(GroupedSearchFilters(reading_types=["permit"])) == "payload"

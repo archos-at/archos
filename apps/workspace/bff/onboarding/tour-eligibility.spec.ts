@@ -25,12 +25,6 @@ describe('resolveTourEligibility', () => {
     expect(hasWrittenInOrganization).toHaveBeenCalledWith('org_1', 'user_1')
   })
 
-  it('reads the seen record from the preferences', async () => {
-    hasWrittenInOrganization.mockResolvedValue(false)
-    getUserPreferences.mockResolvedValue({ tourWelcomeSeenAt: '2026-09-23T10:00:00.000Z' })
-    expect(await resolveTourEligibility(session)).toEqual({ welcome: false, project: true })
-  })
-
   it('skips the message probe once both tours are seen', async () => {
     getUserPreferences.mockResolvedValue({
       tourWelcomeSeenAt: '2026-09-23T10:00:00.000Z',

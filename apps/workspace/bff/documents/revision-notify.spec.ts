@@ -64,7 +64,6 @@ import {
   announceSettledVersions,
   revisionRecipients,
   revisionRowNames,
-  firstSummaryLine,
   notifyNewRevision,
   openMarksFacts,
 } from './revision-notify'
@@ -213,22 +212,9 @@ describe('revisionRecipients', () => {
 })
 
 describe('revisionRowNames', () => {
-  it('names a document as people see it, without the file extension', () => {
-    expect(revisionRowNames({ filename: 'Grundriss EG Index B.pdf' }, { filename: 'Grundriss EG Index C.pdf' })).toEqual({
-      subject: 'Grundriss EG Index B',
-      related: 'Grundriss EG Index C',
-    })
-  })
-
   it('keeps a label that carries no extension whole, digits and dots included', () => {
     expect(revisionRowNames({ filename: 'x.pdf', displayName: 'Stand 14.08.2026' }, null)).toEqual({
       subject: 'Stand 14.08.2026',
-    })
-  })
-
-  it('takes the extension off a renamed label that still ends in it', () => {
-    expect(revisionRowNames({ filename: 'scan.PDF', displayName: 'Bescheid Bauamt.pdf' }, null)).toEqual({
-      subject: 'Bescheid Bauamt',
     })
   })
 
@@ -237,28 +223,6 @@ describe('revisionRowNames', () => {
       subject: 'Grundriss.pdf',
       related: 'Grundriss.dwg',
     })
-  })
-
-  it('keeps a name that is nothing but its extension', () => {
-    expect(revisionRowNames({ filename: '.pdf' }, null)).toEqual({ subject: '.pdf' })
-  })
-})
-
-describe('firstSummaryLine', () => {
-  it('is the first line that says something, without list or heading markers', () => {
-    expect(firstSummaryLine('\n  \n- Wand im EG verschoben\n- Tür neu')).toBe('Wand im EG verschoben')
-    expect(firstSummaryLine('## Änderungen\nTür neu')).toBe('Änderungen')
-  })
-
-  it('is null for nothing to say', () => {
-    expect(firstSummaryLine(null)).toBeNull()
-    expect(firstSummaryLine(' \n ')).toBeNull()
-  })
-
-  it('cuts a very long line', () => {
-    const line = firstSummaryLine('x'.repeat(500))
-    expect(line?.length).toBe(200)
-    expect(line?.endsWith('…')).toBe(true)
   })
 })
 
@@ -283,12 +247,6 @@ describe('notifyNewRevision — a confirmed link', () => {
       })
       expect(item.groupKey).toContain('doc-b')
     }
-  })
-
-  it('leaves the excerpt out when there is no change summary', async () => {
-    await notifyNewRevision(link)
-
-    expect(emitted()[0].payload).toEqual({ subject: 'Grundriss_A', related: 'Grundriss_B' })
   })
 
   it('names the documents as people see them: a renamed one by its label', async () => {

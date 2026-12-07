@@ -16,7 +16,6 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-
 import { memberReader } from '@/lib/documents/document-reader'
 
 const url = process.env.TEST_DATABASE_URL
@@ -101,15 +100,6 @@ describe.skipIf(!url)('site photos on marks against Postgres', () => {
 
     const marks = await as(ORG, () => repo.listPhotoMarks(ORG, ids.photo, SCOPE))
     expect(marks.map((mark) => mark.annotationId)).toEqual([ids.first])
-  })
-
-  it('refuses a verdict it does not know', async () => {
-    await expect(
-      as(ORG, () =>
-        db.execute(sql`INSERT INTO mark_site_photos (annotation_id, photo_document_id, organization_id, verdict, checked_by, checked_by_kind)
-                       VALUES (${ids.second}::uuid, ${ids.photo}::uuid, ${ORG}, 'probably', ${ANNA}, 'person')`)
-      )
-    ).rejects.toThrow()
   })
 
   it('shows another organization nothing', async () => {

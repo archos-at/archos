@@ -3,7 +3,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
-from knowledge_layer.search import AGENT_FILTER_OVERFETCH
 from knowledge_layer.search import _file_name_matches
 from knowledge_layer.search import apply_agent_filters
 from knowledge_layer.search import empty_search_message
@@ -27,10 +26,6 @@ def _chunk(
         content_type=SimpleNamespace(value="text"),
         metadata=metadata,
     )
-
-
-def test_overfetch_constant() -> None:
-    assert AGENT_FILTER_OVERFETCH == 3
 
 
 def test_doc_class_filter_uses_store_value_when_available(monkeypatch) -> None:

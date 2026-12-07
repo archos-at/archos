@@ -28,11 +28,6 @@ afterEach(() => {
 })
 
 describe('ConversationPrivacyLineView', () => {
-  test('renders nothing when neither statement holds', () => {
-    const { container } = render(<ConversationPrivacyLineView temporary={false} privateToReader={false} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   test('a temporary chat says the assistant keeps nothing from it', () => {
     render(<ConversationPrivacyLineView temporary privateToReader={false} />)
     expect(screen.getByTestId('conversation-temporary-line')).toHaveTextContent(

@@ -208,15 +208,6 @@ describe('proposing an Ordner file as a norm (“Aus Ordnern übernehmen”, bas
     expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc-1', folderId: 'folder-root', expectedFolderId: 'folder-plans', onConflict: 'keep_both' }, MANAGER)
   })
 
-  it('links a held work as a new edition', async () => {
-    vi.mocked(readOfficeEntries).mockResolvedValueOnce([B1600])
-    vi.mocked(readShelfDocument).mockResolvedValue({ id: 'doc-1', fileName: 'OENORM_B_1600_2023-02-01.pdf', folderId: null } as never)
-
-    await proposeBaseKnowledge(MANAGER, { documentId: 'doc-1' })
-
-    expect(vi.mocked(recordProposal).mock.calls[0][4]).toBe(B1600)
-  })
-
   it('refuses a document the reader cannot see, and a member', async () => {
     vi.mocked(readShelfDocument).mockResolvedValue(null)
     await expect(proposeBaseKnowledge(MANAGER, { documentId: 'doc-1' })).rejects.toBeInstanceOf(NotFoundError)

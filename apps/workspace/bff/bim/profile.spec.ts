@@ -150,10 +150,6 @@ describe('deriveProfileSuggestions', () => {
 })
 
 describe('renderProfileSuggestions', () => {
-  it('says so plainly when the model supports nothing', () => {
-    expect(renderProfileSuggestions([])).toContain('keine Projektangaben')
-  })
-
   it('puts the value, the confidence and the evidence on one line each', () => {
     const rendered = renderProfileSuggestions(
       deriveProfileSuggestions({ summary: summary(HOUSE), spaceNames: [] })

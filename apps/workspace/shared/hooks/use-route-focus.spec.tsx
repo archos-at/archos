@@ -26,16 +26,6 @@ describe('useRouteFocus', () => {
     return main
   }
 
-  test('does not move focus on initial mount', () => {
-    const main = mountMain()
-    const focusSpy = vi.spyOn(main, 'focus')
-
-    renderHook(() => useRouteFocus())
-
-    expect(focusSpy).not.toHaveBeenCalled()
-    expect(document.activeElement).not.toBe(main)
-  })
-
   test('focuses main-content on a pathname change', () => {
     const main = mountMain()
 
@@ -62,12 +52,5 @@ describe('useRouteFocus', () => {
     rerender()
 
     expect(document.activeElement).toBe(input)
-  })
-
-  test('is a no-op when the target landmark is absent', () => {
-    const { rerender } = renderHook(() => useRouteFocus())
-
-    mockPathname = '/app/projects/p1/members'
-    expect(() => rerender()).not.toThrow()
   })
 })

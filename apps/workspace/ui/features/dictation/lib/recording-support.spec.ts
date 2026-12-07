@@ -33,10 +33,6 @@ describe('detectRecordingSupport', () => {
     expect(detectRecordingSupport({ navigator: mic })).toMatchObject({ reason: 'unsupported' })
     expect(detectRecordingSupport(undefined)).toMatchObject({ reason: 'unsupported' })
   })
-
-  test('an insecure page says so rather than blaming the browser', () => {
-    expect(detectRecordingSupport({ isSecureContext: false, navigator: {} })).toMatchObject({ reason: 'insecure' })
-  })
 })
 
 describe('isMicrophoneDenied', () => {

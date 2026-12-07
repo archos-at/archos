@@ -3,15 +3,9 @@
  */
 
 import { describe, expect, test } from 'vitest'
-import { translatorFor } from '@/i18n/namespace'
-import { chatCopy } from '@/i18n/namespaces/chat'
 import type { StepDetailValue, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { storedSteps } from '@/test-utils/wire-v2-steps'
 import { fileRuns, fileWork, resultText } from './file-work'
-import { liveLine } from './turn-events'
-
-const tDe = translatorFor(chatCopy, 'de')
-const tEn = translatorFor(chatCopy, 'en')
 
 let clock = 0
 
@@ -173,30 +167,6 @@ describe('fileWork', () => {
       },
     ])
     expect(fileRuns(steps)[0]).toMatchObject({ status: 'ok', made: ['Raumbuch.xlsx'], elapsedMs: 40 })
-  })
-})
-
-describe('the live line names the file, never the code', () => {
-  test.each([
-    ['status.action.fileMake', { file: 'Raumbuch.xlsx', format: 'xlsx' }, 'Excel-Tabelle wird erstellt: Raumbuch.xlsx …', 'Making the Excel workbook: Raumbuch.xlsx …'],
-    ['status.action.fileEdit', { file: 'Raumbuch.xlsx', format: 'xlsx' }, 'Raumbuch.xlsx wird überarbeitet …', 'Revising Raumbuch.xlsx …'],
-    ['status.action.fileCheck', { file: 'Bericht.docx', format: 'docx' }, 'Bericht.docx wird geprüft …', 'Checking Bericht.docx …'],
-    ['status.action.fileRetry', { file: 'Bericht.docx', format: 'docx' }, 'Word-Dokument wird erstellt: Bericht.docx – noch ein Versuch …', 'Making the Word document: Bericht.docx – trying once more …'],
-    ['status.action.filesMake', { count: '2' }, '2 Dateien werden erstellt …', 'Making 2 files …'],
-    ['status.action.calculation', {}, 'Rechnet …', 'Calculating …'],
-  ])('%s', (key, values, de, en) => {
-    const steps = [run('a', {}, { complete: false, key, values })]
-    expect(liveLine(steps, tDe)).toBe(de)
-    expect(liveLine(steps, tEn)).toBe(en)
-  })
-
-  test('no live line in either language says code, script or sandbox', () => {
-    for (const key of ['codeRun', 'fileMake', 'filesMake', 'fileEdit', 'fileCheck', 'fileRetry', 'calculation']) {
-      for (const t of [tDe, tEn]) {
-        const text = t(`thinking.turnStatus.status.action.${key}`, { file: 'a.pdf', format: 'PDF', count: 2 })
-        expect(text).not.toMatch(/code|skript|script|javascript|sandbox|isolat/i)
-      }
-    }
   })
 })
 

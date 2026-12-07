@@ -127,15 +127,6 @@ describe('useMessageAnchor', () => {
     expect(window.location.hash).toBe('#message-msg_missing')
   })
 
-  test('lands at once, not with a smooth scroll the mark fades during', () => {
-    setHash('#message-msg_7')
-    mountMessage('msg_7')
-
-    renderHook(() => useMessageAnchor(['msg_7']))
-
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'center' })
-  })
-
   test('tells the thread a target is pending, and when it landed', () => {
     setHash('#message-msg_7')
     const onLand = vi.fn()

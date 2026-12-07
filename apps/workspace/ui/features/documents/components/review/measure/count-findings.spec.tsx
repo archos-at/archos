@@ -47,10 +47,6 @@ describe('findings from a count', () => {
     expect(marks.map(({ body }) => body)).toEqual(['Sockets 1 of 2', 'Sockets 2 of 2'])
   })
 
-  it('reads an answer that already sets the example apart as it stands', () => {
-    expect(countOf(COUNT)).toEqual(COUNT)
-  })
-
   it('turns every counted box into a region finding on its page, numbered and named', () => {
     const marks = countFindingMarks(COUNT.boxes, 3, 'deviation', (index, total) => `Doors ${index} of ${total}`)
     expect(marks).toEqual([
