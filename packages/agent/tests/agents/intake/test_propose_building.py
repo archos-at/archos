@@ -46,7 +46,7 @@ def _held_all(outcome: str = "proposed"):
 
 
 class TestProposingABuilding:
-    async def test_sends_the_name_its_quote_and_the_buildings_values_keyed_without_a_bauwerk(
+    async def test_sends_the_name_its_quote_and_the_buildings_values_keyed_without_a_building_id(
         self, signed_run, route, session, pages_read, intake_schema
     ):
         fake = route(propose=_held_all())
@@ -85,7 +85,7 @@ class TestProposingABuilding:
         assert text.startswith("Not sent: the quote naming the building")
         assert fake.bodies("propose") == []
 
-    async def test_a_building_the_project_has_says_which_bauwerk_takes_its_values(
+    async def test_a_building_the_project_has_says_which_building_takes_its_values(
         self, signed_run, route, session, pages_read, intake_schema
     ):
         answer = {"outcome": "refused", "reason": "exists", "proposalId": None, "buildingId": "bldg2", "values": []}
