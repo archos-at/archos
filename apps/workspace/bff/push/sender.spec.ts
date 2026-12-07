@@ -2,11 +2,11 @@
  * @vitest-environment node
  */
 import { createRequire } from 'node:module'
-import webpush, { generateVAPIDKeys } from 'web-push'
+import { generateRequestDetails, generateVAPIDKeys } from 'web-push'
 import { describe, expect, it, vi } from 'vitest'
 
 
-import { createWebPushSender, isSendableEndpoint, outcomeForStatus } from './sender'
+import { createWebPushSender, isSendableEndpoint, outcomeForStatus, type PushLibrary } from './sender'
 
 describe('what a push service’s status means', () => {
   it.each([
@@ -31,7 +31,7 @@ const target = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', p256dh: 'p
 const options = { ttlSeconds: 3600, urgency: 'high' as const, topic: 'tag' }
 
 function libReturning(result: () => Promise<{ statusCode: number }>) {
-  return { sendNotification: vi.fn(result) } as unknown as typeof webpush & { sendNotification: ReturnType<typeof vi.fn> }
+  return { sendNotification: vi.fn(result) } as unknown as PushLibrary & { sendNotification: ReturnType<typeof vi.fn> }
 }
 
 describe('the sender over web-push', () => {
@@ -82,7 +82,7 @@ describe('the wire the library produces for our options (RFC 8030, 8188, 8291, 8
     }
     const plaintext = JSON.stringify({ version: 1, title: 'Hallo', url: '/app/inbox' })
 
-    const request = webpush.generateRequestDetails(subscription, plaintext, {
+    const request = generateRequestDetails(subscription, plaintext, {
       TTL: 3600,
       urgency: 'high',
       topic: 'tag',
