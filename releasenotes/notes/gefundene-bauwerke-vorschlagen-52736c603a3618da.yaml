@@ -3,9 +3,7 @@
 # date: 2026-12-07
 features:
   - >
-    When the documents describe several buildings, the reading of a new project
-    now proposes each one in the last step of the project setup, with its name
-    and the sentence and page that name it. Take each over or dismiss it: a
-    building is only added once you take it over, and the values the reading
-    found for it then come with it as suggestions, so its Gebäudeklasse can be
-    derived on its own. A dismissed building is not proposed again.
+    When the documents describe several buildings, the project setup now
+    proposes each one with its name and the sentence and page that name it.
+    Only a building you take over is added, with the values found for it as
+    suggestions, and one you dismiss is not proposed again.

@@ -9,14 +9,12 @@ from .finishing import finish_hold
 from .finishing import finish_intake
 from .needs_rendering import MAX_RENDERED_NEEDS
 from .needs_rendering import render_needs
-from .proposing import propose_building
+from .proposing import make_propose_tool
 from .recording import record_values
 from .session import IntakeSession
 from .tool_inputs import MAX_QUOTE_CHARS
 from .tool_inputs import FinishInput
-from .tool_inputs import HeldValue
 from .tool_inputs import NeedsInput
-from .tool_inputs import ProposeBuildingInput
 from .tool_inputs import RecordedValue
 from .tool_inputs import RecordValuesInput
 from .tool_inputs import WithdrawInput
@@ -25,7 +23,6 @@ from .withdrawal import withdraw_values
 INTAKE_NEEDS_TOOL = "intake_needs"
 RECORD_VALUES_TOOL = "record_values"
 WITHDRAW_VALUES_TOOL = "withdraw_values"
-PROPOSE_BUILDING_TOOL = "propose_building"
 FINISH_INTAKE_TOOL = "finish_intake"
 
 INTAKE_NEEDS_DESCRIPTION = (
@@ -79,22 +76,6 @@ WITHDRAW_VALUES_DESCRIPTION = (
     "another, withdraw it and record the other."
 )
 
-PROPOSE_BUILDING_DESCRIPTION = (
-    "Propose a building the documents describe as one of several separate buildings of this project (Haus A and "
-    "Haus B, a Turm and a Hofhaus, Bauteil 1 and 2), when the profile does not list it as a Bauwerk yet. Give its "
-    "name as the document writes it, the verbatim quote that names it with where it stands, and the values the "
-    "documents state for THIS building, keyed as intake_needs lists a Bauwerk's needs but without @bldgN "
-    "(escape_level_m, storeys_above_ground, dwelling_units@residential), each with its own quote, checked as "
-    "record_values checks them. A proposal is not a building: a person confirms or dismisses each one in the "
-    "setup, and only on confirmation do its values become suggestions on that building. Propose each building "
-    "once; to add values found later, call again with the same name. Never propose a single building the "
-    "documents describe alone (its values go on @bldg1 with record_values), a Geschoß, a Nutzungseinheit, a "
-    "neighbouring building or an existing building that is not part of the works. Outcomes: proposed; merged "
-    "(the name was proposed already); refused, with the reason: dismissed (a person said no; do not propose it "
-    "again), exists (the project has this building; the answer names its @bldgN for record_values), too-many, "
-    "unreadable-file. Each value is held or refused with its reason."
-)
-
 FINISH_INTAKE_DESCRIPTION = (
     "End the reading: tell the intake API it is done, with your summary, and stop. Call it when the needs "
     "are covered, when the documents hold nothing more for them, or when the budget is spent. Nothing runs after "
@@ -121,19 +102,6 @@ def make_intake_tools(
     async def _record(values: list[RecordedValue]) -> str:
         return await record_values(session, values)
 
-    async def _propose(
-        name: str,
-        quote: str,
-        citation: str | None = None,
-        file_name: str | None = None,
-        page: int | None = None,
-        values: list[HeldValue] | None = None,
-    ) -> str:
-        item = ProposeBuildingInput(
-            name=name, quote=quote, citation=citation, file_name=file_name, page=page, values=values or []
-        )
-        return await propose_building(session, item)
-
     async def _withdraw(keys: list[str]) -> str:
         return await withdraw_values(session, keys)
 
@@ -151,12 +119,7 @@ def make_intake_tools(
             description=RECORD_VALUES_DESCRIPTION,
             args_schema=RecordValuesInput,
         ),
-        StructuredTool.from_function(
-            coroutine=_propose,
-            name=PROPOSE_BUILDING_TOOL,
-            description=PROPOSE_BUILDING_DESCRIPTION,
-            args_schema=ProposeBuildingInput,
-        ),
+        make_propose_tool(session),
         StructuredTool.from_function(
             coroutine=_withdraw,
             name=WITHDRAW_VALUES_TOOL,

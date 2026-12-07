@@ -5,11 +5,11 @@ import { withTenant } from '@/lib/db/tenant-context'
 import {
   finishIntakeReading,
   intakeNeeds,
-  proposeIntakeBuilding,
   recordIntakeValues,
   reportIntakeProgress,
   withdrawIntakeValues,
 } from '@/lib/project-intake/service'
+import { proposeIntakeBuilding } from '@/lib/project-intake/proposal-service'
 import { internalIntakeRequestSchema, type InternalIntakeResponse } from '@/lib/project-intake/types'
 
 export const POST = internalApiRoute(

@@ -61,9 +61,7 @@ def withdraw_request(job_id: str, keys: list[str]) -> dict[str, Any]:
     return {"op": "withdraw", "jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
 
 
-def propose_request(
-    job_id: str, name: str, evidence: dict[str, Any], values: list[dict[str, Any]]
-) -> dict[str, Any]:
+def propose_request(job_id: str, name: str, evidence: dict[str, Any], values: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "op": "propose",
         "jobId": job_id,

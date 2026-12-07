@@ -98,7 +98,6 @@ import {
   getIntakeView,
   intakeNeeds,
   MAX_WRITE_ATTEMPTS,
-  proposeIntakeBuilding,
   recordIntakeValues,
   reportIntakeProgress,
   runIntakeReadSlice,
@@ -106,6 +105,7 @@ import {
   startIntakeRun,
   withdrawIntakeValues,
 } from './service'
+import { decideProposal, proposeIntakeBuilding } from './proposal-service'
 import { enqueueIntakeRead } from './trigger'
 import type { BuildingProposal, Need, RecordValue } from './types'
 
@@ -1002,7 +1002,7 @@ describe('a building the reading proposes', () => {
   it('is not proposed again by the same reading once a person dismissed it', async () => {
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()] }))
 
-    const dismissed = await applyBuildingOperation(SESSION, PROJECT, { action: 'dismiss', proposalId: PROPOSAL_ID })
+    const dismissed = await decideProposal(SESSION, PROJECT, { action: 'dismiss', proposalId: PROPOSAL_ID })
 
     expect(dismissed.buildingId).toBeNull()
     expect(saved()).toMatchObject({ next: [], dismissed: [{ key: 'building_proposal', value: 'Haus B – Hofhaus' }] })
@@ -1025,7 +1025,7 @@ describe('a building the reading proposes', () => {
     useProfile({ ...emptyProfile(), facts: { 'building_type@bldg1': confirmedFact('building') } })
     vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()] }))
 
-    const answer = await applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })
+    const answer = await decideProposal(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })
 
     expect(answer.buildingId).toBe('bldg2')
     expect(saved()).toMatchObject({ expected: [proposed()], next: [] })
@@ -1044,14 +1044,14 @@ describe('a building the reading proposes', () => {
       .mockResolvedValue(intake({ status: 'ready' }))
     vi.mocked(patchProjectProfile).mockRejectedValue(new ForbiddenError())
 
-    await expect(applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
+    await expect(decideProposal(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
       ForbiddenError
     )
     expect(saved(1).next).toEqual([proposed()])
   })
 
   it('answers 404 for a proposal the intake does not hold, writing nothing', async () => {
-    await expect(applyBuildingOperation(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
+    await expect(decideProposal(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })).rejects.toBeInstanceOf(
       NotFoundError
     )
     expect(replaceIntakeProposals).not.toHaveBeenCalled()

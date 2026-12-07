@@ -2,12 +2,33 @@ from __future__ import annotations
 
 from typing import Any
 
+from langchain_core.tools import StructuredTool
+
 from . import client
 from .recording import NotSent
 from .recording import checked_quote
 from .recording import screened_values
 from .session import IntakeSession
+from .tool_inputs import HeldValue
 from .tool_inputs import ProposeBuildingInput
+
+PROPOSE_BUILDING_TOOL = "propose_building"
+
+PROPOSE_BUILDING_DESCRIPTION = (
+    "Propose a building the documents describe as one of several separate buildings of this project (Haus A and "
+    "Haus B, a Turm and a Hofhaus, Bauteil 1 and 2), when the profile does not list it as a Bauwerk yet. Give its "
+    "name as the document writes it, the verbatim quote that names it with where it stands, and the values the "
+    "documents state for THIS building, keyed as intake_needs lists a Bauwerk's needs but without @bldgN "
+    "(escape_level_m, storeys_above_ground, dwelling_units@residential), each with its own quote, checked as "
+    "record_values checks them. A proposal is not a building: a person confirms or dismisses each one in the "
+    "setup, and only on confirmation do its values become suggestions on that building. Propose each building "
+    "once; to add values found later, call again with the same name. Never propose a single building the "
+    "documents describe alone (its values go on @bldg1 with record_values), a Geschoß, a Nutzungseinheit, a "
+    "neighbouring building or an existing building that is not part of the works. Outcomes: proposed; merged "
+    "(the name was proposed already); refused, with the reason: dismissed (a person said no; do not propose it "
+    "again), exists (the project has this building; the answer names its @bldgN for record_values), too-many, "
+    "unreadable-file. Each value is held or refused with its reason."
+)
 
 _PROPOSAL_TEXT = {
     "proposed": "proposed — a person confirms or dismisses it in the setup; it is no building until then",
@@ -79,3 +100,25 @@ async def propose_building(session: IntakeSession, item: ProposeBuildingInput) -
     if len(item.values or []) > len(batch):
         out.append(f"[{len(item.values) - len(batch)} more value(s) not sent: at most {client.MAX_RECORD_VALUES}.]")
     return "\n".join(out)
+
+
+def make_propose_tool(session: IntakeSession) -> StructuredTool:
+    async def _propose(
+        name: str,
+        quote: str,
+        citation: str | None = None,
+        file_name: str | None = None,
+        page: int | None = None,
+        values: list[HeldValue] | None = None,
+    ) -> str:
+        item = ProposeBuildingInput(
+            name=name, quote=quote, citation=citation, file_name=file_name, page=page, values=values or []
+        )
+        return await propose_building(session, item)
+
+    return StructuredTool.from_function(
+        coroutine=_propose,
+        name=PROPOSE_BUILDING_TOOL,
+        description=PROPOSE_BUILDING_DESCRIPTION,
+        args_schema=ProposeBuildingInput,
+    )
