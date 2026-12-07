@@ -117,6 +117,13 @@ mocks, but a worker process runs many files. Three things follow:
   environment before each spec file, so a spec may set a variable without
   restoring it. Anything else a spec changes on `process` (`chdir`, a listener)
   it must undo itself.
+- The DOM classes are shared too: happy-dom loads once per worker, so
+  `Element.prototype` outlives the file that patched it while that file's
+  `window` does not. `config/test-runner/dom-baseline.ts` puts every node
+  class's prototype back to how the worker first saw it before each spec file,
+  so a spec may stub a DOM method or measured property without restoring it.
+  The one stub it cannot undo is a member defined with `configurable: false`:
+  the next file in that worker fails at load and names the member.
 - A worker's memory grows with every file it runs, and Bun has no setting that
   replaces a worker past a limit (Vitest's `vmMemoryLimit`). The whole suite on
   three workers lost four of them to a 15 GB machine's memory (2026-11-26); a
