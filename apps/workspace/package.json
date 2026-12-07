@@ -56,7 +56,7 @@
     "@hatchet-dev/typescript-sdk": "1.49.1",
     "@ifc-lite/data": "^6.2.0",
     "@ifc-lite/geometry": "^9.0.0",
-    "@ifc-lite/parser": "^10.0.0",
+    "@ifc-lite/parser": "^11.1.0",
     "@ifc-lite/renderer": "^7.5.0",
     "@langfuse/client": "5.14.0",
     "@modelcontextprotocol/client": "2.4.0",
