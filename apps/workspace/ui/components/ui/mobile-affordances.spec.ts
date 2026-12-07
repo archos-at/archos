@@ -252,3 +252,23 @@ describe('no library stylesheet keeps the page scroll', () => {
     expect(defaults.flatMap((rule) => declarationValues(rule, 'touch-action'))).toEqual(['none'])
   })
 })
+
+describe('React Flow rules stand where the unlayered v12 rules stood', () => {
+  it('the library still ships every rule in one layer', () => {
+    const upstream = postcss.parse(
+      readFileSync(join(process.cwd(), 'node_modules', '@xyflow', 'react', 'dist', 'style.css'), 'utf8'),
+    )
+    const outside = upstream.nodes.filter(
+      (node) => node.type !== 'comment' && !(node.type === 'atrule' && node.name === 'layer' && node.params === 'xyflow'),
+    )
+    expect(outside).toEqual([])
+  })
+
+  it('globals.css orders that layer above every Tailwind layer', () => {
+    const orders: string[] = []
+    globals.walkAtRules('layer', (layer) => {
+      if (!layer.nodes) orders.push(layer.params)
+    })
+    expect(orders).toEqual(['theme, base, components, utilities, xyflow'])
+  })
+})

@@ -1,5 +1,6 @@
 import { TextEncoder, TextDecoder } from 'util'
 import { BroadcastChannel } from 'node:worker_threads'
+import { domNodePrototypes, restoreAsFirstSeen } from './dom-baseline'
 
 globalThis.TextEncoder = TextEncoder
 globalThis.TextDecoder = TextDecoder as typeof globalThis.TextDecoder
@@ -55,20 +56,4 @@ for (const [name, value] of Object.entries(baseline)) {
   if (process.env[name] !== value) process.env[name] = value
 }
 
-const DOM_BASELINE = Symbol.for('vitest.dom-baseline')
-const STUBBED_METHODS = ['scroll', 'scrollBy', 'scrollTo', 'scrollIntoView', 'getBoundingClientRect'] as const
-const domShared = process as unknown as Record<symbol, Map<object, (PropertyDescriptor | undefined)[]> | undefined>
-const domBaseline = (domShared[DOM_BASELINE] ??= new Map())
-const prototypes = typeof globalThis.HTMLElement === 'undefined' ? [] : [globalThis.Element.prototype, globalThis.HTMLElement.prototype]
-for (const prototype of prototypes) {
-  const descriptors = domBaseline.get(prototype)
-  if (!descriptors) {
-    domBaseline.set(prototype, STUBBED_METHODS.map((name) => Object.getOwnPropertyDescriptor(prototype, name)))
-    continue
-  }
-  STUBBED_METHODS.forEach((name, index) => {
-    const descriptor = descriptors[index]
-    if (descriptor) Object.defineProperty(prototype, name, descriptor)
-    else Reflect.deleteProperty(prototype, name)
-  })
-}
+for (const prototype of domNodePrototypes()) restoreAsFirstSeen(prototype)
