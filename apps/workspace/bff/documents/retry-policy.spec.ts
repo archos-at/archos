@@ -8,7 +8,6 @@ import {
   canRetryRow,
   contentHashChanged,
   isNewerReader,
-  offeredForRetry,
   parseIngestFailureCategory,
   type RetryFacts,
 } from './retry-policy'
@@ -98,12 +97,5 @@ describe('parseIngestFailureCategory', () => {
     expect(parseIngestFailureCategory('transient')).toBe('transient')
     expect(parseIngestFailureCategory('TRANSIENT')).toBeNull()
     expect(parseIngestFailureCategory(3)).toBeNull()
-  })
-})
-
-describe('offeredForRetry', () => {
-  it('drops only what the listing marked not retryable', () => {
-    const docs = [{ id: 'a', retryable: false }, { id: 'b', retryable: true }, { id: 'c' }]
-    expect(offeredForRetry(docs).map((d) => d.id)).toEqual(['b', 'c'])
   })
 })

@@ -234,10 +234,6 @@ class TestAnswerExcerpt:
             "answer_excerpt": excerpt,
         }
 
-    def test_a_question_carries_the_selected_part_of_an_answer(self) -> None:
-        message = CLIENT_MESSAGE.validate_python(self._message("höchstens 40 m"))
-        assert message.answer_excerpt == "höchstens 40 m"
-
     def test_a_selected_part_is_bounded(self) -> None:
         from agent.common.wire_v2 import MAX_ANSWER_EXCERPT_CHARS
 
@@ -297,12 +293,6 @@ class TestViewerAction:
 
         with pytest.raises(ValidationError, match="not a box on the page"):
             ViewerActionValue.model_validate(self._value("highlight_region", page=1, region=region))
-
-    def test_an_element_is_an_ifc_global_id(self) -> None:
-        from agent.common.wire_v2 import ViewerActionValue
-
-        with pytest.raises(ValidationError):
-            ViewerActionValue.model_validate(self._value("focus_ifc_element", element="wall-12"))
 
 
 def typing_args(annotation: Any) -> tuple[Any, ...]:

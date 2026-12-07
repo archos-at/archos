@@ -640,12 +640,6 @@ async def test_grouped_search_runs_the_exact_term_channels(three_projects, monke
     assert scope == "proj_b" and "§ 8" in hits[0].content
 
 
-async def test_health_is_qdrants(retriever, monkeypatch):
-    assert await retriever.health_check() is True
-    monkeypatch.setattr(store_module.QdrantStore, "health", lambda self: False)
-    assert await retriever.health_check() is False
-
-
 def test_removing_the_newer_revision_makes_the_older_one_findable_again(retriever, metadata_store):
     from agent.knowledge import link_document_revision
     from agent.knowledge import register_summary

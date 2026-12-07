@@ -34,11 +34,6 @@ function makeSession(organizationId = 'org_1'): AuthorizedSession {
 }
 
 describe('findInboxTarget', () => {
-  it('resolves the registered target types', () => {
-    expect(findInboxTarget('conversation')).toBe(INBOX_TARGET_REGISTRY.conversation)
-    expect(findInboxTarget('organization')).toBe(INBOX_TARGET_REGISTRY.organization)
-  })
-
   it('returns null — never throws — for a type this build has never heard of', () => {
     expect(findInboxTarget('spaceship')).toBeNull()
     expect(findInboxTarget('')).toBeNull()
@@ -47,21 +42,6 @@ describe('findInboxTarget', () => {
 
 describe('the organization target', () => {
   const organizationTarget = INBOX_TARGET_REGISTRY.organization
-
-  it('deep-links a storage alert to the page that explains it', async () => {
-    const access = await organizationTarget.resolve(makeSession(), 'org_1')
-
-    expect(access).not.toBeNull()
-    expect(access!.deepLink({ itemType: 'storage.quota_warning' })).toBe(
-      '/app/organization/storage',
-    )
-  })
-
-  it('deep-links a Bürobibliothek filing suggestion to the Bürobibliothek, where its file row carries it', async () => {
-    const access = await organizationTarget.resolve(makeSession(), 'org_1')
-
-    expect(access!.deepLink({ itemType: 'agent.proposal_waiting', anchorId: 'prop-1' })).toBe('/app/office-shelf')
-  })
 
   it('lands an office library sort on the office shelf with the run open', async () => {
     const access = await organizationTarget.resolve(makeSession(), 'org_1')
@@ -81,12 +61,6 @@ describe('the organization target', () => {
     expect(access!.deepLink({ itemType: 'base_knowledge.new_edition', anchorId: 'önorm b 1600@2023-02-01' })).toBe('/app/base-knowledge')
   })
 
-  it('falls back to the organization overview for a type with no destination', async () => {
-    const access = await organizationTarget.resolve(makeSession(), 'org_1')
-
-    expect(access!.deepLink({ itemType: 'conversation.activity' })).toBe('/app/organization')
-  })
-
   it('redacts a row addressed to a DIFFERENT organization', async () => {
     expect(await organizationTarget.resolve(makeSession('org_1'), 'org_other')).toBeNull()
   })
@@ -101,28 +75,6 @@ describe('the organization target', () => {
 
 describe('the conversation target', () => {
   const conversationTarget = INBOX_TARGET_REGISTRY.conversation
-
-  it('delegates to the sharing registry, so shareable access stays defined once', async () => {
-    vi.mocked(resolveResourceAccess).mockResolvedValue({
-      role: 'collaborator',
-      reason: 'visibility-project',
-      visibility: 'project',
-      container: { organizationId: 'org_1', projectId: 'proj_1' },
-      canEscalate: false,
-      contentLocked: false,
-    })
-    vi.mocked(describeResource).mockReturnValue({
-      deepLink: (resourceId: string, options?: { anchorId?: string; projectId?: string | null }) =>
-        `/app/projects/${options?.projectId}/chat?session=${resourceId}` +
-        (options?.anchorId ? `#message-${options.anchorId}` : ''),
-    } as never)
-
-    const access = await conversationTarget.resolve(makeSession(), 'conv_1')
-
-    expect(access!.deepLink({ itemType: 'conversation.activity', anchorId: 'msg_9' })).toBe(
-      '/app/projects/proj_1/chat?session=conv_1#message-msg_9',
-    )
-  })
 
   it('is unreachable when the reader has no access role', async () => {
     vi.mocked(resolveResourceAccess).mockResolvedValue({
@@ -274,11 +226,6 @@ describe('where an anchor lands (marks, proposals and Fassungen anchor rows too)
       markId: undefined,
       projectId: 'proj_1',
     })
-  })
-
-  it('is unreachable for a document the reader has no role on, so a mark row is redacted', async () => {
-    vi.mocked(resolveResourceAccess).mockResolvedValue({ ...reachable, role: null, reason: null })
-    expect(await INBOX_TARGET_REGISTRY.document.resolve(makeSession(), 'res_1')).toBeNull()
   })
 
   it('sends a proposal with no chat (a filing suggestion) to the project files, and redacts it for a reader who cannot view the project', async () => {

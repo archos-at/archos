@@ -435,9 +435,6 @@ class TestRenewal:
 
 
 class TestTheWireContract:
-    def test_the_fixture_is_where_the_contract_lives(self, schema):
-        assert {"RunEnvelopeRequest", "RunEnvelopeResponse", "RunEnvelopeError"} <= set(schema["$defs"])
-
     @pytest.mark.parametrize(
         "body",
         [

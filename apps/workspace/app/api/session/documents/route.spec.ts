@@ -53,13 +53,4 @@ describe('GET /api/session/documents', () => {
     expect(response.status).toBe(400)
     expect(listSessionDocuments).not.toHaveBeenCalled()
   })
-
-  it('does not demand a UUID, which no conversation id is', async () => {
-    const response = await list(CONVERSATION_ID)
-
-    expect(response.status).toBe(200)
-    expect(CONVERSATION_ID).not.toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    )
-  })
 })

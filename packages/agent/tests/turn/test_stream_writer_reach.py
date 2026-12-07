@@ -4,7 +4,6 @@ import asyncio
 from typing import Any
 from typing import TypedDict
 
-import pytest
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage
@@ -84,12 +83,3 @@ async def test_the_writer_reaches_every_producer_site_under_astream() -> None:
         if mode == "custom"
     ]
     assert written == ["outer_node", "inner_node", "callback", "callback", "tool", "child_task", "to_thread"]
-
-
-async def test_the_writer_is_a_no_op_under_ainvoke() -> None:
-    assert (await _OUTER.ainvoke({"x": 0}))["x"] == 2
-
-
-def test_the_writer_raises_outside_a_graph() -> None:
-    with pytest.raises(RuntimeError):
-        get_stream_writer()

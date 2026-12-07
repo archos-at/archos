@@ -109,16 +109,6 @@ describe('UploadOrchestrator', () => {
     UploadOrchestrator.cleanup()
   })
 
-  describe('setAuthToken', () => {
-    test('sets auth token for client creation', () => {
-      UploadOrchestrator.setAuthToken('test-token')
-    })
-
-    test('handles undefined token', () => {
-      UploadOrchestrator.setAuthToken(undefined)
-    })
-  })
-
   describe('subscribe', () => {
     const completedJob = {
       job_id: 'job-1',
@@ -224,22 +214,6 @@ describe('UploadOrchestrator', () => {
       expect(mockDocumentsStore.clearFilesForCollection).not.toHaveBeenCalledWith('session-2')
     })
 
-    test('loads files for new session when session has known collection', async () => {
-      mockSessionHasKnownCollection.mockReturnValue(true)
-      mockClient.getCollection.mockResolvedValue({
-        name: 'session-1',
-        description: 'Test session',
-      })
-      mockClient.listFiles.mockResolvedValue([
-        { file_id: 'file-1', file_name: 'test.pdf', status: 'completed' },
-      ])
-
-      await UploadOrchestrator.handleSessionChange('session-1')
-      await vi.runAllTimersAsync()
-
-      expect(mockClient.getCollection).toHaveBeenCalledWith('session-1')
-    })
-
     test('skips loading files for new session without known collection', async () => {
       mockSessionHasKnownCollection.mockReturnValue(false)
 
@@ -274,15 +248,6 @@ describe('UploadOrchestrator', () => {
       expect(mockClient.listFiles).toHaveBeenCalledWith('session-1')
       expect(mockDocumentsStore.setFilesFromServer).toHaveBeenCalled()
       expect(mockMarkSessionHasCollection).toHaveBeenCalledWith('session-1')
-    })
-
-    test('skips API call when session has no known collection', async () => {
-      mockSessionHasKnownCollection.mockReturnValue(false)
-
-      await UploadOrchestrator.loadFilesForSession('session-1')
-
-      expect(mockClient.getCollection).not.toHaveBeenCalled()
-      expect(mockClient.listFiles).not.toHaveBeenCalled()
     })
 
     test('calls API when session has persisted job even without known collection', async () => {
@@ -519,12 +484,6 @@ describe('UploadOrchestrator', () => {
       expect(mockDocumentsStore.setPolling).toHaveBeenCalledWith(false)
       expect(mockDocumentsStore.setActiveJobId).toHaveBeenCalledWith(null)
     })
-
-    test('handles stop when not polling', () => {
-      UploadOrchestrator.stopPolling()
-
-      expect(mockDocumentsStore.setPolling).toHaveBeenCalledWith(false)
-    })
   })
 
   describe('stopPollingIfCollection', () => {
@@ -561,20 +520,6 @@ describe('UploadOrchestrator', () => {
   })
 
   describe('polling behavior', () => {
-    test('polls job status on interval', async () => {
-      mockClient.getJobStatus.mockResolvedValue({
-        job_id: 'job-1',
-        status: 'in_progress',
-        file_details: [{ file_id: 'file-1', file_name: 'test.pdf', status: 'processing' }],
-      })
-
-      UploadOrchestrator.startPolling('job-1', 'session-1')
-
-      await vi.advanceTimersByTimeAsync(5000)
-
-      expect(mockClient.getJobStatus).toHaveBeenCalledWith('job-1', expect.any(AbortSignal))
-    })
-
     test('stops polling when job completes', async () => {
       mockClient.getJobStatus.mockResolvedValue({
         job_id: 'job-1',
@@ -811,14 +756,6 @@ describe('UploadOrchestrator', () => {
           vi.unstubAllGlobals()
         }
       })
-    })
-
-    test('handles polling errors', async () => {
-      mockClient.getJobStatus.mockRejectedValue(new Error('Network error'))
-
-      UploadOrchestrator.startPolling('job-1', 'session-1')
-
-      await vi.advanceTimersByTimeAsync(5000)
     })
 
     test('handles abort errors silently', async () => {

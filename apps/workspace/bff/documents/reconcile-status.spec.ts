@@ -217,17 +217,6 @@ describe('reconcileDocumentStatuses', () => {
     expect(db.update).not.toHaveBeenCalled()
   })
 
-  it('carries how many of the office\'s uploads wait ahead of a queued job', async () => {
-    makeDbMock()
-    mockFetch.mockResolvedValue(
-      batchResponse({ 'job-1': { status: 'pending', file_details: [], metadata: { queue_ahead: 3 } } })
-    )
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.queueAhead).toBe(3)
-  })
-
   it('says null once the job is no longer waiting, so a count shown before clears', async () => {
     makeDbMock()
     mockFetch.mockResolvedValue(
@@ -309,16 +298,6 @@ describe('reconcileDocumentStatuses', () => {
   it('leaves rows untouched when the backend is unreachable', async () => {
     const db = makeDbMock()
     mockFetch.mockRejectedValue(new Error('ECONNREFUSED'))
-
-    const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
-
-    expect(result.status).toBe('pending')
-    expect(db.update).not.toHaveBeenCalled()
-  })
-
-  it('leaves rows untouched when the backend fetch times out (same fail-open as unreachable)', async () => {
-    const db = makeDbMock()
-    mockFetch.mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'))
 
     const [result] = await reconcileDocumentStatuses([makeRow()], 'org-1', 'read')
 

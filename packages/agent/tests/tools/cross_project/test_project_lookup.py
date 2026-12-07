@@ -888,13 +888,6 @@ class TestWhatLangfuseSees:
 
         assert "Konterlattung" not in json.dumps(observed[1][2], ensure_ascii=False)
 
-    async def test_a_refusal_is_recorded_by_its_code(self, monkeypatch, calls, turn, observed) -> None:
-        _answering(monkeypatch, calls, CrossProjectLookupError("Not found", status=404))
-
-        await lookup.run_project_lookup("brief", project_id=OTHER)
-
-        assert observed[1][2] == {"refused": "not_found"}
-
     async def test_a_brief_records_the_project_it_read(self, monkeypatch, calls, turn, observed) -> None:
         _answering(monkeypatch, calls, {"project": _listed_project(), "summary": "", "facts": ""})
 

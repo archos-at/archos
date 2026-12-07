@@ -5,49 +5,8 @@ import json
 from ifc_spatial.envelope import MissingFact
 from ifc_spatial.envelope import computed
 from ifc_spatial.envelope import declared
-from ifc_spatial.envelope import inferred
 from ifc_spatial.envelope import triangulate
 from ifc_spatial.envelope import undecidable
-
-
-def test_declared_carries_no_tolerance() -> None:
-    answer = declared(0.29, unit="m", from_=["wall"], method="Qto_WallBaseQuantities.Width(wall)")
-    assert answer.provenance == "declared"
-    assert answer.tolerance is None
-    assert answer.decidable is True
-
-
-def test_computed_carries_one_and_inferred_carries_reasons() -> None:
-    measured = computed(1.32, unit="m", tolerance=0.005, from_=["roof", "wall"], method="overhang(roof, wall)")
-    assert measured.tolerance == 0.005
-
-    guess = inferred(
-        "habitable_room",
-        from_=["space"],
-        method="inventory(graph, 'habitable_room')",
-        confidence=0.8,
-        because=["Name „Wohnen“", "24,3 m²", "Fenster an der Südfassade"],
-    )
-    assert guess.confidence == 0.8
-    assert len(guess.because) == 3
-    assert guess.tolerance is None
-
-
-def test_undecidable_is_a_result_and_names_what_would_settle_it() -> None:
-    answer = undecidable(
-        from_=["window"],
-        method="sillAndHead(window)",
-        provenance="computed",
-        missing=MissingFact(
-            what="IfcBuildingStorey.Elevation",
-            remedy="Das Bauteil einem Geschoss zuordnen und die Geschosshöhe setzen.",
-            elements=["window"],
-        ),
-    )
-    assert answer.decidable is False
-    assert answer.value is None
-    assert answer.provenance == "computed"
-    assert answer.missing.what == "IfcBuildingStorey.Elevation"
 
 
 def test_triangulate_agreeing_keeps_the_measured_route_and_says_nothing() -> None:

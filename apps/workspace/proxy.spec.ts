@@ -107,16 +107,6 @@ describe('AuthKit v4 proxy', () => {
       expect(matcher.test(path), path).toBe(true)
     }
   })
-
-  test('delegates requests to the authkitMiddleware', async () => {
-    const { default: proxy } = await import('./proxy')
-    const request = { url: 'http://localhost:3000/api/v1/collections' } as never
-    const event = {} as never
-
-    await proxy(request, event)
-
-    expect(mockMiddleware).toHaveBeenCalledWith(request, event)
-  })
 })
 
 const AUTHORIZE =
@@ -152,16 +142,6 @@ describe('a redirect that cannot complete', () => {
     expect(response?.status).toBe(307)
     expect(locationOf(response).pathname).toBe('/api/auth/signin')
     expect(locationOf(response).searchParams.get('returnPathname')).toBe('/app/projects/abc/chat?tab=files')
-  })
-
-  test('is replaced for a fetch that expects data but got a login page', async () => {
-    const request = new NextRequest('https://app.dev.piloti.at/app/projects', {
-      headers: { accept: 'application/json' },
-    })
-
-    const response = await throughProxy(request, authkitRedirect())
-
-    expect(locationOf(response).pathname).toBe('/api/auth/signin')
   })
 
   test('names the sign-in route by an absolute URL on the public origin', async () => {

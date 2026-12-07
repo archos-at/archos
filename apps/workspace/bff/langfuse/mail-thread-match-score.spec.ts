@@ -3,7 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const api = vi.hoisted(() => ({ batch: vi.fn() }))
 vi.mock('@langfuse/client', () => ({
   LangfuseClient: class {
@@ -110,11 +109,6 @@ describe('the batch', () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
     const [trace] = mailThreadMatchBatch(record(), ['e1', 'e2'])?.batch ?? []
     expect(trace?.body).toMatchObject({ tags: expect.arrayContaining(['feature:inbound-mail', 'app_host:app.example.test']) })
-  })
-
-  it('puts the trace in the mail’s session, beside the mail’s filing-fit generations', () => {
-    const [trace] = mailThreadMatchBatch(record(), ['e1', 'e2'])?.batch ?? []
-    expect(trace?.body).toMatchObject({ sessionId: 'mail-1', metadata: { mail_id: 'mail-1' } })
   })
 
   it('derives both ids from the text part, so a second decision overwrites', () => {

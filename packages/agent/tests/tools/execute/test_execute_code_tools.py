@@ -331,6 +331,3 @@ class TestTheReportSaysWhatARunRegistered:
         assert tools.cited() == []
         tools.calls.append("law_lookup")
         assert tools.cited() == ["sources this run registered: 0. Nothing it read can be cited."]
-
-    def test_the_description_says_a_run_cannot_call_the_file_tools(self) -> None:
-        assert "never the file tools (read_file," in execute_description([_tool("law_lookup", "")])

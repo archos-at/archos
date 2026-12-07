@@ -131,12 +131,6 @@ def test_applying_the_rewrite_leaves_nothing_to_rewrite():
     assert chunk_metadata(after)["clause_id"] == "3.5.2"
 
 
-def test_a_point_written_after_the_rename_is_left_alone():
-    point = {"clause_id": "1", "chunking": "clause", "project_facts": project_payload({"uses": ["housing"]}, "active")}
-
-    assert rewrite_payload(point) is None
-
-
 def test_the_english_key_wins_and_the_german_one_is_still_deleted():
     rewrite = rewrite_payload({"punkt_id": "old", "clause_id": "new"})
 

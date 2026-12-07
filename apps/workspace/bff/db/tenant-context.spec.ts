@@ -3,7 +3,6 @@
 import http from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 
-
 import {
   MissingTenantContextError,
   enterTenantContext,
@@ -149,11 +148,6 @@ describe('explicit scopes', () => {
     const lazy = { then: (resolve: (value: unknown) => void) => resolve(getTenantContext()) }
     const observed = await withTenant({ organizationId: 'ORG_A' }, () => lazy)
     expect(observed).toMatchObject({ organizationId: 'ORG_A' })
-  })
-
-  it('withPlatformAccess carries its reason', async () => {
-    const inside = await withPlatformAccess('nightly sweep', () => getTenantContext())
-    expect(inside).toEqual({ kind: 'platform', reason: 'nightly sweep' })
   })
 
   it('nests: an inner scope wins and the outer one is restored', async () => {

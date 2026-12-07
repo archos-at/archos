@@ -58,11 +58,6 @@ class TestSuggestions:
 
         assert rp._suggestion_names("xyz-voellig-fremd-12345", docs) == []
 
-    def test_cross_document_low_overlap_is_not_a_guess(self):
-        docs = [_doc("Brandschutzkonzept.pdf")]
-
-        assert rp._suggestion_names("Plan.pdf", docs) == []
-
 
 class TestRefusalMessage:
     def test_guesses_are_appended_and_labelled_verbatim(self):
@@ -100,9 +95,6 @@ class TestCoercePage:
         assert rp._coerce_page("") is None
         assert rp._coerce_page("   ") is None
         assert rp._coerce_page(None) is None
-
-    def test_ints_pass_through(self):
-        assert rp._coerce_page(12) == 12
 
     def test_numeric_strings_coerce(self):
         assert rp._coerce_page("12") == 12

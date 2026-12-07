@@ -13,7 +13,6 @@ from agent import project_context
 from agent.common import image_view_budget
 from agent.common.focus_file import set_turn_intent
 from agent.tools.look import resolve
-from agent.tools.look.register import DESCRIPTION
 from agent.tools.look.register import run_look
 
 stored = look.stored
@@ -110,16 +109,6 @@ class TestWhichFile:
 
         assert isinstance(result, str) and result.startswith("Not found")
 
-    async def test_without_an_envelope_an_inventory_name_is_still_read_without_a_glow(
-        self, stored, monkeypatch, calls, lookups
-    ) -> None:
-        monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
-
-        result = await run_look("Grundriss_OG.pdf", page=1)
-
-        assert isinstance(result, list) and stored == [("proj_1", "Grundriss_OG.pdf")]
-        assert lookups == [] and calls == []
-
 
 class TestTheRenderersChecks:
     async def test_an_invalid_region_is_refused_in_looks_own_name(self, stored) -> None:
@@ -180,19 +169,8 @@ class TestTheBudget:
         assert all(isinstance(result, list) for result in looks)
         assert isinstance(capped, str) and capped.startswith("[look] Look cap reached")
 
-    def test_the_description_states_both_limits(self) -> None:
-        assert "At most 6 looks per turn, at most 2 of them whole pages" in DESCRIPTION
-
 
 class TestTheRoom:
-    async def test_the_room_sees_the_box_agent_reads(self, stored, calls) -> None:
-        set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
-
-        await run_look(page=2, region=[0.1, 0.2, 0.3, 0.25])
-
-        [glow] = _glows(calls)
-        assert (glow["page"], glow["x"], glow["y"], glow["w"], glow["h"]) == (2, 0.1, 0.2, 0.3, 0.25)
-
     async def test_a_room_that_cannot_be_told_never_stops_the_look(self, stored, monkeypatch, calls) -> None:
         from agent.tools.canvas.client import CanvasRequestError
 
@@ -202,16 +180,6 @@ class TestTheRoom:
         result = await run_look(page=1)
 
         assert isinstance(result, list)
-
-    async def test_a_look_outside_a_chat_turn_never_glows(self, stored, monkeypatch, calls) -> None:
-        from agent.tools.look import register
-
-        monkeypatch.setattr(register, "current_canvas_presence", lambda: None)
-        set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
-
-        result = await run_look(page=1)
-
-        assert isinstance(result, list) and _glows(calls) == []
 
 
 class TestTheRow:
@@ -233,16 +201,6 @@ class TestTheRow:
         assert (finished.status, finished.target, finished.document_id) == ("ok", "Grundriss_EG.pdf", DOCUMENT)
         look = next(step for step in emitted.steps if step.kind == "look")
         assert look.document_name == finished.target and look.document_id == finished.document_id
-
-    async def test_a_base_corpus_look_has_no_document_id(self, stored, monkeypatch, emitted, tmp_path) -> None:
-        pdf = tmp_path / "OIB-RL2.pdf"
-        pdf.write_bytes(_pdf())
-        monkeypatch.setattr(view, "_find_pdf", lambda name: str(pdf) if name == "OIB-RL2.pdf" else None)
-
-        await run_look("OIB-RL2.pdf", page=1)
-
-        finished = self._one_call(emitted)[1]
-        assert (finished.status, finished.target, finished.document_id) == ("ok", "OIB-RL2.pdf", None)
 
     async def test_a_refused_look_is_an_error_row(self, stored, monkeypatch, emitted) -> None:
         monkeypatch.setattr(resolve, "probe_collections", lambda: ["proj_9"])

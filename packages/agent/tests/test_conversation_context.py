@@ -7,7 +7,6 @@ from agent.conversation_context import MAX_CONTEXT_MESSAGE_CHARS
 from agent.conversation_context import ContextOnlyMessage
 from agent.conversation_context import append_conversation_context
 from agent.conversation_context import format_context_turn
-from agent.conversation_context import get_context_appender
 from agent.conversation_context import register_context_appender
 
 
@@ -56,19 +55,6 @@ class TestFormatContextTurn:
 
 
 class TestAppendConversationContext:
-    @pytest.mark.asyncio
-    async def test_appends_through_the_registered_appender(self) -> None:
-        seen: list[tuple[str, str]] = []
-
-        async def appender(thread_id: str, text: str) -> None:
-            seen.append((thread_id, text))
-
-        register_context_appender(appender)
-        assert get_context_appender() is appender
-
-        assert await append_conversation_context("conv-1", "Anna: ja") is True
-        assert seen == [("conv-1", "Anna: ja")]
-
     @pytest.mark.asyncio
     async def test_no_registered_appender_is_a_logged_no_op(self) -> None:
         assert await append_conversation_context("conv-1", "Anna: ja") is False

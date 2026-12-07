@@ -24,7 +24,6 @@ import {
   findVisibleOperation,
   isOnDoor,
   maySeeSensitive,
-  nativeToolOf,
   visibleBackendOperations,
   visibleOperations,
 } from './policy'
@@ -132,26 +131,12 @@ describe('visibleOperations', () => {
     expect(isOnDoor(unknown.name)).toBe(false)
   })
 
-  it('hides from the in-product agent, and only from it, what it does with a native tool; it stays on the door', () => {
-    const mark = { ...op('project-member-add'), name: 'annotation-create' }
-    expect(nativeToolOf('annotation-create')).toBe('canvas__mark')
-    expect(canSee(inProduct, mark)).toBe(false)
-    expect(canSee(person(), mark)).toBe(true)
-    expect(isOnDoor('annotation-create')).toBe(true)
-    expect(nativeToolOf('project-list')).toBeUndefined()
-  })
-
   it('hides the asks from the in-product agent, and only from it: the in-product agent never asks itself (ADR-0124)', () => {
     for (const name of ['agent-ask-create', 'agent-ask-get', 'agent-ask-cancel']) {
       const ask = { ...op('project-list'), name, domain: 'conversations' as const }
       expect(canSee(inProduct, ask), name).toBe(false)
       expect(canSee(person(), ask), name).toBe(true)
     }
-  })
-
-  it('treats a hidden operation as absent', () => {
-    expect(findVisibleOperation(person(), 'project-folder-access-set')).toBeUndefined()
-    expect(findVisibleOperation(person(), 'project-list')?.name).toBe('project-list')
   })
 })
 

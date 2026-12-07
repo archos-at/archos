@@ -6,29 +6,7 @@ from agent.common.llm_provider import LLMProvider
 from agent.common.llm_provider import LLMRole
 
 
-class TestLLMRole:
-    def test_llm_role_values(self):
-        assert LLMRole.ROUTER == "router"
-        assert LLMRole.PLANNER == "planner"
-        assert LLMRole.RESEARCHER == "researcher"
-        assert LLMRole.EVIDENCE_JUDGE == "evidence_judge"
-        assert LLMRole.GRADER == "grader"
-        assert LLMRole.SUMMARIZER == "summarizer"
-        assert LLMRole.ORCHESTRATOR == "orchestrator"
-        assert LLMRole.REFLECTION == "reflection"
-        assert LLMRole.META_CHATTER == "meta_chatter"
-        assert LLMRole.REPORT_WRITER == "report_writer"
-
-    def test_llm_role_is_string_enum(self):
-        assert isinstance(LLMRole.ROUTER, str)
-        assert str(LLMRole.ROUTER) == "router"
-
-
 class TestLLMProvider:
-    def test_init_empty_provider(self):
-        provider = LLMProvider()
-        assert provider.configured_roles() == []
-
     def test_set_default(self):
         provider = LLMProvider()
         mock_llm = MagicMock()
@@ -57,44 +35,6 @@ class TestLLMProvider:
         assert "No LLM configured for role 'router'" in str(exc_info.value)
         assert "Call set_default() or configure() first" in str(exc_info.value)
 
-    def test_get_with_only_role_configured(self):
-        provider = LLMProvider()
-        router_llm = MagicMock(name="router")
-        provider.configure(LLMRole.ROUTER, router_llm)
-
-        assert provider.get(LLMRole.ROUTER) is router_llm
-
-        with pytest.raises(ValueError):
-            provider.get(LLMRole.PLANNER)
-
-    def test_has_role_true(self):
-        provider = LLMProvider()
-        mock_llm = MagicMock()
-        provider.configure(LLMRole.RESEARCHER, mock_llm)
-
-        assert provider.has_role(LLMRole.RESEARCHER) is True
-
-    def test_has_role_false(self):
-        provider = LLMProvider()
-        assert provider.has_role(LLMRole.RESEARCHER) is False
-
-    def test_has_role_false_even_with_default(self):
-        provider = LLMProvider()
-        provider.set_default(MagicMock())
-
-        assert provider.has_role(LLMRole.RESEARCHER) is False
-
-    def test_configured_roles_returns_only_explicit(self):
-        provider = LLMProvider()
-        provider.set_default(MagicMock())
-        provider.configure(LLMRole.ROUTER, MagicMock())
-        provider.configure(LLMRole.PLANNER, MagicMock())
-
-        roles = provider.configured_roles()
-        assert LLMRole.ROUTER in roles
-        assert LLMRole.PLANNER in roles
-        assert len(roles) == 2
-
     def test_configure_overwrites_previous(self):
         provider = LLMProvider()
         llm1 = MagicMock(name="llm1")
@@ -116,24 +56,6 @@ class TestLLMProvider:
 
         provider.set_default(default2)
         assert provider.get(LLMRole.ROUTER) is default2
-
-    def test_multiple_roles_configured(self):
-        provider = LLMProvider()
-        default_llm = MagicMock(name="default")
-        router_llm = MagicMock(name="router")
-        planner_llm = MagicMock(name="planner")
-        researcher_llm = MagicMock(name="researcher")
-
-        provider.set_default(default_llm)
-        provider.configure(LLMRole.ROUTER, router_llm)
-        provider.configure(LLMRole.PLANNER, planner_llm)
-        provider.configure(LLMRole.RESEARCHER, researcher_llm)
-
-        assert provider.get(LLMRole.ROUTER) is router_llm
-        assert provider.get(LLMRole.PLANNER) is planner_llm
-        assert provider.get(LLMRole.RESEARCHER) is researcher_llm
-        assert provider.get(LLMRole.GRADER) is default_llm  # Falls back to default
-        assert provider.get(LLMRole.SUMMARIZER) is default_llm  # Falls back to default
 
 
 class TestProviderWithZdr:

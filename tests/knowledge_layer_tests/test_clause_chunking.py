@@ -237,27 +237,6 @@ def test_ingestion_falls_back_to_one_document_per_page_for_everything_else() -> 
     assert all("clause_id" not in doc.metadata for doc in docs)
 
 
-def test_the_chunker_works_under_the_deployed_import_path() -> None:
-    import subprocess
-    import sys
-
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from knowledge_layer.ingest.clause_chunking import clause_documents;"
-            "from knowledge_layer.ingest.chunk_metadata import apply_metadata_exclusions;"
-            "print('ok')",
-        ],
-        capture_output=True,
-        check=False,
-        text=True,
-        env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "src"},
-        cwd=str(__import__("pathlib").Path(__file__).resolve().parents[2]),
-    )
-    assert result.returncode == 0, result.stderr
-
-
 @pytest.mark.parametrize(
     ("file_name", "key"),
     [

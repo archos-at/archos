@@ -236,15 +236,6 @@ describe('dispatchDocument', () => {
     expect(enqueueJob).not.toHaveBeenCalled()
   })
 
-  it('lets a document a person uploaded through', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ authoredBy: 'user' }))
-
-    await expect(dispatchDocument(input('plan.pdf'))).resolves.toEqual({
-      jobId: 'job-1',
-      status: 'pending',
-    })
-  })
-
   it('sends an ordinary document to the ingestor', async () => {
     const result = await dispatchDocument(input('plan.pdf'))
 

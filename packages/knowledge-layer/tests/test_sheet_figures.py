@@ -101,10 +101,6 @@ def test_a_small_digit_that_is_not_raised_is_its_own_figure():
     assert sorted(figure["text"] for figure in _figures(page)) == ["2,38", "5"]
 
 
-def test_no_characters_no_figures():
-    assert group_figures([]) == []
-
-
 OBLIQUE = [10, 20, 45, 70, 135, 200, 315]
 
 

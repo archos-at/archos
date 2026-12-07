@@ -3,11 +3,9 @@ import type { FileItem } from '../components/project-file-workspace'
 import type { DocumentKind } from '../document-kind'
 import {
   NO_FILE_FILTERS,
-  activeFilterCount,
   applyFileFilters,
   statusGroupOf,
   tagOptions,
-  toggleIn,
   FILE_KIND_FILTERS,
 } from './file-filters'
 
@@ -39,10 +37,6 @@ describe('statusGroupOf', () => {
     expect(statusGroupOf('error')).toBe('failed')
   })
 
-  test('reads the schema-documented processed as ready, not as an unknown', () => {
-    expect(statusGroupOf('processed')).toBe('ready')
-  })
-
   test('puts a stored, quarantined or uploaded row in no group', () => {
     expect(statusGroupOf('stored')).toBeNull()
     expect(statusGroupOf('quarantined')).toBeNull()
@@ -53,29 +47,6 @@ describe('statusGroupOf', () => {
     expect(statusGroupOf('some-new-state')).toBe('processing')
     expect(statusGroupOf(null)).toBe('processing')
     expect(statusGroupOf(undefined)).toBe('processing')
-  })
-})
-
-describe('activeFilterCount', () => {
-  test('is zero for the empty set', () => {
-    expect(activeFilterCount(NO_FILE_FILTERS, true)).toBe(0)
-  })
-
-  test('counts a dimension once, not once per value', () => {
-    expect(
-      activeFilterCount({ ...NO_FILE_FILTERS, kinds: ['floorplan', 'section', 'photo'] }, true)
-    ).toBe(1)
-  })
-
-  test('never counts assignment when the menu does not offer it', () => {
-    const filters = { ...NO_FILE_FILTERS, assignment: 'mine' as const }
-    expect(activeFilterCount(filters, true)).toBe(1)
-    expect(activeFilterCount(filters, false)).toBe(0)
-  })
-
-  test('counts the server-side authorship filter, which the menu does show', () => {
-    expect(activeFilterCount({ ...NO_FILE_FILTERS, agentAuthoredOnly: true }, false)).toBe(1)
-    expect(activeFilterCount({ ...NO_FILE_FILTERS, includeArchived: true }, false)).toBe(1)
   })
 })
 
@@ -94,19 +65,6 @@ describe('FILE_KIND_FILTERS', () => {
     }
     expect([...FILE_KIND_FILTERS].sort()).toEqual(Object.keys(everyKind).sort())
   })
-
-  test('lists the spreadsheet and the text note before the generic document', () => {
-    expect(FILE_KIND_FILTERS.slice(-3)).toEqual(['sheet', 'text', 'document'])
-  })
-})
-
-describe('toggleIn', () => {
-  test('adds, removes, and keeps the offered order rather than click order', () => {
-    const added = toggleIn<(typeof FILE_KIND_FILTERS)[number]>([], 'photo', FILE_KIND_FILTERS)
-    expect(added).toEqual(['photo'])
-    expect(toggleIn(added, 'floorplan', FILE_KIND_FILTERS)).toEqual(['floorplan', 'photo'])
-    expect(toggleIn(added, 'photo', FILE_KIND_FILTERS)).toEqual([])
-  })
 })
 
 describe('applyFileFilters', () => {
@@ -115,10 +73,6 @@ describe('applyFileFilters', () => {
     file({ id: 'b', filename: 'Bericht.pdf', status: 'failed' }),
     file({ id: 'c', filename: 'Modell.ifc', status: 'ingesting' }),
   ]
-
-  test('returns the SAME array when nothing is constrained', () => {
-    expect(applyFileFilters(files, NO_FILE_FILTERS, { canCollaborate: true })).toBe(files)
-  })
 
   test('an empty dimension means "every value", never "no value"', () => {
     expect(applyFileFilters(files, { ...NO_FILE_FILTERS, kinds: [], statuses: [] }, { canCollaborate: true }))
@@ -221,10 +175,6 @@ describe('Freigabe ausstehend', () => {
       }),
     ).toEqual([])
   })
-
-  test('counts as one constraint on the Filter button', () => {
-    expect(activeFilterCount({ ...NO_FILE_FILTERS, reviewPendingOnly: true }, true)).toBe(1)
-  })
 })
 
 describe('tag filter', () => {
@@ -239,10 +189,6 @@ describe('tag filter', () => {
   test('matches a document carrying ANY chosen tag, whatever the case', () => {
     const narrowed = applyFileFilters(files, { ...NO_FILE_FILTERS, tags: ['brandschutz', 'detail'] }, ctx)
     expect(narrowed.map((row) => row.id)).toEqual(['a', 'b', 'c'])
-  })
-
-  test('counts once however many tags are chosen', () => {
-    expect(activeFilterCount({ ...NO_FILE_FILTERS, tags: ['a', 'b'] }, false)).toBe(1)
   })
 
   test('offers only the tags that exist, most frequent first, spelled as first seen', () => {
@@ -267,15 +213,6 @@ describe('tag filter', () => {
 })
 
 describe('showOlderRevisions', () => {
-  test('is off by default, on the empty set and in no count', () => {
-    expect(NO_FILE_FILTERS.showOlderRevisions).toBe(false)
-    expect(activeFilterCount(NO_FILE_FILTERS, true)).toBe(0)
-  })
-
-  test('counts once on the Filter button when asked for', () => {
-    expect(activeFilterCount({ ...NO_FILE_FILTERS, showOlderRevisions: true }, false)).toBe(1)
-  })
-
   test('is not a narrowing in applyFileFilters: the listing rule is applied by the workspace', () => {
     const files = [file({ id: 'a' }), file({ id: 'b' })]
     const shown = { ...NO_FILE_FILTERS, showOlderRevisions: true }

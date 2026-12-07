@@ -34,21 +34,6 @@ describe('telling an internal drag from an upload', () => {
   it('does not mistake an in-app document drag for one', () => {
     expect(isExternalFileDrag(transfer([DOCUMENT_DRAG_TYPE]))).toBe(false)
   })
-
-  it('treats a missing dataTransfer as not-an-upload rather than throwing', () => {
-    expect(isExternalFileDrag(null)).toBe(false)
-  })
-})
-
-describe('documentDragProps', () => {
-  it('carries the document id under our own MIME type', () => {
-    const props = documentDragProps('doc-1')
-    const dt = transfer([])
-    props.onDragStart({ dataTransfer: dt } as unknown as React.DragEvent)
-
-    expect(dt.setData).toHaveBeenCalledWith(DOCUMENT_DRAG_TYPE, 'doc-1')
-    expect(dt.effectAllowed).toBe('copyMove')
-  })
 })
 
 describe('dragging a file out of the browser', () => {

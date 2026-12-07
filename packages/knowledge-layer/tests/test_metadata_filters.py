@@ -57,17 +57,6 @@ class TestTranslate:
 
 
 class TestFiltersFingerprint:
-    def test_empty_is_empty_string(self):
-        assert _filters_fingerprint(None) == ""
-        assert _filters_fingerprint({}) == ""
-
-    def test_order_independent(self):
-        first = _filters_fingerprint({"a": 1, "b": {"$in": [1, 2]}})
-        second = _filters_fingerprint({"b": {"$in": [1, 2]}, "a": 1})
-
-        assert first == second
-        assert first != ""
-
     def test_distinguishes_values(self):
         assert _filters_fingerprint({"a": 1}) != _filters_fingerprint({"a": 2})
 

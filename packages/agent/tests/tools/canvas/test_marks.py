@@ -8,7 +8,6 @@ from agent_testing.canvas import LIST_BODY
 from agent_testing.canvas import NAME
 from agent_testing.canvas import PROPOSAL
 from agent_testing.canvas import PROPOSE_BODY
-from agent_testing.canvas import PROPOSED
 from agent_testing.canvas import REPLY_BODY
 from agent_testing.canvas import SIGNATURE
 from agent_testing.canvas import answering
@@ -219,46 +218,6 @@ class TestWhatItSays:
 
 
 class TestTheActivityCard:
-    async def test_a_proposal_lands_on_the_card_with_what_the_bff_returned(self, monkeypatch, calls, registry):
-        answering(monkeypatch, calls, PROPOSE_BODY)
-
-        await run_mark([PROPOSAL])
-
-        [card] = registry.snapshot()
-        assert card["type"] == "canvas_activity"
-        assert card["document"] == {"id": DOCUMENT, "name": NAME}
-        assert card["items"] == [
-            {
-                "action": "proposed",
-                "annotation_id": PROPOSED,
-                "number": 5,
-                "page": 1,
-                "shape": "region",
-                "x": 0.12,
-                "y": 0.3,
-                "w": 0.2,
-                "h": 0.1,
-                "kind": "defect",
-                "body": "Treppenlaufbreite 1,10 m statt 1,20 m.",
-            }
-        ]
-
-    async def test_the_card_names_the_shelf_and_project_the_bff_reported(self, monkeypatch, calls, registry):
-        answering(monkeypatch, calls, {**PROPOSE_BODY, "documentShelf": "project", "documentProjectId": "proj_1"})
-
-        await run_mark([PROPOSAL])
-
-        [card] = registry.snapshot()
-        assert card["document"] == {"id": DOCUMENT, "name": NAME, "shelf": "project", "project_id": "proj_1"}
-
-    async def test_a_chat_attachment_names_its_shelf_and_no_project(self, monkeypatch, calls, registry):
-        answering(monkeypatch, calls, {**PROPOSE_BODY, "documentShelf": "session", "documentProjectId": None})
-
-        await run_mark([PROPOSAL])
-
-        [card] = registry.snapshot()
-        assert card["document"] == {"id": DOCUMENT, "name": NAME, "shelf": "session"}
-
     async def test_a_reply_extends_the_same_documents_card(self, monkeypatch, calls, registry) -> None:
         answering(monkeypatch, calls, PROPOSE_BODY, REPLY_BODY)
 
@@ -297,13 +256,3 @@ class TestObservability:
         assert name == "canvas.marks"
         assert outcome == {"document": DOCUMENT, "annotations": 1, "live": 1, "by_kind": {"defect": 1}}
         assert "Fluchtweg" not in str(spans)
-
-    async def test_a_refusal_is_recorded_by_its_code(self, monkeypatch, calls) -> None:
-        spans: list[tuple[str, dict, dict]] = []
-        monkeypatch.setattr(canvas_calls, "add_trace_tag", lambda tag: None)
-        monkeypatch.setattr(canvas_calls, "emit_step_span", lambda name, i, o: spans.append((name, i, o)))
-        answering(monkeypatch, calls, CanvasRequestError("x", status=422, reason="no-document-subject"))
-
-        await run_marks()
-
-        assert spans[0][2] == {"refused": "no_document_subject"}

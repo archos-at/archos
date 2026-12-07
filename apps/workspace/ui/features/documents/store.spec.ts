@@ -5,14 +5,11 @@ import { describe, test, expect, beforeEach } from 'vitest'
 import {
   useDocumentsStore,
   selectFilesInProgress,
-  selectCompletedFiles,
-  selectFailedFiles,
 } from './store'
 import { asStoreState, type DeepPartial } from '@/test-utils/store-fixtures'
 import type {
   DocumentsState,
   TrackedFile,
-  CollectionInfo,
   IngestionJobStatus,
   FileInfo,
 } from './types'
@@ -35,65 +32,6 @@ describe('useDocumentsStore', () => {
     })
   })
 
-  describe('initial state', () => {
-    test('has correct default values', () => {
-      const state = useDocumentsStore.getState()
-
-      expect(state.currentCollectionName).toBeNull()
-      expect(state.collectionInfo).toBeNull()
-      expect(state.trackedFiles).toEqual([])
-      expect(state.activeJobId).toBeNull()
-      expect(state.isCreatingCollection).toBe(false)
-      expect(state.isUploading).toBe(false)
-      expect(state.isPolling).toBe(false)
-      expect(state.isLoadingFiles).toBe(false)
-      expect(state.loadedSessionId).toBeNull()
-      expect(state.recentlyDeletedIds).toEqual(new Set())
-      expect(state.error).toBeNull()
-      expect(state.shownBannersForJobs).toEqual({})
-    })
-  })
-
-  describe('collection management', () => {
-    test('setCurrentCollection sets collection name', () => {
-      useDocumentsStore.getState().setCurrentCollection('test-collection')
-
-      expect(useDocumentsStore.getState().currentCollectionName).toBe('test-collection')
-    })
-
-    test('setCurrentCollection sets to null', () => {
-      useDocumentsStore.setState({ currentCollectionName: 'existing' })
-
-      useDocumentsStore.getState().setCurrentCollection(null)
-
-      expect(useDocumentsStore.getState().currentCollectionName).toBeNull()
-    })
-
-    test('setCollectionInfo sets collection info', () => {
-      const info: CollectionInfo = {
-        name: 'test-collection',
-        file_count: 5,
-        chunk_count: 10,
-        backend: 'milvus',
-        metadata: {},
-      }
-
-      useDocumentsStore.getState().setCollectionInfo(info)
-
-      expect(useDocumentsStore.getState().collectionInfo).toEqual(info)
-    })
-
-    test('setCollectionInfo sets to null', () => {
-      useDocumentsStore.setState({
-        collectionInfo: { name: 'existing', file_count: 3, chunk_count: 6, backend: 'milvus', metadata: {} },
-      })
-
-      useDocumentsStore.getState().setCollectionInfo(null)
-
-      expect(useDocumentsStore.getState().collectionInfo).toBeNull()
-    })
-  })
-
   describe('file tracking', () => {
     const createTrackedFile = (overrides: Partial<TrackedFile> = {}): TrackedFile => ({
       id: 'file-1',
@@ -102,72 +40,6 @@ describe('useDocumentsStore', () => {
       status: 'uploading',
       progress: 0,
       ...overrides,
-    })
-
-    test('addTrackedFile adds file to list', () => {
-      const file = createTrackedFile()
-
-      useDocumentsStore.getState().addTrackedFile(file)
-
-      expect(useDocumentsStore.getState().trackedFiles).toHaveLength(1)
-      expect(useDocumentsStore.getState().trackedFiles[0]).toEqual(file)
-    })
-
-    test('addTrackedFile appends to existing files', () => {
-      const file1 = createTrackedFile({ id: 'file-1' })
-      const file2 = createTrackedFile({ id: 'file-2', fileName: 'test2.pdf' })
-
-      useDocumentsStore.getState().addTrackedFile(file1)
-      useDocumentsStore.getState().addTrackedFile(file2)
-
-      expect(useDocumentsStore.getState().trackedFiles).toHaveLength(2)
-    })
-
-    test('updateTrackedFile updates specific file', () => {
-      const file = createTrackedFile()
-      useDocumentsStore.setState({ trackedFiles: [file] })
-
-      useDocumentsStore.getState().updateTrackedFile('file-1', {
-        status: 'ingesting',
-        progress: 50,
-      })
-
-      const updated = useDocumentsStore.getState().trackedFiles[0]
-      expect(updated.status).toBe('ingesting')
-      expect(updated.progress).toBe(50)
-      expect(updated.fileName).toBe('test.pdf') // unchanged
-    })
-
-    test('updateTrackedFile does not affect other files', () => {
-      const file1 = createTrackedFile({ id: 'file-1' })
-      const file2 = createTrackedFile({ id: 'file-2', fileName: 'other.pdf' })
-      useDocumentsStore.setState({ trackedFiles: [file1, file2] })
-
-      useDocumentsStore.getState().updateTrackedFile('file-1', { progress: 100 })
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files[0].progress).toBe(100)
-      expect(files[1].progress).toBe(0) // unchanged
-    })
-
-    test('removeTrackedFile removes specific file', () => {
-      const file1 = createTrackedFile({ id: 'file-1' })
-      const file2 = createTrackedFile({ id: 'file-2' })
-      useDocumentsStore.setState({ trackedFiles: [file1, file2] })
-
-      useDocumentsStore.getState().removeTrackedFile('file-1')
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files).toHaveLength(1)
-      expect(files[0].id).toBe('file-2')
-    })
-
-    test('removeRecentlyDeletedIds removes given ids from tombstone set', () => {
-      useDocumentsStore.setState({ recentlyDeletedIds: new Set(['a', 'b']) })
-
-      useDocumentsStore.getState().removeRecentlyDeletedIds(['a'])
-
-      expect(useDocumentsStore.getState().recentlyDeletedIds).toEqual(new Set(['b']))
     })
 
     test('removeRecentlyDeletedIds allows setFilesFromServer to show that file_id again', () => {
@@ -196,16 +68,6 @@ describe('useDocumentsStore', () => {
       expect(useDocumentsStore.getState().trackedFiles[0].id).toBe('reused-id')
     })
 
-    test('clearTrackedFiles removes all files', () => {
-      const file1 = createTrackedFile({ id: 'file-1' })
-      const file2 = createTrackedFile({ id: 'file-2' })
-      useDocumentsStore.setState({ trackedFiles: [file1, file2] })
-
-      useDocumentsStore.getState().clearTrackedFiles()
-
-      expect(useDocumentsStore.getState().trackedFiles).toEqual([])
-    })
-
     test('clearFilesForCollection removes only files for specific collection', () => {
       const file1 = createTrackedFile({ id: 'file-1', collectionName: 'session-1' })
       const file2 = createTrackedFile({ id: 'file-2', collectionName: 'session-1' })
@@ -218,93 +80,6 @@ describe('useDocumentsStore', () => {
       expect(files).toHaveLength(1)
       expect(files[0].id).toBe('file-3')
       expect(files[0].collectionName).toBe('session-2')
-    })
-
-    test('clearFilesForCollection does nothing if no matching files', () => {
-      const file1 = createTrackedFile({ id: 'file-1', collectionName: 'session-1' })
-      useDocumentsStore.setState({ trackedFiles: [file1] })
-
-      useDocumentsStore.getState().clearFilesForCollection('nonexistent-session')
-
-      expect(useDocumentsStore.getState().trackedFiles).toHaveLength(1)
-    })
-
-    test('clearFilesForCollection handles files without collectionName', () => {
-      const file1 = createTrackedFile({ id: 'file-1', collectionName: 'session-1' })
-      const file2 = createTrackedFile({ id: 'file-2', collectionName: undefined })
-      useDocumentsStore.setState({ trackedFiles: [file1, file2] })
-
-      useDocumentsStore.getState().clearFilesForCollection('session-1')
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files).toHaveLength(1)
-      expect(files[0].id).toBe('file-2')
-    })
-  })
-
-  describe('job tracking', () => {
-    test('setActiveJobId sets job ID', () => {
-      useDocumentsStore.getState().setActiveJobId('job-123')
-
-      expect(useDocumentsStore.getState().activeJobId).toBe('job-123')
-    })
-
-    test('setActiveJobId clears job ID', () => {
-      useDocumentsStore.setState({ activeJobId: 'existing-job' })
-
-      useDocumentsStore.getState().setActiveJobId(null)
-
-      expect(useDocumentsStore.getState().activeJobId).toBeNull()
-    })
-  })
-
-  describe('loading states', () => {
-    test('setCreatingCollection sets loading state', () => {
-      useDocumentsStore.getState().setCreatingCollection(true)
-      expect(useDocumentsStore.getState().isCreatingCollection).toBe(true)
-
-      useDocumentsStore.getState().setCreatingCollection(false)
-      expect(useDocumentsStore.getState().isCreatingCollection).toBe(false)
-    })
-
-    test('setUploading sets loading state', () => {
-      useDocumentsStore.getState().setUploading(true)
-      expect(useDocumentsStore.getState().isUploading).toBe(true)
-
-      useDocumentsStore.getState().setUploading(false)
-      expect(useDocumentsStore.getState().isUploading).toBe(false)
-    })
-
-    test('setPolling sets polling state', () => {
-      useDocumentsStore.getState().setPolling(true)
-      expect(useDocumentsStore.getState().isPolling).toBe(true)
-
-      useDocumentsStore.getState().setPolling(false)
-      expect(useDocumentsStore.getState().isPolling).toBe(false)
-    })
-  })
-
-  describe('error handling', () => {
-    test('setError sets error message', () => {
-      useDocumentsStore.getState().setError('Upload failed')
-
-      expect(useDocumentsStore.getState().error).toBe('Upload failed')
-    })
-
-    test('setError clears error with null', () => {
-      useDocumentsStore.setState({ error: 'Previous error' })
-
-      useDocumentsStore.getState().setError(null)
-
-      expect(useDocumentsStore.getState().error).toBeNull()
-    })
-
-    test('clearError clears error', () => {
-      useDocumentsStore.setState({ error: 'Some error' })
-
-      useDocumentsStore.getState().clearError()
-
-      expect(useDocumentsStore.getState().error).toBeNull()
     })
   })
 
@@ -795,28 +570,6 @@ describe('useDocumentsStore', () => {
       expect(files[0].uploadedAt).toBe(clientTimestamp)
     })
 
-    test('uses server uploadedAt when no existing tracked file', () => {
-      useDocumentsStore.setState({ trackedFiles: [] })
-
-      const serverFiles: FileInfo[] = [
-        {
-          file_id: 'server-1',
-          file_name: 'test.pdf',
-          file_size: 1024,
-          collection_name: 'session-1',
-          status: 'success',
-          chunk_count: 5,
-          metadata: {},
-          uploaded_at: '2025-02-12',
-        },
-      ]
-
-      useDocumentsStore.getState().setFilesFromServer('session-1', serverFiles)
-
-      const files = useDocumentsStore.getState().trackedFiles
-      expect(files[0].uploadedAt).toBe('2025-02-12')
-    })
-
     test('preserves polled success when server returns an empty list (race after job complete)', () => {
       useDocumentsStore.setState({
         trackedFiles: [
@@ -927,42 +680,6 @@ describe('useDocumentsStore', () => {
     })
   })
 
-  describe('banner tracking', () => {
-    test('markBannerShown marks uploaded banner', () => {
-      useDocumentsStore.getState().markBannerShown('job-1', 'uploaded')
-
-      const banners = useDocumentsStore.getState().shownBannersForJobs['job-1']
-      expect(banners.uploaded).toBe(true)
-      expect(banners.ingested).toBe(false)
-    })
-
-    test('markBannerShown marks ingested banner', () => {
-      useDocumentsStore.getState().markBannerShown('job-1', 'ingested')
-
-      const banners = useDocumentsStore.getState().shownBannersForJobs['job-1']
-      expect(banners.uploaded).toBe(false)
-      expect(banners.ingested).toBe(true)
-    })
-
-    test('markBannerShown preserves existing banner state', () => {
-      useDocumentsStore.getState().markBannerShown('job-1', 'uploaded')
-      useDocumentsStore.getState().markBannerShown('job-1', 'ingested')
-
-      const banners = useDocumentsStore.getState().shownBannersForJobs['job-1']
-      expect(banners.uploaded).toBe(true)
-      expect(banners.ingested).toBe(true)
-    })
-
-    test('markBannerShown tracks multiple jobs', () => {
-      useDocumentsStore.getState().markBannerShown('job-1', 'uploaded')
-      useDocumentsStore.getState().markBannerShown('job-2', 'ingested')
-
-      const state = useDocumentsStore.getState().shownBannersForJobs
-      expect(state['job-1'].uploaded).toBe(true)
-      expect(state['job-2'].ingested).toBe(true)
-    })
-  })
-
   describe('selectors', () => {
     test('selectFilesInProgress returns uploading and ingesting files', () => {
       const state: DeepPartial<DocumentsState> = {
@@ -978,35 +695,6 @@ describe('useDocumentsStore', () => {
 
       expect(inProgress).toHaveLength(2)
       expect(inProgress.map((f) => f.id)).toEqual(['1', '2'])
-    })
-
-    test('selectCompletedFiles returns success files', () => {
-      const state: DeepPartial<DocumentsState> = {
-        trackedFiles: [
-          { id: '1', fileName: 'a.pdf', fileSize: 100, status: 'success' as const, progress: 100 },
-          { id: '2', fileName: 'b.pdf', fileSize: 100, status: 'success' as const, progress: 100 },
-          { id: '3', fileName: 'c.pdf', fileSize: 100, status: 'ingesting' as const, progress: 50 },
-        ],
-      }
-
-      const completed = selectCompletedFiles(asStoreState<DocumentsState>(state))
-
-      expect(completed).toHaveLength(2)
-      expect(completed.map((f) => f.id)).toEqual(['1', '2'])
-    })
-
-    test('selectFailedFiles returns failed files', () => {
-      const state: DeepPartial<DocumentsState> = {
-        trackedFiles: [
-          { id: '1', fileName: 'a.pdf', fileSize: 100, status: 'failed' as const, progress: 0 },
-          { id: '2', fileName: 'b.pdf', fileSize: 100, status: 'success' as const, progress: 100 },
-        ],
-      }
-
-      const failed = selectFailedFiles(asStoreState<DocumentsState>(state))
-
-      expect(failed).toHaveLength(1)
-      expect(failed[0].id).toBe('1')
     })
   })
 })

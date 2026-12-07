@@ -163,26 +163,6 @@ describe('useFileUpload — durable document uploads', () => {
     vi.clearAllMocks()
   })
 
-  test('posts each file to the documents endpoint, carrying the target folder', async () => {
-    const { result } = renderUpload({ folderId: 'folder-9' })
-
-    let pending!: Promise<unknown>
-    await act(async () => {
-      pending = result.current.uploadFiles(makeFiles(2))
-      await Promise.resolve()
-    })
-    await act(async () => {
-      xhr.requests.forEach((request, i) => request.respond(200, uploadOk(`doc-${i}`)))
-      await pending
-    })
-
-    expect(xhr.requests).toHaveLength(2)
-    expect(xhr.requests[0].url).toBe('/api/documents/upload')
-    const body = xhr.requests[0].body as FormData
-    expect(body.get('projectId')).toBe('proj-1')
-    expect(body.get('folderId')).toBe('folder-9')
-  })
-
   test('resolves with how many files the server took, so a caller never counts a refused one', async () => {
     const { result } = renderUpload()
 

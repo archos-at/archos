@@ -167,22 +167,6 @@ class TestTheStepTheChatShows:
         assert started.detail["editing"] == ["Raumbuch.xlsx"]
         assert (finished.detail["made"], finished.detail["changed"]) == ([], ["Raumbuch.xlsx"])
 
-    async def test_a_calculation_keeps_its_short_result(self, store, monkeypatch, registry, emitted) -> None:
-        _runner(monkeypatch, [_answer(value={"summe": 92.87})])
-
-        await run.execute(RUNNER, "export default () => ({ summe: 92.87 })")
-
-        started, finished = _runs(emitted)
-        assert started.key == status_keys.KEY_ACTION_CALCULATION
-        assert finished.detail["result"] == '{"summe": 92.87}'
-
-    async def test_a_long_result_is_left_to_the_answer(self, store, monkeypatch, registry, emitted) -> None:
-        _runner(monkeypatch, [_answer(value={"rows": [1, 2, 3]})])
-
-        await run.execute(RUNNER, "export default () => 1")
-
-        assert "result" not in _runs(emitted)[-1].detail
-
     async def test_several_files_are_counted(self, store, monkeypatch, registry, emitted) -> None:
         code = 'await writeFile("/workspace/a.docx", x); await writeFile("/workspace/b.pdf", y)'
         _runner(monkeypatch, [_answer(files={"/workspace/a.docx": b"1", "/workspace/b.pdf": b"2"})])

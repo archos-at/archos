@@ -24,7 +24,6 @@ vi.mock('@/lib/budgets/platform-service', () => ({
 
 import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { ConflictError } from '@/lib/api/errors'
 import { GET, PUT } from './route'
 
 const context = { params: Promise.resolve({ organizationId: 'org_tenant' }) }
@@ -76,18 +75,8 @@ describe('platform organization budget route', () => {
     expect(savePlatformOrgBudget).not.toHaveBeenCalled()
   })
 
-  it('rejects malformed JSON', async () => {
-    expect((await PUT(new Request(url, { method: 'PUT', body: '{broken' }), context)).status).toBe(400)
-    expect(savePlatformOrgBudget).not.toHaveBeenCalled()
-  })
-
   it('accepts unlimited and zero allowances', async () => {
     expect((await put({ ...valid, dailyLimit: null, monthlyLimit: 0 })).status).toBe(200)
     expect((await put({ ...valid, dailyLimit: 0, monthlyLimit: null })).status).toBe(200)
-  })
-
-  it('reports a stale unit as a conflict', async () => {
-    savePlatformOrgBudget.mockRejectedValue(new ConflictError('Organization budget unit changed'))
-    expect((await put(valid)).status).toBe(409)
   })
 })

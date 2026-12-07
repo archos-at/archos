@@ -25,6 +25,7 @@ import type { QuarantineCursor } from '@/lib/documents/repository'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER, internalRead } from '@/lib/documents/document-reader'
 
+
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_uploads_${Date.now()}`
 const OTHER_ORG = `${ORG}_other`
@@ -410,6 +411,17 @@ describe.skipIf(!url)('upload batches against Postgres', () => {
       ])
     )
     expect(await repo.findBatchSettleEffects(OTHER_ORG, [quiet])).toEqual(new Map())
+  })
+
+  it('refuses an unknown revision notice at the CHECK', async () => {
+    await expect(
+      inTenant(ORG, () =>
+        db.execute(sql`
+          INSERT INTO upload_batches (id, organization_id, created_by, scope, project_id, expected_count, revision_notice)
+          VALUES (gen_random_uuid(), ${ORG}, ${USER}, 'project', ${projectId}::uuid, 1, 'nobody')
+        `)
+      )
+    ).rejects.toThrow()
   })
 
   it('releases only the quarantined row whose bytes the reviewer saw', async () => {

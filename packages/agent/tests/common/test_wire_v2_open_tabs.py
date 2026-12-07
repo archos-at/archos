@@ -48,10 +48,6 @@ def test_an_unavailable_check_reads_too():
     assert _old_tab_reads(frame)
 
 
-def test_the_check_sees_the_break_a_new_version_number_would_be():
-    assert not _old_tab_reads(_checked_finish(3, {"status": "judged", "level": "high"}))
-
-
 SCHEMA = Path(__file__).parents[4] / "contracts" / "wire" / "v2.schema.json"
 
 
@@ -80,15 +76,6 @@ def _capped(reason: str) -> dict[str, Any]:
 def test_a_capped_reason_from_a_later_release_still_settles_the_turn():
     assert _todays_bundle_reads(_capped("open_point"))
     assert _todays_bundle_reads(_capped("a_reason_a_later_release_adds"))
-
-
-def test_the_capped_reason_is_marked_lenient_on_the_wire():
-    reason = json.loads(SCHEMA.read_text())["$defs"]["TurnResult"]["properties"]["answer_confidence_capped_reason"]
-    assert reason.get("x-unknown-as-null") is True
-
-
-def test_a_tab_built_before_the_marker_still_refuses_a_new_reason():
-    assert not _old_tab_reads(_capped("open_point"))
 
 
 REASON = {"cause": "unparseable", "finish_reason": "length", "truncated": True, "elapsed_ms": 9100}

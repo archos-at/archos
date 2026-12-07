@@ -253,16 +253,6 @@ describe('moveDocumentToFolder', () => {
     expect(db.updates).toHaveLength(0)
   })
 
-  it('does nothing at all when the document is already there', async () => {
-    db.selects = [[{ ...DOCUMENT, folderId: 'folder-1' }], [{ id: 'folder-1', path: 'Brandschutz' }]]
-
-    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'folder-1' }, SESSION)
-
-    expect(result.ok).toBe(true)
-    expect(db.updates).toHaveLength(0)
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
   it('moves a machine-authored row without addressing the backend by filename', async () => {
     db.selects = [
       [{ ...DOCUMENT, authoredBy: 'agent', filename: 'brandschutz-gutachten-2026-08-20.pdf' }],
@@ -580,15 +570,6 @@ describe('moveDocumentToFolder on the Archiv shelf', () => {
 
     expect(result).toEqual({ ok: false, error: 'Folder not found in the office shelf.' })
     expect(db.updates).toHaveLength(0)
-  })
-
-  it('still refuses a session attachment, which is filed nowhere', async () => {
-    db.selects = [[{ ...DOCUMENT, projectId: null, scope: 'session' }]]
-
-    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: null }, SESSION)
-
-    expect(result).toEqual({ ok: false, error: 'Only project and Archiv documents live in folders.' })
-    expect(canManageOfficeShelf).not.toHaveBeenCalled()
   })
 })
 

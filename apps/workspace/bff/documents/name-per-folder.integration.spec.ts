@@ -161,6 +161,15 @@ describe.skipIf(!url)('a document name is unique per folder, against Postgres (0
     ).toBeNull()
   })
 
+  it('finds a name whose lower case is longer than the name, which a pattern of the lowered key would miss', async () => {
+    const istanbul = await admit('\u0130stanbul.pdf', plans)
+
+    expect(await repo.findLiveDocumentByFilename(ORG, { folderId: plans }, '\u0130stanbul.pdf')).toMatchObject({ id: istanbul })
+    expect(await repo.findLiveDocumentByFilename(ORG, { folderId: plans }, '\u0130STANBUL.PDF')).toMatchObject({ id: istanbul })
+    expect(await repo.findLiveDocumentByFilename(ORG, { folderId: plans }, 'i\u0307stanbul.pdf')).toMatchObject({ id: istanbul })
+    expect(await repo.findFreeDocumentName(ORG, { folderId: plans }, '\u0130stanbul.pdf')).toBe('\u0130stanbul 2.pdf')
+  })
+
   it('serialises two renames to one name in one folder: one writes, the other is told who holds it', async () => {
     const first = await admit('Grundriss_A.pdf', archive)
     const second = await admit('Grundriss_B.pdf', archive)

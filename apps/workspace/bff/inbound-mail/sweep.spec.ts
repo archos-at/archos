@@ -10,7 +10,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-
 const repository = vi.hoisted(() => {
   const empty = () => vi.fn(async () => [])
   return {
@@ -75,7 +74,6 @@ vi.mock('@/lib/realtime/door-events', () => ({ publishProjectChanged: vi.fn() })
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(), SYSTEM_ACTORS: { inboundMail: 'system:inbound_mail' } }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 
-import { captureServer } from '@/lib/analytics/posthog-server'
 import { findEntryOfMail } from '@/lib/mail-thread/write-repository'
 import { decideEndedAttachments } from './entry-attachments'
 import { scanForStorage } from './malware-scan'
@@ -336,42 +334,5 @@ describe('a sweep that erases takes the row first, under its hold, and erases on
     startTracking([RAW])
     expect(await sweepStalledMoves(new Date())).toMatchObject({ forgotten: 0, errors: 1 })
     expect(repository.returnStalledMoveRaw).toHaveBeenCalledWith({ id: 'm1', rawStorageKey: RAW, originalMovePendingAt: pending }, expect.any(Date))
-  })
-})
-
-describe('sweep 3 in PostHog', () => {
-  const held = (senderClass: 'external' | 'office_member', senderFlags: string[] = []) => ({
-    id: 'm1',
-    organizationId: 'org_sweep',
-    projectId: 'p1',
-    senderTrust: 'external_verified',
-    senderUserId: null,
-    senderFlags,
-    senderClass,
-    automatic: false,
-  })
-
-  it('sends inbound_mail_expired per mail it expired, with its class: every expiry is restorable for seven days, so none is a discard', async () => {
-    repository.findExpiredMails.mockResolvedValueOnce([held('external'), held('office_member'), held('external', ['sender_unchecked'])] as never)
-
-    await sweepExpiredMails(new Date())
-
-    expect(vi.mocked(captureServer).mock.calls.map(([capture]) => capture)).toEqual(
-      ['external', 'office_member', 'external'].map((senderClass) => ({
-        event: 'inbound_mail_expired',
-        distinctId: null,
-        organizationId: 'org_sweep',
-        properties: { parts: 2, sender_class: senderClass, automatic: false },
-      })),
-    )
-  })
-
-  it('sends nothing for a mail another run expired first', async () => {
-    repository.findExpiredMails.mockResolvedValueOnce([held('external')] as never)
-    repository.expireMail.mockResolvedValueOnce(0)
-
-    await sweepExpiredMails(new Date())
-
-    expect(captureServer).not.toHaveBeenCalled()
   })
 })

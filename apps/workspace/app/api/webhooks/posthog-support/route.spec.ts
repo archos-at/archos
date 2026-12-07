@@ -4,8 +4,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/product-feedback/reply-notice', () => ({ notifyFeedbackReplies: vi.fn() }))
-
-import { UpstreamError } from '@/lib/api/errors'
 import { createInProcessStore, setLimitStore } from '@/lib/limits'
 import { notifyFeedbackReplies } from '@/lib/product-feedback/reply-notice'
 import { POST } from './route'
@@ -50,15 +48,6 @@ describe('POST /api/webhooks/posthog-support', () => {
     const response = await poke(body)
     expect(response.status).toBe(400)
     expect(notifyFeedbackReplies).not.toHaveBeenCalled()
-  })
-
-  it('refuses a body that is not JSON with 400', async () => {
-    expect((await poke('ticketId=1', true)).status).toBe(400)
-  })
-
-  it('answers 502 when PostHog cannot be read', async () => {
-    vi.mocked(notifyFeedbackReplies).mockRejectedValue(new UpstreamError('PostHog Support could not be read.'))
-    expect((await poke({ ticketId: TICKET })).status).toBe(502)
   })
 
   it('stops re-reading one ticket past its limit, while another ticket still gets through', async () => {

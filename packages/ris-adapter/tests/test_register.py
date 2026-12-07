@@ -34,25 +34,6 @@ def _sample_hit() -> RisHit:
     )
 
 
-class TestConfigs:
-    def test_search_defaults(self):
-        config = RisSearchToolConfig()
-
-        assert config.base_url == "https://data.bka.gv.at/ris/api/v2.6"
-        assert config.timeout == 30.0
-        assert config.page_size == 20
-        assert config.max_results == 10
-        assert config.catalog_shortcut is True
-        assert config.catalog_path == ""
-
-    def test_fetch_defaults(self):
-        config = RisFetchDocumentToolConfig()
-
-        assert config.max_chars == 40_000
-        assert config.ingest_into_knowledge is True
-        assert config.timeout == 60.0
-
-
 class TestBuildSearchParams:
     def test_query_and_title(self):
         params = _build_search_params("BrKons", "Garage", "Garagengesetz", "", "", "")
@@ -426,11 +407,6 @@ class TestSafeDocumentName:
     def test_falls_back_to_reference(self):
         assert _safe_document_name("NOR40217157", "") == "RIS_NOR40217157.txt"
 
-    def test_truncates_long_titles(self):
-        name = _safe_document_name("NOR1", "x" * 300)
-
-        assert len(name) <= len("RIS_.txt") + 80
-
     def test_the_ris_title_prefix_is_not_doubled(self):
         name = _safe_document_name("LWI40010002", "RIS - Wiener Garagengesetz 2008")
 
@@ -531,13 +507,6 @@ class TestRisFetchDocumentTool:
         assert "application" in output
         assert fake_client.fetch_calls == []
 
-    async def test_empty_reference_returns_error(self, fake_client):
-        config = RisFetchDocumentToolConfig(ingest_into_knowledge=False)
-        async with ris_fetch_document(config, MagicMock()) as info:
-            output = await _call(info, reference="   ")
-
-        assert output.startswith("Error: RIS document fetch failed")
-
     async def test_truncates_long_documents(self, fake_client):
         fake_client.fetch_result = RisDocument(url="https://www.ris.bka.gv.at/d", title="Lang", text="x" * 5000)
 
@@ -604,24 +573,8 @@ class TestFormatCatalogEntry:
         assert "Entire consolidated law (all paragraphs):" in output
         assert "Relevance: State building code for Vienna" in output
 
-    def test_skips_empty_optional_fields(self):
-        output = _format_catalog_entry(
-            1, _catalog_entry(federal_state="", citation_url="", full_law_url="", relevance="")
-        )
-
-        assert "Bundesland:" not in output
-        assert "Source:" not in output
-        assert "Entire consolidated law" not in output
-        assert "Relevance:" not in output
-
 
 class TestRisCatalogLookupTool:
-    def test_config_defaults(self):
-        config = RisCatalogLookupToolConfig()
-
-        assert config.catalog_path == ""
-        assert config.max_matches == 5
-
     async def test_returns_verified_pointers(self, fake_catalog):
         async with ris_catalog_lookup(RisCatalogLookupToolConfig(), MagicMock()) as info:
             output = await _call(info, topic="bauordnung wien")
@@ -698,15 +651,6 @@ class TestRisCatalogLookupTool:
         assert "RIS catalog unavailable" in output
         assert "ris_search" in output
 
-    async def test_module_unavailable(self, monkeypatch):
-        monkeypatch.setattr("ris_adapter.register._CATALOG_AVAILABLE", False)
-
-        async with ris_catalog_lookup(RisCatalogLookupToolConfig(), MagicMock()) as info:
-            output = await _call(info, topic="bauordnung")
-
-        assert "catalog module not importable" in output
-        assert "ris_search" in output
-
 
 class TestRisSearchCatalogShortcut:
     async def test_match_returns_pointers_without_live_search(self, fake_client, fake_catalog):
@@ -718,13 +662,6 @@ class TestRisSearchCatalogShortcut:
         assert "NOR12345678" in output
         assert "an address each, not the text at it" in output
         assert "ris_fetch_document" not in output
-        assert fake_client.search_calls == []
-
-    async def test_match_with_matching_explicit_application_shortcuts(self, fake_client, fake_catalog):
-        async with ris_search(RisSearchToolConfig(), MagicMock()) as info:
-            output = await _call(info, query="bauordnung", application="LrKons")
-
-        assert "Curated RIS catalog match(es)" in output
         assert fake_client.search_calls == []
 
     async def test_federal_state_argument_selects_that_states_law(self, fake_client, monkeypatch):

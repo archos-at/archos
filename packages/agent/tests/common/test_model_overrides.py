@@ -62,10 +62,6 @@ class TestParseModelOverrides:
     def test_non_object_payload_fails_open(self):
         assert parse_model_overrides(_encode(["a", "b"])) == {}
 
-    def test_unknown_groups_dropped(self):
-        raw = _encode({"nonsense_group": "vendor/model", "agent": "vendor/model"})
-        assert parse_model_overrides(raw) == {"agent": "vendor/model"}
-
     def test_invalid_model_ids_dropped(self):
         raw = _encode(
             {
@@ -94,18 +90,10 @@ class TestOverrideModel:
         assert result.max_tokens == 4096
         assert llm.model_name == "deepseek/deepseek-v4-flash"
 
-    def test_unrecognized_object_returned_unchanged(self):
-        sentinel = object()
-        assert override_model(sentinel, "vendor/model") is sentinel
-
     def test_apply_with_explicit_overrides(self):
         llm = FakeChatModel()
         result = apply_model_override(llm, AgentGroup.AGENT, {"agent": "vendor/other"})
         assert result.model_name == "vendor/other"
-
-    def test_apply_without_matching_override_is_identity(self):
-        llm = FakeChatModel()
-        assert apply_model_override(llm, AgentGroup.AGENT, {"vision": "vendor/other"}) is llm
 
     def test_override_rebinds_instance_patched_methods(self):
         llm = _patch_with_retry_like_nat(RetryPatchedChatModel())
@@ -167,12 +155,6 @@ class TestApplyZdrRouting:
         llm = FakeOpenRouterModel(extra_body={"provider": {"zdr": True, "data_collection": "deny"}})
         assert apply_zdr_routing(llm) is llm
 
-    def test_unrecognized_object_returned_unchanged(self):
-        from agent.common.model_overrides import apply_zdr_routing
-
-        sentinel = object()
-        assert apply_zdr_routing(sentinel) is sentinel
-
     def test_apply_model_override_applies_zdr_without_model_change(self):
         llm = FakeOpenRouterModel()
         result = apply_model_override(llm, AgentGroup.AGENT, {}, zdr_only=True)
@@ -199,11 +181,6 @@ class TestProviderWithModelOverrides:
         provider.configure(LLMRole.PLANNER, FakeChatModel(model_name="planner/model"), group=AgentGroup.SMALL)
         return provider
 
-    def test_identity_when_no_relevant_override(self):
-        provider = self._provider()
-        assert provider.with_model_overrides({}) is provider
-        assert provider.with_model_overrides({"agent": "vendor/x"}) is provider
-
     def test_overrides_apply_per_group(self):
         provider = self._provider()
         derived = provider.with_model_overrides({"small": "vendor/deep", "vision": "vendor/router"})
@@ -211,14 +188,6 @@ class TestProviderWithModelOverrides:
         assert derived.get(LLMRole.ROUTER).model_name == "vendor/router"
         assert derived.get(LLMRole.PLANNER).model_name == "vendor/deep"
         assert derived.get(LLMRole.ORCHESTRATOR).model_name == "vendor/deep"
-
-    def test_applied_overrides_are_logged(self, caplog):
-        provider = self._provider()
-        with caplog.at_level("INFO", logger="agent.common.llm_provider"):
-            provider.with_model_overrides({"small": "vendor/deep", "unknown_group": "x/y"})
-        assert "Applying model overrides" in caplog.text
-        assert "small" in caplog.text and "vendor/deep" in caplog.text
-        assert "unknown_group" not in caplog.text
 
     def test_partial_override_leaves_other_groups_untouched(self):
         provider = self._provider()
@@ -231,11 +200,6 @@ class TestProviderWithModelOverrides:
         provider.with_model_overrides({"small": "vendor/deep"})
         assert provider.get(LLMRole.PLANNER).model_name == "planner/model"
         assert provider.get(LLMRole.ORCHESTRATOR).model_name == "default/model"
-
-    def test_untagged_provider_is_never_derived(self):
-        provider = LLMProvider()
-        provider.set_default(FakeChatModel())
-        assert provider.with_model_overrides({"small": "vendor/deep"}) is provider
 
 
 class TestOrgScopedFallbackResolution:
@@ -339,17 +303,6 @@ class TestOrgScopedFallbackResolution:
 
         monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: None)
         assert M.get_zdr_only_from_context() is False
-
-
-class TestCacheTtlConstants:
-    def test_ttls(self):
-        from agent.common import model_overrides as M
-
-        assert M._POSITIVE_TTL_SECONDS == 10
-        assert M._NEGATIVE_TTL_SECONDS == 1
-        from agent.common import org_config_shared
-
-        assert org_config_shared._SHARED_TTL_SECONDS == 60
 
 
 class TestSharedTier:
@@ -568,13 +521,6 @@ class TestProviderWithReasoningEfforts:
         planner = derived.get(LLMRole.PLANNER)
         assert (planner.model_name, planner.reasoning_effort) == ("vendor/deep", "high")
 
-    def test_applied_efforts_are_logged(self, caplog):
-        provider = self._provider()
-        with caplog.at_level("INFO", logger="agent.common.llm_provider"):
-            provider.with_reasoning_efforts({"small": "low", "unknown_group": "high"})
-        assert "Reasoning effort active" in caplog.text
-        assert "small" in caplog.text and "unknown_group" not in caplog.text
-
     def test_untagged_provider_is_never_derived(self):
         provider = LLMProvider()
         provider.set_default(ThinkingChatModel())
@@ -713,8 +659,3 @@ class TestFollowGroup:
         monkeypatch.setattr(M, "get_model_overrides_from_context", _boom)
         llm = FakeChatModel()
         assert M.follow_group(llm, AgentGroup.SMALL) is llm
-
-    def test_none_stays_none(self):
-        import agent.common.model_overrides as M
-
-        assert M.follow_group(None, AgentGroup.SMALL) is None

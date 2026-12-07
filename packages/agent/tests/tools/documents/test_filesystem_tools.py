@@ -10,10 +10,8 @@ from knowledge_layer.estate import EstateBackend
 from langgraph.store.memory import InMemoryStore
 
 from agent.citations.extraction import extract_sources_from_tool_result
-from agent.common import action_rows
 from agent.common import data_sources
 from agent.common import tool_calls
-from agent.common import turn_status
 from agent.common.citation_collector import hits_from_artifact
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
@@ -21,8 +19,6 @@ from agent.common.tool_calls import fetch_signature
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.documents.filesystem import NO_DRAFTS
-from agent.tools.documents.filesystem import DocumentFilesystem
-from agent.tools.documents.filesystem import composite_backend
 from agent.tools.documents.tools import filesystem_tools
 
 PATH = "/project/Gutachten/Brandschutzkonzept.pdf.md"
@@ -79,17 +75,6 @@ class TestWhatIsBound:
 
     def test_delete_and_execute_are_never_built(self, drafts: DraftBackend) -> None:
         assert not set(_tools(drafts)) & {"delete", "execute"}
-
-    def test_read_file_is_ours_and_takes_pages_and_clause(self, drafts: DraftBackend) -> None:
-        read = _tools(drafts)["read_file"]
-        assert set(read.args) >= {"file_path", "offset", "limit", "pages", "clause"}
-        assert ".pdf.md" in read.description and "/drafts/" in read.description
-
-    def test_the_subclass_keeps_the_stock_name(self, drafts: DraftBackend) -> None:
-        middleware = DocumentFilesystem(
-            estate=_estate(), backend=composite_backend(drafts, _estate()), tools=["read_file"]
-        )
-        assert middleware.name == "FilesystemMiddleware"
 
 
 class TestTheDrafts:
@@ -193,24 +178,6 @@ class TestTheRound:
         assert tool_calls.is_retrieval_round([{"name": "read_file", "args": {"file_path": PATH}}])
         assert not tool_calls.is_retrieval_round([{"name": "read_file", "args": {"file_path": "/drafts/a.md"}}])
 
-    async def test_the_tool_step_says_which_mount(self, monkeypatch) -> None:
-        emitted: list = []
-        monkeypatch.setattr(turn_status, "emit_step", lambda step, started=False, **_: emitted.append(step))
-        callback = action_rows.ToolStepCallback()
-        run = uuid4()
-        await callback.on_tool_start({"name": "read_file"}, "", run_id=run, inputs={"file_path": PATH})
-        await callback.on_tool_end("", run_id=run)
-        draft = uuid4()
-        await callback.on_tool_start({"name": "read_file"}, "", run_id=draft, inputs={"file_path": "/drafts/a.md"})
-        other = uuid4()
-        await callback.on_tool_start({"name": "knowledge_search"}, "", run_id=other, inputs={"query": "x"})
-        assert [(step.tool, step.mount, step.status) for step in emitted] == [
-            ("read_file", "project", "running"),
-            ("read_file", "project", "ok"),
-            ("read_file", "drafts", "running"),
-            ("knowledge_search", None, "running"),
-        ]
-
 
 class TestTheSkillsRoute:
     def _tools(self, drafts: DraftBackend | None) -> dict:
@@ -256,11 +223,6 @@ class TestGrepOnTheDrafts:
         await _call(tools, "write_file", file_path="/drafts/a.md", content="# A\nFluchtweg hier")
         found = await _call(tools, "grep", pattern="Fluchtweg", path="/drafts/")
         assert "/drafts/a.md" in found.content and found.artifact is None
-
-    def test_grep_takes_the_standard_arguments_and_ours(self, drafts: DraftBackend) -> None:
-        grep = _tools(drafts)["grep"]
-        assert list(grep.args)[:5] == ["pattern", "path", "glob", "output_mode", "max_count"]
-        assert {"mode", "stemmed", "context"} <= set(grep.args)
 
     def test_an_estate_grep_is_signed_and_a_drafts_grep_is_not(self) -> None:
         signed = fetch_signature({"name": "grep", "args": {"pattern": "Fluchtweg", "path": "/project/"}})

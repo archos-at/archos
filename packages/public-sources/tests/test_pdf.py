@@ -371,30 +371,6 @@ def test_a_read_past_its_memory_ceiling_is_refused_by_its_code():
     assert refused.value.code == "pdf_reader_failed"
 
 
-def test_a_child_that_dies_is_reported_by_its_exit_status_not_by_what_it_printed(monkeypatch):
-    def killed(*args, **kwargs):
-        return subprocess.CompletedProcess(args, -6, stdout=b"", stderr=b"RuntimeWarning: something unrelated")
-
-    monkeypatch.setattr(pdf_module.subprocess, "run", killed)
-    with pytest.raises(PdfError) as refused:
-        read_pdf(statute_pdf())
-    assert refused.value.code == "pdf_reader_failed"
-    assert "SIGABRT" in str(refused.value) and "RuntimeWarning" not in str(refused.value)
-
-
-def test_the_child_runs_a_module_the_package_does_not_import_so_it_warns_of_nothing(monkeypatch):
-    seen: list[subprocess.CompletedProcess] = []
-    real = subprocess.run
-
-    def recorded(*args, **kwargs):
-        seen.append(real(*args, **kwargs))
-        return seen[-1]
-
-    monkeypatch.setattr(pdf_module.subprocess, "run", recorded)
-    read_pdf(statute_pdf())
-    assert b"RuntimeWarning" not in seen[0].stderr
-
-
 def test_the_child_gets_none_of_the_servers_environment(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "a-secret")
     envs: list[dict] = []

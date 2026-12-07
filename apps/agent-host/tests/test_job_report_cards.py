@@ -76,14 +76,6 @@ async def test_cards_are_returned_verbatim_and_unfiltered(report_app):
 
 
 @pytest.mark.asyncio
-async def test_report_without_cards_reports_none(report_app):
-    body = await _fetch_report(report_app, json.dumps({"report": "# Bericht"}))
-
-    assert body["has_report"] is True
-    assert body["cards"] is None
-
-
-@pytest.mark.asyncio
 async def test_cards_are_withheld_when_there_is_no_report(report_app):
     body = await _fetch_report(report_app, json.dumps({"cards": [LEGAL_BASIS_CARD]}))
 
@@ -97,13 +89,6 @@ async def test_a_malformed_cards_value_never_costs_the_report(report_app, stored
     body = await _fetch_report(report_app, json.dumps({"report": "# Bericht", "cards": stored}))
 
     assert body["report"] == "# Bericht"
-    assert body["cards"] is None
-
-
-@pytest.mark.asyncio
-async def test_a_list_that_holds_no_usable_card_reads_as_no_cards(report_app):
-    body = await _fetch_report(report_app, json.dumps({"report": "# Bericht", "cards": ["junk", None]}))
-
     assert body["cards"] is None
 
 

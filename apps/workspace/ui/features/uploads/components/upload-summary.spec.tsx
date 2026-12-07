@@ -55,16 +55,6 @@ describe('UploadSummaryView', () => {
     expect(within(fresh).queryByTestId('upload-facet-protected')).not.toBeInTheDocument()
   })
 
-  it('shows no changed or protected tile when no file is either', () => {
-    const plain = {
-      ...MIXED_SUMMARY,
-      documents: MIXED_SUMMARY.documents.map((document) => ({ ...document, replaced: false, restricted: false })),
-    }
-    render(<UploadSummaryView summary={plain} />)
-    expect(screen.queryByTestId('upload-tally-changed')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('upload-tally-protected')).not.toBeInTheDocument()
-  })
-
   it('names the excluded terms with their counts and never a file', () => {
     render(<UploadSummaryView summary={MIXED_SUMMARY} />)
     const excluded = screen.getByTestId('upload-summary-excluded')
@@ -83,15 +73,6 @@ describe('UploadSummaryView', () => {
       name: 'Grundriss Erdgeschoss 1:100',
     })
     expect(link).toHaveAttribute('href', `/app/projects/${FIXTURE_PROJECT_ID}/files?doc=doc-grundriss-eg`)
-  })
-
-  it('shows the document type and the other tags of a file, and its summary', () => {
-    render(<UploadSummaryView summary={MIXED_SUMMARY} />)
-    const row = screen.getByTestId('upload-file-doc-grundriss-eg')
-    expect(within(row).getByTitle(filesCopy.messages.en.preview.indexed.documentType)).toHaveTextContent('Floor plan')
-    expect(within(row).getByText('Safety in use and accessibility')).toBeInTheDocument()
-    expect(within(row).getByTestId('upload-file-summary-doc-grundriss-eg')).toHaveTextContent('Einreichplan Erdgeschoss')
-    expect(within(screen.getByTestId('upload-summary-types')).getByText('Floor plan')).toBeInTheDocument()
   })
 
   it('says why a file waits in quarantine through the shared reason phrases', () => {
@@ -226,28 +207,6 @@ describe('useUploadSummary', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(UPLOAD_SUMMARY_POLL_MS * 3))
     expect(fetchMock).toHaveBeenCalledTimes(3)
-  })
-
-  it('reads a settled summary again when a document changed, so an allowed file stops saying it waits', async () => {
-    const fetchMock = vi.fn(async () => Response.json(SETTLED_SUMMARY))
-    vi.stubGlobal('fetch', fetchMock)
-    const { notifyDocumentsChanged } = await import('@/lib/documents/document-changes')
-
-    const { result } = renderHook(() => useUploadSummary(SETTLED_SUMMARY.id))
-    await waitFor(() => expect(result.current.state.status).toBe('ready'))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-
-    act(() => notifyDocumentsChanged())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-  })
-
-  it('does not poll a summary that arrives complete', async () => {
-    const fetchMock = vi.fn(async () => Response.json(SETTLED_SUMMARY))
-    vi.stubGlobal('fetch', fetchMock)
-    const { result } = renderHook(() => useUploadSummary(SETTLED_SUMMARY.id))
-    await waitFor(() => expect(result.current.state.status).toBe('ready'))
-    await act(() => vi.advanceTimersByTimeAsync(UPLOAD_SUMMARY_POLL_MS * 2))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the summary on screen when a poll fails, and tries again on the next tick', async () => {

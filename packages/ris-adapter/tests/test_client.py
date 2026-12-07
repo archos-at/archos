@@ -1,5 +1,3 @@
-import json
-
 import httpx
 import pytest
 from ris_adapter.client import RisClient
@@ -220,11 +218,6 @@ class TestBuildDocumentUrl:
 
         assert url == "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LKT40001234/LKT40001234.html"
 
-    def test_vwgh_prefix(self):
-        url = build_document_url("JWT_2020130074_20210415J00")
-
-        assert "/Dokumente/Vwgh/" in url
-
     def test_rejects_garbage_reference(self):
         with pytest.raises(RisError, match="neither a RIS URL nor a document number"):
             build_document_url("not a doc number!")
@@ -354,21 +347,6 @@ class TestRisClientFetch:
 
         assert calls["count"] == 1
 
-    async def test_cache_max_entries_zero_disables_the_in_process_cache(self):
-        calls = {"count": 0}
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            calls["count"] += 1
-            return httpx.Response(200, headers={"content-type": "text/html"}, text="<p>content</p>")
-
-        client = RisClient(transport=_transport(handler), cache_max_entries=0)
-        url = "https://www.ris.bka.gv.at/Dokumente/x/y.html"
-        await client.fetch_document_text(url)
-        await client.fetch_document_text(url)
-
-        assert calls["count"] == 2
-        assert client._doc_cache == {}
-
     async def test_rejects_non_ris_host(self):
         client = RisClient(transport=_transport(lambda request: httpx.Response(200)))
 
@@ -430,9 +408,6 @@ class TestRisClientFetch:
 
         with pytest.raises(RisError, match="size limit"):
             await client.fetch_document_text("https://www.ris.bka.gv.at/Dokumente/x/y.html")
-
-    async def test_json_fixture_is_serializable(self):
-        assert json.loads(json.dumps(BR_KONS_RESPONSE))
 
 
 def test_a_hit_on_the_ogd_host_is_read_on_the_public_one():

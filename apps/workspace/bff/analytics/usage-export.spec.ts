@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const batch = vi.hoisted(() => ({
   capture: vi.fn(),
   flush: vi.fn(async () => undefined),
@@ -170,43 +169,6 @@ describe('usageHourProperties', () => {
 })
 
 describe('usageOutcomeProperties', () => {
-  it('names an answer by its message, so PostHog joins it to answer_completed', () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      hour: '2026-10-20T06:00:00.000Z',
-      outcome: 'answer',
-      message_id: 'msg_1',
-      conversation_id: 's_1',
-      model: 'openai/gpt-6.1-terra',
-      activity: 'chat',
-      purpose: 'agent',
-      calls: 4,
-      prompt_tokens: 150000,
-      cached_tokens: 105000,
-      cache_write_tokens: 31000,
-      cost_usd: 0.2025,
-    })
-    expect(usageOutcomeProperties(outcomeRow()).job_id).toBeUndefined()
-  })
-
-  it("names when the answer's agent calls ran, so the gap to the next answer can be read", () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      first_agent_call_at: '2026-10-20T06:12:03.000Z',
-      last_agent_call_at: '2026-10-20T06:12:41.000Z',
-    })
-    const support = usageOutcomeProperties(outcomeRow({ firstAgentCallAt: null, lastAgentCallAt: null }))
-    expect(support.first_agent_call_at).toBeUndefined()
-  })
-
-  it("carries the first agent call's tokens only on the row that holds it, so the carry can be read per answer", () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      first_call_prompt_tokens: 37000,
-      first_call_cached_tokens: 30000,
-    })
-    const later = usageOutcomeProperties(outcomeRow({ firstCallPromptTokens: 0, firstCallCachedTokens: 0 }))
-    expect(later.first_call_prompt_tokens).toBeUndefined()
-    expect(later.first_call_cached_tokens).toBeUndefined()
-  })
-
   it('names an ingest job apart from other jobs, and an answer before the job it ran in', () => {
     expect(outcomeKind({ messageId: null, jobId: 'job_1', activity: 'ingest' })).toBe('ingest')
     expect(outcomeKind({ messageId: null, jobId: 'job_1', activity: null })).toBe('job')

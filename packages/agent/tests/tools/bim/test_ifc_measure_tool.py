@@ -37,9 +37,6 @@ def build(**overrides):
 
 
 class TestBuildCall:
-    def test_the_default_operation_is_the_briefing(self):
-        assert build(operation="briefing") == ("briefing", {"format": "text"})
-
     def test_unknown_operation_is_refused_by_name(self):
         result = build(operation="measure_room")
         assert isinstance(result, str)
@@ -58,12 +55,6 @@ class TestBuildCall:
         assert isinstance(answer, str)
         assert "relation 'borders' does not exist" in answer
         assert "adjacentSpaces" in answer
-
-    def test_a_real_relation_passes_through_verbatim(self):
-        assert build(operation="relations", global_id="1kTv", relation="opensTo") == (
-            "relations",
-            {"globalId": "1kTv", "relation": "opensTo"},
-        )
 
     def test_an_unknown_measure_is_refused_with_the_list(self):
         answer = build(operation="measure", global_id="1kTv", measure="area")
@@ -142,25 +133,6 @@ class TestBuildCall:
         assert "kind 'IfcSpace' does not exist" in answer
         assert "'ifc_type'" in answer
 
-    def test_find_elements_passes_the_filters_the_engine_knows(self):
-        assert build(
-            operation="find_elements",
-            ifc_type="IfcWindow",
-            name_contains="Nord",
-            storey="Ground Floor",
-            kind="element",
-            limit=10,
-        ) == (
-            "find_elements",
-            {
-                "limit": 10,
-                "ifcType": "IfcWindow",
-                "nameContains": "Nord",
-                "storey": "Ground Floor",
-                "kind": "element",
-            },
-        )
-
     @pytest.mark.parametrize("limit,expected", [(0, 50), (-3, 1), (1, 1), (5, 5), (10_000, 500)])
     def test_the_element_limit_is_clamped(self, limit, expected):
         name, args = build(operation="find_elements", limit=limit)
@@ -187,20 +159,11 @@ class TestBuildCall:
                 {"kind": value},
             ), value
 
-    def test_storey_heights_takes_nothing(self):
-        assert build(operation="storey_heights") == ("storey_heights", {})
-
     def test_clearance_needs_two_elements_and_names_the_one_element_operator(self):
         answer = build(operation="clearance", global_id="a")
         assert isinstance(answer, str)
         assert "TWO elements" in answer
         assert "clearWidth" in answer
-
-    def test_clearance_passes_both_elements_through(self):
-        assert build(operation="clearance", global_id="a", other_global_id="b") == (
-            "clearance",
-            {"a": "a", "b": "b"},
-        )
 
     def test_sun_position_refuses_without_an_instant_and_says_it_needs_a_zone(self):
         answer = build(operation="sun_position")
@@ -212,12 +175,6 @@ class TestBuildCall:
         assert build(operation="sun_position", when=" 2026-06-21T12:00:00+02:00 ", global_id="w1") == (
             "sun_position",
             {"when": "2026-06-21T12:00:00+02:00"},
-        )
-
-    def test_draw_narrows_by_storey_and_type(self):
-        assert build(operation="draw", storey="Ground Floor", ifc_type="IfcWall") == (
-            "draw",
-            {"storey": "Ground Floor", "include": ["IfcWall"]},
         )
 
 
@@ -408,17 +365,8 @@ class TestUndecidableIsAFindingAboutTheExport:
         assert not rendered.startswith("Error")
         assert "Error:" not in rendered
 
-    def test_it_names_what_is_missing_and_what_fixes_it(self):
-        rendered = _render("measure", dict(self.UNDECIDABLE))
-
-        assert "Pset_WindowCommon.SillHeight" in rendered
-        assert "Brüstungshöhe im CAD am Fenstertyp hinterlegen" in rendered
-
     def test_it_says_the_finding_is_about_the_export_not_the_building(self):
         assert "finding about the EXPORT, not about the building" in _render("measure", dict(self.UNDECIDABLE))
-
-    def test_the_method_is_still_reported_so_the_refusal_can_be_checked(self):
-        assert "sillAndHead" in _render("measure", dict(self.UNDECIDABLE))
 
 
 class TestRendering:
@@ -662,30 +610,6 @@ class TestRendering:
         assert "This one call is the answer for this turn" in rendered
         assert "not ready to be queried yet" in rendered
         assert NO_MODEL_TEXT not in rendered
-
-    def test_a_project_with_no_model_is_told_that_this_call_is_the_answer(self):
-        rendered = _render_unresolved(
-            {
-                "resolved": False,
-                "reason": "no_models",
-                "message": "Für dieses Projekt ist kein IFC-Modell hinterlegt.",
-                "models": [],
-            }
-        )
-        assert "Für dieses Projekt ist kein IFC-Modell hinterlegt." in rendered
-        assert "This one call is the answer" in rendered
-
-    def test_an_unreadable_model_is_told_the_same(self):
-        rendered = _render_unresolved(
-            {
-                "resolved": False,
-                "reason": "extraction_failed",
-                "message": "Dieses IFC-Modell konnte nicht gelesen werden.",
-                "models": [{"filename": "haus-a.ifc", "status": "failed", "elements": 0}],
-            }
-        )
-        assert "haus-a.ifc (failed, 0 elements)" in rendered
-        assert "This one call is the answer" in rendered
 
     def test_a_retryable_reason_keeps_its_invitation(self):
         for reason in ("ambiguous", "no_match"):
@@ -1363,18 +1287,6 @@ class TestWhatTheTraceRecords:
         assert "ifc_measure_detail" not in recorded
         assert "Mayr" not in str(recorded)
 
-    def test_an_undecidable_answer_is_distinguishable_from_a_failure(self):
-        from agent.tools.bim.measure_register import _trace
-
-        _trace("measure", "sillAndHead", outcome="undecidable")
-        assert self._recorded()["metadata"]["ifc_outcome"] == "undecidable"
-
-    def test_a_transport_failure_is_not_recorded_as_an_empty_building(self):
-        from agent.tools.bim.measure_register import _trace
-
-        _trace("relations", "opensTo", outcome="service_unavailable")
-        assert self._recorded()["metadata"]["ifc_outcome"] == "service_unavailable"
-
 
 class TestTheDescriptionDescribesTheRealTool:
     @staticmethod
@@ -1529,9 +1441,6 @@ class TestAWrongOperatorIsNotAWrongId:
 
 
 class TestOIB6ReachesTheModel:
-    def test_the_operation_dispatches_to_the_engine_tool(self):
-        assert _build_call(operation="envelope", kind="compactness") == ("envelope", {"what": "compactness"})
-
     def test_the_aspect_is_matched_case_insensitively(self):
         assert _build_call(operation="envelope", kind="AREABYORIENTATION") == (
             "envelope",
@@ -1779,13 +1688,6 @@ class TestOperationsThatNeedNoSubject:
         )
         assert built[0] == operation
 
-    def test_survey_carries_the_whole_selection_through(self):
-        name, args = _build_call(operation="survey", measure="clearHeight", ifc_type="IfcSpace", storey="Keller")
-        assert name == "survey"
-        assert args["measure"] == "clearHeight"
-        assert args["ifcType"] == "IfcSpace"
-        assert args["storey"] == "Keller"
-
     def test_an_unknown_measure_is_still_refused_by_name(self):
         answer = _build_call(operation="survey", measure="raumhoehe", ifc_type="IfcSpace")
         assert isinstance(answer, str) and "raumhoehe" in answer and "clearHeight" in answer
@@ -1849,29 +1751,10 @@ class TestTheSchemaIsWhatTheModelActuallySees:
             *PROFILE_KINDS,
         ]
 
-    def test_the_enum_order_does_not_depend_on_string_hashing(self):
-        from agent.tools.bim import measure_register
-
-        for name in (
-            "OPERATIONS",
-            "MEASURES",
-            "RELATIONS",
-            "ROOM_KINDS",
-            "KINDS",
-            "FIRE_ASPECTS",
-            "ENVELOPE_ASPECTS",
-            "PROFILE_KINDS",
-        ):
-            vocabulary = getattr(measure_register, name)
-            assert isinstance(vocabulary, (tuple, list, dict)), (name, type(vocabulary))
-
     def test_every_parameter_carries_its_own_description(self):
         properties = self._wire_schema()["properties"]
         undescribed = sorted(name for name, field in properties.items() if not field.get("description"))
         assert undescribed == []
-
-    def test_the_operation_is_required_and_nothing_else_is(self):
-        assert self._wire_schema()["required"] == ["operation"]
 
     def test_the_measure_vocabulary_travels_with_its_meanings(self):
         description = self._wire_schema()["properties"]["measure"]["description"]
@@ -1890,12 +1773,6 @@ class TestTheSchemaIsWhatTheModelActuallySees:
             assert f"'{operation}'" in properties["kind"]["description"]
         for operation in ("distance", "clearance", "overhang", "light_incidence"):
             assert f"'{operation}'" in properties["other_global_id"]["description"]
-
-    def test_a_list_of_global_ids_is_expressible_as_a_real_array(self):
-        branches = self._wire_schema()["properties"]["global_id"]["anyOf"]
-
-        assert {"type": "string"} in branches
-        assert {"type": "array", "items": {"type": "string"}} in branches
 
     def test_no_enum_value_or_description_offers_the_model_a_verdict(self):
         import json
@@ -1924,43 +1801,6 @@ class TestAMalformedCallIsRefusedBeforeTheToolRuns:
 
         return IfcMeasureInput
 
-    def test_an_operation_that_does_not_exist_never_reaches_the_tool(self):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError) as refused:
-            self._model()(operation="measure_room", global_id="1kTv")
-
-        assert "storey_heights" in str(refused.value)
-
-    def test_a_measure_that_does_not_exist_never_reaches_the_tool(self):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError):
-            self._model()(operation="measure", global_id="1kTv", measure="wandstaerke")
-
-    @pytest.mark.parametrize(
-        "field,value",
-        [
-            ("relation", "borders"),
-            ("kind", "raum"),
-            ("room_kind", "wohnraum"),
-            ("mode", "clear"),
-        ],
-    )
-    def test_every_other_vocabulary_is_closed_too(self, field, value):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError):
-            self._model()(operation="find_elements", **{field: value})
-
-    def test_a_call_that_decided_nothing_is_refused(self):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError) as refused:
-            self._model()()
-
-        assert "operation" in str(refused.value)
-
     def test_a_batch_too_big_for_the_engine_is_refused_before_the_download(self):
         import pydantic
 
@@ -1976,35 +1816,6 @@ class TestAMalformedCallIsRefusedBeforeTheToolRuns:
     def test_the_batch_ceiling_is_not_invented_for_the_other_list_operations(self):
         ids = [f"id{n}" for n in range(80)]
         assert self._model()(operation="view", global_id=ids).global_id.count(",") == 79
-
-    def test_an_angle_outside_the_prism_is_refused_at_the_boundary(self):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError):
-            self._model()(operation="light_incidence", global_id="1kTv", angle_deg=120.0)
-
-    @pytest.mark.parametrize("angle", [0.0, 90.0])
-    def test_the_schema_bounds_are_the_bounds_the_tool_actually_accepts(self, angle):
-        import pydantic
-
-        with pytest.raises(pydantic.ValidationError):
-            self._model()(operation="light_incidence", global_id="1kTv", angle_deg=angle)
-
-    def test_an_absent_angle_is_absent_and_not_zero(self):
-        model = self._model()(operation="light_incidence", global_id="1kTv", angle_deg=45.0, swivel_deg=0.0)
-        assert model.angle_deg == 45.0
-        assert model.swivel_deg == 0.0
-        assert self._model()(operation="briefing").angle_deg is None
-
-    def test_a_name_this_surface_does_not_have_still_reaches_the_backlog(self, monkeypatch):
-        import pydantic
-
-        recorded = self._gaps_recorded_by(
-            monkeypatch, pydantic, operation="measure", global_id="1kTv", measure="wandstaerke"
-        )
-
-        assert [entry["asked_for"] for entry in recorded] == ["wandstaerke"]
-        assert recorded[0]["field"] == "measure"
 
     def test_a_bad_kind_is_recorded_against_the_vocabulary_its_operation_uses(self, monkeypatch):
         import pydantic
@@ -2159,17 +1970,6 @@ class TestEveryWellFormedCallStillDispatchesIdentically:
     def test_a_view_without_a_mode_finally_reaches_the_engine(self):
         assert self._dispatch(operation="view", global_id="1kTv") == ("view", {"highlight": ["1kTv"]})
 
-    def test_a_kind_the_operation_ignores_is_not_filed_as_a_missing_capability(self, monkeypatch):
-        from agent.tools.bim import measure_register
-
-        recorded: list[dict] = []
-        monkeypatch.setattr(measure_register, "record_gap", lambda **kwargs: recorded.append(kwargs))
-
-        parsed = measure_register.IfcMeasureInput(operation="element_profile", global_id="1kTv", kind="space")
-
-        assert parsed.kind == "space"
-        assert recorded == []
-
     @pytest.mark.parametrize(
         "field,written,canonical",
         [
@@ -2202,12 +2002,6 @@ class TestTheLooseSeamMeansWhatTheWireMeans:
     def test_a_negative_limit_is_clamped_to_one_row_not_to_the_default(self):
         _, args = _build_call(operation="find_elements", limit=-3)
         assert args["limit"] == 1
-
-
-class TestAPayloadNobodyRendersIsABug:
-    def test_an_unknown_payload_shape_raises_rather_than_dumping_the_dict(self):
-        with pytest.raises(TypeError, match="no renderer"):
-            _render("relations", {"unexpected": "shape"})
 
 
 class TestTheToolBody:

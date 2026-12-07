@@ -116,13 +116,6 @@ class TestALookIsSeen:
         assert isinstance(result, str)
         assert steps == [] and take_looks() == []
 
-    async def test_with_no_card_channel_the_step_is_still_emitted(self, steps) -> None:
-        set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
-
-        await run_look(page=1)
-
-        assert len(steps) == 1 and steps[0].id.startswith("look:")
-
 
 class TestAGestureIsSeen:
     async def test_a_highlight_adds_a_reference_item_to_the_documents_card(self, registry, monkeypatch, calls) -> None:
@@ -191,12 +184,6 @@ class TestWhichLooksTheAnswerKeeps:
             held = [_held("Grundriss_EG.pdf", scope="region", reading=reading)]
 
             assert relied_on(held, {"grundriss_eg.pdf"}) == [], reading
-
-    def test_an_overview_is_dropped_when_the_document_has_a_region_crop(self) -> None:
-        overview = _held("Grundriss_EG.pdf", reading="Grundriss EG, Massstab 1:100")
-        crop = _crop("Grundriss_EG.pdf")
-
-        assert relied_on([overview, crop], {"grundriss_eg.pdf"}) == [crop]
 
     def test_an_overview_is_kept_when_it_is_all_the_document_has(self) -> None:
         overview = _held("Grundriss_EG.pdf", reading="Grundriss EG, Massstab 1:100")

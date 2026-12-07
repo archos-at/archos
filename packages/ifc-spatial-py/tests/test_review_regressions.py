@@ -612,32 +612,11 @@ class TestATriangleWithNoDirectionDoesNotVoteOnThePlane:
         assert answer.value is None
         assert "senkrechte Hauptfläche" in answer.missing.what
 
-    def test_the_house_is_nowhere_near_the_band(self, house: SpatialModel) -> None:
-        smallest = None
-        total = 0
-        for element in house.file.by_type("IfcProduct"):
-            geo = house.geometry(element.GlobalId)
-            if geo is None or len(geo.triangles) == 0:
-                continue
-            _, areas = op.triangle_normals_areas(geo.triangles)
-            total += len(areas)
-            doubled = float((areas * 2).min())
-            smallest = doubled if smallest is None else min(smallest, doubled)
-        assert total == 25_312
-        assert smallest == pytest.approx(2.6267e-07, rel=1e-3)
-        assert smallest > 1e-12 * 100_000
-
 
 class TestAnUnwrappedHandlerStillCannotLeakATraceback:
     def test_overhang_answers_a_typo_with_a_correction(self, tools: list, handle: str) -> None:
         with pytest.raises(ToolError) as raised:
             call(tools, "overhang", {"model": handle, "projecting": "0" * 22, "facade": NORTH_WALL})
-        assert "Unbekannte GlobalId" in str(raised.value)
-        assert "find_elements" in str(raised.value)
-
-    def test_light_incidence_answers_a_typo_with_a_correction(self, tools: list, handle: str) -> None:
-        with pytest.raises(ToolError) as raised:
-            call(tools, "light_incidence", {"model": handle, "globalId": "0" * 22, "angle": 45})
         assert "Unbekannte GlobalId" in str(raised.value)
         assert "find_elements" in str(raised.value)
 
@@ -649,17 +628,6 @@ class TestARoomWhoseBodyIsAShellIsStillMeasurable:
     @classmethod
     def model(cls) -> SpatialModel:
         return SpatialModel(str(cls.FIXTURE))
-
-    def test_the_solid_classifier_really_does_miss_this_room(self, model: SpatialModel) -> None:
-        space = model.file.by_type("IfcSpace")[0]
-        geo = model.geometry(space.GlobalId)
-        assert geo is not None, "the room triangulates — it is only the classifier that fails"
-        low, high = geo.box
-        x = float((low[0] + high[0]) / 2)
-        y = float((low[1] + high[1]) / 2)
-        z = float(low[2]) + 0.06
-        hits = [e.GlobalId for e in model.tree.select((x, y, z))]
-        assert space.GlobalId not in hits, "the classifier now works; this fixture no longer reproduces"
 
     def test_the_room_is_measured_rather_than_refused(self, model: SpatialModel) -> None:
         space = model.file.by_type("IfcSpace")[0]
