@@ -118,6 +118,7 @@ const SITE = { addressId: 'at-bev:42', label: 'Herrengasse 16, 8010 Graz' } as R
 function siteClient(answer: 'off' | 'ok' | 'fails' = 'ok'): SiteResolutionClient & { setSite: ReturnType<typeof vi.fn> } {
   return {
     resolve: vi.fn(),
+    search: vi.fn(),
     setSite: vi.fn(async () => {
       if (answer === 'fails') throw new Error('500')
       return answer === 'off' ? 'off' : { resolution: { status: 'verified', typed: SITE.label, site: SITE }, profileVersion: 2 }

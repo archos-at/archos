@@ -354,6 +354,7 @@ export const projects = {
       registerAsOf: 'Address register as of {date}',
       authority: 'Building authority: {name}',
       authorityOpen: 'Building authority not determined yet',
+      addNumber: 'Now add the house number, then pick the address.',
     },
     site: {
       countryLabel: 'Country',

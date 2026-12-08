@@ -14,7 +14,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { MonthInput } from '@/components/ui/month-input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
-import { EMPTY_SITE_PLACE, SitePlaceFields, type SitePlace } from './site-place-fields'
+import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf, type SitePlace } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
 import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
 import { createProject } from '@/app/app/(shell)/projects/actions'
@@ -32,6 +32,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { createSiteResolutionClient } from '@/lib/site-resolution/client'
 import { MAX_INTAKE_DESCRIPTION_LENGTH } from '@/lib/project-intake/types'
 import { currentMonth, isMonth, type Month } from '@/lib/projects/month'
 import {
@@ -46,7 +47,7 @@ type AbschlussProblem = ReturnType<typeof closingProblem>
 
 export interface CreateProjectFormProps {
   onCancel?: () => void
-  addressClients?: Pick<AddressFieldProps, 'client' | 'sameAddressClient'>
+  addressClients?: Pick<AddressFieldProps, 'client' | 'sameAddressClient' | 'siteClient'>
   initial?: { name?: string; address?: string; description?: string }
 }
 
@@ -84,6 +85,7 @@ export function CreateProjectForm({
   const [dropped, setDropped] = useState<DroppedFolder | null>(null)
   const [describing, setDescribing] = useState(Boolean(initial?.description))
   const [dropKey] = useState(newProjectDropKey)
+  const [siteClient] = useState(() => addressClients?.siteClient ?? createSiteResolutionClient())
   const holding = useRef(false)
   const created = useRef(false)
   const [finePointer] = useState(() =>
@@ -101,7 +103,7 @@ export function CreateProjectForm({
   const form = useAppForm({
     defaultValues: {
       name: initial?.name ?? '',
-      address: { text: initial?.address ?? '', place: null } as AddressValue,
+      address: { text: initial?.address ?? '', place: null, site: null } as AddressValue,
       site: EMPTY_SITE_PLACE as SitePlace,
       description: initial?.description ?? '',
       state: 'active' as CreateProjectState,
@@ -213,9 +215,13 @@ export function CreateProjectForm({
           {(address) => (
             <AddressField
               value={address.state.value}
-              onChange={address.handleChange}
+              onChange={(next) => {
+                address.handleChange(next)
+                if (next.site) form.setFieldValue('site', sitePlaceOf(next.site))
+              }}
               disabled={isSubmitting}
               {...addressClients}
+              siteClient={siteClient}
             />
           )}
         </form.Field>

@@ -1,9 +1,11 @@
 import {
   projectSiteSetResponseSchema,
   siteResolutionSchema,
+  siteSearchResponseSchema,
   type ProjectSiteSetBody,
   type ProjectSiteSetResponse,
   type SiteResolution,
+  type SiteSearchResponse,
 } from './wire'
 
 export type SiteResolutionFetch = (path: string, init?: RequestInit) => Promise<Response>
@@ -11,6 +13,7 @@ export type SiteResolutionFetch = (path: string, init?: RequestInit) => Promise<
 const defaultFetch: SiteResolutionFetch = (path, init) => fetch(path, init)
 
 export const SITE_RESOLVE_PATH = '/api/sites/resolve'
+export const SITE_SEARCH_PATH = '/api/sites/search'
 
 export const projectSitePath = (projectId: string): string => `/api/projects/${encodeURIComponent(projectId)}/site`
 
@@ -23,6 +26,7 @@ export class SiteResolutionRequestError extends Error {
 
 export interface SiteResolutionClient {
   resolve(q: string, init?: Pick<RequestInit, 'signal'>): Promise<SiteResolution | 'off'>
+  search(q: string, init?: Pick<RequestInit, 'signal'>): Promise<SiteSearchResponse | 'off'>
   setSite(projectId: string, body: ProjectSiteSetBody): Promise<ProjectSiteSetResponse | 'off'>
 }
 
@@ -39,6 +43,12 @@ export function createSiteResolutionClient(fetchImpl: SiteResolutionFetch = defa
       if (await featureOff(response)) return 'off'
       if (!response.ok) throw new SiteResolutionRequestError(response.status)
       return siteResolutionSchema.parse(await response.json())
+    },
+    async search(q, init) {
+      const response = await fetchImpl(`${SITE_SEARCH_PATH}?${new URLSearchParams({ q })}`, { method: 'GET', signal: init?.signal })
+      if (await featureOff(response)) return 'off'
+      if (!response.ok) throw new SiteResolutionRequestError(response.status)
+      return siteSearchResponseSchema.parse(await response.json())
     },
     async setSite(projectId, body) {
       const response = await fetchImpl(projectSitePath(projectId), {

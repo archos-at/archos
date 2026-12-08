@@ -127,11 +127,17 @@ register itself and no typed text leaves the cell.
   they answer with chains and registers only this deployment holds, which no
   calling agent's own map tools give. `address-search` stays withheld.
 - **ADR-0151 and ADR-0159.** The geocoder is no longer the way to confirm an
-  address. It stays as ADR-0159 left it, off unless a stack opts in. Setup
-  step 1's address field asks `site-resolve` first and offers the geocoder's
-  hits only when the register has none, marked as not official and saved as
-  typed text (`ui/components/projects/address-search.ts`, KAN-79); the create
-  dialog, which runs before a project exists, still asks the geocoder alone.
+  address. It stays as ADR-0159 left it, off unless a stack opts in. The
+  address field of the create dialog and of setup step 1 searches the register
+  as the person types (`GET /api/sites/search`, KAN-79): from three letters it
+  suggests streets with postcode and Gemeinde from `address_register_streets`,
+  once a house number follows it suggests addresses, by indexed prefix
+  (migration 0308), and a line without commas is read every way it splits
+  (`readings.ts`). The geocoder is asked at the same time and its hits are
+  shown only when the register has none, marked as not official and saved as
+  typed text (`ui/components/projects/address-search.ts`). A register address
+  picked in the dialog is sent as its id and set by `setProjectSite` once the
+  project exists; the typed line is kept beside it either way.
 
 ### Rejected options and the premise each rests on
 
@@ -224,8 +230,8 @@ evidence could be written through the generic profile patch.
 
 ## More Information
 
-Code: `apps/workspace/bff/site-resolution/`, routes `app/api/sites/resolve` and
+Code: `apps/workspace/bff/site-resolution/`, routes `app/api/sites/resolve`,
+`app/api/sites/search` (as-you-type suggestions, not an agent capability) and
 `app/api/projects/[id]/site`, operations in `bff/agent-api/catalog/knowledge.ts`
 and `projects.ts`. Runbook: `docs/deployment/address-register.md`. Revisit when
-Germany's register is built (E31), when the create dialog moves from the
-geocoder to `site-resolve`, or when a register ships no bulk file.
+Germany's register is built (E31), or when a register ships no bulk file.

@@ -26,6 +26,7 @@ export function toFormData(
   if (value.description.trim() !== '') formData.set('description', value.description.trim())
   if (value.address.place) formData.set('location', JSON.stringify(value.address.place))
   else if (value.address.text.trim() !== '') formData.set('address', value.address.text.trim())
+  if (value.address.site) formData.set('addressId', value.address.site.addressId)
   if (!value.address.place) setSitePlace(formData, value.site)
   if (value.state !== 'closed') return formData
   formData.set('outcome', value.outcome)

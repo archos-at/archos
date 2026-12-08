@@ -4,7 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { isNewProjectDropKey } from '@/features/documents/lib/dropped-file-handover'
 import { withPageSession } from '@/lib/auth/require-auth'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { BadRequestError } from '@/lib/api/errors'
+import { FEATURE_FLAGS, isFeatureEnabled } from '@/lib/authz/feature-flags'
+import { setProjectSite } from '@/lib/site-resolution/service'
+import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
 import { createProjectFieldsSchema, isAgentSetup, type ProjectSetup } from '@/lib/projects/create-project-schema'
 import { isMonth } from '@/lib/projects/month'
 import { PROJECT_OUTCOMES, type ProjectOutcome } from '@/lib/projects/project-status'
@@ -41,6 +45,7 @@ export async function createProject(
         ...(closing ? { closing } : {}),
         ...setup,
       })
+      await setPickedSite(session, project.id, formData.get('addressId'))
       return { id: project.id, closed: closing !== undefined, setup: setup.setup } as const
     } catch (error) {
       console.error('[createProject] Failed to create project:', error)
@@ -66,6 +71,16 @@ function createdProjectPath(created: { id: string; closed: boolean; setup: Proje
     return `/app/projects/${created.id}/setup${drop}`
   }
   return created.closed ? `/app/projects/${created.id}/settings` : `/app/projects/${created.id}/intake`
+}
+
+async function setPickedSite(session: AuthorizedSession, projectId: string, addressId: FormDataEntryValue | null): Promise<void> {
+  const body = projectSiteSetBodySchema.safeParse({ addressId: typeof addressId === 'string' && addressId !== '' ? addressId : undefined })
+  if (!body.success || !body.data.addressId || !isFeatureEnabled(session, FEATURE_FLAGS.siteResolution)) return
+  try {
+    await setProjectSite(session, projectId, body.data)
+  } catch (error) {
+    console.error('[createProject] The picked register address was not set; the typed address stands:', error)
+  }
 }
 
 type FormRefusal = { error: string; reason: string }

@@ -2157,6 +2157,13 @@
       "when": 1795606600000,
       "tag": "0307_bim_element_bounds",
       "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1795606700000,
+      "tag": "0308_address_register_streets",
+      "breakpoints": true
     }
   ]
 }

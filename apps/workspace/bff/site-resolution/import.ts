@@ -67,6 +67,20 @@ async function writeBatches(withPlatform: WithPlatform, releaseId: string, entri
   return written
 }
 
+export async function writeStreets(tx: TransactionSql, releaseId: string): Promise<void> {
+  await tx`
+    INSERT INTO address_register_streets
+      (release_id, street_key, postcode, municipality_code, street_name, municipality_name, locality_name, place_keys, address_count)
+    SELECT e.release_id, e.street_key, e.postcode, e.municipality_code,
+      min(e.street_name), min(e.municipality_name), min(e.locality_name),
+      coalesce(array_agg(DISTINCT p.key) FILTER (WHERE p.key IS NOT NULL), '{}'),
+      count(DISTINCT e.address_id)
+    FROM address_register_entries e
+    LEFT JOIN LATERAL unnest(e.place_keys) AS p(key) ON true
+    WHERE e.release_id = ${releaseId}
+    GROUP BY e.release_id, e.street_key, e.postcode, e.municipality_code`
+}
+
 function maxShrinkOf(release: ImportRelease): number {
   const maxShrink = release.maxShrink ?? DEFAULT_MAX_SHRINK
   if (!Number.isFinite(maxShrink) || maxShrink < 0 || maxShrink >= 1)
@@ -95,6 +109,7 @@ async function activate(withPlatform: WithPlatform, release: ImportRelease, rele
     if (retired.length > 0) {
       await tx`UPDATE address_register_releases SET status = 'retired' WHERE id = ANY(${retired}::uuid[])`
       await tx`DELETE FROM address_register_entries WHERE release_id = ANY(${retired}::uuid[])`
+      await tx`DELETE FROM address_register_streets WHERE release_id = ANY(${retired}::uuid[])`
     }
     await tx`
       UPDATE address_register_releases SET status = 'active', entry_count = ${entryCount}, activated_at = now()
@@ -115,6 +130,7 @@ export async function importRelease(withPlatform: WithPlatform, release: ImportR
     RETURNING id`)
   try {
     const entryCount = await writeBatches(withPlatform, releaseId, release.entries)
+    await withPlatform((tx) => writeStreets(tx, releaseId))
     const retiredReleaseIds = await activate(withPlatform, release, releaseId, entryCount)
     return { releaseId, entryCount, retiredReleaseIds }
   } catch (error) {

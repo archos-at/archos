@@ -51,7 +51,43 @@ export const registerSiteSchema = z.object({
 })
 export type RegisterSite = z.infer<typeof registerSiteSchema>
 
-export const UNVERIFIED_REASONS = ['incomplete', 'no_register', 'no_register_hit', 'ambiguous', 'multi_leaf', 'conflict'] as const
+export const SITE_SEARCH_MAX_SUGGESTIONS = 8
+
+export const siteSearchQuerySchema = z.object({
+  q: z.string().trim().min(3).max(200).describe('The address as typed so far.'),
+})
+
+export const siteCandidateSchema = registerSiteSchema.omit({ chain: true, authority: true }).extend({
+  authority: siteAuthoritySchema.optional(),
+})
+export type SiteCandidate = z.infer<typeof siteCandidateSchema>
+
+export const streetSuggestionSchema = z.object({
+  streetName: z.string(),
+  postcode: z.string(),
+  municipality: z.string(),
+  locality: z.string().nullable(),
+  state: z.string().nullable(),
+  addressCount: z.number().int(),
+  fill: z.string(),
+  caret: z.number().int().min(0),
+})
+export type StreetSuggestion = z.infer<typeof streetSuggestionSchema>
+
+export const siteSuggestionSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('address'), site: siteCandidateSchema }),
+  z.object({ kind: z.literal('street'), street: streetSuggestionSchema }),
+])
+export type SiteSuggestion = z.infer<typeof siteSuggestionSchema>
+
+export const siteSearchResponseSchema = z.object({
+  register: z.boolean(),
+  attribution: z.string().nullable(),
+  suggestions: z.array(siteSuggestionSchema).max(SITE_SEARCH_MAX_SUGGESTIONS),
+})
+export type SiteSearchResponse = z.infer<typeof siteSearchResponseSchema>
+
+export const UNVERIFIED_REASONS =['incomplete', 'no_register', 'no_register_hit', 'ambiguous', 'multi_leaf', 'conflict'] as const
 
 export const siteResolutionSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('verified'), typed: z.string(), site: registerSiteSchema }),

@@ -5,7 +5,8 @@ import { getProjectProfile, patchProjectProfile } from '@/lib/project-profile/pr
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import { competentAuthorities } from './competence'
 import { houseKeysOf, narrow, outcomeOf, placeKeysOf, usablePostcode } from './match'
-import { parseAddress, type ParsedAddress } from './parse'
+import type { ParsedAddress } from './parse'
+import { addressReadings } from './readings'
 import { streetKey } from './normalize'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { registerFor, siteReferenceOf, type SiteReference } from './registers'
@@ -20,16 +21,17 @@ import {
   type ProjectSiteSetBody,
   type ProjectSiteSetResponse,
   type RegisterSite,
+  type SiteCandidate,
   type SiteResolution,
 } from './wire'
 
 type Session = Pick<AuthorizedSession, 'organizationId'>
 
-function today(now: Date): string {
+export function today(now: Date): string {
   return now.toISOString().slice(0, 10)
 }
 
-export function siteOf(row: RegisterRow, chain: readonly string[], reference: SiteReference): Omit<RegisterSite, 'authority'> {
+export function candidateOf(row: RegisterRow, reference: SiteReference): Omit<SiteCandidate, 'authority'> {
   const register = reference.registers[row.release.register]
   const state = register.stateOf(row.municipalityCode)
   return {
@@ -40,9 +42,12 @@ export function siteOf(row: RegisterRow, chain: readonly string[], reference: Si
     municipality: { territoryId: register.municipalityTerritory(row.municipalityCode), name: row.municipalityName, code: row.municipalityCode },
     locality: row.localityName,
     postcode: row.postcode,
-    chain: [...chain],
     register: { id: register.id, referenceDate: row.release.referenceDate, attribution: row.release.attribution },
   }
+}
+
+function siteOf(row: RegisterRow, chain: readonly string[], reference: SiteReference): Omit<RegisterSite, 'authority'> {
+  return { ...candidateOf(row, reference), chain: [...chain] }
 }
 
 async function recordedChains(session: Session, territoryIds: readonly string[], day: string): Promise<Map<string, string[]>> {
@@ -65,25 +70,18 @@ async function withAuthorities(session: Session, rows: readonly RegisterRow[], n
   return sites.map((site, index) => ({ ...site, authority: authorities[index] }))
 }
 
-function registersFor(parsed: ParsedAddress, reference: SiteReference): string[] {
+export function registersFor(parsed: Pick<ParsedAddress, 'statedCountry'>, reference: SiteReference): string[] {
   if (!parsed.statedCountry) return Object.keys(reference.registers)
   const register = registerFor(reference, parsed.statedCountry)
   return register ? [register.id] : []
 }
 
-export async function resolveSite(session: Session, typed: string, now = new Date()): Promise<SiteResolution> {
-  const parsed = parseAddress(typed)
-  const unverified = (reason: Extract<SiteResolution, { status: 'unverified' }>['reason'], candidates: RegisterSite[] = []): SiteResolution => ({
-    status: 'unverified',
-    typed,
-    reason,
-    statedCountry: parsed?.statedCountry ?? null,
-    candidates,
-  })
-  if (!parsed) return unverified('incomplete')
-  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), today(now))
+type Unverified = Extract<SiteResolution, { status: 'unverified' }>
+
+type Lookup = { status: 'no_register' } | { status: 'searched'; outcome: ReturnType<typeof outcomeOf> }
+
+async function lookUp(session: Session, parsed: ParsedAddress, reference: SiteReference): Promise<Lookup> {
   const releases = await activeReleases(session.organizationId, registersFor(parsed, reference))
-  if (releases.length === 0) return unverified('no_register')
   const narrowed: RegisterRow[] = []
   let conflict = false
   let searched = 0
@@ -104,15 +102,42 @@ export async function resolveSite(session: Session, typed: string, now = new Dat
     narrowed.push(...result.rows)
     conflict ||= result.conflict
   }
-  if (searched === 0) return unverified('no_register')
-  const outcome = outcomeOf(narrowed, conflict)
+  return searched === 0 ? { status: 'no_register' } : { status: 'searched', outcome: outcomeOf(narrowed, conflict) }
+}
+
+function rank(lookup: Lookup, parsed: ParsedAddress): number {
+  if (lookup.status === 'no_register') return 0
+  if (lookup.outcome.status === 'one') return parsed.place ? 4 : 3
+  return lookup.outcome.rows.length > 0 ? 2 : 1
+}
+
+export async function resolveSite(session: Session, typed: string, now = new Date()): Promise<SiteResolution> {
+  const readings = addressReadings(typed)
+  const unverified = (parsed: ParsedAddress | null, reason: Unverified['reason'], candidates: RegisterSite[] = []): SiteResolution => ({
+    status: 'unverified',
+    typed,
+    reason,
+    statedCountry: parsed?.statedCountry ?? null,
+    candidates,
+  })
+  if (readings.length === 0) return unverified(null, 'incomplete')
+  const reference = siteReferenceOf(await readSetupRecords(session.organizationId), today(now))
+  let best: { parsed: ParsedAddress; lookup: Lookup } | null = null
+  for (const parsed of readings) {
+    const lookup = await lookUp(session, parsed, reference)
+    if (!best || rank(lookup, parsed) > rank(best.lookup, best.parsed)) best = { parsed, lookup }
+    if (rank(lookup, parsed) === 4) break
+  }
+  const { parsed, lookup } = best ?? { parsed: readings[0], lookup: { status: 'no_register' } as Lookup }
+  if (lookup.status === 'no_register') return unverified(parsed, 'no_register')
+  const outcome = lookup.outcome
   if (!parsed.place)
-    return unverified(outcome.status === 'one' ? 'incomplete' : outcome.reason, await withAuthorities(session, outcome.status === 'one' ? [outcome.row] : outcome.rows, now, reference))
+    return unverified(parsed, outcome.status === 'one' ? 'incomplete' : outcome.reason, await withAuthorities(session, outcome.status === 'one' ? [outcome.row] : outcome.rows, now, reference))
   if (outcome.status === 'one') {
     const [site] = await withAuthorities(session, [outcome.row], now, reference)
     return { status: 'verified', typed, site }
   }
-  return unverified(outcome.reason, await withAuthorities(session, outcome.rows, now, reference))
+  return unverified(parsed, outcome.reason, await withAuthorities(session, outcome.rows, now, reference))
 }
 
 async function siteById(session: Session, addressId: string, now: Date): Promise<RegisterSite | null> {

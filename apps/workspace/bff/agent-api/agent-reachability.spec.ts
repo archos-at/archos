@@ -125,6 +125,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the browser’s live channel (presence, typing); transport, not an act',
   },
+  'GET /api/sites/search': {
+    category: 'ui-state',
+    reason: 'suggestions for one address field while the person types; an agent resolves a whole line through site-resolve',
+  },
   '* /api/conversations/[id]/typing': {
     category: 'ui-state',
     reason: 'a typing indicator for the person at the keyboard; an agent has no keyboard',

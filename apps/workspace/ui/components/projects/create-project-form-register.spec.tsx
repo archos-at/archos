@@ -1,0 +1,136 @@
+import { render, screen, waitFor } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
+import { redirect } from 'next/navigation'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { createProject } from '@/app/app/(shell)/projects/actions'
+import type { SiteCandidate, SiteSearchResponse } from '@/lib/site-resolution/wire'
+import { forgetGeocoderAnswer } from './address-field'
+import { CreateProjectForm } from './create-project-form'
+
+vi.mock('@/app/app/(shell)/projects/actions', () => ({ createProject: vi.fn() }))
+vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
+vi.mock('@/shared/context', () => ({
+  useAppConfig: () => ({
+    fileUpload: {
+      acceptedTypes: '.pdf',
+      acceptedMimeTypes: ['application/pdf'],
+      maxTotalSizeMB: 100,
+      maxFileSize: 100 * 1024 * 1024,
+      maxTotalSize: 100 * 1024 * 1024,
+      maxFileCount: 10,
+    },
+  }),
+}))
+
+const mapSearch = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/geocoding/client', () => ({ createGeocodingClient: () => ({ search: mapSearch }) }))
+const siteSearch = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: vi.fn(), setSite: vi.fn() }) }))
+vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: vi.fn(async () => ({ projects: [] })) }) }))
+
+const ATTRIBUTION = '© Österreichisches Adressregister, Stichtagsdaten vom 01.04.2026'
+
+const LEOBEN: SiteCandidate = {
+  addressId: 'at-bev:5103401',
+  label: 'Hauptplatz 1, 8700 Leoben',
+  country: 'AT',
+  state: { territoryId: 'AT-6', name: 'Steiermark', federalState: 'styria' },
+  municipality: { territoryId: 'AT:gkz:61108', name: 'Leoben', code: '61108' },
+  locality: 'Leoben',
+  postcode: '8700',
+  register: { id: 'at-bev', referenceDate: '2026-04-01', attribution: ATTRIBUTION },
+}
+
+const streets: SiteSearchResponse = {
+  register: true,
+  attribution: ATTRIBUTION,
+  suggestions: [
+    {
+      kind: 'street',
+      street: {
+        streetName: 'Hauptplatz',
+        postcode: '8700',
+        municipality: 'Leoben',
+        locality: 'Leoben',
+        state: 'Steiermark',
+        addressCount: 24,
+        fill: 'Hauptplatz, 8700 Leoben',
+        caret: 10,
+      },
+    },
+  ],
+}
+const addresses: SiteSearchResponse = { register: true, attribution: ATTRIBUTION, suggestions: [{ kind: 'address', site: LEOBEN }] }
+
+const action = vi.mocked(createProject)
+
+function sent(): Record<string, string> {
+  const formData = action.mock.calls.at(-1)?.[1]
+  return Object.fromEntries([...(formData?.entries() ?? [])].map(([key, value]) => [key, String(value)]))
+}
+
+describe('CreateProjectForm with the address register', () => {
+  beforeEach(() => {
+    action.mockReset()
+    action.mockImplementation(async () => redirect('/app/projects/p1/setup'))
+    mapSearch.mockReset()
+    mapSearch.mockImplementation(() => new Promise(() => {}))
+    siteSearch.mockReset()
+    siteSearch.mockImplementation(async (q: string) => (/\d/.test(q) ? addresses : streets))
+    forgetGeocoderAnswer()
+  })
+
+  test('a street suggestion fills the line and leaves the caret for the house number', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Address' })
+
+    await user.type(input, 'Haupt')
+    const option = await screen.findByRole('option', { name: /Hauptplatz.*8700 Leoben · Steiermark/ })
+    expect(screen.getByTestId('create-project-address-attribution')).toHaveTextContent(ATTRIBUTION)
+    await user.click(option)
+
+    expect(input.value).toBe('Hauptplatz, 8700 Leoben')
+    expect(input.selectionStart).toBe(10)
+    expect(screen.getByTestId('create-project-address-add-number')).toBeInTheDocument()
+  })
+
+  test('a picked register address sends its id and fills country and Bundesland; a slow map never blocks it', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.type(screen.getByLabelText('Project name'), 'Rathaus')
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptplatz 1 Leoben')
+    await user.click(await screen.findByRole('option', { name: /Hauptplatz 1, 8700 Leoben/ }))
+
+    expect(siteSearch).toHaveBeenLastCalledWith('Hauptplatz 1 Leoben', { signal: expect.any(AbortSignal) })
+    expect(mapSearch.mock.calls.at(-1)?.[2]?.signal?.aborted).toBe(true)
+    expect(screen.getByTestId('create-project-address-site')).toHaveTextContent('Checked in the address register')
+    expect(screen.getByTestId('create-project-country')).toHaveTextContent('Austria')
+    expect(screen.getByTestId('create-project-federal-state')).toHaveTextContent('Styria')
+
+    await user.click(screen.getByRole('button', { name: /^Create project$/ }))
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({
+      name: 'Rathaus',
+      address: 'Hauptplatz 1, 8700 Leoben',
+      addressId: 'at-bev:5103401',
+      country: 'at',
+      federal_state: 'styria',
+    })
+  })
+
+  test('without a register hit the map answers, marked as not official, and no id is sent', async () => {
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [] })
+    mapSearch.mockResolvedValue({
+      enabled: true,
+      results: [{ label: 'Hauptstraße 12, 1010 Wien', lat: 48.2, lon: 16.37, country: 'at', federalState: 'vienna', state: 'Wien', municipality: 'Wien', postcode: '1010', kind: 'address' }],
+    })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße 12')
+    expect(await screen.findByRole('option', { name: /Hauptstraße 12, 1010 Wien/ })).toHaveAttribute('data-source', 'map')
+    expect(screen.getByTestId('create-project-address-not-official')).toBeInTheDocument()
+  })
+})

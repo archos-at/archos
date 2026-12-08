@@ -1,8 +1,8 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { BadgeCheck, MapPin } from 'lucide-react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { BadgeCheck, MapPin, Signpost } from 'lucide-react'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Listbox, ListboxOption } from '@/components/ui/listbox'
@@ -14,7 +14,7 @@ import type { GeocodeResult } from '@/lib/geocoding/types'
 import { MAX_ADDRESS_LENGTH } from '@/lib/projects/create-project-schema'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
-import type { RegisterSite } from '@/lib/site-resolution/wire'
+import type { SiteCandidate } from '@/lib/site-resolution/wire'
 import { searchAddress, type AddressOption } from './address-search'
 import { SameAddressNotice } from './same-address-notice'
 import { SiteCheck } from './site-check'
@@ -36,19 +36,32 @@ export function placeLine(place: Pick<GeocodeResult, 'municipality' | 'state'>):
   return [place.municipality, place.state].filter(Boolean).join(' · ')
 }
 
-export function sitePlaceLine(site: RegisterSite): string {
+export function sitePlaceLine(site: SiteCandidate): string {
   return [site.municipality.name, site.state?.name].filter(Boolean).join(' · ')
 }
 
 export interface AddressValue {
   text: string
   place: GeocodeResult | null
-  site?: RegisterSite | null
+  site?: SiteCandidate | null
 }
 
 function optionKey(option: AddressOption): string {
-  return option.kind === 'register' ? option.site.addressId : `${option.place.label}-${option.place.lat}-${option.place.lon}`
+  if (option.kind === 'address') return option.site.addressId
+  if (option.kind === 'street') return `${option.street.streetName}-${option.street.postcode}-${option.street.municipality}`
+  return `${option.place.label}-${option.place.lat}-${option.place.lon}`
 }
+
+function optionLines(option: AddressOption): { label: string; line: string } {
+  if (option.kind === 'address') return { label: option.site.label, line: sitePlaceLine(option.site) }
+  if (option.kind === 'street') {
+    const { street } = option
+    return { label: street.streetName, line: [`${street.postcode} ${street.municipality}`, street.state].filter(Boolean).join(' · ') }
+  }
+  return { label: option.place.label, line: placeLine(option.place) }
+}
+
+const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
 
 export interface AddressFieldProps {
   value: AddressValue
@@ -74,6 +87,8 @@ export function AddressField({
   const sameAddress = useRef<SameAddressClient>(sameAddressClient ?? createSameAddressClient())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inFlight = useRef<AbortController | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const caret = useRef<number | null>(null)
 
   const [mapOff, setMapOff] = useState(geocoderKnownOff)
   const [registerOff, setRegisterOff] = useState(registerKnownOff || !siteClient)
@@ -83,6 +98,15 @@ export function AddressField({
   const [status, setStatus] = useState<SearchStatus>('idle')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
+  const [attribution, setAttribution] = useState<string | null>(null)
+  const [streetPicked, setStreetPicked] = useState(false)
+
+  useLayoutEffect(() => {
+    if (caret.current === null || !input.current) return
+    input.current.focus()
+    input.current.setSelectionRange(caret.current, caret.current)
+    caret.current = null
+  })
 
   const cancel = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
@@ -97,19 +121,16 @@ export function AddressField({
       const controller = new AbortController()
       inFlight.current = controller
       setStatus('searching')
-      const answer = await searchAddress(
-        query,
-        { geocoder: geocoder.current, sites: siteClient, registerOff, mapOff },
-        controller.signal
-      )
-      if (controller.signal.aborted) return
-      if (answer.registerOff && siteClient) registerKnownOff = true
-      if (answer.mapOff) geocoderKnownOff = true
-      setRegisterOff(answer.registerOff)
-      setMapOff(answer.mapOff)
-      setResults(answer.options)
-      setActive(answer.options.length > 0 ? 0 : -1)
-      setStatus(answer.registerOff && answer.mapOff ? 'idle' : 'done')
+      await searchAddress(query, { geocoder: geocoder.current, sites: siteClient, registerOff, mapOff }, controller.signal, (answer) => {
+        if (answer.registerOff && siteClient) registerKnownOff = true
+        if (answer.mapOff) geocoderKnownOff = true
+        setRegisterOff(answer.registerOff)
+        setMapOff(answer.mapOff)
+        setResults(answer.options)
+        setAttribution(answer.attribution)
+        setActive(answer.options.length > 0 ? 0 : -1)
+        setStatus(answer.pending ? 'searching' : answer.registerOff && answer.mapOff ? 'idle' : 'done')
+      })
     },
     [siteClient, registerOff, mapOff]
   )
@@ -118,6 +139,7 @@ export function AddressField({
     cancel()
     onChange({ text: next, place: null, site: null })
     setTouched(true)
+    setStreetPicked(false)
     setActive(-1)
     if (searchOff || next.trim().length < MIN_QUERY_LENGTH) {
       setResults([])
@@ -131,11 +153,12 @@ export function AddressField({
 
   const choose = (option: AddressOption): void => {
     cancel()
-    onChange(
-      option.kind === 'register'
-        ? { text: option.site.label, place: null, site: option.site }
-        : { text: option.place.label, place: option.place, site: null }
-    )
+    if (option.kind === 'street') {
+      caret.current = option.street.caret
+      onChange({ text: option.street.fill, place: null, site: null })
+    } else if (option.kind === 'address') onChange({ text: option.site.label, place: null, site: option.site })
+    else onChange({ text: option.place.label, place: option.place, site: null })
+    setStreetPicked(option.kind === 'street')
     setResults([])
     setStatus('idle')
     setOpen(false)
@@ -167,15 +190,15 @@ export function AddressField({
   const searching = status === 'waiting' || status === 'searching'
   const chosen = value.place
   const checked = value.site ?? null
-  const fromRegister = results.some((option) => option.kind === 'register')
+  const fromRegister = results.some((option) => option.kind !== 'map')
   const fromMap = results.some((option) => option.kind === 'map')
-  const attribution = results.find((option) => option.kind === 'register')?.site.register.attribution
 
   return (
     <Field>
       <FieldLabel htmlFor={`${id}-input`}>{t('form.addressLabel')}</FieldLabel>
       <div className="relative">
         <Input
+          ref={input}
           id={`${id}-input`}
           role={searchOff ? undefined : 'combobox'}
           aria-label={t('form.addressLabel')}
@@ -208,8 +231,8 @@ export function AddressField({
               className="rounded-none border-0 p-0 shadow-none"
             >
               {results.map((option, index) => {
-                const line = option.kind === 'register' ? sitePlaceLine(option.site) : placeLine(option.place)
-                const Icon = option.kind === 'register' ? BadgeCheck : MapPin
+                const { label, line } = optionLines(option)
+                const Icon = OPTION_ICON[option.kind]
                 return (
                   <ListboxOption
                     key={optionKey(option)}
@@ -217,11 +240,12 @@ export function AddressField({
                     active={index === active}
                     onChoose={() => choose(option)}
                     className="flex-row items-center justify-start gap-2.5 py-2"
-                    data-source={option.kind}
+                    data-source={option.kind === 'map' ? 'map' : 'register'}
+                    data-kind={option.kind}
                   >
                     <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{option.kind === 'register' ? option.site.label : option.place.label}</span>
+                      <span className="truncate">{label}</span>
                       {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
                     </span>
                   </ListboxOption>
@@ -243,6 +267,9 @@ export function AddressField({
           </div>
         )}
       </div>
+      {streetPicked && !checked && (
+        <FieldDescription data-testid="create-project-address-add-number">{t('form.address.addNumber')}</FieldDescription>
+      )}
       {checked && (
         <FieldDescription className="flex flex-col items-start gap-1" data-testid="create-project-address-site">
           {sitePlaceLine(checked) && (

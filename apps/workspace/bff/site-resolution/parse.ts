@@ -15,7 +15,7 @@ export interface ParsedAddress {
   statedCountry: string | null
 }
 
-function countryOf(word: string): string | null {
+export function countryOf(word: string): string | null {
   return COUNTRY_WORDS[word.trim().toLowerCase().replace(/\.$/, '')] ?? null
 }
 
@@ -27,7 +27,7 @@ function streetAndNumber(segment: string): StreetPart | null {
   return { street: match[1].trim().replace(/[,.]$/, ''), houseNumber: match[2].replace(/\s+/g, ' ').trim() }
 }
 
-interface PostalPart {
+export interface PostalPart {
   postcode: string
   place: string | null
   country: string | null
@@ -38,7 +38,7 @@ interface StreetPart {
   houseNumber: string
 }
 
-function postcodeAndPlace(segment: string): PostalPart | null {
+export function postcodeAndPlace(segment: string): PostalPart | null {
   const match = /^(?:([a-z]{1,3})\s*-\s*)?(\d{4,5})(?:\s+(.+))?$/iu.exec(segment.trim())
   if (!match) return null
   const country = match[1] ? countryOf(match[1]) : null

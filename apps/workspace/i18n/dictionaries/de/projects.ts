@@ -360,6 +360,7 @@ export const projects: typeof en.projects = {
       registerAsOf: 'Adressregister, Stand {date}',
       authority: 'Baubehörde: {name}',
       authorityOpen: 'Baubehörde noch nicht bestimmt',
+      addNumber: 'Jetzt die Hausnummer ergänzen, dann die Adresse wählen.',
     },
     site: {
       countryLabel: 'Staat',

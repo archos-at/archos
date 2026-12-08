@@ -146,7 +146,8 @@ describe('ProjectStep', () => {
       authority: { status: 'undetermined', reason: 'no_rule' },
     }
     const siteClient: SiteResolutionClient = {
-      resolve: vi.fn(async () => ({ status: 'unverified' as const, typed: 'Herrengasse 16', reason: 'multi_leaf' as const, statedCountry: null, candidates: [site] })),
+      resolve: vi.fn(),
+      search: vi.fn(async () => ({ register: true, attribution: site.register.attribution, suggestions: [{ kind: 'address' as const, site }] })),
       setSite: vi.fn(async () => ({ resolution: { status: 'verified' as const, typed: site.label, site }, profileVersion: 2 })),
     }
     const onRefresh = vi.fn(async () => {

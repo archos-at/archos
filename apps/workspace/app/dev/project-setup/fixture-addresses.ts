@@ -1,6 +1,6 @@
 import { FIXTURE_LOCATION } from '@/app/dev/_fixtures/project-intake'
 import type { GeocodeResult } from '@/lib/geocoding/types'
-import type { RegisterSite, SiteResolution } from '@/lib/site-resolution/wire'
+import type { RegisterSite, SiteResolution, SiteSearchResponse } from '@/lib/site-resolution/wire'
 
 const REGISTER = { id: 'at-bev', referenceDate: '2025-10-01', attribution: '© Österreichisches Adressregister, Stichtagsdaten vom 01.10.2025' }
 
@@ -47,6 +47,18 @@ function resolve(q: string): SiteResolution {
   return { status: 'unverified', typed, reason: candidates.length > 0 ? 'ambiguous' : 'no_register_hit', statedCountry: null, candidates }
 }
 
+function search(q: string): SiteSearchResponse {
+  const key = q.trim().toLowerCase()
+  if (!key.startsWith('lackner')) return { register: true, attribution: REGISTER.attribution, suggestions: [] }
+  if (!/\d/.test(key)) {
+    const street = { streetName: 'Lacknergasse', postcode: '1170', municipality: 'Wien', locality: 'Wien', state: 'Wien', addressCount: 3 }
+    return { register: true, attribution: REGISTER.attribution, suggestions: [{ kind: 'street', street: { ...street, fill: 'Lacknergasse, 1170 Wien', caret: 12 } }] }
+  }
+  const number = /\d+[a-z]?/.exec(key)?.[0] ?? ''
+  const sites = REGISTER_SITES.filter((site) => (site.label.split(',')[0].split(' ').pop() ?? '').toLowerCase().startsWith(number))
+  return { register: true, attribution: REGISTER.attribution, suggestions: sites.map((site) => ({ kind: 'address' as const, site })) }
+}
+
 const json = (body: unknown): Response => Response.json(body, { status: 200 })
 
 let installed = false
@@ -58,6 +70,7 @@ export function installFixtureAddresses(): void {
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, window.location.origin)
     if (url.pathname === '/api/sites/resolve') return json(resolve(url.searchParams.get('q') ?? ''))
+    if (url.pathname === '/api/sites/search') return json(search(url.searchParams.get('q') ?? ''))
     if (url.pathname === '/api/geocode') {
       const key = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       return json({ enabled: true, results: key.startsWith('mariahilf') ? MAP_HITS : [] })

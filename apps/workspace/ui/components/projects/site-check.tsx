@@ -5,19 +5,19 @@ import { BadgeCheck, MapPin, PenLine } from 'lucide-react'
 import { Chip, ChipLabel } from '@/components/ui/chip'
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
-import type { RegisterSite } from '@/lib/site-resolution/wire'
+import type { SiteAuthority, SiteCandidate } from '@/lib/site-resolution/wire'
 
 export type SiteCheckKind = 'register' | 'map' | 'typed'
 
 export interface SiteCheckProps {
   check: SiteCheckKind
-  site?: RegisterSite | null
+  site?: SiteCandidate | null
   referenceDate?: string | null
 }
 
-function deciding(site: RegisterSite): string | null {
-  if (site.authority.status !== 'decided') return null
-  const body = site.authority.bodies.find((entry) => entry.role === 'decides') ?? site.authority.bodies[0]
+function deciding(authority: SiteAuthority): string | null {
+  if (authority.status !== 'decided') return null
+  const body = authority.bodies.find((entry) => entry.role === 'decides') ?? authority.bodies[0]
   return body.name ?? body.authorityId
 }
 
@@ -40,7 +40,7 @@ export function SiteCheck({ check, site, referenceDate }: SiteCheckProps): JSX.E
       </Chip>
     )
   }
-  const authority = site ? deciding(site) : null
+  const authority = site?.authority ? deciding(site.authority) : null
   const day = site?.register.referenceDate ?? referenceDate ?? null
   const asOf = day ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)) : null
   return (
@@ -49,7 +49,7 @@ export function SiteCheck({ check, site, referenceDate }: SiteCheckProps): JSX.E
         <BadgeCheck aria-hidden />
         <ChipLabel>{t('form.address.checked')}</ChipLabel>
       </Chip>
-      {site && (
+      {site?.authority && (
         <span className="text-muted-foreground text-xs" data-testid="site-check-authority">
           {authority ? t('form.address.authority', { name: authority }) : t('form.address.authorityOpen')}
         </span>
