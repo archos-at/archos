@@ -708,7 +708,7 @@ anything else or with a different content type.
   session; Markdown keeps `fileAgentDocumentDraft`; CSV and other text are refused
   with `422` and `details.reason: not-fileable` before anything is read. An SVG the
   working directory kept as text is filed as a file too. The card, its preview
-  (`/draft/rendition`, Gotenberg for Office) and its download (`/draft/download`):
+  (`/draft/rendition`, the file service's PDF for Office) and its download (`/draft/download`):
   [agent-made-files-ux.md](../design/agent-made-files-ux.md).
 - **In a chat without a project** the same card reads „In Meine Ablage legen“,
   and `fileDraftToPersonalShelf`

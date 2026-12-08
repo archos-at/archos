@@ -49,9 +49,9 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: '„Als ZIP herunterladen“ packs files a person hands on into one archive for their browser to save; an agent reads each file through document-download and needs no archive',
   },
-  'GET /api/documents/zip/[jobId]': {
+  'POST /api/documents/zip/download': {
     category: 'other',
-    reason: 'the state and link of a ZIP the person asked for in the browser; an agent reads each file through document-download and needs no archive',
+    reason: 'the archive itself, streamed to the browser that asked through a form; an agent reads each file through document-download and needs no archive',
   },
   'GET /api/documents/copy-targets': {
     category: 'other',

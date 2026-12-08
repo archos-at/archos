@@ -24,11 +24,11 @@ const ROUTES: Record<string, RouteDisposition> = {
   'documents/[id]/versions/[versionId]/content/route.ts': { via: 'readVersionContent' },
   'documents/[id]/versions/diff/route.ts': { via: 'readVersionContent' },
   'bim/models/[modelId]/source/route.ts': { via: 'getModelSource' },
-  'documents/zip/[jobId]/route.ts': {
-    exempt: 'hands the link of a ZIP the zip job wrote; each document in it was recorded as a download when the job read it (zipEntryOf).',
+  'documents/zip/download/route.ts': {
+    exempt: 'streams the ZIP the file service packs; each document in it is recorded as a download before the service is asked (zipEntryOf).',
   },
-  'documents/[id]/thumbnail/route.ts': { exempt: 'a thumbnail, see OBJECT_READERS.getDocumentThumbnail' },
-  'documents/[id]/image/route.ts': { exempt: 'signed capability URL with no session, see OBJECT_READERS.streamDocumentImage' },
+  'documents/[id]/thumbnail/route.ts': { exempt: 'a thumbnail, see OBJECT_READERS.thumbnailOf' },
+  'documents/[id]/image/route.ts': { exempt: 'signed capability URL with no session, see OBJECT_READERS.originalImageOf and thumbnailOf' },
   'projects/[id]/bim/checks/export/route.ts': { exempt: 'a BCF file generated from rule checks; it holds no stored document.' },
   'platform/answer-feedback/export/route.ts': { exempt: 'platform feedback export for the platform owner; no tenant document.' },
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },

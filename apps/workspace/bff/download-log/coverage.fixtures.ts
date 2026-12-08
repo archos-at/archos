@@ -20,15 +20,15 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
-  'lib/documents/document-delivery.ts::getDocumentThumbnail': {
+  'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
-      'a derived 200 px JPEG of the first page, not the file. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+      'the file service’s small JPEG of the first page, not the file. getDocumentThumbnail asks it for a member who may read the document, once the document passed screening, and streamDocumentImage for the signed URL that member was handed. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
   },
-  'lib/documents/document-delivery.ts::streamDocumentImage': {
+  'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,
     exempt:
-      'the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
+      'an uploaded image for streamDocumentImage: the Next image optimizer fetches it with no session, so there is no person to name. The signed URL it checks is minted by getDocumentPreview, which records the open (a download of the original goes through getDocumentDownload).',
   },
   'lib/documents/document-delivery.ts::streamPdfOf': {
     servesPerson: true,
@@ -47,7 +47,6 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them.',
   },
-  'lib/documents/rendition.ts::readOriginal': { exempt: 'server-side conversion of an office file to its PDF rendition.' },
   'lib/documents/ingest-dispatch.ts::dispatchIngest': { exempt: 'presigns the file for the ingest backend, a machine.' },
   'lib/documents/extraction-jobs.ts::signedRenditionRef': { exempt: 'presigns the rendition for the ingest backend, a machine.' },
   'lib/storage/bucket.ts::readClaimOwner': { exempt: 'reads a bucket-claim marker object, not a document.' },
@@ -77,11 +76,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'a screenshot the member put into their own feedback, handed to them, their office admin or platform staff; it is no project document, so the document access log has no row to record it against.',
   },
-  'lib/documents/zip-archive/storage.ts::zipEntryOf': { logged: ['download'] },
-  'lib/documents/zip-archive/storage.ts::zipDownloadUrl': {
+  'lib/documents/zip-archive/service.ts::zipEntryOf': { logged: ['download'] },
+  'lib/documents/zip-archive/service.ts::streamZipDownload': {
     servesPerson: true,
     exempt:
-      'presigns the ZIP the person asked for, an archive the zip job wrote; the job read each document in it through zipEntryOf, which asked getAccessibleDocument and recorded it as a download.',
+      'streams the ZIP the person asked for, which the file service packs; each document in it was released by zipEntryOf, which asked getAccessibleDocument and recorded it as a download before the file service was asked.',
   },
   'lib/s3.ts::presignForBackend': {
     exempt:
@@ -427,6 +426,8 @@ function unitsOf(source: ts.SourceFile, statement: ts.Statement): Unit[] {
   return [{ name: `(top level, line ${line})`, node: statement }]
 }
 
+const FILE_SERVICE_READS = new Set(['bytes', 'link', 'thumbnail', 'picture', 'zip'].map((call) => `lib/files/client.ts::files.${call}`))
+
 export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
   const rel = source.fileName
   const locals = declaredNames(source)
@@ -440,6 +441,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
     if (thisPrefix && expression.expression.kind === ts.SyntaxKind.ThisKeyword) return `${rel}::${thisPrefix}${expression.name.text}`
     const owner = ts.isIdentifier(expression.expression) ? imports.get(expression.expression.text) : undefined
     if (owner?.startsWith('ns:')) return declarationOf(owner.slice(3), expression.name.text)
+    if (owner && !locals.has(expression.expression.getText())) return `${owner}.${expression.name.text}`
     return `?.${expression.name.text}`
   }
   const found: TopLevelFunction[] = []
@@ -464,6 +466,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
         const optional = ts.isCallExpression(node) && node.questionDotToken !== undefined
         const discarded = ts.isCallExpression(node) && resultDiscarded(node, unit.node)
         if (target) ordered.push({ end: node.getEnd(), target, conditional: conditional || optional, discarded })
+        if (target && FILE_SERVICE_READS.has(target)) fn.buildsObjectRead = true
       }
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText()
@@ -487,7 +490,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
 }
 
 const ACCESS_CHECK = 'lib/documents/access.ts::getAccessibleDocument'
-const BYTE_STEPS = new Set(['GetObjectCommand', 'getSignedUrl', 'lib/download-log/service.ts::recordDocumentAccess'])
+const BYTE_STEPS = new Set(['GetObjectCommand', 'getSignedUrl', 'lib/download-log/service.ts::recordDocumentAccess', ...FILE_SERVICE_READS])
 
 export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<string> {
   const keys = functions.map((fn) => fn.key)

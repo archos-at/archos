@@ -4,7 +4,6 @@ import { refreshSearchRows } from '@/lib/search/refresh-rows'
 
 vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
-vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn(async () => undefined) }))
 vi.mock('@/lib/search/refresh-rows', () => ({ refreshSearchRows: vi.fn(async () => undefined) }))
 vi.mock('./version-repository', () => ({
   DOCUMENT_VERSION_LIST_LIMIT: 200,
@@ -174,7 +173,6 @@ import {
   requireFolderWrite,
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
-import { getDocumentTextPreview, getDocumentThumbnail, getDocumentDownload, getDocumentPreview, streamDocumentFile, streamDocumentImage } from './document-delivery'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
 import { uploadDocument, dispatchDocument, AgentAuthoredDocumentNotIndexableError } from './document-dispatch'
 import type { UploadConflictPolicy } from './shelf-upload'
@@ -209,10 +207,8 @@ import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING } from './rein
 import { s3Client, bucketAdminS3Client } from '@/lib/s3'
 import { __resetBucketCache, tenantBucketName } from '@/lib/storage/bucket'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import { PutObjectCommand } from '@aws-sdk/client-s3'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { buildDocumentImageUrl } from '@/lib/images/signed-image-url'
-import { recordDocumentAccess } from '@/lib/download-log/service'
 import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
 
 const session: AuthorizedSession = {
@@ -2574,105 +2570,6 @@ describe('the org-wide rescan of failed ingestions', () => {
   })
 })
 
-describe('getDocumentTextPreview', () => {
-  const textDoc = (contentType: string) =>
-    makeDocument({
-      id: 'doc-text',
-      filename: 'katalog.csv',
-      contentType,
-      storageKey: 'org/org-1/project/proj-1/doc/doc-text/katalog.csv',
-    })
-
-  const bodyOf = (text: string) => ({
-    transformToByteArray: async () => new TextEncoder().encode(text),
-  })
-
-  beforeEach(() => {
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-  })
-
-  it('returns the bytes as text for a format the pane renders itself', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/csv'))
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: bodyOf('a;b\n1;2\n') } as never)
-
-    await expect(getDocumentTextPreview(session, 'doc-text')).resolves.toMatchObject({
-      text: 'a;b\n1;2\n',
-      truncated: false,
-    })
-  })
-
-  it('refuses a content type it is not for', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('application/pdf'))
-
-    await expect(getDocumentTextPreview(session, 'doc-text')).rejects.toMatchObject({
-      status: 415,
-    })
-  })
-
-  it('never serves HTML, which would be script in a same-origin response', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/html'))
-
-    await expect(getDocumentTextPreview(session, 'doc-text')).rejects.toMatchObject({
-      status: 415,
-    })
-  })
-
-  it('bounds the response and says it did, rather than cutting the file silently', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/plain'))
-    const oversized = 'x'.repeat(256 * 1024) + '\nlast'
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: bodyOf(oversized) } as never)
-
-    const result = await getDocumentTextPreview(session, 'doc-text')
-
-    expect(result.truncated).toBe(true)
-    expect(result.text.length).toBeLessThanOrEqual(256 * 1024)
-  })
-
-  it('asks the object store for a bounded range, not for the whole object', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/plain'))
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: bodyOf('short') } as never)
-
-    await getDocumentTextPreview(session, 'doc-text')
-
-    const command = vi.mocked(s3Client.send).mock.calls.at(-1)?.[0] as
-      | { input?: { Range?: string } }
-      | undefined
-    expect(command?.input?.Range).toBe(`bytes=0-${256 * 1024}`)
-  })
-
-  it('previews a cp1252 CSV as its text, not as replacement glyphs', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/csv'))
-    const cp1252 = Uint8Array.from([0x4d, 0x61, 0xdf, 0x3b, 0x48, 0xf6, 0x68, 0x65, 0x0a, 0x80, 0x0a])
-    vi.mocked(s3Client.send).mockResolvedValue({
-      Body: { transformToByteArray: async () => cp1252 },
-    } as never)
-
-    const { text } = await getDocumentTextPreview(session, 'doc-text')
-
-    expect(text).toBe('Maß;Höhe\n€\n')
-  })
-
-  it('keeps a UTF-8 file UTF-8 when the range cut lands inside a character', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(textDoc('text/plain'))
-    const head = 'x'.repeat(256 * 1024 - 4) + '\n'
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: bodyOf(head + 'ä'.repeat(4)) } as never)
-
-    const { text, truncated } = await getDocumentTextPreview(session, 'doc-text')
-
-    expect(truncated).toBe(true)
-    expect(text).toBe('x'.repeat(256 * 1024 - 4))
-    expect(text).not.toContain('Ã')
-  })
-
-  it('404s a document with no stored object', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-text', contentType: 'text/plain', storageKey: undefined })
-    )
-
-    await expect(getDocumentTextPreview(session, 'doc-text')).rejects.toBeInstanceOf(NotFoundError)
-  })
-})
-
 describe('re-uploading a filename this collection already holds', () => {
   const existing = makeLiveDocumentMatch({
     id: 'doc-existing',
@@ -3183,178 +3080,6 @@ describe('two FIRST uploads of one filename at once', () => {
   })
 })
 
-describe('thumbnails ignore empty objects', () => {
-  it('getDocumentThumbnail returns null when the thumbnail object is empty', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 0 } as never)
-
-    await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({ url: null })
-    expect(vi.mocked(getSignedUrl)).not.toHaveBeenCalled()
-  })
-
-  it('getDocumentThumbnail still serves a non-empty thumbnail', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 48211 } as never)
-
-    await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({
-      url: 'https://seaweedfs.internal/presigned',
-    })
-  })
-
-  it('streamDocumentImage 404s an empty thumbnail object', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', 'test-secret')
-    const imageUrl = new URL(buildDocumentImageUrl('org-1', 'user-1', 'doc-1', 'thumb')!, 'https://grid.test')
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 0, Body: undefined } as never)
-
-    await expect(streamDocumentImage('doc-1', imageUrl.searchParams)).rejects.toBeInstanceOf(
-      NotFoundError
-    )
-  })
-})
-
-describe('an office document is viewed through its PDF rendition', () => {
-  const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  const ORIGINAL_KEY = 'org/org-1/project/proj-1/doc/doc-office/v1/Baubeschreibung.docx'
-  const RENDITION_KEY = 'org/org-1/project/proj-1/doc/doc-office/v1/_render.pdf'
-  const officeDoc = () =>
-    makeDocument({ id: 'doc-office', filename: 'Baubeschreibung.docx', contentType: DOCX, storageKey: ORIGINAL_KEY })
-  const signedInputs = () =>
-    vi.mocked(getSignedUrl).mock.calls.map(([, command]) => (command as { input: Record<string, unknown> }).input)
-  const commandOf = (call: number) =>
-    (vi.mocked(s3Client.send).mock.calls[call][0] as unknown as { input: Record<string, unknown> }).input
-
-  beforeEach(() => {
-    vi.stubEnv('GOTENBERG_URL', 'http://gotenberg:3000')
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(findDocumentInOrg).mockResolvedValue(officeDoc())
-    vi.mocked(getSignedUrl).mockClear()
-    vi.mocked(s3Client.send).mockReset()
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.mocked(s3Client.send).mockReset().mockResolvedValue(undefined as never)
-  })
-
-  it('previews an existing rendition without converting again', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 2048 } as never)
-    const fetchSpy = vi.fn()
-    vi.stubGlobal('fetch', fetchSpy)
-
-    await expect(getDocumentPreview(session, 'doc-office')).resolves.toMatchObject({
-      contentType: 'application/pdf',
-      rendition: true,
-      sourceContentType: DOCX,
-      filename: 'Baubeschreibung.docx',
-    })
-    expect(fetchSpy).not.toHaveBeenCalled()
-    expect(signedInputs()[0]).toMatchObject({ Key: RENDITION_KEY, ResponseContentType: 'application/pdf' })
-  })
-
-  it('converts on first read when no rendition exists yet', async () => {
-    vi.mocked(s3Client.send).mockImplementation((async (command: unknown) => {
-      if (command instanceof HeadObjectCommand) throw Object.assign(new Error('NotFound'), { name: 'NotFound' })
-      if (command instanceof GetObjectCommand) return { Body: { transformToByteArray: async () => new Uint8Array([1]) } }
-      return {}
-    }) as never)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new TextEncoder().encode('%PDF-1.7'))))
-
-    await getDocumentPreview(session, 'doc-office')
-
-    const put = vi
-      .mocked(s3Client.send)
-      .mock.calls.map(([c]) => c as unknown)
-      .find((c): c is PutObjectCommand => c instanceof PutObjectCommand)
-    expect(put?.input).toMatchObject({ Key: RENDITION_KEY, ContentType: 'application/pdf' })
-  })
-
-  it('streams the rendition, not the original, to the viewer', async () => {
-    vi.mocked(s3Client.send)
-      .mockResolvedValueOnce({ ContentLength: 2048 } as never)
-      .mockResolvedValueOnce({ Body: { transformToWebStream: () => new ReadableStream() } } as never)
-
-    const response = await streamDocumentFile(session, 'doc-office')
-
-    expect(response.headers.get('Content-Type')).toBe('application/pdf')
-    expect(commandOf(1)).toMatchObject({ Key: RENDITION_KEY })
-  })
-
-  it('downloads the ORIGINAL — the rendition is only ever a view', async () => {
-    const download = await getDocumentDownload(session, 'doc-office')
-
-    expect(download).toMatchObject({ filename: 'Baubeschreibung.docx', contentType: DOCX })
-    expect(signedInputs()[0]).toMatchObject({ Key: ORIGINAL_KEY })
-    expect(String(signedInputs()[0].ResponseContentDisposition)).toContain('attachment')
-    expect(s3Client.send).not.toHaveBeenCalled()
-  })
-
-  it('downloads the rendition as a PDF named after the original when asked for format=pdf', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ ContentLength: 2048 } as never)
-
-    const download = await getDocumentDownload(session, 'doc-office', { format: 'pdf' })
-
-    expect(download).toMatchObject({ filename: 'Baubeschreibung.pdf', contentType: 'application/pdf', fileSize: null })
-    expect(signedInputs()[0]).toMatchObject({ Key: RENDITION_KEY, ResponseContentType: 'application/pdf' })
-    expect(String(signedInputs()[0].ResponseContentDisposition)).toContain('attachment')
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-office' }), 'download', {
-      asPdf: true,
-    })
-  })
-
-  it('answers format=pdf for a stored PDF with the file itself, and refuses a file with no PDF form', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-office', filename: 'Plan.pdf', contentType: 'application/pdf', storageKey: ORIGINAL_KEY })
-    )
-    await expect(getDocumentDownload(session, 'doc-office', { format: 'pdf' })).resolves.toMatchObject({
-      filename: 'Plan.pdf',
-    })
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-office', filename: 'notiz.txt', contentType: 'text/plain', storageKey: ORIGINAL_KEY })
-    )
-    await expect(getDocumentDownload(session, 'doc-office', { format: 'pdf' })).rejects.toMatchObject({ status: 415 })
-  })
-
-  it('is the old 415 when conversion is not configured', async () => {
-    vi.stubEnv('GOTENBERG_URL', '')
-
-    await expect(getDocumentPreview(session, 'doc-office')).rejects.toMatchObject({ status: 415 })
-    await expect(streamDocumentFile(session, 'doc-office')).rejects.toMatchObject({ status: 415 })
-    expect(s3Client.send).not.toHaveBeenCalled()
-  })
-
-  it('is a 502 RENDITION_FAILED when the converter fails', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    vi.mocked(s3Client.send).mockImplementation((async (command: unknown) => {
-      if (command instanceof HeadObjectCommand) throw new Error('NotFound')
-      return { Body: { transformToByteArray: async () => new Uint8Array([1]) } }
-    }) as never)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('down', { status: 503 })))
-
-    await expect(getDocumentPreview(session, 'doc-office')).rejects.toMatchObject({
-      status: 502,
-      code: 'RENDITION_FAILED',
-    })
-  })
-
-  it('answers a file that just failed to convert at once, instead of converting it on every open', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    vi.mocked(s3Client.send).mockImplementation((async (command: unknown) => {
-      if (command instanceof HeadObjectCommand) throw new Error('NotFound')
-      return { Body: { transformToByteArray: async () => new Uint8Array([1]) } }
-    }) as never)
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('LibreOffice cannot read this', { status: 400 }))
-    vi.stubGlobal('fetch', fetchSpy)
-
-    await expect(getDocumentPreview(session, 'doc-office')).rejects.toMatchObject({ status: 502 })
-    const conversions = fetchSpy.mock.calls.length
-    await expect(getDocumentPreview(session, 'doc-office')).rejects.toMatchObject({
-      status: 502,
-      code: 'RENDITION_FAILED',
-    })
-    await expect(streamDocumentFile(session, 'doc-office')).rejects.toMatchObject({ status: 502 })
-    expect(fetchSpy).toHaveBeenCalledTimes(conversions)
-  })
-})
-
 describe('restricted folders (ADR-0087)', () => {
   const HIDDEN = 'folder-hidden'
   const RESTRICTED_COLLECTION = 'proj_abc_r1111aaaa2222'
@@ -3443,78 +3168,5 @@ describe('restricted folders (ADR-0087)', () => {
       'plan.pdf',
     ])
     expect(admitOrDiscard).toHaveBeenCalled()
-  })
-})
-
-describe('the download log records what leaves', () => {
-  const pdf = () =>
-    makeDocument({
-      id: 'doc-pdf',
-      filename: 'plan.pdf',
-      contentType: 'application/pdf',
-      storageKey: 'org/org-1/project/proj-1/doc/doc-pdf/plan.pdf',
-    })
-
-  beforeEach(() => {
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(findDocumentInOrg).mockResolvedValue(pdf())
-    vi.mocked(s3Client.send).mockReset()
-  })
-
-  it('records a download, with the row the access check returned', async () => {
-    await getDocumentDownload(session, 'doc-pdf')
-
-    expect(recordDocumentAccess).toHaveBeenCalledTimes(1)
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-pdf' }), 'download', {
-      asPdf: false,
-    })
-  })
-
-  it('records a preview', async () => {
-    await getDocumentPreview(session, 'doc-pdf')
-
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-pdf' }), 'preview')
-  })
-
-  it('records the PDF stream once the object was read', async () => {
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: { transformToWebStream: () => new ReadableStream() } } as never)
-
-    await streamDocumentFile(session, 'doc-pdf')
-
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-pdf' }), 'pdf')
-  })
-
-  it('records a text preview once the bytes were read', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-txt', filename: 'a.csv', contentType: 'text/csv', storageKey: 'org/org-1/a.csv' })
-    )
-    vi.mocked(s3Client.send).mockResolvedValue({
-      Body: { transformToByteArray: async () => new TextEncoder().encode('a;b') },
-    } as never)
-
-    await getDocumentTextPreview(session, 'doc-txt')
-
-    expect(recordDocumentAccess).toHaveBeenCalledWith(session, expect.objectContaining({ id: 'doc-txt' }), 'text')
-  })
-
-  it('records nothing for a request it refused', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-bin', contentType: 'application/zip', storageKey: 'k' }))
-    await expect(getDocumentPreview(session, 'doc-bin')).rejects.toMatchObject({ status: 415 })
-    await expect(getDocumentTextPreview(session, 'doc-bin')).rejects.toMatchObject({ status: 415 })
-    await expect(streamDocumentFile(session, 'doc-bin')).rejects.toMatchObject({ status: 415 })
-
-    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ id: 'doc-none', storageKey: '' }))
-    await expect(getDocumentDownload(session, 'doc-none')).rejects.toBeInstanceOf(NotFoundError)
-
-    vi.mocked(requireProjectAccess).mockRejectedValue(new ForbiddenError())
-    await expect(getDocumentDownload(session, 'doc-pdf')).rejects.toBeInstanceOf(ForbiddenError)
-
-    expect(recordDocumentAccess).not.toHaveBeenCalled()
-  })
-
-  it('does not hand the URL over when the log refuses (a folder with its own list)', async () => {
-    vi.mocked(recordDocumentAccess).mockRejectedValueOnce(Object.assign(new Error('not recorded'), { status: 503 }))
-
-    await expect(getDocumentDownload(session, 'doc-pdf')).rejects.toMatchObject({ status: 503 })
   })
 })

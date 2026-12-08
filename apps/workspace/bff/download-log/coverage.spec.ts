@@ -105,6 +105,37 @@ describe('download log coverage: object readers', () => {
     expect(['late', 'elsewhere'].filter((name) => checked.has(key(name)))).toEqual([])
   })
 
+  it('counts a call that has the file service hand out bytes or a link as an object read, and holds it to the access check', () => {
+    const functions = functionsIn(
+      'lib/example.ts',
+      `
+      import { getAccessibleDocument } from '@/lib/documents/access'
+      import { files } from '@/lib/files/client'
+      export async function bytes(session, id) { return files.bytes(session.organizationId, id) }
+      export async function link(session, id) { return files.link(session.organizationId, id, { name: 'a', seconds: 60 }) }
+      export async function thumbnail(session, id) { return files.thumbnail(session.organizationId, id) }
+      export async function picture(session, id) { return files.picture(session.organizationId, id, 1) }
+      export async function zip(session, entries) { return files.zip(session.organizationId, { entries }) }
+      export async function facts(session, id) { return files.file(session.organizationId, id) }
+      export async function otherStore(session, id) { return store.bytes(id) }
+      export async function checkedFirst(session, id) { const doc = await getAccessibleDocument(session, id); return files.bytes(doc.organizationId, doc.fileId) }
+      export async function checkedLate(session, id) { const out = await files.bytes(session.organizationId, id); await getAccessibleDocument(session, id); return out }
+      `
+    )
+    expect(functions.filter((fn) => fn.buildsObjectRead).map((fn) => fn.name)).toEqual([
+      'bytes',
+      'link',
+      'thumbnail',
+      'picture',
+      'zip',
+      'checkedFirst',
+      'checkedLate',
+    ])
+    const checked = accessCheckedFirst(functions)
+    expect(checked.has('lib/example.ts::checkedFirst')).toBe(true)
+    expect(checked.has('lib/example.ts::checkedLate')).toBe(false)
+  })
+
   it('resolves a call to the function it names, so a same-named check elsewhere in src or a method on another object does not count', () => {
     const functions = [
       ...functionsIn(
