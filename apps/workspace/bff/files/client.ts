@@ -25,6 +25,31 @@ import {
 
 const ORGANIZATION_HEADER = 'x-organization-id'
 
+const SECOND = 1000
+
+export const FILES_PATIENCE_MS = {
+  file: 5 * SECOND,
+  document: 5 * SECOND,
+  states: 5 * SECOND,
+  page: 5 * SECOND,
+  pages: 10 * SECOND,
+  usage: 5 * SECOND,
+  link: 5 * SECOND,
+  declare: 15 * SECOND,
+  declare_many: 30 * SECOND,
+  forget_file: 15 * SECOND,
+  forget_document: 15 * SECOND,
+  forget_home: 30 * SECOND,
+  bytes: 15 * SECOND,
+  thumbnail: 10 * SECOND,
+  picture: 30 * SECOND,
+  pdf: 120 * SECOND,
+  zip: 60 * SECOND,
+  upload: 600 * SECOND,
+} as const satisfies Record<keyof typeof FILES_ROUTES, number>
+
+const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnail', 'picture', 'pdf', 'zip'])
+
 type Route = keyof typeof FILES_ROUTES
 type Query = Record<string, string | number | undefined>
 
@@ -74,10 +99,22 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
     if (asked.bytes.length !== undefined) headers['content-length'] = String(asked.bytes.length)
     body = asked.bytes.body
   }
-  const init: RequestInit & { duplex?: 'half' } = { method: FILES_ROUTES[route].method, headers, body, signal: asked.signal }
+  const patience = new AbortController()
+  const timer = setTimeout(() => patience.abort(), FILES_PATIENCE_MS[route])
+  const signal = asked.signal ? AbortSignal.any([asked.signal, patience.signal]) : patience.signal
+  const init: RequestInit & { duplex?: 'half' } = { method: FILES_ROUTES[route].method, headers, body, signal }
   if (body instanceof ReadableStream) init.duplex = 'half'
-  const response = await fetch(address(route, asked.params ?? {}, asked.query ?? {}), init)
+  let response: Response
+  try {
+    response = await fetch(address(route, asked.params ?? {}, asked.query ?? {}), init)
+  } catch (error) {
+    clearTimeout(timer)
+    if (!patience.signal.aborted || asked.signal?.aborted) throw error
+    throw new FilesRefusal(route, 504, { error: 'unavailable', message: `the file service did not answer within ${FILES_PATIENCE_MS[route]} ms` })
+  }
+  if (ANSWERED_IN_BYTES.has(route)) clearTimeout(timer)
   if (response.ok) return response
+  clearTimeout(timer)
   const refused = filesRefusedSchema.safeParse(await response.json().catch(() => null))
   throw new FilesRefusal(
     route,
