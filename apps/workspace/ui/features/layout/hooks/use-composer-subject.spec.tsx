@@ -41,10 +41,10 @@ describe('the next question is about the file uploaded last (KAN-105: every answ
 
   test('one batch stamps its files alike: the same one of them stays the subject, whatever order the list holds them in', () => {
     const plan = upload('doc-plan', 'Plan.pdf', '2026-12-08T10:09:00.000Z')
-    const notice = upload('doc-notice', 'Bescheid.pdf', '2026-12-08T10:09:00.000Z')
-    const { rerender } = renderHook(({ files }) => useComposerSubject(files), { initialProps: { files: [notice, plan] } })
+    const permit = upload('doc-bescheid', 'Bescheid.pdf', '2026-12-08T10:09:00.000Z')
+    const { rerender } = renderHook(({ files }) => useComposerSubject(files), { initialProps: { files: [permit, plan] } })
     expect(subjectId()).toBe('doc-plan')
-    rerender({ files: [plan, notice] })
+    rerender({ files: [plan, permit] })
     expect(subjectId()).toBe('doc-plan')
   })
 
