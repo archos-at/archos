@@ -631,8 +631,8 @@ Three crossings:
 `declareUnderFolders` (`bff/documents/declare-changed.ts`) makes the second
 crossing after the folder transaction commits, best-effort: the BFF's rows are
 the durable truth, a file service that is down must not fail a rename, and the
-bounded consequence is that search keeps the old path until the nightly pass
-declares every document again. It pages the documents under the new path, 500
+bounded consequence is that search keeps the old path until the scheduled
+reconcile declares every document again. It pages the documents under the new path, 500
 to a call, and the service moves what it already read: nothing is read again.
 A delete is the same primitive: the documents re-filed into the parent and
 those under each child folder's new path are declared again. The match

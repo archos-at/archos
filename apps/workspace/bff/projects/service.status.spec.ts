@@ -26,7 +26,7 @@ vi.mock('@/lib/scheduling/scheduled-runs', () => ({
   rearmOneShotsSkippedWhileParked: (...args: unknown[]) => rearmOneShotsSkippedWhileParked(...(args as [])),
 }))
 
-const syncProjectFacts = vi.fn(async () => 'pushed')
+const syncProjectFacts = vi.fn(async () => true)
 vi.mock('@/lib/cross-project/project-facts-mirror', () => ({
   syncProjectFacts: (...args: unknown[]) => syncProjectFacts(...(args as [])),
 }))

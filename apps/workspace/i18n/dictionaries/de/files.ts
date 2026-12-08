@@ -552,7 +552,7 @@ export const files: typeof en.files = {
       loadError: 'Die Zugriffsliste konnte nicht geladen werden.',
       savedCustom: '„{name}“ hat jetzt eigene Zugriffsrechte.',
       savedInherit: '„{name}“ übernimmt jetzt den Zugriff des übergeordneten Ordners.',
-      moving: '{count, plural, one {# Dokument wird} other {# Dokumente werden}} verschoben und neu eingelesen.',
+      moving: '{count, plural, one {# Dokument wurde} other {# Dokumente wurden}} mit dem Zugriff des Ordners verschoben.',
       failed:
         '{count, plural, one {# Dokument konnte} other {# Dokumente konnten}} noch nicht verschoben werden. Speichern Sie erneut, um es noch einmal zu versuchen.',
       saveError: 'Der Zugriff konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
@@ -616,7 +616,7 @@ export const files: typeof en.files = {
       project_closed: 'Projekt abgeschlossen',
       no_write: 'ohne Recht abzulegen',
     },
-    restored: '„{name}“ ist wiederhergestellt. Die Dokumente werden neu eingelesen.',
+    restored: '„{name}“ ist wiederhergestellt.',
     restoredToRoot:
       '„{name}“ ist wiederhergestellt, und zwar direkt im Projekt: Sein übergeordneter Ordner ist gelöscht.',
     restoreNameTaken: 'Hier gibt es schon einen Ordner „{name}“. Benennen Sie ihn um und stellen Sie dann wieder her.',
@@ -652,7 +652,7 @@ export const files: typeof en.files = {
     emptying: '{count, plural, one {# Eintrag wird endgültig gelöscht …} other {# Einträge werden endgültig gelöscht …}}',
     emptied: '{count, plural, one {# Eintrag endgültig gelöscht.} other {# Einträge endgültig gelöscht.}}',
     restoringMany: '{count, plural, one {# Eintrag wird wiederhergestellt …} other {# Einträge werden wiederhergestellt …}}',
-    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}} Die Dokumente werden neu eingelesen.',
+    restoredMany: '{count, plural, one {# Eintrag wiederhergestellt.} other {# Einträge wiederhergestellt.}}',
     manyRefused:
       '{count, plural, one {# Eintrag bleibt} other {# Einträge bleiben}} im Papierkorb: Eine Aufbewahrungspflicht gilt, Ihnen fehlt das Recht, oder dort gibt es schon einen Ordner dieses Namens.',
     manyFailed: '{count, plural, one {# Eintrag konnte} other {# Einträge konnten}} nicht bearbeitet werden. Bitte versuchen Sie es erneut.',

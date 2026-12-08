@@ -6,7 +6,6 @@ import {
   clearanceOf,
   computeFolderAccess,
   effectiveFolderLevel,
-  EVERY_FOLDER,
   folderReadOnlyError,
   folderTree,
   loadCustomFolderTree,
@@ -25,8 +24,6 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
 import {
   OFFICE_SHELF,
-  personalShelf,
-  projectShelf,
   shelfOwnerUserId,
   shelfProjectId,
   type DocumentShelf,
@@ -64,8 +61,6 @@ export interface ShelfBinPolicy {
   assertMayBinSubtree(session: AuthorizedSession, root: BinFolderRow, subtree: readonly string[]): Promise<void>
   access(session: AuthorizedSession): Promise<ShelfBinAccess>
   assertMayPurge(session: AuthorizedSession): Promise<void>
-  requesterMayRestore(session: AuthorizedSession): Promise<boolean>
-  collectionFor(organizationId: string): Promise<(doc: Document) => string>
   audit(organizationId: string): ShelfBinAudit
 }
 
@@ -135,14 +130,6 @@ function projectBin(projectId: string): ShelfBinPolicy {
     async assertMayPurge(session) {
       await requireProjectAccess(session, projectId, 'project:manage')
     },
-    requesterMayRestore: (session) => passes(() => requireProjectAccess(session, projectId, [...PROJECT_WRITE])),
-    async collectionFor(organizationId) {
-      const project = await requireProject(organizationId, projectId)
-      const folders = await loadCustomFolderTree(organizationId, project.id)
-      if (!folders) return () => project.collectionName
-      const placement = computeFolderAccess(folders, EVERY_FOLDER, project.collectionName)
-      return (doc) => placement.collectionFor(doc.folderId)
-    },
     audit: () => ({
       targetType: 'project',
       targetId: projectId,
@@ -192,8 +179,6 @@ const officeShelfBin: ShelfBinPolicy = {
   async assertMayPurge(session) {
     requireOfficeShelfManager(session)
   },
-  requesterMayRestore: async (session) => canManageOfficeShelf(session),
-  collectionFor: async () => (doc) => doc.collectionName,
   audit: (organizationId) => ({
     targetType: 'organization',
     targetId: organizationId,
@@ -204,7 +189,6 @@ const officeShelfBin: ShelfBinPolicy = {
 }
 
 function personalBin(shelf: PersonalShelf): ShelfBinPolicy {
-  const isOwner = (session: AuthorizedSession) => session.userId === shelf.userId
   return {
     assertMayDelete: (session) => requireShelfWrite(session, shelf),
     async assertMayBinDocument(session, doc) {
@@ -225,8 +209,6 @@ function personalBin(shelf: PersonalShelf): ShelfBinPolicy {
       }
     },
     assertMayPurge: (session) => requireShelfWrite(session, shelf),
-    requesterMayRestore: async (session) => isOwner(session),
-    collectionFor: async () => (doc) => doc.collectionName,
     audit: (organizationId) => ({
       targetType: 'organization',
       targetId: organizationId,
@@ -245,11 +227,6 @@ export interface BinPayloadShelf {
 export function binPayloadShelf(shelf: DocumentShelf): BinPayloadShelf {
   const ownerUserId = shelfOwnerUserId(shelf)
   return { projectId: shelfProjectId(shelf), ...(ownerUserId ? { ownerUserId } : {}) }
-}
-
-export function shelfOfBinPayload(payload: BinPayloadShelf): DocumentShelf {
-  if (payload.projectId !== null) return projectShelf(payload.projectId)
-  return payload.ownerUserId ? personalShelf(payload.ownerUserId) : OFFICE_SHELF
 }
 
 export function binPolicyOf(shelf: DocumentShelf): ShelfBinPolicy {

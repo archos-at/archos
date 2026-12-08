@@ -4,12 +4,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
-vi.mock('./folder-subtree-repository', () => ({ listDocumentIdsUnderPaths: vi.fn(async () => []) }))
+vi.mock('./declare-repository', () => ({
+  listDocumentIdsUnderPaths: vi.fn(async () => []),
+  listShelfDocumentIds: vi.fn(async () => []),
+  listOrganizationDocumentIds: vi.fn(async () => []),
+}))
 
 import { declareDocuments } from '@/lib/files/declaration'
-import { DECLARED_AT_ONCE, declareAll, declareOrLeaveToReconcile, declareUnderFolders } from './declare-changed'
-import { listDocumentIdsUnderPaths } from './folder-subtree-repository'
-import { OFFICE_SHELF } from './shelf'
+import {
+  DECLARED_AT_ONCE,
+  declareAll,
+  declareOrganization,
+  declareOrLeaveToReconcile,
+  declareShelf,
+  declareUnderFolders,
+} from './declare-changed'
+import { listDocumentIdsUnderPaths, listOrganizationDocumentIds, listShelfDocumentIds } from './declare-repository'
+import { OFFICE_SHELF, projectShelf } from './shelf'
 
 const ids = (count: number) => Array.from({ length: count }, (_, at) => `doc-${at}`)
 
@@ -17,6 +28,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(declareDocuments).mockReset().mockResolvedValue([])
   vi.mocked(listDocumentIdsUnderPaths).mockReset().mockResolvedValue([])
+  vi.mocked(listShelfDocumentIds).mockReset().mockResolvedValue([])
+  vi.mocked(listOrganizationDocumentIds).mockReset().mockResolvedValue([])
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
@@ -84,5 +97,45 @@ describe('declareUnderFolders', () => {
     vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
 
     expect(await declareUnderFolders(OFFICE_SHELF, 'org-1', ['Normen'], 'folder rename')).toBe(false)
+  })
+})
+
+describe('declareShelf', () => {
+  it('declares every document of the shelf, a page at a time', async () => {
+    vi.mocked(listShelfDocumentIds).mockResolvedValueOnce(ids(DECLARED_AT_ONCE)).mockResolvedValueOnce(['doc-last'])
+
+    expect(await declareShelf(projectShelf('p1'), 'org-1', 'project facts')).toBe(true)
+
+    expect(vi.mocked(listShelfDocumentIds).mock.calls.map((call) => call.slice(2))).toEqual([
+      [null, DECLARED_AT_ONCE],
+      [`doc-${DECLARED_AT_ONCE - 1}`, DECLARED_AT_ONCE],
+    ])
+    expect(vi.mocked(declareDocuments).mock.calls.map(([, documentIds]) => documentIds.length)).toEqual([DECLARED_AT_ONCE, 1])
+  })
+
+  it('says the service was not told, without failing the change the rows already hold', async () => {
+    vi.mocked(listShelfDocumentIds).mockResolvedValueOnce(['doc-1'])
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
+
+    expect(await declareShelf(projectShelf('p1'), 'org-1', 'project facts')).toBe(false)
+  })
+})
+
+describe('declareOrganization', () => {
+  it('declares every document the organisation keeps and says how many', async () => {
+    vi.mocked(listOrganizationDocumentIds).mockResolvedValueOnce(ids(DECLARED_AT_ONCE)).mockResolvedValueOnce(ids(3))
+
+    expect(await declareOrganization('org-1')).toBe(DECLARED_AT_ONCE + 3)
+    expect(vi.mocked(declareDocuments).mock.calls.map(([organizationId, documentIds]) => [organizationId, documentIds.length])).toEqual([
+      ['org-1', DECLARED_AT_ONCE],
+      ['org-1', 3],
+    ])
+  })
+
+  it('fails loudly, so the scheduled reconcile counts the organisation as not reconciled', async () => {
+    vi.mocked(listOrganizationDocumentIds).mockResolvedValueOnce(['doc-1'])
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
+
+    await expect(declareOrganization('org-1')).rejects.toThrow('files: 503')
   })
 })

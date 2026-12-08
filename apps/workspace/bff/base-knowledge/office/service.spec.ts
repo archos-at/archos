@@ -24,7 +24,6 @@ vi.mock('./repository', () => ({
   readShelfDocument: vi.fn(),
   visibleOfficeDocuments: vi.fn(),
 }))
-vi.mock('./mark', () => ({ markCopyPoints: vi.fn(async () => true) }))
 vi.mock('./folder-norms-repository', () => ({ keepAsOrdinaryFiles: vi.fn(), forgetOrdinaryKeeps: vi.fn() }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map([['user-1', { name: 'Anna Berger' }]])) }))
 vi.mock('./territory-choices', () => ({ territoryChoices: vi.fn(async () => [{ id: 'AT', label: null }, { id: 'AT-9', label: 'Wien' }]) }))
@@ -37,7 +36,7 @@ vi.mock('./folders', () => ({
   standardsRoot: vi.fn(async () => ({ id: 'folder-root' })),
 }))
 vi.mock('../http/idempotency', () => ({ forgetKeysFor: vi.fn(async () => true) }))
-vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true), releaseText: vi.fn() }))
+vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true), declareTextUse: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn(async () => ({ ok: true, document: { id: 'doc-1', folderId: null } })) }))
 vi.mock('../store/office-editions', () => ({ insertEditionOfWork: vi.fn(), deleteWorkIfUnused: vi.fn(async () => true) }))
 vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn(), uploadOfficeShelfDocument: vi.fn() }))
@@ -73,11 +72,10 @@ import {
   writeProposedValues,
   type StoredEntry,
 } from '../store/repository'
-import { markCopyPoints } from './mark'
 import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-repository'
 import { readShelfDocument, visibleOfficeDocuments } from './repository'
 import { STUB_PLATFORM_KNOWLEDGE, usePlatformKnowledge } from '../platform'
-import { releaseText, withholdText } from './text-effects'
+import { declareTextUse, withholdText } from './text-effects'
 import { forgetKeysFor } from '../http/idempotency'
 import {
   baseKnowledgeForTurn,
@@ -453,7 +451,7 @@ describe('confirming', () => {
       expect.objectContaining({ terms: expect.objectContaining({ attestedBy: 'user-1' }) }),
     )
     expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('reads the text again once the office states its licence covers AI processing, and says who and when', async () => {
@@ -465,15 +463,14 @@ describe('confirming', () => {
         terms: expect.objectContaining({ aiProcessingAttestedBy: 'user-1', aiProcessingAttestedAt: expect.any(String) }),
       }),
     )
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
-    expect(markCopyPoints).not.toHaveBeenCalled()
   })
 
   it('releases a public copy’s text once a person confirms it', async () => {
     vi.mocked(readOfficeEntries).mockResolvedValue([stored({ values: { ...stored().values, licenceClass: 'public_open' } })])
     await confirmBaseKnowledge(MANAGER, 'work_1', {})
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
   })
 
@@ -485,7 +482,7 @@ describe('confirming', () => {
       expect.objectContaining({ terms: {} }),
     )
     expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('refuses to confirm twice', async () => {
@@ -532,7 +529,7 @@ describe('the licence while the office is not asked about it (ASK_FOR_LICENCE of
       expect.objectContaining({ licenceClass: 'licensed' }),
       expect.objectContaining({ terms: {} }),
     )
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
   })
 
@@ -545,7 +542,7 @@ describe('the licence while the office is not asked about it (ASK_FOR_LICENCE of
     vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
     vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
     await getBaseKnowledgeEntry(MEMBER, 'edition_1')
-    expect(releaseText).toHaveBeenCalledWith(MEMBER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MEMBER, 'doc-1')
   })
 
   it('reads nothing again when the text is in the index, or for a proposal', async () => {
@@ -554,15 +551,14 @@ describe('the licence while the office is not asked about it (ASK_FOR_LICENCE of
     vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
     vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
     await getBaseKnowledgeEntry(MEMBER, 'edition_1')
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('reads the withheld text again when a confirmed licensed copy is saved', async () => {
     vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
     vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
     await updateBaseKnowledge(MANAGER, 'edition_1', { editionLabel: '2017-05-01' })
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(markCopyPoints).not.toHaveBeenCalled()
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
   })
 
   it('carries a confirmed licensed copy into the turn with no word of a licence, and no proposal', async () => {
@@ -597,7 +593,7 @@ describe('the licence, the person’s call alone', () => {
       expect.objectContaining({ editionLabel: '2017-05-01', licenceClass: 'licensed' }),
       expect.objectContaining({ terms: {} }),
     )
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('releases the text only through the licence, and says who stated it', async () => {
@@ -608,7 +604,7 @@ describe('the licence, the person’s call alone', () => {
       expect.anything(),
       expect.objectContaining({ terms: expect.objectContaining({ aiProcessingAttestedBy: 'user-1' }) }),
     )
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
   })
 
   it('is a decision only the person makes through the door', () => {
@@ -661,7 +657,7 @@ describe('taking a document off the norms', () => {
     expect(unlistDocumentEntry).toHaveBeenCalledWith('org-1', 'doc-1')
     expect(deleteDocumentEntry).not.toHaveBeenCalled()
     expect(deleteWorkIfUnused).not.toHaveBeenCalled()
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['edition_1', 'doc-1'])
     expect(deleteOfficeShelfDocument).not.toHaveBeenCalled()
   })
@@ -699,7 +695,7 @@ describe('bringing it back (Rückgängig)', () => {
     expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc-1', folderId: 'folder-brandschutz', onConflict: 'keep_both' }, MANAGER)
     expect(relistDocumentEntry).toHaveBeenCalledWith('org-1', 'doc-1')
     expect(entry).toMatchObject({ status: 'confirmed', values: parked().values })
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(insertProposedEntry).not.toHaveBeenCalled()
     expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['edition_1', 'doc-1'])
     expect(forgetOrdinaryKeeps).toHaveBeenCalledWith('org-1', ['doc-1'])
@@ -714,7 +710,7 @@ describe('bringing it back (Rückgängig)', () => {
     vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
     await relistBaseKnowledge(MANAGER, 'edition_1', {})
     expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('finds nothing to bring back once the file was proposed again or removed', async () => {

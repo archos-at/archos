@@ -234,8 +234,7 @@ the document again. A link only a person makes has to survive that.
 
 | BFF operation | Undone by | Sends |
 |---|---|---|
-| Archive (`archiveDocument`, `lib/documents/version-content.ts`) | An un-archive, which re-reads the index (the row and every version stay; the BFF has no un-archive yet) | nothing (`permanent: false`) |
-| Folder to the bin (`purgeChunksOf`, `lib/projects/folder-bin.ts`) | Restore from the bin (`restore_folder_bin` job) | nothing |
+| Archive (`archiveDocument`, `lib/documents/version-content.ts`) | An un-archive (`unarchiveDocument`, `lib/documents/unarchive.ts`), which declares the document to the file service again; nothing is read again | nothing (`permanent: false`) |
 | Publish purges the replaced version (`purgeSupersededChunks`, `lib/documents/version-ingest.ts`) | The publish re-reads under the same name | nothing |
 | Delete, Archiv delete, the bin's final purge (`eraseProjectDocument`, `lib/office-shelf/service.ts`) | Nothing | `permanent: true` |
 

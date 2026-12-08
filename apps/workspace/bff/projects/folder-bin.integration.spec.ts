@@ -9,8 +9,8 @@
  *
  * Every rule here is a claim about SQL: which rows a listing leaves out, what
  * the triggers refuse, what the hold predicate covers, which answers the
- * derived-content search finds, what the setting does at read time. The
- * backend (chunk purge, ingest) and the document's object-store steps are
+ * derived-content search finds, what the setting does at read time. The file
+ * service is stubbed at its declaration seam and the document's erase is
  * stubbed; the rows are real.
  *
  *   Lageplan.pdf                  (project root)
@@ -37,12 +37,12 @@ import {
   bin,
   claimable,
   closeBinFixtures,
-  collectionRef,
+  declaration,
+  declaredIds,
   db,
   doc,
   docsRepo,
   documentRow,
-  documentService,
   folder,
   folderState,
   folders,
@@ -52,16 +52,12 @@ import {
   inTenant,
   insertDocument,
   insertFolder,
-  jobs,
-  lifecycle,
   makeDue,
   manager,
   openBinFixtures,
   pl,
   projectId,
   queueRow,
-  queuedJobs,
-  runRestoreJob,
   seed,
   setting,
   url,
@@ -71,26 +67,15 @@ import {
 } from './folder-bin.fixtures'
 import { projectShelf } from '@/lib/documents/shelf'
 
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 vi.mock('@/lib/documents/document-edits', () => ({
   eraseShelfDocument: vi.fn(async (doc: { id: string; organizationId: string; projectId: string }) => {
     const { deleteProjectDocument } = await import('@/lib/documents/repository')
     await deleteProjectDocument(doc.id, doc.organizationId, doc.projectId)
     return true
   }),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({
-  INGEST_DISPATCH_FAILED_MESSAGE: 'dispatch failed',
 }))
 const projectState = vi.hoisted(() => ({ closed: false }))
 vi.mock('@/lib/authz/projects', async () => {
@@ -121,9 +106,6 @@ vi.mock('@/lib/authz/folder-roles', async () => {
   const { levelsOf } = await import('@/lib/projects/folder-bin.fixtures')
   return { heldFolderLevels: vi.fn(async (_org: string, membershipId: string) => levelsOf(membershipId)) }
 })
-vi.mock('@/lib/documents/lifecycle', () => ({
-  redispatchPublishedVersion: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 
 describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', () => {
   beforeAll(openBinFixtures)
@@ -132,10 +114,7 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
     await wipe()
     await seed()
     await setting.saveDeletedFolderContentPolicy(admin, 'unchanged', new Request('http://test'))
-    vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-    vi.mocked(collectionRef.purgeIngestedChunks).mockResolvedValue(true)
-    vi.mocked(documentService.dispatchDocument).mockClear()
-    vi.mocked(lifecycle.redispatchPublishedVersion).mockClear()
+    vi.mocked(declaration.declareDocuments).mockReset().mockResolvedValue([])
   })
 
   afterAll(closeBinFixtures)
@@ -166,113 +145,48 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(await access.isFolderVisibleTo(pl, projectId, folder.plans)).toBe(false)
     })
 
-    it('takes their chunks out of retrieval in the same request, and an ingest still running is told the document is gone', async () => {
+    it('declares their documents again in the same request, after the rows say they are in the bin', async () => {
+      const binnedAtDeclare: unknown[] = []
+      vi.mocked(declaration.declareDocuments).mockImplementation(async () => {
+        binnedAtDeclare.push((await folderState(folder.plans))?.deleted_at)
+        return []
+      })
       await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      const purged = vi.mocked(collectionRef.purgeIngestedChunks).mock.calls.map(([, ref]) => ref.filename).sort()
-      expect(purged).toEqual(['Archiv.pdf', 'Plan.pdf'])
-      for (const call of vi.mocked(collectionRef.purgeIngestedChunks).mock.calls) expect(call).toHaveLength(3)
+      expect(declaredIds().sort()).toEqual([doc.plan, doc.officeShelf].sort())
+      expect(binnedAtDeclare).toEqual([expect.anything()])
       expect(await docsRepo.documentExistsInCollection(doc.plan, COLLECTION, ORG)).toBe(false)
       expect(await docsRepo.documentExistsInCollection(doc.sitePlan, COLLECTION, ORG)).toBe(true)
+      const [entry] = await queueRow(folder.plans)
+      expect(entry.payload).toMatchObject({ documents: 2 })
     })
 
-    it('is undone and refused when the index does not confirm, so it is never in the bin while searchable', async () => {
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async (_backend, ref) => ref.filename !== 'Archiv.pdf')
+    it('is undone and refused when the file service does not confirm, so it is never in the bin while searchable', async () => {
+      vi.mocked(declaration.declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
       await expect(bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })).rejects.toMatchObject({ status: 502 })
+      quiet.mockRestore()
       expect((await folderState(folder.plans))?.deleted_at).toBeNull()
       expect((await folderState(folder.officeShelf))?.deleted_at).toBeNull()
       expect(await visibleDocumentNames(pl)).toContain('Plan.pdf')
       expect((await queueRow(folder.plans))[0]?.status).toBe('restored')
-      const [restore] = await queuedJobs('restore_folder_bin')
-      expect((await documentRow(doc.plan)).metadata?.bffJobId).toBe(restore.job_id)
-      await runRestoreJob(pl, restore.payload)
-      expect(vi.mocked(documentService.dispatchDocument).mock.calls.map(([input]) => input.filename).sort()).toEqual([
-        'Archiv.pdf',
-        'Plan.pdf',
-      ])
-      expect(await queuedJobs('purge_binned_chunks')).toEqual([])
+      expect((await documentRow(doc.plan)).status).toBe('completed')
+      expect(vi.mocked(declaration.declareDocuments).mock.calls.at(-1)?.[1].slice().sort()).toEqual([doc.plan, doc.officeShelf].sort())
     })
 
-    it('queues, with the bin entry, the job that finishes the purge, and withdraws it once the request confirmed', async () => {
-      let during: Awaited<ReturnType<typeof queuedJobs>> = []
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async () => {
-        if (during.length === 0) during = await queuedJobs('purge_binned_chunks')
-        return true
-      })
-      const before = Date.now()
+    it('queues no job for it: the request is the whole delete', async () => {
       await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      expect(during).toHaveLength(1)
-      expect(during[0].priority).toBe(0)
-      expect(new Date(String(during[0].not_before)).getTime()).toBeGreaterThanOrEqual(before + bin.BIN_PURGE_TAKEOVER_MS - 5_000)
-      expect(during[0].payload).toMatchObject({ projectId, folderId: folder.plans, cursor: null })
-      expect(await queuedJobs('purge_binned_chunks')).toEqual([])
-      const [entry] = await queueRow(folder.plans)
-      expect(entry.payload).toMatchObject({ documents: 2, chunksPurgedAt: expect.any(String) })
-    })
-
-    it('is finished by its job when the request died half way, so it is not searchable for the grace period', async () => {
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async () => {
-        throw new Error('the pod went away')
-      })
-      await expect(bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })).rejects.toThrow(/went away/)
-      expect((await folderState(folder.plans))?.deleted_at).not.toBeNull()
-      expect((await queueRow(folder.plans))[0]?.payload.chunksPurgedAt).toBeUndefined()
-
-      const [job] = await queuedJobs('purge_binned_chunks')
-      vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-      vi.mocked(collectionRef.purgeIngestedChunks).mockResolvedValue(true)
-      const result = await jobs.runPurgeBinnedChunksSlice(ORG, job.payload as never, { last: false })
-      expect(result.done).toBe(true)
-      expect(vi.mocked(collectionRef.purgeIngestedChunks).mock.calls.map(([, ref]) => ref.filename).sort()).toEqual([
-        'Archiv.pdf',
-        'Plan.pdf',
-      ])
-      expect((await queueRow(folder.plans))[0]?.payload).toMatchObject({ documents: 2, chunksPurgedAt: expect.any(String) })
-      expect((await folderState(folder.plans))?.deleted_at).not.toBeNull()
-
-      vi.mocked(collectionRef.purgeIngestedChunks).mockClear()
-      await jobs.runPurgeBinnedChunksSlice(ORG, job.payload as never, { last: false })
-      expect(collectionRef.purgeIngestedChunks).not.toHaveBeenCalled()
-    })
-
-    it('has its job retry a refused purge, and undo the delete on the last attempt instead of leaving it searchable', async () => {
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async () => {
-        throw new Error('the pod went away')
-      })
-      await expect(bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })).rejects.toThrow(/went away/)
-      const [job] = await queuedJobs('purge_binned_chunks')
-      vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async (_backend, ref) => ref.filename !== 'Archiv.pdf')
-
-      await expect(jobs.runPurgeBinnedChunksSlice(ORG, job.payload as never, { last: false })).rejects.toThrow(/did not confirm/)
-      expect((await folderState(folder.plans))?.deleted_at).not.toBeNull()
-
-      await expect(jobs.runPurgeBinnedChunksSlice(ORG, job.payload as never, { last: true })).resolves.toMatchObject({ done: true })
-      expect((await folderState(folder.plans))?.deleted_at).toBeNull()
-      expect((await queueRow(folder.plans))[0]?.status).toBe('restored')
-      expect(await queuedJobs('restore_folder_bin')).toHaveLength(1)
-    })
-
-    it('has its job do nothing once the folder was restored', async () => {
-      vi.mocked(collectionRef.purgeIngestedChunks).mockImplementation(async () => {
-        throw new Error('the pod went away')
-      })
-      await expect(bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })).rejects.toThrow(/went away/)
-      const [job] = await queuedJobs('purge_binned_chunks')
-      await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-      vi.mocked(collectionRef.purgeIngestedChunks).mockResolvedValue(true)
-      await expect(jobs.runPurgeBinnedChunksSlice(ORG, job.payload as never, { last: true })).resolves.toMatchObject({ done: true })
-      expect(collectionRef.purgeIngestedChunks).not.toHaveBeenCalled()
-      expect((await folderState(folder.plans))?.deleted_at).toBeNull()
+      const queued = await withPlatformAccess('test: read the job queue', () =>
+        db.execute<{ kind: string }>(sql`SELECT kind FROM bff_job_queue WHERE lane = ${ORG}`)
+      )
+      expect(Array.from(queued)).toEqual([])
     })
 
     it('is never placed back into a collection while it is in the bin', async () => {
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.contracts })
-      vi.mocked(collectionRef.purgeIngestedChunks).mockClear()
+      vi.mocked(declaration.declareDocuments).mockClear()
       const placement = inTenant(await import('./collection-placement'))
       await expect(placement.placeProjectDocuments(ORG, projectId)).resolves.toMatchObject({ moved: 0, failed: [] })
-      expect(documentService.dispatchDocument).not.toHaveBeenCalled()
-      expect(collectionRef.purgeIngestedChunks).not.toHaveBeenCalled()
+      expect(declaration.declareDocuments).not.toHaveBeenCalled()
     })
 
     it('queues the purge for FOLDER_PURGE_GRACE_DAYS later, and the purger does not take it before', async () => {
@@ -352,7 +266,7 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       release()
       await upload
       await expect(deleting).resolves.toMatchObject({ documentsBinned: 3 })
-      expect(vi.mocked(collectionRef.purgeIngestedChunks).mock.calls.map(([, ref]) => ref.filename)).toContain('Spät.pdf')
+      expect(declaredIds()).toContain(insertedId)
       expect(await access.isFolderVisibleTo(pl, projectId, folder.officeShelf)).toBe(false)
       expect(insertedId).not.toBe('')
     })
@@ -370,10 +284,8 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(await access.isFolderVisibleToMember(ORG, projectId, folder.officeShelf, 'user_admin')).toBe(false)
       await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       await expect(documents.getAccessibleDocument(pl, doc.officeShelf)).resolves.toMatchObject({ id: doc.officeShelf })
-      await expect(documents.getAccessibleDocument(pl, doc.plan)).rejects.toMatchObject({ status: 404 })
-      await expect(documents.getAccessibleDocument(manager, doc.plan)).resolves.toMatchObject({ id: doc.plan })
-      await inOrg(() => db.execute(sql`UPDATE documents SET status = 'completed' WHERE id = ${doc.plan}::uuid`))
       await expect(documents.getAccessibleDocument(pl, doc.plan)).resolves.toMatchObject({ id: doc.plan })
+      await expect(documents.getAccessibleDocument(manager, doc.plan)).resolves.toMatchObject({ id: doc.plan })
     })
   })
 

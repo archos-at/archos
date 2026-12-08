@@ -22,10 +22,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "The settle push: the in-flight rows of jobs the worker says ended, held by definition, each reconciled in its own organization. Nothing to a person; the route answers a count.",
   'lib/documents/repository/quarantine-and-retry.ts#listFailedDocumentPageInOrg':
     'Sweep: the failed-ingestion rescan re-dispatches each id through `reingestDocument`. Ids only, to a job.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsByCollection':
-    'Sweep: which document ids and filenames still have a row, so chunks of deleted documents are purged. A held row is not deleted.',
-  'lib/platform/vector-reconcile.ts#liveDocumentsIn':
-    "The same sweep's second look at one collection right before its delete, so a document filed since the snapshot keeps its chunks. A held row is not deleted either.",
   'lib/session-documents/repository.ts#listSessionDocumentsForCleanup':
     "Discarding a chat erases every attachment's objects, held ones first among them.",
 
@@ -57,8 +53,14 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
     'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
-  'lib/documents/folder-subtree-repository.ts#listDocumentIdsUnderPaths':
+  'lib/documents/declare-repository.ts#listDocumentIdsUnderPaths':
     'Which documents lie under a renamed or removed folder, held ones too, so the file service files each under its new path. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listShelfDocumentIds':
+    "Which documents a project holds, held ones too, so each is declared with the project's changed facts. Ids only, to the service, never to a person.",
+  'lib/documents/declare-repository.ts#listOrganizationDocumentIds':
+    'The scheduled reconcile declares every document an organisation keeps, held ones too, so the file service agrees with the rows. Ids only, to the service, never to a person.',
+  'lib/documents/declare-repository.ts#listOrganizationsWithDocuments':
+    'Which organizations keep a document at all, so the scheduled reconcile declares each one. Organization ids only, to a job.',
   'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
   'lib/storage/repository.ts#countDocumentsByScope': 'How many documents an organization keeps on each shelf, beside the bytes the file service counts. Numbers only.',
 
@@ -68,9 +70,7 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
-    'The Papierkorb purges, takes out of retrieval and restores every document of a folder, in pages for its jobs.',
-  'lib/projects/folder-bin-repository.ts#listRestoringDocumentPage':
-    'The `restore_folder_bin` job re-dispatches the rows its restore stamped; a quarantined row is never stamped. Rows to a job.',
+    'The Papierkorb purges every document of a folder, read in pages.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom':
     "The agent's own reports drawn from a purged folder: the purge marks every one of them, and none of them is an upload.",
   'lib/authz/folder-access-repository.ts#listProjectDocumentCollections':

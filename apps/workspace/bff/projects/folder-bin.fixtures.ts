@@ -49,10 +49,7 @@ export let docsRepo: typeof import('@/lib/documents/repository')
 export let folders: typeof import('./folder-service')
 export let restrictedUse: typeof import('@/lib/conversations/restricted-use')
 export let setting: typeof import('@/lib/organizations/deleted-folder-content-service')
-export let collectionRef: typeof import('@/lib/documents/collection-file-ref')
-export let documentService: typeof import('@/lib/documents/document-dispatch')
-export let lifecycle: typeof import('@/lib/documents/lifecycle')
-export let jobs: typeof import('./folder-bin-jobs')
+export let declaration: typeof import('@/lib/files/declaration')
 export let projectId: string
 export const folder: Record<string, string> = {}
 export const doc: Record<string, string> = {}
@@ -185,15 +182,6 @@ export async function claimable(): Promise<string[]> {
   return claimed
 }
 
-export async function queuedJobs(kind: string) {
-  const rows = await withPlatformAccess('test: read the job queue', () =>
-    db.execute<{ job_id: string; priority: number; payload: Record<string, unknown>; not_before: string | null }>(sql`
-      SELECT job_id, priority, payload, not_before FROM bff_job_queue
-      WHERE lane = ${ORG} AND kind = ${kind} ORDER BY created_at`)
-  )
-  return Array.from(rows)
-}
-
 export async function documentRow(documentId: string) {
   const [row] = await inOrg(() =>
     db.execute<{ status: string; metadata: Record<string, unknown> | null; error_message: string | null; collection_name: string }>(
@@ -203,14 +191,9 @@ export async function documentRow(documentId: string) {
   return row
 }
 
-export async function runRestoreJob(session: AuthorizedSession, payload: Record<string, unknown>) {
-  let state = payload as Parameters<typeof jobs.runRestoreFolderSlice>[1]
-  for (let slice = 0; slice < 100; slice += 1) {
-    const result = await jobs.runRestoreFolderSlice(session, state)
-    state = result.payload
-    if (result.done) return state
-  }
-  throw new Error('the restore job never finished')
+export function declaredIds(): string[] {
+  const declare = declaration.declareDocuments as unknown as { mock: { calls: Array<[string, readonly string[]]> } }
+  return declare.mock.calls.flatMap(([, documentIds]) => [...documentIds])
 }
 
 export async function makeDue(folderId: string): Promise<void> {
@@ -266,10 +249,7 @@ export async function openBinFixtures(): Promise<void> {
   folders = inTenant(await import('./folder-service'))
   restrictedUse = inTenant(await import('@/lib/conversations/restricted-use'))
   setting = inTenant(await import('@/lib/organizations/deleted-folder-content-service'))
-  collectionRef = await import('@/lib/documents/collection-file-ref')
-  documentService = await import('@/lib/documents/document-dispatch')
-  lifecycle = await import('@/lib/documents/lifecycle')
-  jobs = inTenant(await import('./folder-bin-jobs'))
+  declaration = await import('@/lib/files/declaration')
 
   await withPlatformAccess('test seed: organization', () =>
     db.execute(sql`INSERT INTO organizations (workos_organization_id, display_name) VALUES (${ORG}, ${ORG}) ON CONFLICT DO NOTHING`)

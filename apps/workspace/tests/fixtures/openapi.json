@@ -48286,8 +48286,8 @@
     "/api/platform/maintenance/reconcile-vectors": {
       "post": {
         "operationId": "platform-vectors-reconcile",
-        "summary": "Delete orphaned vector chunks",
-        "description": "Deletes vector-store chunks whose owning document row no longer exists, the residue of past deletes. The deleted chunks cannot be restored. Returns the counts.",
+        "summary": "Declare every document to the file service again",
+        "description": "Declares every document of every organization to the file service again, as the document catalog has it, so what is searchable agrees with the catalog. Deletes nothing and reads no file again. Returns the counts.",
         "tags": [
           "platform"
         ],
@@ -48317,9 +48317,9 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Delete orphaned vector chunks",
+          "title": "Declare every document to the file service again",
           "readOnlyHint": false,
-          "destructiveHint": true,
+          "destructiveHint": false,
           "idempotentHint": false,
           "openWorldHint": false
         }
