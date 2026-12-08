@@ -13,14 +13,13 @@ from langchain_core.tools import tool
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
-from agent.common import AgentGroup
-from agent.common import LLMProvider
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.core.answer_pipeline import this_turn
 from agent.core.deep.build import DeepChat
+from agent.core.deep.build import chat_provider
 from agent.core.deep.build import compose_deep_chat
 from agent.core.deep.harness import DeepChatHarness
 from agent.core.models import ConversationState
@@ -35,13 +34,15 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _OIB_CONFIG = _REPO_ROOT / "configs" / "config_oib_openrouter.yml"
 _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
-pytestmark = [
-    pytest.mark.live,
-    pytest.mark.skipif(
-        not os.environ.get("OPENROUTER_API_KEY"),
-        reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
-    ),
-]
+_NEEDS_THE_KEY = pytest.mark.skipif(
+    not os.environ.get("OPENROUTER_API_KEY"),
+    reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
+)
+
+
+def live(test):
+    return pytest.mark.live(_NEEDS_THE_KEY(test))
+
 
 _DATA_SOURCES = [
     {
@@ -151,7 +152,7 @@ def _research_model_name() -> str:
     return os.environ.get(env_var) or default
 
 
-def _build_agent(extra_tools: list = []) -> DeepChatHarness:  # noqa: B006 - read-only default
+def _live_model():
     from langchain_openai import ChatOpenAI
 
     llm = ChatOpenAI(
@@ -163,16 +164,20 @@ def _build_agent(extra_tools: list = []) -> DeepChatHarness:  # noqa: B006 - rea
         timeout=120,
         max_retries=2,
     )
-    llm = enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
-    provider = LLMProvider()
-    provider.set_default(llm, group=AgentGroup.RESEARCH)
+    return enforce_chat_request_contract(apply_openrouter_structured_defaults(llm))
+
+
+def _build_agent(extra_tools: list = [], llm=None) -> DeepChatHarness:  # noqa: B006 - read-only default
+    llm = llm if llm is not None else _live_model()
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.store.memory import InMemoryStore
 
     graph, tools, backend = compose_deep_chat(
         model=llm, tools=[*_TOOLS, *extra_tools], store=InMemoryStore(), checkpointer=InMemorySaver()
     )
-    return DeepChatHarness(DeepChat(graph=graph, provider=provider, tools=tools, backend=backend, research_config=None))
+    return DeepChatHarness(
+        DeepChat(graph=graph, provider=chat_provider(llm), tools=tools, backend=backend, research_config=None)
+    )
 
 
 async def _run_turn(agent: DeepChatHarness, question: str, cards: CardRegistry | None = None) -> ConversationState:
@@ -219,11 +224,20 @@ def _data_source_registry():
     reset_registry()
 
 
+def test_the_eval_builds_its_agent_from_the_parts_production_uses():
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+
+    agent = _build_agent(llm=GenericFakeChatModel(messages=iter([])))
+
+    assert agent is not None
+
+
 @pytest.fixture(scope="module")
 def agent() -> DeepChatHarness:
     return _build_agent()
 
 
+@live
 async def test_a_greeting_is_answered_directly_without_a_search(agent):
     result = await _run_turn(agent, "Hallo, was kannst du?")
 
@@ -232,6 +246,7 @@ async def test_a_greeting_is_answered_directly_without_a_search(agent):
     assert _answer_text(result).strip(), "a greeting produced an empty answer"
 
 
+@live
 async def test_a_plain_domain_question_still_searches(agent):
     result = await _run_turn(agent, "Wie hoch muss ein Geländer bei einer Absturzhöhe von 2 m sein?")
 
@@ -291,6 +306,7 @@ def drafting_turn():
     return _build
 
 
+@live
 @pytest.mark.parametrize("case", DRAFTING_CASES, ids=[case.id for case in DRAFTING_CASES])
 async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
     agent, cards = await drafting_turn(case)
@@ -306,6 +322,7 @@ async def test_a_drafting_turn_keeps_its_shape(case, drafting_turn):
     assert _answer_text(result).strip(), f"{case.id}: the turn produced no answer"
 
 
+@live
 async def test_filing_says_the_draft_is_still_a_draft(drafting_turn):
     agent, cards = await drafting_turn(FILE)
 

@@ -22,9 +22,9 @@ from langgraph.runtime import Runtime
 from langgraph.store.memory import InMemoryStore
 from pydantic import Field
 
-from agent.common import LLMProvider
 from agent.common.wire_v2 import EventBody
 from agent.core.deep.build import DeepChat
+from agent.core.deep.build import chat_provider
 from agent.core.deep.build import compose_deep_chat
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.harness import DeepChatHarness
@@ -116,8 +116,7 @@ def deep_chat(
     store: Any = None,
     research_config: Any = None,
 ) -> DeepChat:
-    provider = LLMProvider()
-    provider.set_default(model)
+    provider = chat_provider(model)
     graph, bound, backend = compose_deep_chat(
         model=model,
         tools=tools or [web_search_tool],
