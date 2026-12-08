@@ -1,8 +1,8 @@
 use reader::{Page, Pdf};
 use serde::Serialize;
 use serde_json::{Value, json};
-use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
 use service::provider::{AtOnce, Observation, Provider, Step};
+use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
 use service::understanding::model::Models;
 use service::understanding::relate::Version;
 use service::understanding::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};

@@ -6,11 +6,11 @@ pub mod relate;
 pub mod title_block;
 pub mod transcribe;
 
+use crate::provider::{AskError, Call, Observation, Provider};
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
-use crate::provider::{AskError, Call, Observation, Provider};
 use model::{Asked, Models};
 use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};

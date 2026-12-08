@@ -317,7 +317,7 @@ impl World {
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let log = format!("{}/delivery-{run}.log", env!("CARGO_TARGET_TMPDIR"));
         let written = std::fs::File::create(&log)?;
-        let more = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at)));
+        let more: Vec<_> = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at))).collect();
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
@@ -653,7 +653,8 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
     };
     world
         .until("every model call and the outcome of the read are traced", async || {
-            Ok(of("generation-create").len() == calls && of("trace-create").iter().any(|trace| trace.pointer("/metadata/outcome") == Some(&json!("searchable"))))
+            Ok(of("generation-create").len() == calls
+                && of("trace-create").iter().any(|trace| trace.pointer("/metadata/outcome") == Some(&json!("searchable"))))
         })
         .await?;
     let generations = of("generation-create");
@@ -669,6 +670,9 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
             "a call names its office and where it was processed, and a stand-in address is placed nowhere: {generation}"
         );
     }
+    let scored = of("score-create");
+    assert_eq!(scored.len(), 1, "one residency score per endpoint and trace: {scored:?}");
+    assert!(scored.iter().all(|score| score.get("name") == Some(&json!("processing-location-compliant")) && score.get("value") == Some(&json!(0))));
     let opened = of("trace-create");
     assert!(opened.iter().all(|trace| trace.get("id").and_then(Value::as_str) == traces.first().copied()), "{opened:?}");
     assert!(opened.iter().all(|trace| trace.pointer("/metadata/organization_id") == Some(&json!(ORG))), "{opened:?}");

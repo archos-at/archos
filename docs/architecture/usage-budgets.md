@@ -276,13 +276,17 @@ reading documents in is paid from an allowance of its own:
   back to its token amount, or the default. 0 stops new readings. Every office
   is run with a monthly limit (product decision, KAN-53, 2026-11-18); the code
   still reads a missing token limit, with no amount set, as "no ceiling".
-- **Enforced at the start of a read, never inside one**: `declareDocuments`
+- **Enforced at declaration and again while reading**: `declareDocuments`
   (`apps/workspace/bff/files/declaration.ts`) declares no new read once the allowance is spent and fails the
   row with `INGEST_ALLOWANCE_SPENT_MESSAGE` (the file stays stored; "read
-  again" works after the limit is raised). A running job always finishes, and the
-  check runs per document before that upload's spend lands, so one batch
-  admitted just under the ceiling can overshoot it. A lookup failure reads as
-  "not spent".
+  again" works after the limit is raised). A declaration of many files admitted
+  just under the ceiling would overshoot it, so the file service asks
+  `GET /api/internal/ingest-allowance` before it reads an office's file and
+  before each model or embedding call of that read (an answer is held 15
+  seconds): once the allowance is spent the read stops, keeps the pages it has
+  paid for, and waits (`allowance_spent`) until the allowance allows it again.
+  What a call already in flight costs still lands, so the overshoot is at most
+  15 seconds of calls. A lookup failure reads as "not spent", in both places.
 - **The intake reading**: the BFF sends it a budget snapshot holding what is
   left of the ingest allowance and `activity: 'ingest'`
   (`ingestBudgetSnapshot`); `BudgetSnapshot.from_header` carries the activity

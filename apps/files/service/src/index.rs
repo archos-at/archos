@@ -1,6 +1,6 @@
 use crate::domain::{Digest, DocumentId, Org, Scope};
-use crate::provider::Secret;
 use crate::passage::Passage;
+use crate::provider::Secret;
 use caseless::default_case_fold_str;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vectors_config::Config;

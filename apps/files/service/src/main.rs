@@ -1,6 +1,6 @@
+use service::allowance::Allowances;
 use service::config::Config;
 use service::db::Db;
-use service::allowance::Allowances;
 use service::embedding::Embedder;
 use service::form::{Converters, Forms};
 use service::http::{App, router};
@@ -16,12 +16,14 @@ use service::tell::Teller;
 use service::understanding::{Limits, Understander};
 use service::work::{Hands, Office};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{Notify, watch};
 use tracing::{info, warn};
 
 const SPARE_CONNECTIONS: u32 = 4;
+const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -80,8 +82,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for task in running {
         task.await?;
     }
-    if let Some(tracing) = tracing {
-        tracing.await?;
+    if let Some(tracing) = tracing
+        && tokio::time::timeout(LAST_TRACES_WITHIN, tracing).await.is_err()
+    {
+        warn!("the last traces were not sent before the service stopped");
     }
     Ok(())
 }

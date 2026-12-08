@@ -1,5 +1,5 @@
-use crate::understanding::document::{DocumentType, Fact, FactKey};
 use crate::provider::{Endpoint, Provider, Step, Unusable};
+use crate::understanding::document::{DocumentType, Fact, FactKey};
 use crate::understanding::model::{Ask, Asked, Part};
 use crate::understanding::title_block::TitleBlock;
 use schemars::JsonSchema;

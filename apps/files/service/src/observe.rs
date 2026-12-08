@@ -1,6 +1,7 @@
 use crate::domain::{DocumentId, FileId, Org};
 use crate::provider::{Observation, Secret};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -12,6 +13,10 @@ use tracing::warn;
 use uuid::Uuid;
 
 const TRACE_NAME: &str = "file-read";
+const SCORE_EVENT: &str = "score-create";
+const PLACE_SCORE: &str = "processing-location-compliant";
+const SCORE_WRITER: &str = "files";
+const SCORE_ID_NAMESPACE: Uuid = Uuid::from_u128(0x6f1c_2a52_4f7e_4f43_9c39_2f0f_8a8f_6d5e);
 const INGESTION_PATH: &str = "/api/public/ingestion";
 const SEND_TIMEOUT: Duration = Duration::from_secs(5);
 const GATHERED_FOR: Duration = Duration::from_secs(1);
@@ -50,6 +55,7 @@ pub struct Tracer {
 struct Seen {
     calls: u64,
     cost_usd: f64,
+    places: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -76,7 +82,8 @@ impl Tracer {
     }
 
     fn event(&self, kind: &str, at: OffsetDateTime, mut body: Value) {
-        for (field, value) in [("environment", &self.sink.environment), ("release", &self.sink.release)] {
+        let release = if kind == SCORE_EVENT { &None } else { &self.sink.release };
+        for (field, value) in [("environment", &self.sink.environment), ("release", release)] {
             if let (Some(value), Some(body)) = (value, body.as_object_mut()) {
                 body.insert(field.to_owned(), json!(value));
             }
@@ -103,13 +110,18 @@ impl Trace {
     }
 
     fn note(&self, seen: &Observation) {
-        {
+        let place = format!("{}:{}", seen.placed.subprocessor, seen.placed.processing_location);
+        let first_there = {
             let mut so_far = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
             if so_far.calls == 0 {
                 self.opened(None);
             }
             so_far.calls += 1;
             so_far.cost_usd += seen.call.as_ref().and_then(|call| call.cost_usd).unwrap_or(0.0);
+            so_far.places.insert(place.clone())
+        };
+        if first_there {
+            self.placed(&place, seen);
         }
         let seen = if self.read.words_stay_out { seen.clone().without_text() } else { seen.clone() };
         let ended = seen.asked + Duration::from_millis(seen.millis);
@@ -125,7 +137,10 @@ impl Trace {
         if let (Some(call), Some(body), Some(metadata)) = (&seen.call, body.as_object_mut(), metadata.as_object_mut()) {
             let fresh = call.input_tokens.saturating_sub(call.cached_tokens);
             let total = call.input_tokens + call.output_tokens;
-            body.insert("usageDetails".to_owned(), json!({ "input": fresh, "input_cache_read": call.cached_tokens, "output": call.output_tokens, "total": total }));
+            body.insert(
+                "usageDetails".to_owned(),
+                json!({ "input": fresh, "input_cache_read": call.cached_tokens, "output": call.output_tokens, "total": total }),
+            );
             metadata.insert("provider_generation_id".to_owned(), json!(call.generation));
             metadata.insert("own_key".to_owned(), json!(call.own_key));
             if let Some(cost) = call.cost_usd {
@@ -136,6 +151,18 @@ impl Trace {
             body.insert("metadata".to_owned(), metadata);
         }
         self.tracer.event("generation-create", seen.asked, body);
+    }
+
+    fn placed(&self, place: &str, seen: &Observation) {
+        let id = Uuid::new_v5(&SCORE_ID_NAMESPACE, format!("{}:{SCORE_WRITER}:{PLACE_SCORE}:{place}", self.id).as_bytes());
+        let body = json!({
+            "id": id.to_string(), "traceId": self.id, "name": PLACE_SCORE, "value": u8::from(seen.placed.compliant), "dataType": "BOOLEAN",
+            "metadata": {
+                "writer": SCORE_WRITER, "item": place, "processing_location": seen.placed.processing_location,
+                "subprocessor": seen.placed.subprocessor, "processing_location_compliant": seen.placed.compliant,
+            },
+        });
+        self.tracer.event(SCORE_EVENT, seen.asked, body);
     }
 
     pub fn close(&self, outcome: &str) {

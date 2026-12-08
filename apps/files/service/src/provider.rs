@@ -295,10 +295,10 @@ impl Provider {
     }
 
     pub async fn send<T>(&self, sent: Sent<'_>, read: impl Fn(Value) -> Result<T, AskError>) -> Result<T, AskError> {
-        let _turn = self.gate.enter(&sent.endpoint.key).await;
         if allowance::spent().await {
             return Err(AskError::AllowanceSpent);
         }
+        let _turn = self.gate.enter(&sent.endpoint.key).await;
         let mut pause = self.first_pause;
         for attempt in 1..=TRIES {
             let answered = self.send_once(sent).await.and_then(|reply| read(reply).map_err(Refused::now));
@@ -356,20 +356,22 @@ pub struct Watch {
 
 impl Watch {
     pub fn start(step: Step, endpoint: &Endpoint, input: String) -> Self {
-        Self {
-            step,
-            requested_model: endpoint.model.clone(),
-            placed: placed(&endpoint.url),
-            input,
-            asked: OffsetDateTime::now_utc(),
-            started: Instant::now(),
-        }
+        Self { step, requested_model: endpoint.model.clone(), placed: placed(&endpoint.url), input, asked: OffsetDateTime::now_utc(), started: Instant::now() }
     }
 
     pub fn seen(self, output: String, call: Option<Call>, error: Option<String>) -> Observation {
         let millis = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let observation =
-            Observation { step: self.step, requested_model: self.requested_model, placed: self.placed, input: self.input, output, call, error, asked: self.asked, millis };
+        let observation = Observation {
+            step: self.step,
+            requested_model: self.requested_model,
+            placed: self.placed,
+            input: self.input,
+            output,
+            call,
+            error,
+            asked: self.asked,
+            millis,
+        };
         noted(&observation);
         observation
     }
@@ -447,7 +449,10 @@ mod tests {
             body
         };
         let open = routed(DEFAULT_BASE_URL, Routing::ZeroRetention);
-        assert_eq!(open.get("provider"), Some(&json!({ "zdr": true, "data_collection": "deny", "order": DEFAULT_PREFERRED_PROVIDERS, "allow_fallbacks": true })));
+        assert_eq!(
+            open.get("provider"),
+            Some(&json!({ "zdr": true, "data_collection": "deny", "order": DEFAULT_PREFERRED_PROVIDERS, "allow_fallbacks": true }))
+        );
         let pinned = routed(DEFAULT_BASE_URL, Routing::ZeroRetentionPinned);
         assert_eq!(pinned.pointer("/provider/only"), Some(&json!(DEFAULT_PREFERRED_PROVIDERS)));
         assert_eq!(pinned.pointer("/provider/allow_fallbacks"), Some(&json!(false)));
@@ -484,6 +489,31 @@ mod tests {
         drop((second, other));
     }
 
+    #[tokio::test]
+    async fn a_call_of_a_read_whose_allowance_ran_out_is_not_sent() -> Result<(), Box<dyn std::error::Error>> {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = Arc::clone(&asked);
+        let provider_route = axum::routing::post(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::future::ready(axum::Json(json!({ "id": "gen-1" })))
+        });
+        let allowance_route = axum::routing::get(|| std::future::ready(axum::Json(json!({ "spent": true }))));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let routes = axum::Router::new().route("/v1/chat", provider_route).route("/allowance", allowance_route);
+        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let allowances = crate::allowance::Allowances::new(Url::parse(&format!("http://{address}/allowance"))?, "token".to_owned())?;
+        let (provider, called) = (Provider::new(AtOnce::default())?, endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted));
+        let body = json!({});
+        let sent = || provider.send(Sent { endpoint: &called, body: &body, shows_images: false }, Ok);
+        assert!(sent().await.is_ok(), "a call outside an office's read is sent");
+        let org = crate::domain::Org::parse("org_spent")?;
+        let refused = allowance::watched(Some(&allowances), &org, sent()).await;
+        assert_eq!(refused, Err(AskError::AllowanceSpent));
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1, "the call of the read whose allowance is spent never reached the provider");
+        Ok(())
+    }
+
     #[test]
     fn a_host_is_placed_where_the_data_flow_register_places_it() -> Result<(), Box<dyn std::error::Error>> {
         let register = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../configs/subprocessors");
@@ -502,7 +532,10 @@ mod tests {
         assert_eq!(known, registered, "PLACED names every endpoint of configs/subprocessors, and nothing else");
         let europe = placed("https://eu.openrouter.ai/api/v1/chat/completions");
         assert_eq!((europe.subprocessor.as_str(), europe.processing_location.as_str(), europe.compliant), ("openrouter", "EU", true));
-        assert_eq!(placed("https://gateway.example/v1"), Placement { subprocessor: "unknown".to_owned(), processing_location: "unknown".to_owned(), compliant: false });
+        assert_eq!(
+            placed("https://gateway.example/v1"),
+            Placement { subprocessor: "unknown".to_owned(), processing_location: "unknown".to_owned(), compliant: false }
+        );
         Ok(())
     }
 }

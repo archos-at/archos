@@ -381,9 +381,15 @@ async fn understand_traces_every_model_call_and_no_word_of_a_licensed_file() -> 
     let (chunks, words) = traced_reads(&base, &stand_in, false, 1).await?;
     let events: Vec<&Value> = chunks.iter().flatten().collect();
     let kinds: Vec<&str> = events.iter().filter_map(|event| event.get("type").and_then(Value::as_str)).collect();
-    assert_eq!(kinds, ["trace-create", "generation-create", "trace-create"]);
+    assert_eq!(kinds, ["trace-create", "score-create", "generation-create", "trace-create"]);
     let body = |nth: usize| events.get(nth).and_then(|event| event.get("body")).ok_or("an event");
-    let (opened, call, closed) = (body(0)?, body(1)?, body(2)?);
+    let (opened, placed, call, closed) = (body(0)?, body(1)?, body(2)?, body(3)?);
+    assert_eq!(placed.get("traceId"), opened.get("id"));
+    assert_eq!(
+        (placed.get("name"), placed.get("value"), placed.get("dataType")),
+        (Some(&json!("processing-location-compliant")), Some(&json!(0)), Some(&json!("BOOLEAN")))
+    );
+    assert_eq!(placed.pointer("/metadata/item"), Some(&json!("unknown:unknown")));
     assert_eq!(opened.get("name"), Some(&json!("file-read")));
     assert_eq!(opened.get("environment"), Some(&json!("production")));
     assert_eq!(opened.get("release"), Some(&json!("abc123")));
@@ -412,6 +418,6 @@ async fn understand_sends_the_trace_of_a_long_read_in_parts() -> Fallible<()> {
     let (chunks, _) = traced_reads(&base, &stand_in, true, calls).await?;
     assert!(chunks.len() > 1, "a read of {calls} calls is sent in more than one part");
     assert!(chunks.iter().all(|chunk| chunk.len() <= MOST_EVENTS));
-    assert_eq!(chunks.iter().map(Vec::len).sum::<usize>(), calls + 2);
+    assert_eq!(chunks.iter().map(Vec::len).sum::<usize>(), calls + 3, "the trace, each call, one score for the one endpoint, and the outcome");
     Ok(())
 }

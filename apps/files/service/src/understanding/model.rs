@@ -1,4 +1,6 @@
-use crate::provider::{AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Observation, Provider, Routing, Secret, Sent, Step, Unusable, Watch, fingerprint};
+use crate::provider::{
+    AskError, Call, DEFAULT_BASE_URL, DEFAULT_PREFERRED_PROVIDERS, Endpoint, Observation, Provider, Routing, Secret, Sent, Step, Unusable, Watch, fingerprint,
+};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use schemars::JsonSchema;
