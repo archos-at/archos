@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/procedure'
+import { PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from './profile-procedure'
 
 const fact = (value: unknown) => ({ value })

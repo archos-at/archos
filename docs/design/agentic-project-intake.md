@@ -202,7 +202,7 @@ a pure function. The agent's `intake_needs` returns its result.
    a reading finds „Bundesland: Wien“ long before any document names Austria.
    The procedure's dates (ADR-0171) are asked per procedure, not per Bauwerk:
    `filed_on@p1`, `decided_on@p1` and `works_started_on@p1`, from
-   `PROCEDURE_DATE_QUESTIONS` (`lib/project-profile/intake-stages/procedure.ts`). Their
+   `PROCEDURE_DATE_QUESTIONS` (`lib/project-profile/intake-stages/project-basis.ts`). Their
    value is a calendar day `YYYY-MM-DD`, or the word ADR-0171 names (`pending`
    for the decision, `not_started` for the works); anything else is refused as
    vocabulary, from the reading and from a patch alike. Setup step 1 asks them
