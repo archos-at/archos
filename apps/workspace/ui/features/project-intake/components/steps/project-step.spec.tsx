@@ -131,7 +131,7 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
   })
 
-  test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution', async () => {
+  test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution; a failed refresh still closes the sheet', async () => {
     const user = userEvent.setup()
     const site: RegisterSite = {
       addressId: 'at-bev:42',
@@ -149,7 +149,9 @@ describe('ProjectStep', () => {
       resolve: vi.fn(async () => ({ status: 'unverified' as const, typed: 'Herrengasse 16', reason: 'multi_leaf' as const, statedCountry: null, candidates: [site] })),
       setSite: vi.fn(async () => ({ resolution: { status: 'verified' as const, typed: site.label, site }, profileVersion: 2 })),
     }
-    const onRefresh = vi.fn(async () => undefined)
+    const onRefresh = vi.fn(async () => {
+      throw new Error('refresh failed')
+    })
     const { onDecide } = renderStep('fresh', { siteClient, onRefresh })
     await user.click(await screen.findByRole('button', { name: 'Edit project' }))
     const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
@@ -166,6 +168,7 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:42' }))
     expect(onRefresh).toHaveBeenCalled()
     expect(onDecide).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
   })
 
   test('the creator is already in, marked as the reader, with a role they cannot change here', async () => {
