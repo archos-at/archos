@@ -156,6 +156,13 @@ it follows.
   the new row would be hidden from them.
 * A project administrator reads a private chat only with a grant, as the
   application already decided (`resolveResourceAccess`).
+* An action a person is authorized for that must reach every chat of a
+  project, not the ones that person reads, runs as its system reader in place
+  of the person (`withSystemReaderInsteadOfPerson`), after the authorization:
+  purging a folder from the bin now (`bin-purge`, which marks or replaces the
+  answers drawn on it), a member leaving a project and a project deleted
+  (`collaboration-cleanup`, which voids the requests and inbox items of its
+  chats). The agent's proposal from a chat runs as the asker.
 * What leaves the database past this policy is the platform's: the platform
   role, a chat turn's trace in Langfuse (its question and answer, for 30 days)
   and a voted answer in the platform's answer feedback.

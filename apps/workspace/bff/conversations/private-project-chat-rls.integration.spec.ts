@@ -182,6 +182,15 @@ describe.skipIf(!url)('a private chat in a project against live Postgres (migrat
     }
   })
 
+  it('lets a member leaving or a project deleted reach every chat in it, where the administrator who did it sees only their own', async () => {
+    const { listConversationIdsForProject } = await import('./repository')
+    expect((await as(ADMIN, () => listConversationIdsForProject(projectId, ORG))).sort()).toEqual([TEAM_CHAT])
+    const cleanup = await as(ADMIN, () =>
+      context.withSystemReaderInsteadOfPerson(ORG, 'collaboration-cleanup', () => listConversationIdsForProject(projectId, ORG))
+    )
+    expect([...cleanup].sort()).toEqual([PRIVATE_CHAT, TEAM_CHAT].sort())
+  })
+
   it('opens the chat to a grantee, written only by someone who may read it, and closes it when the grant goes', async () => {
     const grant = (userId: string, subject: string) =>
       as(userId, () =>

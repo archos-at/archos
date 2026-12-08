@@ -113,7 +113,12 @@ with a reader from `SYSTEM_READERS` (`bff/db/tenant-context.ts`), which sets
 `app.system_reader` only when no person is in the context. An internal route
 the agent host calls, a job or a sweep that has to act for such a row names
 its reader; one that acts for a verified person passes that person's
-`userId` instead, which reads no more than they may. A child table asks
+`userId` instead, which reads no more than they may. Inside a person's
+request `withSystemReader` keeps the person; an action that person was
+authorized for and that must reach every chat of a project, not only theirs,
+runs as its reader in place of them with `withSystemReaderInsteadOfPerson`,
+after the authorization (purging a folder from the bin now, a member leaving a
+project, deleting a project; 0308). A child table asks
 `personal_conversation_hidden(conversation_id)` or `personal_document_hidden(document_id)`,
 SECURITY DEFINER functions that read past the parent's policy.
 
