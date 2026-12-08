@@ -672,6 +672,33 @@ def test_a_pull_request_must_not_take_away_what_a_rollback_reads():
     assert "migration:contract" in {label["name"] for label in labels}
 
 
+def test_the_pr_workflow_starts_on_pull_request_with_no_third_party_action():
+    workflow = load("pr.yml")
+    assert set(workflow["on"]) == {"pull_request"}
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            assert step.get("uses", "actions/").startswith("actions/"), step["uses"]
+
+
+def test_the_pr_title_must_be_a_conventional_commit():
+    code = load("pr.yml")["jobs"]["title"]["steps"][0]["run"]
+
+    def verdict(title: str) -> bool:
+        import os
+
+        os.environ["TITLE"] = title
+        try:
+            exec(code, {})  # noqa: S102 - our own workflow's script
+        except SystemExit:
+            return False
+        return True
+
+    for good in ("feat: a thing", "fix(ui): a thing", "refactor(be)!: drop x", "ci: a [bracket] in it"):
+        assert verdict(good), good
+    for bad in ("Feat: a thing", "feature: x", "fix:x", "fix: ", "fix(): x", "fix(a b): x", "update stuff", ""):
+        assert not verdict(bad), bad
+
+
 def test_no_pull_request_can_skip_ci_on_its_merge_commit():
     code = load("pr.yml")["jobs"]["skip-markers"]["steps"][0]["run"]
 
