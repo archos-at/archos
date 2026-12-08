@@ -86,13 +86,24 @@ describe('ProjectStep', () => {
     expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
     expect(screen.getByLabelText('Filed on')).toHaveValue('2024-11-14')
     await user.click(screen.getByRole('radio', { name: 'Approved' }))
-    expect(onDecide).toHaveBeenLastCalledWith([{ key: 'decided_on@p1', action: 'clear' }])
+    expect(onDecide).toHaveBeenLastCalledWith([
+      { key: 'decided_on@p1', action: 'clear' },
+      { key: 'decided_on@p1', action: 'unknown' },
+    ])
     const decided = screen.getByTestId('project-step-decided-on')
     await user.click(within(decided).getByRole('button', { name: "I don't know" }))
     expect(onDecide).toHaveBeenLastCalledWith([
       { key: 'decided_on@p1', action: 'clear' },
       { key: 'decided_on@p1', action: 'unknown' },
     ])
+  })
+
+  test('a stage that could not be saved is not shown as chosen', async () => {
+    const user = userEvent.setup()
+    renderStep('fresh', { onDecide: async () => false })
+    await user.click(await screen.findByRole('radio', { name: 'Filed' }))
+    await waitFor(() => expect(screen.getByTestId('project-step-stage')).toHaveAttribute('data-stage', 'planning'))
+    expect(screen.queryByTestId('project-step-filed-on')).not.toBeInTheDocument()
   })
 
   test('a reader sees the stage and its days, and changes nothing', async () => {
