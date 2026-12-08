@@ -339,15 +339,12 @@ export const buildingOperationSchema = z.discriminatedUnion('action', [
 ])
 export type BuildingOperation = z.infer<typeof buildingOperationSchema>
 
-export const proposalDecisionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('confirm'), proposalId }).strict(),
-  z.object({ action: z.literal('dismiss'), proposalId }).strict(),
-])
+export const proposalDecisionSchema = z.object({ action: z.enum(['confirm', 'dismiss']), proposalId }).strict()
 export type ProposalDecision = z.infer<typeof proposalDecisionSchema>
 
 export const buildingRequestOperationSchema = z.discriminatedUnion('action', [
   ...buildingOperationSchema.options,
-  ...proposalDecisionSchema.options,
+  proposalDecisionSchema,
 ])
 export type BuildingRequestOperation = z.infer<typeof buildingRequestOperationSchema>
 
