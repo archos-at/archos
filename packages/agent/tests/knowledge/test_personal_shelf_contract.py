@@ -21,3 +21,28 @@ COLLECTIONS = json.loads(FIXTURE.read_text(encoding="utf-8"))["collections"]
 def test_the_agent_takes_every_name_the_bff_gives_an_own_shelf_for_it(collection):
     assert is_personal_shelf_collection(collection)
     assert is_restricted_collection(collection)
+
+
+def _turn_note_paragraph(restricted: list[str]) -> str | None:
+    from agent_testing.turn_decision import signed_decision
+
+    from agent.common.turn_decision import bind_turn_decision
+    from agent.common.turn_decision import reset_turn_decision
+    from agent.knowledge.inventory_notes import personal_shelf_paragraph
+
+    token = bind_turn_decision(signed_decision(may={"restrictedCollections": restricted}))
+    try:
+        return personal_shelf_paragraph()
+    finally:
+        reset_turn_decision(token)
+
+
+def test_a_chat_that_may_draw_on_meine_ablage_tells_the_model_how_to_reach_it():
+    paragraph = _turn_note_paragraph([COLLECTIONS[0]])
+
+    assert paragraph is not None
+    assert 'list_files(shelf="personal")' in paragraph and 'knowledge_search(shelf="personal")' in paragraph
+
+
+def test_a_chat_with_only_a_restricted_project_folder_hears_nothing_of_meine_ablage():
+    assert _turn_note_paragraph(["proj_11111111-1111-1111-1111-111111111111_rabcdefabcdef"]) is None

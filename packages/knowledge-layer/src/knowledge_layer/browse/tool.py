@@ -173,11 +173,13 @@ from .tree import _series_label  # noqa: F401
 from .tree import abstract_lines  # noqa: F401
 from .tree import folder_cards  # noqa: F401
 from .tree import render_tree  # noqa: F401
+from .turn import PERSONAL_SHELF_CLOSED
 from .turn import TurnRows  # noqa: F401
 from .turn import _entry_shelf  # noqa: F401
 from .turn import _readable_rows  # noqa: F401
 from .turn import _scope_entries  # noqa: F401
 from .turn import _session_collection  # noqa: F401
+from .turn import personal_shelf_rows
 from .turn import restrict_rows_to_turn  # noqa: F401
 from .turn import shelf_restricted_message  # noqa: F401
 
@@ -216,8 +218,8 @@ declare(
         needs=frozenset(),
         scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
-            RestrictedKind.LISTS_NOTHING_RESTRICTED,
-            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed",
+            RestrictedKind.REPORTS,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_reports_meine_ablage_when_asked_for_it",
         ),
     )
 )
@@ -318,7 +320,10 @@ async def _list_body(
     view = (view or "files").strip().lower()
     if view not in ("files", "tree"):
         return "`view` must be files or tree."
-    turn = restrict_rows_to_turn(await _turn_rows(search_config))
+    listed = await personal_shelf_rows(search_config) if shelf == "personal" else await _turn_rows(search_config)
+    if listed is None:
+        return PERSONAL_SHELF_CLOSED
+    turn = restrict_rows_to_turn(listed)
     if shelf and turn.allowed is not None and shelf not in turn.allowed:
         return shelf_restricted_message(shelf, turn.allowed)
     rows = turn.rows
@@ -347,7 +352,10 @@ async def _revisions_answer(
     compare_to: str | None,
     folder: str | None,
 ) -> str:
-    turn = restrict_rows_to_turn(await _turn_rows(search_config))
+    listed = await personal_shelf_rows(search_config) if shelf == "personal" else await _turn_rows(search_config)
+    if listed is None:
+        return PERSONAL_SHELF_CLOSED
+    turn = restrict_rows_to_turn(listed)
     if shelf and turn.allowed is not None and shelf not in turn.allowed:
         return shelf_restricted_message(shelf, turn.allowed)
     if compare_to is not None:

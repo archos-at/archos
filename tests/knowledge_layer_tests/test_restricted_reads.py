@@ -398,3 +398,69 @@ async def test_the_lookup_carries_the_revision_the_bff_names(monkeypatch):
 
     del body["versionId"]
     assert location_version(await _resolve_storage_location(PROJ, "plan.png")) is None
+
+
+PERSONAL = "personal_org_org-1__user_user_1"
+NOTES = "Notizen_Wettbewerb.pdf"
+
+
+@pytest.fixture
+def personal_scope(monkeypatch):
+    token = bind_turn_decision(
+        signed_decision(
+            may={
+                "shelves": [
+                    {"collection": "s_c", "shelf": Shelf.SESSION.value},
+                    {"collection": PERSONAL, "shelf": Shelf.PERSONAL.value},
+                ],
+                "restrictedCollections": [PERSONAL],
+            }
+        )
+    )
+    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
+
+    async def _docs(collection):
+        if collection == PERSONAL:
+            return [AvailableDocument(file_name=NOTES)]
+        if collection == "s_c":
+            return [AvailableDocument(file_name="Skizze.pdf")]
+        return []
+
+    monkeypatch.setattr("agent.knowledge.get_available_documents_async", _docs)
+    monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _docs)
+    set_turn_documents(None)
+    yield
+    set_turn_documents(None)
+    reset_turn_decision(token)
+
+
+@pytest.fixture
+def personal_use(use):
+    use.drawable = {PERSONAL}
+    return use
+
+
+async def test_list_files_reports_meine_ablage_when_asked_for_it(personal_scope, personal_use):
+    message, admitted = await _round(lambda: _list_files(shelf="personal"), "list_files")
+
+    assert NOTES in message.content and "Skizze.pdf" not in message.content
+    assert personal_use.asked == [[PERSONAL]]
+    assert admitted[0] is message
+
+
+async def test_list_files_without_a_shelf_lists_no_meine_ablage_file(personal_scope, personal_use):
+    message, _ = await _round(_list_files, "list_files")
+
+    assert "Skizze.pdf" in message.content and NOTES not in message.content
+    assert personal_use.asked == [] and personal_use.confined is False
+
+
+async def test_list_files_says_meine_ablage_is_closed_where_the_turn_may_not_draw_on_it(personal_scope, use):
+    use.drawable = set()
+
+    message, _ = await _round(lambda: _list_files(shelf="personal"), "list_files")
+
+    assert "Meine Ablage is not read in this conversation" in message.content
+    assert NOTES not in message.content and use.asked == []

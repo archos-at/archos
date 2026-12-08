@@ -18,7 +18,11 @@ it shows. **Projekt** opens the chat of the project of this office you opened
 last, or the project overview when there is none. Under **Projekt** the project picker sits below it, then **„Neuer
 Chat“**, **„Ablage“** and the project's other sections. Under **Persönlich** it
 lists **„Neuer Chat“** and **„Meine Ablage“**; a new chat started there has no
-project, and it does not read any project's files (ADR-0193).
+project, and it does not read any project's files (ADR-0193). It does read your
+Meine Ablage while the chat is yours alone: ask „welche Dateien liegen in meiner
+Ablage?“ or about one of them, and ARCHOS lists, searches, reads and looks at
+them. Until 2026-12 it could only search them, so it answered such a question
+with „keine Dateien gefunden“.
 
 **„Letzte Chats“** lists the side you are on: under Persönlich your chats
 without a project, under Projekt that project's chats: at most eight, newest
