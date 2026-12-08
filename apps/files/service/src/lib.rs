@@ -8,6 +8,7 @@ pub mod index;
 pub mod observe;
 pub mod passage;
 pub mod runner;
+pub mod screen;
 pub mod store;
 pub mod tell;
 pub mod understanding;
