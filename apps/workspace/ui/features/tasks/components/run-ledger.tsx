@@ -120,19 +120,42 @@ function RunRow({
   const pinnedDay = grounding?.pinnedFrom ? formatShortDay(localCalendarDay(new Date(grounding.pinnedFrom.runAt)), locale) : null
 
   return (
-    <li className="border-hairline border-b last:border-b-0" data-testid="run-ledger-row">
-      <div className="group flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm md:flex-nowrap">
-      {link ? (
-        <Link href={link} className="w-32 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
-          <time dateTime={run.createdAt}>{when}</time>
-        </Link>
-      ) : (
-        <time dateTime={run.createdAt} className="w-32 shrink-0 tabular-nums">
-          {when}
-        </time>
-      )}
-      <span className="text-meta text-muted-foreground w-24 shrink-0 truncate">{run.requesterName ?? ''}</span>
-      <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-1.5" data-testid="run-ledger-basis">
+    <li className="border-hairline group border-b last:border-b-0" data-testid="run-ledger-row">
+      <div className="flex min-h-10 items-center gap-x-4 px-3 pt-2 text-sm">
+        {link ? (
+          <Link href={link} className="w-32 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
+            <time dateTime={run.createdAt}>{when}</time>
+          </Link>
+        ) : (
+          <time dateTime={run.createdAt} className="w-32 shrink-0 tabular-nums">
+            {when}
+          </time>
+        )}
+        <span className="text-meta text-muted-foreground min-w-0 flex-1 truncate">{run.requesterName ?? ''}</span>
+        <Badge variant={RUN_STATUS_VARIANT[run.status]} className="shrink-0">
+          {t(`status.${run.status}`)}
+        </Badge>
+        <span className="text-meta text-muted-foreground w-32 shrink-0 truncate" data-testid="run-ledger-change">
+          {changeLine(t, change, run.grounding ?? null)}
+        </span>
+        <span className="flex w-28 shrink-0 items-center justify-end">
+          {canRepeat && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+              aria-label={t('runs.repeatLabel', { when })}
+              onClick={() => onRepeat(run)}
+              data-testid="run-ledger-repeat"
+            >
+              <RotateCcw className="size-3.5" aria-hidden />
+              {t('runs.repeat')}
+            </Button>
+          )}
+        </span>
+      </div>
+      <div className="text-meta text-muted-foreground flex min-w-0 items-center gap-2 px-3 pb-2" data-testid="run-ledger-basis">
         {grounding && grounding.documents.length > 0 ? (
           <button
             type="button"
@@ -153,32 +176,9 @@ function RunRow({
             {t('runs.pinned', { date: pinnedDay })}
           </Badge>
         )}
-      </span>
-      <Badge variant={RUN_STATUS_VARIANT[run.status]} className="shrink-0">
-        {t(`status.${run.status}`)}
-      </Badge>
-      <span className="text-meta text-muted-foreground w-36 shrink-0 truncate" data-testid="run-ledger-change">
-        {changeLine(t, change, run.grounding ?? null)}
-      </span>
-      <span className="flex w-28 shrink-0 items-center justify-end">
-        {canRepeat && (
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-            aria-label={t('runs.repeatLabel', { when })}
-            onClick={() => onRepeat(run)}
-            data-testid="run-ledger-repeat"
-          >
-            <RotateCcw className="size-3.5" aria-hidden />
-            {t('runs.repeat')}
-          </Button>
-        )}
-      </span>
       </div>
       {open && grounding && (
-        <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-3 pb-3 pl-36" data-testid="run-ledger-files">
+        <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-3 pb-3 pl-8" data-testid="run-ledger-files">
           {grounding.documents.map((doc) => {
             const moved = newer.find((entry) => entry.documentId === doc.documentId)
             return (
