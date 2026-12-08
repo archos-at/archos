@@ -29,23 +29,17 @@ export type FilesFacts = z.infer<typeof filesFactsSchema>
 export const filesPrioritySchema = z.enum(["normal", "bulk"])
 export type FilesPriority = z.infer<typeof filesPrioritySchema>
 
-export const filesDetectorSchema = z.enum(["iban", "at_svnr", "credit_card", "de_svnr", "de_tax_id"])
-export type FilesDetector = z.infer<typeof filesDetectorSchema>
+export const filesScreeningToldSchema = z.union([z.object({"check": z.literal("off")}), z.object({"check": z.literal("released")}), z.object({"check": z.literal("policy")})])
+export type FilesScreeningTold = z.infer<typeof filesScreeningToldSchema>
 
-export const filesPolicySchema = z.object({"content_terms": z.array(z.string()), "detectors": z.array(filesDetectorSchema)})
-export type FilesPolicy = z.infer<typeof filesPolicySchema>
-
-export const filesScreeningSchema = z.union([z.object({"check": z.literal("off")}), z.object({"check": z.literal("released"), "sha256": z.string()}), filesPolicySchema.and(z.object({"check": z.literal("policy")}))])
-export type FilesScreening = z.infer<typeof filesScreeningSchema>
-
-export const filesReadingSchema = z.object({"facts": filesFactsSchema.optional(), "priority": filesPrioritySchema.optional(), "screening": filesScreeningSchema})
-export type FilesReading = z.infer<typeof filesReadingSchema>
+export const filesReadingToldSchema = z.object({"facts": filesFactsSchema, "priority": filesPrioritySchema, "screening": filesScreeningToldSchema})
+export type FilesReadingTold = z.infer<typeof filesReadingToldSchema>
 
 export const filesWantedSchema = z.enum(["searchable", "kept"])
 export type FilesWanted = z.infer<typeof filesWantedSchema>
 
-export const filesDeclaredSchema = z.object({"file": filesFileIdSchema, "folder": z.string().optional(), "name": z.string(), "reading": filesReadingSchema, "round": z.number().int().optional(), "scope": z.string(), "wanted": filesWantedSchema})
-export type FilesDeclared = z.infer<typeof filesDeclaredSchema>
+export const filesDeclaredToldSchema = z.object({"file": filesFileIdSchema, "folder": z.string(), "name": z.string(), "reading": filesReadingToldSchema, "round": z.number().int(), "scope": z.string(), "wanted": filesWantedSchema})
+export type FilesDeclaredTold = z.infer<typeof filesDeclaredToldSchema>
 
 export const filesDocumentIdSchema = z.string()
 export type FilesDocumentId = z.infer<typeof filesDocumentIdSchema>
@@ -146,11 +140,26 @@ export type FilesWaiting = z.infer<typeof filesWaitingSchema>
 export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"read_again": z.boolean(), "reason": filesFailureSchema, "state": z.literal("failed")}), z.object({"state": z.literal("forgotten")})])
 export type FilesState = z.infer<typeof filesStateSchema>
 
-export const filesDocumentSchema = filesDeclaredSchema.and(filesStateSchema).and(z.object({"changed": z.string(), "id": filesDocumentIdSchema, "progress": filesProgressSchema.nullable().optional(), "revision": z.number().int(), "searchable_passages": z.number().int()}))
+export const filesDocumentSchema = filesDeclaredToldSchema.and(filesStateSchema).and(z.object({"changed": z.string(), "id": filesDocumentIdSchema, "progress": filesProgressSchema.nullable().optional(), "revision": z.number().int(), "searchable_passages": z.number().int()}))
 export type FilesDocument = z.infer<typeof filesDocumentSchema>
 
 export const filesChangedSchema = z.object({"documents": z.array(filesDocumentSchema)})
 export type FilesChanged = z.infer<typeof filesChangedSchema>
+
+export const filesDetectorSchema = z.enum(["iban", "at_svnr", "credit_card", "de_svnr", "de_tax_id"])
+export type FilesDetector = z.infer<typeof filesDetectorSchema>
+
+export const filesPolicySchema = z.object({"content_terms": z.array(z.string()), "detectors": z.array(filesDetectorSchema)})
+export type FilesPolicy = z.infer<typeof filesPolicySchema>
+
+export const filesScreeningSchema = z.union([z.object({"check": z.literal("off")}), z.object({"check": z.literal("released"), "sha256": z.string()}), filesPolicySchema.and(z.object({"check": z.literal("policy")}))])
+export type FilesScreening = z.infer<typeof filesScreeningSchema>
+
+export const filesReadingSchema = z.object({"facts": filesFactsSchema.optional(), "priority": filesPrioritySchema.optional(), "screening": filesScreeningSchema})
+export type FilesReading = z.infer<typeof filesReadingSchema>
+
+export const filesDeclaredSchema = z.object({"file": filesFileIdSchema, "folder": z.string().optional(), "name": z.string(), "reading": filesReadingSchema, "round": z.number().int().optional(), "scope": z.string(), "wanted": filesWantedSchema})
+export type FilesDeclared = z.infer<typeof filesDeclaredSchema>
 
 export const filesDeclaredAsSchema = filesDeclaredSchema.and(z.object({"id": filesDocumentIdSchema}))
 export type FilesDeclaredAs = z.infer<typeof filesDeclaredAsSchema>

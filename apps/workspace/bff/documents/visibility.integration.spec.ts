@@ -66,7 +66,7 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
   const SCREENED: FilesDocument['reading'] = {
     priority: 'normal',
     facts: { filed_mail: false },
-    screening: { check: 'policy', content_terms: ['Lohnzettel'], detectors: [] },
+    screening: { check: 'policy' },
   }
   const passed = (): FilesState => searchable({ screened: 'clean' })
   const unscreened = (): FilesState => searchable({ screened: 'unchecked' })

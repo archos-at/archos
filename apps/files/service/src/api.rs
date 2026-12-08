@@ -61,6 +61,49 @@ pub struct Declared {
     pub reading: Reading,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "check", rename_all = "snake_case")]
+pub enum ScreeningTold {
+    Off,
+    Released,
+    Policy,
+}
+
+impl From<&Screening> for ScreeningTold {
+    fn from(screening: &Screening) -> Self {
+        match screening {
+            Screening::Off => Self::Off,
+            Screening::Released { .. } => Self::Released,
+            Screening::Policy(_) => Self::Policy,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ReadingTold {
+    pub priority: Priority,
+    pub facts: Facts,
+    pub screening: ScreeningTold,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct DeclaredTold {
+    pub file: FileId,
+    pub scope: String,
+    pub name: String,
+    pub folder: String,
+    pub wanted: Wanted,
+    pub round: i32,
+    pub reading: ReadingTold,
+}
+
+impl DeclaredTold {
+    pub fn of(file: FileId, scope: &domain::Scope, name: String, folder: String, wanted: Wanted, round: i32, reading: Reading) -> Self {
+        let reading = ReadingTold { priority: reading.priority, facts: reading.facts, screening: ScreeningTold::from(&reading.screening) };
+        Self { file, scope: scope.as_str().to_owned(), name, folder, wanted, round, reading }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct DeclaredAs {
     pub id: DocumentId,
@@ -78,7 +121,7 @@ pub struct Document {
     pub id: DocumentId,
     pub revision: i64,
     #[serde(flatten)]
-    pub declared: Declared,
+    pub declared: DeclaredTold,
     #[serde(flatten)]
     pub state: State,
     pub searchable_passages: i32,
@@ -180,30 +223,14 @@ impl From<domain::Document> for Document {
             (None, None, Some(reason)) => State::Waiting { reason, retry_at: row.due },
             (None, None, None) => State::Queued,
         };
-        let declared = Declared {
-            file: row.file,
-            scope: row.scope.as_str().to_owned(),
-            name: row.name,
-            folder: row.folder,
-            wanted: row.wanted,
-            round: row.round,
-            reading: row.reading.0,
-        };
+        let declared = DeclaredTold::of(row.file, &row.scope, row.name, row.folder, row.wanted, row.round, row.reading.0);
         Self { id: row.id, revision: row.revision, declared, state, searchable_passages, progress, changed: row.changed }
     }
 }
 
 impl From<domain::Forgotten> for Document {
     fn from(row: domain::Forgotten) -> Self {
-        let declared = Declared {
-            file: row.file,
-            scope: row.scope.as_str().to_owned(),
-            name: row.name,
-            folder: row.folder,
-            wanted: row.wanted,
-            round: row.round,
-            reading: row.reading.0,
-        };
+        let declared = DeclaredTold::of(row.file, &row.scope, row.name, row.folder, row.wanted, row.round, row.reading.0);
         Self { id: row.id, revision: row.revision, declared, state: State::Forgotten, searchable_passages: 0, progress: None, changed: row.changed }
     }
 }

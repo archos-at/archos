@@ -121,7 +121,8 @@ ingestion allowance of the month is spent: the row fails with
 `INGEST_ALLOWANCE_SPENT_MESSAGE` and nothing is sent.
 
 The answer to a declaration is the document's state, applied like any pushed
-state (Step 5).
+state (Step 5). A told document carries its declaration back with the screening
+named only by its kind (`reading.screening.check`), never the office's terms.
 
 ### When a declaration fails
 

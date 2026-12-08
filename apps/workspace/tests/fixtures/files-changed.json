@@ -64,14 +64,7 @@
           "superseded": false
         },
         "screening": {
-          "check": "policy",
-          "content_terms": [
-            "payslip"
-          ],
-          "detectors": [
-            "iban",
-            "at_svnr"
-          ]
+          "check": "policy"
         }
       },
       "state": "reading",
@@ -111,14 +104,7 @@
           "superseded": false
         },
         "screening": {
-          "check": "policy",
-          "content_terms": [
-            "payslip"
-          ],
-          "detectors": [
-            "iban",
-            "at_svnr"
-          ]
+          "check": "policy"
         }
       },
       "state": "searchable",
@@ -174,8 +160,7 @@
           "superseded": false
         },
         "screening": {
-          "check": "released",
-          "sha256": "abababababababababababababababababababababababababababababababab"
+          "check": "released"
         }
       },
       "state": "searchable",
@@ -251,14 +236,7 @@
           "superseded": false
         },
         "screening": {
-          "check": "policy",
-          "content_terms": [
-            "payslip"
-          ],
-          "detectors": [
-            "iban",
-            "at_svnr"
-          ]
+          "check": "policy"
         }
       },
       "state": "held",

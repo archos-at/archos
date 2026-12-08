@@ -1170,6 +1170,42 @@
           }
         }
       },
+      "DeclaredTold": {
+        "type": "object",
+        "required": [
+          "file",
+          "scope",
+          "name",
+          "folder",
+          "wanted",
+          "round",
+          "reading"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileId"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/ReadingTold"
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "wanted": {
+            "$ref": "#/components/schemas/Wanted"
+          }
+        }
+      },
       "Depiction": {
         "type": "object",
         "required": [
@@ -1222,7 +1258,7 @@
       "Document": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Declared"
+            "$ref": "#/components/schemas/DeclaredTold"
           },
           {
             "$ref": "#/components/schemas/State"
@@ -2360,6 +2396,25 @@
           }
         }
       },
+      "ReadingTold": {
+        "type": "object",
+        "required": [
+          "priority",
+          "facts",
+          "screening"
+        ],
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/Facts"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/ScreeningTold"
+          }
+        }
+      },
       "Reason": {
         "type": "object",
         "required": [
@@ -2634,6 +2689,52 @@
                 }
               }
             ]
+          }
+        ]
+      },
+      "ScreeningTold": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string",
+                "enum": [
+                  "released"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string",
+                "enum": [
+                  "policy"
+                ]
+              }
+            }
           }
         ]
       },

@@ -12,7 +12,7 @@ const JUDGED = `sha256:${'cd'.repeat(32)}`
 const SCREENED: FilesDocument['reading'] = {
   priority: 'normal',
   facts: { filed_mail: false },
-  screening: { check: 'policy', content_terms: ['Lohnzettel'], detectors: [] },
+  screening: { check: 'policy' },
 }
 
 function declared(overrides: Partial<Document> = {}, metadata: Record<string, unknown> = {}): Document {

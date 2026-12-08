@@ -568,8 +568,8 @@ async fn forget_document(State(app): State<Arc<App>>, caller: Caller, Path(id): 
 #[cfg(test)]
 mod tests {
     use super::contract;
-    use crate::api::{Changed, Checked, Declared, Detector, Document, Found, Policy, Priority, Reading, Reason, Screened, Screening, State, Verdict};
-    use crate::domain::{DocumentId, Failure, FileId, Waiting, Wanted};
+    use crate::api::{Changed, Checked, DeclaredTold, Detector, Document, Found, Policy, Priority, Reading, Reason, Screened, Screening, State, Verdict};
+    use crate::domain::{DocumentId, Failure, FileId, Scope, Waiting, Wanted};
     use crate::index::Facts;
     use crate::understanding::{Coverage, Learned, Progress};
     use time::OffsetDateTime;
@@ -623,20 +623,21 @@ mod tests {
             (State::Failed { reason: Failure::GaveUp, read_again: true }, Screening::Off),
             (State::Forgotten, Screening::Off),
         ];
+        let scope = Scope::parse("proj_one")?;
         let documents = (1u128..).zip(states).map(|(number, (state, screening))| {
             let progress = matches!(state, State::Reading).then_some(Progress { drawings: 3, drawings_read: 1, summary_pending: true });
             Document {
                 id: DocumentId(Uuid::from_u128(number)),
                 revision: 5,
-                declared: Declared {
-                    file: FileId(Uuid::from_u128(100 + number)),
-                    scope: "proj_one".to_owned(),
-                    name: "plan.pdf".to_owned(),
-                    folder: "plans/ground floor".to_owned(),
-                    wanted: Wanted::Searchable,
-                    round: 1,
-                    reading: Reading { priority: Priority::Bulk, facts: Facts::default(), screening },
-                },
+                declared: DeclaredTold::of(
+                    FileId(Uuid::from_u128(100 + number)),
+                    &scope,
+                    "plan.pdf".to_owned(),
+                    "plans/ground floor".to_owned(),
+                    Wanted::Searchable,
+                    1,
+                    Reading { priority: Priority::Bulk, facts: Facts::default(), screening },
+                ),
                 state,
                 searchable_passages: 7,
                 progress,
