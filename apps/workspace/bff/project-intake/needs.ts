@@ -10,6 +10,7 @@ import type {
   ProjectProfile,
 } from '@/lib/project-profile/types'
 import { deriveBuildingClass } from './derivations'
+import { sourceDocumentKinds } from './source-documents'
 import { buildingClassificationOf, classificationInputs, setupScopeOf, type BuildingClassification } from './setup-scope'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
@@ -291,6 +292,7 @@ function toNeed(
     ...(question.unit ? { unit: question.unit } : {}),
     ...(question.why ? { why: question.why } : {}),
     foundIn: question.foundIn ?? [],
+    sourceDocuments: sourceDocumentKinds(question.foundIn ?? []),
     decisive: decisive && state !== 'confirmed',
     state,
   }

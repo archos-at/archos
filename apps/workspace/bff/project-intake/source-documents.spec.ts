@@ -1,0 +1,96 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { FOUND_IN } from '@/lib/project-profile/intake-options'
+import {
+  documentHolds,
+  sourceDocumentKinds,
+  unreadableReason,
+  unreadableSourcesOf,
+  withUnreadableSources,
+  type ReadingOutcome,
+} from './source-documents'
+import { SOURCE_DOCUMENT_KINDS, type Need } from './types'
+
+const outcome = (fileName: string, extra: Partial<ReadingOutcome> = {}): ReadingOutcome => ({
+  fileName,
+  status: 'completed',
+  documentType: null,
+  tags: [],
+  pagesNotRead: null,
+  ...extra,
+})
+
+const need = (key: string, extra: Partial<Need> = {}): Need => ({
+  key,
+  baseKey: key.split('@')[0],
+  buildingId: null,
+  label: key,
+  type: 'number',
+  foundIn: [],
+  decisive: true,
+  state: 'open',
+  ...extra,
+})
+
+describe('the document a value is usually found in', () => {
+  it('names one kind for every document the intake definition says a value is found in', () => {
+    expect([...SOURCE_DOCUMENT_KINDS].sort()).toEqual(Object.keys(FOUND_IN).sort())
+  })
+
+  it('turns the definition’s foundIn into kinds, in order, and skips a document it does not know', () => {
+    expect(sourceDocumentKinds([FOUND_IN.section, FOUND_IN.elevation, 'Notizzettel', FOUND_IN.section])).toEqual([
+      'section',
+      'elevation',
+    ])
+  })
+})
+
+describe('a document that could not be read', () => {
+  it('is unreadable when its reading failed, or when pages of it were not read', () => {
+    expect(unreadableReason(outcome('a.pdf', { status: 'failed' }))).toBe('failed')
+    expect(unreadableReason(outcome('a.pdf', { pagesNotRead: 3 }))).toBe('partial')
+    expect(unreadableReason(outcome('a.pdf', { pagesNotRead: 0 }))).toBeNull()
+    expect(unreadableReason(outcome('a.pdf', { status: 'processing' }))).toBeNull()
+  })
+
+  it('holds a kind by its reading’s type or tag, else by the words of its name', () => {
+    expect(documentHolds('section', outcome('x.pdf', { tags: ['Schnitt'] }))).toBe(true)
+    expect(documentHolds('permit', outcome('x.pdf', { documentType: 'permit' }))).toBe(true)
+    expect(documentHolds('section', outcome('Plan_Schnitt_A.pdf', { status: 'failed' }))).toBe(true)
+    expect(documentHolds('zoning', outcome('Flächenwidmung-2024.pdf'))).toBe(true)
+    expect(documentHolds('floorLayout', outcome('EG_floor-plan.pdf'))).toBe(true)
+    expect(documentHolds('section', outcome('Grundriss_EG.pdf'))).toBe(false)
+  })
+
+  it('names the failed files first, then those read in part, at most three', () => {
+    const documents = [
+      outcome('Schnitt_B.pdf', { pagesNotRead: 2 }),
+      outcome('Schnitt_A.pdf', { status: 'failed' }),
+      outcome('Schnitt_C.pdf', { pagesNotRead: 1 }),
+      outcome('Schnitt_D.pdf', { pagesNotRead: 1 }),
+      outcome('Schnitt_E.pdf'),
+    ]
+    expect(unreadableSourcesOf(['section'], documents)).toEqual([
+      { fileName: 'Schnitt_A.pdf', reason: 'failed' },
+      { fileName: 'Schnitt_B.pdf', reason: 'partial' },
+      { fileName: 'Schnitt_C.pdf', reason: 'partial' },
+    ])
+  })
+
+  it('is named only on an open question whose documents it would be', () => {
+    const documents = [outcome('Plan_Schnitt_A.pdf', { status: 'failed' }), outcome('Baubeschreibung.pdf')]
+    const [storeys, confirmed, area] = withUnreadableSources(
+      [
+        need('storeys_above_ground@bldg1', { sourceDocuments: ['section', 'elevation'] }),
+        need('escape_level@bldg1', { sourceDocuments: ['section'], state: 'confirmed' }),
+        need('plot_area', { sourceDocuments: ['landRegister'] }),
+      ],
+      documents
+    )
+    expect(storeys.unreadable).toEqual([{ fileName: 'Plan_Schnitt_A.pdf', reason: 'failed' }])
+    expect(confirmed.unreadable).toBeUndefined()
+    expect(area.unreadable).toBeUndefined()
+  })
+})

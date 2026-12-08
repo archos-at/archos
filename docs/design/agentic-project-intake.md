@@ -214,7 +214,15 @@ a pure function. The agent's `intake_needs` returns its result.
    Stand can corroborate it or bring a contradiction a person decides. The
    review's `questions` stay the decisive `open` needs only.
 3. Each need carries the label, the type and the option tokens, the unit, the
-   `why`, `foundIn`, and `decisive`.
+   `why`, `foundIn`, and `decisive`. `sourceDocuments` names the same documents
+   as kinds (`SOURCE_DOCUMENT_KINDS`, the keys of `FOUND_IN`), so step 4 can ask
+   for them in en and de: „Please upload the section drawings (Schnitt).
+   Piloti reads this value from it, and the value decides the building class.“
+   On the view, an open need also names up to three `unreadable` files of
+   those kinds (`source-documents.ts`): a reading that failed (the document's
+   status) or read only part of its pages (`pages_not_read` of its search
+   facets). A file is of a kind by its reading's type or tag, else by the words
+   of its name, since a failed file has no reading. No model call is made.
 4. In `mode: 'closing'` nothing is decisive: what matters is what the documents say.
 
 ## The location register

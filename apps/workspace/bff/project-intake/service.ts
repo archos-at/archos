@@ -11,6 +11,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { withUnreadableSources } from './source-documents'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { emptyProjectProfile } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
@@ -175,7 +176,7 @@ async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promis
   const unread = unreadDocuments(documents, row.documentsRead)
   return buildIntakeView({
     row, profile, definition, applicableLaw,
-    needs: needsOf(profile, row, records), records,
+    needs: withUnreadableSources(needsOf(profile, row, records), documents), records,
     unreadDocuments: unread.length,
     readingDocuments: { readable: documents, unread },
     canDecide,

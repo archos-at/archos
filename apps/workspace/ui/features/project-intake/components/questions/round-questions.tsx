@@ -2,6 +2,8 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
+import { FileWarning } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { QuestionControl } from '@/features/projects/components/intake-question-field'
@@ -72,9 +74,37 @@ function useWhere(): (documents: readonly string[]) => string | null {
   return (documents) => (documents.length === 0 ? null : documents.slice(0, 2).join(` ${t('or')} `))
 }
 
-export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Need }): JSX.Element {
+function useSourceDocuments(): (need: Need) => string | null {
   const t = useTranslations(intakeQuestionsStepCopy)
   const where = useWhere()
+  return (need) =>
+    need.sourceDocuments?.length
+      ? where(need.sourceDocuments.map((kind) => t(`documents.${kind}`)))
+      : where(need.foundIn)
+}
+
+function UnreadableSources({ sources }: { sources: NonNullable<Need['unreadable']> }): JSX.Element | null {
+  const t = useTranslations(intakeQuestionsStepCopy)
+  const failed = sources.filter((source) => source.reason === 'failed').map((source) => source.fileName)
+  const partial = sources.filter((source) => source.reason === 'partial').map((source) => source.fileName)
+  if (failed.length + partial.length === 0) return null
+  return (
+    <Alert variant="warning" role="status" data-testid="unreadable-sources">
+      <FileWarning aria-hidden />
+      <AlertDescription className="text-foreground">
+        {failed.length > 0 && <p>{t('unreadable.failed', { files: failed.join(', ') })}</p>}
+        {partial.length > 0 && <p>{t('unreadable.partial', { files: partial.join(', ') })}</p>}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Need }): JSX.Element {
+  const t = useTranslations(intakeQuestionsStepCopy)
+  const documentsOf = useSourceDocuments()
+  const documents = documentsOf(need)
+  const ask = documents ? t('handIn.ask', { documents, purpose: props.position.why }) : null
+  const unreadable = need.unreadable?.length ? <UnreadableSources sources={need.unreadable} /> : null
   const [draft, setDraft] = useState<ProjectPrimitiveValue>(() => emptyDraft(need))
   const [submitting, submit] = usePressed()
   const [skipping, skip] = usePressed()
@@ -106,15 +136,21 @@ export function NeedQuestion({ need, ...props }: RoundQuestionProps & { need: Ne
           }),
       }}
       handIn={
-        onFiles && (
-          <HandInRow
-            where={where(need.foundIn)}
-            label={need.label}
-            onFiles={onFiles}
-            onHandedIn={() => onDone(t('value.handedIn'))}
-            disabled={!props.canDecide}
-          />
-        )
+        onFiles || unreadable ? (
+          <div className="space-y-3">
+            {unreadable}
+            {onFiles && (
+              <HandInRow
+                where={documents}
+                ask={ask}
+                label={need.label}
+                onFiles={onFiles}
+                onHandedIn={() => onDone(t('value.handedIn'))}
+                disabled={!props.canDecide}
+              />
+            )}
+          </div>
+        ) : undefined
       }
     >
       <NeedControl need={need} value={draft} onChange={setDraft} labelled={false} />

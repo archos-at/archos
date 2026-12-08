@@ -14,12 +14,14 @@ import { useAppConfig } from '@/shared/context'
 
 export function HandInRow({
   where,
+  ask,
   label,
   onFiles,
   onHandedIn,
   disabled = false,
 }: {
   where: string | null
+  ask?: string | null
   label: string
   onFiles: (files: File[], info?: DropInfo) => void
   onHandedIn?: () => void
@@ -49,12 +51,20 @@ export function HandInRow({
     >
       <FileUp className="text-muted-foreground size-[18px] shrink-0" aria-hidden />
       <p className="text-muted-foreground hidden min-w-0 flex-1 text-[13px] leading-snug md:block">
-        {where ? (
+        {ask ? (
+          <span className="text-foreground" data-testid="document-hand-in-ask">
+            {ask}
+          </span>
+        ) : (
           <>
-            {t('handIn.where')} <span className="text-foreground font-medium">{where}</span>.{' '}
+            {where ? (
+              <>
+                {t('handIn.where')} <span className="text-foreground font-medium">{where}</span>.{' '}
+              </>
+            ) : null}
+            {t('handIn.drop')}
           </>
-        ) : null}
-        {t('handIn.drop')}
+        )}
       </p>
       {/* On a phone the row is one 44px target: what to hand in, and where it stands. */}
       <button data-attr="intake-pick"
