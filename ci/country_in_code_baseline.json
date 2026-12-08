@@ -1,6 +1,6 @@
 {
   "apps/agent-host/entrypoint.py": 1,
-  "apps/agent-host/src/agent_host/corpus_upload.py": 6,
+  "apps/agent-host/src/agent_host/corpus_upload.py": 1,
   "apps/agent-host/src/agent_host/mail/calendar.py": 5,
   "apps/agent-host/src/agent_host/models/document_search.py": 1,
   "apps/agent-host/src/agent_host/models/knowledge_mark.py": 3,
@@ -16,7 +16,7 @@
   "apps/agent-host/src/agent_host/routes/knowledge_mark.py": 1,
   "apps/agent-host/src/agent_host/routes/lesson_distill.py": 4,
   "apps/agent-host/src/agent_host/routes/norms.py": 18,
-  "apps/agent-host/src/agent_host/routes/oib.py": 94,
+  "apps/agent-host/src/agent_host/routes/oib.py": 91,
   "apps/agent-host/src/agent_host/routes/public_source_capture.py": 3,
   "apps/agent-host/src/agent_host/routes/ris.py": 26,
   "apps/agent-host/start_web.py": 1,
@@ -260,6 +260,6 @@
   "packages/ris-adapter/src/ris_adapter/lookup/render.py": 7,
   "packages/ris-adapter/src/ris_adapter/lookup/telemetry.py": 8,
   "packages/ris-adapter/src/ris_adapter/lookup/tool.py": 54,
-  "packages/ris-adapter/src/ris_adapter/register.py": 121,
+  "packages/ris-adapter/src/ris_adapter/register.py": 117,
   "packages/ris-adapter/src/ris_adapter/search_plan.py": 14
 }

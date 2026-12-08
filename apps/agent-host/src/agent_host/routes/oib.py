@@ -26,7 +26,7 @@ from agent.corpus_store import CorpusFileImmutable
 from agent.knowledge.document_classification import canonical_doc_class
 from agent.oib_status import OibKnowledgeStatus
 
-from ..corpus_upload import MAX_OIB_UPLOAD_BYTES
+from ..corpus_upload import MAX_CORPUS_UPLOAD_BYTES
 from ..corpus_upload import SQUATTED_NAME_REASON
 from ..corpus_upload import extract_zip_pdfs
 from ..corpus_upload import is_zip_upload
@@ -63,7 +63,7 @@ def _corpus_pdf(file_name: str) -> bytes | None:
     from agent.common.stored_file import read_stored_file
 
     row = corpus_store.get_file(file_name)
-    return None if row is None else read_stored_file(row.stored, MAX_OIB_UPLOAD_BYTES)
+    return None if row is None else read_stored_file(row.stored, MAX_CORPUS_UPLOAD_BYTES)
 
 
 def _corpus_tarball() -> Path:
@@ -245,10 +245,10 @@ async def upload_oib_document(
     content = await file.read()
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")
-    if len(content) > MAX_OIB_UPLOAD_BYTES:
+    if len(content) > MAX_CORPUS_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds {MAX_OIB_UPLOAD_BYTES // (1024 * 1024)} MB limit",
+            detail=f"File exceeds {MAX_CORPUS_UPLOAD_BYTES // (1024 * 1024)} MB limit",
         )
 
     if is_zip_upload(file, content):

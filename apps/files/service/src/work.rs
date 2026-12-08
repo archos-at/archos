@@ -143,7 +143,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
         tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file, words_stay_out })
     });
     let mut observed = Vec::new();
-    let outcome = observe::traced(trace.clone(), read(document, hands, own_key, &mut observed)).await.unwrap_or_else(|stopped| stopped);
+    let outcome = observe::traced(trace.clone(), Box::pin(read(document, hands, own_key, &mut observed))).await.unwrap_or_else(|stopped| stopped);
     let outcome = watched(hands, own_key, outcome);
     if matches!(outcome, Outcome::Searchable { .. }) {
         needed.iter().for_each(|answered| hands.breakers.answered(answered));
@@ -265,7 +265,7 @@ async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observe
         Some(summary)
     };
     let streaming = Streaming { document, hands, check: &check, count, so_far, summary }.run(streams, first, seen);
-    let (pages_read, shown, summarised_early) = tokio::join!(reading, streaming, summarising);
+    let (pages_read, shown, summarised_early) = tokio::join!(Box::pin(reading), Box::pin(streaming), Box::pin(summarising));
     observed.extend(summary_seen);
     let PagesRead { pages, stopped, observed: asked, drawn } = pages_read;
     observed.extend(asked);

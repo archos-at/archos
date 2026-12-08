@@ -78,9 +78,10 @@ impl Store {
             .with_region(&bucket.region)
             .with_access_key_id(&bucket.access_key)
             .with_secret_access_key(&bucket.secret_key)
-            .with_allow_http(bucket.endpoint.starts_with("http://"))
             .with_virtual_hosted_style_request(false)
-            .with_client_options(ClientOptions::new().with_timeout_disabled().with_read_timeout(STALLED_AFTER))
+            .with_client_options(
+                ClientOptions::new().with_allow_http(bucket.endpoint.starts_with("http://")).with_timeout_disabled().with_read_timeout(STALLED_AFTER),
+            )
             .with_retry(RetryConfig { max_retries: QUICK_RETRIES, retry_timeout: RESUMED_WITHIN, ..RetryConfig::default() })
             .build()?;
         let units = u32::try_from(room.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX >> 4).clamp(1, u32::MAX >> 4);

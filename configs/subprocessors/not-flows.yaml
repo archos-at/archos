@@ -83,7 +83,6 @@ posthog_destinations:
 env:
   DEFAULT_BASE_URL: a Python constant in ris-adapter (src/client.py), not a variable; it holds RIS's base URL from configs/sources/at/ris/source.yml, whose hosts public-sources.yaml lists
   A11Y_BASE_URL: the accessibility audit script's target, our own app
-  ACCESS_KEY: a constant's name in the storage migration script, not a variable
   ADMIN_TOKEN: a token our own admin routes check
   ANSWER_CARDS_KEY: a constant's name, not a variable
   AUTH_CUSTOM_CLIENT_SECRET: Langfuse's sign-in secret, in the cluster
@@ -93,17 +92,9 @@ env:
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
-  DST_ACCESS_KEY: the storage migration script's target, our own object store
-  DST_ENDPOINT: the storage migration script's target, our own object store
-  DST_SECRET_KEY: the storage migration script's target, our own object store
+  FILES_MODEL_CALLS_PER_KEY: how many model calls the file service has in flight on one key, a count
+  FILING_CHOICE_METADATA_KEY: a constant's name (a key in a document's metadata), not a variable
   PHONE_AUDIT_BASE_URL: the phone audit script's target, our own app
-  SRC_ACCESS_KEY: the storage migration script's source, our own object store
-  SRC_ENDPOINT: the storage migration script's source, our own object store
-  SRC_SECRET_KEY: the storage migration script's source, our own object store
-  MINIO_ACCESS_KEY: the retired in-cluster MinIO, read by the storage migration script
-  MINIO_ENDPOINT: the retired in-cluster MinIO, read by the storage migration script
-  MINIO_SECRET_KEY: the retired in-cluster MinIO, read by the storage migration script
-  SECRET_KEY: a constant's name in the storage migration script, not a variable
   ENCRYPTION_KEY: Langfuse's encryption key, in the cluster
   HATCHET_CLIENT_TOKEN: the token of our own Hatchet
   HATCHET_TOKEN_SECRET: the secret of our own Hatchet
@@ -298,8 +289,6 @@ packages:
     - 'js:@payloadcms/plugin-mcp'
     - 'js:@astrojs/node'
     - 'js:@a2a-js/sdk'
-    - 'js:@aws-sdk/client-s3'
-    - 'js:@aws-sdk/s3-request-presigner'
     - 'js:@hatchet-dev/typescript-sdk'
     - 'js:@langfuse/client'
     - 'js:@modelcontextprotocol/client'
