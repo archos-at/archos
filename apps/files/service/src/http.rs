@@ -4,17 +4,24 @@ use crate::api::{
 };
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
+use crate::form::{FormError, Forms, Original};
+use crate::link::{LONGEST_SECONDS, Served, Signer};
+use crate::picture::{self, PictureError};
 use crate::store::{Kept, Store, StoreError};
+use crate::zip::{self, Entry, LARGEST_ENTRY};
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
-use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
+use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use std::collections::HashSet;
+use std::ops::Range;
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
+use time::{Duration, OffsetDateTime};
 use tokio::sync::Notify;
 use tracing::error;
 use utoipa::OpenApi;
@@ -29,6 +36,11 @@ const LONGEST_NAME: usize = 255;
 const MOST_AT_ONCE: usize = 1000;
 const PAGES_AT_ONCE: i32 = 200;
 const PDF: &str = "application/pdf";
+const JPEG: &str = "image/jpeg";
+const ZIP: &str = "application/zip";
+const LOOSE_MOST: usize = 64 << 20;
+const PACKED_AT_ONCE: usize = 10_000;
+const LONGEST_PATH: usize = 1024;
 
 #[derive(Debug)]
 pub struct App {
@@ -37,6 +49,8 @@ pub struct App {
     pub wake: Arc<Notify>,
     pub token: String,
     pub max_bytes: u64,
+    pub forms: Forms,
+    pub signer: Signer,
 }
 
 #[derive(Debug, OpenApi)]
@@ -93,6 +107,16 @@ pub enum Refusal {
     NoSuchForm,
     #[error("this part of the service is not built yet")]
     NotBuilt,
+    #[error("a link lives 1 to {LONGEST_SECONDS} seconds")]
+    BadLifetime,
+    #[error("a ZIP holds 1 to {PACKED_AT_ONCE} files, each under its own relative path of at most {LONGEST_PATH} bytes")]
+    BadEntries,
+    #[error("the asked range is not within the {size} bytes of this file")]
+    NotInRange { size: u64 },
+    #[error(transparent)]
+    Form(#[from] FormError),
+    #[error(transparent)]
+    Picture(#[from] PictureError),
     #[error("a file with this id is already stored")]
     AlreadyStored(Box<File>),
     #[error("this id is being removed or belongs to another organisation")]
@@ -109,13 +133,28 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let (status, error) = match &self {
             Self::NotAllowed => (StatusCode::UNAUTHORIZED, RefusalCode::NotAllowed),
-            Self::NoOrganisation | Self::BadName(_) | Self::BadDocumentName | Self::TooMany | Self::Unusable(_) | Self::ReleasedOtherBytes => {
-                (StatusCode::BAD_REQUEST, RefusalCode::BadRequest)
-            }
+            Self::NoOrganisation
+            | Self::BadName(_)
+            | Self::BadDocumentName
+            | Self::TooMany
+            | Self::BadLifetime
+            | Self::BadEntries
+            | Self::Unusable(_)
+            | Self::ReleasedOtherBytes => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
+            Self::NotBuilt => (StatusCode::NOT_IMPLEMENTED, RefusalCode::NotBuilt),
+            Self::NotInRange { .. } => (StatusCode::RANGE_NOT_SATISFIABLE, RefusalCode::BadRequest),
+            Self::Form(form) | Self::Picture(PictureError::Form(form)) => match form {
+                FormError::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
+                FormError::Refused => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
+                FormError::NoConverter(_) | FormError::Unreachable(_) | FormError::Store(_) | FormError::Db(_) => {
+                    (StatusCode::SERVICE_UNAVAILABLE, RefusalCode::Unavailable)
+                }
+            },
+            Self::Picture(PictureError::NoSuchPage(_)) => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
+            Self::Picture(PictureError::Undrawable) => (StatusCode::UNPROCESSABLE_ENTITY, RefusalCode::NoSuchForm),
             Self::NoSuchFile => (StatusCode::NOT_FOUND, RefusalCode::NoSuchFile),
             Self::NoSuchDocument => (StatusCode::NOT_FOUND, RefusalCode::NoSuchDocument),
             Self::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
-            Self::NotBuilt => (StatusCode::NOT_IMPLEMENTED, RefusalCode::NotBuilt),
             Self::AlreadyStored(_) => (StatusCode::CONFLICT, RefusalCode::AlreadyStored),
             Self::IdInUse => (StatusCode::CONFLICT, RefusalCode::IdInUse),
             Self::OverLimit { .. } => (StatusCode::INSUFFICIENT_STORAGE, RefusalCode::OverLimit),
@@ -127,12 +166,20 @@ impl IntoResponse for Refusal {
             error!(error = %self, "request failed");
         }
         let message = self.to_string();
+        let whole = match &self {
+            Self::NotInRange { size } => Some(format!("bytes */{size}")),
+            _ => None,
+        };
         let (file, used, limit) = match self {
             Self::AlreadyStored(file) => (Some(file), None, None),
             Self::OverLimit { used, limit } => (None, Some(used), Some(limit)),
             _ => (None, None, None),
         };
-        (status, Json(Refused { error, message, file, used, limit })).into_response()
+        let mut response = (status, Json(Refused { error, message, file, used, limit })).into_response();
+        if let Some(whole) = whole.and_then(|whole| whole.parse().ok()) {
+            response.headers_mut().insert(CONTENT_RANGE, whole);
+        }
+        response
     }
 }
 
@@ -210,14 +257,67 @@ async fn file(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>)
     app.db.file(&caller.org, FileId(id)).await?.map(Json).ok_or(Refusal::NoSuchFile)
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/bytes", params(("id" = Uuid, Path), InForm), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = "default", body = Refused)))]
-async fn bytes(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Query(wanted): Query<InForm>) -> Result<Response, Refusal> {
+#[utoipa::path(
+    get,
+    path = "/v1/files/{id}/bytes",
+    params(("id" = Uuid, Path), InForm, ("range" = Option<String>, Header, description = "one range of bytes, e.g. bytes=0-1023")),
+    responses(
+        (status = 200, body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = 206, body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = "default", body = Refused),
+    )
+)]
+async fn bytes(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path(id): Path<Uuid>,
+    Query(wanted): Query<InForm>,
+    headers: HeaderMap,
+) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
-    if wanted.form == Form::Pdf && file.media != PDF {
-        return Err(Refusal::NotBuilt);
-    }
-    let stream = app.store.stream(&file.key).await?;
-    Ok(([(CONTENT_TYPE, file.media), (CONTENT_LENGTH, file.size.to_string())], Body::from_stream(stream)).into_response())
+    let (key, media) = form_of(&app, &file, wanted.form).await?;
+    let size = if key == file.key { file.size as u64 } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
+    let asked = headers.get(RANGE).and_then(|value| value.to_str().ok());
+    let Some(part) = asked.and_then(|asked| range(asked, size)) else {
+        let whole = app.store.stream(&key).await?;
+        return Ok(([(CONTENT_TYPE, media), (CONTENT_LENGTH, size.to_string()), (ACCEPT_RANGES, "bytes".to_owned())], Body::from_stream(whole)).into_response());
+    };
+    let part = part.ok_or(Refusal::NotInRange { size })?;
+    let (first, last) = (part.start, part.end - 1);
+    let piece = app.store.part(&key, part).await?;
+    let described = [
+        (CONTENT_TYPE, media),
+        (CONTENT_LENGTH, (last - first + 1).to_string()),
+        (ACCEPT_RANGES, "bytes".to_owned()),
+        (CONTENT_RANGE, format!("bytes {first}-{last}/{size}")),
+    ];
+    Ok((StatusCode::PARTIAL_CONTENT, described, Body::from_stream(piece)).into_response())
+}
+
+fn range(asked: &str, size: u64) -> Option<Option<Range<u64>>> {
+    let (first, last) = asked.trim().strip_prefix("bytes=")?.split_once('-')?;
+    let (first, last) = (first.trim(), last.trim());
+    let parsed = |text: &str| text.parse::<u64>().ok();
+    let part = match (first.is_empty(), last.is_empty()) {
+        (true, false) => {
+            let tail = parsed(last)?;
+            (tail > 0 && size > 0).then(|| size.saturating_sub(tail)..size)
+        }
+        (false, _) => {
+            let first = parsed(first)?;
+            let last = if last.is_empty() { size.saturating_sub(1) } else { parsed(last)?.min(size.saturating_sub(1)) };
+            (first < size && first <= last).then(|| first..last + 1)
+        }
+        (true, true) => return None,
+    };
+    Some(part)
+}
+
+async fn form_of(app: &App, file: &File, form: Form) -> Result<(String, String), Refusal> {
+    Ok(match form {
+        Form::Original => (file.key.clone(), file.media.clone()),
+        Form::Pdf => (app.forms.pdf_at(&app.db, &app.store, Original::from(file)).await?, PDF.to_owned()),
+    })
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/pages/{number}", params(("id" = Uuid, Path), ("number" = i32, Path)), responses((status = 200, body = PageText), (status = "default", body = Refused)))]
@@ -233,28 +333,68 @@ async fn pages(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture", params(("id" = Uuid, Path), ("number" = i32, Path), PictureWanted), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
-async fn picture(_: Caller, Path(_): Path<(Uuid, i32)>, Query(_): Query<PictureWanted>) -> Result<Response, Refusal> {
-    Err(Refusal::NotBuilt)
+async fn picture(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path((id, number)): Path<(Uuid, i32)>,
+    Query(wanted): Query<PictureWanted>,
+) -> Result<Response, Refusal> {
+    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+    let number = u32::try_from(number).ok().filter(|number| *number > 0).ok_or(PictureError::NoSuchPage(0))?;
+    let drawn = picture::page(&app.forms, &app.db, &app.store, Original::from(&file), number, wanted.long_side).await?;
+    Ok(([(CONTENT_TYPE, JPEG)], drawn).into_response())
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/thumbnail", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
-async fn thumbnail(_: Caller, Path(_): Path<Uuid>) -> Result<Response, Refusal> {
-    Err(Refusal::NotBuilt)
+async fn thumbnail(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<Response, Refusal> {
+    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+    let drawn = picture::thumbnail(&app.forms, &app.db, &app.store, Original::from(&file)).await?;
+    Ok(([(CONTENT_TYPE, JPEG)], drawn).into_response())
 }
 
 #[utoipa::path(post, path = "/v1/files/{id}/link", params(("id" = Uuid, Path)), request_body = LinkWanted, responses((status = 200, body = Link), (status = "default", body = Refused)))]
-async fn link(_: Caller, Path(_): Path<Uuid>, Json(_): Json<LinkWanted>) -> Result<Json<Link>, Refusal> {
-    Err(Refusal::NotBuilt)
+async fn link(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Json(wanted): Json<LinkWanted>) -> Result<Json<Link>, Refusal> {
+    if !(1..=LONGEST_SECONDS).contains(&wanted.seconds) {
+        return Err(Refusal::BadLifetime);
+    }
+    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+    let (key, media) = form_of(&app, &file, wanted.form).await?;
+    let now = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap_or(OffsetDateTime::now_utc());
+    let served = Served { key: &key, name: &wanted.name, inline: wanted.inline, media: &media, seconds: wanted.seconds };
+    Ok(Json(Link { url: app.signer.link(served, now), expires: now + Duration::seconds(i64::from(wanted.seconds)) }))
 }
 
 #[utoipa::path(post, path = "/v1/pdf", params(PdfWanted), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = Vec<u8>, content_type = "application/pdf"), (status = "default", body = Refused)))]
-async fn pdf(_: Caller, Query(_): Query<PdfWanted>, _: Body) -> Result<Response, Refusal> {
-    Err(Refusal::NotBuilt)
+async fn pdf(State(app): State<Arc<App>>, _: Caller, Query(wanted): Query<PdfWanted>, headers: HeaderMap, body: Body) -> Result<Response, Refusal> {
+    let media = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or(UNKNOWN_MEDIA).to_owned();
+    let bytes = axum::body::to_bytes(body, LOOSE_MOST).await.map_err(|_| StoreError::TooLarge(LOOSE_MOST as u64))?;
+    let pdf = app.forms.loose(&wanted.name, &media, bytes).await?;
+    Ok(([(CONTENT_TYPE, PDF)], pdf).into_response())
 }
 
 #[utoipa::path(post, path = "/v1/zip", request_body = ZipWanted, responses((status = 200, body = Vec<u8>, content_type = "application/zip"), (status = "default", body = Refused)))]
-async fn zip(_: Caller, Json(_): Json<ZipWanted>) -> Result<Response, Refusal> {
-    Err(Refusal::NotBuilt)
+async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<ZipWanted>) -> Result<Response, Refusal> {
+    let mut paths = HashSet::new();
+    let fits = |path: &str| {
+        let parts_fit = path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
+        path.len() <= LONGEST_PATH && parts_fit && !path.contains('\\') && !path.chars().any(char::is_control)
+    };
+    let files_fit = wanted.entries.iter().all(|entry| fits(&entry.path) && paths.insert(&entry.path));
+    let directories_fit = wanted.directories.iter().all(|directory| fits(directory) && paths.insert(directory));
+    if wanted.entries.is_empty() || wanted.entries.len() + wanted.directories.len() > PACKED_AT_ONCE || !files_fit || !directories_fit {
+        return Err(Refusal::BadEntries);
+    }
+    let ids: Vec<FileId> = wanted.entries.iter().map(|entry| entry.file).collect::<HashSet<_>>().into_iter().collect();
+    let found = app.db.files(&caller.org, &ids).await?;
+    if found.len() != ids.len() {
+        return Err(Refusal::NoSuchFile);
+    }
+    if let Some(large) = found.iter().find(|file| file.size as u64 > LARGEST_ENTRY) {
+        return Err(StoreError::TooLarge(large.size as u64).into());
+    }
+    let key_of = |id: FileId| found.iter().find(|file| file.id == id).map(|file| file.key.clone()).unwrap_or_default();
+    let entries = wanted.entries.into_iter().map(|entry| Entry { key: key_of(entry.file), path: entry.path }).collect();
+    Ok(([(CONTENT_TYPE, ZIP)], Body::from_stream(zip::packed(app.store.clone(), wanted.directories, entries))).into_response())
 }
 
 #[utoipa::path(delete, path = "/v1/files/{id}", params(("id" = Uuid, Path)), responses((status = 204), (status = "default", body = Refused)))]

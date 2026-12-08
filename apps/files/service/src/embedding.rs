@@ -1,3 +1,4 @@
+use crate::spend::{self, Paid};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures::{StreamExt, TryStreamExt, stream};
@@ -21,6 +22,7 @@ const TRIES: u32 = 3;
 const FIRST_PAUSE: Duration = Duration::from_secs(1);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 const SHOWN_REFUSAL_CHARS: usize = 300;
+const EMBEDDING_ROLE: &str = "embed";
 
 #[derive(Clone)]
 pub struct Secret(pub String);
@@ -162,6 +164,17 @@ impl Embedder {
             tokens: usage.total_tokens,
             cost_usd: usage.cost,
         };
+        spend::note(Paid {
+            role: EMBEDDING_ROLE,
+            requested: &self.provider.model,
+            model: &call.model,
+            generation: call.generation.as_deref(),
+            input_tokens: call.tokens,
+            cached_tokens: 0,
+            output_tokens: 0,
+            cost_usd: call.cost_usd,
+            own_key: false,
+        });
         Ok((vectors, call))
     }
 }

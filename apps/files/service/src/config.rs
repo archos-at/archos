@@ -27,6 +27,10 @@ pub struct Config {
     pub models: Models,
     pub tracing: Option<Sink>,
     pub changes_to: Option<Url>,
+    pub public_endpoint: Url,
+    pub web_app: Option<Url>,
+    pub office_converter: Option<Url>,
+    pub drawing_converter: Option<Url>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -110,7 +114,13 @@ impl Config {
         let parsed = |name: &str, fallback: String| setting(name).unwrap_or(fallback);
         let office_shards = parsed("QDRANT_SHARD_NUMBER", "1".to_owned());
         let replication = parsed("QDRANT_REPLICATION_FACTOR", "1".to_owned());
-        let changes_to = setting("FILES_CHANGES_URL");
+        let changes_to = address("FILES_CHANGES_URL", setting("FILES_CHANGES_URL"), &mut wrong);
+        let web_app = address("FRONTEND_INTERNAL_URL", setting("FRONTEND_INTERNAL_URL"), &mut wrong);
+        let office_converter = address("GOTENBERG_URL", setting("GOTENBERG_URL"), &mut wrong);
+        let drawing_converter = address("BACKEND_URL", setting("BACKEND_URL"), &mut wrong);
+        let reached_by_browsers = setting("FILES_S3_PUBLIC_ENDPOINT").map(|url| ("FILES_S3_PUBLIC_ENDPOINT", url));
+        let reached = reached_by_browsers.or_else(|| (!bucket.endpoint.is_empty()).then(|| ("FILES_S3_ENDPOINT", bucket.endpoint.clone())));
+        let public_endpoint = reached.and_then(|(name, url)| address(name, Some(url), &mut wrong));
         let listen = parsed("FILES_LISTEN", DEFAULT_LISTEN.to_owned());
         let at_once = parsed("FILES_AT_ONCE", DEFAULT_AT_ONCE.to_string());
         let max_bytes = parsed("FILES_MAX_BYTES", DEFAULT_MAX_BYTES.to_string());
@@ -122,9 +132,8 @@ impl Config {
             lease.parse().ok().filter(|seconds| *seconds > 0).ok_or_else(|| wrong.push(format!("FILES_LEASE_SECONDS is not a positive number: {lease}")));
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
-        let changes_to = changes_to.map(|url| Url::parse(&url).map_err(|_| wrong.push(format!("FILES_CHANGES_URL is not a URL: {url}")))).transpose();
-        match (listen, at_once, max_bytes, lease, office_shards, replication, changes_to) {
-            (Ok(listen), Ok(at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Ok(changes_to)) if wrong.is_empty() => Ok(Self {
+        match (listen, at_once, max_bytes, lease, office_shards, replication, public_endpoint) {
+            (Ok(listen), Ok(at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Some(public_endpoint)) if wrong.is_empty() => Ok(Self {
                 listen,
                 database_url,
                 token,
@@ -137,8 +146,17 @@ impl Config {
                 models,
                 tracing,
                 changes_to,
+                public_endpoint,
+                web_app,
+                office_converter,
+                drawing_converter,
             }),
             _ => Err(ConfigError(wrong)),
         }
     }
+}
+
+fn address(name: &str, value: Option<String>, wrong: &mut Vec<String>) -> Option<Url> {
+    let url = value?;
+    Url::parse(&url).map_err(|_| wrong.push(format!("{name} is not a URL: {url}"))).ok()
 }

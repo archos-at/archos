@@ -835,6 +835,10 @@ missing, naming every missing one. The deployment (`deploy/pulumi/src/app/files.
 | `FILES_S3_ENDPOINT`, `FILES_S3_BUCKET` | Yes | Pulumi: the SeaweedFS S3 Service and `grid-oib:seaweedfsBucket` | The object store and the bucket the web app's documents are in. |
 | `FILES_S3_ACCESS_KEY`, `FILES_S3_SECRET_KEY` | Yes | Pulumi: the web app's write identity | The S3 identity. |
 | `FILES_S3_REGION` | No | `us-east-1` | The region the requests are signed for. |
+| `FILES_S3_PUBLIC_ENDPOINT` | No | `FILES_S3_ENDPOINT`; Pulumi: the SeaweedFS public endpoint; compose: `SEAWEED_PUBLIC_ENDPOINT` | The address a browser reaches the object store at. A link of `POST /v1/files/{id}/link` is signed for it. |
+| `FRONTEND_INTERNAL_URL` | No | unset: no model call is booked and every read uses the platform's key | The web app. Every model and embedding call of a read in an office's collection is kept in `files.spent` when it returns and posted to `/api/internal/usage` (activity `ingest`, the document as `jobId`) until it answers 2xx. When a read starts, the office's own model key is pulled from `/api/internal/llm-credential`, held in memory for 60 seconds (30 for none) and never written; a failed pull reads with the platform's key. |
+| `GOTENBERG_URL` | No | unset: an Office file has no PDF form (503 `unavailable`) | The converter that makes the PDF form of an Office file (`/forms/libreoffice/convert`), two at once per process, kept beside the original as `<key>.pdf`. |
+| `BACKEND_URL` | No | unset: a DXF has no PDF form (503 `unavailable`) | The agent host, whose `/v1/renditions/dxf` draws the PDF form of a DXF. |
 | `FILES_LISTEN` | No | `0.0.0.0:8700` | Where it listens; `GET /healthz` answers 204. |
 | `FILES_AT_ONCE` | No | `8`; Pulumi sets `grid-oib:filesAtOnce` | Files one process works on at once. Its Postgres pool is this plus 4. |
 | `FILES_MAX_BYTES` | No | `1073741824` | The largest file it accepts. |

@@ -65,6 +65,7 @@ describe("files", () => {
       qdrantUrl: pulumi.output("http://qdrant.grid.svc.cluster.local:6333"),
       dsn: () => pulumi.output("postgresql://x"),
       imagePullSecrets: [{ name: "pull" }],
+      gotenbergUrl: pulumi.output("http://gotenberg:3000"),
     };
     const secret = new k8s.core.v1.Secret("app", { metadata: { name: SECRET_NAME } }, { provider });
     const files = installFiles(wiring, cfg, { secret, checksum: pulumi.output("abc") }, []);
@@ -239,6 +240,16 @@ describe("files", () => {
     }
     expect(address("ingest")).toBeUndefined();
     expect(address("chatOff")).toBeUndefined();
+  });
+
+  it("books usage with and pulls keys from the web app, converts through Gotenberg and the agent host, and signs links for the browser's address", async () => {
+    const value = async (name: string) => resolve(env.find((e) => e.name === name)?.value);
+    expect(await value("FRONTEND_INTERNAL_URL")).toBe("http://frontend:3000");
+    expect(await value("BACKEND_URL")).toBe("http://api:8000");
+    expect(await value("GOTENBERG_URL")).toBe("http://gotenberg:3000");
+    expect(await value("FILES_S3_PUBLIC_ENDPOINT")).toBe("https://s3.example.test");
+    const converter = await resolve(find(NETPOL, "gotenberg-frontend-only").inputs.spec);
+    expect(converter.ingress[0].from).toContainEqual({ podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } });
   });
 
   it("may reach the vector store, which admits named callers only", async () => {

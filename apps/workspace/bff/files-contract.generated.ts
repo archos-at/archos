@@ -137,7 +137,7 @@ export type FilesReason = z.infer<typeof filesReasonSchema>
 export const filesVerdictSchema = z.object({"after_transcription": z.boolean(), "checked": filesCheckedSchema, "omitted": z.number().int(), "reasons": z.array(filesReasonSchema), "sha256": z.string()})
 export type FilesVerdict = z.infer<typeof filesVerdictSchema>
 
-export const filesWaitingSchema = z.enum(["store_unreachable", "index_unreachable", "provider_busy", "provider_refused_payment"])
+export const filesWaitingSchema = z.enum(["store_unreachable", "index_unreachable", "provider_busy", "provider_refused_payment", "converter_unreachable"])
 export type FilesWaiting = z.infer<typeof filesWaitingSchema>
 
 export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"reason": filesFailureSchema, "state": z.literal("failed")})])

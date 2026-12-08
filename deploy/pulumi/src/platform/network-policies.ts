@@ -241,6 +241,7 @@ export function installNetworkPolicies(
             from: [
               { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
               { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
+              ...(cfg.files.enabled ? [{ podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } } }] : []),
               ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
             ],
             ports: [{ protocol: "TCP", port: PORT.gotenberg }],

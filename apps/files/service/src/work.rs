@@ -2,11 +2,15 @@ use crate::api::{Checked, Screened, Screening};
 use crate::db::{Db, DbError};
 use crate::domain::{Document, Failure, Outcome, PageText, Waiting};
 use crate::embedding::{EmbedError, Embedder};
+use crate::form::{Forms, pdf_key};
 use crate::index::{Collection, Entry, Index, IndexError, Licence};
+use crate::key::OfficeKeys;
 use crate::kind::{self, Kind};
 use crate::observe::{FileRead, Tracer};
 use crate::passage::{self, Drawn, Label, Passage, Source};
+use crate::picture::thumbnail_key;
 use crate::screen::{self, Rules};
+use crate::spend;
 use crate::store::{Store, StoreError};
 use crate::understanding::document::PageWords;
 use crate::understanding::model::{AskError, Asked, Observation};
@@ -30,13 +34,25 @@ pub struct Hands {
     pub index: Index,
     pub understander: Understander,
     pub tracer: Option<Tracer>,
+    pub forms: Forms,
+    pub office: Option<OfficeKeys>,
 }
 
 pub async fn run(document: &Document, hands: &Hands) -> Outcome {
-    match attempted(document, hands).await {
-        outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
-        outcome => outcome,
-    }
+    let office = hands.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office);
+    let own = match office {
+        Some(keys) => keys.understander(&document.org, &hands.understander).await,
+        None => None,
+    };
+    let keyed = own.map(|understander| Hands { understander, ..hands.clone() });
+    let hands = keyed.as_ref().unwrap_or(hands);
+    spend::booked(&hands.db, office.is_some(), document, async {
+        match attempted(document, hands).await {
+            outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
+            outcome => outcome,
+        }
+    })
+    .await
 }
 
 pub async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Outcome {
@@ -285,7 +301,7 @@ async fn opened(document: &Document, hands: &Hands) -> Result<Opened, Outcome> {
     let form = match kind {
         Kind::Form { .. } => {
             let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
-            Some(crate::office::pdf_form(hands, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await.map_err(Outcome::Failed)?)
+            Some(crate::office::pdf_form(hands, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?)
         }
         Kind::Pdf | Kind::Text | Kind::Sheet | Kind::Image => None,
     };
@@ -381,6 +397,8 @@ pub async fn erase_forgotten(hands: &Hands, most: i64) -> Result<usize, Box<dyn 
     let forgotten = hands.db.forgotten_files(most).await?;
     for (file, key) in &forgotten {
         hands.store.discard(key).await?;
+        hands.store.discard(&pdf_key(key)).await?;
+        hands.store.discard(&thumbnail_key(key)).await?;
         hands.db.erase(*file).await?;
     }
     Ok(forgotten.len())

@@ -1,0 +1,541 @@
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode as Answered};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use qdrant_client::Qdrant;
+use qdrant_client::qdrant::{Condition, Filter, ScrollPointsBuilder};
+use reader::Raster;
+use reqwest::{Client, Method, RequestBuilder, StatusCode};
+use serde_json::{Value, json};
+use service::index::Collection;
+use sha2::{Digest as _, Sha256};
+use sqlx::{AssertSqlSafe, PgPool};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Cursor, Read};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::net::TcpListener;
+use tokio::process::{Child, Command};
+use uuid::Uuid;
+
+mod stand_in;
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+const TOKEN: &str = "delivery-token";
+const PLATFORM_KEY: &str = "delivery-platform-key";
+const OFFICE_KEY: &str = "sk-office-7f3a9c2e5b1d4e8a";
+const ORG: &str = "org_delivery";
+const OTHER_ORG: &str = "org_elsewhere";
+const OWN_KEY_ORG: &str = "org_ownkey";
+const DENSE_SIZE: usize = 3072;
+const LOOK: Duration = Duration::from_millis(20);
+const PATIENCE: Duration = Duration::from_secs(30);
+const A_CONVERSION_TAKES: Duration = Duration::from_millis(400);
+const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const PAGES: [(&str, usize); 3] = [
+    ("1 Baubeschreibung\nDas Gebaeude hat drei Geschosse und einen Keller.", 0),
+    ("2 Tragwerk\nDie Decken sind aus Stahlbeton, die Waende aus Ziegel.", 0),
+    ("Grundriss Erdgeschoss", 2000),
+];
+
+fn setting(name: &str) -> Fallible<String> {
+    std::env::var(name).map_err(|_| {
+        format!("{name} is not set: the delivery flow needs the test stores, task files:stores:up starts them and task files:test:index sets the names").into()
+    })
+}
+
+fn pdf_of(pages: &[(&str, usize)]) -> Vec<u8> {
+    let kids: Vec<String> = (0..pages.len()).map(|at| format!("{} 0 R", 4 + 2 * at)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    for (at, (text, strokes)) in pages.iter().enumerate() {
+        let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
+        let drawn: Vec<String> = (0..*strokes).map(|stroke| format!("{} 100 m {} 600 l S", 60 + stroke % 500, 61 + stroke % 500)).collect();
+        let content = format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET {}", lines.join(" "), drawn.join(" "));
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + 2 * at));
+        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
+    }
+    let mut pdf = "%PDF-1.4\n".to_owned();
+    let mut offsets = Vec::new();
+    for (at, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", at + 1));
+    }
+    let table_at = pdf.len();
+    pdf.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
+    for offset in offsets {
+        pdf.push_str(&format!("{offset:010} 00000 n \n"));
+    }
+    pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
+    pdf.into_bytes()
+}
+
+fn converted() -> Vec<u8> {
+    pdf_of(&[("Bericht Seite eins", 0), ("Bericht Seite zwei", 0)])
+}
+
+#[derive(Clone, Default)]
+struct Outside {
+    generations: Arc<AtomicUsize>,
+    converted: Arc<AtomicUsize>,
+    drawings: Arc<AtomicUsize>,
+    keys_asked: Arc<AtomicUsize>,
+    asked: Arc<Mutex<Vec<(String, String, String)>>>,
+    posted: Arc<Mutex<Vec<Value>>>,
+    told: Arc<Mutex<Vec<Value>>>,
+}
+
+impl Outside {
+    fn generation(&self, route: &str, headers: &HeaderMap) -> String {
+        let generation = format!("gen-delivery-{}", self.generations.fetch_add(1, Ordering::SeqCst));
+        let shown = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default().to_owned();
+        if let Ok(mut asked) = self.asked.lock() {
+            asked.push((route.to_owned(), shown, generation.clone()));
+        }
+        generation
+    }
+
+    fn asked(&self) -> Vec<(String, String, String)> {
+        self.asked.lock().map(|asked| asked.clone()).unwrap_or_default()
+    }
+
+    fn posted(&self) -> Vec<Value> {
+        self.posted.lock().map(|posted| posted.clone()).unwrap_or_default()
+    }
+}
+
+fn with_id(mut answer: Value, id: String) -> Value {
+    if let Some(fields) = answer.as_object_mut() {
+        fields.insert("id".to_owned(), Value::String(id));
+    }
+    answer
+}
+
+async fn completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("platform", &headers)))
+}
+
+async fn office_completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("office", &headers)))
+}
+
+async fn decisions(State(outside): State<Outside>, headers: HeaderMap) -> Json<Value> {
+    Json(with_id(stand_in::decision(&stand_in::sees_a_drawing()), outside.generation("decisions", &headers)))
+}
+
+async fn embeddings(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    let texts: Vec<&str> = body.get("input").and_then(Value::as_array).map(|texts| texts.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let data: Vec<Value> = texts
+        .iter()
+        .enumerate()
+        .map(|(index, text)| {
+            let seed = Sha256::digest(text.as_bytes());
+            let bytes: Vec<u8> = seed.iter().cycle().take(DENSE_SIZE).flat_map(|byte| (f32::from(*byte) - 127.5).to_le_bytes()).collect();
+            json!({ "object": "embedding", "index": index, "embedding": STANDARD.encode(bytes) })
+        })
+        .collect();
+    let id = outside.generation("embeddings", &headers);
+    Json(json!({ "id": id, "object": "list", "model": body.get("model"), "data": data, "usage": { "total_tokens": texts.len(), "cost": 0.00001 } }))
+}
+
+async fn convert_office(State(outside): State<Outside>, body: Bytes) -> (Answered, Vec<u8>) {
+    outside.converted.fetch_add(1, Ordering::SeqCst);
+    tokio::time::sleep(A_CONVERSION_TAKES).await;
+    let named = String::from_utf8_lossy(&body).contains("filename=\"document.docx\"");
+    if named { (Answered::OK, converted()) } else { (Answered::BAD_REQUEST, Vec::new()) }
+}
+
+async fn convert_drawing(State(outside): State<Outside>, headers: HeaderMap) -> (Answered, Vec<u8>) {
+    outside.drawings.fetch_add(1, Ordering::SeqCst);
+    if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
+        return (Answered::UNAUTHORIZED, Vec::new());
+    }
+    (Answered::OK, pdf_of(&[("Lageplan", 400)]))
+}
+
+async fn usage(State(outside): State<Outside>, headers: HeaderMap, Json(batch): Json<Value>) -> Answered {
+    if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
+        return Answered::UNAUTHORIZED;
+    }
+    let first = outside.posted.lock().map(|mut posted| {
+        posted.push(batch);
+        posted.len() == 1
+    });
+    if first.unwrap_or(false) { Answered::BAD_GATEWAY } else { Answered::ACCEPTED }
+}
+
+async fn credential(State(outside): State<Outside>, headers: HeaderMap, query: axum::extract::RawQuery) -> (Answered, Json<Value>) {
+    outside.keys_asked.fetch_add(1, Ordering::SeqCst);
+    if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
+        return (Answered::UNAUTHORIZED, Json(Value::Null));
+    }
+    let base = headers.get("host").and_then(|host| host.to_str().ok()).map(|host| format!("http://{host}/office/v1")).unwrap_or_default();
+    if query.0.as_deref() == Some(&format!("organizationId={OWN_KEY_ORG}")) {
+        return (
+            Answered::OK,
+            Json(json!({ "credential": { "id": "cred_1", "provider": "custom", "baseUrl": base, "apiKey": OFFICE_KEY, "keyFingerprint": "abcd" } })),
+        );
+    }
+    (Answered::OK, Json(json!({ "credential": null })))
+}
+
+async fn changed(State(outside): State<Outside>, Json(body): Json<Value>) -> Answered {
+    if let (Ok(mut told), Some(documents)) = (outside.told.lock(), body.get("documents").and_then(Value::as_array)) {
+        told.extend(documents.iter().cloned());
+    }
+    Answered::NO_CONTENT
+}
+
+struct World {
+    http: Client,
+    base: String,
+    bucket_at: String,
+    database: PgPool,
+    log: String,
+    outside: Outside,
+    _service: Child,
+}
+
+impl World {
+    async fn open() -> Fallible<Self> {
+        let control_url = setting("FILES_FLOW_DATABASE_URL")?;
+        let endpoint = setting("FILES_FLOW_S3_ENDPOINT")?;
+        let run = Uuid::new_v4().simple().to_string();
+        let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
+        let control = PgPool::connect(&control_url).await?;
+        sqlx::query(AssertSqlSafe(format!("CREATE DATABASE delivery_{run}"))).execute(&control).await?;
+        let database = PgPool::connect(&format!("{server}/delivery_{run}")).await?;
+        let http = Client::new();
+        let bucket = format!("delivery-{run}");
+        let bucket_at = format!("{endpoint}/{bucket}");
+        http.put(&bucket_at).send().await?.error_for_status()?;
+        let outside = Outside::default();
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let outside_at = format!("http://{}", listener.local_addr()?);
+        let routes = Router::new()
+            .route("/api/v1/embeddings", post(embeddings))
+            .route("/api/v1/chat/completions", post(completions))
+            .route("/office/v1/chat/completions", post(office_completions))
+            .route("/api/alpha/decisions", post(decisions))
+            .route("/forms/libreoffice/convert", post(convert_office))
+            .route("/v1/renditions/dxf", post(convert_drawing))
+            .route("/api/internal/usage", post(usage))
+            .route("/api/internal/llm-credential", get(credential))
+            .route("/changed", post(changed))
+            .with_state(outside.clone());
+        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+        let log = format!("{}/delivery-{run}.log", env!("CARGO_TARGET_TMPDIR"));
+        let written = std::fs::File::create(&log)?;
+        let settings = [
+            ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
+            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_S3_ENDPOINT", endpoint),
+            ("FILES_S3_BUCKET", bucket),
+            ("FILES_S3_ACCESS_KEY", "delivery".to_owned()),
+            ("FILES_S3_SECRET_KEY", "delivery".to_owned()),
+            ("FILES_LISTEN", format!("127.0.0.1:{port}")),
+            ("QDRANT_GRPC_URL", setting("FILES_INDEX_QDRANT_URL")?),
+            ("REDIS_URL", setting("FILES_INDEX_REDIS_URL")?),
+            ("EMBED_BASE_URL", format!("{outside_at}/api/v1")),
+            ("OPENROUTER_API_KEY", PLATFORM_KEY.to_owned()),
+            ("VLM_BASE_URL", format!("{outside_at}/api/v1")),
+            ("DECISIONS_URL", format!("{outside_at}/api/alpha/decisions")),
+            ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
+            ("FRONTEND_INTERNAL_URL", outside_at.clone()),
+            ("GOTENBERG_URL", outside_at.clone()),
+            ("BACKEND_URL", outside_at),
+        ];
+        let mut command = Command::new(env!("CARGO_BIN_EXE_files"));
+        command.env_clear().envs(settings).stdout(written.try_clone()?).stderr(written).kill_on_drop(true);
+        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, database, log, outside, _service: command.spawn()? };
+        let started = Instant::now();
+        while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
+            assert!(started.elapsed() < PATIENCE, "the service did not come up");
+            tokio::time::sleep(LOOK).await;
+        }
+        Ok(world)
+    }
+
+    fn ask(&self, method: Method, path: &str) -> RequestBuilder {
+        self.ask_as(ORG, method, path)
+    }
+
+    fn ask_as(&self, org: &str, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", TOKEN).header("x-organization-id", org)
+    }
+
+    async fn upload(&self, org: &str, id: Uuid, media: &str, bytes: Vec<u8>) -> Fallible<()> {
+        let answer = self.ask_as(org, Method::PUT, &format!("/v1/files/{id}?home=project:one")).header("content-type", media).body(bytes).send().await?;
+        assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text().await?);
+        Ok(())
+    }
+
+    async fn refusal(&self, request: RequestBuilder) -> Fallible<(StatusCode, String)> {
+        let answer = request.send().await?;
+        let status = answer.status();
+        let body: Value = answer.json().await.unwrap_or(Value::Null);
+        Ok((status, body.get("error").and_then(Value::as_str).unwrap_or_default().to_owned()))
+    }
+
+    async fn objects(&self) -> Fallible<Vec<String>> {
+        let listing = self.http.get(format!("{}?list-type=2", self.bucket_at)).send().await?.error_for_status()?.text().await?;
+        Ok(listing.split("<Key>").skip(1).filter_map(|rest| rest.split_once("</Key>")).map(|(key, _)| key.to_owned()).collect())
+    }
+
+    async fn until(&self, what: &str, mut reached: impl AsyncFnMut() -> Fallible<bool>) -> Fallible<()> {
+        let started = Instant::now();
+        while !reached().await? {
+            assert!(started.elapsed() < PATIENCE, "{what} was not reached");
+            tokio::time::sleep(LOOK).await;
+        }
+        Ok(())
+    }
+
+    async fn settled(&self, org: &str, id: Uuid, state: &str) -> Fallible<Value> {
+        let started = Instant::now();
+        loop {
+            let document: Value = self.ask_as(org, Method::GET, &format!("/v1/documents/{id}")).send().await?.json().await?;
+            if document.get("state").and_then(Value::as_str) == Some(state) {
+                return Ok(document);
+            }
+            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}");
+            tokio::time::sleep(LOOK).await;
+        }
+    }
+
+    async fn close(self) -> Fallible<()> {
+        for org in [ORG, OTHER_ORG, OWN_KEY_ORG] {
+            self.ask_as(org, Method::DELETE, "/v1/homes/project:one").send().await?.error_for_status()?;
+        }
+        self.until("every object, kept forms and thumbnails too, is erased", async || Ok(self.objects().await?.is_empty())).await?;
+        self.http.delete(&self.bucket_at).send().await?.error_for_status()?;
+        Ok(())
+    }
+}
+
+fn long_side(jpeg: &[u8]) -> Fallible<u32> {
+    assert!(jpeg.starts_with(&[0xFF, 0xD8, 0xFF]), "not a JPEG");
+    let picture = Raster::decode(jpeg)?;
+    Ok(picture.width().max(picture.height()))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> Fallible<()> {
+    let world = World::open().await?;
+    let (pdf, docx, drawing, notes) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    let bytes = pdf_of(&PAGES);
+    let size = bytes.len();
+    world.upload(ORG, pdf, "application/pdf", bytes.clone()).await?;
+    world.upload(ORG, docx, DOCX, b"PK\x03\x04 a word file".to_vec()).await?;
+    world.upload(ORG, drawing, "application/dxf", b"0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n".to_vec()).await?;
+    world.upload(ORG, notes, "text/plain", b"nur Text".to_vec()).await?;
+
+    let whole = world.ask(Method::GET, &format!("/v1/files/{pdf}/bytes")).send().await?;
+    assert_eq!((whole.status(), whole.headers().get("accept-ranges").and_then(|value| value.to_str().ok())), (StatusCode::OK, Some("bytes")));
+    for (asked, from, to) in [("bytes=10-29", 10, 30), ("bytes=-5", size - 5, size), (&format!("bytes={}-", size - 7), size - 7, size)] {
+        let part = world.ask(Method::GET, &format!("/v1/files/{pdf}/bytes")).header("range", asked).send().await?;
+        assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT, "{asked}");
+        let range = part.headers().get("content-range").and_then(|value| value.to_str().ok()).map(str::to_owned);
+        assert_eq!(range, Some(format!("bytes {from}-{}/{size}", to - 1)), "{asked}");
+        assert_eq!(part.bytes().await?.as_ref(), bytes.get(from..to).ok_or("no such slice")?, "{asked}");
+    }
+    let beyond = world.ask(Method::GET, &format!("/v1/files/{pdf}/bytes")).header("range", format!("bytes={size}-")).send().await?;
+    assert_eq!(beyond.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(beyond.headers().get("content-range").and_then(|value| value.to_str().ok()), Some(format!("bytes */{size}").as_str()));
+
+    let asked = json!({ "name": "Grundriß EG.pdf", "seconds": 600 });
+    let link: Value = world.ask(Method::POST, &format!("/v1/files/{pdf}/link")).json(&asked).send().await?.error_for_status()?.json().await?;
+    let url = link.get("url").and_then(Value::as_str).ok_or("no url")?;
+    assert!(url.starts_with(&world.bucket_at), "the browser reaches the object store at its public address: {url}");
+    let fetched = Client::new().get(url).send().await?;
+    assert_eq!(fetched.status(), StatusCode::OK);
+    let named = fetched.headers().get("content-disposition").and_then(|value| value.to_str().ok()).unwrap_or_default().to_owned();
+    assert_eq!(named, "attachment; filename=\"Grundri_ EG.pdf\"; filename*=UTF-8''Grundri%C3%9F%20EG.pdf");
+    assert_eq!(fetched.bytes().await?.as_ref(), bytes.as_slice(), "a link fetched without any header returns the file");
+    let (status, error) = world.refusal(world.ask(Method::POST, &format!("/v1/files/{pdf}/link")).json(&json!({ "name": "x", "seconds": 0 }))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
+
+    let twice = [docx, docx].map(|id| world.ask(Method::GET, &format!("/v1/files/{id}/bytes?form=pdf")).send());
+    let [first, second] = twice;
+    let (first, second) = tokio::join!(first, second);
+    let (first, second) = (first?, second?);
+    assert_eq!((first.status(), second.status()), (StatusCode::OK, StatusCode::OK));
+    assert_eq!(first.headers().get("content-type").and_then(|value| value.to_str().ok()), Some("application/pdf"));
+    assert_eq!((first.bytes().await?, second.bytes().await?), (Bytes::from(converted()), Bytes::from(converted())));
+    assert_eq!(world.outside.converted.load(Ordering::SeqCst), 1, "an Office file's PDF form is made once for two requests at once");
+    let pdf_link: Value = world
+        .ask(Method::POST, &format!("/v1/files/{docx}/link"))
+        .json(&json!({ "form": "pdf", "name": "Bericht.pdf", "inline": true, "seconds": 60 }))
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    let viewed = Client::new().get(pdf_link.get("url").and_then(Value::as_str).ok_or("no url")?).send().await?;
+    assert_eq!(viewed.headers().get("content-type").and_then(|value| value.to_str().ok()), Some("application/pdf"));
+    assert!(viewed.headers().get("content-disposition").and_then(|value| value.to_str().ok()).is_some_and(|named| named.starts_with("inline;")));
+    assert_eq!(viewed.bytes().await?, Bytes::from(converted()));
+    let drawn = world.ask(Method::GET, &format!("/v1/files/{drawing}/bytes?form=pdf")).send().await?;
+    assert_eq!(drawn.status(), StatusCode::OK);
+    assert!(drawn.bytes().await?.starts_with(b"%PDF-"), "a DXF's PDF form comes from the drawing converter");
+    let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{notes}/bytes?form=pdf"))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_form"));
+
+    for (id, asked) in [(pdf, 400), (docx, 400)] {
+        let thumbnail = world.ask(Method::GET, &format!("/v1/files/{id}/thumbnail")).send().await?.error_for_status()?;
+        assert_eq!(thumbnail.headers().get("content-type").and_then(|value| value.to_str().ok()), Some("image/jpeg"));
+        assert_eq!(long_side(&thumbnail.bytes().await?)?, asked);
+    }
+    assert_eq!(world.outside.converted.load(Ordering::SeqCst), 1, "the thumbnail of an Office file is drawn from its kept PDF form");
+    let kept = world.objects().await?;
+    assert_eq!(kept.iter().filter(|key| key.ends_with(".thumb.jpg")).count(), 2, "a thumbnail is kept once made: {kept:?}");
+    let picture = world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/3/picture?long_side=500")).send().await?.error_for_status()?;
+    assert_eq!(long_side(&picture.bytes().await?)?, 500);
+    let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/9/picture"))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_form"));
+
+    let objects_before = world.objects().await?.len();
+    let loose = world.ask(Method::POST, "/v1/pdf?name=Entwurf.docx").header("content-type", DOCX).body(b"PK\x03\x04 a draft".to_vec()).send().await?;
+    assert_eq!(loose.status(), StatusCode::OK);
+    assert_eq!(loose.bytes().await?, Bytes::from(converted()));
+    assert_eq!(
+        (world.outside.converted.load(Ordering::SeqCst), world.objects().await?.len()),
+        (2, objects_before),
+        "loose bytes are converted, nothing is kept"
+    );
+
+    let wanted =
+        json!({ "entries": [{ "file": pdf, "path": "Pläne/EG.pdf" }, { "file": docx, "path": "Text/Bericht.docx" }, { "file": pdf, "path": "Kopie/EG.pdf" }] });
+    let packed = world.ask(Method::POST, "/v1/zip").json(&wanted).send().await?.error_for_status()?;
+    assert_eq!(packed.headers().get("content-type").and_then(|value| value.to_str().ok()), Some("application/zip"));
+    let mut archive = zip::ZipArchive::new(Cursor::new(packed.bytes().await?.to_vec()))?;
+    let mut held = BTreeMap::new();
+    for at in 0..archive.len() {
+        let mut entry = archive.by_index(at)?;
+        let name = entry.name()?.into_owned();
+        let mut found = Vec::new();
+        entry.read_to_end(&mut found)?;
+        held.insert(name, found);
+    }
+    let expected = BTreeMap::from([
+        ("Kopie/EG.pdf".to_owned(), bytes.clone()),
+        ("Pläne/EG.pdf".to_owned(), bytes.clone()),
+        ("Text/Bericht.docx".to_owned(), b"PK\x03\x04 a word file".to_vec()),
+    ]);
+    assert_eq!(held, expected, "a ZIP holds the named files under the named paths");
+    let foreign = Uuid::new_v4();
+    world.upload(OTHER_ORG, foreign, "application/pdf", bytes.clone()).await?;
+    let (status, error) = world
+        .refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "a.pdf" }, { "file": foreign, "path": "b.pdf" }] })))
+        .await?;
+    assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "a ZIP holds only files of the calling organisation");
+    let (status, error) = world.refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "../a.pdf" }] }))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
+
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key_only_in_memory() -> Fallible<()> {
+    let world = World::open().await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let run = Uuid::new_v4().simple().to_string();
+    let scope = format!("proj_{run}");
+    let declared = |file: Uuid| json!({ "file": file, "scope": scope, "name": "Baubeschreibung.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
+
+    let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
+    world.upload(ORG, file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.ask(Method::PUT, &format!("/v1/documents/{document}")).json(&declared(file)).send().await?.error_for_status()?;
+    world.settled(ORG, document, "searchable").await?;
+    let platform_calls: BTreeSet<String> = world.outside.asked().into_iter().map(|(_, _, generation)| generation).collect();
+    assert!(platform_calls.len() >= 4, "a decision, a description, the document and the embeddings were asked: {platform_calls:?}");
+    let booked = |org: &str| -> BTreeMap<String, Vec<Value>> {
+        let mut booked: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        for batch in world.outside.posted().into_iter().filter(|batch| batch.get("organizationId") == Some(&json!(org))) {
+            for event in batch.get("events").and_then(Value::as_array).cloned().unwrap_or_default() {
+                let generation = event.get("generationId").and_then(Value::as_str).unwrap_or_default().to_owned();
+                booked.entry(generation).or_default().push(json!({ "jobId": batch.get("jobId"), "activity": batch.get("activity"), "event": event }));
+            }
+        }
+        booked
+    };
+    world
+        .until("every model call is booked after the first post was refused", async || {
+            Ok(world.outside.posted().len() >= 2 && booked(ORG).keys().cloned().collect::<BTreeSet<_>>() == platform_calls)
+        })
+        .await?;
+    let repeated = booked(ORG).values().filter(|posts| posts.len() > 1).count();
+    assert!(repeated > 0, "the refused post was posted again");
+    for (generation, posts) in booked(ORG) {
+        assert!(posts.windows(2).all(|pair| pair.first() == pair.get(1)), "a repeat carries the same event: {generation}");
+        let first = posts.first().ok_or("no post")?;
+        assert_eq!((first.get("jobId"), first.get("activity")), (Some(&json!(document.to_string())), Some(&json!("ingest"))));
+        assert_eq!(first.pointer("/event/isByok"), Some(&json!(false)));
+    }
+    world
+        .until("nothing is left to book", async || Ok(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM files.spent").fetch_one(&world.database).await? == 0))
+        .await?;
+
+    let before = world.outside.asked().len();
+    let (own_file, own_document) = (Uuid::new_v4(), Uuid::new_v4());
+    world.upload(OWN_KEY_ORG, own_file, "application/pdf", pdf_of(&PAGES)).await?;
+    world.ask_as(OWN_KEY_ORG, Method::PUT, &format!("/v1/documents/{own_document}")).json(&declared(own_file)).send().await?.error_for_status()?;
+    world.settled(OWN_KEY_ORG, own_document, "searchable").await?;
+    let asked: Vec<(String, String, String)> = world.outside.asked().into_iter().skip(before).collect();
+    let by = |route: &str| asked.iter().filter(|(asked, _, _)| asked == route).map(|(_, shown, _)| shown.clone()).collect::<Vec<_>>();
+    assert!(!by("office").is_empty(), "the office's provider is asked: {asked:?}");
+    assert!(by("office").iter().all(|shown| *shown == format!("Bearer {OFFICE_KEY}")), "with the office's key: {asked:?}");
+    assert!(by("platform").is_empty() && by("decisions").is_empty(), "no reading call goes to the platform's provider: {asked:?}");
+    assert!(by("embeddings").iter().all(|shown| *shown == format!("Bearer {PLATFORM_KEY}")), "embedding stays on the platform's key: {asked:?}");
+    let own_calls: BTreeSet<String> = asked.iter().map(|(_, _, generation)| generation.clone()).collect();
+    world.until("the office's calls are booked", async || Ok(booked(OWN_KEY_ORG).keys().cloned().collect::<BTreeSet<_>>() == own_calls)).await?;
+    for (route, _, generation) in &asked {
+        let posts = booked(OWN_KEY_ORG).remove(generation).unwrap_or_default();
+        let first = posts.first().ok_or("not booked")?;
+        assert_eq!(first.pointer("/event/isByok"), Some(&json!(route == "office")), "{route} {generation}");
+    }
+
+    let mut written = std::fs::read_to_string(&world.log)?;
+    for table in sqlx::query_scalar::<_, String>("SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'files'")
+        .fetch_all(&world.database)
+        .await?
+    {
+        let rows: Option<String> =
+            sqlx::query_scalar(AssertSqlSafe(format!("SELECT string_agg(t::text, ' ') FROM files.\"{table}\" t"))).fetch_one(&world.database).await?;
+        written.push_str(&rows.unwrap_or_default());
+    }
+    for key in world.objects().await? {
+        written.push_str(&String::from_utf8_lossy(&world.http.get(format!("{}/{key}", world.bucket_at)).send().await?.bytes().await?));
+    }
+    let shown = Filter::must([Condition::matches("document_id", own_document.to_string())]);
+    let points = qdrant.scroll(ScrollPointsBuilder::new(Collection::Office.alias()).filter(shown).limit(100).with_payload(true)).await?;
+    assert!(!points.result.is_empty());
+    written.push_str(&format!("{:?}", points.result));
+    written.push_str(&serde_json::to_string(&world.outside.posted())?);
+    written.push_str(&serde_json::to_string(&world.outside.told.lock().map(|told| told.clone()).unwrap_or_default())?);
+    assert!(written.contains("Baubeschreibung") && written.contains(&own_document.to_string()), "what was searched is what the service wrote");
+    assert!(!written.contains(OFFICE_KEY), "the office's key is in no log, table, object, index entry, booking or told change");
+    assert!(world.outside.keys_asked.load(Ordering::SeqCst) >= 2, "the key is pulled when a read starts");
+
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
+    for alias in qdrant.list_aliases().await?.aliases {
+        if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
+            qdrant.delete_collection(alias.collection_name).await?;
+        }
+    }
+    Ok(())
+}

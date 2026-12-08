@@ -347,10 +347,36 @@
                 "pdf"
               ]
             }
+          },
+          {
+            "name": "range",
+            "in": "header",
+            "description": "one range of bytes, e.g. bytes=0-1023",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "206": {
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -2662,7 +2688,8 @@
           "store_unreachable",
           "index_unreachable",
           "provider_busy",
-          "provider_refused_payment"
+          "provider_refused_payment",
+          "converter_unreachable"
         ]
       },
       "Wanted": {
