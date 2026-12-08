@@ -246,7 +246,7 @@ fn pieces(turn: i16, row: Vec<Local>, into: Cut, out: &mut Vec<Fragment>) {
             continue;
         }
         let open = piece.get_or_insert_with(|| Piece::start(u));
-        if let Some(raised) = Some(&*open).filter(|_| into == Cut::Figures).and_then(|open| open.raises(&glyph, v)) {
+        if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten() {
             open.text.push(raised);
             open.end = open.end.max(u + glyph.advance);
             open.last = Some((glyph.text, u));
