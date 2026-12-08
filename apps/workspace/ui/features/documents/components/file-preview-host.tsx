@@ -252,6 +252,7 @@ export function FilePreviewHost({
           projectName={context.projectName}
           canManage={context.canManage}
           scope={context.scope}
+          shelf={context.shelf}
           canCollaborate={context.canCollaborate}
           lifecyclePermissions={context.lifecyclePermissions}
           viewerUserId={context.viewerUserId}

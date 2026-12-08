@@ -25,6 +25,8 @@ _MAX_PROBED_COLLECTIONS = 8
 
 _DOCUMENT_SHELVES = frozenset({Shelf.PROJECT, Shelf.OFFICE_SHELF, Shelf.SESSION})
 
+_PROBED_SHELVES = _DOCUMENT_SHELVES | {Shelf.PERSONAL}
+
 
 def is_uuid(value: str) -> bool:
     return bool(_UUID.match(value.strip()))
@@ -175,6 +177,6 @@ def probe_collections() -> list[str]:
     collections = [
         entry.collection
         for entry in entries
-        if getattr(entry, "collection", None) and parse_shelf(getattr(entry, "shelf", None)) in _DOCUMENT_SHELVES
+        if getattr(entry, "collection", None) and parse_shelf(getattr(entry, "shelf", None)) in _PROBED_SHELVES
     ]
     return list(dict.fromkeys(collections))[:_MAX_PROBED_COLLECTIONS]

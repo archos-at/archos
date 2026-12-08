@@ -5,6 +5,7 @@ import logging
 from collections.abc import Iterable
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Any
 
 from agent.common.source_kinds import canonical_shelf_value
@@ -48,9 +49,29 @@ async def _readable_rows(search_config: Any) -> list[FileRow]:
     bound = get_turn_documents()
     if bound:
         return file_rows(bound)
+    return await _listed(without_restricted(_scope_entries(search_config)))
+
+
+async def personal_shelf_rows(search_config: Any) -> list[FileRow] | None:
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
+    from agent.knowledge.restricted_use import current_restricted_use
+    from agent.knowledge.restricted_use import note_collections_read
+
+    use = current_restricted_use()
+    entries = [
+        entry
+        for entry in _scope_entries(search_config)
+        if is_personal_shelf_collection(entry.collection) and use is not None and use.allows(entry.collection)
+    ]
+    if not entries:
+        return None
+    note_collections_read(entry.collection for entry in entries)
+    return [replace(row, shelf="personal") for row in await _listed(entries)]
+
+
+async def _listed(entries: Sequence[Any]) -> list[FileRow]:
     from agent.knowledge import get_available_documents_async
 
-    entries = without_restricted(_scope_entries(search_config))
     listings = await asyncio.gather(
         *(get_available_documents_async(entry.collection) for entry in entries), return_exceptions=True
     )
@@ -72,13 +93,18 @@ class TurnRows:
     allowed: frozenset[str] | None = None
 
 
-def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:
+def turn_shelves() -> frozenset[str] | None:
     try:
         from agent.common.focus_file import get_turn_shelves
 
         allowed = get_turn_shelves()
     except Exception:  # noqa: BLE001 — no turn intent is a valid standalone run
-        allowed = None
+        return None
+    return frozenset(allowed) if allowed else None
+
+
+def restrict_rows_to_turn(rows: Sequence[FileRow]) -> TurnRows:
+    allowed = turn_shelves()
     if not allowed:
         return TurnRows(list(rows), USER_SHELVES)
     kept = [row for row in rows if row.shelf is None or row.shelf in allowed]
@@ -97,3 +123,9 @@ def shelf_restricted_message(shelf: str, allowed: Iterable[str]) -> str:
         f"The user's current selection limits this question to {where}, so {_SHELF_LABELS.get(shelf, shelf)} "
         "is not listed here. That says nothing about what lies there; only the user changes the selection."
     )
+
+
+PERSONAL_SHELF_CLOSED = (
+    "Meine Ablage is not read in this conversation: it is the user's own shelf, drawn on only in their own "
+    "chats outside a project. That says nothing about what lies there."
+)

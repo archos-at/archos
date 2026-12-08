@@ -187,7 +187,7 @@ are in the Ablage.
 
 ### When an upload is refused
 
-Files are validated before anything leaves the browser: type, individual size, the batch's total size, and duplicates (both within one selection and against what is already there). A rejection names the reason in the language the interface is in — the validator itself is a pure module and keeps an English fallback for callers with no dictionary, but nothing user-facing renders it any more.
+Files are validated before anything leaves the browser: type, individual size, the batch's total size, and the same name twice in one selection. A name already there is no refusal: it becomes the next Fassung (below). A rejection names the reason in the language the interface is in — the validator itself is a pure module and keeps an English fallback for callers with no dictionary, but nothing user-facing renders it any more.
 
 A partially rejected batch still uploads: the valid files go, and the panel says how many were skipped and why.
 
@@ -221,8 +221,7 @@ The total stored per organization is bounded separately by the storage quota.
 Additional limits:
 - **Chat-session attachments** also have a total: all files on one chat together may not exceed the deployment default (100 MB), or the organization's per-file limit when that is higher, so one admissible file always fits.
 - **Chat-session attachments**: `FILE_UPLOAD_MAX_FILE_COUNT` (default: **10 files**) caps how many files one chat session can hold. A project's Ablage and the Bürobibliothek are **not** under this cap — they are bounded by the organization's storage quota.
-- **Duplicate filenames** within a session are rejected
-- Files already tracked in the current session are skipped on re-upload
+- **The same name twice in one selection** is refused; a name the chat already holds replaces that file and counts once toward these limits
 - **A question asked while an attachment is still being read waits for it.**
   Indexing a file takes a few seconds after the upload finishes. If you send a
   question in that window, the turn holds for up to twenty seconds (the status
@@ -452,9 +451,9 @@ last. The database enforces one live document per name and folder, so two upload
 racing each other cannot create the duplicate either. The same name in another
 folder is another document, and uploading it there changes nothing here.
 
-The browser-side duplicate warning above is a convenience and is per-browser: it
-is remembered locally, so it does not appear in a different browser or a private
-window. The replacement rule is enforced on the server and does not depend on it.
+The replacement rule is enforced on the server; the browser refuses only the same
+name twice in one selection, which could otherwise not say which of the two is
+the newer Fassung.
 
 ---
 

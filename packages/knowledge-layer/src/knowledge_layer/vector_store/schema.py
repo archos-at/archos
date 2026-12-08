@@ -9,6 +9,7 @@ from qdrant_client import models
 
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import OFFICE_SHELF_COLLECTION_PREFIXES
+from agent.common.source_kinds import PERSONAL_SHELF_COLLECTION_PREFIX
 from agent.knowledge.base import READING_ORDER
 
 from .config import replication_factor
@@ -210,7 +211,7 @@ TEXT_FIELDS: tuple[str, ...] = (TEXT_FIELD, TEXT_STEM_FIELD)
 
 INDEXED_FIELDS = frozenset(KEYWORD_FIELDS + INTEGER_FIELDS + DATETIME_FIELDS + BOOL_FIELDS + TEXT_FIELDS)
 
-TENANT_PREFIXES = (*OFFICE_SHELF_COLLECTION_PREFIXES, "proj_", "s_")
+TENANT_PREFIXES = (*OFFICE_SHELF_COLLECTION_PREFIXES, PERSONAL_SHELF_COLLECTION_PREFIX, "proj_", "s_")
 
 BASE_CORPUS_SCOPE = BASE_CORPUS_COLLECTION
 
