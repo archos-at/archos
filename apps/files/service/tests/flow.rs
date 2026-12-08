@@ -177,6 +177,7 @@ impl World {
         let control = PgPool::connect(&control_url).await?;
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
         let http = Client::new();
+        forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
         http.put(&bucket_at).send().await?.error_for_status()?;
@@ -349,6 +350,23 @@ async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
         if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
             qdrant.delete_collection(alias.collection_name).await?;
         }
+    }
+    Ok(())
+}
+
+fn named<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
+    let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+    xml.split(open.as_str()).skip(1).filter_map(|rest| rest.split_once(close.as_str()).map(|(name, _)| name)).collect()
+}
+
+async fn forget_buckets(http: &Client, endpoint: &str) -> Fallible<()> {
+    let buckets = http.get(endpoint).send().await?.error_for_status()?.text().await?;
+    for bucket in named(&buckets, "Name").into_iter().filter(|bucket| bucket.starts_with("flow-")) {
+        let objects = http.get(format!("{endpoint}/{bucket}?list-type=2")).send().await?.error_for_status()?.text().await?;
+        for key in named(&objects, "Key") {
+            http.delete(format!("{endpoint}/{bucket}/{key}")).send().await?.error_for_status()?;
+        }
+        http.delete(format!("{endpoint}/{bucket}")).send().await?.error_for_status()?;
     }
     Ok(())
 }
