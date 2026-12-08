@@ -5,12 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/files/client', () => ({ files: { states: vi.fn() } }))
 vi.mock('@/lib/files/changes', () => ({ applyFilesStates: vi.fn() }))
+vi.mock('./repository/reconcile', () => ({ rememberReading: vi.fn().mockResolvedValue(true) }))
 
 import { applyFilesStates, type AppliedFilesDocument } from '@/lib/files/changes'
 import { files } from '@/lib/files/client'
 import { documentFacts, filesDocument, learned, searchable } from '@/lib/files/files-document.fixtures'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { reconcileDocumentStatuses } from './reconcile-status'
+import { rememberReading } from './repository/reconcile'
 
 const ORG = 'org-1'
 
@@ -107,5 +109,29 @@ describe('reconcileDocumentStatuses', () => {
     await reconcileDocumentStatuses(rows, ORG, 'sweep')
 
     expect(vi.mocked(files.states).mock.calls.map(([, ids]) => ids.length)).toEqual([200, 200, 50])
+  })
+
+  it('answers a settled row from the reading kept on it, without asking the service, also while it is down', async () => {
+    vi.mocked(files.states).mockRejectedValue(new Error('file service unreachable'))
+    const kept = { id: 'doc-kept', status: 'completed', metadata: { filesReading: { summary: 'Einreichplan Erdgeschoss', pageCount: 3 } } }
+
+    const rows = await reconcileDocumentStatuses([kept, { id: 'doc-failed', status: 'failed', metadata: {} }], ORG, 'read')
+
+    expect(files.states).not.toHaveBeenCalled()
+    expect(rows).toEqual([
+      { ...kept, summary: 'Einreichplan Erdgeschoss', pageCount: 3, inFlight: null },
+      { id: 'doc-failed', status: 'failed', metadata: {}, inFlight: null },
+    ])
+  })
+
+  it('asks once about a completed row that keeps no reading yet, and keeps the reading it is told on the row', async () => {
+    const read = filesDocument('doc-old', searchable({ learned: learned(documentFacts('Baubeschreibung', 'Bescheid')) }), { revision: 7 })
+    vi.mocked(files.states).mockResolvedValue([read])
+
+    const rows = await reconcileDocumentStatuses([{ id: 'doc-old', status: 'completed', metadata: {} }], ORG, 'read')
+
+    expect(files.states).toHaveBeenCalledWith(ORG, ['doc-old'])
+    expect(rememberReading).toHaveBeenCalledWith(ORG, 'doc-old', 7, expect.objectContaining({ summary: 'Baubeschreibung' }))
+    expect(rows[0]).toMatchObject({ summary: 'Baubeschreibung' })
   })
 })

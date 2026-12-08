@@ -8,7 +8,7 @@ import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { auditedQuarantineReasons } from '@/lib/upload-screening/quarantine'
 import { documentVisibleTo, heldAtRest, internalRead } from '../visibility'
-import type { FilesStateChange } from '@/lib/files/state-mapping'
+import { READING_KEY, type FilesStateChange } from '@/lib/files/state-mapping'
 
 export const dispatchedHash = sql<string | null>`${documents.metadata} ->> 'ingestContentHash'`
 
@@ -102,6 +102,31 @@ export async function applyFilesState(
       return { before, after }
     }),
   )
+}
+
+export async function rememberReading(
+  organizationId: string,
+  documentId: string,
+  revision: number,
+  reading: Record<string, unknown>,
+): Promise<boolean> {
+  const db = getDb()
+  const remembered = await withTenant({ organizationId }, () =>
+    db
+      .update(documents)
+      .set({ metadata: sql`jsonb_set(coalesce(${documents.metadata}, '{}'::jsonb), ${'{' + READING_KEY + '}'}::text[], ${JSON.stringify(reading)}::jsonb)` })
+      .where(
+        and(
+          eq(documents.id, documentId),
+          eq(documents.organizationId, organizationId),
+          eq(documents.filesRevision, revision),
+          eq(documents.status, 'completed'),
+          documentVisibleTo(internalRead('ingest')),
+        ),
+      )
+      .returning({ id: documents.id }),
+  )
+  return remembered.length > 0
 }
 
 export async function markScreeningReleased(

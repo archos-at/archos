@@ -323,6 +323,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: 'The file service push names documents, not organizations: which organization each belongs to, so each is reconciled in its own. Ids only.',
   },
+  'lib/documents/repository/reconcile.ts#rememberReading': {
+    makes: ['internal:ingest'],
+    why: 'A listing keeps on a completed row the reading the file service just told for the revision the row already holds, so later listings need not ask (no person).',
+  },
   'lib/documents/repository/reconcile.ts#applyFilesState': {
     makes: ['internal:ingest'],
     why: 'Writes the state the file service reports onto its row, held ones included, under a row lock and the revision guard. Nothing to a person.',

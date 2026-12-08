@@ -32,6 +32,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let applyFilesState: typeof import('./reconcile').applyFilesState
+  let rememberReading: typeof import('./reconcile').rememberReading
   let changeOf: typeof import('@/lib/files/state-mapping').changeOf
   let readingSettled: typeof import('@/lib/files/reading-settled')
 
@@ -78,6 +79,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     applyFilesState = (await import('./reconcile')).applyFilesState
+    rememberReading = (await import('./reconcile')).rememberReading
     changeOf = (await import('@/lib/files/state-mapping')).changeOf
     readingSettled = await import('@/lib/files/reading-settled')
   })
@@ -158,5 +160,17 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
 
     expect(await stateOf(id)).toMatchObject({ status: 'completed', files_revision: 3 })
     expect(await queuedFor(id)).toEqual([readingSettled.readingSettledJobId(id, 3)])
+  })
+
+  it('keeps a reading only on a completed row still at the revision it was told for', async () => {
+    const id = await insertDocument('g.pdf', 'pending')
+    await apply(ORG, filesDocument(id, searchable(), { revision: 4 }))
+
+    expect(await rememberReading(ORG, id, 3, { summary: 'older' })).toBe(false)
+    expect(await rememberReading(OTHER_ORG, id, 4, { summary: 'elsewhere' })).toBe(false)
+    expect(await rememberReading(ORG, id, 4, { summary: 'Einreichplan' })).toBe(true)
+
+    const rows = await inTenant(ORG, () => db.execute<{ reading: unknown; file: unknown }>(sql`SELECT metadata->'filesReading' AS reading, metadata->'filesFile' AS file FROM documents WHERE id = ${id}::uuid`))
+    expect(Array.from(rows)[0]).toEqual({ reading: { summary: 'Einreichplan' }, file: FILE_ID })
   })
 })

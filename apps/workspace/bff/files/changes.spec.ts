@@ -12,7 +12,7 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { applyFilesState } from '../documents/repository/reconcile'
 import { queueReadingSettled } from './reading-settled'
 import { applyEachFilesState, applyFilesStates } from './changes'
-import { filesDocument, searchable } from './files-document.fixtures'
+import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 
 describe('applyFilesStates', () => {
   it('queues what follows a settled reading in the transaction that settles the row, and nothing for a document still read', async () => {
@@ -44,5 +44,26 @@ describe('applyEachFilesState', () => {
 
     expect(applied.map(({ told }) => told.id)).toEqual(['doc-1', 'doc-2'])
     expect(refused).toEqual(['doc-broken'])
+  })
+
+  it('keeps the reading on a row it completes and drops it from a row it fails', async () => {
+    const changes: Array<Record<string, unknown> | undefined> = []
+    vi.mocked(applyFilesState).mockImplementation(async (_organizationId, documentId, _revision, decide) => {
+      const row = makeDocument({ id: documentId, status: 'processing', metadata: { filesFile: 'file-1', filesReading: { summary: 'old' } } })
+      changes.push(decide(row)?.metadata)
+      return null
+    })
+
+    await applyEachFilesState(
+      'org_1',
+      [
+        filesDocument('doc-read', searchable({ learned: learned(documentFacts('Einreichplan', 'Grundriss')) }), { file: 'file-1' }),
+        filesDocument('doc-failed', { state: 'failed', reason: 'encrypted', read_again: false }, { file: 'file-1' }),
+      ],
+      'push'
+    )
+
+    expect(changes[0]).toMatchObject({ filesReading: expect.objectContaining({ summary: 'Einreichplan' }) })
+    expect(changes[1]).not.toHaveProperty('filesReading')
   })
 })

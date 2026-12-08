@@ -9,6 +9,7 @@ export const DECLARED_ROUND_KEY = 'filesRound'
 export const READ_KEY = 'filesRead'
 export const DECLARED_HASH_KEY = 'ingestContentHash'
 export const DECLARED_AT_KEY = 'filesReadDeclaredAt'
+export const READING_KEY = 'filesReading'
 const BACKGROUND_JOB_KEY = 'bffJobId'
 
 export interface FailureFacts {

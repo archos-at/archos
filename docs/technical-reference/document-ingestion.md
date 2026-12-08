@@ -211,7 +211,11 @@ A state is applied to a row only when its `revision` is larger than the one the
 row last took (`documents.files_revision`) and its `file` is the one the row
 declared. The same three paths apply a state the same way: the push, the answer
 to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
-`files.states` when a list or a status is read).
+`files.states` when a list or a status is read, about rows still in flight only).
+A `completed` row keeps what reading learned (summary, page count, tags, dossier,
+coverage) in `metadata.filesReading`, written with the state, so a list answers
+settled rows from the row and needs no service; a `completed` row from before that
+key is asked once and the answer is kept on it (`rememberReading`).
 
 | Service state | Row status |
 |---|---|
@@ -259,7 +263,7 @@ every five seconds, then once a minute.
 
 **Document status**: `GET /api/documents/{id}/status`
 (`getDocumentStatus` in `bff/documents/document-details.ts`) reads the row,
-asking the service for its state first, and answers the status, the error, the
+asking the service for its state while it is in flight, and answers the status, the error, the
 quarantine verdict and what reading learned (summary, page and passage counts,
 content types, tags). The open file preview polls it while the status can still
 change.

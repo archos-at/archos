@@ -2,6 +2,8 @@ import 'server-only'
 import type { SettledBy } from '@/lib/analytics/ingest-events'
 import type { Document } from '@/lib/db/schema/documents'
 import { applyFilesStates } from '@/lib/files/changes'
+import { READING_KEY } from '@/lib/files/state-mapping'
+import { rememberReading } from './repository/reconcile'
 import { filesStatesOf } from '@/lib/files/states'
 import { isSearchable, metadataOfLearned } from '@/lib/files/learned'
 import type { FilesDocument } from '@/lib/files-contract.generated'
@@ -53,23 +55,52 @@ function mirrored<T extends ReconcilableDocument>(row: T, updated: Document | un
   return { ...row, ...patch }
 }
 
+function readingOf(row: ReconcilableDocument): DocumentMetadata | null {
+  const metadata = (row as { metadata?: unknown }).metadata
+  const reading = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>)[READING_KEY] : undefined
+  return reading && typeof reading === 'object' && !Array.isArray(reading) ? (reading as DocumentMetadata) : null
+}
+
+function knownWithoutAsking(row: ReconcilableDocument): boolean {
+  if (IN_FLIGHT_DOCUMENT_STATUSES.has(row.status)) return false
+  return row.status !== 'completed' || readingOf(row) !== null
+}
+
+async function rememberReadingsOf(organizationId: string, rows: readonly ReconcilableDocument[], reconciled: Reconciled): Promise<void> {
+  const unremembered = rows.flatMap((row) => {
+    const told = reconciled.told.get(row.id)
+    if (!told || !isSearchable(told) || row.status !== 'completed' || readingOf(row) || reconciled.updated.has(row.id)) return []
+    return [{ id: row.id, revision: told.revision, reading: { ...metadataOfLearned(told) } }]
+  })
+  await Promise.all(
+    unremembered.map(({ id, revision, reading }) =>
+      rememberReading(organizationId, id, revision, reading).catch((error: unknown) =>
+        console.warn(`[files] the reading of ${id} was not kept on its row; the next read asks again`, error)
+      )
+    )
+  )
+}
+
 export async function reconcileDocumentStatuses<T extends ReconcilableDocument>(
   rows: T[],
   organizationId: string,
   settledBy: SettledBy
 ): Promise<Array<T & DocumentMetadata>> {
   if (rows.length === 0) return []
-  let reconciled: Reconciled
-  try {
-    reconciled = await reconcileWithFiles(organizationId, rows.map((row) => row.id), settledBy)
-  } catch (error) {
-    console.warn('[files] the file service could not be asked about the state of documents:', error)
-    return rows.map((row) => ({ ...row, inFlight: null }))
+  const asked = rows.filter((row) => !knownWithoutAsking(row))
+  let reconciled: Reconciled = { told: new Map(), updated: new Map() }
+  if (asked.length > 0) {
+    try {
+      reconciled = await reconcileWithFiles(organizationId, asked.map((row) => row.id), settledBy)
+      await rememberReadingsOf(organizationId, asked, reconciled)
+    } catch (error) {
+      console.warn('[files] the file service could not be asked about the state of documents:', error)
+    }
   }
   return rows.map((row) => {
     const told = reconciled.told.get(row.id)
-    const meta = told && isSearchable(told) ? metadataOfLearned(told) : {}
     const now = mirrored(row, reconciled.updated.get(row.id))
+    const meta = told && isSearchable(told) ? metadataOfLearned(told) : now.status === 'completed' ? (readingOf(now) ?? {}) : {}
     return { ...now, ...meta, inFlight: told && IN_FLIGHT_DOCUMENT_STATUSES.has(now.status) ? inFlightOf(told) : null }
   })
 }

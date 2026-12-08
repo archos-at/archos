@@ -9,12 +9,20 @@ import { onDocumentsSettled } from '../upload-batches/settle'
 import type { FilesDocument } from '../files-contract.generated'
 import { isSearchable, metadataOfLearned } from './learned'
 import { queueReadingSettled } from './reading-settled'
-import { changeOf } from './state-mapping'
+import { READING_KEY, changeOf, type FilesStateChange } from './state-mapping'
 
 export interface AppliedFilesDocument {
   before: Document
   after: Document
   told: FilesDocument
+}
+
+function withReading(change: FilesStateChange | null, document: FilesDocument): FilesStateChange | null {
+  if (!change) return null
+  const metadata = { ...change.metadata }
+  if (change.status === 'completed' && isSearchable(document)) metadata[READING_KEY] = metadataOfLearned(document)
+  else delete metadata[READING_KEY]
+  return { ...change, metadata }
 }
 
 export interface AppliedEach {
@@ -33,7 +41,7 @@ export async function applyEachFilesState(
         organizationId,
         document.id,
         document.revision,
-        (row) => changeOf(row, document),
+        (row) => withReading(changeOf(row, document), document),
         (after, tx) => (after.status === 'completed' && isSearchable(document) ? queueReadingSettled(organizationId, document.id, document.revision, tx) : Promise.resolve())
       )
     )
