@@ -1185,6 +1185,18 @@ describe('runReindexSlice', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
+  it('declares the documents of a page in one call', async () => {
+    vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf'), listRow('doc-2', 'old.pdf')], nextCursor: null })
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => makeDocument({ id, filename: `${id}.pdf`, status: 'completed' as const }))
+    vi.mocked(declareDocuments).mockResolvedValueOnce([declared('doc-2')])
+
+    const result = await runReindexSlice(session, sliceState())
+
+    expect(declareDocuments).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(declareDocuments).mock.calls[0][1]).toEqual(expect.arrayContaining(['doc-1', 'doc-2']))
+    expect(result.payload.counts).toEqual({ queued: 1, skipped: 1, failed: 0, failedNames: [] })
+  })
+
   it('counts a document the declaration left out as skipped', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(

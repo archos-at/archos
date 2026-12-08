@@ -18,7 +18,7 @@ export interface ReindexProjectResult {
   jobId: string
 }
 
-export const REINDEX_SLICE_DOCUMENTS = 25
+export const REINDEX_SLICE_DOCUMENTS = 200
 
 export const REINDEX_CONCURRENCY = 4
 
@@ -61,14 +61,9 @@ export async function reindexProject(
   return { projectId, jobId }
 }
 
-async function redispatchForReindex(
-  session: AuthorizedSession,
-  row: DocumentListRow
-): Promise<'queued' | 'skipped'> {
+async function readAgainAllowed(session: AuthorizedSession, row: DocumentListRow): Promise<boolean> {
   const doc = await getAccessibleDocument(session, row.id, 'write')
-  if (IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) || doc.status === 'quarantined') return 'skipped'
-  const declared = await declareDocuments(session.organizationId, [doc.id], { readAgain: true, priority: 'bulk' })
-  return declared.length > 0 ? 'queued' : 'skipped'
+  return !IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) && doc.status !== 'quarantined'
 }
 
 export async function runReindexSlice(
@@ -91,22 +86,30 @@ export async function runReindexSlice(
   })
 
   const counts: JobCounts = { ...payload.counts, failedNames: [...payload.counts.failedNames] }
+  const allowed: DocumentListRow[] = []
   await forEachBounded(rows, REINDEX_CONCURRENCY, async (row) => {
     try {
-      const outcome = await redispatchForReindex(session, row)
-      counts[outcome] += 1
+      if (await readAgainAllowed(session, row)) allowed.push(row)
+      else counts.skipped += 1
     } catch (error) {
-      if (error instanceof NotFoundError || error instanceof ForbiddenError) {
-        counts.skipped += 1
-        return
-      }
-      recordJobFailure(counts, documentDisplayName(row))
+      if (error instanceof NotFoundError || error instanceof ForbiddenError) counts.skipped += 1
+      else recordJobFailure(counts, documentDisplayName(row))
     }
   })
+  if (allowed.length > 0) await declareAll(session.organizationId, allowed, counts)
 
   const next = { ...payload, cursor: nextCursor, counts }
   if (!nextCursor) logReindexSummary(next)
   return { done: !nextCursor, payload: next }
+}
+
+async function declareAll(organizationId: string, rows: readonly DocumentListRow[], counts: JobCounts): Promise<void> {
+  try {
+    const declared = new Set((await declareDocuments(organizationId, rows.map((row) => row.id), { readAgain: true, priority: 'bulk' })).map((document) => document.id))
+    for (const row of rows) counts[declared.has(row.id) ? 'queued' : 'skipped'] += 1
+  } catch {
+    for (const row of rows) recordJobFailure(counts, documentDisplayName(row))
+  }
 }
 
 function logReindexSummary(payload: ReindexProjectPayload): void {
