@@ -30,6 +30,13 @@ describe('links on door answers', () => {
     })
   })
 
+  it('opens a Meine Ablage document on Meine Ablage, never on the office shelf', () => {
+    const page = { documents: [{ id: 'd1', collectionName: 'personal_org_1__user_1' }], nextCursor: null }
+    expect(link('document-list', page, { query: { scope: 'personal' } })).toMatchObject({
+      documents: [{ url: `${ORIGIN}/app/personal-shelf?doc=d1` }],
+    })
+  })
+
   it('opens document-get’s document in the project the answer names', () => {
     expect(link('document-get', { document: { id: 'd1', projectId: 'p1' } }, { params: { id: 'd1' } })).toEqual({
       document: { id: 'd1', projectId: 'p1', url: `${ORIGIN}/app/projects/p1/files?doc=d1` },

@@ -43,6 +43,12 @@ describe('a document deep link to a mark', () => {
     )
   })
 
+  it('opens a Meine Ablage document on Meine Ablage', () => {
+    expect(link('doc-1', { collectionName: 'personal_org_1__user_1', markId: 'ann-1' })).toBe(
+      '/app/personal-shelf?doc=doc-1&review=1&mark=ann-1',
+    )
+  })
+
   it('does the same for a Bürobibliothek document', () => {
     expect(link('doc-1', { markId: 'ann-1' })).toBe('/app/office-shelf?doc=doc-1&review=1&mark=ann-1')
   })
