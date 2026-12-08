@@ -8,6 +8,8 @@ from typing import Any
 
 from agent.common.message_utils import response_text
 
+from . import timing
+
 logger = logging.getLogger(__name__)
 
 _SYSTEM_PROMPT = (
@@ -168,37 +170,77 @@ async def rerank_chunks(
 ) -> list[Any]:
     if not chunks or not query:
         return chunks
-
     if cross_encoder is not None:
-        try:
-            ranked = await cross_encoder.rerank(query, chunks, top_n=top_n)
-            if ranked:
-                logger.info("Cross-encoder reranked %d candidate(s)", len(chunks))
-                return _trim(ranked, top_n)
-            logger.info("Cross-encoder returned no ranking; falling back to the LLM judge")
-        except Exception as e:
-            logger.warning(
-                "Cross-encoder reranking failed (%s: %s); falling back to the LLM judge", type(e).__name__, e
-            )
-
+        fallback = "llm" if llm is not None else "retrieval_order"
+        ranked = await _cross_encoded(cross_encoder, query, chunks, top_n, fallback)
+        if ranked:
+            return _trim(ranked, top_n)
     if llm is None:
         return _trim(chunks, top_n)
+    prompt = _build_user_prompt(query, chunks, max_doc_chars)
+    with timing.search_step(
+        "search.rerank_llm",
+        candidates=len(chunks),
+        prompt_chars=len(prompt),
+        after_cross_encoder=cross_encoder is not None,
+    ) as out:
+        scores = await _judge_scores(llm, prompt, len(chunks), timeout_seconds, out)
+        if scores is None:
+            return _trim(chunks, top_n)
+        out["scored"] = len(scores)
+        logger.info("LLM judge reranked %d candidate(s) (%d scored)", len(chunks), len(scores))
+        return _trim(_ranked_order(chunks, scores), top_n)
 
+
+async def _cross_encoded(
+    cross_encoder: Any, query: str, chunks: list[Any], top_n: int | None, fallback: str
+) -> list[Any] | None:
+    with timing.search_step(
+        "search.cross_encoder",
+        provider=getattr(cross_encoder, "provider", None),
+        model=getattr(cross_encoder, "model", None),
+        candidates=len(chunks),
+        top_n=top_n,
+        timeout_s=getattr(cross_encoder, "timeout_seconds", None),
+    ) as out:
+        ranked = await _cross_encoder_attempt(cross_encoder, query, chunks, top_n, out)
+        if ranked:
+            out["ranked"] = True
+            logger.info("Cross-encoder reranked %d candidate(s)", len(chunks))
+            return ranked
+        out.setdefault("reason", "no_ranking")
+        out["fallback"] = fallback
+        logger.info("Cross-encoder returned no ranking (%s); falling back to %s", out["reason"], fallback)
+        return None
+
+
+async def _cross_encoder_attempt(
+    cross_encoder: Any, query: str, chunks: list[Any], top_n: int | None, out: dict[str, Any]
+) -> list[Any] | None:
+    try:
+        return await cross_encoder.rerank(query, chunks, top_n=top_n)
+    except Exception as e:
+        out["reason"] = f"raised:{type(e).__name__}"
+        logger.warning("Cross-encoder reranking failed (%s: %s)", type(e).__name__, e)
+        return None
+
+
+async def _judge_scores(
+    llm: Any, prompt: str, count: int, timeout_seconds: float, out: dict[str, Any]
+) -> dict[int, float] | None:
     try:
         response = await asyncio.wait_for(
-            llm.ainvoke([("system", _SYSTEM_PROMPT), ("user", _build_user_prompt(query, chunks, max_doc_chars))]),
+            llm.ainvoke([("system", _SYSTEM_PROMPT), ("user", prompt)]),
             timeout=timeout_seconds,
         )
         raw = response_text(response)
         if not raw:
             raise ValueError("empty judge reply")
-
-        scores = _validated_scores(_parse_scores(raw), len(chunks))
-        if scores is None:
-            return _trim(chunks, top_n)
-
-        logger.info("LLM judge reranked %d candidate(s) (%d scored)", len(chunks), len(scores))
-        return _trim(_ranked_order(chunks, scores), top_n)
+        scores = _validated_scores(_parse_scores(raw), count)
     except Exception as e:
+        out["reason"] = f"error:{type(e).__name__}"
         logger.warning("LLM reranking failed (%s: %s), keeping original order", type(e).__name__, e)
-        return _trim(chunks, top_n)
+        return None
+    if scores is None:
+        out["reason"] = "unscored"
+    return scores

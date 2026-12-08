@@ -1,5 +1,6 @@
 import threading
 from collections.abc import Callable
+from typing import Literal
 
 from knowledge_layer.env import env_int
 
@@ -31,18 +32,23 @@ class QueryEmbeddingCache:
         self._inflight: dict[tuple[str, str], _InflightEmbedding] = {}
 
     def embed(self, key: tuple[str, str], compute: Callable[[], list[float]]) -> list[float]:
+        return self.embed_with_state(key, compute)[0]
+
+    def embed_with_state(
+        self, key: tuple[str, str], compute: Callable[[], list[float]]
+    ) -> tuple[list[float], Literal["hit", "joined", "miss"]]:
         with self._lock:
             cached = self._cache.get(key)
             if cached is not None:
                 self._order.remove(key)
                 self._order.append(key)
-                return cached
+                return cached, "hit"
             pending = self._inflight.get(key)
             if pending is None:
                 owned = self._inflight[key] = _InflightEmbedding()
         if pending is not None:
-            return pending.result()
-        return self._compute_as_owner(key, compute, owned)
+            return pending.result(), "joined"
+        return self._compute_as_owner(key, compute, owned), "miss"
 
     def seed(self, key: tuple[str, str], embedding: list[float]) -> None:
         with self._lock:

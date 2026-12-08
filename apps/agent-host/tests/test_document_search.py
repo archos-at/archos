@@ -624,8 +624,12 @@ async def test_the_workspace_search_is_one_retriever_observation_carrying_counts
         },
     )
 
-    assert [span.name for span in spans] == ["retrieve.workspace_search"]
-    attributes = dict(spans[0].attributes)
+    retrievers = [span for span in spans if span.name == "retrieve.workspace_search"]
+    assert len(retrievers) == 1
+    steps = [span for span in spans if span is not retrievers[0]]
+    assert {span.name for span in steps} == {"search.rank"}
+    assert all(span.parent.span_id == retrievers[0].context.span_id for span in steps)
+    attributes = dict(retrievers[0].attributes)
     assert attributes["langfuse.observation.type"] == "retriever"
     assert attributes["langfuse.trace.name"] == "workspace-search"
     assert attributes["langfuse.trace.metadata.prefilter"] == "document_ids"
@@ -634,7 +638,7 @@ async def test_the_workspace_search_is_one_retriever_observation_carrying_counts
     output = json.loads(attributes["langfuse.observation.output"])
     assert output["candidates"] == 3 and output["documents"] == 3 and output["below_meaning_floor"] == 0
     assert output["hits_per_collection"] == {"proj_a": 2, "proj_b": 1}
-    serialized = json.dumps(attributes, ensure_ascii=False)
+    serialized = json.dumps([dict(span.attributes) for span in spans], ensure_ascii=False)
     assert "Fluchtweg" not in serialized and "some content" not in serialized
 
 

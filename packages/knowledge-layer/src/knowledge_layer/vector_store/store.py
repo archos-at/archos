@@ -26,6 +26,7 @@ from .payload import ChunkRecord
 from .payload import build_payload
 from .payload import chunk_own_payload
 from .payload import point_id
+from .round_trips import TimedClient
 from .schema import ALIASES
 from .schema import BM25_MODEL
 from .schema import BM25_OPTIONS
@@ -491,13 +492,14 @@ _store_lock = threading.Lock()
 
 
 def make_client() -> QdrantClient:
-    return QdrantClient(
+    client = QdrantClient(
         url=qdrant_url(),
         api_key=qdrant_api_key(),
         timeout=REQUEST_TIMEOUT_SECONDS,
         cloud_inference=True,
         check_compatibility=False,
     )
+    return TimedClient(client)  # type: ignore[return-value]
 
 
 def get_store(identity: Mapping[str, str] | None = None) -> QdrantStore:

@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Request
+from knowledge_layer.search import search_step
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 from agent.knowledge.base import FUSED_SCORE_KEY
@@ -302,7 +303,9 @@ async def _workspace_search(request: GroupedDocumentSearchRequest, collections: 
         metadata={"prefilter": mode, "collections": len(collections)},
     ) as trace:
         ranked, grouped = await _search_grouped(request, collections)
-        hits = above_meaning_floor(ranked)
+        with search_step("search.rank", candidates=sum(len(chunks) for _, chunks in grouped)) as out:
+            hits = above_meaning_floor(ranked)
+            out["documents"] = len(hits)
         picks = {**_trace_picks(grouped, hits), "below_meaning_floor": len(ranked) - len(hits)}
         summary = {key: picks[key] for key in ("candidates", "documents", "below_meaning_floor")}
         trace.finish(picks, {"prefilter": mode, **summary})

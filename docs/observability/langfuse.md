@@ -157,6 +157,26 @@ Metadata: `prefilter`, `collections`, `candidates`, `documents`,
 is PostHog's `search_issued`, and the route's `Server-Timing` header splits its
 time into `sql` and `content` ([`posthog-events.md`](posthog-events.md)).
 
+Under `retrieve.knowledge_search` and `retrieve.workspace_search` each step of
+the search is a span of its own, with its real start and end
+(`knowledge_layer/search/timing.step`: a NAT step span in a turn, a
+`direct_trace.record_step` child outside one): `search.superseded`,
+`search.family`, `search.folders`, `search.hyde`, `search.embed` (`model`,
+`chars`, `cache`: `hit`, `joined` an embedding another call was computing, or
+`miss`), `search.lexical_terms` (`bm25_terms`, `exact_terms`), `search.qdrant`
+(one per collection and `channel`: `query`, `hyde`, `requery`, `named_file`,
+`grouped`; with `queued_ms`, the wait for a worker thread, and `hits`),
+`search.fusion`, `search.cross_encoder` (`model`, `candidates`, `timeout_s`,
+`doc_chars`, `credential_ms`; on failure `reason`: `timeout:<class>`,
+`http_<status>`, `transport:<class>`, `breaker_open`, `no_key`,
+`licensed_text_withheld`, `unparseable`, and `fallback`), `search.rerank_llm`
+(the fallback judge), `search.judge`, `search.coverage`,
+`search.family_wait`, `search.folders_wait`, `search.render` and, in the
+workspace search, `search.rank`. Every step's output carries `outcome` (`ok`,
+`error`, `cancelled`), `ms`, and the Qdrant round trips made inside it:
+`qdrant_calls`, `qdrant_ms`, `qdrant_by_call` and `qdrant_slowest_ms`
+(`vector_store/round_trips.TimedClient`). No query text, no passage text.
+
 Each canvas tool (the `canvas` function group, `tools/canvas/`) is a tool
 observation of its own (`canvas__room`, `canvas__point`,
 `canvas__highlight`, `canvas__marks`, `canvas__mark`, `canvas__update`,

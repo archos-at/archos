@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from . import timing
 from .licensed_rerank import rerank_documents
 
 logger = logging.getLogger(__name__)
@@ -216,6 +217,18 @@ def _record_usage(model: str, query: str, documents: list[str], payload: Any, *,
     )
 
 
+def _failure_reason(error: Exception) -> str:
+    import httpx
+
+    if isinstance(error, httpx.TimeoutException):
+        return f"timeout:{type(error).__name__}"
+    if isinstance(error, httpx.HTTPStatusError):
+        return f"http_{error.response.status_code}"
+    if isinstance(error, httpx.TransportError):
+        return f"transport:{type(error).__name__}"
+    return f"error:{type(error).__name__}"
+
+
 def _parse_rankings(payload: Any, candidate_count: int) -> list[int] | None:
     if not isinstance(payload, dict):
         return None
@@ -291,22 +304,7 @@ class CrossEncoderReranker:
             return resolved
         return _Credential(api_key=self._api_key, base_url=self.base_url)
 
-    async def rerank(self, query: str, chunks: list[Any], *, top_n: int | None = None) -> list[Any] | None:
-        if not chunks or not query:
-            return None
-        if not self.configured:
-            _throttled_warning("Cross-encoder provider %r has no API key resolved; skipping", self.provider)
-            return None
-        if _breaker_open():
-            logger.debug("Cross-encoder breaker tripped; keeping retrieval order")
-            return None
-
-        documents, licensed = rerank_documents(chunks, self.max_doc_chars)
-        credential = await self._credential_for_search()
-        url = f"{credential.base_url}{_PATH}"
-        body = _pinned_body(self._build_body(query, documents, top_n), credential.base_url, licensed=licensed)
-        if body is None:
-            return None
+    async def _posted(self, url: str, body: dict[str, Any], credential: _Credential) -> Any | None:
         try:
             from agent.common.openrouter import limited_async_http_client
 
@@ -321,8 +319,9 @@ class CrossEncoderReranker:
                     json=body,
                 )
                 response.raise_for_status()
-                payload = response.json()
+                return response.json()
         except Exception as e:
+            timing.note(reason=_failure_reason(e))
             _record_failure()
             _throttled_warning(
                 "Cross-encoder rerank via %s failed (%s: %s); keeping retrieval order",
@@ -332,13 +331,40 @@ class CrossEncoderReranker:
             )
             return None
 
+    async def rerank(self, query: str, chunks: list[Any], *, top_n: int | None = None) -> list[Any] | None:
+        if not chunks or not query:
+            return None
+        if not self.configured:
+            timing.note(reason="no_key")
+            _throttled_warning("Cross-encoder provider %r has no API key resolved; skipping", self.provider)
+            return None
+        if _breaker_open():
+            timing.note(reason="breaker_open")
+            logger.debug("Cross-encoder breaker tripped; keeping retrieval order")
+            return None
+
+        documents, licensed = rerank_documents(chunks, self.max_doc_chars)
+        timing.note(doc_chars=sum(len(document) for document in documents), query_chars=len(query))
+        credential = await self._credential_for_search()
+        timing.note(credential_ms=timing.since_open_ms())
+        url = f"{credential.base_url}{_PATH}"
+        body = _pinned_body(self._build_body(query, documents, top_n), credential.base_url, licensed=licensed)
+        if body is None:
+            timing.note(reason="licensed_text_withheld")
+            return None
+        payload = await self._posted(url, body, credential)
+        if payload is None:
+            return None
+
         indices = _parse_rankings(payload, len(chunks))
         if indices is None:
+            timing.note(reason="unparseable")
             _record_failure()
             _throttled_warning("Cross-encoder %s returned no usable ranking; keeping retrieval order", self.provider)
             return None
 
         _record_success()
+        timing.note(usage=_reported_usage(payload) or None)
         _record_usage(self.model, query, documents, payload, byok=credential.byok)
 
         ranked = [chunks[i] for i in indices]

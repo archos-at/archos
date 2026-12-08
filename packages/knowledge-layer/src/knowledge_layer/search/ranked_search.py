@@ -10,6 +10,7 @@ from knowledge_layer.search import results as search_results
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
+from knowledge_layer.search import timing
 
 from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
@@ -97,7 +98,9 @@ class RankedSearch:
                     task.cancel()
 
     async def _prepare(self) -> None:
-        self.superseded = await revisions.superseded_files(self.user_collections)
+        with timing.search_step("search.superseded", collections=len(self.user_collections)) as out:
+            self.superseded = await revisions.superseded_files(self.user_collections)
+            out["with_replaced"] = len(self.superseded)
         self.hidden_revisions = {} if self.args.file_name else self.superseded
         self.retrieval_query = _cross_lingual_query(self.query)
         logger.info(
@@ -122,15 +125,20 @@ class RankedSearch:
         args = self.args
         self.family_key = None if (args.file_name or args.folder or args.grouping) else family_query_number(self.query)
         if self.family_key:
-            self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key))
+            self.family_task = asyncio.create_task(
+                _stepped("search.family", family_branch.family_branch(self.targets, self.family_key))
+            )
         if not args.file_name:
             self.folder_task = asyncio.create_task(
-                folder_routes(
-                    self.engine.retriever,
-                    self.user_collections,
-                    self.retrieval_query,
-                    folder=args.folder,
-                    hint=self.query,
+                _stepped(
+                    "search.folders",
+                    folder_routes(
+                        self.engine.retriever,
+                        self.user_collections,
+                        self.retrieval_query,
+                        folder=args.folder,
+                        hint=self.query,
+                    ),
                 )
             )
 
@@ -145,24 +153,36 @@ class RankedSearch:
         merged = merged.model_copy(update={"chunks": reranked})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
-        coverage = await search_results.coverage_gap(
-            self.query, merged, verdict, self.engine.config, widened=self.requery_fired
-        )
-        branch = await self.family_task if self.family_task is not None else family_branch.NO_FAMILY_BRANCH
+        coverage = await self._coverage(merged, verdict)
+        branch = family_branch.NO_FAMILY_BRANCH
+        if self.family_task is not None:
+            with timing.search_step("search.family_wait", done=self.family_task.done()):
+                branch = await self.family_task
         merged, overview = self._with_family(merged, branch)
         search_span.emit(self, merged, overview, coverage)
         return await self._rendered(merged, branch, overview, coverage, groups_trailer)
 
+    async def _coverage(self, merged, verdict):
+        if verdict is None:
+            return None
+        with timing.search_step("search.coverage", sufficient=verdict.sufficient) as out:
+            coverage = await search_results.coverage_gap(
+                self.query, merged, verdict, self.engine.config, widened=self.requery_fired
+            )
+            out["gap"] = coverage is not None
+            return coverage
+
     async def _first_retrieval(self) -> tuple[list, list]:
         config = self.engine.config
+        draft = hyde.draft_hyde_text(
+            self.engine.rerank_llm,
+            self.query,
+            enabled=config.hyde_enabled,
+            timeout_seconds=config.hyde_timeout_seconds,
+        )
         gathered = await asyncio.gather(
             *(self._retrieve_collection(entry) for entry in self.targets),
-            hyde.draft_hyde_text(
-                self.engine.rerank_llm,
-                self.query,
-                enabled=config.hyde_enabled,
-                timeout_seconds=config.hyde_timeout_seconds,
-            ),
+            _stepped("search.hyde", draft) if config.hyde_enabled else draft,
             return_exceptions=True,
         )
         *per_collection, hyde_text = gathered
@@ -171,7 +191,7 @@ class RankedSearch:
             return results, []
         try:
             hyde_results = await asyncio.gather(
-                *(self._retrieve_collection(entry, hyde_text) for entry in self.targets),
+                *(self._retrieve_collection(entry, hyde_text, channel="hyde") for entry in self.targets),
                 return_exceptions=True,
             )
             logger.info("HyDE channel widened the pool with a %d-char draft for %r", len(hyde_text), self.query[:60])
@@ -180,7 +200,7 @@ class RankedSearch:
             logger.warning("HyDE fan-out failed; keeping the first pool", exc_info=True)
             return results, []
 
-    async def _retrieve_collection(self, entry, search_query: str | None = None):
+    async def _retrieve_collection(self, entry, search_query: str | None = None, *, channel: str = "query"):
         coll = entry.collection
         retriever = self.engine.retriever
         coll_filters = (
@@ -189,12 +209,20 @@ class RankedSearch:
             else None
         )
         coll_filters = self.pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
-        result = await retriever.retrieve(
-            query=search_query or self.retrieval_query,
-            collection_name=coll,
+        with timing.search_step(
+            "search.qdrant",
+            collection=coll,
+            shelf=str(entry.shelf) if entry.shelf is not None else None,
+            channel=channel,
             top_k=self.candidate_k,
-            filters=coll_filters,
-        )
+            filtered=bool(coll_filters),
+        ):
+            result = await retriever.retrieve(
+                query=search_query or self.retrieval_query,
+                collection_name=coll,
+                top_k=self.candidate_k,
+                filters=coll_filters,
+            )
         if self.hidden_revisions.get(coll) and getattr(result, "chunks", None):
             result = result.model_copy(
                 update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
@@ -214,12 +242,15 @@ class RankedSearch:
         if not selector:
             return None
         try:
-            named = await self.engine.retriever.retrieve(
-                query=self.query,
-                collection_name=entry.collection,
-                top_k=self.candidate_k,
-                filters=selector,
-            )
+            with timing.search_step(
+                "search.qdrant", collection=entry.collection, channel="named_file", top_k=self.candidate_k
+            ):
+                named = await self.engine.retriever.retrieve(
+                    query=self.query,
+                    collection_name=entry.collection,
+                    top_k=self.candidate_k,
+                    filters=selector,
+                )
         except Exception:
             logger.debug("Named-file retrieve skipped for %s", entry.collection, exc_info=True)
             return None
@@ -227,6 +258,12 @@ class RankedSearch:
         return named
 
     def _fused(self, channels: list):
+        with timing.search_step("search.fusion", channels=len(channels)) as out:
+            merged = self._merged(channels)
+            out["candidates"] = len(merged.chunks)
+            return merged
+
+    def _merged(self, channels: list):
         merged = fusion.merge_results(
             channels, self.query, self.candidate_k, self.engine.retriever.backend_name, max_per_document=0
         )
@@ -261,25 +298,34 @@ class RankedSearch:
             if self.args.file_name:
                 self.requery_skipped_reason = "file_pinned"
             return None
-        try:
-            reason = await self._judge_skip_reason(chunks)
+        with timing.search_step("search.judge", candidates=len(chunks)) as out:
+            reason = await self._judge_skip_reason_failing_open(chunks)
             if reason is not None:
                 self.requery_skipped_reason = reason
+                out["skipped"] = reason
                 logger.info("Retrieval loop judge skipped (%s) for %r", reason, self.query[:60])
                 return None
+            from knowledge_layer.search.requery import judge_sufficiency
+
+            config = self.engine.config
+            verdict = await judge_sufficiency(
+                self.engine.requery_llm,
+                self.query,
+                chunks,
+                max_queries=config.requery_max_queries,
+                decider=config.requery_decider,
+                decision_threshold=config.decision_sufficiency_threshold,
+            )
+            if verdict is not None:
+                out.update(sufficient=verdict.sufficient, wants_requery=verdict.wants_requery)
+            return verdict
+
+    async def _judge_skip_reason_failing_open(self, chunks) -> str | None:
+        try:
+            return await self._judge_skip_reason(chunks)
         except Exception:
             logger.debug("Requery gate failed open to the judge", exc_info=True)
-        from knowledge_layer.search.requery import judge_sufficiency
-
-        config = self.engine.config
-        return await judge_sufficiency(
-            self.engine.requery_llm,
-            self.query,
-            chunks,
-            max_queries=config.requery_max_queries,
-            decider=config.requery_decider,
-            decision_threshold=config.decision_sufficiency_threshold,
-        )
+            return None
 
     async def _judge_skip_reason(self, chunks) -> str | None:
         from knowledge_layer.search.requery import requery_already_fired
@@ -318,7 +364,7 @@ class RankedSearch:
             extra = _channels(
                 await asyncio.gather(
                     *(
-                        self._retrieve_collection(entry, alternative)
+                        self._retrieve_collection(entry, alternative, channel="requery")
                         for alternative in verdict.queries
                         for entry in self.targets
                     ),
@@ -400,11 +446,18 @@ class RankedSearch:
         return notice
 
     async def _rendered(self, merged, branch, overview, coverage, groups_trailer: str) -> str:
+        with timing.search_step("search.render", passages=len(merged.chunks)):
+            return await self._render(merged, branch, overview, coverage, groups_trailer)
+
+    async def _render(self, merged, branch, overview, coverage, groups_trailer: str) -> str:
         from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
         from agent.common.turn_status import lane_tool_scope
 
         notice = self._notice(merged, branch)
-        folders_trailer = await self.folder_task if self.folder_task is not None else ""
+        folders_trailer = ""
+        if self.folder_task is not None:
+            with timing.search_step("search.folders_wait", done=self.folder_task.done()):
+                folders_trailer = await self.folder_task
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
@@ -438,6 +491,11 @@ class RankedSearch:
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")
         return formatted
+
+
+async def _stepped(name: str, work):
+    with timing.search_step(name):
+        return await work
 
 
 def _channels(gathered) -> list:

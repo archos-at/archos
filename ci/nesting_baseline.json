@@ -158,7 +158,6 @@
   "packages/knowledge-layer/src/knowledge_layer/search/query_embeddings.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/search/ranked_search.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/search/requery.py": 12,
-  "packages/knowledge-layer/src/knowledge_layer/search/rerank.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/search/retriever.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/folders.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/vector_store/payload.py": 1,

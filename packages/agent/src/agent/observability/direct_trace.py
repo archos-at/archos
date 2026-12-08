@@ -459,6 +459,7 @@ class _ObservedRetrieval:
         self._step = step
         self._attributes = attributes
         self._span: Any | None = None
+        self._token: Any | None = None
 
     def __enter__(self) -> RetrievalRecorder:
         tracer = _current_tracer()
@@ -471,13 +472,45 @@ class _ObservedRetrieval:
             self._span = tracer.start_span(
                 self._step, context=Context(), kind=SpanKind.INTERNAL, attributes=self._attributes
             )
+            self._token = _parent_span.set(self._span)
         except Exception:
             logger.debug("direct_trace: could not start a retrieval span", exc_info=True)
         return RetrievalRecorder(self._span)
 
     def __exit__(self, exc_type, exc, traceback) -> bool:
+        if self._token is not None:
+            _parent_span.reset(self._token)
         _end_span(self._span, exc)
         return False
+
+
+def record_step(step: str, body_in: Mapping[str, Any], body_out: Mapping[str, Any], **when: Any) -> bool:
+    parent, tracer = _parent_span.get(), _current_tracer()
+    if parent is None or tracer is None:
+        return False
+    try:
+        from opentelemetry.context import Context
+        from opentelemetry.trace import set_span_in_context
+
+        bodies = {INPUT_ATTRIBUTE: body_in, OUTPUT_ATTRIBUTE: body_out}
+        attributes = {
+            key: _clip(json.dumps(dict(body), ensure_ascii=False, default=str)) for key, body in bodies.items()
+        }
+        if when.get("failed"):
+            attributes |= {
+                OBSERVATION_LEVEL_ATTRIBUTE: "ERROR",
+                OBSERVATION_STATUS_MESSAGE_ATTRIBUTE: when["failed"][:500],
+            }
+        start = int(when["started_at"] * 1e9)
+        context = set_span_in_context(parent, Context())
+        span = tracer.start_span(
+            step, context=context, start_time=start, attributes={OBSERVATION_TYPE_ATTRIBUTE: "span"}
+        )
+        span.set_attributes(attributes)
+        span.end(end_time=int(when["ended_at"] * 1e9))
+    except Exception:
+        logger.debug("direct_trace: could not record a step", exc_info=True)
+    return True
 
 
 def observed_retrieval(

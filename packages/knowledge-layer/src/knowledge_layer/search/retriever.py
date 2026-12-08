@@ -21,6 +21,7 @@ from knowledge_layer.embedding import QUERY_EMBED_TIMEOUT_SECONDS
 from knowledge_layer.embedding import embed_fingerprint_metadata
 from knowledge_layer.env import env_int
 
+from . import timing
 from .lexical_query import lexical_inputs
 from .query_embeddings import QueryEmbeddingCache
 from .reading_office import office_for
@@ -229,9 +230,11 @@ class LlamaIndexRetriever(BaseRetriever):
         self._embed_query_cached(query)
 
     def _embed_query_cached(self, query: str) -> list[float]:
-        return self._query_embeddings.embed(
-            (self.embed_model_name, query), lambda: self._embed_model.get_query_embedding(query)
-        )
+        with timing.search_step("search.embed", model=self.embed_model_name, chars=len(query)) as out:
+            embedding, out["cache"] = self._query_embeddings.embed_with_state(
+                (self.embed_model_name, query), lambda: self._embed_model.get_query_embedding(query)
+            )
+            return embedding
 
     def _cached_static_result(self, key: tuple[str, int, str, int, str]) -> RetrievalResult | None:
         with self._result_cache_lock:
@@ -283,9 +286,12 @@ class LlamaIndexRetriever(BaseRetriever):
                 cached = self._cached_static_result(cache_key)
                 if cached is not None:
                     logger.info(f"Static retrieval cache hit for collection {collection_name}")
+                    timing.note(result_cache="hit", hits=len(cached.chunks))
                     return cached
 
+            timing.note(queued_ms=timing.since_open_ms())
             chunks = self._qdrant_chunks(query, collection_name, top_k, filters)
+            timing.note(hits=len(chunks))
 
             for rank, chunk in enumerate(chunks):
                 chunk.retrieval_rank = rank
@@ -364,18 +370,23 @@ class LlamaIndexRetriever(BaseRetriever):
         lexical_text, terms = "", []
         if self.hybrid_search:
             lexical_text, terms = self._lexical_inputs(query, collection_names)
-        grouped = qdrant_search_grouped(
-            collection_names,
-            office_id=office_for(collection_names),
-            vector=self._embed_query_cached(query),
-            lexical_text=lexical_text,
-            groups=groups,
-            group_size=group_size,
-            identity=self._identity(),
-            filters=filters,
-            boost=boost,
-            exact_terms=terms,
-        )
+        vector = self._embed_query_cached(query)
+        with timing.search_step(
+            "search.qdrant", channel="grouped", collections=len(collection_names), groups=groups, group_size=group_size
+        ) as out:
+            grouped = qdrant_search_grouped(
+                collection_names,
+                office_id=office_for(collection_names),
+                vector=vector,
+                lexical_text=lexical_text,
+                groups=groups,
+                group_size=group_size,
+                identity=self._identity(),
+                filters=filters,
+                boost=boost,
+                exact_terms=terms,
+            )
+            out.update(groups_found=len(grouped), hits=sum(len(hits) for _, hits in grouped))
         return [(scope, [self._grouped_chunk(hit) for hit in hits]) for scope, hits in grouped]
 
     def _grouped_chunk(self, hit: Any) -> Chunk:
@@ -394,7 +405,11 @@ class LlamaIndexRetriever(BaseRetriever):
         return self._identity()
 
     def _lexical_inputs(self, query: str, collection_names: str | Sequence[str]) -> tuple[str, list[str]]:
-        return lexical_inputs(query, collection_names, self._qdrant_term_df)
+        scopes = 1 if isinstance(collection_names, str) else len(collection_names)
+        with timing.search_step("search.lexical_terms", collections=scopes) as out:
+            lexical, terms = lexical_inputs(query, collection_names, self._qdrant_term_df)
+            out.update(bm25_terms=len(lexical.split()), exact_terms=len(terms))
+            return lexical, terms
 
     def _chunk_from_hit(self, hit: Any) -> Chunk:
         from llama_index.core.schema import NodeWithScore
