@@ -127,8 +127,11 @@ register itself and no typed text leaves the cell.
   they answer with chains and registers only this deployment holds, which no
   calling agent's own map tools give. `address-search` stays withheld.
 - **ADR-0151 and ADR-0159.** The geocoder is no longer the way to confirm an
-  address. It stays as ADR-0159 left it, off unless a stack opts in, for the
-  dialog's suggestions until the dialog moves to `site-resolve`.
+  address. It stays as ADR-0159 left it, off unless a stack opts in. Setup
+  step 1's address field asks `site-resolve` first and offers the geocoder's
+  hits only when the register has none, marked as not official and saved as
+  typed text (`ui/components/projects/address-search.ts`, KAN-79); the create
+  dialog, which runs before a project exists, still asks the geocoder alone.
 
 ### Rejected options and the premise each rests on
 
@@ -224,5 +227,5 @@ evidence could be written through the generic profile patch.
 Code: `apps/workspace/bff/site-resolution/`, routes `app/api/sites/resolve` and
 `app/api/projects/[id]/site`, operations in `bff/agent-api/catalog/knowledge.ts`
 and `projects.ts`. Runbook: `docs/deployment/address-register.md`. Revisit when
-Germany's register is built (E31), when the project dialog moves from the
+Germany's register is built (E31), when the create dialog moves from the
 geocoder to `site-resolve`, or when a register ships no bulk file.

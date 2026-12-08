@@ -348,6 +348,12 @@ export const projects = {
       suggestions: 'Address suggestions',
       keepTyped: 'Or leave it as it is: {productName} takes the address as you type it.',
       attribution: '© OpenStreetMap contributors',
+      checked: 'Checked in the address register',
+      notOfficial: 'Found on the map, not official',
+      unchecked: 'Not checked, kept as typed',
+      registerAsOf: 'Address register as of {date}',
+      authority: 'Building authority: {name}',
+      authorityOpen: 'Building authority not determined yet',
     },
     site: {
       countryLabel: 'Country',

@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { MapPin } from 'lucide-react'
+import { BadgeCheck, MapPin } from 'lucide-react'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Listbox, ListboxOption } from '@/components/ui/listbox'
@@ -10,18 +10,24 @@ import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { createGeocodingClient, type GeocodingClient } from '@/lib/geocoding/client'
-import { GEOCODE_DEFAULT_LIMIT, type GeocodeResult } from '@/lib/geocoding/types'
+import type { GeocodeResult } from '@/lib/geocoding/types'
 import { MAX_ADDRESS_LENGTH } from '@/lib/projects/create-project-schema'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
+import type { SiteResolutionClient } from '@/lib/site-resolution/client'
+import type { RegisterSite } from '@/lib/site-resolution/wire'
+import { searchAddress, type AddressOption } from './address-search'
 import { SameAddressNotice } from './same-address-notice'
+import { SiteCheck } from './site-check'
 
 export const ADDRESS_SEARCH_DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 3
 
 let geocoderKnownOff = false
+let registerKnownOff = false
 
 export function forgetGeocoderAnswer(): void {
   geocoderKnownOff = false
+  registerKnownOff = false
 }
 
 type SearchStatus = 'idle' | 'waiting' | 'searching' | 'done'
@@ -30,9 +36,18 @@ export function placeLine(place: Pick<GeocodeResult, 'municipality' | 'state'>):
   return [place.municipality, place.state].filter(Boolean).join(' · ')
 }
 
+export function sitePlaceLine(site: RegisterSite): string {
+  return [site.municipality.name, site.state?.name].filter(Boolean).join(' · ')
+}
+
 export interface AddressValue {
   text: string
   place: GeocodeResult | null
+  site?: RegisterSite | null
+}
+
+function optionKey(option: AddressOption): string {
+  return option.kind === 'register' ? option.site.addressId : `${option.place.label}-${option.place.lat}-${option.place.lon}`
 }
 
 export interface AddressFieldProps {
@@ -41,6 +56,7 @@ export interface AddressFieldProps {
   disabled?: boolean
   client?: GeocodingClient
   sameAddressClient?: SameAddressClient
+  siteClient?: SiteResolutionClient
 }
 
 export function AddressField({
@@ -49,6 +65,7 @@ export function AddressField({
   disabled = false,
   client,
   sameAddressClient,
+  siteClient,
 }: AddressFieldProps): JSX.Element {
   const t = useTranslations(projectsCopy)
   const id = useId()
@@ -58,8 +75,11 @@ export function AddressField({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inFlight = useRef<AbortController | null>(null)
 
-  const [searchOff, setSearchOff] = useState(geocoderKnownOff)
-  const [results, setResults] = useState<GeocodeResult[]>([])
+  const [mapOff, setMapOff] = useState(geocoderKnownOff)
+  const [registerOff, setRegisterOff] = useState(registerKnownOff || !siteClient)
+  const searchOff = mapOff && registerOff
+  const [results, setResults] = useState<AddressOption[]>([])
+  const [touched, setTouched] = useState(false)
   const [status, setStatus] = useState<SearchStatus>('idle')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -72,33 +92,32 @@ export function AddressField({
   }, [])
   useEffect(() => cancel, [cancel])
 
-  const search = useCallback(async (query: string) => {
-    const controller = new AbortController()
-    inFlight.current = controller
-    setStatus('searching')
-    try {
-      const answer = await geocoder.current.search(query, GEOCODE_DEFAULT_LIMIT, { signal: controller.signal })
+  const search = useCallback(
+    async (query: string) => {
+      const controller = new AbortController()
+      inFlight.current = controller
+      setStatus('searching')
+      const answer = await searchAddress(
+        query,
+        { geocoder: geocoder.current, sites: siteClient, registerOff, mapOff },
+        controller.signal
+      )
       if (controller.signal.aborted) return
-      if (!answer.enabled) {
-        geocoderKnownOff = true
-        setSearchOff(true)
-        setResults([])
-        setStatus('idle')
-        return
-      }
-      setResults(answer.results)
-      setActive(answer.results.length > 0 ? 0 : -1)
-      setStatus('done')
-    } catch {
-      if (controller.signal.aborted) return
-      setResults([])
-      setStatus('done')
-    }
-  }, [])
+      if (answer.registerOff && siteClient) registerKnownOff = true
+      if (answer.mapOff) geocoderKnownOff = true
+      setRegisterOff(answer.registerOff)
+      setMapOff(answer.mapOff)
+      setResults(answer.options)
+      setActive(answer.options.length > 0 ? 0 : -1)
+      setStatus(answer.registerOff && answer.mapOff ? 'idle' : 'done')
+    },
+    [siteClient, registerOff, mapOff]
+  )
 
   const onInput = (next: string): void => {
     cancel()
-    onChange({ text: next, place: null })
+    onChange({ text: next, place: null, site: null })
+    setTouched(true)
     setActive(-1)
     if (searchOff || next.trim().length < MIN_QUERY_LENGTH) {
       setResults([])
@@ -110,9 +129,13 @@ export function AddressField({
     timer.current = setTimeout(() => void search(next.trim()), ADDRESS_SEARCH_DEBOUNCE_MS)
   }
 
-  const choose = (place: GeocodeResult): void => {
+  const choose = (option: AddressOption): void => {
     cancel()
-    onChange({ text: place.label, place })
+    onChange(
+      option.kind === 'register'
+        ? { text: option.site.label, place: null, site: option.site }
+        : { text: option.place.label, place: option.place, site: null }
+    )
     setResults([])
     setStatus('idle')
     setOpen(false)
@@ -143,6 +166,10 @@ export function AddressField({
   const listed = open && results.length > 0
   const searching = status === 'waiting' || status === 'searching'
   const chosen = value.place
+  const checked = value.site ?? null
+  const fromRegister = results.some((option) => option.kind === 'register')
+  const fromMap = results.some((option) => option.kind === 'map')
+  const attribution = results.find((option) => option.kind === 'register')?.site.register.attribution
 
   return (
     <Field>
@@ -180,34 +207,58 @@ export function AddressField({
               aria-label={t('form.address.suggestions')}
               className="rounded-none border-0 p-0 shadow-none"
             >
-              {results.map((place, index) => (
-                <ListboxOption
-                  key={`${place.label}-${place.lat}-${place.lon}`}
-                  id={`${id}-option-${index}`}
-                  active={index === active}
-                  onChoose={() => choose(place)}
-                  className="flex-row items-center justify-start gap-2.5 py-2"
-                >
-                  <MapPin className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{place.label}</span>
-                    {placeLine(place) && (
-                      <span className="text-muted-foreground truncate text-xs">{placeLine(place)}</span>
-                    )}
-                  </span>
-                </ListboxOption>
-              ))}
+              {results.map((option, index) => {
+                const line = option.kind === 'register' ? sitePlaceLine(option.site) : placeLine(option.place)
+                const Icon = option.kind === 'register' ? BadgeCheck : MapPin
+                return (
+                  <ListboxOption
+                    key={optionKey(option)}
+                    id={`${id}-option-${index}`}
+                    active={index === active}
+                    onChoose={() => choose(option)}
+                    className="flex-row items-center justify-start gap-2.5 py-2"
+                    data-source={option.kind}
+                  >
+                    <Icon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{option.kind === 'register' ? option.site.label : option.place.label}</span>
+                      {line && <span className="text-muted-foreground truncate text-xs">{line}</span>}
+                    </span>
+                  </ListboxOption>
+                )
+              })}
             </Listbox>
+            {fromMap && (
+              <p className="text-warning border-border mt-1 border-t px-2.5 pt-2 text-xs" data-testid="create-project-address-not-official">
+                {t('form.address.notOfficial')}
+              </p>
+            )}
             <p className="text-muted-foreground border-border mt-1 border-t px-2.5 pt-2 pb-1.5 text-xs">
               {t('form.address.keepTyped')}
             </p>
-            {/* The hits are OpenStreetMap data, whose licence (ODbL) asks for this line. */}
+            {/* Register hits quote the register's licence line; map hits are OpenStreetMap data, whose licence (ODbL) asks for its own. */}
             <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
-              {t('form.address.attribution')}
+              {fromRegister && attribution ? attribution : t('form.address.attribution')}
             </p>
           </div>
         )}
       </div>
+      {checked && (
+        <FieldDescription className="flex flex-col items-start gap-1" data-testid="create-project-address-site">
+          {sitePlaceLine(checked) && (
+            <span className="flex items-center gap-1.5">
+              <MapPin className="size-3.5 shrink-0" aria-hidden />
+              {sitePlaceLine(checked)}
+            </span>
+          )}
+          <SiteCheck check="register" site={checked} />
+        </FieldDescription>
+      )}
+      {!checked && touched && siteClient && !registerOff && value.text.trim() !== '' && (
+        <FieldDescription data-testid="create-project-address-check">
+          <SiteCheck check={chosen ? 'map' : 'typed'} />
+        </FieldDescription>
+      )}
       {chosen && placeLine(chosen) && (
         <FieldDescription className="flex items-center gap-1.5" data-testid="create-project-address-place">
           <MapPin className="size-3.5 shrink-0" aria-hidden />

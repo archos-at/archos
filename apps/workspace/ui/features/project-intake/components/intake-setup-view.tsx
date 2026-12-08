@@ -51,6 +51,7 @@ export interface IntakeSetupViewProps {
   onReread: () => void | Promise<void>
   onComplete: () => Promise<boolean>
   onRetry: () => void
+  onRefresh?: () => Promise<void>
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   children?: ReactNode
   participantsClient?: ParticipantsClient
@@ -147,6 +148,7 @@ export function IntakeSetupView({
   onReread,
   onComplete,
   onRetry,
+  onRefresh,
   filing,
   children,
   participantsClient,
@@ -190,6 +192,7 @@ export function IntakeSetupView({
     onDecide,
     onFiles,
     onReread,
+    onRefresh,
     onNext: next ? () => go(next) : undefined,
     onGoTo: go,
   }

@@ -1,0 +1,11 @@
+---
+# area: projects
+# date: 2026-12-08
+features:
+  - >
+    In the first setup step the address is picked from the official address
+    register as you type, and the municipality, state and building authority
+    follow from it, marked as checked in the register with its reference date.
+  - >
+    Where the register has no match, map hits are offered marked as not
+    official, and a typed address stays marked as not checked.
