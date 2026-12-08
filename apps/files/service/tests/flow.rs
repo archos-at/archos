@@ -446,7 +446,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert!(read_tags.as_array().is_some_and(|tags| !tags.is_empty()), "what the reading learned tags the passages: {read_tags}");
     assert_ne!(world.payload(&here, first, "document_type").await?, Value::Null, "the reading's document type is on the passages");
     let mut decided = as_document(&here, renamed, "Archiv", "searchable", 0);
-    *decided.pointer_mut("/reading/facts").ok_or("a declaration carries reading facts")? = json!({ "tags": ["Brandschutz"], "type_tag": "Grundriss", "superseded": true });
+    let reading = decided.pointer_mut("/reading").and_then(Value::as_object_mut).ok_or("a declaration carries a reading")?;
+    reading.insert("facts".to_owned(), json!({ "tags": ["Brandschutz"], "type_tag": "Grundriss", "superseded": true }));
     let asked_before_deciding = world.asked();
     world.declare(first, decided).await?;
     world.until("a person's decision reaches the passages", async || Ok(world.payload(&here, first, "superseded").await? == json!(true))).await?;
