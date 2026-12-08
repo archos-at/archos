@@ -47,13 +47,23 @@ describe('SetupRailEntry', () => {
 
 describe('SetupResumeCard', () => {
   it('shows nothing without an unfinished setup', () => {
-    render(<SetupResumeCard />)
+    render(<SetupResumeCard projectId="p1" />)
+    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
+  })
+
+  it('shows only the setup of the chat’s own project, and none outside a project', () => {
+    publish('p2', QUESTIONS)
+    const { unmount } = render(<SetupResumeCard projectId="p1" />)
+    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
+    unmount()
+
+    render(<SetupResumeCard projectId={null} />)
     expect(screen.queryByTestId('setup-resume-card')).toBeNull()
   })
 
   it('says where the setup paused and what is open, with the way to go on', () => {
     publish('p1', QUESTIONS)
-    render(<SetupResumeCard />)
+    render(<SetupResumeCard projectId="p1" />)
     const card = screen.getByTestId('setup-resume-card')
     expect(card).toHaveTextContent('Setup paused at Questions')
     expect(card).toHaveTextContent('3 questions open')
@@ -66,7 +76,7 @@ describe('SetupResumeCard', () => {
 
   it('counts the documents read while some are still unread', () => {
     publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, documents: { read: 9, total: 23 } })
-    render(<SetupResumeCard />)
+    render(<SetupResumeCard projectId="p1" />)
     expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents read')
   })
 })

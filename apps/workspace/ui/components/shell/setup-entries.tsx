@@ -67,9 +67,9 @@ export function setupResumeDetails(progress: SetupProgress, tShell: Translator):
   return details
 }
 
-export function SetupResumeCard(): JSX.Element | null {
+export function SetupResumeCard({ projectId }: { projectId: string | null | undefined }): JSX.Element | null {
   const shown = useShownSetup()
-  if (shown === null) return null
+  if (shown === null || !projectId || shown.projectId !== projectId) return null
   return <ResumeCard shown={shown} />
 }
 

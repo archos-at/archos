@@ -58,22 +58,31 @@ function SetupSheetHost({
   const drop = searchParams?.get(SETUP_DROP_PARAM) ?? null
   const open = asked !== null
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'idle' })
-  const started = useRef(false)
+  const loading = useRef(false)
 
-  useEffect(() => {
-    if (started.current || !(setupOpen || open)) return
-    started.current = true
-    api.get(projectId).then(
-      (view) => setLoaded({ kind: 'ready', view }),
-      (error: unknown) => {
-        if (error instanceof ProjectIntakeRequestError && error.status === 404) setLoaded({ kind: 'none' })
-        else {
-          console.error('[project-intake] the setup could not be loaded:', error)
-          setLoaded({ kind: 'failed' })
-        }
+  const load = useCallback(async (): Promise<void> => {
+    if (loading.current) return
+    loading.current = true
+    try {
+      setLoaded({ kind: 'ready', view: await api.get(projectId) })
+    } catch (error) {
+      if (error instanceof ProjectIntakeRequestError && error.status === 404) setLoaded({ kind: 'none' })
+      else {
+        console.error('[project-intake] the setup could not be loaded:', error)
+        setLoaded({ kind: 'failed' })
       }
-    )
-  }, [api, open, projectId, setupOpen])
+    } finally {
+      loading.current = false
+    }
+  }, [api, projectId])
+
+  const settled = loaded.kind === 'none' || loaded.kind === 'failed'
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    const opened = open && !wasOpen.current
+    wasOpen.current = open
+    if (loaded.kind === 'idle' ? setupOpen || open : opened && settled) void load()
+  }, [load, loaded.kind, open, settled, setupOpen])
 
   const close = useCallback(() => {
     router.replace(withoutSetup(pathname, search), { scroll: false })
@@ -105,7 +114,7 @@ function SetupSheetHost({
         <NoIntakeSetup projectId={projectId} />
       ) : (
         <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8">
-          <LoadError />
+          <LoadError onRetry={load} />
         </div>
       )}
     </SetupSheetFrame>

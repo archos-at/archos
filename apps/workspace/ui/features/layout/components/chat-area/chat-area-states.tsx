@@ -146,6 +146,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const { user, isLoading } = useAuth()
   const composerSubject = useChatStore((s) => s.composerSubject)
   const conversationId = useChatStore((s) => s.currentConversation?.id)
+  const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
   const tFiles = useTranslations(filesCopy)
   const { greetingName } = useChatArrival()
@@ -212,7 +213,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </p>
       )}
 
-      <SetupResumeCard />
+      <SetupResumeCard projectId={projectId} />
     </div>
   )
 }

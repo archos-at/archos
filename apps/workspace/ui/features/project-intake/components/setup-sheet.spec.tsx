@@ -38,9 +38,8 @@ const client = {
   saveStep: vi.fn<ProjectIntakeClient['saveStep']>(),
 }
 
-function mount(setupOpen = true) {
-  return render(
-    <ProjectSetupSheet
+const sheet = (setupOpen = true) => (
+  <ProjectSetupSheet
       projectId="p1"
       projectName="Haus am See"
       collectionName="proj_1"
@@ -48,7 +47,10 @@ function mount(setupOpen = true) {
       setupOpen={setupOpen}
       client={client}
     />
-  )
+)
+
+function mount(setupOpen = true) {
+  return render(sheet(setupOpen))
 }
 
 beforeEach(() => {
@@ -114,6 +116,42 @@ describe('ProjectSetupSheet', () => {
     mount(false)
     await act(async () => undefined)
     expect(client.get).not.toHaveBeenCalled()
+  })
+
+  it('offers another try after a failed load, and shows the setup once it loads', async () => {
+    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    address.search = 'setup=questions'
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: /try again|retry/i }))
+    expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
+    expect(client.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads again when the sheet is opened after a failed load, without a reload of the page', async () => {
+    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(500, 'INTERNAL', 'down'))
+    const { rerender } = mount()
+    await waitFor(() => expect(client.get).toHaveBeenCalledTimes(1))
+    await act(async () => undefined)
+    expect(useSetupProgressStore.getState().shown).toBeNull()
+
+    address.search = 'setup=resume'
+    rerender(sheet())
+    expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
+    expect(client.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('finds an intake started after it first found none, the next time the sheet opens', async () => {
+    client.get.mockRejectedValueOnce(new ProjectIntakeRequestError(404, 'NOT_FOUND', 'none'))
+    address.search = 'setup=resume'
+    const { rerender } = mount()
+    expect(await screen.findByText('no intake')).toBeInTheDocument()
+
+    address.search = ''
+    rerender(sheet())
+    address.search = 'setup=resume'
+    rerender(sheet())
+    expect(await screen.findByTestId('setup-session')).toBeInTheDocument()
+    expect(client.get).toHaveBeenCalledTimes(2)
   })
 
   it('says a project without an intake has none', async () => {
