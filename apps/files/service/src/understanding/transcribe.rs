@@ -1,4 +1,5 @@
-use crate::understanding::model::{Ask, Asked, Asker, Endpoint, Part, Step};
+use crate::provider::{Endpoint, Provider, Step};
+use crate::understanding::model::{Ask, Asked, Part};
 use reader::{Block, Line, Page, Rect, Table, TextBlock};
 
 pub const READ_LONG_SIDE: u32 = 2048;
@@ -27,7 +28,7 @@ Regeln:
 
 Ist die Seite leer oder enthält sie keinen lesbaren Text, antwortest du NUR mit: [KEIN TEXT]";
 
-pub async fn transcribe(asker: &Asker, endpoint: &Endpoint, picture: Vec<u8>) -> Asked<Option<String>> {
+pub async fn transcribe(asker: &Provider, endpoint: &Endpoint, picture: Vec<u8>) -> Asked<Option<String>> {
     let ask = Ask { step: Step::Transcribe, endpoint, instructions: INSTRUCTIONS, parts: vec![Part::Jpeg(picture)], max_tokens: MOST_TOKENS };
     asker.write(ask).await.then(|text| Ok(Some(text.trim().to_owned()).filter(|text| text != NO_TEXT)))
 }

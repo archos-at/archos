@@ -1,6 +1,6 @@
 use crate::domain::{Digest, DocumentId, Org, Scope};
-use crate::embedding::Secret;
 use crate::passage::Passage;
+use crate::provider::Secret;
 use crate::references::references;
 use crate::understanding::Learned;
 use crate::understanding::document::TypeTag;

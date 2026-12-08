@@ -1,3 +1,4 @@
+pub mod allowance;
 pub mod api;
 pub mod breaker;
 pub mod config;
@@ -14,6 +15,7 @@ pub mod observe;
 pub mod outbox;
 pub mod passage;
 pub mod picture;
+pub mod provider;
 pub mod references;
 pub mod runner;
 pub mod screen;

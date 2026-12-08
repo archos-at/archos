@@ -1,27 +1,28 @@
+use crate::allowance::{self, Allowances};
 use crate::api::{Checked, Screened, Screening};
 use crate::breaker::{Breakers, Dependency};
 use crate::db::{Db, DbError};
 use crate::domain::{Document, Failure, File, Org, Outcome, PageText, Waiting};
-use crate::embedding::{EmbedError, Embedder};
+use crate::embedding::Embedder;
 use crate::form::{FormError, Forms, Original, pdf_key};
 use crate::index::{Collection, Entry, Index, IndexError, Licence};
 use crate::key::OfficeKeys;
 use crate::kind::{self, Kind};
-use crate::observe::{FileRead, Tracer};
+use crate::observe::{self, FileRead, Tracer};
 use crate::passage::{self, Drawn, Label, Passage, Source};
 use crate::picture::thumbnail_key;
+use crate::provider::{AskError, Observation};
 use crate::screen::{self, Rules};
 use crate::spend;
 use crate::store::{Held, Store, StoreError};
 use crate::understanding::document::PageWords;
-use crate::understanding::model::{AskError, Asked, Observation};
+use crate::understanding::model::Asked;
 use crate::understanding::{Learned, PageRead, PagesRead, Pictures, Understander, Understanding, calls, look, transcribe};
 use reader::{Ink, OpenError, Page, Pdf, Raster};
 use serde_json::Value;
 use sqlx::types::Json;
 use std::collections::HashMap;
 use std::sync::Arc;
-use time::OffsetDateTime;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
@@ -36,8 +37,14 @@ pub struct Hands {
     pub understander: Understander,
     pub tracer: Option<Tracer>,
     pub forms: Forms,
-    pub office: Option<OfficeKeys>,
+    pub office: Option<Office>,
     pub breakers: Breakers,
+}
+
+#[derive(Debug, Clone)]
+pub struct Office {
+    pub keys: OfficeKeys,
+    pub allowances: Allowances,
 }
 
 const NEEDED_TO_READ: [Waiting; 5] =
@@ -50,15 +57,8 @@ fn dependency(waiting: Waiting, own_key: Option<&Org>) -> Dependency {
 
 pub async fn run(document: &Document, hands: &Hands) -> Outcome {
     let office = hands.office.as_ref().filter(|_| Collection::of(document.scope.as_str()) == Collection::Office);
-    let own = match office {
-        Some(keys) => keys.understander(&document.org, &hands.understander).await,
-        None => None,
-    };
-    let own_key = own.is_some().then_some(&document.org);
-    let keyed = own.map(|understander| Hands { understander, ..hands.clone() });
-    let hands = keyed.as_ref().unwrap_or(hands);
-    spend::booked(&hands.db, office.is_some(), document, async {
-        match attempted(document, hands, own_key).await {
+    let working = spend::booked(&hands.db, office.is_some(), document, async {
+        match attempted(document, hands, office).await {
             outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
             Outcome::Later(waiting) if document.waited_too_long() => {
                 warn!(document = %document.id.0, waiting = ?waiting, "the document waited longer than any read may, and is given up");
@@ -66,8 +66,8 @@ pub async fn run(document: &Document, hands: &Hands) -> Outcome {
             }
             outcome => outcome,
         }
-    })
-    .await
+    });
+    allowance::watched(office.map(|office| &office.allowances), &document.org, working).await
 }
 
 pub async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Outcome {
@@ -85,7 +85,7 @@ async fn withdrawn(document: &Document, hands: &Hands, outcome: Outcome) -> Outc
     outcome
 }
 
-async fn attempted(document: &Document, hands: &Hands, own_key: Option<&Org>) -> Outcome {
+async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) -> Outcome {
     let stays = document.searchable() && document.shown.as_ref() == Some(&document.scope);
     if let Some(shown) = document.shown.as_ref().filter(|_| !stays)
         && let Err(error) = hands.index.remove(shown, document.id).await
@@ -108,16 +108,36 @@ async fn attempted(document: &Document, hands: &Hands, own_key: Option<&Org>) ->
                 hands.breakers.answered(&index);
                 Outcome::Placed
             }
-            Err(error) => watched(hands, own_key, index_trouble(document, &error)),
+            Err(error) => watched(hands, None, index_trouble(document, &error)),
         };
     }
+    if allowance::spent().await {
+        return Outcome::Later(Waiting::AllowanceSpent);
+    }
+    let own = match office {
+        Some(office) => match office.keys.understander(&document.org, &hands.understander).await {
+            Ok(own) => own,
+            Err(error) => {
+                warn!(document = %document.id.0, %error, "the file waits, because it must not be read with another key than its office's");
+                return Outcome::Later(Waiting::KeyUnreachable);
+            }
+        },
+        None => None,
+    };
+    let own_key = own.is_some().then_some(&document.org);
+    let keyed = own.map(|understander| Hands { understander, ..hands.clone() });
+    let hands = keyed.as_ref().unwrap_or(hands);
     let needed = NEEDED_TO_READ.map(|waiting| dependency(waiting, own_key));
     if let Some(waiting) = hands.breakers.first_open(&needed) {
         return Outcome::Later(waiting);
     }
-    let started = OffsetDateTime::now_utc();
+    let trace = hands.tracer.as_ref().map(|tracer| {
+        let words_stay_out = document.reading.0.facts.licence == Some(Licence::Licensed);
+        tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file, words_stay_out })
+    });
     let mut observed = Vec::new();
-    let outcome = watched(hands, own_key, read(document, hands, own_key, &mut observed).await.unwrap_or_else(|stopped| stopped));
+    let outcome = observe::traced(trace.clone(), read(document, hands, own_key, &mut observed)).await.unwrap_or_else(|stopped| stopped);
+    let outcome = watched(hands, own_key, outcome);
     if matches!(outcome, Outcome::Searchable { .. }) {
         needed.iter().for_each(|answered| hands.breakers.answered(answered));
     }
@@ -125,19 +145,8 @@ async fn attempted(document: &Document, hands: &Hands, own_key: Option<&Org>) ->
         let cost_usd: f64 = calls(&observed).filter_map(|call| call.cost_usd).sum();
         info!(document = %document.id.0, outcome = outcome.name(), asked = observed.len(), cost_usd, "models were asked about the file");
     }
-    if let Some(tracer) = hands.tracer.as_ref().filter(|_| !observed.is_empty()) {
-        let reading = FileRead {
-            document: document.id,
-            file: document.file,
-            started,
-            ended: OffsetDateTime::now_utc(),
-            outcome: outcome.name(),
-            observed: &observed,
-            words_stay_out: document.reading.0.facts.licence == Some(Licence::Licensed),
-        };
-        if let Err(error) = tracer.tell(reading).await {
-            warn!(document = %document.id.0, %error, "the trace of this file read was not stored");
-        }
+    if let Some(trace) = trace {
+        trace.close(outcome.name());
     }
     outcome
 }
@@ -333,11 +342,7 @@ async fn indexed(
     let new: Vec<String> = texts.iter().filter(|text| !known.contains_key(*text)).cloned().collect();
     let embedded = hands.embedder.embed(&new).await.map_err(|error| {
         warn!(document = %document.id.0, %error, "passages could not be embedded");
-        match error {
-            EmbedError::Busy(_) | EmbedError::Unreachable(_) => Outcome::Later(Waiting::ProviderBusy),
-            EmbedError::RefusedPayment(_) => Outcome::Later(Waiting::ProviderRefusedPayment),
-            EmbedError::Rejected { .. } => Outcome::Failed(Failure::Refused),
-        }
+        waiting_for(&error).map_or(Outcome::Failed(Failure::Refused), Outcome::Later)
     })?;
     info!(document = %document.id.0, passages = new.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
     known.extend(new.into_iter().zip(embedded.vectors));
@@ -430,9 +435,18 @@ fn answered<T>(asked: Asked<T>, observed: &mut Vec<Observation>, document: &Docu
     }
 }
 
+fn waiting_for(error: &AskError) -> Option<Waiting> {
+    match error {
+        AskError::Busy(_) | AskError::Unreachable(_) => Some(Waiting::ProviderBusy),
+        AskError::RefusedPayment(_) => Some(Waiting::ProviderRefusedPayment),
+        AskError::AllowanceSpent => Some(Waiting::AllowanceSpent),
+        AskError::Rejected { .. } | AskError::Unusable(_) => None,
+    }
+}
+
 fn later(document: &Document, error: &AskError) -> Outcome {
     warn!(document = %document.id.0, %error, "the model provider cannot be asked now");
-    Outcome::Later(if matches!(error, AskError::RefusedPayment(_)) { Waiting::ProviderRefusedPayment } else { Waiting::ProviderBusy })
+    Outcome::Later(waiting_for(error).unwrap_or(Waiting::ProviderBusy))
 }
 
 fn database_trouble(document: &Document, error: &DbError) -> Outcome {
@@ -501,6 +515,7 @@ pub async fn erase_forgotten(hands: &Hands, most: i64) -> Result<usize, Box<dyn 
 mod tests {
     use super::*;
     use crate::domain::{Digest, FileId, Home};
+    use time::OffsetDateTime;
     use uuid::Uuid;
 
     #[test]

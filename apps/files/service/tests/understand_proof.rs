@@ -1,8 +1,9 @@
 use reader::{Page, Pdf};
 use serde::Serialize;
 use serde_json::{Value, json};
+use service::provider::{AtOnce, Observation, Provider, Step};
 use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
-use service::understanding::model::{Asker, Models, Observation, Step};
+use service::understanding::model::Models;
 use service::understanding::relate::Version;
 use service::understanding::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};
 use std::collections::BTreeMap;
@@ -30,7 +31,7 @@ fn understander() -> Fallible<Understander> {
         models.transcription.model = model;
     }
     let look_long_side = std::env::var("UNDERSTAND_PROOF_LOOK_SIDE").ok().and_then(|side| side.parse().ok()).unwrap_or(Limits::default().look_long_side);
-    Ok(Understander { asker: Asker::new()?, models, limits: Limits { look_long_side, ..Limits::default() } })
+    Ok(Understander { asker: Provider::new(AtOnce::default())?, models, limits: Limits { look_long_side, ..Limits::default() } })
 }
 
 fn out_dir() -> Fallible<PathBuf> {

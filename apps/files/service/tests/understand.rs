@@ -5,19 +5,18 @@ use axum::routing::post;
 use axum::{Json, Router};
 use reader::{Block, Ink, Line, Page, Rect, TextBlock};
 use serde_json::{Value, json};
-use service::domain::{DocumentId, FileId};
-use service::embedding::Secret;
-use service::observe::{self, FileRead, Sink};
+use service::domain::{DocumentId, FileId, Org};
+use service::observe::{self, FileRead, MOST_EVENTS, Sink, Tracer};
+use service::provider::{AskError, AtOnce, Endpoint, Provider, Routing, Secret, Step, Unusable};
 use service::understanding::document::{DocumentType, FactKey, PageWords, TypeTag};
 use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
-use service::understanding::model::{AskError, Asker, Endpoint, Models, Routing, Step, Unusable};
+use service::understanding::model::Models;
 use service::understanding::relate::{Basis, Version};
 use service::understanding::title_block::TitleBlock;
 use service::understanding::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
@@ -32,6 +31,7 @@ const STAND_IN_KEY: &str = "stand-in-key";
 struct StandIn {
     requests: AtomicUsize,
     bodies: Mutex<Vec<Value>>,
+    traced: Mutex<Vec<Value>>,
 }
 
 fn chat(content: &str, finish: &str) -> (StatusCode, HeaderMap, Json<Value>) {
@@ -84,11 +84,19 @@ async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>
     (StatusCode::OK, HeaderMap::new(), Json(stand_in::decision(&answers)))
 }
 
+async fn ingestion(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>) -> StatusCode {
+    if let Ok(mut traced) = stand_in.traced.lock() {
+        traced.push(body);
+    }
+    StatusCode::MULTI_STATUS
+}
+
 async fn stand_in() -> Fallible<(String, Arc<StandIn>)> {
     let state = Arc::new(StandIn::default());
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
-    let router = Router::new().route("/chat/completions", post(completions)).route("/decisions", post(decisions)).with_state(Arc::clone(&state));
+    let routes = Router::new().route("/chat/completions", post(completions)).route("/decisions", post(decisions));
+    let router = routes.route("/api/public/ingestion", post(ingestion)).with_state(Arc::clone(&state));
     tokio::spawn(async move { axum::serve(listener, router).await });
     Ok((format!("http://{address}"), state))
 }
@@ -105,8 +113,8 @@ fn endpoint(base: &str, path: &str, model: &str) -> Endpoint {
     }
 }
 
-fn asker() -> Fallible<Asker> {
-    let mut asker = Asker::new()?;
+fn asker() -> Fallible<Provider> {
+    let mut asker = Provider::new(AtOnce::default())?;
     asker.first_pause = Duration::from_millis(1);
     Ok(asker)
 }
@@ -294,6 +302,32 @@ async fn understand_stops_a_file_when_the_provider_wants_payment_and_keeps_what_
     Ok(())
 }
 
+#[tokio::test]
+async fn understand_routes_a_page_by_rule_where_no_decision_model_is_there() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/understand-two-pages.pdf"))?;
+    let pdf = Arc::new(reader::Pdf::open(bytes)?);
+    let scan = page(1, "", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() });
+    let sheet = page(2, "Grundriss", Ink { glyphs: 9, segments: 30_000, ..Ink::default() });
+    let mut models = Models::openrouter(STAND_IN_KEY);
+    models.decides = false;
+    models.decision = endpoint(&base, "/decisions", "sees-text");
+    models.vision = endpoint(&base, "/chat/completions", "well");
+    models.transcription = models.vision.clone();
+    let understander = Understander { asker: asker()?, models, limits: Limits::default() };
+    let (answered, _heard) = tokio::sync::mpsc::unbounded_channel();
+    let read = understander.pages(Pictures::Pdf(pdf), &[scan, sheet], Vec::new(), &answered).await;
+    assert_eq!(read.stopped, None);
+    assert_eq!(
+        read.pages.iter().map(|page| page.look.map(|look| (look.settled_by, look.reading))).collect::<Vec<_>>(),
+        vec![Some((SettledBy::Rule, Reading::Transcribe)), Some((SettledBy::Rule, Reading::Describe))]
+    );
+    assert_eq!(read.pages.first().and_then(|page| page.transcript.as_deref()), Some("# Baubeschreibung\n\nDas Gebäude hat drei Geschosse."));
+    assert!(read.pages.get(1).is_some_and(|page| page.depiction.is_some() && page.transcript.is_none()));
+    assert_eq!(stand_in.requests.load(Ordering::SeqCst), 2, "the page is transcribed, the sheet described, and no decision is asked");
+    Ok(())
+}
+
 #[test]
 fn understand_reads_a_transcript_as_a_page_with_headings_and_tables() -> Fallible<()> {
     let transcript = "# Bescheid\n\nDie Baugenehmigung wird erteilt.\n## Auflagen\n| Nr | Auflage |\n|---|---|\n| 1 | Rauchmelder |\n";
@@ -319,46 +353,77 @@ fn understand_reads_a_transcript_as_a_page_with_headings_and_tables() -> Fallibl
     Ok(())
 }
 
-#[tokio::test]
-async fn understand_traces_every_model_call_and_no_word_of_a_licensed_file() -> Fallible<()> {
-    let (base, _) = stand_in().await?;
-    let transcript = transcribe::transcribe(&asker()?, &endpoint(&base, "/chat/completions", "stand-in/reads"), vec![9; 10]).await;
-    let sink = Sink {
-        host: String::new(),
+fn sink(host: &str) -> Sink {
+    Sink {
+        host: host.to_owned(),
         public_key: "pk".to_owned(),
         secret_key: Secret("sk".to_owned()),
         environment: Some("production".to_owned()),
         release: Some("abc123".to_owned()),
         tags: vec!["deployment:dev".to_owned()],
-    };
-    let now = OffsetDateTime::now_utc();
-    let reading = |words_stay_out: bool| FileRead {
-        document: DocumentId(Uuid::nil()),
-        file: FileId(Uuid::nil()),
-        started: now,
-        ended: now,
-        outcome: "searchable",
-        observed: &transcript.observed,
-        words_stay_out,
-    };
-    let sent = observe::batch(&sink, reading(false));
-    let events = sent.get("batch").and_then(Value::as_array).ok_or("a batch")?;
+    }
+}
+
+async fn traced_reads(base: &str, stand_in: &StandIn, words_stay_out: bool, calls: usize) -> Fallible<(Vec<Vec<Value>>, String)> {
+    let (tracer, sending) = Tracer::start(sink(base))?;
+    let trace = tracer.open(FileRead { org: Org::parse("org_traced")?, document: DocumentId(Uuid::nil()), file: FileId(Uuid::nil()), words_stay_out });
+    let (asker, reads) = (asker()?, endpoint(base, "/chat/completions", "stand-in/reads"));
+    let mut words = String::new();
+    for _ in 0..calls {
+        let transcript = observe::traced(Some(trace.clone()), transcribe::transcribe(&asker, &reads, vec![9; 10])).await;
+        words = transcript.outcome?.ok_or("a transcript")?;
+    }
+    trace.close("searchable");
+    drop((trace, tracer));
+    sending.await?;
+    let posts = std::mem::take(&mut *stand_in.traced.lock().map_err(|_| "the stand-in broke")?);
+    let chunks = posts.iter().map(|post| post.get("batch").and_then(Value::as_array).cloned().ok_or("a batch")).collect::<Result<_, _>>()?;
+    Ok((chunks, words))
+}
+
+#[tokio::test]
+async fn understand_traces_every_model_call_and_no_word_of_a_licensed_file() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (chunks, words) = traced_reads(&base, &stand_in, false, 1).await?;
+    let events: Vec<&Value> = chunks.iter().flatten().collect();
     let kinds: Vec<&str> = events.iter().filter_map(|event| event.get("type").and_then(Value::as_str)).collect();
-    assert_eq!(kinds, ["trace-create", "generation-create"]);
-    let trace = events.first().and_then(|event| event.get("body")).ok_or("a trace")?;
-    assert_eq!(trace.get("name"), Some(&json!("file-read")));
-    assert_eq!(trace.get("environment"), Some(&json!("production")));
-    assert_eq!(trace.get("release"), Some(&json!("abc123")));
-    assert_eq!(trace.pointer("/metadata/model_calls"), Some(&json!(1)));
-    let call = events.get(1).and_then(|event| event.get("body")).ok_or("a generation")?;
-    assert_eq!(call.get("traceId"), trace.get("id"));
+    assert_eq!(kinds, ["trace-create", "score-create", "generation-create", "trace-create"]);
+    let body = |nth: usize| events.get(nth).and_then(|event| event.get("body")).ok_or("an event");
+    let (opened, placed, call, closed) = (body(0)?, body(1)?, body(2)?, body(3)?);
+    assert_eq!(placed.get("traceId"), opened.get("id"));
+    assert_eq!(
+        (placed.get("name"), placed.get("value"), placed.get("dataType")),
+        (Some(&json!("processing-location-compliant")), Some(&json!(0)), Some(&json!("BOOLEAN")))
+    );
+    assert_eq!(placed.pointer("/metadata/item"), Some(&json!("unknown:unknown")));
+    assert_eq!(opened.get("name"), Some(&json!("file-read")));
+    assert_eq!(opened.get("environment"), Some(&json!("production")));
+    assert_eq!(opened.get("release"), Some(&json!("abc123")));
+    assert_eq!(opened.pointer("/metadata/organization_id"), Some(&json!("org_traced")));
+    assert_eq!((closed.get("id"), closed.get("timestamp")), (opened.get("id"), opened.get("timestamp")));
+    assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(1)));
+    assert_eq!(closed.pointer("/metadata/outcome"), Some(&json!("searchable")));
+    assert_eq!(call.get("traceId"), opened.get("id"));
     assert_eq!(call.get("name"), Some(&json!("file.transcribe")));
     assert_eq!(call.get("level"), Some(&json!("DEFAULT")));
     assert!(call.pointer("/usageDetails/total").and_then(Value::as_u64).is_some_and(|tokens| tokens > 0));
     assert!(call.pointer("/metadata/provider_generation_id").is_some_and(|id| !id.is_null()));
-    let words = transcript.outcome?.ok_or("a transcript")?;
+    assert_eq!(call.pointer("/metadata/organization_id"), Some(&json!("org_traced")));
+    assert_eq!(call.pointer("/metadata/processing_location"), Some(&json!("unknown")));
+    assert_eq!(call.pointer("/metadata/processing_location_compliant"), Some(&json!(false)));
     assert_eq!(call.get("output"), Some(&json!(words)));
-    let licensed = observe::batch(&sink, reading(true)).to_string();
-    assert!(!licensed.contains(&words));
+    let (licensed, words) = traced_reads(&base, &stand_in, true, 1).await?;
+    assert!(!json!(licensed).to_string().contains(&words));
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_sends_the_trace_of_a_long_read_in_parts() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let calls = MOST_EVENTS + 10;
+    let (chunks, _) = traced_reads(&base, &stand_in, true, calls).await?;
+    assert!(chunks.len() > 1, "a read of {calls} calls is sent in more than one part");
+    assert!(chunks.iter().all(|chunk| chunk.len() <= MOST_EVENTS));
+    assert_eq!(chunks.iter().map(Vec::len).sum::<usize>(), calls + 3, "the trace, each call, one score for the one endpoint, and the outcome");
     Ok(())
 }

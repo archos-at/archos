@@ -1,5 +1,6 @@
+use crate::provider::{Endpoint, Provider, Step, Unusable};
 use crate::understanding::document::{DocumentType, Fact, FactKey};
-use crate::understanding::model::{Ask, Asked, Asker, Endpoint, Part, Step, Unusable};
+use crate::understanding::model::{Ask, Asked, Part};
 use crate::understanding::title_block::TitleBlock;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -112,7 +113,7 @@ pub fn by_title_block(new: &Version, candidates: &[Version]) -> Ruled {
     }
 }
 
-pub async fn relate(asker: &Asker, endpoint: &Endpoint, new: &Version, candidates: &[Version]) -> Asked<Option<Relation>> {
+pub async fn relate(asker: &Provider, endpoint: &Endpoint, new: &Version, candidates: &[Version]) -> Asked<Option<Relation>> {
     let candidates = candidates.get(..MOST_CANDIDATES.min(candidates.len())).unwrap_or(candidates);
     let (asked_about, settled): (Vec<&Version>, bool) = match by_title_block(new, candidates) {
         Ruled::NotAVersion => return Asked { outcome: Ok(None), observed: Vec::new() },

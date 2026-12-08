@@ -13,9 +13,9 @@ use serde_json::{Value, json};
 use service::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Cursor, Read};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
@@ -33,12 +33,20 @@ const OFFICE_KEY: &str = "sk-office-7f3a9c2e5b1d4e8a";
 const ORG: &str = "org_delivery";
 const OTHER_ORG: &str = "org_elsewhere";
 const OWN_KEY_ORG: &str = "org_ownkey";
+const KEY_DOWN_ORG: &str = "org_keydown";
+const SPENT_ORG: &str = "org_spent";
+const TRACE_PUBLIC_KEY: &str = "pk-delivery";
+const TRACE_SECRET_KEY: &str = "sk-delivery-trace";
+const OUTSIDE: &str = "{outside}";
+const A_MODEL_THINKS: Duration = Duration::from_millis(40);
+const A_TRACE_MAY_TAKE: Duration = Duration::from_secs(10);
 const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(30);
 const A_CONVERSION_TAKES: Duration = Duration::from_millis(400);
 static ONE_INDEX_AT_A_TIME: Turn<()> = Turn::const_new(());
 const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 const PAGES: [(&str, usize); 3] = [
     ("1 Baubeschreibung\nDas Gebaeude hat drei Geschosse und einen Keller.", 0),
     ("2 Tragwerk\nDie Decken sind aus Stahlbeton, die Waende aus Ziegel.", 0),
@@ -93,6 +101,12 @@ struct Outside {
     asked: Arc<Mutex<Vec<(String, String, String)>>>,
     posted: Arc<Mutex<Vec<Value>>>,
     told: Arc<Mutex<Vec<Value>>>,
+    at_once: Arc<Mutex<HashMap<String, (usize, usize)>>>,
+    key_down: Arc<AtomicBool>,
+    traced: Arc<Mutex<Vec<Value>>>,
+    trace_posts: Arc<AtomicUsize>,
+    describes_after_the_look_is_traced: Arc<AtomicBool>,
+    described_before_the_look_was_traced: Arc<AtomicBool>,
 }
 
 impl Outside {
@@ -112,6 +126,42 @@ impl Outside {
     fn posted(&self) -> Vec<Value> {
         self.posted.lock().map(|posted| posted.clone()).unwrap_or_default()
     }
+
+    fn traced(&self) -> Vec<Value> {
+        self.traced.lock().map(|traced| traced.clone()).unwrap_or_default()
+    }
+
+    fn most_at_once(&self, key: &str) -> usize {
+        self.at_once.lock().map_or(0, |at_once| at_once.get(&format!("Bearer {key}")).map_or(0, |(_, most)| *most))
+    }
+
+    async fn thinks(&self, headers: &HeaderMap) {
+        let shown = headers.get("authorization").and_then(|value| value.to_str().ok()).unwrap_or_default().to_owned();
+        if let Ok(mut at_once) = self.at_once.lock() {
+            let (now, most) = at_once.entry(shown.clone()).or_default();
+            *now += 1;
+            *most = (*most).max(*now);
+        }
+        tokio::time::sleep(A_MODEL_THINKS).await;
+        if let Ok(mut at_once) = self.at_once.lock() {
+            at_once.entry(shown).and_modify(|(now, _)| *now -= 1);
+        }
+    }
+
+    async fn described(&self, body: &Value) {
+        let describes = body.pointer("/response_format/json_schema/name") == Some(&json!("depiction"));
+        if !(describes && self.describes_after_the_look_is_traced.load(Ordering::SeqCst)) {
+            return;
+        }
+        let started = Instant::now();
+        while !self.traced().iter().any(|event| event.pointer("/body/name") == Some(&json!("file.look"))) {
+            if started.elapsed() > A_TRACE_MAY_TAKE {
+                self.described_before_the_look_was_traced.store(true, Ordering::SeqCst);
+                return;
+            }
+            tokio::time::sleep(LOOK).await;
+        }
+    }
 }
 
 fn with_id(mut answer: Value, id: String) -> Value {
@@ -122,18 +172,23 @@ fn with_id(mut answer: Value, id: String) -> Value {
 }
 
 async fn completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    outside.thinks(&headers).await;
+    outside.described(&body).await;
     Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("platform", &headers)))
 }
 
 async fn office_completions(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    outside.thinks(&headers).await;
     Json(with_id(stand_in::chat(&stand_in::content(&body), "stop"), outside.generation("office", &headers)))
 }
 
 async fn decisions(State(outside): State<Outside>, headers: HeaderMap) -> Json<Value> {
+    outside.thinks(&headers).await;
     Json(with_id(stand_in::decision(&stand_in::sees_a_drawing()), outside.generation("decisions", &headers)))
 }
 
 async fn embeddings(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Json<Value> {
+    outside.thinks(&headers).await;
     let texts: Vec<&str> = body.get("input").and_then(Value::as_array).map(|texts| texts.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
     let data: Vec<Value> = texts
         .iter()
@@ -180,13 +235,36 @@ async fn credential(State(outside): State<Outside>, headers: HeaderMap, query: a
         return (Answered::UNAUTHORIZED, Json(Value::Null));
     }
     let base = headers.get("host").and_then(|host| host.to_str().ok()).map(|host| format!("http://{host}/office/v1")).unwrap_or_default();
-    if query.0.as_deref() == Some(&format!("organizationId={OWN_KEY_ORG}")) {
+    let asks = |org: &str| query.0.as_deref() == Some(&format!("organizationId={org}"));
+    if asks(KEY_DOWN_ORG) && outside.key_down.load(Ordering::SeqCst) {
+        return (Answered::SERVICE_UNAVAILABLE, Json(Value::Null));
+    }
+    if asks(OWN_KEY_ORG) || asks(KEY_DOWN_ORG) {
         return (
             Answered::OK,
             Json(json!({ "credential": { "id": "cred_1", "provider": "custom", "baseUrl": base, "apiKey": OFFICE_KEY, "keyFingerprint": "abcd" } })),
         );
     }
     (Answered::OK, Json(json!({ "credential": null })))
+}
+
+async fn allowance(headers: HeaderMap, query: axum::extract::RawQuery) -> (Answered, Json<Value>) {
+    if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
+        return (Answered::UNAUTHORIZED, Json(Value::Null));
+    }
+    (Answered::OK, Json(json!({ "spent": query.0.as_deref() == Some(&format!("organizationId={SPENT_ORG}")) })))
+}
+
+async fn ingestion(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Answered {
+    let shown = format!("Basic {}", STANDARD.encode(format!("{TRACE_PUBLIC_KEY}:{TRACE_SECRET_KEY}")));
+    if headers.get("authorization").and_then(|value| value.to_str().ok()) != Some(&shown) {
+        return Answered::UNAUTHORIZED;
+    }
+    outside.trace_posts.fetch_add(1, Ordering::SeqCst);
+    if let (Ok(mut traced), Some(events)) = (outside.traced.lock(), body.get("batch").and_then(Value::as_array)) {
+        traced.extend(events.iter().cloned());
+    }
+    Answered::MULTI_STATUS
 }
 
 async fn changed(State(outside): State<Outside>, Json(body): Json<Value>) -> Answered {
@@ -207,7 +285,7 @@ struct World {
 }
 
 impl World {
-    async fn open() -> Fallible<Self> {
+    async fn open(more: &[(&'static str, &str)]) -> Fallible<Self> {
         let control_url = setting("FILES_FLOW_DATABASE_URL")?;
         let endpoint = setting("FILES_FLOW_S3_ENDPOINT")?;
         let run = Uuid::new_v4().simple().to_string();
@@ -231,12 +309,15 @@ impl World {
             .route("/v1/renditions/dxf", post(convert_drawing))
             .route("/api/internal/usage", post(usage))
             .route("/api/internal/llm-credential", get(credential))
+            .route("/api/internal/ingest-allowance", get(allowance))
+            .route("/api/public/ingestion", post(ingestion))
             .route("/changed", post(changed))
             .with_state(outside.clone());
         tokio::spawn(async move { axum::serve(listener, routes).await });
         let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let log = format!("{}/delivery-{run}.log", env!("CARGO_TARGET_TMPDIR"));
         let written = std::fs::File::create(&log)?;
+        let more: Vec<_> = more.iter().map(|(name, value)| (*name, value.replace(OUTSIDE, &outside_at))).collect();
         let settings = [
             ("FILES_DATABASE_URL", format!("{server}/delivery_{run}")),
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
@@ -257,7 +338,7 @@ impl World {
             ("BACKEND_URL", outside_at),
         ];
         let mut command = Command::new(env!("CARGO_BIN_EXE_files"));
-        command.env_clear().envs(settings).stdout(written.try_clone()?).stderr(written).kill_on_drop(true);
+        command.env_clear().envs(settings).envs(more).stdout(written.try_clone()?).stderr(written).kill_on_drop(true);
         let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, database, log, outside, _service: command.spawn()? };
         let started = Instant::now();
         while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
@@ -314,8 +395,18 @@ impl World {
         }
     }
 
+    async fn read(&self, org: &str, name: &str, media: &str, bytes: Vec<u8>) -> Fallible<Uuid> {
+        let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
+        self.upload(org, file, media, bytes).await?;
+        let declared = json!({
+            "file": file, "scope": format!("proj_{}", file.simple()), "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } },
+        });
+        self.ask_as(org, Method::PUT, &format!("/v1/documents/{document}")).json(&declared).send().await?.error_for_status()?;
+        Ok(document)
+    }
+
     async fn close(self) -> Fallible<()> {
-        for org in [ORG, OTHER_ORG, OWN_KEY_ORG] {
+        for org in [ORG, OTHER_ORG, OWN_KEY_ORG, KEY_DOWN_ORG, SPENT_ORG] {
             self.ask_as(org, Method::DELETE, "/v1/homes/project:one").send().await?.error_for_status()?;
         }
         self.until("every object, kept forms and thumbnails too, is erased", async || Ok(self.objects().await?.is_empty())).await?;
@@ -332,7 +423,7 @@ fn long_side(jpeg: &[u8]) -> Fallible<u32> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> Fallible<()> {
-    let world = World::open().await?;
+    let world = World::open(&[]).await?;
     let (pdf, docx, drawing, notes) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
     let bytes = pdf_of(&PAGES);
     let size = bytes.len();
@@ -449,7 +540,7 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key_only_in_memory() -> Fallible<()> {
     let _turn = ONE_INDEX_AT_A_TIME.lock().await;
-    let world = World::open().await?;
+    let world = World::open(&[]).await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let run = Uuid::new_v4().simple().to_string();
@@ -537,7 +628,7 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_forms() -> Fallible<()> {
     let _turn = ONE_INDEX_AT_A_TIME.lock().await;
-    let world = World::open().await?;
+    let world = World::open(&[]).await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
     let scope = format!("proj_{}", Uuid::new_v4().simple());
@@ -561,6 +652,139 @@ async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_f
     }
     assert_eq!(world.outside.converted.load(Ordering::SeqCst), 1, "the Word file went through the Office converter");
     assert!(world.outside.drawings.load(Ordering::SeqCst) >= 1, "the DXF went through the drawing converter");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+fn photo() -> Fallible<Vec<u8>> {
+    Ok(reader::Pdf::open(pdf_of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
+}
+
+fn sent_by(asked: &[(String, String, String)], route: &str) -> Vec<String> {
+    asked.iter().filter(|(asked, _, _)| asked == route).map(|(_, shown, _)| shown.clone()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office_and_where_it_ran() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let traces = [("LANGFUSE_HOST", OUTSIDE), ("LANGFUSE_PUBLIC_KEY", TRACE_PUBLIC_KEY), ("LANGFUSE_SECRET_KEY", TRACE_SECRET_KEY)];
+    let world = World::open(&traces).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    world.outside.describes_after_the_look_is_traced.store(true, Ordering::SeqCst);
+    let document = world.read(ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    world.settled(ORG, document, "searchable").await?;
+    assert!(
+        !world.outside.described_before_the_look_was_traced.load(Ordering::SeqCst),
+        "the look at a page is in the trace store before the description of that page is answered"
+    );
+    let calls = world.outside.asked().len();
+    let of = |kind: &str| -> Vec<Value> {
+        world.outside.traced().into_iter().filter(|event| event.get("type") == Some(&json!(kind))).filter_map(|event| event.get("body").cloned()).collect()
+    };
+    world
+        .until("every model call and the outcome of the read are traced", async || {
+            Ok(of("generation-create").len() == calls
+                && of("trace-create").iter().any(|trace| trace.pointer("/metadata/outcome") == Some(&json!("searchable"))))
+        })
+        .await?;
+    let generations = of("generation-create");
+    let names: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("name").and_then(Value::as_str)).collect();
+    assert_eq!(names, BTreeSet::from(["file.embed", "file.look", "file.describe", "file.understand"]), "embedding is a generation like the others");
+    let traces: BTreeSet<&str> = generations.iter().filter_map(|generation| generation.get("traceId").and_then(Value::as_str)).collect();
+    assert_eq!(traces.len(), 1, "one trace per read: {traces:?}");
+    for generation in &generations {
+        let said = |field: &str| generation.pointer(&format!("/metadata/{field}")).cloned().unwrap_or(Value::Null);
+        assert_eq!(
+            (said("organization_id"), said("processing_location"), said("subprocessor"), said("processing_location_compliant")),
+            (json!(ORG), json!("unknown"), json!("unknown"), json!(false)),
+            "a call names its office and where it was processed, and a stand-in address is placed nowhere: {generation}"
+        );
+    }
+    let scored = of("score-create");
+    assert_eq!(scored.len(), 1, "one residency score per endpoint and trace: {scored:?}");
+    assert!(scored.iter().all(|score| score.get("name") == Some(&json!("processing-location-compliant")) && score.get("value") == Some(&json!(0))));
+    let opened = of("trace-create");
+    assert!(opened.iter().all(|trace| trace.get("id").and_then(Value::as_str) == traces.first().copied()), "{opened:?}");
+    assert!(opened.iter().all(|trace| trace.pointer("/metadata/organization_id") == Some(&json!(ORG))), "{opened:?}");
+    let closed = opened.iter().find(|trace| trace.pointer("/metadata/outcome").is_some()).ok_or("no outcome")?;
+    assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(calls)));
+    assert!(world.outside.trace_posts.load(Ordering::SeqCst) >= 2, "a read is traced in more than one request");
+    assert!(!serde_json::to_string(&world.outside.traced())?.contains(PLATFORM_KEY), "no key reaches the trace store");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_an_office_key_that_cannot_be_fetched_waits_and_is_never_replaced_by_the_platform_key() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&[]).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    world.outside.key_down.store(true, Ordering::SeqCst);
+    let document = world.read(KEY_DOWN_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let waiting = world.settled(KEY_DOWN_ORG, document, "waiting").await?;
+    assert_eq!(waiting.get("reason"), Some(&json!("key_unreachable")), "{waiting}");
+    assert_eq!(world.outside.asked(), Vec::new(), "no model is asked while the office's key is unknown");
+    world.outside.key_down.store(false, Ordering::SeqCst);
+    world.settled(KEY_DOWN_ORG, document, "searchable").await?;
+    let asked = world.outside.asked();
+    assert!(!sent_by(&asked, "office").is_empty(), "the failed fetch was not remembered as an answer: {asked:?}");
+    assert!(sent_by(&asked, "office").iter().all(|shown| *shown == format!("Bearer {OFFICE_KEY}")), "{asked:?}");
+    assert!(sent_by(&asked, "platform").is_empty() && sent_by(&asked, "decisions").is_empty(), "{asked:?}");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_an_office_without_a_decision_model_has_its_scans_transcribed_and_its_plans_described() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&[]).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let scan = world.read(OWN_KEY_ORG, "Scan.jpg", "image/jpeg", photo()?).await?;
+    let plans = world.read(OWN_KEY_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let covered = |document: &Value| -> Vec<Value> {
+        ["pages", "text", "transcribed", "drawings", "drawings_read", "not_read"]
+            .iter()
+            .map(|count| document.pointer(&format!("/learned/coverage/{count}")).cloned().unwrap_or(Value::Null))
+            .collect()
+    };
+    let scan = world.settled(OWN_KEY_ORG, scan, "searchable").await?;
+    assert_eq!(covered(&scan), [1, 0, 1, 0, 0, 0].map(|count| json!(count)), "a picture page is transcribed: {scan}");
+    let plans = world.settled(OWN_KEY_ORG, plans, "searchable").await?;
+    assert_eq!(covered(&plans), [3, 2, 0, 1, 1, 0].map(|count| json!(count)), "a page of linework is described: {plans}");
+    let asked = world.outside.asked();
+    assert!(sent_by(&asked, "decisions").is_empty() && sent_by(&asked, "platform").is_empty(), "the platform decides and reads nothing: {asked:?}");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_model_calls_on_one_key_are_capped_however_many_pages_ask() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&[("FILES_MODEL_CALLS_PER_KEY", "2")]).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let plans = [("Grundriss", 2000); 8];
+    let document = world.read(ORG, "Plaene.pdf", "application/pdf", pdf_of(&plans)).await?;
+    world.settled(ORG, document, "searchable").await?;
+    assert!(sent_by(&world.outside.asked(), "decisions").len() >= 8, "eight pages were looked at");
+    assert_eq!(world.outside.most_at_once(PLATFORM_KEY), 2, "the cap is reached and never passed");
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_an_office_whose_allowance_is_spent_is_not_read_until_it_has_allowance_again() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open(&[]).await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let document = world.read(SPENT_ORG, "Baubeschreibung.pdf", "application/pdf", pdf_of(&PAGES)).await?;
+    let waiting = world.settled(SPENT_ORG, document, "waiting").await?;
+    assert_eq!(waiting.get("reason"), Some(&json!("allowance_spent")), "{waiting}");
+    assert_eq!(world.outside.asked(), Vec::new(), "no model and no embedding is paid for an office without allowance");
     forget_collections(&qdrant).await?;
     world.close().await
 }
