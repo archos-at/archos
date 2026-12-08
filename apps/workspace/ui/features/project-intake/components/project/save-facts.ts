@@ -23,17 +23,25 @@ export function siteBody(address: AddressValue): ProjectSiteSetBody | null {
   return typed.length >= MIN_TYPED_LENGTH ? { typed } : null
 }
 
-export async function saveFacts({ projectId, before, address, decisions, siteClient, onDecide, onRefresh }: SaveFactsInput): Promise<boolean> {
+export type SaveOutcome = 'saved' | 'partial' | 'failed'
+
+export async function saveFacts({ projectId, before, address, decisions, siteClient, onDecide, onRefresh }: SaveFactsInput): Promise<SaveOutcome> {
   const body = address.site || address.text.trim() !== (before.address ?? '') ? siteBody(address) : null
-  let rest = decisions
+  let siteWritten = false
   if (body) {
     try {
-      if ((await siteClient.setSite(projectId, body)) !== 'off') rest = decisions.filter((decision) => !SITE_KEYS.has(decision.key))
+      siteWritten = (await siteClient.setSite(projectId, body)) !== 'off'
     } catch {
-      return false
+      return 'failed'
     }
   }
-  if (rest.length > 0) return onDecide(rest)
-  if (rest !== decisions) await onRefresh()
-  return true
+  const rest = siteWritten ? decisions.filter((decision) => !SITE_KEYS.has(decision.key)) : decisions
+  if (rest.length === 0) {
+    if (siteWritten) await onRefresh()
+    return 'saved'
+  }
+  if (await onDecide(rest)) return 'saved'
+  if (!siteWritten) return 'failed'
+  await onRefresh()
+  return 'partial'
 }

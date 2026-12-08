@@ -31,6 +31,7 @@ describe('dialogFacts', () => {
       address: FIXTURE_LOCATION.label,
       addressCheck: 'map',
       registerDate: null,
+      registerAddressId: null,
       municipality: 'Wien',
       federalState: 'Wien',
       federalStateSuggested: false,
@@ -57,7 +58,7 @@ describe('dialogFacts', () => {
       { ...INTAKE_WAITING, location: null, readingProgress: { ...INTAKE_WAITING.readingProgress, site: { ...INTAKE_WAITING.readingProgress.site, municipality: 'Graz', source: 'register' } } },
       [address]
     )
-    expect(dialogFacts(view)).toMatchObject({ address: 'Herrengasse 16, 8010 Graz', addressCheck: 'register', registerDate: '2025-10-01', municipality: 'Graz' })
+    expect(dialogFacts(view)).toMatchObject({ address: 'Herrengasse 16, 8010 Graz', addressCheck: 'register', registerDate: '2025-10-01', registerAddressId: 'at-bev:1', municipality: 'Graz' })
   })
 
   test('a typed address no register confirmed is marked as typed, never as checked', () => {
@@ -74,6 +75,7 @@ describe('dialogFacts', () => {
       address: null,
       addressCheck: null,
       registerDate: null,
+      registerAddressId: null,
       municipality: null,
       federalState: null,
       federalStateSuggested: false,
@@ -132,7 +134,7 @@ describe('saveFacts', () => {
     const decisions = factDecisions({ address: null, description: null }, { address, description: '' })
     const onDecide = vi.fn(async () => true)
     const onRefresh = vi.fn(async () => undefined)
-    expect(await saveFacts({ ...base, address, decisions, siteClient: client, onDecide, onRefresh })).toBe(true)
+    expect(await saveFacts({ ...base, address, decisions, siteClient: client, onDecide, onRefresh })).toBe('saved')
     expect(client.setSite).toHaveBeenCalledWith('p1', { addressId: 'at-bev:42' })
     expect(onDecide).not.toHaveBeenCalled()
     expect(onRefresh).toHaveBeenCalled()
@@ -148,7 +150,7 @@ describe('saveFacts', () => {
     const address = { text: 'Hauptplatz 1, St. Pölten', place: null, site: null }
     const decisions = factDecisions({ address: null, description: null }, { address, description: '' })
     const onDecide = vi.fn(async () => true)
-    expect(await saveFacts({ ...base, address, decisions, siteClient: client, onDecide })).toBe(true)
+    expect(await saveFacts({ ...base, address, decisions, siteClient: client, onDecide })).toBe('saved')
     expect(client.setSite).toHaveBeenCalledWith('p1', { typed: 'Hauptplatz 1, St. Pölten' })
     expect(onDecide).toHaveBeenCalledWith([{ key: 'site_address', action: 'answer', value: 'Hauptplatz 1, St. Pölten' }])
   })
@@ -156,7 +158,25 @@ describe('saveFacts', () => {
   test('a failed site write saves nothing else and says so', async () => {
     const address = { text: 'Hauptplatz 1, St. Pölten', place: null, site: null }
     const onDecide = vi.fn(async () => true)
-    expect(await saveFacts({ ...base, address, decisions: [], siteClient: siteClient('fails'), onDecide })).toBe(false)
+    expect(await saveFacts({ ...base, address, decisions: [], siteClient: siteClient('fails'), onDecide })).toBe('failed')
     expect(onDecide).not.toHaveBeenCalled()
+  })
+
+  test('a site written and the description refused is a partial save: the view is refreshed and the outcome says so', async () => {
+    const address = { text: SITE.label, place: null, site: SITE }
+    const decisions = factDecisions({ address: null, description: null }, { address, description: 'Zubau' })
+    const onDecide = vi.fn(async () => false)
+    const onRefresh = vi.fn(async () => undefined)
+    expect(await saveFacts({ ...base, address, decisions, siteClient: siteClient(), onDecide, onRefresh })).toBe('partial')
+    expect(onDecide).toHaveBeenCalledWith([{ key: 'context_description', action: 'answer', value: 'Zubau' }])
+    expect(onRefresh).toHaveBeenCalled()
+  })
+
+  test('without the site feature a refused answer is a plain failure', async () => {
+    const address = { text: 'Hauptplatz 1, St. Pölten', place: null, site: null }
+    const decisions = factDecisions({ address: null, description: null }, { address, description: '' })
+    const onRefresh = vi.fn(async () => undefined)
+    expect(await saveFacts({ ...base, address, decisions, siteClient: siteClient('off'), onDecide: vi.fn(async () => false), onRefresh })).toBe('failed')
+    expect(onRefresh).not.toHaveBeenCalled()
   })
 })

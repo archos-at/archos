@@ -31,6 +31,7 @@ export const intakeProjectStep = {
     cancel: 'Cancel',
     saved: 'Saved.',
     saveFailed: 'That did not work. Please try again.',
+    addressOnlySaved: 'The address was saved, the rest was not. Please try again.',
   },
   stage: {
     label: 'Stage',

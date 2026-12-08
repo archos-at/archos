@@ -12,6 +12,7 @@ export interface DialogFacts {
   address: string | null
   addressCheck: AddressCheck | null
   registerDate: string | null
+  registerAddressId: string | null
   municipality: string | null
   federalState: string | null
   federalStateSuggested: boolean
@@ -31,11 +32,13 @@ const text = (item: Suggestion | null): string | null => {
   return value ? value : null
 }
 
-function addressCheckOf(item: Suggestion | null, fromHit: boolean): { addressCheck: AddressCheck; registerDate: string | null } {
+type AddressCheckFacts = Pick<DialogFacts, 'addressCheck' | 'registerDate' | 'registerAddressId'>
+
+function addressCheckOf(item: Suggestion | null, fromHit: boolean): AddressCheckFacts {
   const register = item?.evidence.find((evidence) => evidence.kind === 'register')
-  if (register) return { addressCheck: 'register', registerDate: register.referenceDate }
+  if (register) return { addressCheck: 'register', registerDate: register.referenceDate, registerAddressId: register.addressId }
   const mapped = item ? item.evidence.some((evidence) => evidence.kind === 'geocoder') : fromHit
-  return { addressCheck: mapped ? 'map' : 'typed', registerDate: null }
+  return { addressCheck: mapped ? 'map' : 'typed', registerDate: null, registerAddressId: null }
 }
 
 export function dialogFacts(view: IntakeView): DialogFacts {
@@ -44,7 +47,7 @@ export function dialogFacts(view: IntakeView): DialogFacts {
   const address = text(addressItem) ?? location?.label ?? null
   const fromHit = location !== null && address === location.label
   const federalStateItem = profileItem(view, FEDERAL_STATE_KEY)
-  const check = address ? addressCheckOf(addressItem, fromHit) : { addressCheck: null, registerDate: null }
+  const check: AddressCheckFacts = address ? addressCheckOf(addressItem, fromHit) : { addressCheck: null, registerDate: null, registerAddressId: null }
   return {
     address,
     ...check,

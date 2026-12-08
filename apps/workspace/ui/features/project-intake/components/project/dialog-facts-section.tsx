@@ -85,7 +85,10 @@ export function DialogFactsSection({
   const t = useTranslations(intakeProjectStepCopy)
   const facts = dialogFacts(view)
   const [siteClient] = useState(() => givenSiteClient ?? createSiteResolutionClient())
-  const registerSite = useRegisterSite(siteClient, facts.addressCheck === 'register' ? facts.address : null)
+  const registerSite = useRegisterSite(
+    siteClient,
+    facts.address && facts.registerAddressId ? { label: facts.address, addressId: facts.registerAddressId, referenceDate: facts.registerDate } : null
+  )
   const [editing, setEditing] = useState(false)
   const status = useStatusText(view, project, peopleRecord)
   const place = [...new Set([facts.municipality, facts.federalState].filter(Boolean))].join(' · ')
@@ -217,9 +220,10 @@ function FactsForm({
     const decisions = factDecisions({ address, description }, { address: addressValue, description: text })
     if (decisions.length === 0 && !addressValue.site) return onDone()
     setSaving(true)
-    const ok = await saveFacts({ projectId, before: { address }, address: addressValue, decisions, siteClient, onDecide, onRefresh })
+    const outcome = await saveFacts({ projectId, before: { address }, address: addressValue, decisions, siteClient, onDecide, onRefresh })
     setSaving(false)
-    if (!ok) return void toast.error(t('facts.saveFailed'))
+    if (outcome === 'failed') return void toast.error(t('facts.saveFailed'))
+    if (outcome === 'partial') return void toast.error(t('facts.addressOnlySaved'))
     toast.success(t('facts.saved'))
     onDone()
   }
