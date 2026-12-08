@@ -260,6 +260,10 @@ fn replaced(text: &[char], spans: &[Span]) -> Vec<char> {
     out
 }
 
+pub fn releases(released: &str, sha256: &crate::domain::Digest) -> bool {
+    released.eq_ignore_ascii_case(&hex::encode(&sha256.0))
+}
+
 pub fn fold(text: &str) -> String {
     reading::fold(&text.chars().collect::<Vec<_>>()).into_iter().collect()
 }

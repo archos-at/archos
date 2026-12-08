@@ -1,6 +1,6 @@
 use crate::api::{
     Changed, Declared, DeclaredMany, Document, Form, InForm, Link, LinkWanted, Pages, PagesWanted, PdfWanted, PictureWanted, RefusalCode, Refused,
-    StatesWanted, Upload, Usage, ZipWanted,
+    Screening, StatesWanted, Upload, Usage, ZipWanted,
 };
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
@@ -81,6 +81,10 @@ pub enum Refusal {
     BadDocumentName,
     #[error("at most {MOST_AT_ONCE} documents fit in one request")]
     TooMany,
+    #[error(transparent)]
+    Unusable(#[from] crate::screen::Unusable),
+    #[error("a release names the sha256 of other bytes than this file's")]
+    ReleasedOtherBytes,
     #[error("no such file")]
     NoSuchFile,
     #[error("no such document")]
@@ -105,7 +109,9 @@ impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let (status, error) = match &self {
             Self::NotAllowed => (StatusCode::UNAUTHORIZED, RefusalCode::NotAllowed),
-            Self::NoOrganisation | Self::BadName(_) | Self::BadDocumentName | Self::TooMany => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
+            Self::NoOrganisation | Self::BadName(_) | Self::BadDocumentName | Self::TooMany | Self::Unusable(_) | Self::ReleasedOtherBytes => {
+                (StatusCode::BAD_REQUEST, RefusalCode::BadRequest)
+            }
             Self::NoSuchFile => (StatusCode::NOT_FOUND, RefusalCode::NoSuchFile),
             Self::NoSuchDocument => (StatusCode::NOT_FOUND, RefusalCode::NoSuchDocument),
             Self::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
@@ -276,6 +282,16 @@ async fn usage(State(app): State<Arc<App>>, caller: Caller) -> Result<Json<Usage
 async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Result<Document, Refusal> {
     if wanted.name.is_empty() || wanted.name.chars().count() > LONGEST_NAME || wanted.name.chars().any(char::is_control) {
         return Err(Refusal::BadDocumentName);
+    }
+    match &wanted.reading.screening {
+        Screening::Policy(policy) => drop(crate::screen::Rules::of(policy)?),
+        Screening::Released { sha256 } => {
+            let file = app.db.file(org, wanted.file).await?.ok_or(Refusal::NoSuchFile)?;
+            if !crate::screen::releases(sha256, &file.sha256) {
+                return Err(Refusal::ReleasedOtherBytes);
+            }
+        }
+        Screening::Off => {}
     }
     let declaration = Declaration {
         id,

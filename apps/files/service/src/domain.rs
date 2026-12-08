@@ -1,4 +1,4 @@
-use crate::api::Reading;
+use crate::api::{Reading, Screened, Screening, Verdict};
 use crate::understanding::{Learned, PageRead};
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
@@ -153,6 +153,9 @@ pub struct Document {
     pub active: bool,
     pub waiting: Option<Waiting>,
     pub failed: Option<Failure>,
+    pub held: Option<Json<Verdict>>,
+    pub screened: Option<Screened>,
+    pub screened_with: Option<Json<Screening>>,
     pub revision: i64,
     pub changed: OffsetDateTime,
     pub media: String,
@@ -205,12 +208,13 @@ pub enum Declared {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
-    Searchable { pages: i32, passages: i32, learned: Box<Learned> },
+    Searchable { pages: i32, passages: i32, screened: Screened, learned: Box<Learned> },
     Placed,
     Kept,
     Dropped,
     Later(Waiting),
     Failed(Failure),
+    Held(Verdict),
 }
 
 impl Outcome {
@@ -222,6 +226,7 @@ impl Outcome {
             Self::Dropped => "dropped",
             Self::Later(_) => "waiting",
             Self::Failed(_) => "failed",
+            Self::Held(_) => "held",
         }
     }
 }

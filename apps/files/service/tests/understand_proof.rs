@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use service::understanding::look::{PageKind, Reading, SettledBy, Storey, View};
 use service::understanding::model::{Asker, Models, Observation, Step};
 use service::understanding::relate::Version;
-use service::understanding::{Limits, PageRead, Understander, Understanding, transcribe};
+use service::understanding::{Limits, PageRead, Pictures, Understander, Understanding, transcribe};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -90,7 +90,7 @@ async fn prove_file(understander: &Understander, folder: &Path, out: &Path, name
     let (pdf, read) = opened(folder, name)?;
     let started = Instant::now();
     let mut proof = FileProof { name: name.to_owned(), pages: read.len(), ..FileProof::default() };
-    let pages = understander.pages(pdf, &read, Vec::new()).await;
+    let pages = understander.pages(Pictures::Pdf(pdf), &read, Vec::new()).await;
     tally(&mut proof, &pages.observed);
     if let Some(stopped) = &pages.stopped {
         proof.failures.push(format!("stopped: {stopped}"));
