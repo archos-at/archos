@@ -21,8 +21,6 @@ const proxyDb = drizzle(async (sql, params) => {
 let currentDb: unknown = proxyDb
 vi.mock('@/lib/db', () => ({ getDb: () => currentDb }))
 
-import { withTenant } from '@/lib/db/tenant-context'
-
 import { TransactionRollbackError, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import {

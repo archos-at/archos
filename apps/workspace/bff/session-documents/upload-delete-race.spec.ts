@@ -2,7 +2,6 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 
 vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
@@ -158,11 +157,9 @@ vi.mock('./repository', () => ({
   SESSION_DOCUMENT_LIST_LIMIT: 100,
 }))
 
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { deleteConversation } from '@/lib/conversations/service'
-import { deleteConversationInOrg, markConversationDeleting } from '@/lib/conversations/repository'
-import { uploadSessionDocument } from './service'
+import { deleteConversationInOrg } from '@/lib/conversations/repository'
 
 const session = {
   userId: USER_ID,
@@ -173,16 +170,6 @@ const session = {
   permissions: [],
 } as unknown as AuthorizedSession
 
-function file(): File {
-  return new File([new Uint8Array([1, 2, 3])], 'brandschutz.pdf', { type: 'application/pdf' })
-}
-
-async function until(predicate: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !predicate(); i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  if (!predicate()) throw new Error('condition never became true')
-}
 
 beforeEach(() => {
   vi.clearAllMocks()

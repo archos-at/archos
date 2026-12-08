@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHash } from 'node:crypto'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
 
 vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn() }))
@@ -148,7 +147,6 @@ import {
   setDocumentIngestJob,
   markDocumentIngestFailed,
   findDocumentInOrg,
-  findLiveDocumentByFilename,
   findFolderPathInProject,
   findFolderPathInOfficeShelf,
   listProjectDocumentPage,
@@ -171,7 +169,6 @@ import {
 import { getDocumentTextPreview, getDocumentThumbnail, getDocumentDownload, getDocumentPreview, streamDocumentFile, streamDocumentImage } from './document-delivery'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
 import { uploadDocument, dispatchDocument, AgentAuthoredDocumentNotIndexableError } from './document-dispatch'
-import type { UploadConflictPolicy } from './shelf-upload'
 import { deleteDocument, renameDocument, updateDocumentTags } from './document-edits'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 import { INGEST_DISPATCH_FAILED_MESSAGE } from './ingest-dispatch'
@@ -187,21 +184,12 @@ import {
   type DocumentMetadata,
 } from './reconcile-status'
 import type { DocumentListRow } from './repository'
-import {
-  insertPublishedVersion,
-  nextVersionNumber,
-} from './version-repository'
-import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from './unique-conflicts'
-import { isVlmConfigured } from '@/lib/documents/vlm-capability'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { makeDocument, makeLiveDocumentMatch, makeProject } from '@/test-utils/db-fixtures'
-import { getAccessibleDocument } from './access'
-import { OlderTitleBlockError } from './older-revision'
-import { keepCurrentTitleBlock, olderTitleBlockOf } from './revision-title-block'
 import { mayReadDocument } from './document-reader'
 import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING } from './reingest-codes'
-import { s3Client, bucketAdminS3Client } from '@/lib/s3'
-import { __resetBucketCache, tenantBucketName } from '@/lib/storage/bucket'
+import { s3Client } from '@/lib/s3'
+import { __resetBucketCache } from '@/lib/storage/bucket'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import type { AuthorizedSession } from '@/lib/auth/types'
