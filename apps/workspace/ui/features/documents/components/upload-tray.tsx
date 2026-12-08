@@ -186,13 +186,14 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
         {hasHeaderActions && (
           <div className={cn('flex items-center justify-end gap-3', summary.isSettled ? 'order-3 basis-full sm:order-2 sm:basis-auto' : 'order-2')}>
           {isTransferring && onCancelAll && (
-            <Button type="button" variant="ghost" size="sm" className="-mx-2 shrink-0" onClick={onCancelAll}>
+            <Button type="button" data-attr="uploads-cancel-all" variant="ghost" size="sm" className="-mx-2 shrink-0" onClick={onCancelAll}>
               {t('uploads.actions.cancelAll')}
             </Button>
           )}
           {summary.isSettled && retryAll && (
             <Button
               type="button"
+              data-attr="uploads-retry-all"
               variant="secondary"
               size="sm"
               className="shrink-0 gap-1.5"
@@ -203,7 +204,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
             </Button>
           )}
           {summary.isSettled && dismissAll && (
-            <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={dismissAll}>
+            <Button type="button" data-attr="uploads-dismiss-all" variant="secondary" size="sm" className="shrink-0" onClick={dismissAll}>
               {t('uploads.actions.dismissAll')}
             </Button>
           )}
@@ -384,6 +385,7 @@ function UploadRow({
         <span className="flex w-[52px] shrink-0 items-center justify-end gap-1 pointer-coarse:w-11">
           {canRetry && (
             <RowAction
+              attr="uploads-row-retry"
               label={tc('actions.retry')}
               onClick={() => onRetry(file.id)}
               icon={RotateCcw}
@@ -392,6 +394,7 @@ function UploadRow({
           )}
           {(canCancel || canStopReading) && (
             <RowAction
+              attr={`uploads-row-${canStopReading ? 'stop' : 'cancel'}`}
               label={
                 canStopReading
                   ? t('uploads.actions.stop', { name: file.fileName })
@@ -403,6 +406,7 @@ function UploadRow({
           )}
           {canDismiss && (
             <RowAction
+              attr="uploads-row-dismiss"
               label={t('uploads.actions.dismiss', { name: file.fileName })}
               onClick={() => onDismiss?.([file.id])}
               icon={X}
@@ -435,6 +439,7 @@ function UploadRow({
           {onOpenDocument && file.serverFileId && (
             <Button
               type="button"
+              data-attr="uploads-row-open"
               variant="ghost"
               size="sm"
               className="h-6 shrink-0 px-1.5 text-xs"
