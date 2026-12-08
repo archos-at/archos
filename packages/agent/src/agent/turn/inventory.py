@@ -195,6 +195,7 @@ class Inventory:
     inventory_drops: dict = field(default_factory=dict)
     pending: dict[str, list[str]] = field(default_factory=dict)
     all_documents: tuple = field(default=(), compare=False)
+    still_reading: list[str] | None = None
 
 
 async def load_inventory(
@@ -202,19 +203,32 @@ async def load_inventory(
     *,
     fetch_one: FetchOne | None = None,
     read_in_flight: ReadInFlight | None = None,
+    read_findable: ReadInFlight | None = None,
 ) -> Inventory:
     fetch_one = fetch_one or get_available_documents_async
     read_in_flight = read_in_flight or learned_revisions.in_flight_files
+    read_findable = read_findable or learned_revisions.findable_files
+    names = [entry.collection for entry in scope]
     try:
-        (documents, families, drops, every_row), pending = await asyncio.gather(
+        (documents, families, drops, every_row), pending, findable = await asyncio.gather(
             spanned("setup.available_documents", _documents_and_families(scope, fetch_one)),
-            spanned("setup.ingest_status", asyncio.to_thread(read_in_flight, [entry.collection for entry in scope])),
+            spanned("setup.ingest_status", asyncio.to_thread(read_in_flight, names)),
+            asyncio.to_thread(_guarded_read, read_findable, names),
         )
     except Exception:  # noqa: BLE001 - see above; an answer without the inventory beats no answer
         logger.warning("Document inventory load failed; continuing without one", exc_info=True)
         return Inventory(None, None)
     held = held_uploads(scope, pending)
-    return Inventory(documents, in_flight_names(pending) or None, families, drops, held, every_row)
+    still_reading = in_flight_names(findable) or None
+    return Inventory(documents, in_flight_names(pending) or None, families, drops, held, every_row, still_reading)
+
+
+def _guarded_read(read: ReadInFlight, names: list[str]) -> dict[str, list[str]]:
+    try:
+        return read(names)
+    except Exception:  # noqa: BLE001 - a status read never costs the inventory
+        logger.warning("Could not read which files are findable but still being read", exc_info=True)
+        return {}
 
 
 def pending_uploads(inventory: Inventory) -> StatusStep | None:
@@ -229,6 +243,7 @@ async def wait_for_uploads(
     *,
     fetch_one: FetchOne | None = None,
     read_in_flight: ReadInFlight | None = None,
+    read_findable: ReadInFlight | None = None,
     timeout_seconds: float | None = None,
 ) -> Inventory:
     if not inventory.pending:
@@ -240,6 +255,7 @@ async def wait_for_uploads(
                 inventory,
                 fetch_one=fetch_one or get_available_documents_async,
                 read_in_flight=read_in_flight or learned_revisions.in_flight_files,
+                read_findable=read_findable or learned_revisions.findable_files,
                 timeout_seconds=timeout_seconds,
             )
     except Exception:  # noqa: BLE001 - the inventory already read beats no answer
@@ -253,16 +269,21 @@ async def _hold(
     *,
     fetch_one: FetchOne,
     read_in_flight: ReadInFlight,
+    read_findable: ReadInFlight,
     timeout_seconds: float | None,
 ) -> Inventory:
     pending = inventory.pending
     settled = await await_ingest_settling(list(pending), pending, read=read_in_flight, timeout_seconds=timeout_seconds)
     if settled == pending:
         return inventory
-    documents, families, drops, every_row = await _documents_and_families(scope, fetch_one)
+    (documents, families, drops, every_row), findable = await asyncio.gather(
+        _documents_and_families(scope, fetch_one),
+        asyncio.to_thread(_guarded_read, read_findable, [entry.collection for entry in scope]),
+    )
     finished = set(in_flight_names(pending)) - set(in_flight_names(settled))
     in_flight = [name for name in inventory.in_flight_documents or [] if name not in finished]
-    return Inventory(documents, in_flight or None, families, drops, settled, every_row)
+    still_reading = in_flight_names(findable) or None
+    return Inventory(documents, in_flight or None, families, drops, settled, every_row, still_reading)
 
 
 async def _documents_and_families(

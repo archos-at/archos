@@ -24,6 +24,7 @@ export const FILES = {
   uid: 65532,
   callers: ["frontend", "bff-jobs", CHAT_TIER, API_TIER, "agent-worker"] as const,
   leaseSeconds: 30,
+  pagesAtOnce: 32,
   resources: {
     requests: { cpu: "500m", memory: "512Mi" },
     limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
@@ -55,6 +56,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
+    { name: "FILES_PAGES_AT_ONCE", value: String(FILES.pagesAtOnce) },
     ...backendQdrantEnv(w),
     { name: "QDRANT_GRPC_URL", value: pulumi.interpolate`http://${QDRANT.name}.${w.namespace}.svc.cluster.local:${PORT.qdrantGrpc}` },
     sref("REDIS_URL"),

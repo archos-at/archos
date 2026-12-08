@@ -48,20 +48,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let provider = Provider::new(config.calls_at_once)?;
     let (tracer, tracing) = config.tracing.map(Tracer::start).transpose()?.unzip();
+    let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
         embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander { asker: provider, models: config.models, limits: Limits::default() },
+        understander: Understander { asker: provider, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
         tracer,
         forms: forms.clone(),
         office,
         breakers: Breakers::default(),
+        news: Arc::clone(&news),
     };
-    let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let (stopping, stop) = watch::channel(false);
-    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), news: Arc::clone(&news), at_once: config.at_once, lease: config.lease };
+    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease };
     let mut running = vec![tokio::spawn(runner.run(stop.clone())), tokio::spawn(runner::erase(hands, stop.clone()))];
     if let Some(route) = usage {
         running.push(tokio::spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone())));

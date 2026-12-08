@@ -3,6 +3,7 @@ use crate::index::Servers;
 use crate::observe::Sink;
 use crate::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
 use crate::store::Bucket;
+use crate::understanding::PAGES_AT_ONCE;
 use crate::understanding::model::Models;
 use reqwest::Url;
 use std::net::SocketAddr;
@@ -21,6 +22,7 @@ pub struct Config {
     pub token: String,
     pub bucket: Bucket,
     pub at_once: usize,
+    pub pages_at_once: usize,
     pub max_bytes: u64,
     pub lease: Duration,
     pub index: Servers,
@@ -124,6 +126,12 @@ impl Config {
         let listen = parsed("FILES_LISTEN", DEFAULT_LISTEN.to_owned());
         let at_once = parsed("FILES_AT_ONCE", DEFAULT_AT_ONCE.to_string());
         let max_bytes = parsed("FILES_MAX_BYTES", DEFAULT_MAX_BYTES.to_string());
+        let pages_at_once = parsed("FILES_PAGES_AT_ONCE", PAGES_AT_ONCE.to_string());
+        let pages_at_once = pages_at_once
+            .parse()
+            .ok()
+            .filter(|pages| *pages > 0)
+            .ok_or_else(|| wrong.push(format!("FILES_PAGES_AT_ONCE is not a positive number: {pages_at_once}")));
         let lease = parsed("FILES_LEASE_SECONDS", DEFAULT_LEASE_SECONDS.to_string());
         let mut calls = |name: &str, fallback: usize| {
             let said = setting(name).unwrap_or_else(|| fallback.to_string());
@@ -138,26 +146,31 @@ impl Config {
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
         let (Ok(all), Ok(per_key)) = calls_at_once else { return Err(ConfigError(wrong)) };
-        match (listen, at_once, max_bytes, lease, office_shards, replication, public_endpoint) {
-            (Ok(listen), Ok(at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Some(public_endpoint)) if wrong.is_empty() => Ok(Self {
-                listen,
-                database_url,
-                token,
-                bucket,
-                at_once,
-                max_bytes,
-                lease: Duration::from_secs(lease),
-                index: Servers { office_shards, replication, ..index },
-                embedding,
-                models,
-                calls_at_once: AtOnce { all, per_key },
-                tracing,
-                changes_to,
-                public_endpoint,
-                web_app,
-                office_converter,
-                drawing_converter,
-            }),
+        match (listen, at_once, pages_at_once, max_bytes, lease, office_shards, replication, public_endpoint) {
+            (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Some(public_endpoint))
+                if wrong.is_empty() =>
+            {
+                Ok(Self {
+                    listen,
+                    database_url,
+                    token,
+                    bucket,
+                    at_once,
+                    pages_at_once,
+                    max_bytes,
+                    lease: Duration::from_secs(lease),
+                    index: Servers { office_shards, replication, ..index },
+                    embedding,
+                    models,
+                    calls_at_once: AtOnce { all, per_key },
+                    tracing,
+                    changes_to,
+                    public_endpoint,
+                    web_app,
+                    office_converter,
+                    drawing_converter,
+                })
+            }
             _ => Err(ConfigError(wrong)),
         }
     }

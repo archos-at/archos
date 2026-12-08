@@ -19,6 +19,7 @@ class ConversationState(BaseModel):
     data_sources: list[str] | None = None
     available_documents: list[AvailableDocument] | None = None
     in_flight_documents: list[str] | None = None
+    still_reading_documents: list[str] | None = None
     collection_scope: list[str] | None = None
     focus_file_name: str | None = None
     focus_shelf: str | None = None

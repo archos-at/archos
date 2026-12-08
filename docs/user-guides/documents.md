@@ -224,11 +224,13 @@ Additional limits:
 - **Duplicate filenames** within a session are rejected
 - Files already tracked in the current session are skipped on re-upload
 - **A question asked while an attachment is still being read waits for it.**
-  Indexing a file takes a few seconds after the upload finishes. If you send a
-  question in that window, the turn holds for up to twenty seconds (the status
-  line says so) and answers once the file is searchable. A file that takes
-  longer is named in the answer as still being processed, so the answer never
-  silently omits it.
+  The text of a file is searchable within a second or two of the upload. If
+  you send a question before that, the turn holds for up to twenty seconds (the
+  status line says so) and answers once the text is searchable. Drawings in it
+  may still be being read then: ARCHOS knows that, and says so when the answer
+  depends on what a drawing shows. A file that takes longer than the hold is
+  named in the answer as still being processed, so the answer never silently
+  omits it.
 
 ## Moving a file into a folder
 

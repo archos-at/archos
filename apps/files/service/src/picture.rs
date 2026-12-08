@@ -34,9 +34,11 @@ impl From<StoreError> for PictureError {
     }
 }
 
+type KeptPdfs = Vec<(FileId, Arc<Pdf>, Instant)>;
+
 #[derive(Debug, Clone, Default)]
 pub struct Opened {
-    kept: Arc<Mutex<Vec<(FileId, Arc<Pdf>, Instant)>>>,
+    kept: Arc<Mutex<KeptPdfs>>,
 }
 
 impl Opened {

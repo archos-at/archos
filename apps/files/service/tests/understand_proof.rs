@@ -91,7 +91,7 @@ async fn prove_file(understander: &Understander, folder: &Path, out: &Path, name
     let (pdf, read) = opened(folder, name)?;
     let started = Instant::now();
     let mut proof = FileProof { name: name.to_owned(), pages: read.len(), ..FileProof::default() };
-    let pages = understander.pages(Pictures::Pdf(pdf), &read, Vec::new(), &tokio::sync::mpsc::unbounded_channel().0).await;
+    let pages = understander.pages(Pictures::Pdf(pdf), &read, Vec::new()).await;
     tally(&mut proof, &pages.observed);
     if let Some(stopped) = &pages.stopped {
         proof.failures.push(format!("stopped: {stopped}"));

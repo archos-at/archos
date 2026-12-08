@@ -46,7 +46,7 @@ def apply(document: Document, organization_id: str | None = None) -> Outcome:
             document.name,
             document.revision,
             document.changed,
-            document.state,
+            learned_revisions.applied_state(document.state, document.searchable_passages),
             read,
             previous if previous is not None else kept,
         )

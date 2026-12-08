@@ -504,7 +504,7 @@ mod tests {
     use crate::api::{Changed, Checked, Declared, Detector, Document, Found, Policy, Priority, Reading, Reason, Screened, Screening, State, Verdict};
     use crate::domain::{DocumentId, Failure, FileId, Waiting, Wanted};
     use crate::index::Facts;
-    use crate::understanding::{Coverage, Learned};
+    use crate::understanding::{Coverage, Learned, Progress};
     use time::OffsetDateTime;
     use uuid::Uuid;
 
@@ -555,21 +555,25 @@ mod tests {
             (State::Failed { reason: Failure::GaveUp }, Screening::Off),
             (State::Forgotten, Screening::Off),
         ];
-        let documents = (1u128..).zip(states).map(|(number, (state, screening))| Document {
-            id: DocumentId(Uuid::from_u128(number)),
-            revision: 5,
-            declared: Declared {
-                file: FileId(Uuid::from_u128(100 + number)),
-                scope: "proj_one".to_owned(),
-                name: "plan.pdf".to_owned(),
-                folder: "plans/ground floor".to_owned(),
-                wanted: Wanted::Searchable,
-                round: 1,
-                reading: Reading { priority: Priority::Bulk, facts: Facts::default(), screening },
-            },
-            state,
-            searchable_passages: 7,
-            changed: OffsetDateTime::UNIX_EPOCH,
+        let documents = (1u128..).zip(states).map(|(number, (state, screening))| {
+            let progress = matches!(state, State::Reading).then_some(Progress { drawings: 3, drawings_read: 1, summary_pending: true });
+            Document {
+                id: DocumentId(Uuid::from_u128(number)),
+                revision: 5,
+                declared: Declared {
+                    file: FileId(Uuid::from_u128(100 + number)),
+                    scope: "proj_one".to_owned(),
+                    name: "plan.pdf".to_owned(),
+                    folder: "plans/ground floor".to_owned(),
+                    wanted: Wanted::Searchable,
+                    round: 1,
+                    reading: Reading { priority: Priority::Bulk, facts: Facts::default(), screening },
+                },
+                state,
+                searchable_passages: 7,
+                progress,
+                changed: OffsetDateTime::UNIX_EPOCH,
+            }
         });
         let changed = Changed { documents: documents.collect() };
         committed("../../workspace/tests/fixtures/files-changed.json", &format!("{}\n", serde_json::to_string_pretty(&changed)?))

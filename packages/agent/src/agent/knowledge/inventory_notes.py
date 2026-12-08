@@ -28,6 +28,22 @@ def in_flight_paragraph(in_flight: Sequence[str] | None) -> str | None:
     )
 
 
+def still_reading_paragraph(still_reading: Sequence[str] | None) -> str | None:
+    reading = [name for name in (still_reading or []) if name]
+    if not reading:
+        return None
+    shown = reading[:_IN_FLIGHT_MAX_NAMED]
+    rest = len(reading) - len(shown)
+    tail = f", and {rest} more" if rest > 0 else ""
+    return (
+        "**Searchable, still being read.** A search already finds the text of these files, but their "
+        f"drawings and pictures are still being read and they are not yet in the inventory above: "
+        f"{', '.join(f'`{name}`' for name in shown)}{tail}. If the question depends on what a drawing in one "
+        "of them shows and the search returns nothing from it, say that its drawings are still being read; "
+        "do not conclude that the drawing does not show it."
+    )
+
+
 def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
     focused = parse_shelf(focus_shelf)
     if focused is None:

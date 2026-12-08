@@ -169,6 +169,23 @@ deploy costs at most the pages still being asked. A pod asked to stop claims
 nothing more and gives back what it is reading without counting an attempt, so
 a deploy never makes a read `crashed`.
 
+A document is findable long before it is `searchable`. Its text goes into the
+index first, in batches (16 passages, then 64 at a time), and the first batch
+raises `searchable_passages` above 0 and is pushed at once. Everything slower
+streams in after it while the state stays `reading`:
+
+- Every page that is not plain text is drawn once and looked at by the decision
+  model; a page whose look asks for it is described or transcribed as soon as
+  its own look returns, at most `FILES_PAGES_AT_ONCE` pages of one file at a time.
+  A busy provider halves that number for the file and the page is asked again
+  later; the file's other pages go on.
+- A described drawing's passages go into the index as each description returns.
+- The document's summary of a file whose every page is plain text is asked
+  for as soon as the file is open; any other file's waits for its pages.
+- `progress` says how far the read has come: `drawings` (pages to describe),
+  `drawings_read`, and `summary_pending`. It is pushed as it changes, at most
+  about once a second per document, and is `null` once the document settles.
+
 ---
 
 ## Step 5: The state comes back

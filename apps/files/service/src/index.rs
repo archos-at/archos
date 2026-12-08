@@ -312,6 +312,12 @@ impl From<QdrantError> for IndexError {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Others {
+    Kept,
+    Removed,
+}
+
 #[derive(Clone)]
 pub struct Index {
     qdrant: Qdrant,
@@ -340,11 +346,17 @@ impl Index {
     }
 
     pub async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
+        self.write(entry, passages, vectors, 0, Others::Removed).await
+    }
+
+    pub async fn write(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>, from: usize, others: Others) -> Result<usize, IndexError> {
         if passages.len() != vectors.len() {
             return Err(IndexError::Uneven { passages: passages.len(), vectors: vectors.len() });
         }
         let Some(dense_size) = vectors.first().map(Vec::len) else {
-            self.remove(entry.scope, entry.id).await?;
+            if others == Others::Removed {
+                self.remove(entry.scope, entry.id).await?;
+            }
             return Ok(0);
         };
         let collection = Collection::of(entry.scope.as_str());
@@ -356,7 +368,7 @@ impl Index {
         let version = hex::encode(&entry.sha256.0);
         let mut written = Vec::with_capacity(passages.len());
         let mut points = Vec::with_capacity(passages.len());
-        for ((ordinal, passage), vector) in passages.iter().enumerate().zip(vectors) {
+        for ((ordinal, passage), vector) in passages.iter().enumerate().map(|(at, passage)| (from + at, passage)).zip(vectors) {
             let id = passage_id(entry.scope.as_str(), &document, &version, ordinal, &passage.text);
             let payload = Payload::try_from(Value::Object(passage_fields(passage, ordinal, id, &shared)))?;
             let mut named = NamedVectors::default().add_vector(DENSE, vector);
@@ -367,8 +379,10 @@ impl Index {
             written.push(id.to_string());
         }
         self.qdrant.upsert_points_chunked(UpsertPointsBuilder::new(collection.alias(), points).wait(true), WRITE_BATCH).await?;
-        let older = Filter { must_not: vec![Condition::has_id(written)], ..of_document(entry.scope, entry.id) };
-        self.qdrant.delete_points(DeletePointsBuilder::new(collection.alias()).points(older).wait(true)).await?;
+        if others == Others::Removed {
+            let older = Filter { must_not: vec![Condition::has_id(written)], ..of_document(entry.scope, entry.id) };
+            self.qdrant.delete_points(DeletePointsBuilder::new(collection.alias()).points(older).wait(true)).await?;
+        }
         self.raise_version(entry.scope.as_str()).await;
         Ok(passages.len())
     }

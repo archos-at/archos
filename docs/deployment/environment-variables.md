@@ -803,6 +803,7 @@ missing, naming every missing one. The deployment (`deploy/pulumi/src/app/files.
 | `BACKEND_URL` | No | unset: a DXF has no PDF form (503 `unavailable`) | The agent host, whose `/v1/renditions/dxf` draws the PDF form of a DXF. |
 | `FILES_LISTEN` | No | `0.0.0.0:8700` | Where it listens; `GET /healthz` answers 204. |
 | `FILES_AT_ONCE` | No | `8`; Pulumi sets `grid-oib:filesAtOnce` | Files one process works on at once. Its Postgres pool is this plus 4. |
+| `FILES_PAGES_AT_ONCE` | No | `32` | Pages of one file it reads with the models at once: one look and one description or transcription each. 32 covers the 20 drawings one file has described in one wave. A busy answer halves it for that file. What bounds one office against the others is the cap per key on model calls. |
 | `FILES_MAX_BYTES` | No | `1073741824`; Pulumi sets a quarter of the pod's memory (`FILES.maxBytes` in `files.ts`) | The largest file it accepts, and the most file bytes its reads and page pictures hold in memory at once: each fetch waits for room for its file first, and a file at the limit is read alone. |
 | `FILES_MODEL_CALLS_AT_ONCE` | No | `64` | Model and embedding calls one process has in flight at once, over every key. |
 | `FILES_MODEL_CALLS_PER_KEY` | No | `32` | Model and embedding calls one process has in flight at once on one key: the platform's, or an office's own. One office's bulk upload on the platform key leaves the rest of `FILES_MODEL_CALLS_AT_ONCE` to the others. |

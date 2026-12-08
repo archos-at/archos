@@ -15,7 +15,6 @@ const ERASED_AT_ONCE: i64 = 100;
 pub struct Runner {
     pub hands: Hands,
     pub wake: Arc<Notify>,
-    pub news: Arc<Notify>,
     pub at_once: usize,
     pub lease: Duration,
 }
@@ -33,15 +32,15 @@ impl Runner {
             };
             let found_work = !claimed.is_empty();
             if found_work {
-                self.news.notify_one();
+                self.hands.news.notify_one();
             }
             for document in claimed {
                 let Ok(slot) = Arc::clone(&free).acquire_owned().await else { return };
-                let (hands, wake, news, lease, stop) = (self.hands.clone(), Arc::clone(&self.wake), Arc::clone(&self.news), self.lease, stop.clone());
+                let (hands, wake, lease, stop) = (self.hands.clone(), Arc::clone(&self.wake), self.lease, stop.clone());
                 tokio::spawn(async move {
                     carry_out(&document, &hands, lease, stop).await;
                     drop(slot);
-                    news.notify_one();
+                    hands.news.notify_one();
                     wake.notify_one();
                 });
             }

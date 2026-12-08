@@ -1,6 +1,6 @@
 use crate::domain::{Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Forgotten, Home, HomeUsage, Org, Outcome, PageText};
 use crate::spend::{Spending, Spent};
-use crate::understanding::PageRead;
+use crate::understanding::{PageRead, Progress};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, PgPool, Postgres, Transaction};
@@ -17,7 +17,7 @@ macro_rules! documents {
         concat!(
             $prefix,
             " d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone, d.asked, d.done,
-              d.shown, d.shown_file, d.shown_round, d.pages, d.passages, d.learned, d.claim, d.attempts, d.due,
+              d.shown, d.shown_file, d.shown_round, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
               coalesce(d.lease_until > now(), false) AS active, d.waiting, d.waiting_since, d.failed, d.held, d.screened, d.screened_with, d.revision, d.changed,
               f.media, f.size, f.sha256, f.key ",
             $suffix
@@ -362,7 +362,7 @@ impl Db {
                  FOR UPDATE SKIP LOCKED
              )
              UPDATE files.document d
-             SET lease_until = now() + make_interval(secs => $2), claim = d.claim + 1, attempts = d.attempts + 1, revision = d.revision + 1
+             SET lease_until = now() + make_interval(secs => $2), claim = d.claim + 1, attempts = d.attempts + 1, revision = d.revision + 1, progress = NULL
              FROM mine, files.file f WHERE d.id = mine.id AND f.id = d.file
              RETURNING",
             ""
@@ -387,6 +387,15 @@ impl Db {
         );
         let shown = shown.bind(document.id).bind(document.claim).bind(&document.scope).bind(document.file).bind(document.round).bind(pages).bind(passages);
         Ok(shown.execute(&self.pool).await?.rows_affected() > 0)
+    }
+
+    pub async fn progressed(&self, document: &Document, passages: Option<i32>, progress: &Progress) -> Result<bool, DbError> {
+        let progressed = sqlx::query(
+            "UPDATE files.document SET progress = $3, passages = coalesce($4, passages), revision = revision + 1, changed = now()
+             WHERE id = $1 AND claim = $2",
+        );
+        let progressed = progressed.bind(document.id).bind(document.claim).bind(Json(progress)).bind(passages);
+        Ok(progressed.execute(&self.pool).await?.rows_affected() > 0)
     }
 
     pub fn crashed_too_often(document: &Document) -> bool {

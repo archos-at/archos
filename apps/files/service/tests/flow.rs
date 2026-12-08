@@ -22,6 +22,7 @@ use uuid::Uuid;
 use zip::write::SimpleFileOptions;
 
 mod stand_in;
+use stand_in::pdf_of;
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -49,35 +50,6 @@ fn setting(name: &str) -> Fallible<String> {
     std::env::var(name).map_err(|_| {
         format!("{name} is not set: the flow test needs the test stores, task files:stores:up starts them and task files:test:index sets the names").into()
     })
-}
-
-fn pdf_of(pages: &[(&str, usize)]) -> Vec<u8> {
-    let kids: Vec<String> = (0..pages.len()).map(|at| format!("{} 0 R", 4 + 2 * at)).collect();
-    let mut objects = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
-    ];
-    for (at, (text, strokes)) in pages.iter().enumerate() {
-        let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
-        let drawn: Vec<String> = (0..*strokes).map(|stroke| format!("{} 100 m {} 600 l S", 60 + stroke % 500, 61 + stroke % 500)).collect();
-        let content = format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET {}", lines.join(" "), drawn.join(" "));
-        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + 2 * at));
-        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
-    }
-    let mut pdf = "%PDF-1.4\n".to_owned();
-    let mut offsets = Vec::new();
-    for (at, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", at + 1));
-    }
-    let table_at = pdf.len();
-    pdf.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
-    for offset in offsets {
-        pdf.push_str(&format!("{offset:010} 00000 n \n"));
-    }
-    pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
-    pdf.into_bytes()
 }
 
 fn workbook(rows: &[&[&str]]) -> Fallible<Vec<u8>> {
@@ -385,6 +357,24 @@ impl World {
         Ok(listing.matches("<Key>").count())
     }
 
+    fn told_found_while_read(&self, document: Uuid) -> bool {
+        let id = document.to_string();
+        let found_while_read = |told: &Value| text_of(told, "id") == id && text_of(told, "state") == "reading" && number_of(told, "searchable_passages") > 0;
+        self.outside.told.lock().is_ok_and(|told| told.iter().any(found_while_read))
+    }
+
+    fn told_drawing_read(&self, document: Uuid) -> bool {
+        let id = document.to_string();
+        let progressed = |told: &Value| {
+            let progress = |name: &str| told.pointer(&format!("/progress/{name}")).cloned().unwrap_or(Value::Null);
+            text_of(told, "id") == id
+                && text_of(told, "state") == "reading"
+                && progress("drawings_read") == json!(1)
+                && progress("summary_pending") == json!(true)
+        };
+        self.outside.told.lock().is_ok_and(|told| told.iter().any(progressed))
+    }
+
     fn told(&self, document: Uuid, state: &str) -> bool {
         let id = document.to_string();
         let said = |told: &Value, name: &str, value: &str| told.get(name).and_then(Value::as_str) == Some(value);
@@ -453,6 +443,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let early = world.found_while_read(first).await?;
     assert!(number_of(&early, "searchable_passages") >= 4, "the text of a file is found while the models still read it: {early}");
     let found = world.settled(first, "searchable").await?;
+    assert!(world.told_drawing_read(first), "the listener heard how far the read had come: a plan read, the summary still to come");
+    assert!(world.told_found_while_read(first), "the listener hears that the text is found before the models finish, not with the next look of the teller");
     assert_eq!(number_of(&found, "searchable_passages"), number_of(&early, "searchable_passages") + 1, "the description of the plan comes on top");
     let passages = number_of(&found, "passages");
     assert_eq!(number_of(&found, "pages"), 4);
@@ -760,7 +752,7 @@ async fn flow_an_outage_one_read_found_spares_the_others_their_download() -> Fal
         world.declare(document, searchable(file, &scope, &format!("Ansicht {at}.pdf"), json!({ "check": "off" }))).await?;
         documents.push(document);
     }
-    let first = world.settled(documents[0], "waiting").await?;
+    let first = world.settled(*documents.first().ok_or("no document was declared")?, "waiting").await?;
     assert_eq!(text_of(&first, "reason"), "provider_busy");
     let asked_by_one = world.outside.decided.load(Ordering::SeqCst);
     for document in &documents {

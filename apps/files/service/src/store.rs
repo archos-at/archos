@@ -198,7 +198,7 @@ mod tests {
         let ranged = headers.get(header::RANGE).and_then(|range| range.to_str().ok()).and_then(|range| range.strip_prefix("bytes="));
         if let Some((from, to)) = ranged.and_then(|range| range.split_once('-')) {
             let (from, to): (usize, usize) = (from.parse().unwrap_or(0), to.parse().unwrap_or(all.len() - 1).min(all.len() - 1));
-            let part = all[from..=to].to_vec();
+            let part = all.get(from..=to).unwrap_or_default().to_vec();
             return Response::builder()
                 .status(StatusCode::PARTIAL_CONTENT)
                 .header(header::ETAG, "\"stored\"")
