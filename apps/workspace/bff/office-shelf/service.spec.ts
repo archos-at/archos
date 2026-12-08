@@ -7,7 +7,6 @@ vi.mock('@/lib/documents/version-effects', () => ({ runEffects: vi.fn().mockReso
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/documents/forget', () => ({
   forgetDocumentOrKeepRow: vi.fn().mockResolvedValue(undefined),
-  forgetLearnedFacts: vi.fn().mockResolvedValue(true),
 }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
@@ -97,7 +96,7 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
 import {
   findDocumentInOrg,
@@ -383,7 +382,7 @@ describe('deleteOfficeShelfDocument', () => {
     await expect(deleteOfficeShelfDocument(session, 'missing', request)).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  it('forgets the document in the file service, then deletes the row, then drops what was learned, and audits', async () => {
+  it('forgets the document in the file service, then deletes the row, and audits', async () => {
     const doc = makeDocument({ id: 'd1', scope: 'office_shelf', projectId: null, collectionName: 'archiv_org-1' })
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
     vi.mocked(findOfficeShelfDocument).mockResolvedValue(doc)
@@ -394,32 +393,16 @@ describe('deleteOfficeShelfDocument', () => {
     vi.mocked(deleteOfficeShelfDocumentRow).mockImplementationOnce(async () => {
       order.push('row')
     })
-    vi.mocked(forgetLearnedFacts).mockImplementationOnce(async () => {
-      order.push('learned')
-      return true
-    })
 
     const removal = await deleteOfficeShelfDocument(session, 'd1', request)
 
     expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('d1', 'org-1')
     expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1')
-    expect(forgetLearnedFacts).toHaveBeenCalledWith(doc)
-    expect(order).toEqual(['files', 'row', 'learned'])
+    expect(order).toEqual(['files', 'row'])
     expect(removal).toEqual({ database: 'removed', search: 'removed', objects: 'removed' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.deleted' }),
     )
-  })
-
-  it('says so when what was learned from the document could not be dropped, and still deletes it', async () => {
-    vi.mocked(canManageOfficeShelf).mockReturnValue(true)
-    vi.mocked(findOfficeShelfDocument).mockResolvedValue(makeDocument({ id: 'd1', scope: 'office_shelf', projectId: null }))
-    vi.mocked(forgetLearnedFacts).mockResolvedValueOnce(false)
-
-    const removal = await deleteOfficeShelfDocument(session, 'd1', request)
-
-    expect(removal.search).toBe('failed')
-    expect(deleteOfficeShelfDocumentRow).toHaveBeenCalledWith('d1', 'org-1')
   })
 
   it('refuses a held document with a 409 before forgetting anything', async () => {
@@ -447,7 +430,6 @@ describe('deleteOfficeShelfDocument', () => {
     await expect(deleteOfficeShelfDocument(session, 'd1', request)).rejects.toBeInstanceOf(UpstreamError)
 
     expect(deleteOfficeShelfDocumentRow).not.toHaveBeenCalled()
-    expect(forgetLearnedFacts).not.toHaveBeenCalled()
   })
 
   it('replaces an Archiv document of the same name instead of ghosting it', async () => {

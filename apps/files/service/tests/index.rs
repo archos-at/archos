@@ -454,7 +454,7 @@ async fn index_a_declaration_alone_rewrites_what_a_person_decided() -> Fallible<
     for cleared in ["tags", "topics", "licence_class"] {
         assert_eq!(placed.get(cleared), None, "a declaration that no longer says {cleared} clears it");
     }
-    assert_eq!(read(&placed, "references"), &expected["references"], "a declaration leaves what was read");
+    assert_eq!(read(&placed, "references"), read(&expected, "references"), "a declaration leaves what was read");
     Ok(())
 }
 

@@ -14,7 +14,6 @@ from knowledge_layer.vector_store import scope_filter
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import vector
 from knowledge_layer_testing.vector_store import write
-from qdrant_client import models
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
@@ -185,17 +184,6 @@ class TestTheCardsLifecycle:
     def test_the_corpus_takes_no_card(self, placed):
         with pytest.raises(ValueError, match="office scope"):
             folders.upsert_folder_card(placed, "base_corpus", CARD, vector(CARD_TEXT))
-
-    def test_a_file_payload_write_never_touches_a_card(self, placed):
-        placed.set_file_payloads(PROJECT, {"BS.pdf": {"tags": ["brandschutz"]}})
-        placed.set_scope_payload(PROJECT, {"project_status": "active"})
-
-        [card] = folders.folder_cards(placed, [PROJECT])
-        assert "tags" not in card and "project_status" not in card
-        assert (
-            placed.count(PROJECT, None, models.FieldCondition(key="tags", match=models.MatchValue(value="brandschutz")))
-            == 1
-        )
 
 
 class _Embedder:

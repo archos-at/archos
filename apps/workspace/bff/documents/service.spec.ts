@@ -120,7 +120,6 @@ vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn().mock
 
 vi.mock('@/lib/documents/forget', () => ({
   forgetDocumentOrKeepRow: vi.fn().mockResolvedValue(undefined),
-  forgetLearnedFacts: vi.fn().mockResolvedValue(true),
 }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
@@ -138,7 +137,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { countDrawingPages } from '@/lib/sheets/service'
 import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -170,7 +169,7 @@ import {
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
 import { uploadDocument, dispatchDocument, AgentAuthoredDocumentNotIndexableError } from './document-dispatch'
-import { deleteDocument, renameDocument, updateDocumentTags } from './document-edits'
+import { deleteDocument, renameDocument } from './document-edits'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 import { INGEST_DISPATCH_FAILED_MESSAGE } from './ingest-dispatch'
 import { reingestFailedOrgDocuments, runReingestFailedSlice, REINGEST_SLICE_DOCUMENTS } from './ingest-recovery'
@@ -1156,35 +1155,6 @@ describe('deleteDocument', () => {
     expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
-
-  it('drops what the agent backend learned only once the row is gone, and deletes whether or not it answers', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    const order: string[] = []
-    vi.mocked(deleteShelfDocumentRow).mockImplementationOnce(async () => {
-      order.push('row')
-    })
-    vi.mocked(forgetLearnedFacts).mockImplementationOnce(async () => {
-      order.push('facts')
-      return false
-    })
-
-    await deleteDocument(session, 'doc-1', new Request('http://x'))
-
-    expect(forgetLearnedFacts).toHaveBeenCalledWith(projectDoc)
-    expect(order).toEqual(['row', 'facts'])
-    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.deleted' }))
-  })
-
-  it('keeps what the agent backend learned of a document whose row it kept', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
-
-    await expect(deleteDocument(session, 'doc-1', new Request('http://x'))).rejects.toBeInstanceOf(UpstreamError)
-
-    expect(forgetLearnedFacts).not.toHaveBeenCalled()
-  })
 })
 
 describe('renameDocument', () => {
@@ -1510,100 +1480,6 @@ describe('the authorship gate on the (collection, filename) join', () => {
       expect(String(documentCalls()[0]?.[0])).toBe(
         'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/visual-details'
       )
-    })
-  })
-
-  describe('updateDocumentTags', () => {
-    it('retags a machine-authored row by its own id, never the document that shares its filename', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(agentDoc)
-      mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ tags: ['Gutachten'] }) })
-
-      await updateDocumentTags(session, 'doc-agent', ['Gutachten'])
-
-      expect(documentCalls().map(([url]) => String(url))).toEqual([
-        'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-agent/tags',
-      ])
-    })
-
-    it('still retags the human document with the same filename', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ tags: ['Gutachten'] }),
-      })
-
-      await expect(updateDocumentTags(session, 'doc-1', ['Gutachten'])).resolves.toEqual({
-        id: 'doc-1',
-        tags: ['Gutachten'],
-      })
-      expect(String(documentCalls()[0]?.[0])).toBe(
-        'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/tags'
-      )
-    })
-
-    it('forwards topics in the PATCH body only when given, and returns what the backend answered', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ tags: ['Gutachten'], topics: ['Fluchtweg'] }),
-      })
-
-      await expect(updateDocumentTags(session, 'doc-1', ['Gutachten'], ['Fluchtweg'])).resolves.toEqual({
-        id: 'doc-1',
-        tags: ['Gutachten'],
-        topics: ['Fluchtweg'],
-      })
-      const init = documentCalls()[0]?.[1] as RequestInit
-      expect(JSON.parse(String(init.body))).toEqual({ tags: ['Gutachten'], topics: ['Fluchtweg'] })
-    })
-
-    it('rewrites the search row of the retagged document once the backend took the tags', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-      vi.mocked(refreshSearchRows).mockClear()
-      mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ tags: ['Gutachten'] }) })
-
-      await updateDocumentTags(session, 'doc-1', ['Gutachten'])
-
-      expect(refreshSearchRows).toHaveBeenCalledWith(session.organizationId, [humanDoc])
-    })
-
-    it('rewrites no search row when the backend refused the tags', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-      vi.mocked(refreshSearchRows).mockClear()
-      mockFetch.mockResolvedValue({ ok: false, status: 400, json: async () => ({}) })
-
-      await expect(updateDocumentTags(session, 'doc-1', ['Gutachten'])).rejects.toThrow()
-      expect(refreshSearchRows).not.toHaveBeenCalled()
-    })
-
-    it('leaves topics out of the PATCH body and the answer when the edit does not carry them', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ tags: ['Gutachten'] }),
-      })
-
-      const result = await updateDocumentTags(session, 'doc-1', ['Gutachten'])
-
-      expect(result).not.toHaveProperty('topics')
-      const init = documentCalls()[0]?.[1] as RequestInit
-      expect(JSON.parse(String(init.body))).toEqual({ tags: ['Gutachten'] })
-    })
-
-    it('rejects too many topics, or an empty or overlong one, before calling the backend', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-
-      await expect(
-        updateDocumentTags(session, 'doc-1', [], ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
-      ).rejects.toBeInstanceOf(BadRequestError)
-      await expect(updateDocumentTags(session, 'doc-1', [], [''])).rejects.toBeInstanceOf(BadRequestError)
-      await expect(updateDocumentTags(session, 'doc-1', [], ['x'.repeat(41)])).rejects.toBeInstanceOf(
-        BadRequestError
-      )
-      expect(documentCalls()).toHaveLength(0)
     })
   })
 

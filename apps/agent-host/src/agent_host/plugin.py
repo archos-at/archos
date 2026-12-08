@@ -74,7 +74,6 @@ from .routes.norms import add_norm_routes
 from .routes.note_embeddings import add_note_embedding_routes
 from .routes.oib import add_oib_routes
 from .routes.project_experience import add_project_experience_routes
-from .routes.project_facts import add_project_facts_routes
 from .routes.public_source_capture import add_public_source_capture_routes
 from .routes.revision_compare import add_revision_compare_routes
 from .routes.revision_items import add_revision_items_routes
@@ -230,7 +229,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_site_photo_check_routes,
         add_room_schedule_compare_routes,
         add_document_search_routes,
-        add_project_facts_routes,
         add_similar_passages_routes,
         add_generate_summary_routes,
         add_cleanup_proposal_routes,

@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadToShelf: vi.fn() }))
-vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn(), forgetLearnedFacts: vi.fn() }))
+vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn() }))
 vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/documents/personal-shelf-door', () => ({ requirePersonalShelfDoor: vi.fn() }))
 vi.mock('@/lib/compliance/holds', () => ({ assertNoActiveHold: vi.fn() }))
@@ -15,7 +15,7 @@ import { ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
 import { makeDocument } from '@/test-utils/db-fixtures'
@@ -41,7 +41,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(findPersonalShelfDocument).mockResolvedValue(own)
   vi.mocked(forgetDocumentOrKeepRow).mockResolvedValue(undefined)
-  vi.mocked(forgetLearnedFacts).mockResolvedValue(true)
 })
 
 describe('uploadToPersonalShelf', () => {
@@ -60,7 +59,7 @@ describe('uploadToPersonalShelf', () => {
 })
 
 describe('deletePersonalShelfDocument', () => {
-  it('forgets the document in the file service, then deletes the row, then drops what was learned from it, and audits', async () => {
+  it('forgets the document in the file service, then deletes the row, and audits', async () => {
     const order: string[] = []
     vi.mocked(forgetDocumentOrKeepRow).mockImplementation(async () => {
       order.push('files')
@@ -68,17 +67,12 @@ describe('deletePersonalShelfDocument', () => {
     vi.mocked(deletePersonalShelfDocumentRow).mockImplementation(async () => {
       order.push('row')
     })
-    vi.mocked(forgetLearnedFacts).mockImplementation(async () => {
-      order.push('learned')
-      return true
-    })
 
     await deletePersonalShelfDocument(session, 'doc_1', REQUEST)
 
     expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc_1', 'org_1')
     expect(deletePersonalShelfDocumentRow).toHaveBeenCalledWith('doc_1', 'org_1', 'user_1')
-    expect(forgetLearnedFacts).toHaveBeenCalledWith(own)
-    expect(order).toEqual(['files', 'row', 'learned'])
+    expect(order).toEqual(['files', 'row'])
     expect(publishShelfChanged).toHaveBeenCalledWith('org_1', { kind: 'personal', userId: 'user_1' })
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'personal_shelf.document.deleted', targetId: 'doc_1' }))
   })
@@ -89,7 +83,6 @@ describe('deletePersonalShelfDocument', () => {
     await expect(deletePersonalShelfDocument(session, 'doc_1', REQUEST)).rejects.toBeInstanceOf(UpstreamError)
 
     expect(deletePersonalShelfDocumentRow).not.toHaveBeenCalled()
-    expect(forgetLearnedFacts).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 

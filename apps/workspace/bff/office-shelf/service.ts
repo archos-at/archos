@@ -19,7 +19,7 @@ import { NAME_TAKEN_DETAILS } from '@/lib/documents/name-taken'
 import { numberedFilename } from '@/lib/mail-import/naming'
 import { revisionCandidatesOnShelf } from '@/lib/documents/revision-candidates'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -214,7 +214,6 @@ export async function deleteOfficeShelfDocument(
 
   await deleteOfficeShelfDocumentRow(documentId, session.organizationId)
   publishShelfChanged(session.organizationId, OFFICE_SHELF)
-  const search = (await forgetLearnedFacts(doc)) ? 'removed' : 'failed'
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -225,5 +224,5 @@ export async function deleteOfficeShelfDocument(
     metadata: { filename: doc.filename.slice(0, 200), collectionName: doc.collectionName },
     request,
   })
-  return { database: 'removed', search, objects: 'removed' }
+  return { database: 'removed', search: 'removed', objects: 'removed' }
 }

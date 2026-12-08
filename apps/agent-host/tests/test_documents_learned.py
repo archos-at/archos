@@ -14,7 +14,6 @@ from fastapi import APIRouter
 from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
-from knowledge_layer import vector_store
 from knowledge_layer_testing import vector_store as qdrant_testing
 
 from agent.knowledge import dossier
@@ -89,18 +88,21 @@ def rows(tmp_path: Path, monkeypatch, qdrant_store):
                     asyncio.run(disposed)
 
 
+@pytest.fixture(autouse=True)
+def steps(monkeypatch) -> list[Any]:
+    from knowledge_layer import after_read
+
+    started: list[Any] = []
+    monkeypatch.setattr(after_read, "start", started.append)
+    return started
+
+
 def passages(document_id: str, *texts: str, scope: str = SCOPE, name: str = NAME) -> None:
     records = [
         qdrant_testing.record(text, name, page_label=str(page), reading_order=page)
         for page, text in enumerate(texts, start=1)
     ]
     qdrant_testing.write(scope, records, {"document_id": document_id})
-
-
-def points(document_id: str, scope: str = SCOPE) -> list[dict[str, Any]]:
-    with vector_store.reading_for_maintenance():
-        hits = vector_store.fetch(scope, {vector_store.DOCUMENT_ID_FIELD: {"$eq": document_id}}, 50)
-    return [hit.payload for hit in hits]
 
 
 async def push(body: dict[str, Any], headers: dict[str, str] | None = TOKEN):
@@ -120,7 +122,7 @@ async def test_the_fixture_fills_the_rows_two_readers_read(rows):
     body = fixture()
     states = by_state(body)
     with_coverage, released = states["searchable"]
-    unread = [states["kept"][0], states["held"][0], states["failed"][0]]
+    unread = [states["kept"][0], states["held"][0], states["failed"][0], states["forgotten"][0]]
     unsettled = [states["queued"][0], states["reading"][0], states["waiting"][0]]
     passages(with_coverage["id"], "Der Plan EP-05 zeigt das Erdgeschoss.", "Es gilt die ÖNORM B 1800.")
     passages(released["id"], "Freigegebener Lageplan des Grundstücks.")
@@ -130,7 +132,7 @@ async def test_the_fixture_fills_the_rows_two_readers_read(rows):
     response = await push(body)
 
     assert response.status_code == 200
-    assert response.json() == {"written": 2, "removed": 3, "unsettled": 3}
+    assert response.json() == {"written": 2, "removed": 4, "unsettled": 3}
     read = stored()
     assert set(read) == {with_coverage["id"], released["id"], *(document["id"] for document in unsettled)}
     row = read[with_coverage["id"]]
@@ -153,10 +155,6 @@ async def test_the_fixture_fills_the_rows_two_readers_read(rows):
     }
     assert read[released["id"]].coverage is None
     assert read[unsettled[0]["id"]].summary == "An earlier reading."
-    searched = points(with_coverage["id"])
-    assert len(searched) == 2
-    assert {payload["folder_path"] for payload in searched} == {"plans/ground floor"}
-    assert all(payload["references"] for payload in searched)
 
 
 async def test_the_same_push_a_second_time_writes_nothing(rows):
@@ -169,7 +167,7 @@ async def test_the_same_push_a_second_time_writes_nothing(rows):
 
     response = await push(body)
 
-    assert response.json() == {"stale": 8}
+    assert response.json() == {"stale": 9}
     assert stored() == before
 
 
@@ -255,7 +253,78 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
         "authored_by": "agent",
         "approved_by": "Ada",
     }
-    assert {tuple(payload["tags"]) for payload in points(document["id"])} == {("Gutachten", "Brandschutz")}
+
+
+async def test_a_forgotten_document_loses_its_row_and_a_late_push_does_not_bring_it_back(rows):
+    states = by_state(fixture())
+    searchable, forgotten = states["searchable"][0], states["forgotten"][0]
+    passages(searchable["id"], "Der Plan zeigt das Erdgeschoss.")
+    await push({"documents": [searchable]})
+    assert searchable["id"] in stored()
+
+    gone = {**forgotten, "id": searchable["id"], "revision": searchable["revision"] + 1}
+    response = await push({"documents": [gone]})
+
+    assert response.json() == {"removed": 1}
+    assert searchable["id"] not in stored()
+    assert (await push({"documents": [searchable]})).json() == {"stale": 1}
+    assert searchable["id"] not in stored()
+
+
+async def test_a_first_read_starts_the_revision_judge_with_ids_only(rows, steps):
+    searchable = by_state(fixture())["searchable"][0]
+    passages(searchable["id"], "Der Plan zeigt das Erdgeschoss.")
+
+    await push({"documents": [searchable]}, headers={**TOKEN, "x-organization-id": "org_1"})
+
+    (step,) = steps
+    assert step.model_dump() == {
+        "kind": "judge",
+        "collection": SCOPE,
+        "document_id": searchable["id"],
+        "file": searchable["file"],
+        "organization_id": "org_1",
+        "drawing": True,
+    }
+
+
+async def test_a_new_file_starts_the_change_summary_and_keeps_the_summary_before(rows, steps):
+    searchable = by_state(fixture())["searchable"][1]
+    passages(searchable["id"], "Der alte Lageplan.")
+    await push({"documents": [searchable]})
+    before = stored()[searchable["id"]].summary
+    newer = {**searchable, "revision": searchable["revision"] + 1, "file": "00000000-0000-0000-0000-0000000000ff"}
+    passages(searchable["id"], "Der neue Lageplan.")
+
+    await push({"documents": [newer]})
+
+    assert [(step.kind, step.file) for step in steps] == [("judge", searchable["file"]), ("change", newer["file"])]
+    applied = learned_revisions.last_applied(searchable["id"])
+    assert (applied.file, applied.previous_summary) == (newer["file"], before)
+
+
+async def test_a_placed_push_of_the_same_file_starts_no_step_and_keeps_the_summary_before(rows, steps):
+    searchable = by_state(fixture())["searchable"][1]
+    passages(searchable["id"], "Der alte Lageplan.")
+    await push({"documents": [searchable]})
+    newer = {**searchable, "revision": searchable["revision"] + 1, "file": "00000000-0000-0000-0000-0000000000ff"}
+    await push({"documents": [newer]})
+    kept = learned_revisions.last_applied(searchable["id"]).previous_summary
+
+    placed = {**newer, "revision": newer["revision"] + 1}
+    response = await push({"documents": [placed]})
+
+    assert response.json() == {"written": 1}
+    assert [step.kind for step in steps] == ["judge", "change"]
+    assert learned_revisions.last_applied(searchable["id"]).previous_summary == kept is not None
+
+
+async def test_a_base_corpus_text_starts_no_step(rows, steps):
+    searchable = {**by_state(fixture())["searchable"][1], "scope": "base_corpus"}
+    passages(searchable["id"], "Ein Text der Basis.", scope="base_corpus")
+
+    assert (await push({"documents": [searchable]})).json() == {"written": 1}
+    assert steps == []
 
 
 async def test_a_document_moved_to_another_scope_leaves_no_row_behind(rows):

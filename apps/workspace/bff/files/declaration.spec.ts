@@ -99,7 +99,7 @@ describe('declareDocuments', () => {
         folder: 'Pläne',
         wanted: 'searchable',
         round: 0,
-        reading: { priority: 'normal', facts: { filed_mail: false, project: null }, screening: { check: 'off' } },
+        reading: { priority: 'normal', facts: { filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
@@ -230,7 +230,27 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['doc-1'])
 
-    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, project })
+    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, superseded: false, project })
+  })
+
+  it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {
+    const metadata = {
+      ingestContentHash: 'sha256:aa',
+      personTags: ['Brandschutz'],
+      personTopics: ['Fluchtweg'],
+      supersededBy: 'doc-2',
+      filingChoice: { documentType: 'Grundriss' },
+    }
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ metadata })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared()[0].reading.facts).toMatchObject({
+      tags: ['Brandschutz'],
+      topics: ['Fluchtweg'],
+      type_tag: 'Grundriss',
+      superseded: true,
+    })
   })
 
   it('declares one at a time after a refusal, and fails only a document whose bytes the service does not have', async () => {

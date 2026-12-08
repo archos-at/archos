@@ -192,14 +192,21 @@ and provenance. Per document, under a lock on its id:
 1. A push no newer than the last one applied is `stale` and changes nothing. The
    last one applied is a row of `document_learned_revisions`
    (`packages/agent/src/agent/knowledge/learned_revisions.py`): revision, the
-   service's `changed` time and the state.
+   service's `changed` time, the state, the file last written and the summary
+   the row held before that file.
 2. A document that moved to another scope loses its row in the old one.
-3. `searchable` writes the row (`written`). `kept`, `held` and `failed` remove it
+3. `searchable` writes the row (`written`), with the tags and topics a person
+   chose when the declaration carries them. `kept`, `held` and `failed` remove it
    (`removed`), as does a `searchable` document whose passages are not in the
    collection. `forgotten`, pushed once a document is no longer declared, removes
-   the row and its recorded pushes. `queued`, `reading` and `waiting` write
-   nothing (`unsettled`).
+   the row for good with every link to it; the recorded push stays, so a late
+   push of an earlier revision is `stale`. `queued`, `reading` and `waiting`
+   write nothing (`unsettled`).
 4. The push is recorded, whatever the outcome.
+5. A written office document whose file the route has not read before starts
+   its after-read step on Hatchet: the revision judge for a first file, the
+   change summary for a later one
+   ([revisions](../architecture/revisions.md#after-a-read)).
 
 The answer counts the outcomes. A document that could not be written makes the
 whole answer a 503, so the service sends the batch again; a repeat of what was

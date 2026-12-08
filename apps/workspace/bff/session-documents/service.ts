@@ -18,7 +18,7 @@ import { documentNameKey } from '@/lib/documents/name-match'
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
 import { findLiveDocumentByFilename, replaceDocumentFile, type DocumentListRow } from '@/lib/documents/repository'
 import { keepReadable } from '@/lib/documents/document-reader'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { retryRacedUpload } from '@/lib/documents/unique-conflicts'
 import { recordUploadedVersionOrForget } from '@/lib/documents/version-creation'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -210,7 +210,6 @@ export async function deleteSessionDocument(
   await forgetDocumentOrKeepRow(doc.id, session.organizationId)
 
   await deleteSessionDocumentRow(documentId, session.organizationId, doc.conversationId)
-  await forgetLearnedFacts(doc)
 
   await recordAuditEvent({
     organizationId: session.organizationId,

@@ -219,13 +219,6 @@ def test_deletes_address_scope_file_and_chunk(store):
     assert store.count("proj_a") == 0 and store.count("proj_b") == 1
 
 
-def test_set_file_payloads_mirror_a_persons_fact(store):
-    store.upsert("proj_a", [_record("eins", "a.pdf"), _record("zwei", "b.pdf")])
-    store.set_file_payloads("proj_a", {"a.pdf": {"superseded": True, "tags": ["bescheid"]}})
-    assert store.count("proj_a", {"superseded": True}) == 1
-    assert store.count("proj_a", {"tags": "bescheid"}) == 1
-
-
 def test_grouped_search_ranks_projects_in_one_call(store):
     store.upsert("proj_a", [_record("Fluchttreppe Holzbau", "a1.pdf"), _record("Fluchttreppe Stahl", "a2.pdf")])
     store.upsert("proj_b", [_record("Fluchttreppe Sicherheitstreppenhaus", "b1.pdf")])

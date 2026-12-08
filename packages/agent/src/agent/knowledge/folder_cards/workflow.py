@@ -4,6 +4,7 @@ import asyncio
 import functools
 import os
 from collections.abc import Callable
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from typing import Any
@@ -146,10 +147,10 @@ def worker_slots() -> int:
     return slots if slots >= 1 else DEFAULT_WORKER_SLOTS
 
 
-def serve(lifespan: Callable[[], AbstractAsyncContextManager[Any]]) -> None:
+def serve(lifespan: Callable[[], AbstractAsyncContextManager[Any]], also: Sequence[Any] = ()) -> None:
     client = orchestrator_client.client()
     orchestrator_tracing.instrument(getattr(client, "config", None))
-    declared = workflows()
+    declared = [*workflows(), *also]
     orchestrator_client.register_workflows(declared)
 
     async def worker_lifespan():

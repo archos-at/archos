@@ -186,38 +186,6 @@ class TestTheChunksOfOneDocument:
 
         assert terms is not None and terms.licensed
 
-    def test_while_names_still_reach_identified_points_the_facts_of_its_row_reach_them(self, seeded, monkeypatch):
-        from knowledge_layer.vector_store import copy_facts
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-
-        row = SimpleNamespace(document_id="doc-eg", file_name=PLAN, folder_path="Einreichung", superseded_by="B.txt")
-        monkeypatch.setattr("agent.knowledge.get_documents", lambda scope, names, *, document_ids=None: [row])
-
-        copy_facts(SCOPE, document_ids=["doc-eg"])
-
-        assert {
-            chunk_id: (payload.get("folder_path"), payload.get("superseded")) for chunk_id, payload in _points().items()
-        } == {
-            "eg-1": ("Einreichung", True),
-            "og-1": (None, None),
-            "legacy-1": ("Einreichung", True),
-        }
-
-    def test_while_names_still_reach_identified_points_a_rename_reaches_them(self, seeded, monkeypatch):
-        from knowledge_layer.vector_store import name_scope
-
-        monkeypatch.setattr(name_scope, "NAMES_SKIP_IDENTIFIED_POINTS", False)
-        renamed = seeded.rewrite_file_name(SCOPE, "doc-eg", "Plan EG.txt", previous_name=PLAN)
-
-        assert renamed == 2
-        assert {chunk_id: payload["file_name"] for chunk_id, payload in _points().items()} == {
-            "eg-1": "Plan EG.txt",
-            "og-1": PLAN,
-            "legacy-1": "Plan EG.txt",
-        }
-
 
 class TestSearchKeepsNamesakesApart:
     def test_each_namesake_has_its_own_share_of_the_slate(self):

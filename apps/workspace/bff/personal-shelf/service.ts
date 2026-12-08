@@ -7,7 +7,7 @@ import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import { memberReader, type ShelfReader } from '@/lib/documents/document-reader'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import {
   findDocumentsByFilenames,
   findDocumentsByNames,
@@ -97,7 +97,6 @@ export async function deletePersonalShelfDocument(
   await forgetDocumentOrKeepRow(doc.id, session.organizationId)
   await deletePersonalShelfDocumentRow(documentId, session.organizationId, session.userId)
   publishShelfChanged(session.organizationId, ownShelf(session))
-  await forgetLearnedFacts(doc)
 
   await recordAuditEvent({
     organizationId: session.organizationId,

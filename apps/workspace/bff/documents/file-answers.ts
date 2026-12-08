@@ -11,7 +11,7 @@ export function refusalAsApiError(error: unknown, noSuchForm: () => ApiError): u
   if (error.status === RANGE_NOT_SATISFIABLE) {
     return new ApiError(RANGE_NOT_SATISFIABLE, 'RANGE_NOT_SATISFIABLE', 'The file has no such byte range')
   }
-  if (error.refused.error === 'unavailable' || error.refused.error === 'not_built') {
+  if (error.refused.error === 'unavailable') {
     return new ServiceUnavailableError('The file could not be fetched right now. Try again.', { reason: 'files-unavailable' })
   }
   return error

@@ -7,6 +7,8 @@ import os
 import time
 from collections.abc import AsyncIterator
 
+from knowledge_layer import after_read
+
 from agent.common.data_flow_register import assert_no_latent_vendor
 from agent.common.logging_utils import suppress_noisy_dependency_logs
 from agent.common.residency import assert_residency
@@ -67,7 +69,7 @@ def main() -> None:
     require_direct_dsns(listen=False)
     assert_no_latent_vendor()
     assert_residency()
-    workflow.serve(knowledge_lifespan)
+    workflow.serve(knowledge_lifespan, also=after_read.workflows())
 
 
 if __name__ == "__main__":

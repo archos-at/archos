@@ -271,14 +271,9 @@ def _add_housekeeping_routes(app: FastAPI, job_store, db_url: str, expiry_second
     async def housekeeping_base_corpus(request: Request) -> dict:
         from agent import oib_sync
 
-        from ..jobs.corpus_payloads import mark_corpus_chunks
-        from ..jobs.corpus_payloads import move_legacy_corpus_scope
-
         _require_internal_token(request)
-        moved = await asyncio.to_thread(move_legacy_corpus_scope)
-        result = await asyncio.to_thread(oib_sync.sync, mark_chunks=mark_corpus_chunks)
+        result = await asyncio.to_thread(oib_sync.sync)
         return {
-            "scope_moved": moved,
             "enqueued": result.enqueued,
             "ingested_recorded": result.ingested_recorded,
             "failed": result.failed,

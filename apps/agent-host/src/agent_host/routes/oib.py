@@ -84,9 +84,7 @@ class _TemporaryFileResponse(FileResponse):
 def _run_ingestion():
     from agent.oib_sync import sync
 
-    from ..jobs.corpus_payloads import mark_corpus_chunks
-
-    return sync(mark_chunks=mark_corpus_chunks)
+    return sync()
 
 
 def _compute_status():

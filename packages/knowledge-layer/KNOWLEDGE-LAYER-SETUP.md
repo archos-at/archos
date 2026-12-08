@@ -180,7 +180,6 @@ Open `http://localhost:3000` in your browser.
 | `GET` | `/v1/collections` | List collections |
 | `DELETE` | `/v1/collections/{name}` | Delete collection |
 | `POST` | `/v1/documents/learned` | The file service's push of what it learned (internal) |
-| `DELETE` | `/v1/collections/{name}/documents` | Delete files |
 
 ### Port Configuration
 

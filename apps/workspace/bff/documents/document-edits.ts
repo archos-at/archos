@@ -2,8 +2,7 @@ import 'server-only'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
-import { getBackendUrl } from '@/lib/backend-proxy'
-import { BadRequestError, NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { ALLOWED_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
 import { deleteAssignmentsForResource } from '@/lib/assignments/repository'
 import { purgeResourceCollaboration } from '@/lib/collaboration/cleanup'
@@ -23,22 +22,30 @@ import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
 import { findDocumentForSession, getAccessibleDocument } from './access'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from './forget'
+import { forgetDocumentOrKeepRow } from './forget'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
+import { setPersonTags } from './repository/person-facts'
 
-const BACKEND_FETCH_TIMEOUT_MS = 10_000
-
-const tagsUrl = (doc: Pick<Document, 'id' | 'collectionName'>): string =>
-  `${getBackendUrl()}/v1/collections/${encodeURIComponent(doc.collectionName)}/documents/by-id/${encodeURIComponent(doc.id)}/tags`
+function uniqueTopics(topics: string[]): string[] {
+  const seen = new Set<string>()
+  return topics.map((topic) => topic.trim()).filter((topic) => {
+    const key = topic.toLocaleLowerCase('de')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 
 export async function updateDocumentTags(
   session: AuthorizedSession,
   documentId: string,
-  tags: string[],
-  topics?: string[]
+  requestedTags: string[],
+  requestedTopics?: string[]
 ): Promise<{ id: string; tags: string[]; topics?: string[] }> {
   const doc = await getAccessibleDocument(session, documentId, 'write')
+  const tags = [...new Set(requestedTags)]
+  const topics = requestedTopics && uniqueTopics(requestedTopics)
 
   const offending = tags.filter((tag) => !ALLOWED_TAGS.has(tag))
   if (offending.length > 0) {
@@ -50,34 +57,10 @@ export async function updateDocumentTags(
     throw new BadRequestError(`Topics must be at most ${MAX_TOPICS} keywords of 1 to ${MAX_TOPIC_LENGTH} characters`)
   }
 
-  let res: Response
-  try {
-    res = await fetch(tagsUrl(doc), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(topics === undefined ? { tags } : { tags, topics }),
-      signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
-    })
-  } catch {
-    throw new UpstreamError('Could not reach the document service')
-  }
-
-  if (res.status === 404) throw new NotFoundError()
-  if (res.status === 400) {
-    throw new BadRequestError('Tags outside the controlled vocabulary are not allowed')
-  }
-  if (!res.ok) throw new UpstreamError('The document service rejected the tag update')
-
-  const [body] = await Promise.all([
-    res.json().catch(() => ({})),
-    refreshSearchRows(session.organizationId, [doc]),
-  ])
-  const answer: { id: string; tags: string[]; topics?: string[] } = {
-    id: doc.id,
-    tags: Array.isArray(body.tags) ? body.tags : tags,
-  }
-  if (topics !== undefined) answer.topics = Array.isArray(body.topics) ? body.topics : topics
-  return answer
+  await setPersonTags(session.organizationId, doc.id, tags, topics)
+  await declareOrLeaveToReconcile(session.organizationId, [doc.id], 'tags')
+  await refreshSearchRows(session.organizationId, [doc])
+  return topics === undefined ? { id: doc.id, tags } : { id: doc.id, tags, topics }
 }
 
 export async function renameDocument(
@@ -167,8 +150,6 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
 
   await deleteShelfDocumentRow(doc.id, organizationId, shelf)
   publishShelfChanged(organizationId, shelf)
-
-  await forgetLearnedFacts(doc)
 }
 
 export async function deleteDocument(

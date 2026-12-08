@@ -121,7 +121,6 @@ source_modules = ["agent"]
 forbidden_modules = ["knowledge_layer"]
 allow_indirect_imports = true
 ignore_imports = [
-  "agent.knowledge.factory -> knowledge_layer.**",
   "agent.knowledge.licences -> knowledge_layer.estate",
   "agent.core.register -> knowledge_layer.chat_binding",
   "agent.core.register -> knowledge_layer.estate",

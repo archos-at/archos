@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))
 vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
-vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn(), forgetLearnedFacts: vi.fn() }))
+vi.mock('@/lib/documents/forget', () => ({ forgetDocumentOrKeepRow: vi.fn() }))
 
 vi.mock('@/lib/documents/version-repository', () => ({
   insertDocumentVersion: vi.fn(),
@@ -86,7 +86,7 @@ import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { deleteSessionDocument, listSessionDocuments, uploadSessionDocument } from './service'
 import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
 import { insertPublishedVersion } from '@/lib/documents/version-repository'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { forgetDocumentOrKeepRow } from '@/lib/documents/forget'
 import { makeLiveDocumentMatch } from '@/test-utils/db-fixtures'
 
 const session = {
@@ -131,7 +131,6 @@ beforeEach(() => {
   vi.mocked(insertDocument).mockResolvedValue(undefined)
   vi.mocked(replaceDocumentFile).mockResolvedValue(undefined)
   vi.mocked(forgetDocumentOrKeepRow).mockResolvedValue(undefined)
-  vi.mocked(forgetLearnedFacts).mockResolvedValue(true)
 })
 
 describe('uploadSessionDocument, a genuinely new file', () => {
@@ -368,7 +367,7 @@ describe('deleteSessionDocument forgets the document in the service before its r
     vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
   })
 
-  it('forgets the document and its files, then deletes the row, then drops what was learned from it, and audits', async () => {
+  it('forgets the document and its files, then deletes the row, and audits', async () => {
     const order: string[] = []
     vi.mocked(forgetDocumentOrKeepRow).mockImplementation(async () => {
       order.push('files')
@@ -376,17 +375,12 @@ describe('deleteSessionDocument forgets the document in the service before its r
     vi.mocked(deleteSessionDocumentRow).mockImplementation(async () => {
       order.push('row')
     })
-    vi.mocked(forgetLearnedFacts).mockImplementation(async () => {
-      order.push('learned')
-      return true
-    })
 
     await deleteSessionDocument(session, 'doc-existing', REQUEST)
 
     expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc-existing', ORG_ID)
-    expect(order).toEqual(['files', 'row', 'learned'])
+    expect(order).toEqual(['files', 'row'])
     expect(deleteSessionDocumentRow).toHaveBeenCalledWith('doc-existing', ORG_ID, CONVERSATION_ID)
-    expect(forgetLearnedFacts).toHaveBeenCalledWith(attached)
     expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'session.document.deleted', targetId: 'doc-existing' }))
   })
 
@@ -396,7 +390,6 @@ describe('deleteSessionDocument forgets the document in the service before its r
     await expect(deleteSessionDocument(session, 'doc-existing', REQUEST)).rejects.toMatchObject({ status: 502 })
 
     expect(deleteSessionDocumentRow).not.toHaveBeenCalled()
-    expect(forgetLearnedFacts).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })

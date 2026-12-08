@@ -1,6 +1,9 @@
 /**
  * @vitest-environment node
  */
+// @disk-inputs: tests/fixtures/files-changed.json
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
@@ -63,16 +66,14 @@ describe('POST /api/internal/files/changed', () => {
     expect(applyFilesStates).not.toHaveBeenCalled()
   })
 
-  it("applies each document inside its own organization, skips one no organization holds, and forwards the body as it came", async () => {
+  it("applies each document inside its own organization, skips one no organization holds, and forwards each organization's documents under its name", async () => {
     const seen: Array<{ organizationId: string; ids: string[]; scope: unknown }> = []
     vi.mocked(applyFilesStates).mockImplementation(async (organizationId, documents, settledBy) => {
       expect(settledBy).toBe('push')
       seen.push({ organizationId, ids: documents.map((document) => document.id), scope: getTenantContext() })
       return documents.map((document) => ({ told: document }) as AppliedFilesDocument)
     })
-    const body = JSON.stringify(told)
-
-    const response = await push(body)
+    const response = await push(JSON.stringify(told))
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ documents: 4, applied: 3 })
@@ -82,7 +83,27 @@ describe('POST /api/internal/files/changed', () => {
       { organizationId: 'org-2', ids: ['doc-b'] },
     ])
     expect(seen[0].scope).toMatchObject({ organizationId: 'org-1' })
-    expect(forwardLearned).toHaveBeenCalledWith(body)
+    expect(vi.mocked(forwardLearned).mock.calls).toEqual([
+      [JSON.stringify({ documents: [told.documents[0], told.documents[2]] }), 'org-1'],
+      [JSON.stringify({ documents: [told.documents[1]] }), 'org-2'],
+      [JSON.stringify({ documents: [told.documents[3]] }), null],
+    ])
+  })
+
+  it('skips a forgotten document whose row is gone and still tells the agent host, which removes what it learned', async () => {
+    const fixture = readFileSync(join(process.cwd(), 'tests/fixtures/files-changed.json'), 'utf8')
+    const pushed = JSON.parse(fixture) as { documents: Array<{ id: string; state: string }> }
+    const forgotten = pushed.documents.filter((document) => document.state === 'forgotten')
+    const kept = pushed.documents.filter((document) => document.state !== 'forgotten')
+    vi.mocked(organizationsOfDocuments).mockResolvedValue(new Map(kept.map((document) => [document.id, 'org-1'])))
+
+    const response = await push(fixture)
+
+    expect(response.status).toBe(200)
+    expect(forgotten).toHaveLength(1)
+    const applied = vi.mocked(applyFilesStates).mock.calls.flatMap(([, documents]) => documents.map((document) => document.id))
+    expect(applied).not.toContain(forgotten[0].id)
+    expect(vi.mocked(forwardLearned).mock.calls).toContainEqual([JSON.stringify({ documents: forgotten }), null])
   })
 
   it('fails the push when the agent host is not told, so the service sends it again', async () => {

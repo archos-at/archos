@@ -138,5 +138,7 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
       return { ...settled, status: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'pending') }
     case 'reading':
       return { ...settled, status: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'processing') }
+    case 'forgotten':
+      return null
   }
 }

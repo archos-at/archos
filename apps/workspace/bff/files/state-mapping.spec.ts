@@ -24,6 +24,10 @@ describe('changeOf', () => {
     expect(changeOf(declared(), filesDocument('doc-1', searchable(), { file: '00000000-0000-4000-8000-000000000099' }))).toBeNull()
   })
 
+  it('changes nothing for a forgotten document whose row is still there', () => {
+    expect(changeOf(declared({ status: 'completed' }), filesDocument('doc-1', { state: 'forgotten' }))).toBeNull()
+  })
+
   it('completes a searchable document with the screening outcome and the hash the declaration judged', () => {
     const change = changeOf(declared(), filesDocument('doc-1', searchable({ screened: 'partial' }), { round: 2 }))
 
