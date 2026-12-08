@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import type { SkillSnapshot } from '@/lib/skills/types'
+import type { GroundingSnapshot, TaskGrounding } from '@/lib/tasks/grounding'
 import {
   DEFINITION_TRIGGERS,
   DELEGATABLE_TASK_KINDS,
@@ -48,6 +49,9 @@ export interface TaskPlan {
   context?: string | null
   documents?: PlanDocuments | null
   goal?: string | null
+  grounding?: TaskGrounding | null
+  groundingSnapshot?: GroundingSnapshot | null
+  templateId?: string | null
   subject?: {
     documentId: string
     versionId: string
@@ -77,6 +81,7 @@ export const taskDefinitions = pgTable(
     dueAt: timestamp('due_at', { withTimezone: true }),
     budgetUsd: numeric('budget_usd', { precision: 12, scale: 4 }),
     lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -86,6 +91,9 @@ export const taskDefinitions = pgTable(
       table.createdAt
     ),
     orgIdx: index('idx_task_definitions_organization_id').on(table.organizationId),
+    projectPinnedIdx: index('idx_task_definitions_project_pinned')
+      .on(table.projectId, table.pinnedAt)
+      .where(sql`${table.pinnedAt} IS NOT NULL`),
     idOrganizationProjectKey: unique('task_definitions_id_organization_id_project_id_key').on(
       table.id,
       table.organizationId,

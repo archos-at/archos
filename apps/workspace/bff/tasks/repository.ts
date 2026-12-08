@@ -154,6 +154,7 @@ export type DefinitionUpdate = Partial<
     | 'scheduleTimezone'
     | 'nextRunAt'
     | 'dueAt'
+    | 'pinnedAt'
     | 'updatedAt'
   >
 >

@@ -1,0 +1,204 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { Button } from '@/components/ui/button'
+import { LoadError } from '@/components/ui/load-error'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useTranslations } from '@/i18n'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { listTaskTemplates } from '@/adapters/api/jobs-client'
+import { FilterChip } from '@/features/documents'
+import {
+  TEMPLATE_CATEGORIES,
+  type TaskTemplateView,
+  type TemplateCategory,
+} from '@/lib/task-templates/wire'
+import { AutomationPlaces, automationHrefs } from '@/features/tasks'
+
+interface RecommendedPanelProps {
+  projectId: string
+  canManageJobs: boolean
+  basePath?: string
+  pathname?: string
+}
+
+type CategoryFilter = TemplateCategory | 'all'
+
+export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname }: RecommendedPanelProps): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const [templates, setTemplates] = useState<TaskTemplateView[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [filter, setFilter] = useState<CategoryFilter>('all')
+  const hrefs = automationHrefs(projectId, basePath)
+
+  const load = useCallback(() => {
+    setFailed(false)
+    setTemplates(null)
+    listTaskTemplates(projectId)
+      .then(setTemplates)
+      .catch(() => setFailed(true))
+  }, [projectId])
+
+  useEffect(load, [load])
+
+  const shown = useMemo(
+    () => (templates ?? []).filter((template) => filter === 'all' || template.category === filter),
+    [templates, filter],
+  )
+  const present = useMemo(
+    () => TEMPLATE_CATEGORIES.filter((category) => templates?.some((template) => template.category === category)),
+    [templates],
+  )
+  const archos = shown.filter((template) => template.source === 'archos')
+  const office = shown.filter((template) => template.source === 'office')
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto" data-testid="recommended-panel">
+      <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
+      <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('recommended.filterLabel')}>
+          <FilterChip
+            label={t('recommended.all')}
+            active={filter === 'all'}
+            onClick={() => setFilter('all')}
+            data-testid="recommended-category-all"
+          />
+          {present.map((category) => (
+            <FilterChip
+              key={category}
+              label={t(`recommended.category.${category}`)}
+              data-testid="recommended-category-filter"
+              active={filter === category}
+              onClick={() => setFilter(filter === category ? 'all' : category)}
+            />
+          ))}
+        </div>
+
+        {failed ? (
+          <LoadError title={t('recommended.loadError')} onRetry={load} />
+        ) : templates === null ? (
+          <TemplateGridSkeleton />
+        ) : (
+          <>
+            <TemplateSection
+              heading={t('recommended.archosHeading')}
+              hint={t('recommended.archosHint')}
+              testId="recommended-archos"
+            >
+              {archos.length === 0 ? (
+                <p className="text-meta text-muted-foreground">{t('recommended.empty')}</p>
+              ) : (
+                archos.map((template) => (
+                  <TemplateCard
+                    key={template.id}
+                    template={template}
+                    href={canManageJobs ? hrefs.setUp(template.id) : null}
+                  />
+                ))
+              )}
+            </TemplateSection>
+
+            <TemplateSection
+              heading={t('recommended.officeHeading')}
+              hint={t('recommended.officeHint')}
+              testId="recommended-office"
+            >
+              {office.map((template) => (
+                <TemplateCard
+                  key={template.id}
+                  template={template}
+                  href={canManageJobs ? hrefs.setUp(template.id) : null}
+                />
+              ))}
+              {filter === 'all' && (
+                <div className="text-muted-foreground flex min-h-21 items-center justify-center rounded-lg border border-dashed border-edge p-4 text-center text-sm">
+                  {t('recommended.officeEmpty')}
+                </div>
+              )}
+            </TemplateSection>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TemplateSection({
+  heading,
+  hint,
+  testId,
+  children,
+}: {
+  heading: string
+  hint: string
+  testId: string
+  children: React.ReactNode
+}): JSX.Element {
+  return (
+    <section className="flex flex-col gap-3" aria-label={heading} data-testid={testId}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-section">{heading}</h2>
+        <span className="text-meta text-muted-foreground">{hint}</span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
+    </section>
+  )
+}
+
+function TemplateCard({ template, href }: { template: TaskTemplateView; href: string | null }): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const skill = template.skillName ? t('recommended.skill', { name: template.skillName }) : t('recommended.noSkill')
+  const basis =
+    template.grounding.guideline === 'required'
+      ? t('recommended.needsGuideline')
+      : template.grounding.minDocuments > 0
+        ? t('recommended.needsDocuments', { count: template.grounding.minDocuments })
+        : t(`recommended.cadence.${template.cadence}`)
+  const meta = template.source === 'office' && template.createdByName
+    ? `${skill} · ${t('recommended.savedBy', { name: template.createdByName })}`
+    : `${skill} · ${basis}`
+
+  return (
+    <article
+      className="bg-sheet flex min-w-0 flex-col gap-2.5 rounded-lg p-4 shadow-sm"
+      data-testid="template-card"
+      data-template-id={template.id}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-name min-w-0 truncate">{template.name}</h3>
+        <span className="text-meta text-muted-foreground shrink-0">
+          {t(`recommended.category.${template.category}`)}
+        </span>
+      </div>
+      {template.description && (
+        <p className="text-muted-foreground text-sm leading-snug">{template.description}</p>
+      )}
+      <div className="mt-auto flex items-center justify-between gap-3">
+        <span className="text-meta text-muted-foreground min-w-0">{meta}</span>
+        {href && (
+          <Button asChild size="sm" variant="secondary" className="shrink-0" data-testid="template-set-up">
+            <Link href={href}>
+              {t('recommended.setUp')}
+            </Link>
+          </Button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function TemplateGridSkeleton(): JSX.Element {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+      {[0, 1, 2].map((key) => (
+        <div key={key} className="bg-sheet rounded-lg p-4 shadow-sm">
+          <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="mt-3 h-3.5 w-4/5" />
+          <Skeleton className="mt-6 h-3.5 w-3/5" />
+        </div>
+      ))}
+    </div>
+  )
+}

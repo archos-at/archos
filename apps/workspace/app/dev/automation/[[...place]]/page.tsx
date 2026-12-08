@@ -1,0 +1,40 @@
+'use client'
+
+import type { JSX } from 'react'
+import { use } from 'react'
+import { notFound } from 'next/navigation'
+import { I18nProvider } from '@/i18n'
+import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import { AutomationPanel } from '@/features/automation/components/automation-panel'
+import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
+import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
+
+const BASE = '/dev/automation'
+
+if (process.env.NODE_ENV === 'development') installAutomationShim()
+
+export default function AutomationDevPage({ params }: { params: Promise<{ place?: string[] }> }): JSX.Element {
+  if (process.env.NODE_ENV !== 'development') {
+    notFound()
+  }
+  const { place } = use(params)
+  const recommended = place?.[0] === 'recommended'
+  const pathname = recommended ? `${BASE}/recommended` : BASE
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <main data-testid="automation-preview" className="bg-background text-foreground flex h-dvh flex-col">
+        <ProjectSectionFrame
+          projectId={AUTOMATION_PROJECT_ID}
+          projectName="Wohnbau Seestadt C4"
+          pathname="/app/projects/p1/automation"
+        >
+          {recommended ? (
+            <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+          ) : (
+            <AutomationPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+          )}
+        </ProjectSectionFrame>
+      </main>
+    </I18nProvider>
+  )
+}

@@ -60,6 +60,7 @@ All schemas are in `apps/workspace/bff/db/schema/` and barrel-exported from `ind
 | `project-memory.ts` | `project_memory` (documented in [`project-memory-design.md`](../architecture/project-memory-design.md); the restricted-memory column below; `evidence` (0127, `jsonb`, CHECK array or NULL): the file names and pages a source-grounded decision was read from, set by the closing extraction) |
 | `jobs.ts` | `skills`, and the `JOB_OUTPUTS` vocabulary. Named for the `jobs` and `job_runs` tables it declared until migration 0226 dropped them |
 | `task-model.ts` | `task_definitions`, `task_runs` — the collapsed model (migration 0086), and the `TaskPlan` both carry |
+| `task-templates.ts` | `task_templates` — an office's own task templates (migration 0309) |
 | `bff-job-queue.ts` | `bff_job_queue` — the record of each BFF job (migration 0104, ADR-0079, ADR-0150). `bff_job_lane_turns`, the claim queue's lane order, has no reader on this tree since ADR-0150 and stays for now: production's running release is from before the move and claims through it ([below](#bff_job_queue-migration-0104-adr-0079-each-bff-jobs-record-adr-0150)) |
 | `inbound-mail.ts` | `inbound_mail_addresses`, `inbound_mails`, `inbound_mail_parts`, `inbound_mail_decisions` — project mail held until a person files it (migration 0196, ADR-0137) |
 | `mail-thread.ts` | `mail_threads`, `mail_thread_entries`, `mail_thread_entry_attachments`, `mail_thread_message_ids`, `mail_thread_follows` — the E-Mail-Verläufe (migration 0196, ADR-0137) |
@@ -655,6 +656,18 @@ were is in migrations 0043 and 0075.
 
 ---
 
+## task_templates (migration 0309)
+
+An office's own templates, listed on every project's Empfohlen tab next to the
+ARCHOS catalogue, which lives in code (`bff/task-templates/catalog.ts`). A row
+is saved from a task: `name`, `description`, `category` (`compare | check |
+plan-status | submission | report`), `prompt`, `skill_name`, `grounding` (jsonb:
+how many files the task needs, whether it takes a guideline, the guidelines it
+offers; never project files, which differ per project), `cadence` (`manual |
+once | recurring | new-files`) with `schedule_cron` only when `recurring`,
+`created_by`, `source_project_id` (`ON DELETE SET NULL`), `created_at`,
+`updated_at`. **RLS:** tenant table, `organization_id = current_org()`.
+
 ## task_definitions / task_runs (migration 0086, ADR-0051)
 
 The collapsed model: the trigger is a property of the WORK, not a different kind
@@ -673,7 +686,11 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   one-shot that has already fired (0090) — `scheduled_run_id` (0192: the
   Hatchet scheduled run that fires the row at `next_run_at`, NULL when none is
   known), `due_at` (live only on `once`), `budget_usd`, `last_run_at`,
-  `created_at`, `updated_at`.
+  `pinned_at` (0309: when the task was pinned to the top of the list, NULL when
+  it is not), `created_at`, `updated_at`. `plan.grounding` holds the task's
+  basis (files by document id, guidelines), `plan.templateId` the template it
+  was set up from; a run's `plan.groundingSnapshot` holds the version of each
+  file that run read.
 - `task_runs`: `id`, `organization_id`, `project_id`, `definition_id`
   (nullable, `ON DELETE SET NULL` via the composite FK below — history outlives
   the arrangement), the frozen `kind` /

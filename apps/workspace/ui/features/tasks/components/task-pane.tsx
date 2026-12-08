@@ -1,0 +1,356 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useCallback, useState } from 'react'
+import { ChevronDown, MoreHorizontal, Pencil, Pin, Trash2, Wand2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { SectionLabel } from '@/components/ui/section-label'
+import { Spinner } from '@/components/ui/spinner'
+import { useLocale, useTranslations } from '@/i18n'
+import { jobsCopy } from '@/i18n/namespaces/jobs'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
+import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import {
+  deleteJob,
+  runJob,
+  saveJobAsTemplate,
+  setJobPinned,
+  JobApiError,
+  type RunJobOptions,
+} from '@/adapters/api/jobs-client'
+import { capturePosthog } from '@/lib/analytics/posthog'
+import { whenSummary } from '@/features/jobs'
+import { newerSinceRun } from '../lib/grounding-diff'
+import { RunLedger } from './run-ledger'
+
+interface TaskPaneProps {
+  projectId: string
+  task: TaskView
+  lastRun: TaskRunView | null
+  canManage: boolean
+  onChanged: (task: TaskView) => void
+  onDeleted: (taskId: string) => void
+  onEdit: (task: TaskView) => void
+  onRan: () => void
+}
+
+export function TaskPane({
+  projectId,
+  task,
+  lastRun: lastProjectRun,
+  canManage,
+  onChanged,
+  onDeleted,
+  onEdit,
+  onRan,
+}: TaskPaneProps): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const tj = useTranslations(jobsCopy)
+  const { locale } = useLocale()
+  const [running, setRunning] = useState(false)
+  const [pinning, setPinning] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [refreshToken, setRefreshToken] = useState(0)
+  const [ledgerLast, setLedgerLast] = useState<TaskRunView | null>(null)
+  const lastRun = ledgerLast ?? lastProjectRun
+  const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null)
+  const pinned = task.pinnedAt !== null
+
+  const onLedgerLoaded = useCallback((runs: TaskRunView[]) => setLedgerLast(runs[0] ?? null), [])
+
+  const run = async (options: RunJobOptions, from?: TaskRunView) => {
+    const exactWhen = from ? formatAbsoluteTime(from.createdAt, locale) : undefined
+    setRunning(true)
+    try {
+      const result = await runJob(projectId, task.id, options)
+      if (result.status === 'skipped') {
+        toast.warning(tj('run.skipped'), { description: result.error ?? undefined })
+      } else if (result.status === 'error' || result.status === 'failed') {
+        toast.error(t('rerun.failed'), { description: result.error ?? undefined })
+      } else {
+        capturePosthog('job_run_submitted', { output: task.output, rerun_mode: options.mode ?? 'latest' })
+        toast.success(exactWhen ? t('rerun.startedExact', { when: exactWhen }) : t('rerun.started'))
+        onChanged({ ...task, lastRunAt: new Date().toISOString() })
+        setRefreshToken((token) => token + 1)
+        onRan()
+      }
+    } catch (error) {
+      if (error instanceof JobApiError && error.code === 'BASIS_MOVED') {
+        const moved = newerSinceRun(task.grounding, from?.grounding ?? null)
+        toast.error(t('rerun.basisMoved'), {
+          description: moved.length > 0 ? t('rerun.basisMovedHint', { files: moved.map((doc) => doc.name).join(', ') }) : undefined,
+        })
+      } else if (error instanceof JobApiError && error.status === 409) {
+        onChanged({ ...task, enabled: false })
+        toast.error(tj('run.disabled'))
+      } else {
+        toast.error(t('rerun.failed'))
+      }
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const repeat = (from: TaskRunView) =>
+    void run({ mode: 'exact', fromRunId: from.id }, from)
+
+  const togglePin = async () => {
+    setPinning(true)
+    try {
+      onChanged(await setJobPinned(projectId, task.id, !pinned))
+    } catch {
+      toast.error(tj('run.error'))
+    } finally {
+      setPinning(false)
+    }
+  }
+
+  const saveTemplate = async () => {
+    try {
+      await saveJobAsTemplate(projectId, task.id)
+      toast.success(t('pane.templateSaved'))
+    } catch {
+      toast.error(t('pane.templateError'))
+    }
+  }
+
+  const remove = async () => {
+    setDeleting(true)
+    try {
+      await deleteJob(projectId, task.id)
+      setConfirmDelete(false)
+      onDeleted(task.id)
+    } catch {
+      toast.error(tj('deleteDialog.error'))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const meta = [
+    task.skillName ? t('recommended.skill', { name: task.skillName }) : null,
+    formatRelativeTime(task.createdAt, locale),
+    whenSummary(tj, task, locale),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="task-pane">
+      <header className="flex flex-wrap items-start gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="text-page-title min-w-0 break-words">{task.name}</h2>
+          <span className="text-meta text-muted-foreground">{meta}</span>
+        </div>
+        {canManage && (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              aria-pressed={pinned}
+              onClick={() => void togglePin()}
+              disabled={pinning}
+              data-testid="task-pane-pin"
+            >
+              <Pin className="size-3.5" aria-hidden />
+              {pinned ? t('pane.pinned') : t('pane.pin')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="icon" variant="secondary" className="size-8" aria-label={t('pane.more')} data-testid="task-pane-more">
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuItem onSelect={() => onEdit(task)}>
+                  <Pencil className="size-4" aria-hidden />
+                  {t('pane.edit')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void saveTemplate()} data-testid="task-pane-save-template">
+                  <Wand2 className="size-4" aria-hidden />
+                  <span className="flex flex-col">
+                    <span>{t('pane.saveTemplate')}</span>
+                    <span className="text-meta text-muted-foreground">{t('pane.saveTemplateHint')}</span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                  <Trash2 className="size-4" aria-hidden />
+                  {t('pane.delete')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <RerunButton
+              disabled={running || !task.enabled}
+              running={running}
+              newerCount={newer.length}
+              lastRun={lastRun}
+              onLatest={() => void run({ mode: 'latest' })}
+              onExact={() => lastRun && repeat(lastRun)}
+              onChange={() => onEdit(task)}
+            />
+          </div>
+        )}
+      </header>
+
+      <section className="flex flex-col gap-2.5" aria-label={t('pane.basis')} data-testid="task-pane-basis">
+        <SectionLabel as="h3">{t('pane.basis')}</SectionLabel>
+        {task.grounding ? (
+          <>
+            {task.grounding.documents.length > 0 && (
+              <div className="flex max-w-xl flex-wrap gap-1.5">
+                {task.grounding.documents.map((doc) => (
+                  <span key={doc.documentId} className="bg-sheet text-meta inline-flex h-6 items-center rounded-full px-2.5 shadow-press">
+                    {doc.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            {task.grounding.guidelines.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {task.grounding.guidelines.map((guideline) => (
+                  <span key={`${guideline.kind}:${guideline.id}`} className="bg-desk text-meta inline-flex h-6 items-center rounded-full px-2.5">
+                    {guideline.label}
+                  </span>
+                ))}
+              </div>
+            )}
+            {newer.length > 0 && (
+              <p className="text-muted-foreground text-sm" data-testid="task-pane-newer">
+                {t('pane.newerSince')}{' '}
+                {newer.map((doc, index) => (
+                  <span key={doc.documentId}>
+                    {index > 0 && ', '}
+                    <b className="text-foreground font-medium">
+                      {doc.name}
+                      {doc.versionLabel ? ` ${doc.versionLabel}` : ''}
+                    </b>
+                  </span>
+                ))}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">{t('pane.noBasis')}</p>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2" aria-label={t('pane.runs')}>
+        <SectionLabel as="h3">{t('pane.runs')}</SectionLabel>
+        <RunLedger
+          projectId={projectId}
+          taskId={task.id}
+          refreshToken={refreshToken}
+          canRepeat={canManage && task.enabled}
+          onRepeat={repeat}
+          onLoaded={onLedgerLoaded}
+        />
+        <p className="text-meta text-muted-foreground">{t('pane.runsHint')}</p>
+      </section>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        tone="destructive"
+        title={tj('deleteDialog.title')}
+        description={tj('deleteDialog.description', { name: task.name })}
+        confirmLabel={tj('deleteDialog.confirm')}
+        cancelLabel={tj('deleteDialog.cancel')}
+        pending={deleting}
+        onConfirm={remove}
+      />
+    </div>
+  )
+}
+
+function RerunButton({
+  disabled,
+  running,
+  newerCount,
+  lastRun,
+  onLatest,
+  onExact,
+  onChange,
+}: {
+  disabled: boolean
+  running: boolean
+  newerCount: number
+  lastRun: TaskRunView | null
+  onLatest: () => void
+  onExact: () => void
+  onChange: () => void
+}): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const { locale } = useLocale()
+  const exactAvailable = lastRun?.grounding != null && newerCount === 0
+  return (
+    <div className="inline-flex" data-testid="task-pane-rerun">
+      <Button
+        type="button"
+        size="sm"
+        className="rounded-r-none"
+        disabled={disabled}
+        aria-busy={running}
+        onClick={onLatest}
+        data-testid="task-pane-rerun-latest"
+      >
+        {running && <Spinner size="sm" aria-hidden />}
+        {t('rerun.run')}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            size="sm"
+            className="border-primary-foreground/25 rounded-l-none border-l px-2.5"
+            disabled={disabled}
+            aria-label={t('rerun.options')}
+            data-testid="task-pane-rerun-options"
+          >
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-96">
+          <DropdownMenuItem onSelect={onLatest} data-testid="rerun-latest">
+            <span className="flex flex-col">
+              <span className="text-name">{t('rerun.latest')}</span>
+              <span className="text-meta text-muted-foreground">
+                {newerCount > 0 ? t('rerun.latestHint', { count: newerCount }) : t('rerun.latestHintNone')}
+              </span>
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExact} disabled={!exactAvailable} data-testid="rerun-exact">
+            <span className="flex flex-col">
+              <span className="text-name">{t('rerun.exact')}</span>
+              {lastRun && (
+                <span className="text-meta text-muted-foreground">
+                  {lastRun.grounding != null && newerCount > 0
+                    ? t('rerun.exactMoved', { count: newerCount })
+                    : t('rerun.exactHint', { when: formatAbsoluteTime(lastRun.createdAt, locale) })}
+                </span>
+              )}
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onChange} data-testid="rerun-change">
+            <span className="flex flex-col">
+              <span className="text-name">{t('rerun.change')}</span>
+              <span className="text-meta text-muted-foreground">{t('rerun.changeHint')}</span>
+            </span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}

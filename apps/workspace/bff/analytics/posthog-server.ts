@@ -19,6 +19,8 @@ export type ServerEvent =
   | 'mention_released'
   | 'job_run_started'
   | 'job_run_finished'
+  | 'task_pinned'
+  | 'task_template_saved'
   | 'document_ingest_started'
   | 'document_ingest_finished'
   | 'document_uploaded'

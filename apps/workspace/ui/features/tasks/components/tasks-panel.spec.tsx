@@ -7,11 +7,21 @@ import type { TaskRunView } from '../lib/task-view'
 
 vi.mock('@/components/shell/project-section-frame', () => ({
   ProjectSectionActions: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ProjectSectionTabs: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 
 vi.mock('@/features/jobs/components/schedule-wizard', () => ({
-  ScheduleWizard: ({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) => (
-    <div data-testid="schedule-wizard">
+  ScheduleWizard: ({
+    onSaved,
+    onCancel,
+    draft,
+  }: {
+    onSaved: () => void
+    onCancel: () => void
+    draft?: { name: string; template?: { id: string } } | null
+  }) => (
+    <div data-testid="schedule-wizard" data-template-id={draft?.template?.id ?? ''}>
+      {draft?.name}
       <button type="button" data-testid="wizard-saved" onClick={onSaved}>
         saved
       </button>
@@ -93,6 +103,9 @@ const jobFixture = (overrides: Partial<Job> = {}): Job => ({
   skillName: null,
   output: 'chat',
   dataSources: null,
+  grounding: null,
+  pinnedAt: null,
+  templateId: null,
   enabled: true,
   scheduleCron: '0 6 * * 1',
   scheduleTimezone: 'Europe/Vienna',
@@ -125,6 +138,10 @@ beforeEach(async () => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('/task-templates')) {
+        const { ARCHOS_TEMPLATES } = await import('@/lib/task-templates/catalog')
+        return Response.json({ templates: ARCHOS_TEMPLATES })
+      }
       if (url.includes('/runs')) {
         taskCalls += 1
         if (failNext) return new Response('nope', { status: 500 })
@@ -247,21 +264,72 @@ describe('the run drawer and its deep link', () => {
   })
 })
 
-describe('the standing-task drawer and its deep link', () => {
-  test('a `?schedule=` on the URL opens that standing task', async () => {
+describe('the task board and the chosen task', () => {
+  test('pinned tasks come first, each list in its own group', async () => {
+    jobs = [
+      jobFixture({ id: 'job-1', name: 'Wochenbericht' }),
+      jobFixture({ id: 'job-2', name: 'Raumliste abgleichen', pinnedAt: new Date().toISOString() }),
+    ]
+    renderPanel()
+    await settle()
+    expect(within(screen.getByTestId('task-board-pinned')).getByText('Raumliste abgleichen')).toBeInTheDocument()
+    expect(within(screen.getByTestId('task-board-all')).getByText('Wochenbericht')).toBeInTheDocument()
+  })
+
+  test('a `?schedule=` on the URL opens that task beside the board, not as a drawer', async () => {
     window.history.replaceState(null, '', '/?schedule=job-1')
+    renderPanel()
+    await settle()
+    expect(within(screen.getByTestId('task-pane')).getByText('Wöchentlicher Brandschutz-Scan')).toBeInTheDocument()
+    expect(screen.queryByTestId('schedule-detail')).not.toBeInTheDocument()
+  })
+
+  test('choosing a task on the board puts it on the URL', async () => {
+    renderPanel()
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId('task-board-row')[0])
+    })
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
+    expect(screen.getByTestId('task-pane')).toBeInTheDocument()
+  })
+
+  test('in the timetable a standing task still opens as a drawer', async () => {
+    window.history.replaceState(null, '', '/?view=timetable&schedule=job-1')
     renderPanel()
     await settle()
     expect(screen.getByTestId('schedule-detail')).toBeInTheDocument()
   })
 
-  test('opening a standing card puts it on the URL', async () => {
+  test('opening a standing card in the timetable puts it on the URL', async () => {
+    window.history.replaceState(null, '', '/?view=timetable')
     renderPanel()
     await settle()
     await act(async () => {
       fireEvent.click(screen.getAllByTestId('standing-card')[0])
     })
     expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
+  })
+})
+
+describe('setting up from a template', () => {
+  test('`?template=` opens the builder filled from that template, and leaves the URL', async () => {
+    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    renderPanel()
+    await settle()
+    await settle()
+    const wizard = screen.getByTestId('schedule-wizard')
+    expect(wizard).toHaveAttribute('data-template-id', 'archos:compare-files')
+    expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
+    expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
+  })
+
+  test('a reader who may not manage tasks is not sent into the builder', async () => {
+    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    renderPanel({ canManageJobs: false })
+    await settle()
+    await settle()
+    expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
   })
 })
 

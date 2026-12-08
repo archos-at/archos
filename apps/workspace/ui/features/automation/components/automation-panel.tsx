@@ -9,6 +9,8 @@ interface AutomationPanelProps {
   canManageJobs: boolean
   canChatInProject?: boolean
   initialView?: TasksView
+  basePath?: string
+  pathname?: string
 }
 
 export function AutomationPanel({
@@ -16,6 +18,8 @@ export function AutomationPanel({
   canManageJobs,
   canChatInProject = true,
   initialView = 'list',
+  basePath,
+  pathname,
 }: AutomationPanelProps): JSX.Element {
   return (
     <div className="h-full min-h-0 overflow-hidden">
@@ -24,6 +28,8 @@ export function AutomationPanel({
         canManageJobs={canManageJobs}
         canChatInProject={canChatInProject}
         initialView={initialView}
+        basePath={basePath}
+        pathname={pathname}
       />
     </div>
   )

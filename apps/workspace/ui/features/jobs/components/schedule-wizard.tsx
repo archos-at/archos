@@ -24,6 +24,9 @@ import {
   type Job,
 } from '@/adapters/api/jobs-client'
 import { SkillPromptField } from '@/features/skills/components/SkillPromptField'
+import { EMPTY_GROUNDING, GroundingBlock } from './grounding-block'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import {
   buildCron,
@@ -64,7 +67,17 @@ export function ScheduleWizard({
   onCancel,
 }: ScheduleWizardProps): JSX.Element {
   const t = useTranslations(jobsCopy)
+  const tTasks = useTranslations(tasksCopy)
   const { locale } = useLocale()
+  const template = job ? null : (draft?.template ?? null)
+  const [grounding, setGrounding] = useState<TaskGrounding>(() =>
+    job?.grounding
+      ? {
+          documents: job.grounding.documents.map(({ documentId, name }) => ({ documentId, name })),
+          guidelines: job.grounding.guidelines,
+        }
+      : (draft?.grounding ?? EMPTY_GROUNDING),
+  )
 
   const [stepIndex, setStepIndex] = useState(0)
   const [furthest, setFurthest] = useState(0)
@@ -77,7 +90,7 @@ export function ScheduleWizard({
 
   const [enabled, setEnabled] = useState<boolean>(job?.enabled ?? true)
   const [cadence, setCadence] = useState<Cadence>(() =>
-    job ? cadenceOf(job) : 'recurring',
+    job ? cadenceOf(job) : (draft?.cadence ?? 'recurring'),
   )
   const [dueAtLocal, setDueAtLocal] = useState<string>(() =>
     toDateTimeLocal(job?.dueAt ? new Date(job.dueAt) : defaultDueAt()),
@@ -86,9 +99,11 @@ export function ScheduleWizard({
     Boolean(job?.scheduleCron) && parseCronParts(job?.scheduleCron) === null,
   )
   const [parts, setParts] = useState<CronParts>(
-    () => parseCronParts(job?.scheduleCron) ?? DEFAULT_CRON_PARTS,
+    () => parseCronParts(job?.scheduleCron ?? draft?.scheduleCron) ?? DEFAULT_CRON_PARTS,
   )
-  const [cron, setCron] = useState<string>(job?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS))
+  const [cron, setCron] = useState<string>(
+    job?.scheduleCron ?? draft?.scheduleCron ?? buildCron(DEFAULT_CRON_PARTS),
+  )
   const [timezone, setTimezone] = useState<string>(job?.scheduleTimezone ?? browserTimezone())
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -166,6 +181,8 @@ export function ScheduleWizard({
         prompt: value.prompt.trim(),
         skillName: null,
         dataSources: selectedSources.size > 0 ? Array.from(selectedSources) : null,
+        grounding: normalizeGrounding(grounding),
+        ...(template ? { templateId: template.id } : {}),
         enabled,
         scheduleCron: effectiveCron,
         scheduleTimezone: timezone,
@@ -247,6 +264,20 @@ export function ScheduleWizard({
       className="mx-auto flex w-full max-w-2xl flex-col gap-6"
       data-testid="schedule-wizard"
     >
+      {template && (
+        <p className="text-meta text-muted-foreground" data-testid="wizard-template">
+          {tTasks('recommended.fromTemplate', {
+            name: template.name,
+            source:
+              template.source === 'archos'
+                ? tTasks('recommended.sourceArchos')
+                : tTasks('recommended.sourceOffice'),
+            skill: template.skillName
+              ? tTasks('recommended.skill', { name: template.skillName })
+              : tTasks('recommended.noSkill'),
+          })}
+        </p>
+      )}
       <Stepper
         steps={steps}
         current={stepIndex}
@@ -320,6 +351,17 @@ export function ScheduleWizard({
                 </form.AppField>
               )}
             </form.Subscribe>
+
+            <div className="mt-6">
+              <GroundingBlock
+                projectId={projectId}
+                value={grounding}
+                onChange={setGrounding}
+                suggestedGuidelines={template?.suggestedGuidelines}
+                minDocuments={template?.minDocuments}
+                guidelineNeed={template?.guidelineNeed}
+              />
+            </div>
 
             <Advanced
               label={t('builder.advancedSources')}

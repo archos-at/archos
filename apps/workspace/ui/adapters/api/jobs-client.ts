@@ -1,5 +1,7 @@
 import type { TaskPage, TaskRunPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import type { TaskKind } from '@/lib/tasks/task-vocabulary'
+import type { RerunMode, TaskGrounding } from '@/lib/tasks/grounding'
+import type { SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
 import { ApiRequestError } from './api-error'
 
 export type Job = TaskView
@@ -13,6 +15,8 @@ export interface CreateJobInput {
   prompt: string
   skillName?: string | null
   dataSources?: string[] | null
+  grounding?: TaskGrounding | null
+  templateId?: string | null
   enabled?: boolean
   scheduleCron?: string | null
   scheduleTimezone?: string
@@ -123,10 +127,20 @@ export const deleteJob = async (projectId: string, jobId: string): Promise<void>
   if (!response.ok) await throwJobApiError(response, 'Failed to delete job')
 }
 
-export const runJob = async (projectId: string, jobId: string): Promise<JobRun> => {
+export interface RunJobOptions {
+  mode?: RerunMode
+  fromRunId?: string
+}
+
+export const runJob = async (
+  projectId: string,
+  jobId: string,
+  options: RunJobOptions = {},
+): Promise<JobRun> => {
   const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/run`, {
     method: 'POST',
     headers: jsonHeaders,
+    body: JSON.stringify({ mode: options.mode ?? 'latest', ...(options.fromRunId ? { fromRunId: options.fromRunId } : {}) }),
   })
   if (!response.ok) await throwJobApiError(response, 'Failed to run task')
   const parsed = (await response.json()) as { run: JobRun }
@@ -156,4 +170,37 @@ export const listProjectRuns = async (
   if (!response.ok) await throwJobApiError(response, 'Failed to list project runs')
   const data = (await response.json()) as Partial<TaskRunPage>
   return data.runs ?? []
+}
+
+export const setJobPinned = async (projectId: string, jobId: string, pinned: boolean): Promise<Job> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/pin`, {
+    method: pinned ? 'PUT' : 'DELETE',
+    headers: jsonHeaders,
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to pin task')
+  return (await response.json()) as Job
+}
+
+export const saveJobAsTemplate = async (
+  projectId: string,
+  jobId: string,
+  input: SaveAsTemplateInput = {},
+): Promise<TaskTemplateView> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/template`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to save the task as a template')
+  const parsed = (await response.json()) as { template: TaskTemplateView }
+  return parsed.template
+}
+
+export const listTaskTemplates = async (projectId: string): Promise<TaskTemplateView[]> => {
+  const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/task-templates`, {
+    headers: jsonHeaders,
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to list task templates')
+  const data = (await response.json()) as Partial<TaskTemplatePage>
+  return data.templates ?? []
 }

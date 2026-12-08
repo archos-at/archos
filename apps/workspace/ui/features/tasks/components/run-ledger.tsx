@@ -1,0 +1,183 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { RotateCcw } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { LoadError } from '@/components/ui/load-error'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { formatAbsoluteTime, formatDate } from '@/lib/format'
+import { RUN_STATUS_VARIANT } from '@/lib/tasks/run-display'
+import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
+import type { GroundingSnapshot } from '@/lib/tasks/grounding'
+import type { TaskRunView } from '@/lib/tasks/task-wire'
+import { listJobRuns } from '@/adapters/api/jobs-client'
+import { taskThreadHref } from '../lib/task-view'
+import { groundingChange, latestVersionDate, type GroundingChange } from '../lib/grounding-diff'
+
+const RUN_LIMIT = 20
+const ACTIVE_POLL_MS = 10_000
+
+interface RunLedgerProps {
+  projectId: string
+  taskId: string
+  refreshToken: number
+  canRepeat: boolean
+  onRepeat: (run: TaskRunView) => void
+  onLoaded?: (runs: TaskRunView[]) => void
+}
+
+export function RunLedger({ projectId, taskId, refreshToken, canRepeat, onRepeat, onLoaded }: RunLedgerProps): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const [runs, setRuns] = useState<TaskRunView[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(
+    (quiet: boolean) => {
+      if (!quiet) {
+        setRuns(null)
+        setFailed(false)
+      }
+      listJobRuns(projectId, taskId, { limit: RUN_LIMIT })
+        .then((rows) => {
+          setRuns(rows)
+          onLoaded?.(rows)
+        })
+        .catch(() => {
+          if (!quiet) setFailed(true)
+        })
+    },
+    [projectId, taskId, onLoaded],
+  )
+
+  useEffect(() => load(false), [load, refreshToken])
+
+  const anyActive = runs?.some((run) => isActiveTaskRunStatus(run.status)) ?? false
+  useEffect(() => {
+    if (!anyActive) return
+    const timer = setTimeout(() => load(true), ACTIVE_POLL_MS)
+    return () => clearTimeout(timer)
+  }, [anyActive, runs, load])
+
+  if (failed) return <LoadError title={t('runs.loadError')} onRetry={() => load(false)} />
+  if (runs === null) {
+    return (
+      <div className="bg-sheet rounded-lg shadow-sm" aria-hidden="true">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="border-hairline flex h-14 items-center gap-4 border-b px-3 last:border-b-0">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 flex-1" />
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (runs.length === 0) return <p className="text-meta text-muted-foreground">{t('runs.empty')}</p>
+
+  return (
+    <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
+      {runs.map((run, index) => (
+        <RunRow
+          key={run.id}
+          projectId={projectId}
+          run={run}
+          change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
+          canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
+          onRepeat={onRepeat}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function RunRow({
+  projectId,
+  run,
+  change,
+  canRepeat,
+  onRepeat,
+}: {
+  projectId: string
+  run: TaskRunView
+  change: GroundingChange
+  canRepeat: boolean
+  onRepeat: (run: TaskRunView) => void
+}): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  const { locale } = useLocale()
+  const when = formatAbsoluteTime(run.createdAt, locale)
+  const link = taskThreadHref(projectId, run)
+
+  return (
+    <li
+      className="border-hairline group flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-sm last:border-b-0 md:flex-nowrap"
+      data-testid="run-ledger-row"
+    >
+      {link ? (
+        <Link href={link} className="w-32 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
+          <time dateTime={run.createdAt}>{when}</time>
+        </Link>
+      ) : (
+        <time dateTime={run.createdAt} className="w-32 shrink-0 tabular-nums">
+          {when}
+        </time>
+      )}
+      <span className="text-meta text-muted-foreground w-24 shrink-0 truncate">{run.requesterName ?? ''}</span>
+      <span className="text-meta text-muted-foreground min-w-0 flex-1 truncate" data-testid="run-ledger-basis">
+        {basisLine(t, run.grounding ?? null, locale)}
+      </span>
+      <Badge variant={RUN_STATUS_VARIANT[run.status]} className="shrink-0">
+        {t(`status.${run.status}`)}
+      </Badge>
+      <span className="text-meta text-muted-foreground w-36 shrink-0 truncate" data-testid="run-ledger-change">
+        {changeLine(t, change, run.grounding ?? null)}
+      </span>
+      <span className="flex w-28 shrink-0 items-center justify-end">
+        {canRepeat && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+            aria-label={t('runs.repeatLabel', { when })}
+            onClick={() => onRepeat(run)}
+            data-testid="run-ledger-repeat"
+          >
+            <RotateCcw className="size-3.5" aria-hidden />
+            {t('runs.repeat')}
+          </Button>
+        )}
+      </span>
+    </li>
+  )
+}
+
+type T = Translator
+
+function basisLine(t: T, grounding: GroundingSnapshot | null, locale: string): string {
+  if (!grounding) return t('runs.noBasis')
+  const asOf = latestVersionDate(grounding)
+  const files = asOf
+    ? t('runs.basisLine', { count: grounding.documents.length, date: formatDate(asOf, locale) })
+    : t('grounding.documentCount', { count: grounding.documents.length })
+  const guidelines = grounding.guidelines.length > 0
+    ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
+    : t('runs.noGuideline')
+  return `${files} · ${guidelines}`
+}
+
+function changeLine(t: T, change: GroundingChange, grounding: GroundingSnapshot | null): string {
+  if (!grounding) return '–'
+  if (change.first) return t('runs.first')
+  if (change.same) return t('runs.same')
+  const parts: string[] = []
+  if (change.newer.length > 0) parts.push(t('runs.newer', { count: change.newer.length }))
+  if (change.added.length > 0) parts.push(t('runs.added', { count: change.added.length }))
+  if (change.removed.length > 0) parts.push(t('runs.removed', { count: change.removed.length }))
+  if (change.guidelinesAdded.length + change.guidelinesRemoved.length > 0) parts.push(t('runs.guidelines'))
+  return parts.join(', ') || t('runs.changed')
+}

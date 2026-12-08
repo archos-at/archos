@@ -18,7 +18,12 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { listJobs, listProjectRuns, type Job } from '@/adapters/api/jobs-client'
+import { listJobs, listProjectRuns, listTaskTemplates, runJob, type Job } from '@/adapters/api/jobs-client'
+import { toast } from 'sonner'
+import { AutomationPlaces } from './automation-places'
+import { TaskBoardColumn } from './task-board-column'
+import { TaskPane } from './task-pane'
+import { draftFromTemplate } from '../lib/template-draft'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
 import { seriesColorsFor } from '@/features/jobs/lib/timetable'
 import { ScheduleCard } from '@/features/jobs/components/schedule-card'
@@ -39,6 +44,28 @@ interface TasksPanelProps {
   canManageJobs: boolean
   canChatInProject?: boolean
   initialView?: TasksView
+  basePath?: string
+  pathname?: string
+}
+
+function readTemplateFromUrl(): string | null {
+  try {
+    if (typeof window === 'undefined') return null
+    return new URL(window.location.href).searchParams.get('template')
+  } catch {
+    return null
+  }
+}
+
+function clearTemplateFromUrl(): void {
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('template')) return
+    url.searchParams.delete('template')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  } catch {
+    // History unavailable (embedded preview).
+  }
 }
 
 function readTaskSelectionFromUrl(): string | null {
@@ -88,6 +115,8 @@ export function TasksPanel({
   canManageJobs,
   canChatInProject = true,
   initialView = 'list',
+  basePath,
+  pathname,
 }: TasksPanelProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const tJobs = useTranslations(jobsCopy)
@@ -289,6 +318,55 @@ export function TasksPanel({
     setMode('list')
   }, [])
 
+  useEffect(() => {
+    const templateId = readTemplateFromUrl()
+    if (!templateId || !canManageJobs) return
+    let cancelled = false
+    listTaskTemplates(projectId)
+      .then((templates) => {
+        const template = templates.find((row) => row.id === templateId)
+        if (cancelled || !template) return
+        setEditing(null)
+        setWizardDraft(draftFromTemplate(template))
+        setMode('wizard')
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) clearTemplateFromUrl()
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [projectId, canManageJobs])
+
+  const lastRunOf = useMemo(() => {
+    const latest = new Map<string, TaskRunView>()
+    for (const run of tasks) {
+      if (!run.taskId) continue
+      const known = latest.get(run.taskId)
+      if (!known || run.createdAt > known.createdAt) latest.set(run.taskId, run)
+    }
+    return (taskId: string): TaskRunView | null => latest.get(taskId) ?? null
+  }, [tasks])
+
+  const rerunFromList = useCallback(
+    async (job: Job) => {
+      try {
+        const run = await runJob(projectId, job.id, { mode: 'latest' })
+        if (run.status === 'skipped' || run.status === 'error' || run.status === 'failed') {
+          toast.error(t('rerun.failed'), { description: run.error ?? undefined })
+          return
+        }
+        toast.success(t('rerun.started'))
+        setJobs((prev) => prev.map((row) => (row.id === job.id ? { ...row, lastRunAt: new Date().toISOString() } : row)))
+        void load(true)
+      } catch {
+        toast.error(t('rerun.failed'))
+      }
+    },
+    [projectId, t, load],
+  )
+
   const handleSaved = useCallback(() => {
     void load(true)
     backToList()
@@ -347,6 +425,7 @@ export function TasksPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="tasks-panel">
+      <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
       <ProjectSectionActions>
         {isList ? (
           <>
@@ -438,33 +517,54 @@ export function TasksPanel({
               />
             </div>
           ) : (
-            <>
-              <TaskList
-                projectId={projectId}
-                tasks={tasks}
-                loading={loading}
-                failed={failed}
-                filter={filter}
-                onFilterChange={setFilter}
-                onSelectTask={openTaskDetail}
-                onRetry={() => {
-                  firstLoadRef.current = true
-                  setLoading(true)
-                  void load(false)
-                }}
-              />
-              <StandingTasksSection
-                jobs={jobs}
-                loading={loading}
-                failed={jobsFailed}
-                canManageJobs={canManageJobs}
-                accentOf={accentOf}
-                onChanged={handleJobChanged}
-                onSelect={openScheduleDetail}
-                onCreate={openCreate}
-                onRetry={() => void load(false)}
-              />
-            </>
+            <div className="flex min-h-0 flex-col md:flex-row" data-testid="task-board-split">
+              <aside className="bg-desk shrink-0 md:w-[26rem] md:self-stretch">
+                <TaskBoardColumn
+                  tasks={jobs}
+                  lastRunOf={lastRunOf}
+                  loading={loading}
+                  selectedId={selectedSchedule}
+                  canManage={canManageJobs}
+                  onSelect={openScheduleDetail}
+                  onRerun={(job) => void rerunFromList(job)}
+                />
+              </aside>
+              <div className="min-w-0 flex-1 px-4 py-6 md:px-8">
+                {resolvedSchedule ? (
+                  <TaskPane
+                    key={resolvedSchedule.id}
+                    projectId={projectId}
+                    task={resolvedSchedule}
+                    lastRun={lastRunOf(resolvedSchedule.id)}
+                    canManage={canManageJobs}
+                    onChanged={handleJobChanged}
+                    onDeleted={handleJobDeleted}
+                    onEdit={openEdit}
+                    onRan={() => void load(true)}
+                  />
+                ) : (
+                  <>
+                    <SectionLabel as="h2" className="mb-2">
+                      {t('board.recentRuns')}
+                    </SectionLabel>
+                    <TaskList
+                      projectId={projectId}
+                      tasks={tasks}
+                      loading={loading}
+                      failed={failed}
+                      filter={filter}
+                      onFilterChange={setFilter}
+                      onSelectTask={openTaskDetail}
+                      onRetry={() => {
+                        firstLoadRef.current = true
+                        setLoading(true)
+                        void load(false)
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
           )}
         </div>
       ) : (
@@ -492,7 +592,7 @@ export function TasksPanel({
       <ScheduleDetail
         projectId={projectId}
         job={resolvedSchedule}
-        open={selectedSchedule !== null}
+        open={isTimetableView && selectedSchedule !== null}
         canManage={canManageJobs}
         goneReason={scheduleGoneReason}
         resolving={selectedSchedule !== null && resolvedSchedule === null && loading}
