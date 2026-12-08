@@ -267,8 +267,9 @@ describe('uploadOfficeShelfDocument', () => {
     expect(assertUploadTypeAllowed).not.toHaveBeenCalled()
   })
 
-  it('stores the bytes in the home of the office, writes the row, declares the document and audits', async () => {
+  it('stores the bytes in the home of the office, writes the row, declares the document, audits, and answers the row as declared', async () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => makeDocument({ id, projectId: null, scope: 'office_shelf', status: 'pending' }))
 
     const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })
 
@@ -288,7 +289,7 @@ describe('uploadOfficeShelfDocument', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
   })
 
   describe('into a folder', () => {
