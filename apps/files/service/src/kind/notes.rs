@@ -1,5 +1,5 @@
-use quick_xml::{Reader, XmlVersion};
 use quick_xml::events::{BytesRef, BytesStart, Event};
+use quick_xml::{Reader, XmlVersion};
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
@@ -16,7 +16,11 @@ fn part(packed: &mut Packed<'_>, name: &str) -> Option<String> {
 }
 
 fn attribute(element: &BytesStart<'_>, name: &str) -> Option<String> {
-    element.attributes().flatten().find(|found| found.key.as_ref() == name).and_then(|found| found.normalized_value(XmlVersion::Implicit1_0).ok().map(|value| value.into_owned()))
+    element
+        .attributes()
+        .flatten()
+        .find(|found| found.key.as_ref() == name)
+        .and_then(|found| found.normalized_value(XmlVersion::Implicit1_0).ok().map(|value| value.into_owned()))
 }
 
 fn elements(xml: &str, local: &str) -> Vec<BytesStart<'static>> {
@@ -32,7 +36,8 @@ fn elements(xml: &str, local: &str) -> Vec<BytesStart<'static>> {
 }
 
 fn relations(xml: &str) -> Vec<(String, String, String)> {
-    let related = elements(xml, "Relationship").into_iter().map(|element| (attribute(&element, "Id"), attribute(&element, "Type"), attribute(&element, "Target")));
+    let related =
+        elements(xml, "Relationship").into_iter().map(|element| (attribute(&element, "Id"), attribute(&element, "Type"), attribute(&element, "Target")));
     related.filter_map(|(id, kind, target)| Some((id?, kind.unwrap_or_default(), target?))).collect()
 }
 
@@ -124,15 +129,24 @@ mod tests {
         };
         let order: String = (1..=notes.len()).rev().map(|at| format!(r#"<p:sldId id="{}" r:id="rId{at}"/>"#, 255 + at)).collect();
         put("ppt/presentation.xml", format!(r#"<p:presentation xmlns:p="p" xmlns:r="r"><p:sldIdLst>{order}</p:sldIdLst></p:presentation>"#));
-        let slides: String = (1..=notes.len()).map(|at| format!(r#"<Relationship Id="rId{at}" Type="http://x/slide" Target="slides/slide{at}.xml"/>"#)).collect();
+        let slides: String =
+            (1..=notes.len()).map(|at| format!(r#"<Relationship Id="rId{at}" Type="http://x/slide" Target="slides/slide{at}.xml"/>"#)).collect();
         put("ppt/_rels/presentation.xml.rels", format!("<Relationships {RELATIONS}>{slides}</Relationships>"));
         for (at, (_, said)) in (1..).zip(notes) {
             let Some(said) = said else { continue };
-            put(&format!("ppt/slides/_rels/slide{at}.xml.rels"), format!(r#"<Relationships {RELATIONS}><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{}.xml"/></Relationships>"#, 10 + at));
+            put(
+                &format!("ppt/slides/_rels/slide{at}.xml.rels"),
+                format!(
+                    r#"<Relationships {RELATIONS}><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide{}.xml"/></Relationships>"#,
+                    10 + at
+                ),
+            );
             let paragraphs: String = said.split('\n').map(|line| format!("<a:p><a:r><a:t>{line}</a:t></a:r></a:p>")).collect();
             put(
                 &format!("ppt/notesSlides/notesSlide{}.xml", 10 + at),
-                format!(r#"<p:notes xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody>{paragraphs}</p:txBody></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>{at}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#),
+                format!(
+                    r#"<p:notes xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody>{paragraphs}</p:txBody></p:sp><p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>{at}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>"#
+                ),
             );
         }
         packed.finish().map(Cursor::into_inner).unwrap_or_default()
@@ -140,7 +154,8 @@ mod tests {
 
     #[test]
     fn the_notes_of_each_slide_are_read_in_the_order_the_slides_are_shown() {
-        let bytes = presentation(&[("eins", Some("Erst die Fassade &amp; das Dach.\nDann der Schnitt.")), ("zwei", None), ("drei", Some("Kosten &#8364; nennen"))]);
+        let bytes =
+            presentation(&[("eins", Some("Erst die Fassade &amp; das Dach.\nDann der Schnitt.")), ("zwei", None), ("drei", Some("Kosten &#8364; nennen"))]);
         assert_eq!(notes(&bytes), vec![(1, "Kosten € nennen".to_owned()), (3, "Erst die Fassade & das Dach.\nDann der Schnitt.".to_owned())]);
     }
 

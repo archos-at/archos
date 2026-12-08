@@ -1,6 +1,6 @@
 use crate::api::{
-    Changed, Declared, DeclaredMany, Document, Form, InForm, Link, LinkWanted, Pages, PagesWanted, PdfWanted, PictureWanted, RefusalCode, Refused,
-    Screening, StatesWanted, Upload, Usage, ZipWanted,
+    Changed, Declared, DeclaredMany, Document, Form, InForm, Link, LinkWanted, Pages, PagesWanted, PdfWanted, PictureWanted, RefusalCode, Refused, Screening,
+    StatesWanted, Upload, Usage, ZipWanted,
 };
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};

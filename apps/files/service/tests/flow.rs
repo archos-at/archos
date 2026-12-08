@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use service::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
+use std::io::{Cursor, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::io::{Cursor, Write};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::process::{Child, Command};
@@ -529,7 +529,8 @@ async fn flow_every_kind_an_office_stores_becomes_passages() -> Fallible<()> {
     let _turn = ONE_AT_A_TIME.lock().await;
     let world = World::open().await?;
     let scope = format!("proj_{}", Uuid::new_v4().simple());
-    let thread = "# Re: Brandschutz\n\n**Von:** Planer\n\nDie Brandschutztür im Keller wird als T30 ausgeführt.\n\n| Bauteil | Klasse |\n| --- | --- |\n| Tür | T30 |\n";
+    let thread =
+        "# Re: Brandschutz\n\n**Von:** Planer\n\nDie Brandschutztür im Keller wird als T30 ausgeführt.\n\n| Bauteil | Klasse |\n| --- | --- |\n| Tür | T30 |\n";
     let kinds = [
         ("Mail.md", "text/markdown", thread.as_bytes().to_vec(), "Brandschutztür"),
         ("Notiz.txt", "text/plain", "Statik:\u{c}Die Decke spannt sechs Meter.".as_bytes().to_vec(), "sechs Meter"),

@@ -73,7 +73,13 @@ fn records(text: &str) -> Vec<String> {
 fn table_rows(text: &str, tabbed: bool) -> Rows {
     let records = records(text);
     let first = records.first().map(String::as_str).unwrap_or_default();
-    let separator = if tabbed { '\t' } else if first.matches(';').count() > first.matches(',').count() { ';' } else { ',' };
+    let separator = if tabbed {
+        '\t'
+    } else if first.matches(';').count() > first.matches(',').count() {
+        ';'
+    } else {
+        ','
+    };
     records.iter().map(|record| split_row(record, separator)).collect()
 }
 

@@ -1,4 +1,4 @@
-use super::chars::{Soft, digits_at, digit_at, has_word, is_horizontal_space, is_letter, is_line_break};
+use super::chars::{Soft, digit_at, digits_at, has_word, is_horizontal_space, is_letter, is_line_break};
 use super::reading::fold;
 use super::{Seen, Span};
 use crate::api::Found;

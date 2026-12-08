@@ -120,7 +120,14 @@ fn check(document: &Document) -> Result<Check, Outcome> {
     }
 }
 
-fn held(document: &Document, rules: &Rules, stream: &[screen::PageText], beside: &[screen::PageText], checked: Checked, after_model: bool) -> Result<(), Outcome> {
+fn held(
+    document: &Document,
+    rules: &Rules,
+    stream: &[screen::PageText],
+    beside: &[screen::PageText],
+    checked: Checked,
+    after_model: bool,
+) -> Result<(), Outcome> {
     let reasons = rules.screen(stream, beside);
     if reasons.is_empty() {
         return Ok(());

@@ -60,7 +60,8 @@ impl Rules {
         }
         let page_lines: Vec<Vec<&str>> = stream.iter().map(|page| page.text.split('\n').collect()).collect();
         let furniture = running_furniture(&page_lines);
-        let bodies = page_lines.iter().map(|lines| lines.iter().filter(|line| !furniture.contains(&furniture_key(line))).copied().collect::<Vec<_>>().join("\n"));
+        let bodies =
+            page_lines.iter().map(|lines| lines.iter().filter(|line| !furniture.contains(&furniture_key(line))).copied().collect::<Vec<_>>().join("\n"));
         let bodies: Vec<String> = bodies.collect();
         let mut starts = Vec::with_capacity(bodies.len());
         let mut offset = 0;

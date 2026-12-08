@@ -25,7 +25,8 @@ macro_rules! documents {
 }
 
 const USED: &str = "SELECT coalesce(sum(size), 0)::bigint FROM files.file WHERE org = $1 AND NOT gone";
-const FORGET_DOCUMENTS: &str = "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, due = now(), changed = now()";
+const FORGET_DOCUMENTS: &str =
+    "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, due = now(), changed = now()";
 
 #[derive(Debug, Clone)]
 pub struct Db {

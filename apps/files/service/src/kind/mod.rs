@@ -195,7 +195,8 @@ mod tests {
         let mut next = 3;
         let pages = table_pages(Some("Flächen"), &rows, &mut next);
         assert_eq!((pages.len(), next), (3, 6));
-        let tables: Vec<&Table> = pages.iter().flat_map(|page| &page.blocks).filter_map(|block| if let Block::Table(table) = block { Some(table) } else { None }).collect();
+        let tables: Vec<&Table> =
+            pages.iter().flat_map(|page| &page.blocks).filter_map(|block| if let Block::Table(table) = block { Some(table) } else { None }).collect();
         assert_eq!(tables.iter().map(|table| table.rows.len()).collect::<Vec<_>>(), vec![51, 51, 21]);
         assert!(tables.iter().all(|table| table.rows.first() == Some(&row(&["Raum", "Fläche"]))));
         assert!(pages.iter().all(|page| page.text().starts_with("Flächen\n\n| Raum | Fläche |")));
