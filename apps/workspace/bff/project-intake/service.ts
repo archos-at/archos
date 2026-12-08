@@ -71,7 +71,7 @@ export const STALE_READING_AFTER_MS = 30 * 60 * 1000
 
 export const MAX_WRITE_ATTEMPTS = 3
 
-const definition = projectIntakeDefinitionV1
+export const definition = projectIntakeDefinitionV1
 
 async function requireIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow> {
   const row = await findProjectIntake(organizationId, projectId)
@@ -79,7 +79,7 @@ async function requireIntake(organizationId: string, projectId: string): Promise
   return row
 }
 
-async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
+export async function loadProfile(organizationId: string, projectId: string): Promise<ProjectProfile> {
   const state = await findProjectProfileInOrg(projectId, organizationId)
   if (!state) throw new NotFoundError()
   return salvageProjectProfile(state.profile).profile ?? emptyProjectProfile()
@@ -91,7 +91,7 @@ async function requireProject(organizationId: string, projectId: string) {
   return project
 }
 
-async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
+export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
   const project = await requireProject(organizationId, projectId)
   return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
 }
@@ -121,7 +121,7 @@ async function holds(
   }
 }
 
-async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
+export async function requireProfileWriter(session: AuthorizedSession, projectId: string): Promise<void> {
   try {
     await requireProjectAccess(session, projectId, PROFILE_WRITE)
   } catch (error) {
@@ -157,13 +157,13 @@ async function tellRequester(ended: ProjectIntakeRow): Promise<void> {
   }
 }
 
-const staleReading = () =>
+export const staleReading = () =>
   new ConflictError('This reading is no longer the intake’s current one.', { reason: STALE_READING_REASON })
 
 const intakeCompleted = () =>
   new ConflictError('The review of this intake was finished.', { reason: 'intake-completed' })
 
-async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
+export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
   const [profile, documents, canDecide, canManage, applicableLaw, records] = await Promise.all([
     loadProfile(organizationId, row.projectId),
@@ -287,7 +287,7 @@ export async function runIntakeReadSlice<TPayload extends { projectId: string }>
   return { done: true, payload }
 }
 
-async function writeProfile<TPlan>(
+export async function writeProfile<TPlan>(
   session: AuthorizedSession,
   projectId: string,
   plan: (profile: ProjectProfile) => { value: TPlan; before: ProjectProfile; after: ProjectProfile; keys: string[] }
@@ -349,7 +349,7 @@ export async function applyIntakeDecisions(
   return { results: plan.results, intake: await viewOf(session, updated ?? row) }
 }
 
-function buildingRefused(refusal: BuildingRefusal): Error {
+export function buildingRefused(refusal: BuildingRefusal): Error {
   if (refusal === BUILDING_REFUSALS.unknownBuilding) return new NotFoundError('This project has no such building.')
   return new ConflictError('The building could not be changed.', { reason: refusal })
 }
@@ -404,7 +404,7 @@ export async function completeIntake(session: AuthorizedSession, projectId: stri
   return view
 }
 
-async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
+export async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {
   await requireProjectAccess(session, projectId, 'project:view')
   const row = await findProjectIntake(session.organizationId, projectId)
   if (!row) throw new NotFoundError('This project has no intake.')

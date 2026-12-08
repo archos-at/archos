@@ -22,7 +22,7 @@ import {
 import { QUESTIONS_FIXTURES } from '@/app/dev/_fixtures/project-setup-questions'
 import { READING_FIXTURES } from '@/app/dev/_fixtures/project-setup-reading'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
-import type { BuildingOperation, IntakeDecision } from '@/lib/project-intake/types'
+import type { BuildingRequestOperation, IntakeDecision } from '@/lib/project-intake/types'
 
 installFixtureDocuments(INTAKE_FIXTURES.ready)
 
@@ -93,7 +93,7 @@ export default function ProjectSetupPreviewPage({
           setSent(`decide: ${JSON.stringify(decisions)}`)
           return true
         }}
-        onChangeBuilding={async (operation: BuildingOperation) => {
+        onChangeBuilding={async (operation: BuildingRequestOperation) => {
           setSent(`building: ${JSON.stringify(operation)}`)
           return 'buildingId' in operation ? operation.buildingId : null
         }}

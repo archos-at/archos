@@ -67,7 +67,7 @@ describe('a class while the knowledge context withholds law', () => {
   })
 
   it('is not in the intake the review shows', () => {
-    const row = { projectId: 'p1', status: 'read', mode: 'active', documentsRead: [] } as unknown as ProjectIntakeRow
+    const row = { projectId: 'p1', status: 'read', mode: 'active', documentsRead: [], proposedBuildings: [] } as unknown as ProjectIntakeRow
     const input = { row, profile: derived(), definition, needs: [], records, unreadDocuments: 0, canDecide: true, canComplete: false }
     const named = buildIntakeView({ ...input, applicableLaw: { gate: 'core', uses: [], factLabels: {} } })
     expect(named.derivations[0]?.value).not.toBeNull()

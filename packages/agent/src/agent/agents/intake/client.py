@@ -23,10 +23,11 @@ MAX_SUMMARY_CHARS = 2000
 MAX_DOCUMENTS_READ = 500
 MAX_FILE_NAME_CHARS = 512
 MAX_QUOTE_CHARS = 400
+MAX_BUILDING_NAME_CHARS = 80
 
 STALE_READING = "stale-reading"
 
-IntakeOp = Literal["needs", "record", "withdraw", "progress", "finish"]
+IntakeOp = Literal["needs", "record", "withdraw", "propose", "progress", "finish"]
 
 
 class IntakeRequestError(bff_http.BffError):
@@ -58,6 +59,16 @@ def record_request(job_id: str, values: list[dict[str, Any]]) -> dict[str, Any]:
 
 def withdraw_request(job_id: str, keys: list[str]) -> dict[str, Any]:
     return {"op": "withdraw", "jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
+
+
+def propose_request(job_id: str, name: str, evidence: dict[str, Any], values: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "op": "propose",
+        "jobId": job_id,
+        "name": name.strip()[:MAX_BUILDING_NAME_CHARS],
+        "evidence": evidence,
+        "values": values[:MAX_RECORD_VALUES],
+    }
 
 
 def progress_request(job_id: str, files_opened: list[str]) -> dict[str, Any]:
@@ -119,6 +130,8 @@ async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
         observed["values"] = len(payload.get("values") or [])
     if op == "withdraw":
         observed["keys"] = len(payload.get("keys") or [])
+    if op == "propose":
+        observed["values"] = len(payload.get("values") or [])
     if op == "progress":
         observed["files_opened"] = len(payload.get("filesOpened") or [])
     header, signature = project_context.get_request_envelope_from_context()

@@ -9,6 +9,7 @@ from .finishing import finish_hold
 from .finishing import finish_intake
 from .needs_rendering import MAX_RENDERED_NEEDS
 from .needs_rendering import render_needs
+from .proposing import make_propose_tool
 from .recording import record_values
 from .session import IntakeSession
 from .tool_inputs import MAX_QUOTE_CHARS
@@ -47,7 +48,9 @@ RECORD_VALUES_DESCRIPTION = (
     "undecided, under review or one of several options is not stated: a person would be confirming a decision "
     "nobody made. A drawing's Planart (Einreichplan) names the drawing, not the project's phase. Never record "
     "the building class, even where a document states one: the system derives it from the inputs you record and "
-    "a person confirms it there, so record the inputs the document gives. Value: select, the option "
+    "a person confirms it there, so record the inputs the document gives. When the documents describe several "
+    "separate buildings that the profile does not list as Bauwerke yet, a value of one of them goes with "
+    "propose_building, never on another Bauwerk's key. Value: select, the option "
     "token exactly (multi_select: a list); number, "
     "a plain number in the question's unit, no unit text (`7,2 m` is 7.2); yes/no, true or false; text, the "
     "words as written. Quote: the document's own words, copied from text a tool showed you in this run in that "
@@ -116,6 +119,7 @@ def make_intake_tools(
             description=RECORD_VALUES_DESCRIPTION,
             args_schema=RecordValuesInput,
         ),
+        make_propose_tool(session),
         StructuredTool.from_function(
             coroutine=_withdraw,
             name=WITHDRAW_VALUES_TOOL,

@@ -407,10 +407,10 @@ export const projectsOperations = [
   {
     name: 'project-intake-building',
     domain: 'projects',
-    summary: 'Add, rename or remove a building of the project',
+    summary: 'Change the project’s buildings',
     description:
-      'One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). ' +
-      'Ids are `buildings` in project-intake-get.',
+      'One change to the project’s buildings: `add` (the server picks the id), `rename`, `remove` (drops its values; 409 for the last), ' +
+      'or, only on the person’s yes, `confirm` or `dismiss` a proposed one. Ids: `buildings`, `proposedBuildings` in project-intake-get.',
     method: 'POST',
     path: '/api/projects/[id]/intake/buildings',
     params: projectParams,

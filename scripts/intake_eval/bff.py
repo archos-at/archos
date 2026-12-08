@@ -57,11 +57,18 @@ class FakeIntakeBff:
         self.profile: dict[str, Any] = gate.ask({"op": "empty"})["profile"]
         self.records: list[dict[str, Any]] = []
         self.finish_body: dict[str, Any] | None = None
+        self.proposals: list[dict[str, Any]] = []
         self.need_labels: set[str] = set()
         self._lock = threading.Lock()
 
     def answers(self) -> dict[str, Any]:
-        return {"needs": self.needs, "record": self.record, "withdraw": self.withdraw, "finish": self.finish}
+        return {
+            "needs": self.needs,
+            "record": self.record,
+            "withdraw": self.withdraw,
+            "propose": self.propose,
+            "finish": self.finish,
+        }
 
     def needs(self, body: dict[str, Any]) -> dict[str, Any] | int:
         if body.get("jobId") != JOB_ID:
@@ -102,6 +109,19 @@ class FakeIntakeBff:
             self.profile = answer["profile"]
             self.records.extend(dict(result) for result in answer["results"])
         return {"results": answer["results"]}
+
+    def propose(self, body: dict[str, Any]) -> dict[str, Any] | int:
+        if body.get("jobId") != JOB_ID:
+            return 409
+        with self._lock:
+            self.proposals.append({"name": body["name"], **body["evidence"], "values": body["values"]})
+            number = len(self.proposals)
+        return {
+            "outcome": "proposed",
+            "proposalId": f"proposal-{number:08x}",
+            "buildingId": None,
+            "values": [{"key": value["key"], "outcome": "held"} for value in body["values"]],
+        }
 
     def finish(self, body: dict[str, Any]) -> dict[str, Any] | int:
         if body.get("jobId") != JOB_ID:

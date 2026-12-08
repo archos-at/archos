@@ -5,6 +5,7 @@ import {
   INTAKE_MODES,
   INTAKE_STATUSES,
   MAX_INTAKE_DESCRIPTION_LENGTH,
+  type BuildingProposal,
   type ClosingIntent,
   type DismissedValue,
   type DocumentRead,
@@ -35,6 +36,7 @@ export const projectIntakes = pgTable(
     documentsRead: jsonb('documents_read').$type<DocumentRead[]>().notNull().default(sql`'[]'::jsonb`),
     dismissed: jsonb('dismissed').$type<DismissedValue[]>().notNull().default(sql`'[]'::jsonb`),
     readingFiles: jsonb('reading_files').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    proposedBuildings: jsonb('proposed_buildings').$type<BuildingProposal[]>().notNull().default(sql`'[]'::jsonb`),
     counts: jsonb('counts').$type<IntakeCounts>(),
     summary: text('summary'),
     startedAt: timestamp('started_at', { withTimezone: true }),
@@ -91,6 +93,10 @@ export const projectIntakes = pgTable(
     ),
     dismissedArray: check('project_intakes_dismissed_array', sql`jsonb_typeof(${table.dismissed}) = 'array'`),
     readingFilesArray: check('project_intakes_reading_files_array', sql`jsonb_typeof(${table.readingFiles}) = 'array'`),
+    proposedBuildingsArray: check(
+      'project_intakes_proposed_buildings_array',
+      sql`jsonb_typeof(${table.proposedBuildings}) = 'array'`
+    ),
   })
 )
 

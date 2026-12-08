@@ -32,10 +32,11 @@ export function ProfileStep({ view, projectId, canDecide, busy, onDecide, onComp
   return (
     <div className="mx-auto w-full max-w-[1040px]" data-testid="setup-step-profile">
       <h1 className="sr-only">{t('heading')}</h1>
-      {(canDecide || view.buildings.length > 1) && (
+      {(canDecide || view.buildings.length > 1 || view.proposedBuildings.length > 0) && (
         <div className="mb-4 md:mb-5">
           <BuildingsCard
             buildings={view.buildings}
+            proposals={view.proposedBuildings}
             derivations={view.derivations}
             canDecide={canDecide}
             busy={busy}
