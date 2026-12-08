@@ -250,7 +250,7 @@ describe("files", () => {
     expect(await value("BACKEND_URL")).toBe("http://api:8000");
     expect(await value("GOTENBERG_URL")).toBe("http://gotenberg:3000");
     expect(await value("FILES_S3_PUBLIC_ENDPOINT")).toBe("https://s3.example.test");
-    const converter = await resolve(find(NETPOL, "gotenberg-frontend-only").inputs.spec);
+    const converter = await resolve(find(NETPOL, "gotenberg-files-only").inputs.spec);
     expect(converter.ingress[0].from).toContainEqual({ podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } });
   });
 

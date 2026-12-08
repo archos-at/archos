@@ -18,7 +18,7 @@ running `workers/jobs/index.js`: the BFF (or, with `BFF_JOBS_MODE=inprocess`,
 the services bundled into `dist-jobs/slice.mjs` and no server) plus the worker that runs the BFF's
 jobs as `bff-job` runs on Hatchet (ADR-0150; the Compose `hatchet` profile, [`hatchet.md`](hatchet.md), and `bff_job_queue` kept
 until the cutover drains it) (project reindex, failed-ingestion rescan, IFC extraction,
-Office rendition through `gotenberg`, research-report filing), with no
+research-report filing), with no
 published port. Without it none of them runs. It shares the frontend's environment by YAML alias, so a
 variable added to `frontend` reaches it.
 
@@ -310,7 +310,7 @@ The Next.js UI application.
 | Dockerfile | `apps/agent-host/Dockerfile` |
 | Container name | (auto-generated) |
 | Ports | `${FRONTEND_PORT:-3000}:3000` |
-| Networks | `app`, `gotenberg-internal` |
+| Networks | `app` |
 
 **Environment**:
 
@@ -325,7 +325,6 @@ The Next.js UI application.
 | `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | `${NEXT_PUBLIC_WORKOS_REDIRECT_URI:-${WORKOS_REDIRECT_URI:-http://localhost:3000/api/auth/callback}}` |
 | `WORKOS_COOKIE_PASSWORD` | `${WORKOS_COOKIE_PASSWORD}` |
 | `FILE_UPLOAD_ACCEPTED_TYPES` | `${FILE_UPLOAD_ACCEPTED_TYPES:-.pdf,.docx,.txt,.md,.csv,.xlsx,.pptx}` — the same list as the code default in `apps/workspace/shared/config/file-upload.ts` |
-| `GOTENBERG_URL` | `${GOTENBERG_URL-http://gotenberg:3000}`. Required for indexing Word, presentation, `.xls` and `.ods` files (ADR-0071). An empty value disables conversion: those files are then marked failed with a retryable reason, and `.xlsx`/`.xlsm` index without a preview. No colon in the expansion, so an empty value is kept rather than replaced by the default. |
 | `GEOCODER_URL` | `${GEOCODER_URL-}`: off unless set (ADR-0159). The project dialog's address search; `https://photon.komoot.io` is komoot's public Photon (ADR-0151), which needs no account and receives every keystroke. Unset or empty, the address stays a plain text field and is stored as unconfirmed |
 | `DOCUMENT_LINK_TTL_SECONDS` | `600` (hardcoded in compose); the frontend holds no object-store variable, every byte goes through the file service |
 
@@ -338,17 +337,18 @@ The Next.js UI application.
 
 **Healthcheck**: `curl -f http://localhost:3000/api/healthz` — interval 15s, timeout 10s, start period 60s, retries 5. The dependency-free `/api/healthz`, not `/` (a full SSR render) and not `/api/health` (which proxies the backend and reports 502 while the agent boots).
 
-**Depends on**: `migrate` (completed successfully), `audit-schemas` (completed successfully), `chat` (healthy), `api` (healthy), `seaweedfs` (healthy), `seaweedfs-init` (completed successfully), `postgres` (healthy), `gotenberg` (started, not healthy: a broken converter fails Word and presentation ingests retryably, and must not also take down the UI and every other upload type).
+**Depends on**: `migrate` (completed successfully), `audit-schemas` (completed successfully), `chat` (healthy), `api` (healthy), `seaweedfs` (healthy), `seaweedfs-init` (completed successfully), `postgres` (healthy).
 
 **Restart**: `unless-stopped`.
 
 ### gotenberg
 
-Office → PDF converter (ADR-0070). The frontend BFF posts Word, Excel,
-PowerPoint, ODF and RTF originals to its LibreOffice route and stores the PDF
-beside the original. Nothing else calls it.
+Office → PDF converter (ADR-0070). The `files` service posts Word, Excel,
+PowerPoint, ODF and RTF originals to its LibreOffice route, `FILES_CONVERTING_AT_ONCE`
+(2) at a time, and keeps the PDF beside the original. Nothing else calls it, and
+`files` waits for it to start, not to be healthy.
 
-It is required. The backend indexes Word, presentation, `.xls` and `.ods`
+It is required. The file service reads Word, presentation, `.xls` and `.ods`
 files from that PDF and has no fallback reader (ADR-0071). While it is down, or
 when a conversion fails, those files are marked failed with a retryable reason
 and "Erneut lesen" recovers them. `.xlsx` and `.xlsm` still index, only without
@@ -479,7 +479,7 @@ Langfuse's `DATABASE_URL` go straight to `postgres`, as in Kubernetes.
 | Name | Driver | Services |
 |------|--------|----------|
 | `app` | bridge | Every service except `gotenberg` |
-| `gotenberg-internal` | bridge, `internal: true` (no route off the host) | `gotenberg`, `frontend` |
+| `gotenberg-internal` | bridge, `internal: true` (no route off the host) | `gotenberg`, `files` |
 
 ## Build Targets
 

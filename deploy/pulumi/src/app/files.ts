@@ -1,7 +1,7 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
-import { FILES_DB_CONNECTIONS } from "../config/files";
+import { FILES_CONVERTING_AT_ONCE, FILES_DB_CONNECTIONS } from "../config/files";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { pullPolicyFor } from "../config/images";
 import { BACKFILL_POD, PORT, QDRANT } from "../constants";
@@ -56,7 +56,12 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_S3_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
     { name: "BACKEND_URL", value: BACKEND_URL },
-    ...(w.gotenbergUrl ? [{ name: "GOTENBERG_URL", value: w.gotenbergUrl }] : []),
+    ...(w.gotenbergUrl
+      ? [
+          { name: "GOTENBERG_URL", value: w.gotenbergUrl },
+          { name: "FILES_CONVERTING_AT_ONCE", value: String(FILES_CONVERTING_AT_ONCE) },
+        ]
+      : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
     { name: "FILES_DB_CONNECTIONS", value: String(FILES_DB_CONNECTIONS) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },

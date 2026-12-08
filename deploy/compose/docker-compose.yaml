@@ -679,13 +679,6 @@ services:
       - FILE_UPLOAD_MAX_SIZE_MB=${FILE_UPLOAD_MAX_SIZE_MB:-}
       - FILE_UPLOAD_MAX_FILE_COUNT=${FILE_UPLOAD_MAX_FILE_COUNT:-}
       - FILE_EXPIRATION_CHECK_INTERVAL_HOURS=${FILE_EXPIRATION_CHECK_INTERVAL_HOURS:-}
-      # Office → PDF rendition (ADR-0070, ADR-0071). The BFF posts Word, Excel
-      # and PowerPoint files to Gotenberg's LibreOffice route and stores the PDF
-      # beside the original; the backend indexes Word, presentation, .xls and
-      # .ods files from that PDF and has no other reader. Set it empty only if
-      # you accept that: those files are then marked failed (retryable), and
-      # .xlsx/.xlsm index without preview or thumbnail.
-      - GOTENBERG_URL=${GOTENBERG_URL-http://gotenberg:3000}
       # Address search in the project dialog (ADR-0151): off unless set (ADR-0159).
       # komoot's public Photon is https://photon.komoot.io; it receives every keystroke.
       - GEOCODER_URL=${GEOCODER_URL-}
@@ -735,8 +728,6 @@ services:
       - "${FRONTEND_PORT:-3000}:3000"
     networks:
       - app
-      # The only way into gotenberg; see that service.
-      - gotenberg-internal
     depends_on:
       postgres-rename-roles:
         condition: service_completed_successfully
@@ -760,10 +751,6 @@ services:
         condition: service_completed_successfully
       pgbouncer:
         condition: service_healthy
-      # Started, not healthy: conversion fails open (the original stays
-      # downloadable), so a broken converter must never block the UI.
-      gotenberg:
-        condition: service_started
     # Liveness for the frontend web server. Hits the dependency-free
     # /api/healthz (not `/`, a full SSR render, and not /api/health, which
     # proxies the backend). start_period covers the drizzle-kit migrate that
@@ -820,9 +807,9 @@ services:
     # loop that takes jobs from bff_job_queue fairly across organizations and
     # has that BFF run them a bounded slice at a time, so a job survives a
     # restart and never runs inside the frontend that proxies chat. The kinds:
-    # project reindex, failed-ingestion rescan, IFC extraction, Office-to-PDF
-    # rendition (through gotenberg), the filing of a finished research
-    # report, and the filing of an imported Outlook archive (ADR-0085).
+    # project reindex, failed-ingestion rescan, IFC extraction, the filing of
+    # a finished research report, and the filing of an imported Outlook
+    # archive (ADR-0085).
     # Without this service none of them runs. On Kubernetes this is a
     # Deployment scaled by KEDA on the queue; here it is one replica.
     #
@@ -840,8 +827,6 @@ services:
     environment: *frontend-environment
     networks:
       - app
-      # Office rendition runs here (the `office_rendition` job, ADR-0079).
-      - gotenberg-internal
     # The runner gives claims back for up to its drain budget (60 s by default)
     # before it stops the BFF; docker's default 10 s would kill it first.
     stop_grace_period: 90s
@@ -934,11 +919,11 @@ services:
 
   gotenberg:
     # Office → PDF converter (ADR-0070). Only the LibreOffice route is used,
-    # and only by the frontend BFF. Required for indexing Word, presentation,
+    # and only by the file service. Required for indexing Word, presentation,
     # .xls and .ods files (ADR-0071): without it they fail, retryably.
     # Hardening, because it parses untrusted office files:
     #   - No published port, and ONLY on `gotenberg-internal`, a network with
-    #     `internal: true`: the frontend reaches it, it reaches nothing. Office
+    #     `internal: true`: the file service reaches it, it reaches nothing. Office
     #     files can link external images and LibreOffice would fetch them.
     #   - The `-libreoffice` image contains no Chromium, so the HTML/URL → PDF
     #     routes (the SSRF surface) do not exist. It also rejects every
@@ -950,7 +935,7 @@ services:
     #     The internal network already blocks that here; the flags keep the
     #     same guarantee where no such network exists (K8s without
     #     networkPolicies).
-    #   - --api-timeout=120s matches the BFF's own request timeout, and
+    #   - --api-timeout=120s matches the file service's own request timeout, and
     #     --gotenberg-graceful-shutdown-duration=120s with stop_grace_period
     #     lets a conversion in flight at `docker compose up` finish.
     #   - --libreoffice-auto-start: start soffice at boot so the first upload
@@ -1045,6 +1030,7 @@ services:
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       BACKEND_URL: ${BACKEND_URL:-http://api:8000}
       GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
+      FILES_CONVERTING_AT_ONCE: ${FILES_CONVERTING_AT_ONCE:-2}
       FILES_PAGES_AT_ONCE: ${FILES_PAGES_AT_ONCE:-32}
       FILES_MODEL_CALLS_AT_ONCE: ${FILES_MODEL_CALLS_AT_ONCE:-64}
       FILES_MODEL_CALLS_PER_KEY: ${FILES_MODEL_CALLS_PER_KEY:-32}
@@ -1070,6 +1056,8 @@ services:
       - "127.0.0.1:${FILES_PORT:-8700}:8700"
     networks:
       - app
+      # The only way into gotenberg; see that service.
+      - gotenberg-internal
     depends_on:
       postgres-rename-roles:
         condition: service_completed_successfully
@@ -1079,6 +1067,10 @@ services:
         condition: service_healthy
       dragonfly:
         condition: service_healthy
+      # Started, not healthy: a file with no PDF form is told failed and read
+      # again later, so a broken converter must never block the service.
+      gotenberg:
+        condition: service_started
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -1592,7 +1584,7 @@ networks:
   # apart from the stores on `app`. Not internal: the fetcher reaches public hosts.
   public-sources:
     driver: bridge
-  # No route out of the host: gotenberg and the frontend only (ADR-0070).
+  # No route out of the host: gotenberg and the file service only (ADR-0070).
   gotenberg-internal:
     driver: bridge
     internal: true

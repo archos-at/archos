@@ -232,14 +232,12 @@ export function installNetworkPolicies(
     : undefined;
 
   const gotenberg = cfg.gotenberg.enabled
-    ? mk("gotenberg-frontend-only", {
+    ? mk("gotenberg-files-only", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": GOTENBERG.name } },
         policyTypes: ["Ingress", "Egress"],
         ingress: [
           {
             from: [
-              { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
-              { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
               { podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } } },
               ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
             ],

@@ -13,7 +13,6 @@ use tracing::warn;
 
 const PDF_MAGIC: &[u8] = b"%PDF-";
 const CONVERTED_WITHIN: Duration = Duration::from_secs(120);
-const CONVERTING_AT_ONCE: usize = 2;
 const FAILURE_REMEMBERED: Duration = Duration::from_secs(300);
 const MOST_REMEMBERED: usize = 1000;
 const OFFICE_ROUTE: &str = "forms/libreoffice/convert";
@@ -100,6 +99,7 @@ pub struct Converters {
     pub office: Option<Url>,
     pub drawing: Option<Url>,
     pub token: String,
+    pub at_once: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -117,13 +117,8 @@ pub fn pdf_key(original: &str) -> String {
 
 impl Forms {
     pub fn new(converters: Converters) -> Result<Self, reqwest::Error> {
-        Ok(Self {
-            http: Client::builder().timeout(CONVERTED_WITHIN).build()?,
-            converters,
-            converting: Arc::new(Semaphore::new(CONVERTING_AT_ONCE)),
-            making: Arc::default(),
-            failed: Arc::default(),
-        })
+        let converting = Arc::new(Semaphore::new(converters.at_once));
+        Ok(Self { http: Client::builder().timeout(CONVERTED_WITHIN).build()?, converters, converting, making: Arc::default(), failed: Arc::default() })
     }
 
     pub async fn kind(&self, db: &Db, original: Original<'_>) -> Result<Kind, FormError> {

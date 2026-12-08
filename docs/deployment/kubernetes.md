@@ -1760,17 +1760,11 @@ permission was checked when the work was requested, one step each:
   sweeps (`lib/inbound-mail/sweep.ts`, ADR-0137), and the scheduler logs one
   line per sweep that acted or failed, counts by name:
   `[job-scheduler] background work sweep, project mail expired: checked 3, errors 0, expired 2, parts 5`.
-- **Gotenberg's capacity is a ceiling on the pool.** Conversions are claimed
-  from the queue, so the fleet-wide bound is arithmetic:
-  `bffJobsMaxReplicas` times `bffJobsRenditionConcurrency` (the pod's
-  `GOTENBERG_MAX_CONCURRENCY`, 1) must not exceed two conversions per Gotenberg
-  replica (`gotenbergReplicas`, which defaults to what the pool needs; prod 2).
-  `gotenberg.spec.ts` asserts it for both stack files, so raising the pool
-  without the converter fails `task infra:test`. The pod's memory limit is 2Gi
-  because an IFC model is parsed here, up to several times its own size.
-  A reader opening a preview still converts from a frontend pod, under that
-  pod's own `GOTENBERG_MAX_CONCURRENCY` and outside this ceiling: the ceiling
-  bounds the jobs, not the readers.
+- **The pod's memory limit is 2Gi** because an IFC model is parsed here, up to
+  several times its own size. Office conversion is not this pool's: the file
+  service converts, and Gotenberg is sized by it (`filesReplicas` times
+  `FILES_CONVERTING_AT_ONCE`, 2, at most two conversions per `gotenbergReplicas`,
+  which defaults to that; `gotenberg.spec.ts` asserts it for both stack files).
 
 Debugging a stuck job: open the run in the Hatchet dashboard
 ([`hatchet.md`](hatchet.md), "Reaching the dashboard"); every attempt's error is
@@ -2100,10 +2094,9 @@ emitted somewhere it can read; see §10.
   admits ingress to it.
   Egress is deliberately open (the agent calls many external LLM/search APIs);
   tightening it is the one item that needs a live-cluster validation pass first.
-  The exception is `gotenberg` (`gotenberg-frontend-only`): it parses untrusted
+  The exception is `gotenberg` (`gotenberg-files-only`): it parses untrusted
   office files that can link external URLs, needs no network of its own, and so
-  gets ingress from the frontend, the `bff-jobs` pool (the same BFF running the
-  background conversions) and the file service alone,
+  gets ingress from the file service alone, its only caller,
   and no egress at all, DNS included.
   With `networkPolicies` off that policy is gone; Gotenberg's
   `--libreoffice-deny-private-ips` and `--libreoffice-deny-public-ips` flags

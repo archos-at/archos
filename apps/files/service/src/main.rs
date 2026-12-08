@@ -32,7 +32,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let db = Db::connect(&config.database_url, config.db_connections).await?.patient(config.patience);
     let store = Store::s3(&config.bucket, config.max_bytes)?;
-    let forms = Forms::new(Converters { office: config.office_converter, drawing: config.drawing_converter, token: config.token.clone() })?;
+    let forms = Forms::new(Converters {
+        office: config.office_converter,
+        drawing: config.drawing_converter,
+        token: config.token.clone(),
+        at_once: config.converting_at_once,
+    })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
     let (credentials, usage, allowance) =
         (internal("api/internal/llm-credential")?, internal("api/internal/usage")?, internal("api/internal/ingest-allowance")?);

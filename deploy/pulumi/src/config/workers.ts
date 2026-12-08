@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
-import { GOTENBERG_SLOTS_PER_REPLICA } from "../rendition-sizing";
+import { GOTENBERG_SLOTS_PER_REPLICA, renditionCeiling } from "../rendition-sizing";
+import type { FilesConfig } from "./files";
 import { bool, num } from "./readers";
 import type { ResourceSpec } from "./resources";
 
@@ -24,7 +25,6 @@ export interface BffJobsConfig {
   concurrency: number;
   drainSeconds: number;
   maxPerOrg: number;
-  renditionConcurrency: number;
 }
 
 export interface KedaConfig { install: boolean }
@@ -54,6 +54,7 @@ export function assertFolderCardsWorkerRunsSchedules(minReplicas: number): void 
 
 export function loadWorkers(
   cfg: pulumi.Config,
+  files: Pick<FilesConfig, "replicas">,
 ): { gotenberg: GotenbergConfig; folderCardsWorker: FolderCardsWorkerConfig; bffJobs: BffJobsConfig; keda: KedaConfig; providerLimits: ProviderLimitsConfig } {
   const bffJobsMinReplicas = num(cfg, "bffJobsMinReplicas", 1);
   assertBffJobsRunsSchedules(cfg.getBoolean("bffJobsEnabled") !== false, bffJobsMinReplicas);
@@ -68,10 +69,7 @@ export function loadWorkers(
         num(
           cfg,
           "gotenbergReplicas",
-          Math.ceil(
-            (Math.max(1, num(cfg, "bffJobsMaxReplicas", 4)) * Math.max(1, num(cfg, "bffJobsRenditionConcurrency", 1))) /
-              GOTENBERG_SLOTS_PER_REPLICA,
-          ),
+          Math.ceil(renditionCeiling({ files }) / GOTENBERG_SLOTS_PER_REPLICA),
         ),
       ),
     },
@@ -99,7 +97,6 @@ export function loadWorkers(
       concurrency: Math.max(1, num(cfg, "bffJobsConcurrency", 2)),
       drainSeconds: Math.max(15, num(cfg, "bffJobsDrainSeconds", 60)),
       maxPerOrg: Math.max(0, num(cfg, "bffJobsMaxPerOrg", 0)),
-      renditionConcurrency: Math.max(1, num(cfg, "bffJobsRenditionConcurrency", 1)),
     },
     keda: { install: cfg.getBoolean("installKeda") ?? true },
     providerLimits: {

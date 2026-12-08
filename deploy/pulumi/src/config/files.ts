@@ -3,6 +3,7 @@ import type { ImagesConfig } from "./images";
 import { positiveInt } from "./readers";
 
 export const FILES_DB_CONNECTIONS = 5;
+export const FILES_CONVERTING_AT_ONCE = 2;
 
 export interface FilesConfig {
   image: string;

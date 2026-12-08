@@ -187,7 +187,7 @@ describe("the program constructs in the split topology", () => {
     expect(named("kubernetes:apps/v1:Deployment")).toContain("gotenberg");
     expect(named("kubernetes:core/v1:Service")).toContain("gotenberg");
     expect(named("kubernetes:networking.k8s.io/v1:NetworkPolicy")).toContain(
-      "gotenberg-frontend-only",
+      "gotenberg-files-only",
     );
   });
 
