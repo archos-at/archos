@@ -118,6 +118,10 @@ impl World {
     }
 
     async fn declared(&self, org: &str, name: &str) -> Fallible<DocumentId> {
+        self.declared_as(org, name, DocumentId(Uuid::new_v4())).await
+    }
+
+    async fn declared_as(&self, org: &str, name: &str, id: DocumentId) -> Fallible<DocumentId> {
         let file = FileId(Uuid::new_v4());
         let admission = Admission {
             id: file,
@@ -132,7 +136,6 @@ impl World {
         if !matches!(self.db.admit(&admission).await?, Admitted::New(_)) {
             return Err("the file was not admitted".into());
         }
-        let id = DocumentId(Uuid::new_v4());
         let declaration = Declaration {
             id,
             org: Org::parse(org)?,
@@ -200,8 +203,9 @@ async fn flow_tell_each_listener_hears_on_its_own_and_the_agent_host_by_office()
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_tell_a_refused_document_waits_alone_and_is_told_again() -> Fallible<()> {
     let world = World::open().await?;
-    let refused = world.declared(ORG, "Unbekannt.pdf").await?;
+    let refused = DocumentId(Uuid::new_v4());
     world.web_app.refuse(refused, true);
+    world.declared_as(ORG, "Unbekannt.pdf", refused).await?;
     let others = [world.declared(ORG, "A.pdf").await?, world.declared(ORG, "B.pdf").await?];
 
     world.until("the web app refused the document twice", async || Ok(world.refusals(Listener::WebApp, refused).await? >= 2)).await?;
@@ -220,8 +224,9 @@ async fn flow_tell_a_refused_document_waits_alone_and_is_told_again() -> Fallibl
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_tell_a_batch_refused_whole_is_told_one_by_one_and_only_the_poison_waits() -> Fallible<()> {
     let world = World::open().await?;
-    let poison = world.declared(ORG, "Neu.pdf").await?;
+    let poison = DocumentId(Uuid::new_v4());
     world.web_app.choke_on(poison);
+    world.declared_as(ORG, "Neu.pdf", poison).await?;
     let others = [world.declared(ORG, "A.pdf").await?, world.declared(ORG, "B.pdf").await?];
     let after = world.declared(ORG, "C.pdf").await?;
 
