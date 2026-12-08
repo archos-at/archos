@@ -1,28 +1,37 @@
 from __future__ import annotations
 
 import hashlib
-import io
-from pathlib import Path
 
-import httpx
 import pytest
+from sqlalchemy import text
 
 from agent import corpus_store
-from agent.common import seaweed_s3
-from tests.object_corpus_fakes import FakeBucket
-from tests.object_corpus_fakes import install
+from agent.common.db_utils import present_columns
+from agent.common.stored_file import StoredFile
+from tests.corpus_fakes import install
+from tests.corpus_fakes import list_file
 
 FORMAT = 7
+PINNED_FILE_ID = "844b2c70-b953-5b2c-948c-504977a1fe8e"
+
+TABLE_BEFORE_THE_FILE_SERVICE = """
+CREATE TABLE oib_corpus_files (
+    file_name TEXT PRIMARY KEY,
+    storage_key TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    uploaded_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ingested_sha256 TEXT,
+    chunk_format_version INTEGER,
+    mark_generation INTEGER NOT NULL DEFAULT 0,
+    job_mark_generation INTEGER
+)
+"""
 
 
 @pytest.fixture
-def bucket(monkeypatch, tmp_path) -> FakeBucket:
-    return install(monkeypatch, tmp_path)
-
-
-@pytest.fixture
-def cache(tmp_path) -> Path:
-    return tmp_path / "cache"
+def corpus(monkeypatch, tmp_path) -> None:
+    install(monkeypatch, tmp_path)
 
 
 def _sha(data: bytes) -> str:
@@ -34,25 +43,6 @@ def _job_done(name: str, sha256: str, chunk_format_version: int) -> bool:
     return corpus_store.mark_ingested(name, sha256, chunk_format_version)
 
 
-def _stored_elsewhere(name: str, data: bytes, cache: Path) -> None:
-    corpus_store.put(name, data)
-    (cache / name).unlink()
-
-
-class TestCacheDir:
-    def test_defaults_to_a_tmp_directory(self, monkeypatch):
-        monkeypatch.delenv(corpus_store.CACHE_DIR_ENV, raising=False)
-        assert corpus_store.cache_dir() == Path("/tmp/base-corpus")
-
-    def test_is_read_when_asked_not_at_import(self, monkeypatch, tmp_path):
-        monkeypatch.setenv(corpus_store.CACHE_DIR_ENV, str(tmp_path / "elsewhere"))
-        assert corpus_store.cache_dir() == tmp_path / "elsewhere"
-
-    def test_a_blank_setting_is_the_default(self, monkeypatch):
-        monkeypatch.setenv(corpus_store.CACHE_DIR_ENV, "  ")
-        assert corpus_store.cache_dir() == Path(corpus_store.DEFAULT_CACHE_DIR)
-
-
 class TestTable:
     def test_without_a_database_it_fails_loudly(self, monkeypatch):
         monkeypatch.delenv("SUMMARY_DB", raising=False)
@@ -60,200 +50,93 @@ class TestTable:
         with pytest.raises(corpus_store.CorpusStoreError, match="SUMMARY_DB"):
             corpus_store.list_files()
 
-    def test_the_table_is_created_on_first_use(self, bucket):
+    def test_the_table_is_created_on_first_use(self, corpus):
         assert corpus_store.list_files() == {}
         assert corpus_store.get_file("a.pdf") is None
 
 
-class TestPutAndRemove:
-    def test_put_stores_the_object_the_row_and_the_cache_file(self, bucket, cache):
-        row = corpus_store.put("a.pdf", b"alpha")
+class TestRecordAndForget:
+    def test_a_recorded_file_is_listed_with_its_hash_and_size(self, corpus):
+        row = list_file("a.pdf", b"alpha")
 
-        assert (cache / "a.pdf").read_bytes() == b"alpha"
-        assert bucket.objects == {"base-corpus/a.pdf": b"alpha"}
-        assert row == corpus_store.FileRow("a.pdf", "base-corpus/a.pdf", _sha(b"alpha"), 5)
+        assert row == corpus_store.FileRow("a.pdf", _sha(b"alpha"), 5)
         assert corpus_store.get_file("a.pdf") == row
         assert list(corpus_store.list_files()) == ["a.pdf"]
 
-    def test_put_again_replaces_the_bytes_and_keeps_what_the_index_was_built_from(self, bucket, cache):
-        corpus_store.put("a.pdf", b"v1")
+    def test_recording_again_replaces_the_bytes_and_keeps_what_the_index_was_built_from(self, corpus):
+        list_file("a.pdf", b"v1")
         assert _job_done("a.pdf", _sha(b"v1"), FORMAT)
 
-        corpus_store.put("a.pdf", b"version two")
+        list_file("a.pdf", b"version two")
 
         row = corpus_store.get_file("a.pdf")
         assert row is not None and row.sha256 == _sha(b"version two") and row.size_bytes == 11
         assert row.ingested_sha256 == _sha(b"v1")  # the index still holds version one
         assert row.needs_ingestion(FORMAT)
-        assert (cache / "a.pdf").read_bytes() == b"version two"
 
-    def test_putting_the_same_bytes_again_does_not_ask_for_a_new_ingestion(self, bucket):
-        corpus_store.put("a.pdf", b"v1")
+    def test_recording_the_same_bytes_again_does_not_ask_for_a_new_ingestion(self, corpus):
+        list_file("a.pdf", b"v1")
         _job_done("a.pdf", _sha(b"v1"), FORMAT)
 
-        corpus_store.put("a.pdf", b"v1")
+        list_file("a.pdf", b"v1")
 
         row = corpus_store.get_file("a.pdf")
         assert row is not None and not row.needs_ingestion(FORMAT)
 
-    def test_a_refused_upload_raises_and_leaves_nothing_behind(self, bucket, cache):
-        bucket.refuse_uploads = True
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.put("a.pdf", b"alpha")
-
-        assert corpus_store.get_file("a.pdf") is None
-        assert not (cache / "a.pdf").exists()
-
     @pytest.mark.parametrize("name", ["../a.pdf", "dir/a.pdf", "notes.txt", ""])
-    def test_a_name_that_is_not_a_plain_pdf_is_refused_before_any_call(self, bucket, name):
+    def test_a_name_that_is_not_a_plain_pdf_is_refused(self, corpus, name):
         with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.put(name, b"x")
+            list_file(name, b"x")
         with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.remove(name)
-        assert bucket.uploads == [] and bucket.deletes == []
+            corpus_store.forget(name)
+        assert corpus_store.list_files() == {}
 
-    def test_remove_drops_the_row_the_object_and_the_cached_copy_and_is_idempotent(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_forget_drops_the_row_and_its_mark_and_is_idempotent(self, corpus):
+        list_file("a.pdf", b"alpha")
+        corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="XA"))
 
-        corpus_store.remove("a.pdf")
-        corpus_store.remove("a.pdf")
+        corpus_store.forget("a.pdf")
+        corpus_store.forget("a.pdf")
 
-        assert corpus_store.get_file("a.pdf") is None
-        assert bucket.objects == {}
-        assert not (cache / "a.pdf").exists()
-        assert bucket.deletes == ["a.pdf", "a.pdf"]
-
-    def test_a_failed_object_delete_still_leaves_the_file_out_of_the_corpus(self, bucket, monkeypatch):
-        corpus_store.put("a.pdf", b"alpha")
-
-        def refuse(_name):
-            raise corpus_store.CorpusStoreError("delete of a.pdf from the object store was refused (HTTP 500)")
-
-        monkeypatch.setattr(corpus_store, "_delete_object", refuse)
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.remove("a.pdf")
-
-        assert corpus_store.get_file("a.pdf") is None
+        assert corpus_store.get_file("a.pdf") is None and corpus_store.get_mark("a.pdf") is None
 
 
-class TestEnsureLocal:
-    def test_fetches_a_file_this_process_lacks(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
-        (cache / "a.pdf").unlink()
+class TestFileInTheService:
+    def test_the_file_id_is_a_function_of_the_name_and_the_bytes(self):
+        row = corpus_store.FileRow("a.pdf", _sha(b"a"), 1)
+        same = corpus_store.FileRow("a.pdf", _sha(b"a"), 1, ingested_sha256="x")
+        other_bytes = corpus_store.FileRow("a.pdf", _sha(b"b"), 1)
+        other_name = corpus_store.FileRow("b.pdf", _sha(b"a"), 1)
 
-        path = corpus_store.ensure_local("a.pdf")
+        assert row.file_id == same.file_id == corpus_store.file_id_of("a.pdf", _sha(b"a"))
+        assert len({r.file_id for r in (row, other_bytes, other_name)}) == 3
 
-        assert path == cache / "a.pdf"
-        assert path.read_bytes() == b"alpha"
-        assert bucket.downloads == ["base-corpus/a.pdf"]
+    def test_the_id_the_copy_job_of_the_switch_stores_an_existing_file_under_never_changes(self):
+        sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"  # pragma: allowlist secret
 
-    def test_does_not_download_a_file_it_already_has(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
+        assert corpus_store.file_id_of("oib-rl_2_ausgabe_mai_2023.pdf", sha256) == PINNED_FILE_ID
 
-        assert corpus_store.ensure_local("a.pdf") == cache / "a.pdf"
-        assert bucket.downloads == []
+    def test_a_row_names_its_bytes_as_a_file_of_the_platform(self):
+        row = corpus_store.FileRow("a.pdf", _sha(b"a"), 1)
 
-    def test_replaces_a_cached_copy_whose_bytes_are_not_the_recorded_ones(self, bucket, cache):
-        corpus_store.put("a.pdf", b"new bytes")
-        (cache / "a.pdf").write_bytes(b"old bytes")
-
-        assert corpus_store.ensure_local("a.pdf") == cache / "a.pdf"
-
-        assert (cache / "a.pdf").read_bytes() == b"new bytes"
-
-    def test_a_file_the_table_does_not_list_is_none_and_its_stale_copy_is_deleted(self, bucket, cache):
-        cache.mkdir()
-        (cache / "gone.pdf").write_bytes(b"left behind by a delete on another replica")
-
-        assert corpus_store.ensure_local("gone.pdf") is None
-
-        assert not (cache / "gone.pdf").exists()
-
-    @pytest.mark.parametrize("name", ["../etc/passwd.pdf", "a.txt", "sub/a.pdf", ""])
-    def test_unsafe_names_are_none_and_touch_nothing(self, bucket, name):
-        assert corpus_store.ensure_local(name) is None
-
-    def test_a_download_that_fails_the_hash_check_never_reaches_the_cache(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
-        (cache / "a.pdf").unlink()
-        bucket.objects["base-corpus/a.pdf"] = b"tampered"
-
-        with pytest.raises(corpus_store.CorpusStoreError, match="does not match"):
-            corpus_store.ensure_local("a.pdf")
-
-        assert not (cache / "a.pdf").exists()
-        assert list(cache.glob(".*.part")) == []
-
-    def test_a_mismatch_does_not_replace_a_cached_copy(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
-        bucket.objects["base-corpus/a.pdf"] = b"tampered"
-        (cache / "a.pdf").write_bytes(b"stale local")
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.ensure_local("a.pdf")
-
-        assert (cache / "a.pdf").read_bytes() == b"stale local"
-
-    def test_a_listed_file_that_cannot_be_fetched_is_an_error_not_a_missing_file(self, bucket, cache):
-        corpus_store.put("a.pdf", b"alpha")
-        (cache / "a.pdf").unlink()
-        bucket.objects.clear()
-
-        with pytest.raises(corpus_store.CorpusStoreError, match="NoSuchKey"):
-            corpus_store.ensure_local("a.pdf")
-
-        assert list(cache.glob(".*.part")) == []
-
-    def test_a_reader_never_sees_a_partial_file(self, bucket, cache, monkeypatch):
-        corpus_store.put("a.pdf", b"alpha")
-        (cache / "a.pdf").unlink()
-        seen_during_download: list[bool] = []
-
-        def half_then_fail(_key, out):
-            out.write(b"al")
-            seen_during_download.append((cache / "a.pdf").exists())
-            raise corpus_store.CorpusStoreError("connection reset")
-
-        monkeypatch.setattr(corpus_store, "_download_object", half_then_fail)
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.ensure_local("a.pdf")
-
-        assert seen_during_download == [False]
-        assert not (cache / "a.pdf").exists()
-
-    def test_an_unreadable_table_is_an_error_not_a_missing_file(self, bucket, cache, monkeypatch):
-        corpus_store.put("a.pdf", b"alpha")
-
-        def broken(_name):
-            raise corpus_store.CorpusStoreError("database down")
-
-        monkeypatch.setattr(corpus_store, "get_file", broken)
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            corpus_store.ensure_local("a.pdf")
-
-        assert (cache / "a.pdf").exists()  # nothing was deleted on a guess
+        assert row.stored == StoredFile("platform", row.file_id)
 
 
 class TestIngestionState:
-    def test_a_new_file_needs_ingestion(self, bucket):
-        row = corpus_store.put("a.pdf", b"alpha")
+    def test_a_new_file_needs_ingestion(self, corpus):
+        row = list_file("a.pdf", b"alpha")
 
         assert row.ingested_sha256 is None and row.chunk_format_version is None
         assert row.needs_ingestion(FORMAT)
 
-    def test_a_file_the_index_was_built_from_does_not(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_file_the_index_was_built_from_does_not(self, corpus):
+        list_file("a.pdf", b"alpha")
 
         assert _job_done("a.pdf", _sha(b"alpha"), FORMAT) is True
 
         row = corpus_store.get_file("a.pdf")
         assert row == corpus_store.FileRow(
             "a.pdf",
-            "base-corpus/a.pdf",
             _sha(b"alpha"),
             5,
             ingested_sha256=_sha(b"alpha"),
@@ -262,29 +145,29 @@ class TestIngestionState:
         )
         assert not row.needs_ingestion(FORMAT)
 
-    def test_a_new_chunk_format_makes_every_file_need_ingestion_again(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_new_chunk_format_makes_every_file_need_ingestion_again(self, corpus):
+        list_file("a.pdf", b"alpha")
         _job_done("a.pdf", _sha(b"alpha"), FORMAT)
 
         row = corpus_store.get_file("a.pdf")
 
         assert row is not None and not row.needs_ingestion(FORMAT) and row.needs_ingestion(FORMAT + 1)
 
-    def test_a_hash_is_not_recorded_for_bytes_the_row_no_longer_holds(self, bucket):
-        corpus_store.put("a.pdf", b"v1")
-        corpus_store.put("a.pdf", b"v2")  # replaced while v1 was being ingested
+    def test_a_hash_is_not_recorded_for_bytes_the_row_no_longer_holds(self, corpus):
+        list_file("a.pdf", b"v1")
+        list_file("a.pdf", b"v2")  # replaced while v1 was being ingested
 
         assert _job_done("a.pdf", _sha(b"v1"), FORMAT) is False
 
         row = corpus_store.get_file("a.pdf")
         assert row is not None and row.ingested_sha256 is None and row.needs_ingestion(FORMAT)
 
-    def test_nothing_is_recorded_for_a_file_that_is_gone(self, bucket):
+    def test_nothing_is_recorded_for_a_file_that_is_gone(self, corpus):
         assert _job_done("ghost.pdf", _sha(b"x"), FORMAT) is False
 
-    def test_forget_ingested_for_one_file_leaves_the_others(self, bucket):
+    def test_forget_ingested_for_one_file_leaves_the_others(self, corpus):
         for name, data in (("a.pdf", b"a"), ("b.pdf", b"b")):
-            corpus_store.put(name, data)
+            list_file(name, data)
             _job_done(name, _sha(data), FORMAT)
 
         corpus_store.forget_ingested("a.pdf")
@@ -293,9 +176,9 @@ class TestIngestionState:
         assert files["a.pdf"].needs_ingestion(FORMAT) and files["a.pdf"].ingested_sha256 is None
         assert not files["b.pdf"].needs_ingestion(FORMAT)
 
-    def test_forget_ingested_without_a_name_forgets_every_file(self, bucket):
+    def test_forget_ingested_without_a_name_forgets_every_file(self, corpus):
         for name, data in (("a.pdf", b"a"), ("b.pdf", b"b")):
-            corpus_store.put(name, data)
+            list_file(name, data)
             _job_done(name, _sha(data), FORMAT)
 
         corpus_store.forget_ingested()
@@ -303,111 +186,11 @@ class TestIngestionState:
         assert all(row.needs_ingestion(FORMAT) for row in corpus_store.list_files().values())
 
 
-class TestWireDetails:
-    def test_the_delete_url_encodes_the_name_exactly_once(self, monkeypatch):
-        seen: dict = {}
-        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000/")
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-
-        def fake_delete(url, headers, timeout):
-            seen.update(url=url, headers=headers)
-            return httpx.Response(200, json={"deleted": True})
-
-        monkeypatch.setattr(httpx, "delete", fake_delete)
-
-        corpus_store._delete_object("Brand schutz #1 äö.pdf")
-
-        assert seen["url"] == "http://frontend:3000/api/internal/base-corpus/Brand%20schutz%20%231%20%C3%A4%C3%B6.pdf"
-        assert seen["headers"] == {"x-internal-token": "tok"}
-
-    def test_the_upload_url_request_carries_the_name_and_the_token(self, monkeypatch):
-        seen: dict = {}
-        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-
-        def fake_post(url, json, headers, timeout):
-            seen.update(url=url, json=json, headers=headers)
-            return httpx.Response(
-                200, json={"uploadUrl": "https://s3.invalid/put?x=1", "storageKey": "base-corpus/a.pdf"}
-            )
-
-        monkeypatch.setattr(httpx, "post", fake_post)
-
-        assert corpus_store._request_upload_url("a.pdf") == ("https://s3.invalid/put?x=1", "base-corpus/a.pdf")
-        assert seen["url"] == "http://frontend:3000/api/internal/base-corpus/upload-url"
-        assert seen["json"] == {"fileName": "a.pdf"}
-        assert seen["headers"] == {"x-internal-token": "tok"}
-
-    def test_a_refused_upload_url_request_is_an_error(self, monkeypatch):
-        monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        monkeypatch.setattr(httpx, "post", lambda *_a, **_k: httpx.Response(400, json={"error": "bad name"}))
-
-        with pytest.raises(corpus_store.CorpusStoreError, match="HTTP 400"):
-            corpus_store._request_upload_url("a.pdf")
-
-    def test_the_presigned_put_is_a_pdf(self, monkeypatch):
-        seen: dict = {}
-
-        def fake_put(url, content, headers, timeout):
-            seen.update(url=url, content=content, headers=headers)
-            return httpx.Response(200)
-
-        monkeypatch.setattr(httpx, "put", fake_put)
-
-        corpus_store._put_object("https://s3.invalid/put?x=1", b"pdf")
-
-        assert seen["headers"] == {"Content-Type": "application/pdf"}
-        assert seen["content"] == b"pdf"
-
-    def test_a_failed_put_is_an_error_that_does_not_carry_the_url(self, monkeypatch):
-        def refuse(*_args, **_kwargs):
-            raise httpx.ConnectError("cannot reach https://s3.invalid/put?X-Amz-Signature=secret")
-
-        monkeypatch.setattr(httpx, "put", refuse)
-
-        with pytest.raises(corpus_store.CorpusStoreError) as raised:
-            corpus_store._put_object("https://s3.invalid/put?X-Amz-Signature=secret", b"pdf")
-
-        assert "secret" not in str(raised.value)
-
-    def test_writes_need_the_bff_settings(self, monkeypatch):
-        monkeypatch.delenv("FRONTEND_INTERNAL_URL", raising=False)
-        monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-
-        with pytest.raises(corpus_store.CorpusStoreError, match="FRONTEND_INTERNAL_URL"):
-            corpus_store._request_upload_url("a.pdf")
-
-    def test_a_download_goes_through_the_shared_read_client(self, monkeypatch):
-        calls: list[tuple[str, str]] = []
-
-        class _S3:
-            def get_object(self, *, Bucket, Key):
-                calls.append((Bucket, Key))
-                return {"Body": io.BytesIO(b"pdf-bytes")}
-
-        monkeypatch.setattr(seaweed_s3, "s3_client", lambda: _S3())
-        monkeypatch.setenv("SEAWEED_BUCKET", "grid-documents")
-        out = io.BytesIO()
-
-        corpus_store._download_object("base-corpus/a.pdf", out)
-
-        assert out.getvalue() == b"pdf-bytes"
-        assert calls == [("grid-documents", "base-corpus/a.pdf")]
-
-    def test_a_download_without_credentials_is_a_store_error(self, monkeypatch):
-        for env in ("SEAWEED_ENDPOINT", "SEAWEED_ACCESS_KEY", "SEAWEED_SECRET_KEY"):
-            monkeypatch.delenv(env, raising=False)
-
-        with pytest.raises(corpus_store.CorpusStoreError, match="SEAWEED"):
-            corpus_store._download_object("base-corpus/a.pdf", io.BytesIO())
-
-
 class TestMarkGeneration:
     AT = corpus_store.FileMark(country_id="AT")
 
-    def test_each_mark_is_a_new_generation_and_a_job_records_the_one_it_was_prepared_at(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_each_mark_is_a_new_generation_and_a_job_records_the_one_it_was_prepared_at(self, corpus):
+        list_file("a.pdf", b"alpha")
         assert corpus_store.begin_job("a.pdf") is None
         corpus_store.set_mark("a.pdf", self.AT)
         row = corpus_store.get_file("a.pdf")
@@ -416,9 +199,9 @@ class TestMarkGeneration:
         assert corpus_store.begin_job("a.pdf") == self.AT
         assert corpus_store.get_file("a.pdf").job_mark_generation == 1
 
-    def test_reading_again_is_a_new_generation_for_one_file_or_for_all(self, bucket):
+    def test_reading_again_is_a_new_generation_for_one_file_or_for_all(self, corpus):
         for name in ("a.pdf", "b.pdf"):
-            corpus_store.put(name, name.encode())
+            list_file(name, name.encode())
 
         corpus_store.read_again("a.pdf")
         assert [corpus_store.get_file(name).mark_generation for name in ("a.pdf", "b.pdf")] == [1, 0]
@@ -426,21 +209,21 @@ class TestMarkGeneration:
         corpus_store.read_again()
         assert [corpus_store.get_file(name).mark_generation for name in ("a.pdf", "b.pdf")] == [2, 1]
 
-    def test_a_job_prepared_before_the_mark_is_not_recorded_as_the_index(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_job_prepared_before_the_mark_is_not_recorded_as_the_index(self, corpus):
+        list_file("a.pdf", b"alpha")
         corpus_store.begin_job("a.pdf")
         corpus_store.set_mark("a.pdf", self.AT)
 
         assert corpus_store.mark_ingested("a.pdf", _sha(b"alpha"), FORMAT) is False
         assert corpus_store.get_file("a.pdf").needs_ingestion(FORMAT)
 
-    def test_a_file_no_job_was_prepared_for_here_is_not_recorded(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_file_no_job_was_prepared_for_here_is_not_recorded(self, corpus):
+        list_file("a.pdf", b"alpha")
 
         assert corpus_store.mark_ingested("a.pdf", _sha(b"alpha"), FORMAT) is False
 
-    def test_a_table_created_before_the_generation_gets_its_columns_on_first_use(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_table_created_before_the_generation_gets_its_columns_on_first_use(self, corpus):
+        list_file("a.pdf", b"alpha")
         with corpus_store._transaction() as conn:
             for column in corpus_store._ADDED_FILE_COLUMNS:
                 conn.exec_driver_sql(f"ALTER TABLE oib_corpus_files DROP COLUMN {column}")
@@ -451,10 +234,31 @@ class TestMarkGeneration:
         assert (row.mark_generation, row.job_mark_generation) == (0, None)
         assert _job_done("a.pdf", _sha(b"alpha"), FORMAT) is True
 
+    def test_a_table_that_still_names_an_object_store_key_loses_the_column_and_keeps_its_rows(self, corpus):
+        with corpus_store._transaction() as conn:
+            conn.exec_driver_sql("DROP TABLE oib_corpus_files")
+            conn.exec_driver_sql(TABLE_BEFORE_THE_FILE_SERVICE)
+            conn.execute(
+                text(
+                    "INSERT INTO oib_corpus_files (file_name, storage_key, sha256, size_bytes) "
+                    "VALUES ('a.pdf', 'base-corpus/a.pdf', :sha256, 5)"
+                ),
+                {"sha256": _sha(b"alpha")},
+            )
+        corpus_store._initialized.clear()
+
+        kept = corpus_store.get_file("a.pdf")
+        added = list_file("b.pdf", b"beta")
+
+        assert kept == corpus_store.FileRow("a.pdf", _sha(b"alpha"), 5)
+        assert corpus_store.get_file("b.pdf") == added
+        with corpus_store._transaction() as conn:
+            assert "storage_key" not in present_columns(conn, "oib_corpus_files")
+
 
 class TestReleased:
-    def test_a_file_is_read_by_its_countries_until_it_is_withdrawn(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_file_is_read_by_its_countries_until_it_is_withdrawn(self, corpus):
+        list_file("a.pdf", b"alpha")
         corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="XA", released=True))
         assert corpus_store.released_to("a.pdf", ["XA"])
         assert not corpus_store.released_to("a.pdf", ["XB"])
@@ -465,14 +269,14 @@ class TestReleased:
         assert corpus_store.get_mark("a.pdf") == corpus_store.FileMark(country_id="XA", released=False)
         assert corpus_store.begin_job("a.pdf") == corpus_store.FileMark(country_id="XA", released=False)
 
-    def test_a_row_from_before_the_flag_is_read_by_its_country_alone(self, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_a_row_from_before_the_flag_is_read_by_its_country_alone(self, corpus):
+        list_file("a.pdf", b"alpha")
         corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="XA"))
 
         assert corpus_store.released_to("a.pdf", ["XA"])
         assert corpus_store.begin_job("a.pdf") == corpus_store.FileMark(country_id="XA")
 
-    def test_a_mark_table_created_before_the_flag_gets_its_column_on_first_use(self, bucket):
+    def test_a_mark_table_created_before_the_flag_gets_its_column_on_first_use(self, corpus):
         corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="XA"))
         with corpus_store._transaction() as conn:
             conn.exec_driver_sql("ALTER TABLE oib_corpus_marks DROP COLUMN released")

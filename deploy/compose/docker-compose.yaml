@@ -92,26 +92,19 @@ services:
       # API (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
-      # The file service (apps/files): every read of an office's document while
-      # answering goes through it, as the turn's organization. No Python
-      # process reads an office document from the object store.
+      # The file service (apps/files): every read of an office's document and
+      # of a base-corpus PDF goes through it, the first as the turn's
+      # organization, the second as `platform`. No Python process holds an
+      # object-store credential.
       FILES_URL: ${FILES_URL:-http://files:8700}
-      # Object storage, for the base corpus alone: a law PDF is the object
-      # `base-corpus/<file name>` in the documents bucket (agent.corpus_store).
+      # The two addresses of the object store, and no key to it: a URL this tier
+      # is handed must point at one of them (agent_host/object_store_url.py).
       SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-      # Browser-facing host: the BFF signs presigned URLs against this.
       SEAWEED_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      # READ-ONLY, on the documents bucket alone and on no tenant bucket: the
-      # corpus download only ever calls get_object. The `grid` credential holds
-      # Write and Tagging on every document bucket.
-      SEAWEED_ACCESS_KEY: ${SEAWEED_READONLY_ACCESS_KEY:-grid-backend-read}
-      SEAWEED_SECRET_KEY: ${SEAWEED_READONLY_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      SEAWEED_BUCKET: &documents-bucket ${SEAWEED_BUCKET:-grid-documents}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
       # and the file service writes what they read. The backend keeps no files:
-      # the base corpus is in SeaweedFS and a table (ADR-0082), its cache is under
-      # /tmp.
+      # the base corpus is in the file service and a table (ADR-0082).
       QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
       QDRANT_API_KEY: &qdrant-api-key ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
       # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
@@ -412,10 +405,9 @@ services:
       #
       # So they are required. `docker compose up` without them fails at
       # interpolation with the message below, before anything starts — a
-      # setup step, not an incident. Generate all three in one line:
+      # setup step, not an incident. Generate both in one line:
       #
-      #   for v in SEAWEED_SECRET_KEY SEAWEED_READONLY_SECRET_KEY \
-      #            SEAWEED_TENANT_ADMIN_SECRET_KEY; do
+      #   for v in SEAWEED_SECRET_KEY SEAWEED_TENANT_ADMIN_SECRET_KEY; do
       #     echo "$v=$(openssl rand -hex 24)" >> deploy/.env
       #   done
       #
@@ -425,15 +417,7 @@ services:
       # from a browser.
       SEAWEED_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       SEAWEED_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # The READ-ONLY identity the agent tier uses (ADR-0039). It was missing
-      # from this file entirely, so `chat` and `agent-worker` ran on the
-      # write-capable `grid` credential — able to overwrite or delete any
-      # document object in any bucket, for a tool that only ever calls
-      # get_object. That made the compose stack a weaker authorization model than
-      # production, in the environment people develop against.
-      SEAWEED_READONLY_ACCESS_KEY: ${SEAWEED_READONLY_ACCESS_KEY:-grid-backend-read}
-      SEAWEED_READONLY_SECRET_KEY: ${SEAWEED_READONLY_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # A THIRD identity, and a DISTINCT credential, for bucket lifecycle.
+      # A SECOND identity, and a DISTINCT credential, for bucket lifecycle.
       # SeaweedFS's `Admin:<bucket>` authorises CreateBucket and DeleteBucket
       # together, so the two can only be separated by putting them on different
       # credentials.
@@ -446,14 +430,14 @@ services:
       # boot.
       SEAWEED_TENANT_ADMIN_ACCESS_KEY: ${SEAWEED_TENANT_ADMIN_ACCESS_KEY:-grid-tenant-admin}
       SEAWEED_TENANT_ADMIN_SECRET_KEY: ${SEAWEED_TENANT_ADMIN_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      # A FOURTH identity, for the Langfuse trace archive (ADR-0044). Declared
+      # A THIRD identity, for the Langfuse trace archive (ADR-0044). Declared
       # unconditionally so the compose authorization model stays identical to
       # production's — an identity nobody uses costs nothing, and the parity
       # test in `deploy/pulumi/src/data/seaweedfs.spec.ts` compares this list
       # against `s3IdentityCatalog` precisely so the two cannot drift.
       #
       # This is the ONE secret key here with a default, and the exception is
-      # deliberate rather than an oversight. The three above are required
+      # deliberate rather than an oversight. The two above are required
       # because they open buckets that exist in every install the moment it
       # starts. This one opens `langfuse`, a bucket the `langfuse` profile
       # creates and nothing else touches — so making it required would fail
@@ -466,7 +450,7 @@ services:
     command:
       - >
         mkdir -p /etc/seaweedfs &&
-        printf '{"identities":[{"name":"grid","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents","Read:grid-org-*","Write:grid-documents","Write:grid-org-*","List:grid-documents","List:grid-org-*","Tagging:grid-documents","Tagging:grid-org-*"]},{"name":"grid-backend-read","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents"]},{"name":"grid-tenant-admin","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin:grid-org-*"]},{"name":"grid-langfuse","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:langfuse","Write:langfuse","List:langfuse","Tagging:langfuse"]}]}\n' "$$SEAWEED_ACCESS_KEY" "$$SEAWEED_SECRET_KEY" "$$SEAWEED_READONLY_ACCESS_KEY" "$$SEAWEED_READONLY_SECRET_KEY" "$$SEAWEED_TENANT_ADMIN_ACCESS_KEY" "$$SEAWEED_TENANT_ADMIN_SECRET_KEY" "$$SEAWEED_LANGFUSE_ACCESS_KEY" "$$SEAWEED_LANGFUSE_SECRET_KEY" > /etc/seaweedfs/s3.json &&
+        printf '{"identities":[{"name":"grid","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:grid-documents","Read:grid-org-*","Write:grid-documents","Write:grid-org-*","List:grid-documents","List:grid-org-*","Tagging:grid-documents","Tagging:grid-org-*"]},{"name":"grid-tenant-admin","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin:grid-org-*"]},{"name":"grid-langfuse","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:langfuse","Write:langfuse","List:langfuse","Tagging:langfuse"]}]}\n' "$$SEAWEED_ACCESS_KEY" "$$SEAWEED_SECRET_KEY" "$$SEAWEED_TENANT_ADMIN_ACCESS_KEY" "$$SEAWEED_TENANT_ADMIN_SECRET_KEY" "$$SEAWEED_LANGFUSE_ACCESS_KEY" "$$SEAWEED_LANGFUSE_SECRET_KEY" > /etc/seaweedfs/s3.json &&
         exec weed server -dir=/data -volume.max=0 -s3 -s3.config=/etc/seaweedfs/s3.json -s3.port=8333
     volumes:
       - seaweedfs-data:/data
@@ -1078,7 +1062,7 @@ services:
       FILES_DATABASE_URL: ${APP_MIGRATION_DATABASE_URL:-postgresql://agent:aiq_dev@postgres:5432/app}  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD below)
       INTERNAL_API_TOKEN: *internal-api-token
       FILES_S3_ENDPOINT: http://seaweedfs:8333
-      FILES_S3_BUCKET: *documents-bucket
+      FILES_S3_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
       FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
       FILES_S3_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}

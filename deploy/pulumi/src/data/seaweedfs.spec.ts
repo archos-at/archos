@@ -81,8 +81,6 @@ function makeConfig(overrides: Record<string, unknown> = {}) {
       bucket: "grid-documents",
       accessKey: "grid",
       secretKey: pulumi.secret("root-secret"), // pragma: allowlist secret
-      backendReadAccessKey: "grid-backend-read",
-      backendReadSecretKey: pulumi.secret("read-secret"), // pragma: allowlist secret
       perOrgBuckets: false,
       tenantBucketPrefix: "grid-org-",
       tenantAdminAccessKey: "grid-tenant-admin",
@@ -514,11 +512,9 @@ describe("s3 identities", () => {
     }
   });
 
-  it("keeps the agent tier off the Postgres backup bucket and off every tenant bucket", async () => {
-    const cfg = await render({});
-    const backendRead = cfg.identities.find((i) => i.name === "grid-backend-read")!;
-    expect(backendRead.actions).toEqual(["Read:grid-documents"]);
-    expect(backendRead.actions.join(" ")).not.toContain("grid-pg-backups");
+  it("has no identity for the agent tier, which reads every file through the file service", async () => {
+    const cfg = await render({ seaweedfs: { perOrgBuckets: true } }, "grid-org-", ["qdrant-snapshots"]);
+    expect(cfg.identities.map((i) => i.name)).toEqual(["grid", "grid-tenant-admin", "grid-qdrant"]);
   });
 
   it("grants the tenant scope even when provisioning is off", async () => {
@@ -545,7 +541,7 @@ describe("s3 identities", () => {
 
   it("creates no lifecycle identity at all when per-org buckets are off", async () => {
     const cfg = await render({});
-    expect(cfg.identities.map((i) => i.name)).toEqual(["grid", "grid-backend-read", "grid-qdrant"]);
+    expect(cfg.identities.map((i) => i.name)).toEqual(["grid", "grid-qdrant"]);
   });
 
   it("confines the Qdrant identity to the snapshot bucket, and keeps `grid` off it", async () => {
@@ -619,7 +615,6 @@ describe("compose stacks match the identity catalogue", () => {
   it.each(COMPOSE_FILES)("%s declares the same identities and grants", async (file) => {
     const { s3IdentityCatalog } = await import("./seaweedfs-identities");
     const expected = s3IdentityCatalog({
-      documentsBucket: "grid-documents",
       platformBuckets: ["grid-documents"],
       tenantBucketPrefix: "grid-org-",
       provisioning: true,
@@ -649,15 +644,12 @@ describe("compose stacks match the identity catalogue", () => {
     expect(new Set(vars).size).toBe(expectedVars);
   });
 
-  it.each(COMPOSE_FILES)("%s points the agent tier at the read-only identity", async (file) => {
+  it.each(COMPOSE_FILES)("%s gives the agent tier the file service and no object-store key", async (file) => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const source = readFileSync(join(process.cwd(), file), "utf8");
-    const agentBlock = source.slice(
-      source.indexOf("  chat:"),
-      source.indexOf("SEAWEED_BUCKET", source.indexOf("  chat:")),
-    );
-    expect(agentBlock).toContain("SEAWEED_READONLY_ACCESS_KEY");
-    expect(agentBlock).not.toMatch(/SEAWEED_ACCESS_KEY=\$\{SEAWEED_ACCESS_KEY/);
+    const agentBlock = source.slice(source.indexOf("  chat:"), source.indexOf("QDRANT_URL", source.indexOf("  chat:")));
+    expect(agentBlock).toContain("FILES_URL");
+    expect(agentBlock).not.toMatch(/SEAWEED_(ACCESS_KEY|SECRET_KEY|BUCKET)/);
   });
 });

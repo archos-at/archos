@@ -1153,10 +1153,9 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    with pypdfium2 from the file's PDF form (`GET /v1/files/{id}/bytes?form=pdf`),
    which is also where the page's printed text comes from; **a standalone
    image upload** (PNG/JPG) is its own bytes (`GET /v1/files/{id}/bytes`),
-   re-encoded to JPEG; **a base-corpus PDF** is rendered with pypdfium2 from
-   this replica's cache of the corpus, which `corpus_store.ensure_local` fills
-   from SeaweedFS on demand (the `oib_corpus_files` table says what a
-   base-corpus file is). One turn may
+   re-encoded to JPEG; **a base-corpus PDF** is read the same way, as the
+   organisation `platform` (the `oib_corpus_files` table says what a
+   base-corpus file is, and its row gives the file's id in the service). One turn may
    call the tool at most `MAX_IMAGE_VIEWS_PER_TURN` times (6,
    `common/image_view_budget.py`, a per-turn ContextVar bound beside the card
    registry in `core/conversation_register.py`); past that it answers with a
@@ -1168,8 +1167,7 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    a `fileId` and never an object key, and reads that file from the file
    service as the turn's organisation (`common/file_service.py`,
    `common/stored_file.py`: `x-internal-token`, `x-organization-id`). The
-   aiq-agent tier reads no office document from the object store; its
-   `SEAWEED_*` set is for the base corpus alone.
+   aiq-agent tier reads nothing from the object store and holds no key for it.
    The `collection` argument is the model's, so the tool refuses one outside
    the turn's scope, or a restricted folder's the turn may not draw on, before
    any lookup; it echoes the turn's signed envelope, and the route answers only
@@ -1234,7 +1232,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   passages: `packages/agent/src/agent/knowledge/law_lookup/`), and by `ris_fetch_document` in
   deep research, which still drives the three older RIS tools itself.
 - **The OIB corpus is not in the catalog.** The `oib_corpus_files` table and its
-  objects → `base_corpus` are its own source of truth; what a corpus file *is* (Richtlinie / Leitfaden /
+  files in the file service → `base_corpus` are its own source of truth; what a corpus file *is* (Richtlinie / Leitfaden /
   Erläuterung / Begriffsbestimmungen / Zitierte Normen / Änderungsdokument)
   derives from the filename (`norm_registry.oib_doc_class`). The 15
   `aenderungen_*` diff files and the superseded `zitierte_normen` revision are

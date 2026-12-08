@@ -27,6 +27,8 @@ Priority = Literal["normal", "bulk"]
 
 UNREAD_STATES: frozenset[str] = frozenset({"held", "failed", "kept"})
 
+NO_SUCH_FILE = "no_such_file"
+
 
 class Coverage(BaseModel):
     pages: int

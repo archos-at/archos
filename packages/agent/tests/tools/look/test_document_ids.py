@@ -52,7 +52,7 @@ def located(monkeypatch) -> list[dict[str, Any]]:
 
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
     monkeypatch.setattr(view, "locate", locate)
     stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
     monkeypatch.setattr(view, "turn_sees", _sees)
@@ -157,7 +157,7 @@ class TestTheStoredFileIsAskedForById:
         monkeypatch.setenv("INTERNAL_API_TOKEN", "token")
         monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
         monkeypatch.setenv("VLM_API_KEY", "sk-test")
-        monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+        monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
         monkeypatch.setattr(view, "_may_read", lambda _collection: True)
         monkeypatch.setattr(view.bff_http, "get_json", _refused_as_ambiguous)
 
@@ -175,7 +175,7 @@ class TestTheStoredFileIsAskedForById:
         monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
         monkeypatch.setenv("VLM_API_KEY", "sk-test")
         monkeypatch.setattr(view, "_may_read", lambda _collection: True)
-        monkeypatch.setattr(view, "_find_pdf", lambda _name: "/corpus/OIB-RL2.pdf")
+        monkeypatch.setattr(view, "_corpus_file", lambda _name: StoredFile("platform", "a-base-corpus-file"))
         monkeypatch.setattr(view, "locate", locate)
         stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
 

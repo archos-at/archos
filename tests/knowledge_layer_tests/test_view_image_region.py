@@ -5,6 +5,9 @@ import io
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer import view_image as view
 from knowledge_layer import view_regions
 from knowledge_layer import vision_credentials
@@ -17,6 +20,7 @@ from PIL import Image
 
 from agent.common import image_view_budget
 from agent.common import model_vision
+from agent.common.stored_file import StoredFile
 
 A4 = (595.0, 842.0)
 A0 = (2384.0, 3370.0)
@@ -190,12 +194,12 @@ def test_an_uploaded_image_is_cropped_to_the_box():
 
 
 @pytest.fixture
-def _viewable(monkeypatch, tmp_path):
+def _viewable(monkeypatch):
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setattr(vision_credentials, "vlm_configured", lambda: True)
-    path = tmp_path / "Grundriss_EG.pdf"
-    path.write_bytes(_pdf(*A4))
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: str(path))
+    stored = StoredFile(ORGANISATION, FILE_ID)
+    stand_in_file_service(monkeypatch).hold(data=_pdf(*A4))
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: stored)
     model_vision.reset_catalog_cache()
     yield
     model_vision.reset_catalog_cache()

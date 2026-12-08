@@ -30,7 +30,6 @@ from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
-from .view_rendering import _render_page
 from .view_rendering import _render_pdf_region
 
 logger = logging.getLogger(__name__)
@@ -58,18 +57,18 @@ def _is_enabled() -> bool:
     return flag not in {"0", "false", "no", "off"}
 
 
-def _find_pdf(file_name: str) -> str | None:
+def _corpus_file(file_name: str) -> StoredFile | None:
     try:
         from agent import corpus_store
         from agent.common.knowledge_context import corpus_countries
 
         if not corpus_store.released_to(file_name, corpus_countries() or ()):
             return None
-        cached = corpus_store.ensure_local(file_name)
+        row = corpus_store.get_file(file_name)
     except Exception:  # noqa: BLE001 - fail-open contract
         logger.warning("look: base-corpus lookup failed for %s", file_name, exc_info=True)
         return None
-    return str(cached) if cached is not None else None
+    return row.stored if row is not None else None
 
 
 async def locate(
@@ -245,33 +244,25 @@ def _page_text(file_name: str, page_number: int, origin: str, width: int, height
     )
 
 
-async def _pdf_view(
-    source: str | bytes,
+async def _region_view(
+    pdf: bytes,
     page_number: int,
-    region: Region | None,
+    region: Region,
     limits: ViewLimits,
     file_name: str,
     origin: str,
     tool: str,
 ) -> View | str:
     try:
-        if region is None:
-            jpeg_bytes, width, height = await _off_loop(
-                limits.timeout, _render_page, source, page_number, limits.max_dim
-            )
-        else:
-            jpeg_bytes, width, height, widened = await _off_loop(
-                limits.timeout, _render_pdf_region, source, page_number, region, limits.max_dim
-            )
+        jpeg_bytes, width, height, widened = await _off_loop(
+            limits.timeout, _render_pdf_region, pdf, page_number, region, limits.max_dim
+        )
     except Exception as e:  # noqa: BLE001 - fail-open contract
         logger.warning("look: render failed for %s page %d: %s", file_name, page_number, e)
         return f"[{tool}] Could not render page {page_number} of '{file_name}': {e}"
-    if region is not None:
-        note_region_viewed()
-        text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
-    else:
-        text = _page_text(file_name, page_number, origin, width, height)
-    printed = await look_text(source, page_number, region, limits.timeout)
+    note_region_viewed()
+    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
+    printed = await look_text(pdf, page_number, region, limits.timeout)
     return View(text, jpeg_bytes, width, height, region, printed=printed)
 
 
@@ -342,6 +333,23 @@ async def _uploaded_image(
     return replace(result, version_id=stored.version_id) if isinstance(result, View) else result
 
 
+async def _page(
+    stored: StoredFile,
+    page_number: int,
+    region: Region | None,
+    limits: ViewLimits,
+    file_name: str,
+    origin: str,
+    tool: str,
+) -> View | str:
+    if region is None:
+        return await _whole_page(stored, page_number, limits, file_name, origin, tool)
+    pdf = await _read(stored, limits.timeout, file_name, "pdf")
+    if pdf is None:
+        return f"[{tool}] Could not fetch '{file_name}' as a PDF from the file service."
+    return await _region_view(pdf, page_number, region, limits, file_name, origin, tool)
+
+
 async def _stored_page(
     file_name: str,
     page_number: int,
@@ -363,14 +371,7 @@ async def _stored_page(
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    origin = f" from collection '{collection}'"
-    if region is None:
-        result = await _whole_page(stored, page_number, limits, file_name, origin, tool)
-    else:
-        pdf = await _read(stored, limits.timeout, file_name, "pdf")
-        if pdf is None:
-            return f"[{tool}] Could not fetch '{file_name}' as a PDF from the file service."
-        result = await _pdf_view(pdf, page_number, region, limits, file_name, origin, tool)
+    result = await _page(stored, page_number, region, limits, file_name, f" from collection '{collection}'", tool)
     if isinstance(result, View):
         note_collections_read([collection])
         return replace(result, version_id=stored.version_id)
@@ -473,7 +474,7 @@ async def _view(
 ) -> View | str:
     if _is_standalone_image(file_name):
         return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id)
-    pdf_path = None if document_id else await asyncio.to_thread(_find_pdf, file_name)
-    if pdf_path is not None:
-        return await _pdf_view(pdf_path, page_number, parsed, limits, file_name, "", tool)
+    corpus_file = None if document_id else await asyncio.to_thread(_corpus_file, file_name)
+    if corpus_file is not None:
+        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool)
     return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id)

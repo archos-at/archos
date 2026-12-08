@@ -159,11 +159,11 @@ def test_a_second_kind_the_question_accepts_holds(tmp_path):
 
 
 def test_a_question_about_a_guideline_the_corpus_lacks_is_skipped_by_name(tmp_path, monkeypatch):
-    from agent import corpus_store
-    from tests.object_corpus_fakes import install
+    from tests.corpus_fakes import install
+    from tests.corpus_fakes import list_file
 
     install(monkeypatch, tmp_path)
-    corpus_store.put("oib-rl_2_ausgabe_mai_2023.pdf", b"%PDF")
+    list_file("oib-rl_2_ausgabe_mai_2023.pdf", b"%PDF")
     families = suite_preflight.corpus_families()
     assert families == {"2"}
     assert suite_preflight.lacking_family({"family": "OIB-RL 5"}, families) == "OIB-RL 5"
@@ -624,8 +624,8 @@ def test_a_corpus_in_the_store_reads_as_ready(qdrant_store):
 def _corpus_the_file_service_reads(monkeypatch, tmp_path, *, state: str):
     from agent import corpus_store
     from agent import oib_sync
+    from tests.corpus_fakes import install
     from tests.file_service_fakes import install as install_file_service
-    from tests.object_corpus_fakes import install
 
     install(monkeypatch, tmp_path)
     service = install_file_service(monkeypatch)
@@ -637,7 +637,7 @@ def _corpus_the_file_service_reads(monkeypatch, tmp_path, *, state: str):
         return document
 
     monkeypatch.setattr("agent.common.file_documents.declare", declare_and_read)
-    corpus_store.put("a.pdf", b"%PDF-1.4 a")
+    service.keep("a.pdf", b"%PDF-1.4 a")
     return service, lambda: corpus_store.get_file("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
 
@@ -668,18 +668,13 @@ def test_the_turn_decisions_precedent_is_read_off_its_log_line():
     assert turn_observation.precedent_of("") is None
 
 
-def test_a_local_corpus_directory_is_read_without_a_bff_or_an_object_store(monkeypatch, tmp_path):
+def test_a_local_corpus_directory_is_stored_in_the_file_service_and_read_there(monkeypatch, tmp_path):
     from agent import corpus_store
     from agent import oib_sync
+    from tests.corpus_fakes import install
     from tests.file_service_fakes import install as install_file_service
-    from tests.object_corpus_fakes import install
 
-    seams = ("_request_upload_url", "_put_object", "_delete_object", "_download_object")
-    real = {seam: getattr(corpus_store, seam) for seam in seams}
     install(monkeypatch, tmp_path)
-    for seam in seams:
-        monkeypatch.setattr(corpus_store, seam, real[seam])
-    monkeypatch.delenv("FRONTEND_INTERNAL_URL", raising=False)
     corpus = tmp_path / "oib"
     corpus.mkdir()
     (corpus / "oib-rl_2_ausgabe_mai_2023.pdf").write_bytes(b"%PDF-1.4 rl2")
@@ -687,7 +682,7 @@ def test_a_local_corpus_directory_is_read_without_a_bff_or_an_object_store(monke
     service = install_file_service(monkeypatch)
 
     assert suite_preflight.use_local_corpus(corpus) == 1
-    assert oib_sync.sync().enqueued == 1
+    assert service.declared_names == ["oib-rl_2_ausgabe_mai_2023.pdf"]
     service.settle()
     assert suite_preflight._ingest_corpus(poll_seconds=0) is None
 

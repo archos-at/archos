@@ -20,14 +20,11 @@ COLLECTION_NAME = BASE_CORPUS_COLLECTION
 
 SYNC_LOCK_KEY = "oib-sync"
 
-PLATFORM_ORGANIZATION = "platform"
 HOME = BASE_CORPUS_COLLECTION
 MEDIA = "application/pdf"
 
 CORPUS_ROUND = 5
 ROUNDS_PER_CORPUS_ROUND = 100_000
-
-_IDS = uuid.UUID("6f1f3c52-5d0e-4d7b-9a55-0c1e7d0b6a11")
 
 
 @dataclass(frozen=True)
@@ -65,11 +62,7 @@ class Settled:
 
 
 def document_id(name: str) -> str:
-    return str(uuid.uuid5(_IDS, f"document\0{name}"))
-
-
-def file_id(row: corpus_store.FileRow) -> str:
-    return str(uuid.uuid5(_IDS, f"file\0{row.file_name}\0{row.sha256}"))
+    return str(uuid.uuid5(corpus_store.IDS, f"document\0{name}"))
 
 
 def round_of(row: corpus_store.FileRow) -> int:
@@ -111,8 +104,8 @@ def _indexed_names(catalog) -> set[str]:
 
 
 def _declared(row: corpus_store.FileRow) -> file_documents.Document | None:
-    declared = file_documents.document(PLATFORM_ORGANIZATION, document_id(row.file_name))
-    if declared is None or declared.file != file_id(row) or declared.round != round_of(row):
+    declared = file_documents.document(corpus_store.PLATFORM_ORGANIZATION, document_id(row.file_name))
+    if declared is None or declared.file != row.file_id or declared.round != round_of(row):
         return None
     return declared
 
@@ -187,7 +180,7 @@ def _declaration(row: corpus_store.FileRow, doc_class: str | None) -> file_docum
         released=mark.released,
     )
     return file_documents.Declared(
-        file=file_id(row),
+        file=row.file_id,
         scope=COLLECTION_NAME,
         name=row.file_name,
         wanted="searchable",
@@ -202,11 +195,7 @@ def _request_locked(name: str, doc_class: str | None) -> bool:
         raise LookupError(f"{name} is no longer in the base corpus")
     if not row.needs_ingestion(CORPUS_ROUND) or progress_of(row) != JobProgress.NONE:
         return False
-    local = corpus_store.ensure_local(name)
-    if local is None:
-        raise LookupError(f"{name} is no longer in the base corpus")
-    file_documents.store_file(PLATFORM_ORGANIZATION, file_id(row), HOME, local.read_bytes(), media=MEDIA)
-    file_documents.declare(PLATFORM_ORGANIZATION, document_id(name), _declaration(row, doc_class))
+    file_documents.declare(corpus_store.PLATFORM_ORGANIZATION, document_id(name), _declaration(row, doc_class))
     logger.info("Declared %s to the file service as document %s", name, document_id(name))
     return True
 
@@ -217,11 +206,15 @@ def request_ingestion(name: str, doc_class: str | None = None) -> bool:
 
 
 def store_and_request(name: str, data: bytes, doc_class: str | None = None) -> bool:
+    corpus_store.require_name(name)
     with _file_lock(name):
         held = corpus_store.get_file(name)
+        sha256 = hashlib.sha256(data).hexdigest()
         if held is None:
-            corpus_store.put(name, data)
-        elif held.sha256 != hashlib.sha256(data).hexdigest():
+            stored = corpus_store.file_id_of(name, sha256)
+            file_documents.store_file(corpus_store.PLATFORM_ORGANIZATION, stored, HOME, data, media=MEDIA)
+            corpus_store.record(name, sha256, len(data))
+        elif held.sha256 != sha256:
             raise corpus_store.CorpusFileImmutable(name)
         return _request_locked(name, doc_class)
 
@@ -235,11 +228,11 @@ def remove_document(name: str) -> bool:
         if row is None and name not in _indexed_names(catalog):
             return False
 
-        file_documents.forget_document(PLATFORM_ORGANIZATION, document_id(name))
+        file_documents.forget_document(corpus_store.PLATFORM_ORGANIZATION, document_id(name))
         if row is not None:
-            file_documents.forget_file(PLATFORM_ORGANIZATION, file_id(row))
+            file_documents.forget_file(corpus_store.PLATFORM_ORGANIZATION, row.file_id)
         catalog.delete_document(document_id(name), name, COLLECTION_NAME, permanent=True)
-        corpus_store.remove(name)
+        corpus_store.forget(name)
     logger.info("Removed OIB document %s", name)
     return True
 
@@ -308,6 +301,11 @@ def sync(*, mark_chunks: MarkCorpusChunks | None = None) -> SyncResult:
                 enqueued += request_ingestion(name)
             except LookupError:
                 logger.info("%s left the corpus before its job was queued", name)
+            except file_documents.FileDocumentsError as error:
+                if error.code != file_documents.NO_SUCH_FILE:
+                    raise
+                logger.error("%s is listed in the base corpus, but the file service holds no bytes for it", name)
+                failed += 1
         result = SyncResult(
             enqueued=enqueued, ingested_recorded=settled.recorded, failed=failed, total=len(settled.rows)
         )

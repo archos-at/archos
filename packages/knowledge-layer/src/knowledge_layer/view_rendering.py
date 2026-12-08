@@ -14,36 +14,6 @@ from .view_regions import region_render_args
 _JPEG_QUALITY = 90
 
 
-def _render_pdf_page(source: str | bytes, page_number: int, max_dim: int) -> tuple[bytes, int, int]:
-    import pypdfium2 as pdfium
-
-    with pdfium_lock():
-        doc = pdfium.PdfDocument(source)
-        try:
-            pil_image = _render_whole_page(doc, page_number, max_dim)
-        finally:
-            doc.close()
-
-    rgb = pil_image.convert("RGB")
-    buf = io.BytesIO()
-    rgb.save(buf, format="JPEG", quality=_JPEG_QUALITY)
-    return buf.getvalue(), rgb.width, rgb.height
-
-
-def _render_whole_page(doc: Any, page_number: int, max_dim: int) -> Any:
-    page = doc[page_number - 1]
-    try:
-        width_pt, height_pt = page.get_size()
-        longest_pt = max(width_pt, height_pt) or 1.0
-        return detached_pil(page.render(scale=max_dim / longest_pt))
-    finally:
-        page.close()
-
-
-def _render_page(pdf_path: str, page_number: int, max_dim: int) -> tuple[bytes, int, int]:
-    return _render_pdf_page(pdf_path, page_number, max_dim)
-
-
 def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, int, int]:
     from PIL import Image
 

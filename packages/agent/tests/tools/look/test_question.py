@@ -84,7 +84,7 @@ def model(monkeypatch):
 def stored(monkeypatch, calls):
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
 
     async def locate(collection, file_name, organization_id=None, document_id=None):
         return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None

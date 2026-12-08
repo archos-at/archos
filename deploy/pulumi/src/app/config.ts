@@ -93,7 +93,6 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     WORKOS_COOKIE_PASSWORD: cfg.auth.workosCookiePassword,
     BYOK_LOCAL_KEK: cfg.auth.byokLocalKek,
     SEAWEED_SECRET_KEY: cfg.seaweedfs.secretKey,
-    SEAWEED_BACKEND_READ_SECRET_KEY: cfg.seaweedfs.backendReadSecretKey,
     SEAWEED_TENANT_ADMIN_SECRET_KEY: cfg.seaweedfs.tenantAdminSecretKey,
     REDIS_URL: w.redisUrl,
     NAT_JOB_STORE_DB_URL: w.dsn({ db: JOBS_DB, via: "pooler", driver: "postgresql+asyncpg" }),
@@ -183,9 +182,6 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
     { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
     { name: "SEAWEED_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
-    { name: "SEAWEED_ACCESS_KEY", value: cfg.seaweedfs.backendReadAccessKey },
-    srefAs("SEAWEED_SECRET_KEY", "SEAWEED_BACKEND_READ_SECRET_KEY"),
-    { name: "SEAWEED_BUCKET", value: cfg.seaweedfs.bucket },
   ];
   env.push(...backendQdrantEnv(w));
   return env;

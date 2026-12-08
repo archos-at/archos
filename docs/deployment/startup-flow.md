@@ -121,7 +121,7 @@ If a dependency fails its healthcheck within the retry limit, the dependent serv
 
 ## Manual Step: Uploading the OIB corpus
 
-The backend ingests nothing at boot. The base corpus lives in SeaweedFS and the
+The backend ingests nothing at boot. The base corpus lives in the file service and the
 `oib_corpus_files` table (ADR-0082), so after the stack starts the PDFs have to be
 uploaded: in the platform-admin UI, or from a directory of PDFs with
 

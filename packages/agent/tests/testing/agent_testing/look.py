@@ -34,7 +34,7 @@ def stored(monkeypatch):
 
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
     monkeypatch.setattr(view, "locate", locate)
     monkeypatch.setattr(view, "turn_sees", _sees)
     return asked

@@ -136,11 +136,8 @@ env:
   S3_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_SECRET_KEY: a key for our own SeaweedFS
-  SEAWEED_BACKEND_READ_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_LANGFUSE_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_LANGFUSE_SECRET_KEY: a key for our own SeaweedFS
-  SEAWEED_READONLY_ACCESS_KEY: a key for our own SeaweedFS
-  SEAWEED_READONLY_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_TENANT_ADMIN_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_TENANT_ADMIN_SECRET_KEY: a key for our own SeaweedFS
   SECRET_ACCESS_KEY: CNPG's key for our own object store
@@ -320,7 +317,6 @@ packages:
     - 'js:rate-limiter-flexible'
     - 'js:ws'
     - 'py:asyncpg'
-    - 'py:boto3'
     - 'py:hatchet-sdk'
     - 'py:httpx'
     - 'py:langfuse'

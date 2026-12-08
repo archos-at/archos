@@ -1,10 +1,12 @@
 import asyncio
+import io
 import logging
 import os
 import tarfile
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -16,6 +18,7 @@ from fastapi import Query
 from fastapi import UploadFile
 from fastapi import status
 from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel
 from pydantic import Field
 
@@ -55,6 +58,14 @@ def _require_admin_token_strict(x_admin_token: str | None = Header(default=None)
     _require_admin_token(x_admin_token)
 
 
+def _corpus_pdf(file_name: str) -> bytes | None:
+    from agent import corpus_store
+    from agent.common.stored_file import read_stored_file
+
+    row = corpus_store.get_file(file_name)
+    return None if row is None else read_stored_file(row.stored, MAX_OIB_UPLOAD_BYTES)
+
+
 def _corpus_tarball() -> Path:
     from agent import corpus_store
 
@@ -64,9 +75,11 @@ def _corpus_tarball() -> Path:
     try:
         with tarfile.open(path, "w:gz", compresslevel=1) as archive:
             for name in sorted(corpus_store.list_files()):
-                pdf = corpus_store.ensure_local(name)
+                pdf = _corpus_pdf(name)
                 if pdf is not None:  # deleted since the listing
-                    archive.add(pdf, arcname=name)
+                    member = tarfile.TarInfo(name)
+                    member.size = len(pdf)
+                    archive.addfile(member, io.BytesIO(pdf))
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -127,12 +140,6 @@ def _remove_document(name: str) -> bool:
     return oib_sync.remove_document(name)
 
 
-def _resolve_corpus_pdf(file_name: str) -> Path | None:
-    from agent import corpus_store
-
-    return corpus_store.ensure_local(file_name)
-
-
 _ADMIN_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="oib-sync-")
 
 
@@ -173,22 +180,23 @@ async def get_oib_status() -> OibKnowledgeStatus:
 _NOT_AVAILABLE = "Source PDF not available"
 
 
-async def _serve_corpus_pdf(file_name: str) -> FileResponse:
-    from agent.corpus_store import CorpusStoreError
+def _inline(file_name: str) -> str:
+    quoted = quote(file_name)
+    return f"inline; filename*=utf-8''{quoted}" if quoted != file_name else f'inline; filename="{file_name}"'
+
+
+async def _serve_corpus_pdf(file_name: str) -> Response:
+    from agent.common.stored_file import StoredFileUnavailable
 
     try:
-        path = await asyncio.to_thread(_resolve_corpus_pdf, file_name)
-    except CorpusStoreError as e:
+        pdf = await asyncio.to_thread(_corpus_pdf, file_name)
+    except StoredFileUnavailable as e:
         logger.exception("Could not fetch %s for the PDF viewer", file_name)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from e
-    if path is None:
+        detail = f"the file service did not serve {file_name} ({e.reason})"
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail) from e
+    if pdf is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_AVAILABLE)
-    return FileResponse(
-        path,
-        media_type="application/pdf",
-        filename=path.name,
-        content_disposition_type="inline",
-    )
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": _inline(file_name)})
 
 
 def _released_to(file_name: str, countries: list[str]) -> bool:
@@ -201,7 +209,7 @@ async def get_corpus_document(
     file_name: str,
     country: list[str] = Query(default_factory=list),
     _: None = Depends(_require_internal_token),
-) -> FileResponse:
+) -> Response:
     if not await asyncio.to_thread(_released_to, file_name, country):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_AVAILABLE)
     return await _serve_corpus_pdf(file_name)
@@ -210,7 +218,7 @@ async def get_corpus_document(
 async def get_corpus_document_as_platform(
     file_name: str,
     _: None = Depends(_require_admin_token),
-) -> FileResponse:
+) -> Response:
     return await _serve_corpus_pdf(file_name)
 
 

@@ -25,8 +25,6 @@ export interface SeaweedfsConfig {
   filerDatabase: string;
   filerDatabaseUser: string;
   filerDatabasePassword: pulumi.Output<string>;
-  backendReadAccessKey: string;
-  backendReadSecretKey: pulumi.Output<string>;
   perOrgBuckets: boolean;
   tenantBucketPrefix: string;
   tenantAdminAccessKey: string;
@@ -249,8 +247,6 @@ export function loadSeaweedfs(cfg: pulumi.Config): SeaweedfsConfig {
     bucket: cfg.get("seaweedfsBucket") ?? "grid-documents",
     accessKey: cfg.get("seaweedfsAccessKey") ?? "grid",
     secretKey: cfg.requireSecret("seaweedfsSecretKey"),
-    backendReadAccessKey: cfg.get("seaweedfsBackendReadAccessKey") ?? "grid-backend-read",
-    backendReadSecretKey: cfg.requireSecret("seaweedfsBackendReadSecretKey"),
     perOrgBuckets: seaweedPerOrgBuckets,
     tenantBucketPrefix: seaweedTenantPrefix,
     tenantAdminAccessKey: cfg.get("seaweedfsTenantAdminAccessKey") ?? "grid-tenant-admin",

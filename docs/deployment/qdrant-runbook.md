@@ -26,7 +26,7 @@ them, and fails if two are equal.
 |---|---|---|
 | `qdrantApiKey` | Qdrant's admin password (`service.api_key`): every backend tier reads and writes with it | `qdrantReadOnlyApiKey` |
 | `qdrantReadOnlyApiKey` | A password that can only search; for read-only callers and for looking in the dashboard | `qdrantApiKey` |
-| `qdrantS3SecretKey` | Not a Qdrant key: the login of the `grid-qdrant` identity in our SeaweedFS, which stores the nightly snapshots | `seaweedfsSecretKey`, `seaweedfsBackendReadSecretKey`, `seaweedfsTenantAdminSecretKey`, `langfuseS3SecretKey` |
+| `qdrantS3SecretKey` | Not a Qdrant key: the login of the `grid-qdrant` identity in our SeaweedFS, which stores the nightly snapshots | `seaweedfsSecretKey`, `seaweedfsTenantAdminSecretKey`, `langfuseS3SecretKey` |
 
 ```bash
 ENV=matthiasbigl/grid-oib/dev   # or matthiasbigl/grid-oib/prod

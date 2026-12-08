@@ -11,9 +11,10 @@ from agent.knowledge.schema import CollectionInfo
 from agent.knowledge.schema import FileInfo
 from agent.knowledge.schema import FileStatus
 from agent.oib_status import OibFileState
+from tests.corpus_fakes import install
+from tests.corpus_fakes import list_file
 from tests.file_service_fakes import FakeFileService
 from tests.file_service_fakes import install as install_file_service
-from tests.object_corpus_fakes import install
 
 
 def _job_done(name: str, sha256: str, chunk_format_version: int) -> bool:
@@ -70,12 +71,12 @@ def corpus(monkeypatch, tmp_path):
 
 
 def _stored(name: str, content: bytes, *, ingested: bytes | None = None, format_version: int | None = None) -> None:
-    corpus_store.put(name, content)
+    list_file(name, content)
     if ingested is None:
         return
-    corpus_store.put(name, ingested)
+    list_file(name, ingested)
     _job_done(name, _sha256(ingested), format_version or oib_sync.CORPUS_ROUND)
-    corpus_store.put(name, content)
+    list_file(name, content)
 
 
 def test_status_classifies_ingested_stale_and_pending():
@@ -250,7 +251,7 @@ def service(monkeypatch, corpus) -> FakeFileService:
 
 
 def test_a_file_the_service_still_reads_is_pending(service):
-    _stored("a.pdf", b"a")
+    service.keep("a.pdf", b"a")
     _sync()
 
     status = oib_status.get_status(ingestor=FakeIngestor(_collection()))
@@ -260,8 +261,8 @@ def test_a_file_the_service_still_reads_is_pending(service):
 
 
 def test_a_file_the_service_could_not_read_is_failed_and_counted(service):
-    _stored("a.pdf", b"a")
-    _stored("b.pdf", b"b")
+    service.keep("a.pdf", b"a")
+    service.keep("b.pdf", b"b")
     _sync()
     service.settle("failed")
 
@@ -273,19 +274,19 @@ def test_a_file_the_service_could_not_read_is_failed_and_counted(service):
 
 
 def test_new_bytes_take_a_failed_file_out_of_failed(service):
-    _stored("a.pdf", b"a")
+    service.keep("a.pdf", b"a")
     _sync()
     service.settle("failed")
     oib_status.get_status(ingestor=FakeIngestor(_collection()))
 
-    corpus_store.put("a.pdf", b"a, corrected")
+    service.keep("a.pdf", b"a, corrected")
     status = oib_status.get_status(ingestor=FakeIngestor(_collection()))
 
     assert status.files[0].state == OibFileState.PENDING
 
 
 def test_a_file_service_that_gives_no_answer_still_shows_the_corpus(service):
-    _stored("a.pdf", b"a")
+    service.keep("a.pdf", b"a")
     service.down = True
 
     status = oib_status.get_status(ingestor=FakeIngestor(_collection()))

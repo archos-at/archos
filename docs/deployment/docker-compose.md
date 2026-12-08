@@ -12,7 +12,7 @@ with their own comments and are not covered here. `housekeeping` is the
 backend's housekeeping clock (ADR-0082 step A1): the backend runs no cleanup
 loop of its own, and this calls its `/v1/maintenance/housekeeping/*` routes on
 the cadences Kubernetes runs as CronJobs. One of them is the base-corpus sync
-(`base-corpus`, every ten minutes), which stores and declares to the `files` service each uploaded OIB PDF that is
+(`base-corpus`, every ten minutes), which declares to the `files` service each uploaded OIB PDF that is
 not indexed yet (the file service reads it); the backend does no sync at boot. `bff-jobs` (ADR-0079) is the frontend image
 running `workers/jobs/index.js`: the BFF (or, with `BFF_JOBS_MODE=inprocess`,
 the services bundled into `dist-jobs/slice.mjs` and no server) plus the worker that runs the BFF's
@@ -92,7 +92,7 @@ and set their own `PROCESS_ROLE`, so the four cannot drift.
 |-------|---------|
 | `../../configs:/app/configs:ro` | Workflow YAML configs |
 
-There is no mount for the OIB Richtlinien PDFs: the base corpus lives in SeaweedFS
+There is no mount for the OIB Richtlinien PDFs: the base corpus lives in the `files` service
 and the `oib_corpus_files` table (ADR-0082 step A2). Upload it in the admin UI, or
 `scripts/upload_oib_corpus.py <directory>`; an empty corpus boots fine and answers
 nothing until it is filled. The backend keeps no volume at all: the vectors are in

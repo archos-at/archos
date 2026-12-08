@@ -67,8 +67,6 @@
   "app/api/documents/zip/route.spec.ts": 75,
   "app/api/geocode/route.spec.ts": 88,
   "app/api/inbox/routes.spec.ts": 345,
-  "app/api/internal/base-corpus/[fileName]/route.spec.ts": 85,
-  "app/api/internal/base-corpus/upload-url/route.spec.ts": 148,
   "app/api/internal/bim/query/route.spec.ts": 648,
   "app/api/internal/bim/source/route.spec.ts": 87,
   "app/api/internal/chat-screening/route.spec.ts": 76,

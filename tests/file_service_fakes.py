@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
 
+from agent import corpus_store
 from agent import oib_sync
 from agent.common import file_documents
 from agent.common.file_documents import Declared
@@ -40,9 +42,19 @@ class FakeFileService:
         self._answer()
         self.files.setdefault(file_id, StoredBytes(organization_id, home, content, media))
 
+    def keep(self, name: str, content: bytes) -> corpus_store.FileRow:
+        row = corpus_store.record(name, hashlib.sha256(content).hexdigest(), len(content))
+        self.files[row.file_id] = StoredBytes(
+            corpus_store.PLATFORM_ORGANIZATION, oib_sync.HOME, content, oib_sync.MEDIA
+        )
+        return row
+
     def declare(self, organization_id: str, document_id: str, declared: Declared) -> Document:
         self._answer()
-        assert declared.file in self.files, "a document is declared for a stored file"
+        if declared.file not in self.files:
+            raise FileDocumentsError(
+                "the file service refused the call (404)", status=404, code=file_documents.NO_SUCH_FILE
+            )
         if declared.name in self.refused_names:
             raise FileDocumentsError("the file service refused the call (422)", status=422, code="refused")
         before = self.documents.get(document_id)

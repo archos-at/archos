@@ -58,9 +58,9 @@ def _signed_or_none() -> SignedEnvelope | None:
 
 
 async def _is_base_corpus(name: str) -> bool:
-    from knowledge_layer.view_image import _find_pdf
+    from knowledge_layer.view_image import _corpus_file
 
-    return await asyncio.to_thread(_find_pdf, name) is not None
+    return await asyncio.to_thread(_corpus_file, name) is not None
 
 
 async def _probe(file_name: str, document_id: str | None = None) -> str:

@@ -63,8 +63,6 @@
   "apps/workspace/app/api/documents/[id]/annotations/reply-edits.route.spec.ts": 5,
   "apps/workspace/app/api/documents/[id]/annotations/route.spec.ts": 10,
   "apps/workspace/app/api/documents/[id]/annotations/wake.route.spec.ts": 26,
-  "apps/workspace/app/api/internal/base-corpus/[fileName]/route.spec.ts": 1,
-  "apps/workspace/app/api/internal/base-corpus/upload-url/route.spec.ts": 1,
   "apps/workspace/app/api/internal/bim/query/route.spec.ts": 1,
   "apps/workspace/app/api/internal/bim/source/route.spec.ts": 1,
   "apps/workspace/app/api/internal/chat-screening/route.spec.ts": 1,

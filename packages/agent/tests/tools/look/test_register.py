@@ -8,6 +8,7 @@ from agent_testing.canvas import LIST_BODY
 from agent_testing.canvas import OTHER_DOCUMENT
 from agent_testing.canvas import answering
 from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import bound_stand_in
 from agent_testing.look import _pdf
@@ -21,6 +22,8 @@ from agent.tools.look.register import run_look
 
 stored = look.stored
 room = look.room
+
+CORPUS_FILE_ID = "5b0d2f0e-3c1a-5e6f-8a7b-9c0d1e2f3a4b"
 
 
 def _glows(calls) -> list[dict]:
@@ -53,18 +56,18 @@ class TestWhichFile:
         assert {"op": "look", "page": 1} in [payload for payload, _ in calls]
         assert isinstance(result, list) and "Rendered page 1 of 'Grundriss_EG.pdf'" in result[0]["text"]
 
-    async def test_a_base_corpus_file_needs_no_envelope_and_glows_nowhere(
-        self, stored, monkeypatch, calls, tmp_path
-    ) -> None:
-        pdf = tmp_path / "OIB-RL2.pdf"
-        pdf.write_bytes(_pdf())
-        monkeypatch.setattr(view, "_find_pdf", lambda name: str(pdf) if name == "OIB-RL2.pdf" else None)
+    async def test_a_base_corpus_file_needs_no_envelope_and_glows_nowhere(self, stored, monkeypatch, calls) -> None:
+        corpus_file = StoredFile("platform", CORPUS_FILE_ID)
+        service = bound_stand_in()
+        service.hold(CORPUS_FILE_ID, data=_pdf(), pictures={1: JPEG}, organisation="platform")
+        monkeypatch.setattr(view, "_corpus_file", lambda name: corpus_file if name == "OIB-RL2.pdf" else None)
         monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
 
         result = await run_look("OIB-RL2.pdf", page=1)
 
         assert isinstance(result, list) and "Rendered page 1 of 'OIB-RL2.pdf'" in result[0]["text"]
         assert stored == [] and calls == []
+        assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
 
     async def test_an_inventory_name_in_a_chat_is_read_from_its_collection_and_glows_there(
         self, stored, calls, lookups

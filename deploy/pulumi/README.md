@@ -42,9 +42,9 @@ wins over ESC on a conflict, so never run `pulumi config set --secret` on these
 two stacks: it writes ciphertext into the committed file and shadows the ESC
 value. Set each secret with `pulumi env set`, or edit them together with
 `pulumi env edit grid-oib/<stack>` (under `values.pulumiConfig`, as `fn::secret`).
-One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` and
-`seaweedfsBackendReadSecretKey` as `secure:` values, and those win over ESC
-until they are moved ("Moving a stack's secrets into ESC" below).
+One exception today: `Pulumi.dev.yaml` still holds `pgRuntimePassword` as a
+`secure:` value, and it wins over ESC until it is moved ("Moving a stack's
+secrets into ESC" below).
 
 ```bash
 task infra:install   # the program and its policy pack, each from its own lockfile
@@ -61,7 +61,6 @@ pulumi env set $ESC pulumiConfig.grid-oib:kubeconfig             "$(cat ~/.kube/
 pulumi env set $ESC pulumiConfig.grid-oib:pgAppPassword          "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:pgRuntimePassword      "$(openssl rand -base64 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsSecretKey     "$(openssl rand -base64 24)" --secret
-pulumi env set $ESC pulumiConfig.grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:gridInternalApiToken   "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:gridAdminToken         "$(openssl rand -hex 32)" --secret
 pulumi env set $ESC pulumiConfig.grid-oib:openrouterApiKey       "sk-or-..." --secret
@@ -114,7 +113,7 @@ is in ESC, and `pulumi preview` must then show no change.
 
   ```bash
   ESC=matthiasbigl/grid-oib/dev
-  for key in pgRuntimePassword seaweedfsBackendReadSecretKey; do
+  for key in pgRuntimePassword; do
     pulumi env set $ESC "pulumiConfig.grid-oib:$key" "$(pulumi config get "grid-oib:$key" --stack dev)" --secret
   done
   ```
@@ -146,7 +145,6 @@ pulumi config set --secret grid-oib:kubeconfig             "$(cat ~/.kube/grid-c
 pulumi config set --secret grid-oib:pgAppPassword          "$(openssl rand -base64 24)"
 pulumi config set --secret grid-oib:pgRuntimePassword      "$(openssl rand -base64 32)"
 pulumi config set --secret grid-oib:seaweedfsSecretKey     "$(openssl rand -base64 24)"
-pulumi config set --secret grid-oib:seaweedfsBackendReadSecretKey "$(openssl rand -base64 24)"
 pulumi config set --secret grid-oib:gridInternalApiToken   "$(openssl rand -hex 32)"
 pulumi config set --secret grid-oib:gridAdminToken         "$(openssl rand -hex 32)"
 pulumi config set --secret grid-oib:openrouterApiKey       "sk-or-..."

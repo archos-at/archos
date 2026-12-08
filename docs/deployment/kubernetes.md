@@ -427,9 +427,9 @@ Then:
 
 The base OIB corpus is **not** shipped in the image or from git. Load it through
 the platform-admin upload UI once the stack is up: the PDFs are stored in
-SeaweedFS, listed in a table in the knowledge database, and ingested into Qdrant
-by the base-corpus housekeeping CronJob (every ten minutes; an upload also queues
-its own ingestion at once).
+the file service, listed in a table in the knowledge database, and read into Qdrant
+by the file service, which each upload declares its file to at once (the base-corpus
+housekeeping CronJob declares what is left, every ten minutes).
 
 ---
 
@@ -1938,15 +1938,15 @@ pod ordinal (ADR-0028, ADR-0080), which needs the stable per-pod DNS and ordinal
 only a StatefulSet gives. It becomes a Deployment when the chat tier stops
 depending on that routing (ADR-0082).
 
-**The backend keeps no files (ADR-0082 step A2).** The base corpus is objects in
-SeaweedFS (`base-corpus/<file name>` in `SEAWEED_BUCKET`) plus one table,
+**The backend keeps no files (ADR-0082 step A2).** The base corpus is files of
+the organisation `platform` in the file service plus one table,
 `oib_corpus_files`, in the knowledge database; the vectors are in the shared
 Qdrant cluster, always deployed: there is no embedded store, which would be
-wiped at every restart. What a replica holds on disk is
-a cache of corpus files in `/tmp/base-corpus`, filled on demand and free to
-vanish, so every replica lists, serves, exports and re-ingests the same corpus
-and an upload is no longer lost to the replica that received it. What is
-not yet indexed is stored in the file service and declared to it as a document, by an
+wiped at every restart. A replica holds no corpus file on disk and no
+object-store key: it reads a page or a PDF from the file service when one is
+asked for, so every replica lists, serves, exports and re-ingests the same corpus
+and an upload is no longer lost to the replica that received it. An upload
+stores the file in the file service; what is not yet indexed is declared to it as a document, by the
 upload or by the `housekeeping-base-corpus` CronJob, and the file service reads it;
 there is no thread at boot and no reading in any Python process. See [`oib-sync.md`](../technical-reference/oib-sync.md).
 

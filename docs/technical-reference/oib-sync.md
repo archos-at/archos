@@ -2,7 +2,7 @@
 
 How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and read into the `base_corpus` collection in Qdrant (named `oib_knowledge` until 2026-11; the sync moves points still filed under the old name before each cycle, `move_legacy_base_corpus`). ADR-0082 step A2.
 
-There is one design and no switch: the corpus lives in object storage, one table says what is in it, and every file that is not read yet is stored in the file service (`apps/files`) and declared to it as one document. The file service reads it; nothing is read in the web process or in any Python process. The code is `packages/agent/src/agent/corpus_store.py` (storage, table, cache), `packages/agent/src/agent/oib_sync.py` (declaring and bookkeeping), `packages/agent/src/agent/common/file_documents.py` (the calls to the file service), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
+There is one design and no switch: the corpus is stored once, in the file service (`apps/files`), one table says what is in it, and every file that is not read yet is declared to the service as one document. The file service reads it; nothing is read in the web process or in any Python process, and no Python process keeps a copy. The code is `packages/agent/src/agent/corpus_store.py` (the table), `packages/agent/src/agent/oib_sync.py` (declaring and bookkeeping), `packages/agent/src/agent/common/file_documents.py` (the calls to the file service), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
 
 ---
 
@@ -10,16 +10,15 @@ There is one design and no switch: the corpus lives in object storage, one table
 
 | Piece | Where |
 |-------|-------|
-| A PDF | The object `base-corpus/<file name>` in `SEAWEED_BUCKET`. Written through the BFF (`POST /api/internal/base-corpus/upload-url`, then a presigned `PUT` as `application/pdf`; `DELETE /api/internal/base-corpus/<name>`, header `x-grid-internal-token`), because the backend's S3 credential is read-only. Read with that credential (`agent.common.seaweed_s3`, shared with `look`) |
+| A PDF | The file `uuid5(name, sha256)` in the home `base_corpus` of the organisation `platform`, stored with `PUT /v1/files/{id}` and read with `GET /v1/files/{id}/bytes` and `GET /v1/files/{id}/pages/{number}/picture`. The same bytes under the same name are the same file. The id is a function of the row (`FileRow.file_id`, `corpus_store.file_id_of`); no column holds it |
 | The list of PDFs and what the bookkeeping knows about each | One table in the knowledge database (`SUMMARY_DB`), `oib_corpus_files`, created on first use |
-| The copy the file service reads | The file `uuid5(name, sha256)` in the home `base_corpus` of the organisation `platform`, stored with `PUT /v1/files/{id}`. The same bytes under the same name are the same file |
 | The document | `uuid5(name)` in the scope `base_corpus` of the organisation `platform`, declared with `PUT /v1/documents/{id}`: one document per file name, whatever its bytes |
-| A copy on a replica's disk | A cache in `BASE_CORPUS_CACHE_DIR` (default `/tmp/base-corpus`), filled one file at a time |
+
+Both ids are version 5 UUIDs in the namespace `corpus_store.IDS`: the file's name is `file\0<file name>\0<sha256>`, the document's `document\0<file name>`.
 
 ```
 oib_corpus_files
   file_name              text pk
-  storage_key            text not null      -- base-corpus/<file name>
   sha256                 text not null      -- of the stored bytes
   size_bytes             bigint not null
   uploaded_at            timestamptz not null default now()
@@ -29,9 +28,9 @@ oib_corpus_files
   job_mark_generation    int null           -- the mark_generation the document was last declared at
 ```
 
-A table from before the file service also holds `failed_job_id`; nothing reads or writes it.
+A table from before the file service also holds `failed_job_id`; nothing reads or writes it. It held `storage_key` too, the object `base-corpus/<file name>` the PDF had in the object store: the first use of the table drops that column (`DROPPED_FILE_COLUMNS`).
 
-The last two were added after the table (`_ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
+The last two were added after the table (`ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
 
 ```
 oib_corpus_marks                            -- ADR-0173: the platform record a file is the text of
@@ -46,7 +45,7 @@ The platform's indexing job (`platform_text_index`, `bff/base-knowledge/platform
 
 Without `SUMMARY_DB` the store fails with an error. It does not fall back to a local SQLite file, which would recreate the per-replica state it exists to remove.
 
-There are no files on the backend that matter. A replica that loses its cache downloads again what it needs; nothing is pulled speculatively. The backend image ships no PDFs and reads no bind mount.
+There are no corpus files on the backend at all: no cache directory, no bind mount, no PDF in the image, and no object-store credential. Whoever needs a file's bytes asks the file service as the organisation `platform`.
 
 ---
 
@@ -76,7 +75,7 @@ The hash and round are written only after the file's document is `searchable` in
 
 ## Who reads a file
 
-**The file service does.** A file that needs reading is stored there and declared once:
+**The file service does.** The file is stored there when it is uploaded, and a file that needs reading is declared once:
 
 | Piece | Value |
 |-------|-------|
@@ -97,7 +96,7 @@ The hash and round are written only after the file's document is `searchable` in
 
 The sync writes what the service learned itself, so the corpus does not depend on the web app passing on the service's push for a document it does not list. The writer drops a revision it already applied, so the push and the sync may both arrive. If the write fails, the file stays unrecorded and the next cycle writes it.
 
-**An upload** (`POST /v1/admin/oib/documents`, one PDF or a ZIP of PDFs) calls `oib_sync.store_and_request(name, bytes, doc_class)`: under the document's lock it stores the object, writes the row and the cache file, stores the file in the service and declares the document, then answers. A store that refuses the object fails the request, and nothing is declared for a file that was never kept; a file service that gives no answer fails it too, and the file stays, to be declared by the next cycle. Uploading the same bytes twice is one declaration.
+**An upload** (`POST /v1/admin/oib/documents`, one PDF or a ZIP of PDFs) calls `oib_sync.store_and_request(name, bytes, doc_class)`: under the document's lock it stores the file in the service, writes the row and declares the document, then answers. The row is written only after the service holds the bytes, so a file service that gives no answer fails the request and lists nothing. A service that keeps the file and then refuses the declaration fails the request too; the file stays listed, and the next cycle declares it. Uploading the same bytes twice is one declaration, and other bytes under a listed name are refused (`CorpusFileImmutable`, 409): delete the document first.
 
 **A fetched public text** (`POST /v1/public-sources/corpus-text`) is kept the same way, through `store_and_request`.
 
@@ -120,28 +119,32 @@ sync()
         request_ingestion(name)
           keyed_lock("oib-file:<name>")
           ├─ re-read the row; if current, or a document exists → nothing
-          └─ PUT /v1/files/{file id}?home=base_corpus, then PUT /v1/documents/{document id}
+          └─ PUT /v1/documents/{document id}
   returns {enqueued, ingested_recorded, failed, total}
 ```
 
-Run twice, the second cycle declares nothing: the document exists. A file service that gives no answer fails the cycle with its error, and the next cycle goes on where this one stopped. The wire names `enqueued` and `ingested_recorded` are from before the file service; they count declarations and recorded readings.
+Run twice, the second cycle declares nothing: the document exists. A cycle stores no bytes. A file the table lists and the service does not hold (`404 no_such_file` on the declaration) is logged as an error and counted in `failed`, and the cycle goes on with the other files; it is declared once the bytes are stored under its id. A file service that gives no answer fails the cycle with its error, and the next cycle goes on where this one stopped. The wire names `enqueued` and `ingested_recorded` are from before the file service; they count declarations and recorded readings.
 
 ---
 
-## The cache
+## Who reads a file's bytes
 
-`ensure_local(name)` is the one way to get a path: it looks the name up in the table, downloads the object if this process lacks the current bytes (to a temp file beside the target, verified against the row's sha256, then renamed into place), and returns the path. A file counts as present when its sha256 equals the row's; hashes are memoised by size and mtime, so the check is a `stat`.
+Every read goes to the file service as the organisation `platform`, for the file id the row gives (`FileRow.stored`, a `StoredFile`). A name the table does not list is not in the corpus; a listed file the service cannot serve is an error, never "not in the corpus".
 
-- A name the table does not list returns `None`, and any copy this process still holds is deleted: the table says what exists.
-- A listed file that cannot be fetched (the object is gone, the hash does not match) raises `CorpusStoreError`; a table that cannot be read raises too. Neither is "not in the corpus", and nothing is deleted on a guess.
+| Reader | What it asks for |
+|--------|------------------|
+| The chat tool `look` (`knowledge_layer.view_image`) | A whole page as the service's picture of it; a region from the PDF bytes, rendered in the tool. A file is looked at only when its release marks it for a country the turn may read |
+| `GET /v1/corpus/documents/{file_name}` for an office | The PDF bytes. It serves a file only to a reader of a country its release marked it with and answers 404 otherwise |
+| `GET /v1/admin/corpus/documents/{file_name}` for the platform operator | The PDF bytes of any listed file |
+| The corpus export `GET /v1/admin/oib/corpus.tar.gz` | The PDF bytes of every listed file. It fails rather than ship half a corpus |
 
-What calls it: the declaration of a file to the file service, the two PDF reads (`GET /v1/corpus/documents/{file_name}` for an office, which serves a file only to a reader of a country its release marked it with and answers 404 otherwise, and `GET /v1/admin/corpus/documents/{file_name}` for the platform operator, which serves any listed file; both 404 for a name the table does not list and 503 for a listed one the store cannot serve), the corpus export (`GET /v1/admin/oib/corpus.tar.gz`, which fails rather than ship half a corpus) and the chat tool `look`.
+Both PDF routes answer 404 for a name the table does not list and 503 for a listed one the file service does not serve.
 
 ---
 
 ## Deleting
 
-`DELETE /v1/admin/oib/documents/{file_name}` deletes. There is no exclusion list and no second kind of removal. It takes the document's lock, then, in this order, has the file service forget the document and the file (so a queued reading never runs and its passages go), removes the chunks and the `document_metadata` row here, the table row, the object (through the BFF) and this replica's cached file. A file service that gives no answer fails the request before anything here is removed, so the document stays listed and a retry finds it; the object goes after the row, so a failure there leaves an unreachable object that a later upload of the same name overwrites. A name only the index knows (chunks a half-finished delete left behind, a restored vector store) is cleared the same way; the status shows it as `removed`. Uploading the same file again adds it back.
+`DELETE /v1/admin/oib/documents/{file_name}` deletes. There is no exclusion list and no second kind of removal. It takes the document's lock, then, in this order, has the file service forget the document and the file (so a queued reading never runs, and its passages and bytes go), removes the chunks and the `document_metadata` row here, then the table row and its mark. A file service that gives no answer fails the request before anything here is removed, so the document stays listed and a retry finds it. A name only the index knows (chunks a half-finished delete left behind, a restored vector store) is cleared the same way; the status shows it as `removed`. Uploading the same file again adds it back.
 
 ---
 
@@ -167,7 +170,7 @@ The fields per file are `file_name`, `state`, `size_bytes`, `chunk_count`, `inge
 | Lock | Protects |
 |------|----------|
 | `keyed_lock("oib-sync")` | One sync cycle at a time, across replicas |
-| `keyed_lock("oib-file:<name>")` | The decision to declare **one** document, an upload's store plus its declaration, `mark_for_reingest` (so a document is declared wholly before a mark or wholly after it) and `remove_document`. Held for the two calls to the file service, never for a reading. Different documents stay fully concurrent |
+| `keyed_lock("oib-file:<name>")` | The decision to declare **one** document, an upload's store plus its declaration, `mark_for_reingest` (so a document is declared wholly before a mark or wholly after it) and `remove_document`. Held for the calls to the file service, never for a reading. Different documents stay fully concurrent |
 | `keyed_lock("learned:<document id>")` | One write of what the service learned about a document at a time, whether the push or the sync brings it |
 
 `keyed_lock` waits, in this process and, on Postgres, across replicas (a Postgres advisory lock); without Postgres only the process lock holds. The file service reads one document once at a time, whoever declares it.
@@ -184,11 +187,8 @@ The file service writes the `base_corpus` collection (`BASE_CORPUS_COLLECTION`) 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BASE_CORPUS_CACHE_DIR` | `/tmp/base-corpus` | This process's cache of corpus files. May be lost at any restart |
 | `SUMMARY_DB` | none | The knowledge database; holds `oib_corpus_files`. Required |
-| `FRONTEND_INTERNAL_URL`, `INTERNAL_API_TOKEN` | none | How the backend reaches the BFF to write and delete objects |
-| `FILES_URL`, `INTERNAL_API_TOKEN` | none | The file service that reads the corpus. Without it an upload and a sync cycle fail with an error |
-| `SEAWEED_ENDPOINT`, `SEAWEED_ACCESS_KEY`, `SEAWEED_SECRET_KEY`, `SEAWEED_BUCKET` | none, none, none, `grid-documents` | The read-only credential and bucket the backend downloads with |
+| `FILES_URL`, `INTERNAL_API_TOKEN` | none | The file service that stores and reads the corpus. Without it an upload, a sync cycle and every read of a corpus file fail with an error |
 | `QDRANT_URL` | none (required) | The Qdrant cluster every chunk is stored in |
 
 ---
@@ -218,10 +218,7 @@ apps/agent-host routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)  ·
        │
        ▼
 packages/agent/src/agent/oib_sync.py ──────────► packages/agent/src/agent/corpus_store.py
-       │                                  │ table: oib_corpus_files (SUMMARY_DB)
-       │                                  │ writes: BFF presigned URLs / delete
-       │                                  │ reads:  agent.common.seaweed_s3
-       │                                  └ cache:  BASE_CORPUS_CACHE_DIR
+       │                                  └ tables: oib_corpus_files, oib_corpus_marks (SUMMARY_DB)
        ├── agent.common.file_documents      (store the file, declare the document, read its state, forget both)
        │        └─► the file service (FILES_URL), which reads the file and writes the passages
        ├── knowledge_layer.learned          (writes what the service learned into document_metadata)

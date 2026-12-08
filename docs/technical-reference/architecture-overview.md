@@ -77,7 +77,7 @@ The agent runtime is extended with:
 | Agent-host worker | `apps/agent-host/` | Async job processing with SSE streaming |
 | Knowledge layer | `packages/knowledge-layer/` | LlamaIndex-backed RAG with Qdrant (ADR-0115) |
 | Custom auth utils | `packages/agent/src/agent/auth/` | JWT extraction, WorkOS token validation |
-| OIB sync | `packages/agent/src/agent/oib_sync.py`, `packages/agent/src/agent/corpus_store.py` | Base corpus in object storage + the `oib_corpus_files` table; stores and declares to the file service each file the index was not built from (SHA-256, corpus round); the file service reads it |
+| OIB sync | `packages/agent/src/agent/oib_sync.py`, `packages/agent/src/agent/corpus_store.py` | Base corpus in the file service + the `oib_corpus_files` table; declares to the file service each file the index was not built from (SHA-256, corpus round); the file service reads it |
 
 ### Data Flow
 
