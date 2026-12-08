@@ -73,6 +73,7 @@ backend:
   - 'apps/website/src/styles/brand/identity.json'
   - 'apps/workspace/app/api/internal/usage/route.ts'
   - 'apps/workspace/app/icon.svg'
+  - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
   - 'apps/workspace/bff/agent-api/backend-operations.ts'
   - 'apps/workspace/bff/agent-api/exposure.config.ts'
   - 'apps/workspace/bff/agent-api/mcp-config.ts'
