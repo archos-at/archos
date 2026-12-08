@@ -18,7 +18,8 @@ describe('useRegisterSite', () => {
   afterEach(cleanup)
 
   test('the stored address, resolved again, gives its authority and attribution', async () => {
-    const { result } = renderHook(() => useRegisterSite(client(site('at-bev:42', '2025-10-01')), stored))
+    const lookup = client(site('at-bev:42', '2025-10-01'))
+    const { result } = renderHook(() => useRegisterSite(lookup, stored))
     await waitFor(() => expect(result.current?.register.attribution).toBe('as of 2025-10-01'))
   })
 
