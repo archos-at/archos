@@ -99,6 +99,16 @@ tasks:
     cmds:
       - '{{.PY}} -m oib_retrieval.qdrant_parity.runner {{.CLI_ARGS}}'
 
+  be:eval:search:index:
+    desc: 'Build the search eval''s fixed index with the Python ingestion pipeline (downloads the manifest''s PDFs; NEEDS OPENROUTER_API_KEY and the Qdrant at SEARCH_EVAL_QDRANT_URL, default 127.0.0.1:56333)'
+    cmds:
+      - '{{.PY}} -m oib_retrieval.search_eval.index --fetch {{.CLI_ARGS}}'
+
+  be:eval:search:
+    desc: 'Search eval — recall@5/@10, MRR, empty results and stage latency of knowledge_search on the fixed index (retrieval mode is model-free once query embeddings are cached; -- --mode production adds the reranker and judges)'
+    cmds:
+      - '{{.PY}} -m oib_retrieval.search_eval.run {{.CLI_ARGS}}'
+
   be:eval:licensed:
     desc: 'Licensed-seam eval — answers from norm-like licensed tables, public / seam / off / unattested, with leak checks (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:

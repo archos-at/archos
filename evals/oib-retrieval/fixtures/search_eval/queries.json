@@ -1,0 +1,1515 @@
+{
+ "$comment": "The search eval's labelled queries. `source` is the Langfuse dev observation the query was sent in, or `modelled`. A result passage answers a `relevant` unit when it comes from one of the unit's files and every `match` pattern is found in its text (casefolded, soft hyphens and line-break hyphens removed). `task be:eval:search -- --check-labels` proves every unit is answerable from the fixed index.",
+ "queries": [
+  {
+   "id": "law-01",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 2023 5.1.1 Fluchtweg 40 m Rettungsweg Wohngebäude",
+   "args": {
+    "path": "/law/oib/oib-rl-2-2023-text-80c174ce27a0.pdf.md"
+   },
+   "source": "langfuse:b177e5a293a150259912e0381e2a943c/954eee3359c24346",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "40 m",
+      "gehweglänge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-02",
+   "category": "law_lookup",
+   "query": "OIB 2.3 2023 Feuerwehraufzug Angriffsebene 25 m 2.7.8 Ausnahmen Wohngebäude",
+   "args": {
+    "path": "/law/oib/oib-rl-2-3-2023-text-7e88e3f95ee1.pdf.md"
+   },
+   "source": "langfuse:b177e5a293a150259912e0381e2a943c/2ea32ba6c0994a8d",
+   "relevant": [
+    {
+     "file": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+     "match": [
+      "feuerwehraufz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-03",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 2023 Wohnungen Rauchwarnmelder Aufenthaltsräumen Gängen 8.2",
+   "args": {
+    "path": "/law/oib/oib-rl-2-2023-text-80c174ce27a0.pdf.md"
+   },
+   "source": "langfuse:b177e5a293a150259912e0381e2a943c/e76b269f6e224f93",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "rauchwarnmelder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-04",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2.2 2023 Geltungsbereich Garagen überdachte Stellplätze Parkdecks",
+   "args": {
+    "doc_class": "oib_guideline",
+    "title_contains": "OIB-Richtlinie 2.2",
+    "path": "/law/oib/"
+   },
+   "source": "langfuse:b177e5a293a150259912e0381e2a943c/c491f6e9e5d3440b",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2-2023-text-319b87677421.pdf",
+     "match": [
+      "garagen",
+      "überdachte[n]? stellpl"
+     ]
+    }
+   ],
+   "note": "Asks what the guideline covers: any passage naming garages and covered parking spaces counts."
+  },
+  {
+   "id": "law-05",
+   "category": "law_lookup",
+   "query": "Trennwände Trenndecken Wohnungen Nutzungseinheiten Treppenhaus Keller",
+   "args": {
+    "file_name": "oib-rl-2-2023-text-80c174ce27a0.pdf"
+   },
+   "source": "langfuse:a4516c07d8fe4c93b6edb530c7c1bef7/8d5a2e2d25ce4a7a",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "trennwänden? und trenndecken"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-06",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 1 Mai 2023 Tragfähigkeit Standsicherheit Eingriffe tragende Bauteile Öffnungen",
+   "args": {
+    "path": "/law/oib/"
+   },
+   "source": "langfuse:3e6111362b455cf8a8873b8e120bf4a8/c636c2ee81b942ca",
+   "relevant": [
+    {
+     "file": "oib-rl-1-leitfaden-2023-text-c57e87b2e686.pdf",
+     "match": [
+      "änderung des rechtmäßigen bestand|eingriff"
+     ]
+    }
+   ],
+   "note": "Interventions in an existing structure: the RL 1 Leitfaden 2023, 3.2 Änderung des rechtmäßigen Bestandes."
+  },
+  {
+   "id": "law-07",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 4 Mai 2023 Türen lichte Durchgangsbreite Wohnungen Innentüren barrierefrei 2.2",
+   "args": {
+    "path": "/law/oib/"
+   },
+   "source": "langfuse:3e6111362b455cf8a8873b8e120bf4a8/60892c50c4a242c1",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "türen",
+      "80 cm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-08",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 4 2023 stufenloser Zugang barrierefreie Gebäude Verbindung Geschoße vertikale Erschließung",
+   "source": "langfuse:eddf71a86794560a975026af038d8f21/33b90fa6ef40422e",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "stufenlos"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-09",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 3 Ausgabe Mai 2023 Punkt Raumhöhe lichte Raumhöhe Aufenthaltsräume Mindesthöhe Ausnahmen",
+   "source": "langfuse:58e07c01eae158428d3902f484868927/189e4f7b4c944244",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "raumhöhe",
+      "2,50 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-10",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 6 Ausgabe September 2025 Neubau Außenwand gegen Außenluft U-Wert maximal Tabelle 1 Anforderungen wärmeübertragende Bauteile",
+   "source": "langfuse:c0b04cd93fb2508b82685e5b0befd67c/97b308cf5c9544e6",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+     "match": [
+      "außenluft",
+      "0,35"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-11",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 4 Mai 2023 Aufzüge Personenaufzug Anzahl Geschosse barrierefrei Erschließung",
+   "source": "langfuse:121e5b85eede54f6b48345a7eb7e602d/d285f277a7b845f9",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "personenaufz",
+      "fluchtniveau"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-12",
+   "category": "law_lookup",
+   "query": "Tabelle 1a Anforderungen an den Feuerwiderstand tragende Wände Gebäudeklasse 4 2023",
+   "source": "langfuse:a2bc92b001a15c2396b598e2a45020b4/c315477a472c4100",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "tabelle 1b",
+      "feuerwiderstand"
+     ]
+    }
+   ],
+   "note": "The agent names Tabelle 1a; the fire-resistance table is 1b (1a is Brandverhalten)."
+  },
+  {
+   "id": "law-13",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Mai 2023 Leitungsdurchführungen Abschottung brandabschnittsbildende Wände Decken Installationen",
+   "source": "langfuse:8a59f94934a15007a73e70ae3d542b57/bf8b6f1d4cd448e9",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "schächte|leitungen|durchführ",
+      "abschott|feuerwiderstand|trennw"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-14",
+   "category": "law_lookup",
+   "query": "Leitungsdurchführungen",
+   "source": "langfuse:8a59f94934a15007a73e70ae3d542b57/527e25ce15bf456a",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "schächte|leitungen|durchführ",
+      "abschott|feuerwiderstand|trennw"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-15",
+   "category": "law_lookup",
+   "query": "OIB-Richtlinie 2 Brandschutz Ausgabe April 2019",
+   "source": "langfuse:cd4ac18c379e5fcfbfe77cee52566758/c069d55ac5494145",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2019-text-4a5eab72c567.pdf",
+     "match": []
+    }
+   ],
+   "note": "Finds the document; any passage of the 2019 edition counts."
+  },
+  {
+   "id": "law-16",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Ausgabe Mai 2023 Gebäudeklasse 5 Fluchtniveau sechs oberirdische Geschosse Gebäudeklasse 4",
+   "source": "langfuse:bcae15888de65a50845dee5c23fc2edb/61671542900740b5",
+   "relevant": [
+    {
+     "file": [
+      "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf"
+     ],
+     "match": [
+      "gebäudeklasse 5"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-17",
+   "category": "law_lookup",
+   "query": "Rampenneigung barrierefreie Rampe",
+   "source": "langfuse:403c0ad73edc5f9ea45c1738d83ef83d/e79cda04a84a478c",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "längsgefälle",
+      "10 %"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-18",
+   "category": "law_lookup",
+   "query": "ÖNORM B 1600 Rampenneigung Rampen Neigung Steigung Prozent",
+   "source": "langfuse:403c0ad73edc5f9ea45c1738d83ef83d/6a9698f6664e4f8a",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "längsgefälle",
+      "10 %"
+     ]
+    }
+   ],
+   "note": "B 1600 itself is not in the corpus; OIB-RL 4 2.2 states the gradient."
+  },
+  {
+   "id": "law-19",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 3 Mai 2023 Lüftung Sanitärräume Badezimmer mechanische Lüftung Fenster Ventilator",
+   "source": "langfuse:2ed3734919a2567e894d373719831daa/9d8ad739c0474202",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "lüft",
+      "sanitär|bäder|toilett|aufenthaltsr"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-20",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 6 Ausgabe September 2025 Punkt 4.5.4 Einzelmaßnahmen 24 Prozent",
+   "source": "langfuse:dbe5dc20a08e5bbf9200907fb51ddd6d/08ad7addc2d54015",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+     "match": [
+      "einzelmaßnahmen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-21",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 6 Ausgabe April 2019 Punkt 4.5 Einzelmaßnahmen 18 Prozent 24 Prozent",
+   "source": "langfuse:dbe5dc20a08e5bbf9200907fb51ddd6d/34abf13f1fd84fd1",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2019-text-728cba346629.pdf",
+     "match": [
+      "einzelmaßnahmen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-22",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 6 Ausgabe März 2015 Tabelle U-Wert Höchstwerte Außenwände Dach Fenster Wärmedurchgangskoeffizient",
+   "source": "langfuse:9480343f0c045ceb85ce219635bf45f0/76a0b551e48f48a3",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2015-text-e7e0e19b89e4.pdf",
+     "match": [
+      "außenluft",
+      "0,35"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-23",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Mai 2023 Bauvorhaben im Bestand Zubau Punkt 12",
+   "source": "langfuse:8808f2ab42aa5eb685ca9131ca397c09/7ef014a2b8ca4d33",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "bestand",
+      "bauführung|zubau|änderung"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-24",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Mai 2023 Außenwand Fassade Brandüberschlag Deckenanschluss Holz",
+   "source": "langfuse:b723df3c1b225c45ab0f0cf2c38c3ce2/da2c5e209b934deb",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "fassade"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-25",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 3 Mai 2023 Feuchtigkeit Niederschlagswasser Bauwerk Abdichtung Schutz",
+   "source": "langfuse:b723df3c1b225c45ab0f0cf2c38c3ce2/f4a14e03df824036",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "niederschlagsw"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-26",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Mai 2023 3.1 Brandabschnitt Brutto-Grundfläche 1200 m2 Geschosse Gebäudeklasse 5",
+   "source": "langfuse:776beb98e6d953f9a2a010c4d85eae9f/8df3f75d07e74f02",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "1\\.200 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-27",
+   "category": "law_lookup",
+   "query": "Begriffsbestimmungen Fluchtniveau Höhendifferenz Fußboden Aufenthaltsraum Geländeniveau Ausgang",
+   "source": "langfuse:2bbdabf2b074537eb0e7f75765ca79fc/2826e2d483164f63",
+   "relevant": [
+    {
+     "file": [
+      "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf"
+     ],
+     "match": [
+      "fluchtniveau",
+      "höhendifferenz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-28",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2.3 2023 Geltungsbereich Fluchtniveau 22 m Anforderungen",
+   "args": {
+    "path": "/law/oib/"
+   },
+   "source": "langfuse:b177e5a293a150259912e0381e2a943c/1846a668f23f4260",
+   "relevant": [
+    {
+     "file": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+     "match": [
+      "22 m"
+     ]
+    }
+   ],
+   "note": "Asks what OIB-RL 2.3 covers, which is its title (buildings with an escape level above 22 m); every passage carries the title, so any passage of the 2023 edition counts: a document-level label."
+  },
+  {
+   "id": "law-29",
+   "category": "law_lookup",
+   "query": "OIB Richtlinie 2 Mai 2023 Tabelle 1b tragende Wände Gebäudeklasse 4 R 90 REI 90 oberirdische Geschosse",
+   "source": "langfuse:6b58ccf5ee455cfb9ba499cb48a846c0/6ac92b4ea12c4801",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "tabelle 1b",
+      "tragende"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "law-30",
+   "category": "law_lookup",
+   "query": "Gebäudeklasse 5 Fluchtniveau 22 m Gebäudeklasse 4 11 m Begriffsbestimmungen Ausgabe Mai 2023",
+   "source": "langfuse:ff80b12cd27858b689474668611a17a3/00e85d2466484438",
+   "relevant": [
+    {
+     "file": [
+      "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf"
+     ],
+     "match": [
+      "gebäudeklasse 4",
+      "vier oberirdischen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-01a",
+   "category": "everyday_vs_terms",
+   "query": "Wie weit darf es von der Wohnungstür bis zum Stiegenhaus höchstens sein?",
+   "source": "modelled",
+   "pair": "ev-01",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "40 m",
+      "gehweglänge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-01b",
+   "category": "everyday_vs_terms",
+   "query": "Fluchtweg höchstens 40 m Gehweglänge Treppenhaus",
+   "source": "modelled",
+   "pair": "ev-01",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "40 m",
+      "gehweglänge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-02a",
+   "category": "everyday_vs_terms",
+   "query": "Wie hoch muss ein Geländer am Balkon sein?",
+   "source": "modelled",
+   "pair": "ev-02",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "absturzsicherung",
+      "1,00 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-02b",
+   "category": "everyday_vs_terms",
+   "query": "Absturzsicherung Höhe mindestens 1,00 m",
+   "source": "modelled",
+   "pair": "ev-02",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "absturzsicherung",
+      "1,00 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-03a",
+   "category": "everyday_vs_terms",
+   "query": "Wie steil darf eine Rollstuhlrampe sein?",
+   "source": "modelled",
+   "pair": "ev-03",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "längsgefälle",
+      "10 %"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-03b",
+   "category": "everyday_vs_terms",
+   "query": "Rampen Längsgefälle höchstens 10 %",
+   "source": "modelled",
+   "pair": "ev-03",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "längsgefälle",
+      "10 %"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-04a",
+   "category": "everyday_vs_terms",
+   "query": "Wie breit muss eine Tür sein, damit ein Rollstuhl durchpasst?",
+   "source": "modelled",
+   "pair": "ev-04",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "türen",
+      "80 cm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-04b",
+   "category": "everyday_vs_terms",
+   "query": "barrierefreie Türen lichte Durchgangsbreite mindestens 80 cm",
+   "source": "modelled",
+   "pair": "ev-04",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "türen",
+      "80 cm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-05a",
+   "category": "everyday_vs_terms",
+   "query": "Wie hoch muss ein Wohnzimmer mindestens sein?",
+   "source": "modelled",
+   "pair": "ev-05",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "raumhöhe",
+      "2,50 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-05b",
+   "category": "everyday_vs_terms",
+   "query": "lichte Raumhöhe Aufenthaltsräume mindestens 2,50 m",
+   "source": "modelled",
+   "pair": "ev-05",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "raumhöhe",
+      "2,50 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-06a",
+   "category": "everyday_vs_terms",
+   "query": "Wie gut muss eine neue Außenwand gedämmt sein?",
+   "source": "modelled",
+   "pair": "ev-06",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+     "match": [
+      "außenluft",
+      "0,35"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-06b",
+   "category": "everyday_vs_terms",
+   "query": "U-Wert Wände gegen Außenluft höchstens 0,35 W/m²K",
+   "source": "modelled",
+   "pair": "ev-06",
+   "relevant": [
+    {
+     "file": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+     "match": [
+      "außenluft",
+      "0,35"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-07a",
+   "category": "everyday_vs_terms",
+   "query": "Ab wie vielen Stockwerken braucht ein Haus einen Lift?",
+   "source": "modelled",
+   "pair": "ev-07",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "personenaufz",
+      "fluchtniveau"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-07b",
+   "category": "everyday_vs_terms",
+   "query": "Personenaufzug erforderlich Fluchtniveau mehr als 22 m",
+   "source": "modelled",
+   "pair": "ev-07",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "personenaufz",
+      "fluchtniveau"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-08a",
+   "category": "everyday_vs_terms",
+   "query": "Muss in jeder Wohnung ein Rauchmelder hängen?",
+   "source": "modelled",
+   "pair": "ev-08",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "rauchwarnmelder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-08b",
+   "category": "everyday_vs_terms",
+   "query": "Rauchwarnmelder in Aufenthaltsräumen von Wohnungen",
+   "source": "modelled",
+   "pair": "ev-08",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "rauchwarnmelder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-09a",
+   "category": "everyday_vs_terms",
+   "query": "Wie viel Lärm vom Nachbarn oben darf durch die Decke kommen?",
+   "source": "modelled",
+   "pair": "ev-09",
+   "relevant": [
+    {
+     "file": "oib-rl-5-2023-text-fb6f12acd064.pdf",
+     "match": [
+      "trittschall",
+      "l.?nt,w"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-09b",
+   "category": "everyday_vs_terms",
+   "query": "bewerteter Standard-Trittschallpegel L'nT,w Anforderungen",
+   "source": "modelled",
+   "pair": "ev-09",
+   "relevant": [
+    {
+     "file": "oib-rl-5-2023-text-fb6f12acd064.pdf",
+     "match": [
+      "trittschall",
+      "l.?nt,w"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-10a",
+   "category": "everyday_vs_terms",
+   "query": "Wie viele Stockwerke darf ein Haus der Klasse 4 haben?",
+   "source": "modelled",
+   "pair": "ev-10",
+   "relevant": [
+    {
+     "file": [
+      "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf"
+     ],
+     "match": [
+      "gebäudeklasse 4",
+      "vier oberirdischen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-10b",
+   "category": "everyday_vs_terms",
+   "query": "Gebäudeklasse 4 nicht mehr als vier oberirdische Geschoße Fluchtniveau",
+   "source": "modelled",
+   "pair": "ev-10",
+   "relevant": [
+    {
+     "file": [
+      "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf"
+     ],
+     "match": [
+      "gebäudeklasse 4",
+      "vier oberirdischen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-11a",
+   "category": "everyday_vs_terms",
+   "query": "Was gilt beim Brandschutz, wenn Kabel und Rohre durch eine Wand gehen?",
+   "source": "modelled",
+   "pair": "ev-11",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "schächte|leitungen|durchführ",
+      "abschott|feuerwiderstand|trennw"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-11b",
+   "category": "everyday_vs_terms",
+   "query": "Abschottung Leitungsdurchführungen Schächte Feuerwiderstand",
+   "source": "modelled",
+   "pair": "ev-11",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "schächte|leitungen|durchführ",
+      "abschott|feuerwiderstand|trennw"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-12a",
+   "category": "everyday_vs_terms",
+   "query": "Wie groß darf ein Brandabschnitt in einem Bürohaus sein?",
+   "source": "modelled",
+   "pair": "ev-12",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "1\\.200 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-12b",
+   "category": "everyday_vs_terms",
+   "query": "Brandabschnitt Netto-Grundfläche 1.200 m²",
+   "source": "modelled",
+   "pair": "ev-12",
+   "relevant": [
+    {
+     "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+     "match": [
+      "1\\.200 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-13a",
+   "category": "everyday_vs_terms",
+   "query": "Braucht ein Hochhaus einen eigenen Lift für die Feuerwehr?",
+   "source": "modelled",
+   "pair": "ev-13",
+   "relevant": [
+    {
+     "file": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+     "match": [
+      "feuerwehraufz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-13b",
+   "category": "everyday_vs_terms",
+   "query": "Feuerwehraufzug eigener Schacht REI 90",
+   "source": "modelled",
+   "pair": "ev-13",
+   "relevant": [
+    {
+     "file": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+     "match": [
+      "feuerwehraufz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-14a",
+   "category": "everyday_vs_terms",
+   "query": "Wie wird eine Tiefgarage entlüftet, damit sich keine Abgase sammeln?",
+   "source": "modelled",
+   "pair": "ev-14",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "lüftung von garagen|garagen sind natürlich oder mechanisch"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-14b",
+   "category": "everyday_vs_terms",
+   "query": "Lüftung von Garagen Kohlenstoffmonoxid 60 ppm",
+   "source": "modelled",
+   "pair": "ev-14",
+   "relevant": [
+    {
+     "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+     "match": [
+      "lüftung von garagen|garagen sind natürlich oder mechanisch"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-15a",
+   "category": "everyday_vs_terms",
+   "query": "Wie hoch und tief dürfen Treppenstufen sein?",
+   "source": "modelled",
+   "pair": "ev-15",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "stufenhöhe",
+      "stufenauftritt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ev-15b",
+   "category": "everyday_vs_terms",
+   "query": "Tabelle 3 Stufenhöhe und Stufenauftritt Haupttreppen",
+   "source": "modelled",
+   "pair": "ev-15",
+   "relevant": [
+    {
+     "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+     "match": [
+      "stufenhöhe",
+      "stufenauftritt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-01",
+   "category": "project_files",
+   "query": "Wie viele Wohneinheiten hat Bauteil D?",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "baubeschreibung-berlin.pdf",
+     "match": [
+      "363 wohneinheiten"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-02",
+   "category": "project_files",
+   "query": "Baubeschreibung Gebäudeklasse Höhe letztes Geschoss über 22 m",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "baubeschreibung-berlin.pdf",
+     "match": [
+      "gebäudeklasse 5"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-03",
+   "category": "project_files",
+   "query": "Baubeschreibung Lärmschutz Wintergärten Kastenfenster Lüftung Wohnungen",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "baubeschreibung-berlin.pdf",
+     "match": [
+      "kastenfenster"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-04",
+   "category": "project_files",
+   "query": "Raumprogramm Grundschule Mensa Fläche",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "raumprogramm-berlin.pdf",
+     "match": [
+      "mensa"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-05",
+   "category": "project_files",
+   "query": "Wie viele Lehrkräfte sieht das Musterraumprogramm vor?",
+   "args": {
+    "shelf": "project"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "raumprogramm-berlin.pdf",
+     "match": [
+      "lehrkräfte"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-06",
+   "category": "project_files",
+   "query": "Teilungsraum groß Fläche Anzahl",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "raumprogramm-berlin.pdf",
+     "match": [
+      "teilungsraum groß"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-07",
+   "category": "project_files",
+   "query": "Nutzungscode Werkstatt Holz Kunststoff",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "raumkatalog-sachsen.pdf",
+     "match": [
+      "werkstatt holz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-08",
+   "category": "project_files",
+   "query": "Brandschutzkonzept Gebäude 3 Abweichungen Erleichterungen Kompensation",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "brandschutz-hsd.pdf",
+     "match": [
+      "abweichung"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-09",
+   "category": "project_files",
+   "query": "Geschossdecken F90 Bauordnung NRW",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "brandschutz-hsd.pdf",
+     "match": [
+      "f ?90"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-10",
+   "category": "project_files",
+   "query": "Brandwandabstände über 40 m",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "brandschutz-hsd.pdf",
+     "match": [
+      "brandwand"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-11",
+   "category": "project_files",
+   "query": "Leistungsverzeichnis Absperrschranke Anforderungen",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "lv-swm.pdf",
+     "match": [
+      "absperrschranke"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-12",
+   "category": "project_files",
+   "query": "Absperrung mit Leitbake für einen Tag",
+   "args": {
+    "shelf": "project"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "lv-swm.pdf",
+     "match": [
+      "leitbake"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-13",
+   "category": "project_files",
+   "query": "Welche Unterlagen gehören zum Bauantrag? Freiflächengestaltungsplan",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-bauvorlagen-muenchen.pdf",
+     "match": [
+      "freiflächengestaltungsplan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "proj-14",
+   "category": "project_files",
+   "query": "baulicher vorbeugender abwehrender Brandschutz Übersicht",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "brandschutz-tuev.pdf",
+     "match": [
+      "abwehrender"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-01",
+   "category": "plans_drawings",
+   "query": "Fläche WC Hermannschule",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-schule-muenster.pdf",
+     "match": [
+      "\\bwc\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-02",
+   "category": "plans_drawings",
+   "query": "Wo liegt der Speisesaal der Hermannschule?",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-schule-muenster.pdf",
+     "match": [
+      "speisesaal"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-03",
+   "category": "plans_drawings",
+   "query": "Wie groß ist das Büro der Hortleitung?",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-hort-trebbin.pdf",
+     "match": [
+      "hortleitung"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-04",
+   "category": "plans_drawings",
+   "query": "Hortneubau Gartenkinder Garderobenhaken",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-hort-trebbin.pdf",
+     "match": [
+      "garderobe"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-05",
+   "category": "plans_drawings",
+   "query": "Kindergarten Bernhäusle Fassade Holz",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-kita-heilbronn.pdf",
+     "match": [
+      "holz"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-06",
+   "category": "plans_drawings",
+   "query": "Gruppenraum U3 Grundriss Kindergarten",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-kita-heilbronn.pdf",
+     "match": [
+      "gruppenraum"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-07",
+   "category": "plans_drawings",
+   "query": "Kindergarten Maltesterstraße Lageplan Maßstab",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-kita-muenster.pdf",
+     "match": [
+      "lageplan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-08",
+   "category": "plans_drawings",
+   "query": "Kindergarten Münster Hiltrup Schnitte",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "plan-kita-muenster.pdf",
+     "match": [
+      "schnitt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-09",
+   "category": "plans_drawings",
+   "query": "Bebauungsplan Am Rathaus Dachneigung",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "bplan-harsum.pdf",
+     "match": [
+      "dachneigung"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-10",
+   "category": "plans_drawings",
+   "query": "Biogasanlage Scheeßel zulässige Höhe der baulichen Anlagen",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "bplan-scheessel.pdf",
+     "match": [
+      "52,26"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-11",
+   "category": "plans_drawings",
+   "query": "Wie hoch darf in Bredenbek gebaut werden?",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "bplan-bredenbek.pdf",
+     "match": [
+      "8,50 m"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plan-12",
+   "category": "plans_drawings",
+   "query": "Sind im Bebauungsplan Ferienwohnungen zulässig?",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "modelled",
+   "relevant": [
+    {
+     "file": "bplan-bredenbek.pdf",
+     "match": [
+      "dauerwohnungen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "none-01",
+   "category": "no_answer",
+   "query": "Kolibri",
+   "source": "langfuse:b3e887e7bc5b4b2cb9f19219a1aef1ac/c27951aaef124f12",
+   "relevant": []
+  },
+  {
+   "id": "none-02",
+   "category": "no_answer",
+   "query": "Kolibri-Check Solibri Modellprüfung Projekt Prüfergebnis",
+   "source": "langfuse:b3e887e7bc5b4b2cb9f19219a1aef1ac/ce9a4d2194fb4841",
+   "relevant": []
+  },
+  {
+   "id": "none-03",
+   "category": "no_answer",
+   "query": "Kaiserstraße 43 Brandschutz Fluchtweg Brandabschnitt Feuerwiderstand",
+   "args": {
+    "match": "meaning",
+    "stemmed": false,
+    "shelf": "project"
+   },
+   "source": "langfuse:a4516c07d8fe4c93b6edb530c7c1bef7/c4327322a05c4d53",
+   "relevant": []
+  },
+  {
+   "id": "none-04",
+   "category": "no_answer",
+   "query": "§ 63 Bauordnung für Wien Einreichunterlagen lit i j k l Baubewilligungsverfahren",
+   "source": "langfuse:6490ac3fdbc0595f935d38c8cf0fc013/deff6efe16624988",
+   "relevant": []
+  },
+  {
+   "id": "none-05",
+   "category": "no_answer",
+   "query": "Meine Checkliste Einreichung Wien Energieausweis HWB Wert unter 25 kWh",
+   "args": {
+    "title_contains": "Meine Checkliste Einreichung Wien"
+   },
+   "source": "langfuse:e5340f67c517594895e3f783af4f30e9/2252d9920dc3420a",
+   "relevant": []
+  },
+  {
+   "id": "none-06",
+   "category": "no_answer",
+   "query": "Bettenzählung Hotel Zimmer Zimmertyp Betten 101 304",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "langfuse:ba796886569e52f6b86f555498bb5bf2/4f3f937eb23747b3",
+   "relevant": []
+  },
+  {
+   "id": "none-07",
+   "category": "no_answer",
+   "query": "Salzburger Bautechnikverordnung § 1 Mai 2023 März 2015 OIB Richtlinien Anlage 1",
+   "source": "langfuse:9d6c075ba4bd54b39c1efb57db8142cc/d97fa231d1d243fe",
+   "relevant": []
+  },
+  {
+   "id": "none-08",
+   "category": "no_answer",
+   "query": "Baubeschreibung Haus Lindenhof Fenster Uw U-Wert Wärmedurchgangskoeffizient",
+   "args": {
+    "group_by": "document"
+   },
+   "source": "langfuse:96feace6df225009b8ecf644a571f55f/a72932e0d67d4cb4",
+   "relevant": []
+  },
+  {
+   "id": "none-09",
+   "category": "no_answer",
+   "query": "Leitfaden Stellplätze pro Wohnung Stellplatzbedarf Wohneinheit Pflichtstellplätze",
+   "args": {
+    "group_by": "document"
+   },
+   "source": "langfuse:c5d1d010c6445c4a9ae57225af0e4c69/a8759f192b6c48ba",
+   "relevant": []
+  },
+  {
+   "id": "none-10",
+   "category": "no_answer",
+   "query": "Testgasse Haus A Turm Haus B Hofhaus Geschoße Fluchtniveau Brutto-Grundfläche Wohnungen",
+   "args": {
+    "path": "/project/"
+   },
+   "source": "langfuse:3ee62617a1865ff580c472f90e273509/2bf6e0f2f2694444",
+   "relevant": []
+  },
+  {
+   "id": "none-11",
+   "category": "no_answer",
+   "query": "Einkommensteuer Absetzbarkeit Handwerkerleistungen",
+   "source": "modelled",
+   "relevant": []
+  },
+  {
+   "id": "none-12",
+   "category": "no_answer",
+   "query": "Garagenverordnung Bayern Stellplatzbreite 2,30 m",
+   "source": "modelled",
+   "relevant": []
+  },
+  {
+   "id": "none-13",
+   "category": "no_answer",
+   "query": "Wie lange dauert die Lieferung der Fenster für die Baustelle?",
+   "args": {
+    "shelf": "project"
+   },
+   "source": "modelled",
+   "relevant": []
+  }
+ ]
+}

@@ -1,0 +1,966 @@
+{
+  "$comment": "The fixed index of the search eval. base: dev's base_corpus as platform-knowledge-base-get listed it (69 files, 5942 chunks, ingested 2026-11-12 by the Python pipeline); each PDF is the publisher's, matched to dev's by sha256. A file with url null was not found on oib.or.at and is left out; it is on the exclude list, so retrieval would never return it. project: public German project documents and plans, the stand-in for a project shelf. `mark` is the country, edition and release dev's platform-knowledge-text-list holds for the file; a marked file is chunked by Punkt, as on dev. Each base row carries dev's display title, and each file dev's base listing (platform-knowledge-base-get) gives a country carries it in its mark: the aenderungen files are AT without an edition, so they stay section-chunked as on dev.",
+  "dev_snapshot": "2026-12-08",
+  "dev_total_chunks": 5942,
+  "dev_retrieval_settings": {
+    "$comment": "platform-retrieval-settings-get on dev, 2026-12-08: the fleet-wide overrides knowledge_search reads at query time",
+    "knowledge.top_k": 25,
+    "knowledge.max_chunks_per_document": 10,
+    "knowledge.relevance_floor_pct": 0
+  },
+  "base": [
+    {
+      "file": "aenderungen_oib-rl_1_ausgabe_mai_2023.pdf",
+      "sha256": "bd40bf3c2ed7047399347528409d775327f91f55347a340f2e0f4744de931383",
+      "dev_chunks": 15,
+      "doc_class": "oib_amendment",
+      "url": null,
+      "display_title": "Änderungen zu OIB-Richtlinie 1, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_1_leitfaden_ausgabe_mai_2023.pdf",
+      "sha256": "5d127e0e4da75b0018eac90226b95fe34cb2e21273f65775d78853a4d99b2a21",
+      "dev_chunks": 68,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/aenderungen_oib-rl_1_leitfaden_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 1 – Leitfaden, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "sha256": "c61c8bd02d6a02da5934d8ee57a553167c294c759f1855b5677836b76b7873f5",
+      "dev_chunks": 93,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_2.2_ausgabe_mai_2023.pdf",
+      "sha256": "5f0e50c9575f91655a99616a06b9978204aa70559c066c6add6634038a93a307",
+      "dev_chunks": 105,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "sha256": "d801df3c637c6a25a97df1a5e9b9079d2eecf3e1f4cf800ef5b23d365139d4bd",
+      "dev_chunks": 118,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 2.3, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+      "sha256": "98821199bec0b0f57112a3b8bca01108fd491f348f6ec13c626dd351cab2acd5",
+      "dev_chunks": 248,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf",
+      "sha256": "4349fe9ee3879be49e75f48c41117c9fb375a63316c08319070cbc0576c92bd8",
+      "dev_chunks": 39,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 2 – Leitfaden, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_3_ausgabe_mai_2023.pdf",
+      "sha256": "0b7276fea5128821d65361a13704890575f63c741ccb64b9a1da3a563c1b9f5f",
+      "dev_chunks": 120,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_3_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 3, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf",
+      "sha256": "1a688f048bea51cb5daa885075637ab90e2f91019b53606f17ff8d7be8ae330c",
+      "dev_chunks": 151,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_4_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 4, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_5_ausgabe_mai_2023.pdf",
+      "sha256": "89b62062a337f7d64a8682b77aa63f8049089523f28938a1260a38b4c0567332",
+      "dev_chunks": 66,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/aenderungen_oib-rl_5_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 5, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf",
+      "sha256": "f0da757fcf7eef2906297a4266f6a80910ef453d388408e609b3a51c8a2ae9da",
+      "dev_chunks": 74,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 6 – Leitfaden, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_6_ausgabe_mai_2023.pdf",
+      "sha256": "5867ffdfa7250f35d46b7b55df92de60aff6205618baf4a7ce0982a1b926284e",
+      "dev_chunks": 98,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_6_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie 6, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf",
+      "sha256": "c37dbd9ba497633ea0991499a7b001e8e10ebfa88ee8e834f3d6af0879b3063b",
+      "dev_chunks": 28,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie Begriffsbestimmungen, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_zitierte_normen_und_sonstige_technische_regelwerke_ausgabe_mai_2023.pdf",
+      "sha256": "b215e6897de5f78d29e3e338f01b0683a541d005ab08cc9a5743cb16ed32e050",
+      "dev_chunks": 14,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/zitierte-normen-und-sonstige-technische-regelwerke-aenderungen-gegenueber-2019.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie – Zitierte Normen und sonstige technische Regelwerke, Ausgabe Mai 2023",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "aenderungen_oib-rl_zitierte_normen_und_sonstige_technische_regelwerke_ausgabe_mai_2023_rev.1.pdf",
+      "sha256": "8f7f0f09dff147e0979b79bd1591f4138fb1dd6394285f15610d106f18a5c6d4",
+      "dev_chunks": 15,
+      "doc_class": "oib_amendment",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/zitierte-normen-und-sonstige-technische-regelwerke-aenderungen-gegenueber-2019-rev.-1.pdf",
+      "display_title": "Änderungen zu OIB-Richtlinie – Zitierte Normen und sonstige technische Regelwerke, Ausgabe Mai 2023, Rev. 1",
+      "mark": {
+        "country_id": "AT"
+      }
+    },
+    {
+      "file": "oib-begriffsbestimmungen-2019-text-883955666f89.pdf",
+      "sha256": "883955666f895c70343036e795001ca22fb27f6efe938dd74657420b03e40b3d",
+      "dev_chunks": 159,
+      "doc_class": "oib_definitions",
+      "url": "https://www.oib.or.at/wp-content/uploads/begriffsbestimmungen-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-begriffsbestimmungen-2019",
+        "released": true
+      },
+      "display_title": "Begriffsbestimmungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-begriffsbestimmungen-2023-text-31064066a874.pdf",
+      "sha256": "31064066a874963aeb264f57b9cf604bbe20935301d24ae764a93c252cfeae21",
+      "dev_chunks": 157,
+      "doc_class": "oib_definitions",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-begriffsbestimmungen-2023",
+        "released": true
+      },
+      "display_title": "Begriffsbestimmungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-begriffsbestimmungen-2025-text-f413c0d993b2.pdf",
+      "sha256": "f413c0d993b2343ab493eb6ea548b4d63a7890d80a83caf94270f1960f3c3b2a",
+      "dev_chunks": 164,
+      "doc_class": "oib_definitions",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_begriffsbestimmungen_ausgabe_september_2025.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-begriffsbestimmungen-2025",
+        "released": true
+      },
+      "display_title": "Begriffsbestimmungen, Ausgabe September 2025"
+    },
+    {
+      "file": "oib-rl-1-2019-text-74ade114877f.pdf",
+      "sha256": "74ade114877fe4481f53c202dcea3e47f515aff3e6d62d0f74b95722aecea538",
+      "dev_chunks": 16,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinie_1_12.04.19_0.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-1-2023-text-ce3ec90728b2.pdf",
+      "sha256": "ce3ec90728b269fe95550836fd316ddb2e64844abb26f758ae1060d271a00904",
+      "dev_chunks": 15,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_1_ausgabe_mai_2023_0-2.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-1-erlaeuterungen-2019-text-cf13258acf47.pdf",
+      "sha256": "cf13258acf47304cba06d237c0c2b2645b9baffbd0e8b5f70bb4a3bc21045ad0",
+      "dev_chunks": 20,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-1-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-1-erlaeuterungen-2023-text-11e9e79f52ec.pdf",
+      "sha256": "11e9e79f52ec896ea2e820e4827edc1e52225fa5161fdaa20a062c209bfc24b6",
+      "dev_chunks": 21,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuterungen_oib-rl_1_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-1-leitfaden-2019-text-da24682b8db5.pdf",
+      "sha256": "da24682b8db565789adfc277239dff44fa59ba87c2a356c19da77a310d4aa825",
+      "dev_chunks": 57,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/leitfaden-festlegung-der-tragfaehigkeit-und-gebrauchstauglichkeit-von-bestehenden-tragwerken-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-leitfaden-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1 - Leitfaden, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-1-leitfaden-2023-text-c57e87b2e686.pdf",
+      "sha256": "c57e87b2e686e699f723f8e443502fc51740f3520fa1c90b660d97b6d166d8b6",
+      "dev_chunks": 68,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_1_leitfaden_ausgabe_mai_2023_0.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-1-leitfaden-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 1 - Leitfaden, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-1-2019-text-66f337515389.pdf",
+      "sha256": "66f337515389190aa21bbe9f8aa52c5dbc329b270d1fcef1dd51710db8fc77d2",
+      "dev_chunks": 86,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-2.1-brandschutz-bei-betriebsbauten-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-1-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.1, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-1-2023-text-5d18b01a22e0.pdf",
+      "sha256": "5d18b01a22e04398aced32b7d8bfa3a3eafbced28a44798c81656c5d68043dfb",
+      "dev_chunks": 93,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-1-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-1-erlaeuterungen-2019-text-ab89f2626c18.pdf",
+      "sha256": "ab89f2626c181f5a15dce0797a5e1bd1e5476889ef5664657272c419611680d6",
+      "dev_chunks": 58,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-2.1-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-1-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.1 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-1-erlaeuterungen-2023-text-00eb943f22e0.pdf",
+      "sha256": "00eb943f22e0cc95c24d07d6614887307c4b74c034c91e9df835d1f7d4f8e16f",
+      "dev_chunks": 57,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-1-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.1 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-2-2019-text-d78f1e30ce50.pdf",
+      "sha256": "d78f1e30ce5054c587a27b721cb89251053803c215330ab2964166d6051561a7",
+      "dev_chunks": 80,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-2.2-brandschutz-bei-garagen-ueberdachten-stellplaetzen-und-parkdecks-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.2, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-2-2023-text-319b87677421.pdf",
+      "sha256": "319b8767742123a4c6e99e465261b60679f320ac4a2a5124493d3bb058d1df3e",
+      "dev_chunks": 97,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-2-erlaeuterungen-2019-text-25d5c7a2d226.pdf",
+      "sha256": "25d5c7a2d226d6061f2ef4d3252ee19bf798c3a9c19fd2ec12ef0773462b8515",
+      "dev_chunks": 65,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-2.2-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.2 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-2-erlaeuterungen-2023-text-f92e5f0b7da3.pdf",
+      "sha256": "f92e5f0b7da30328bf886b0279da38cb495ff9e9f945408747e83d7933d1a9b4",
+      "dev_chunks": 67,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.2 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-2019-text-4a5eab72c567.pdf",
+      "sha256": "4a5eab72c5675b24e30313b06e6cc3cc22faa98210b17f0d53b06d7fed9f1beb",
+      "dev_chunks": 240,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-2-brandschutz-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+      "sha256": "80c174ce27a0332aeb5850eaebbf99445382e098b55b8b252ead7ba72588ea33",
+      "dev_chunks": 248,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_2_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-3-2019-text-b86ff3663949.pdf",
+      "sha256": "b86ff36639499f669f78578f1a2bcb4fe3dd903e5a4f98218d83f13ae67bf196",
+      "dev_chunks": 108,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-2.3-brandschutz-bei-gebaeuden-mit-einem-fluchtniveau-von-mehr-als-22-m-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-3-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.3, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+      "sha256": "7e88e3f95ee1aee16acbc9311065a02e839852d25ba5ae0ee32389dad110847d",
+      "dev_chunks": 110,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-3-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-3-erlaeuterungen-2019-text-f273247596f6.pdf",
+      "sha256": "f273247596f660ff04f0ff5dce452c35ee30b8051e66d2f5e4c4cc99e326582d",
+      "dev_chunks": 63,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-2.3-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-3-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.3 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-3-erlaeuterungen-2023-text-b0617800e09a.pdf",
+      "sha256": "b0617800e09a19ee8ac9409f1788f2ca585a7a232ed70a39a2adda7334dd9a86",
+      "dev_chunks": 57,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-3-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2.3 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-erlaeuterungen-2019-text-377d575411f4.pdf",
+      "sha256": "377d575411f45112de56182c71cab62c4391e67d00a94385fab99f88136119c7",
+      "dev_chunks": 104,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-2-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-erlaeuterungen-2023-text-e46d560b1ab3.pdf",
+      "sha256": "e46d560b1ab396e91f97c4b753b7905a1b91db31df97bd1143787516cc59c458",
+      "dev_chunks": 129,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-2-leitfaden-2019-text-aa250174193c.pdf",
+      "sha256": "aa250174193c63c07435b5f799236d63e15cc5f205de7a4b834d4122d617e727",
+      "dev_chunks": 32,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/leitfaden-abweichungen-im-brandschutz-und-brandschutzkonzepte-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-leitfaden-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2 - Leitfaden, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-2-leitfaden-2023-text-fd4fa825e529.pdf",
+      "sha256": "fd4fa825e5296fb00e0a467f9663276ac5291ee5c04cc4c7c2ad46aea91cf829",
+      "dev_chunks": 31,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_2_leitfaden_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-2-leitfaden-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 2 - Leitfaden, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-3-2019-text-9039df001347.pdf",
+      "sha256": "9039df001347b62e4a85f59cb1d9596ec4b85f1cf20c12e6ad74f4956279d003",
+      "dev_chunks": 121,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-3-hygiene-gesundheit-und-umweltschutz-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-3-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 3, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-3-2023-text-192f7d863f80.pdf",
+      "sha256": "192f7d863f80f81e186fc47dd296bb53892f0d978d60047f768c08ba98ec39c7",
+      "dev_chunks": 120,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_3_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-3-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 3, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-3-erlaeuterungen-2019-text-ebb34dbc0df8.pdf",
+      "sha256": "ebb34dbc0df889d791264c2efc127ad4266a5f869db67f821c260fc3ecdaac20",
+      "dev_chunks": 91,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-3-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-3-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 3 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-3-erlaeuterungen-2023-text-12c15a8e3f57.pdf",
+      "sha256": "12c15a8e3f5705e804705c1f8d79780c8b25d2e727d4c84e2fbcb422800d4057",
+      "dev_chunks": 109,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_3_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-3-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 3 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-4-2019-text-bfe3f994b9b6.pdf",
+      "sha256": "bfe3f994b9b663f7f8dd57199154381c0eb00020b3fea7e591f1761723a82a46",
+      "dev_chunks": 139,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-4-nutzungssicherheit-und-barrierefreiheit-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-4-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 4, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-4-2023-text-7ad87c47e2b7.pdf",
+      "sha256": "7ad87c47e2b70da4c6714bec0750b7a2e1ef8b12e57ba57d80ebf167f8c784ea",
+      "dev_chunks": 151,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_4_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-4-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 4, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-4-erlaeuterungen-2019-text-fd42ad249c36.pdf",
+      "sha256": "fd42ad249c3653d04e30239e27d20174f6d193cc92ad6fd977d3d1bd4db45799",
+      "dev_chunks": 106,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-4-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-4-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 4 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-4-erlaeuterungen-2023-text-50805c4014e5.pdf",
+      "sha256": "50805c4014e5f356e906a54cfdf249632aa76687b58f4a3cbb68df667ca829c0",
+      "dev_chunks": 155,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-4-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 4 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-5-2019-text-56d2c5820c1d.pdf",
+      "sha256": "56d2c5820c1ddcdd8095a975c65847ca67929cf20e6a27f48410996b3306edc3",
+      "dev_chunks": 56,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-5-schallschutz-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-5-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 5, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-5-2023-text-fb6f12acd064.pdf",
+      "sha256": "fb6f12acd06407336606805e4bf70ecc60465b15aff07357e40206c396a95f14",
+      "dev_chunks": 66,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_5_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-5-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 5, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-5-erlaeuterungen-2019-text-52b1579f09c7.pdf",
+      "sha256": "52b1579f09c7efa70576d24b48822456325f3b50939b14008ca283f65d1c1716",
+      "dev_chunks": 40,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-5-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-5-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 5 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-5-erlaeuterungen-2023-text-a0ab9ef146a0.pdf",
+      "sha256": "a0ab9ef146a0ea636e5b9f8e50e22525aa3e97845f2bcf0b34971cd285dfed3e",
+      "dev_chunks": 41,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuterungen_oib-rl_5_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-5-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 5 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-6-2015-text-e7e0e19b89e4.pdf",
+      "sha256": "e7e0e19b89e45132c1f1d7b94986959649509ed8f7a7f1b3726d96f4c2d92460",
+      "dev_chunks": 86,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-2015",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6, Ausgabe März 2015"
+    },
+    {
+      "file": "oib-rl-6-2019-text-728cba346629.pdf",
+      "sha256": "728cba3466299a3542c36c6cc9b55e8b41272938188fc292233ff1144cd64852",
+      "dev_chunks": 101,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl-6-energieeinsparung-und-waermeschutz-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-6-2023-text-5f3b5c6568db.pdf",
+      "sha256": "5f3b5c6568dbeb90ce6104755e16acda41fc3bf5241310d2059f8634aefe44f7",
+      "dev_chunks": 98,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_6_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-6-2025-text-bc35d3dee230.pdf",
+      "sha256": "bc35d3dee230bd379eee954db3adef35bf93d26e8afa65c012a0d5b0d86d722d",
+      "dev_chunks": 114,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_6_september_2025.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-2025",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6, Ausgabe September 2025"
+    },
+    {
+      "file": "oib-rl-6-erlaeuterungen-2019-text-a2e408b1d0c2.pdf",
+      "sha256": "a2e408b1d0c2427db742ddc45ab492bb915087cdf729752b34bde637f8bd80da",
+      "dev_chunks": 144,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuternde-bemerkungen-zu-oib-rl-6-2019-1.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-erlaeuterungen-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Erläuterungen, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-6-erlaeuterungen-2023-text-6c4d7688b63a.pdf",
+      "sha256": "6c4d7688b63abf0fec731bfeaa3dfaf06e77957bde8f259a4c198a4ce5e6ba15",
+      "dev_chunks": 62,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/erlaeuterungen_oib-rl_6_ausgabe_mai_2023-1.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-erlaeuterungen-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Erläuterungen, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-6-erlaeuterungen-2025-text-2dadb8409815.pdf",
+      "sha256": "2dadb84098154fd2a3f873eab303484c4349d0ac086c2976f8d299da94c3111e",
+      "dev_chunks": 180,
+      "doc_class": "oib_explanatory_note",
+      "url": "https://www.oib.or.at/wp-content/uploads/erlaeuterungen_oib-rl_6_ausgabe_september_2025.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-erlaeuterungen-2025",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Erläuterungen, Ausgabe September 2025"
+    },
+    {
+      "file": "oib-rl-6-leitfaden-2019-text-a202e184b495.pdf",
+      "sha256": "a202e184b49534d6987d7db5a296b58e2687f39c8964ad0e3a04b2d30e4ddebc",
+      "dev_chunks": 74,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/leitfaden-energietechnisches-verhalten-von-gebaeuden-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-leitfaden-2019",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Leitfaden, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-rl-6-leitfaden-2023-text-c641fc8e58ed.pdf",
+      "sha256": "c641fc8e58ed15eeb84d8f0f4fc4e9583cf67f033bccb6aa1b9fbd36b81ffe48",
+      "dev_chunks": 74,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_6-leitfaden_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-leitfaden-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Leitfaden, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-rl-6-leitfaden-2025-text-dccd48b7e4ee.pdf",
+      "sha256": "dccd48b7e4eea2a4c6a8778c65c8f198d0aca4623ad49776fa491ab71e342288",
+      "dev_chunks": 60,
+      "doc_class": "oib_guide",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_6-leitfaden_september_2025.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-6-leitfaden-2025",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 6 - Leitfaden, Ausgabe September 2025"
+    },
+    {
+      "file": "oib-rl-7-grundlagendokument-2023-text-ccf9160de252.pdf",
+      "sha256": "ccf9160de252dff4c58ff97a2a77426419bdae65c4528b6a35d82c2fb9351dc6",
+      "dev_chunks": 26,
+      "doc_class": "oib_guideline",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/oib-rl_7_grundlagendokument_ausgabe_mai_2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-rl-7-grundlagendokument-2023",
+        "released": true
+      },
+      "display_title": "OIB-Richtlinie 7 - Grundlagendokument, Ausgabe: Mai 2023"
+    },
+    {
+      "file": "oib-zitierte-normen-2019-text-f80053e91efd.pdf",
+      "sha256": "f80053e91efdfc75c617f825ffa956c942e11c09c5c869c026d60a5701baab14",
+      "dev_chunks": 18,
+      "doc_class": "oib_reference",
+      "url": "https://www.oib.or.at/wp-content/uploads/zitierte-normen-und-sonstige-technische-regelwerke-2019.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-zitierte-normen-2019",
+        "released": true
+      },
+      "display_title": "Zitierte Normen und sonstige technische Regelwerke, Ausgabe April 2019"
+    },
+    {
+      "file": "oib-zitierte-normen-2023-rev-1-text-b68ab0c958e9.pdf",
+      "sha256": "b68ab0c958e922319945d4d1e776ae1ebd7cb9f984d70838000a54b789a3861a",
+      "dev_chunks": 18,
+      "doc_class": "oib_reference",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/zitierte-normen-und-sonstige-technische-regelwerke-ausgabe-mai-2023-rev.-1.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-zitierte-normen-2023-rev-1",
+        "released": true
+      },
+      "display_title": "Zitierte Normen und sonstige technische Regelwerke, Ausgabe Mai 2023 Rev. 1"
+    },
+    {
+      "file": "oib-zitierte-normen-2023-text-6f3f529cd862.pdf",
+      "sha256": "6f3f529cd8620105fedd34b823b38bb84d41d8e27cbf2f3fe331be6b859e3aef",
+      "dev_chunks": 19,
+      "doc_class": "oib_reference",
+      "url": "https://www.oib.or.at/wp-content/uploads/richtlinien/richtlinie_2023/zitierte-normen-und-sonstige-technische-regelwerke-2023.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-zitierte-normen-2023",
+        "released": true
+      },
+      "display_title": "Zitierte Normen und sonstige technische Regelwerke, Ausgabe Mai 2023"
+    },
+    {
+      "file": "oib-zitierte-normen-2025-text-b85402335320.pdf",
+      "sha256": "b8540233532024808e307fca798659ef72805e619f91f327c4a5107da2325dbc",
+      "dev_chunks": 19,
+      "doc_class": "oib_reference",
+      "url": "https://www.oib.or.at/wp-content/uploads/oib-rl_zitierte-normen-und-sonstige-technische-regelwerke_ausgabe_september_2025.pdf",
+      "mark": {
+        "country_id": "AT",
+        "edition_id": "edition:oib-zitierte-normen-2025",
+        "released": true
+      },
+      "display_title": "Zitierte Normen und sonstige technische Regelwerke, Ausgabe September 2025"
+    }
+  ],
+  "project": [
+    {
+      "file": "baubeschreibung-berlin.pdf",
+      "sha256": "0ce4168b29cccb8b2bda8aa6eb712fe09cf31e94eb62b94e370ee51312c74030",
+      "url": "https://www.berlin.de/sen/stadtentwicklung/_assets/planung/bebauungsplanverfahren/bebauungsplanverfahren-der-senatsverwaltung-fuer-stadtentwicklung-bauen-und-wohnen/v-67a-ve/15d_2026-03-12_muellerreimann_baubeschreibung_bauteil_d.pdf",
+      "kind": "document"
+    },
+    {
+      "file": "bplan-bredenbek.pdf",
+      "sha256": "30551e4c31f3b159cb29698de839ade5f84f0bbfdf6cd2080e49ceecdba51f45",
+      "url": "https://www.amt-achterwehr.de/fileadmin/Downloads/Bauen_und_Wohnen/Bauplanungen_im_Verfahren/Bredenbek/Bredenbek_B19_Hofkoppel_Plan_Entwurf.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "bplan-harsum.pdf",
+      "sha256": "32d300df03ddd77215dca739a74dc5ab1b211fc732203200b4dababf4cec9cba",
+      "url": "https://www.harsum.de/unsere-gemeinde/bauen-und-wohnen/bebauungsplaene/harsum/harsum-bebauungsplan-nr.-26-am-rathaus-planzeichnung.pdf?cid=c0p",
+      "kind": "plan"
+    },
+    {
+      "file": "bplan-scheessel.pdf",
+      "sha256": "9b4fb3644191fa3be0960ca453089e8a351070ea7a0408036421708b7d43fe4b",
+      "url": "https://www.scheessel.de/images/rathaus-service/bauleitplaene/2026-06-17_BP61ASch-FP76Sch/2_PlanZ-BP61ASch.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "brandschutz-hsd.pdf",
+      "sha256": "0fa8f51c5431eace4d337824474e708997c04fa5563b3315dce94ad0b2e1e073",
+      "url": "https://www.hs-duesseldorf.de/hochschule/verwaltung/gebaeudemanagement/neubau-dokumentation/Documents/140905_Brandschutz.pdf",
+      "kind": "document"
+    },
+    {
+      "file": "brandschutz-tuev.pdf",
+      "sha256": "f1cc93c7521d6819236794bb1bc2cd0c3469298f1b5c3ae02a88048d70938f5e",
+      "url": "https://www.tuev-nord.de/fileadmin/Content/TUEV_NORD_DE/bildung/tuev-nord-akademie/pdf/tuev-nord-akademie-brandschutzkonzept-haus.pdf",
+      "kind": "document"
+    },
+    {
+      "file": "lv-swm.pdf",
+      "sha256": "463237bcc53a7b121230c89ea19a4ddf664e3379069f90a0ea8a6b59640d9d0b",
+      "url": "https://www.swm.de/dam/doc/einkauf-logistik/bekanntmachungen/ausschreibungen/bauauftraege/sv-msi-261125-001-lv.pdf",
+      "kind": "document"
+    },
+    {
+      "file": "plan-bauvorlagen-muenchen.pdf",
+      "sha256": "d12d26c01d3e78a9fa30a9b008201b3520dd7777ac79ae2dd2ef73880518f807",
+      "url": "https://lhm.muenchen.swm.de/dam/jcr:4e208faf-f718-4b52-b522-05680e7e53d3/2_bauvorlagen_bauzeichnungen_2024_web.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "plan-hort-trebbin.pdf",
+      "sha256": "ccad141edd3a12d135b84406af109109417135cf3c716c46f9504b6dbc5f091b",
+      "url": "https://www.stadt-trebbin.de/fileadmin/Gemeinde/Bauprojekte/Hortneubau/Hortneubau_HTR_260423_LP5_Vorabzug_Grundrisse.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "plan-kita-heilbronn.pdf",
+      "sha256": "9c8c9382346624da0572b4d9ab38279dd5c3bfc2f5fe5ff88f436838dbd44d4f",
+      "url": "https://www.heilbronn.de/fileadmin/daten/stadtheilbronn/formulare/rathaus/aktuelles/Planungskonkurrenz_Kindergarten_Bernhaeusle.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "plan-kita-muenster.pdf",
+      "sha256": "6171fd731b080f1802952e1b00429c5fc184c458e743e11f67ca631793010608",
+      "url": "https://oparl.stadt-muenster.de/bodies/0001/downloadfiles/00377171.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "plan-schule-muenster.pdf",
+      "sha256": "76345b9aa76929fe5bc67d91eb685cc5af8596d226ecb21f94730b33657ba56e",
+      "url": "https://www.stadt-muenster.de/fileadmin/user_upload/stadt-muenster/23_immobilien/pdf/Wettbewerbe/Hermannschule_GS_2021_1008_Plan_3.pdf",
+      "kind": "plan"
+    },
+    {
+      "file": "raumkatalog-sachsen.pdf",
+      "sha256": "d73eb1dcdddb9fbd89f5830bf2111f1b64d7a4e0d3f0e45008e4244d722c6dd9",
+      "url": "https://www.sib.sachsen.de/download/RL/RL_Bau_Sachsen_Raumnutzungskatalog_NC-Katalog_Muster_13.pdf",
+      "kind": "document"
+    },
+    {
+      "file": "raumprogramm-berlin.pdf",
+      "sha256": "4234fd170cc1bf8d216245a0cd1f892593c434f06c64d56f1bda68ba1f04b342",
+      "url": "https://www.berlin.de/schulbau/_assets/service/downloadcenter/mrp/06-2026_mrp_gs_3.pdf",
+      "kind": "document"
+    }
+  ]
+}
