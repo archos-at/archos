@@ -275,13 +275,6 @@ def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], t
     return _require_retrieval(_passage_lookup_attempted(turn), tools)
 
 
-def without_unsourced_verdict(meta: AnswerMeta) -> AnswerMeta:
-    if meta.kind != "ruling":
-        return meta
-    logger.info("A ruling whose lookups found nothing ships as a walkthrough, without its verdict")
-    return meta.model_copy(update={"kind": "walkthrough", "verdict": None})
-
-
 async def _verified_grounding(
     content: str,
     registry: SourceRegistry,

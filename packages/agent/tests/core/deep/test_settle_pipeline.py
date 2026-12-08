@@ -152,8 +152,9 @@ async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_in
 
     settled = await settle(RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a.", SourceRegistry(), turn=turn)
 
-    assert settled.kind == "walkthrough" and settled.final.lookup_found_nothing
+    assert settled.kind == "ruling" and settled.final.lookup_found_nothing
     assert "verdict" not in (settled.final.answer_meta or {})
+    assert (settled.final.answer_meta or {}).get("kind") == "ruling"
     assert "HWB unter 25 kWh/m²a" in settled.content
 
 

@@ -117,8 +117,9 @@ Changed alongside:
 - **The single-source fallback is removed.**
 - **A lookup that found nothing** ships the answer with every unsupported sentence
   labelled `model_knowledge` and a note under it
-  (`TurnResult.lookup_found_nothing`). A `ruling` ships as a walkthrough,
-  without its verdict: no verdict stands on nothing found.
+  (`TurnResult.lookup_found_nothing`). A `ruling` keeps its kind and loses its
+  verdict: the verdict gate drops it (`lookup_found_nothing`), as it drops one
+  resting on a document the agent wrote.
 - **Quote polarity** (`common/quote_polarity.py`): a quote whose aligned passage
   stretch negates or restricts something else is not verbatim.
 - **A work turn** (`kind: "work"`, ADR-0123) is judged by the same rule. It is
