@@ -66,16 +66,22 @@ export function HandInRow({
           </>
         )}
       </p>
-      {/* On a phone the row is one 44px target: what to hand in, and where it stands. */}
+      {/* On a phone the row is one target of at least 44px: what to hand in, and why. */}
       <button data-attr="intake-pick"
         type="button"
-        className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center text-left md:hidden"
+        className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center py-1 text-left md:hidden"
         disabled={disabled}
         aria-label={t('handIn.pickAria', { label })}
         onClick={pick}
       >
         <span className="text-[15px] font-medium">{t('handIn.pick')}</span>
-        {where && <span className="text-muted-foreground text-[13px]">{t('handIn.wherePhone', { where })}</span>}
+        {ask ? (
+          <span className="text-muted-foreground text-[13px] leading-snug" data-testid="document-hand-in-ask-phone">
+            {ask}
+          </span>
+        ) : (
+          where && <span className="text-muted-foreground text-[13px]">{t('handIn.wherePhone', { where })}</span>
+        )}
       </button>
       <input
         ref={input}

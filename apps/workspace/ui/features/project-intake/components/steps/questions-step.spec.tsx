@@ -126,6 +126,17 @@ describe('QuestionsStep', () => {
     expect(within(card).queryByTestId('unreadable-sources')).toBeNull()
   })
 
+  it('asks for the same document on a phone, inside the one target that picks the file', () => {
+    setup(QUESTIONS_READY)
+    const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
+    const pick = within(card).getAllByRole('button', { name: /^Choose file for:/ }).find((button) => button.dataset.attr === 'intake-pick')
+    expect(pick).toBeDefined()
+    expect(within(pick as HTMLElement).getByTestId('document-hand-in-ask-phone')).toHaveTextContent(
+      'Please upload the title block of the submission drawings or the building description (Baubeschreibung).'
+    )
+    expect(pick).not.toHaveTextContent('Usually found in')
+  })
+
   it('names the files that should hold the value but could not be read, and still takes an upload or an answer', async () => {
     setup(QUESTIONS_UNREADABLE)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
