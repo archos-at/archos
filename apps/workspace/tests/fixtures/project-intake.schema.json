@@ -314,6 +314,58 @@
                   "maxLength": 100
                 }
               },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
+                }
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -677,6 +729,58 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          }
+        },
+        "sourceDocuments": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "titleBlock",
+              "siteLayout",
+              "submissionSiteLayout",
+              "floorLayout",
+              "section",
+              "elevation",
+              "buildingDescription",
+              "permit",
+              "landRegister",
+              "zoning",
+              "developmentPlan",
+              "energyCertificate",
+              "fireSafety",
+              "structural",
+              "hazardZonePlan",
+              "contaminatedSites",
+              "noise",
+              "heritageList"
+            ]
+          }
+        },
+        "unreadable": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fileName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "failed",
+                  "partial"
+                ]
+              }
+            },
+            "required": [
+              "fileName",
+              "reason"
+            ]
           }
         },
         "decisive": {
@@ -1704,6 +1808,58 @@
                   "maxLength": 100
                 }
               },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
+                }
+              },
               "decisive": {
                 "type": "boolean"
               },
@@ -1812,6 +1968,58 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100
+                }
+              },
+              "sourceDocuments": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "titleBlock",
+                    "siteLayout",
+                    "submissionSiteLayout",
+                    "floorLayout",
+                    "section",
+                    "elevation",
+                    "buildingDescription",
+                    "permit",
+                    "landRegister",
+                    "zoning",
+                    "developmentPlan",
+                    "energyCertificate",
+                    "fireSafety",
+                    "structural",
+                    "hazardZonePlan",
+                    "contaminatedSites",
+                    "noise",
+                    "heritageList"
+                  ]
+                }
+              },
+              "unreadable": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fileName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "failed",
+                        "partial"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "reason"
+                  ]
                 }
               },
               "decisive": {
@@ -3441,6 +3649,58 @@
                       "maxLength": 100
                     }
                   },
+                  "sourceDocuments": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "titleBlock",
+                        "siteLayout",
+                        "submissionSiteLayout",
+                        "floorLayout",
+                        "section",
+                        "elevation",
+                        "buildingDescription",
+                        "permit",
+                        "landRegister",
+                        "zoning",
+                        "developmentPlan",
+                        "energyCertificate",
+                        "fireSafety",
+                        "structural",
+                        "hazardZonePlan",
+                        "contaminatedSites",
+                        "noise",
+                        "heritageList"
+                      ]
+                    }
+                  },
+                  "unreadable": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fileName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "failed",
+                            "partial"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fileName",
+                        "reason"
+                      ]
+                    }
+                  },
                   "decisive": {
                     "type": "boolean"
                   },
@@ -3590,6 +3850,58 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100
+                          }
+                        },
+                        "sourceDocuments": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "titleBlock",
+                              "siteLayout",
+                              "submissionSiteLayout",
+                              "floorLayout",
+                              "section",
+                              "elevation",
+                              "buildingDescription",
+                              "permit",
+                              "landRegister",
+                              "zoning",
+                              "developmentPlan",
+                              "energyCertificate",
+                              "fireSafety",
+                              "structural",
+                              "hazardZonePlan",
+                              "contaminatedSites",
+                              "noise",
+                              "heritageList"
+                            ]
+                          }
+                        },
+                        "unreadable": {
+                          "maxItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fileName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "failed",
+                                  "partial"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fileName",
+                              "reason"
+                            ]
                           }
                         },
                         "decisive": {
