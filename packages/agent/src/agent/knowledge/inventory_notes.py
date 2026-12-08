@@ -39,12 +39,16 @@ def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
     )
 
 
-def personal_shelf_paragraph() -> str | None:
+def personal_shelf_drawable() -> bool:
     from agent.common.turn_decision import current_turn_decision
     from agent.knowledge.restricted_collections import is_personal_shelf_collection
 
     decision = current_turn_decision()
-    if decision is None or not any(map(is_personal_shelf_collection, decision.restricted_collections)):
+    return decision is not None and any(map(is_personal_shelf_collection, decision.restricted_collections))
+
+
+def personal_shelf_paragraph() -> str | None:
+    if not personal_shelf_drawable():
         return None
     return (
         "**Meine Ablage** (personal). "
