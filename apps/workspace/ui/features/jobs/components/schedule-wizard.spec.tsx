@@ -244,9 +244,9 @@ describe('a wizard set up from a template that needs files', () => {
     },
     cadence: 'manual' as const,
     template: {
-      id: 'archos:compare-files',
+      id: 'builtin:compare-files',
       name: 'Dateien abgleichen',
-      source: 'archos' as const,
+      source: 'builtin' as const,
       skillName: 'listen-abgleich',
       minDocuments: 2,
       guidelineNeed: 'optional' as const,

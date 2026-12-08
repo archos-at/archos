@@ -52,7 +52,7 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
     () => TEMPLATE_CATEGORIES.filter((category) => templates?.some((template) => template.category === category)),
     [templates],
   )
-  const archos = shown.filter((template) => template.source === 'archos')
+  const builtin = shown.filter((template) => template.source === 'builtin')
   const office = shown.filter((template) => template.source === 'office')
 
   return (
@@ -80,18 +80,18 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
         {failed ? (
           <LoadError title={t('recommended.loadError')} onRetry={load} />
         ) : templates === null ? (
-          <TemplateGridSkeleton />
+          <TemplateCardsSkeleton />
         ) : (
           <>
             <TemplateSection
-              heading={t('recommended.archosHeading')}
-              hint={t('recommended.archosHint')}
-              testId="recommended-archos"
+              heading={t('recommended.builtinHeading')}
+              hint={t('recommended.builtinHint')}
+              testId="recommended-builtin"
             >
-              {archos.length === 0 ? (
+              {builtin.length === 0 ? (
                 <p className="text-meta text-muted-foreground">{t('recommended.empty')}</p>
               ) : (
-                archos.map((template) => (
+                builtin.map((template) => (
                   <TemplateCard
                     key={template.id}
                     template={template}
@@ -190,7 +190,7 @@ function TemplateCard({ template, href }: { template: TaskTemplateView; href: st
   )
 }
 
-function TemplateGridSkeleton(): JSX.Element {
+function TemplateCardsSkeleton(): JSX.Element {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
       {[0, 1, 2].map((key) => (

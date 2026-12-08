@@ -3,8 +3,8 @@ import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import { draftFromTemplate } from './template-draft'
 
 const template: TaskTemplateView = {
-  id: 'archos:compare-files',
-  source: 'archos',
+  id: 'builtin:compare-files',
+  source: 'builtin',
   name: 'Dateien abgleichen',
   description: null,
   category: 'compare',

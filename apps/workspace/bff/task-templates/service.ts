@@ -9,7 +9,7 @@ import { taskTemplates, type TaskTemplateRow } from '@/lib/db/schema/task-templa
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
 import * as tasks from '@/lib/tasks/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
-import { ARCHOS_TEMPLATES } from './catalog'
+import { BUILTIN_TEMPLATES } from './catalog'
 import type { SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView, TemplateCadence } from './wire'
 
 const MAX_OFFICE_TEMPLATES = 200
@@ -50,7 +50,7 @@ async function officeTemplates(organizationId: string): Promise<TaskTemplateView
 
 export async function listTaskTemplates(session: AuthorizedSession, projectId: string): Promise<TaskTemplatePage> {
   await requireProjectAccess(session, projectId, 'project:view')
-  return { templates: [...ARCHOS_TEMPLATES, ...(await officeTemplates(session.organizationId))] }
+  return { templates: [...BUILTIN_TEMPLATES, ...(await officeTemplates(session.organizationId))] }
 }
 
 export async function saveTaskAsTemplate(
@@ -64,7 +64,7 @@ export async function saveTaskAsTemplate(
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
   const grounding = definition.plan.grounding
   const from = definition.plan.templateId
-    ? ARCHOS_TEMPLATES.find((template) => template.id === definition.plan.templateId)
+    ? BUILTIN_TEMPLATES.find((template) => template.id === definition.plan.templateId)
     : undefined
   const [row] = await getDb()
     .insert(taskTemplates)

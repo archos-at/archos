@@ -5536,7 +5536,7 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/tasks/components/tasks-panel.tsx",
+    "from": "ui/features/tasks/components/standing-tasks-section.tsx",
     "to": "ui/features/jobs/components/schedule-card.tsx",
     "unresolvedTo": "@/features/jobs/components/schedule-card",
     "dependencyTypes": [

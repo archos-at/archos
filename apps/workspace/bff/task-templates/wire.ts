@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { GroundingGuideline } from '@/lib/tasks/grounding'
 
-const TEMPLATE_SOURCES = ['archos', 'office'] as const
+const TEMPLATE_SOURCES = ['builtin', 'office'] as const
 export type TemplateSource = (typeof TEMPLATE_SOURCES)[number]
 
 export const TEMPLATE_CATEGORIES = ['compare', 'check', 'plan-status', 'submission', 'report'] as const

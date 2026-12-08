@@ -291,8 +291,8 @@ export function ScheduleWizard({
           {tTasks('recommended.fromTemplate', {
             name: template.name,
             source:
-              template.source === 'archos'
-                ? tTasks('recommended.sourceArchos')
+              template.source === 'builtin'
+                ? tTasks('recommended.sourceBuiltin')
                 : tTasks('recommended.sourceOffice'),
             skill: template.skillName
               ? tTasks('recommended.skill', { name: skillDisplayName(template.skillName) })

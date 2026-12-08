@@ -1,5 +1,5 @@
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
-import { ARCHOS_TEMPLATES } from '@/lib/task-templates/catalog'
+import { BUILTIN_TEMPLATES } from '@/lib/task-templates/catalog'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
@@ -96,7 +96,7 @@ const OFFICE_TOPO_TEMPLATE: TaskTemplateView = {
   createdAt: daysAgo(30),
 }
 
-export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...ARCHOS_TEMPLATES, OFFICE_TOPO_TEMPLATE]
+export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...BUILTIN_TEMPLATES, OFFICE_TOPO_TEMPLATE]
 
 const fixtureDocument = (id: string): FixtureDocument | undefined =>
   [...PROJECT_DOCUMENTS, ...OFFICE_DOCUMENTS].find((row) => row.id === id)
@@ -177,7 +177,7 @@ export function fixtureTasks(): TaskView[] {
       name: 'Raumliste V3 mit V4 abgleichen',
       prompt: FIXTURE_TEMPLATES[0].prompt,
       skillName: 'listen-abgleich',
-      templateId: 'archos:compare-files',
+      templateId: 'builtin:compare-files',
       grounding: groundingView([1, 2], []),
       pinnedAt: daysAgo(3),
       lastRunAt: daysAgo(0, 10, 42),
@@ -189,7 +189,7 @@ export function fixtureTasks(): TaskView[] {
       prompt:
         'Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
       skillName: 'listen-abgleich',
-      templateId: 'archos:compare-files',
+      templateId: 'builtin:compare-files',
       scheduleCron: '0 7 * * 1',
       grounding: groundingView([10, 6, 7], []),
       pinnedAt: daysAgo(2),

@@ -3,22 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
-import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
-import { memberReader } from '@/lib/documents/visibility'
-import { normalizeGrounding, type GroundingSnapshot, type RunTaskBody, type TaskGrounding } from '@/lib/tasks/grounding'
-import {
-  groundingBlock,
-  groundingDocumentIds,
-  groundingViewOf,
-  planDocumentsOf,
-  readableDocuments,
-  requireGroundingReadable,
-  newerThanSnapshot,
-  pinnedSnapshot,
-  type NewerVersion,
-  snapshotOf as groundingSnapshotOf,
-  type ReadableDocument,
-} from '@/lib/tasks/grounding-store'
+import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import type { GroundingSnapshot, RunTaskBody } from '@/lib/tasks/grounding'
+import { groundingBlock, planDocumentsOf } from '@/lib/tasks/grounding-store'
+import { checkedGrounding, readableFor, taskViewFor, toTaskView } from './task-view'
+import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
 import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { isProjectClosed, runsOnSchedule, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
@@ -27,7 +16,6 @@ import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { submitBackgroundRun } from './background-run'
 import { resolveRunContext } from './run-context'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { OFFICE_TIME_ZONE, calendarDayIn, formatShortDay } from '@/lib/format'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { DefinitionTrigger, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
@@ -59,52 +47,6 @@ function assertJobsFeatureOn(session: AuthorizedSession): void {
   }
 }
 
-type Readable = Map<string, ReadableDocument>
-
-function toTaskView(definition: TaskDefinition, readable: Readable = new Map()): TaskView {
-  const skill = definition.plan.skill
-  return {
-    id: definition.id,
-    projectId: definition.projectId,
-    name: definition.title,
-    prompt: definition.plan.prompt,
-    skillName: skill && skill.name ? skill.name : null,
-    output: 'chat',
-    dataSources: definition.plan.dataSources,
-    enabled: definition.enabled,
-    scheduleCron: definition.scheduleCron,
-    scheduleTimezone: definition.scheduleTimezone,
-    dueAt: definition.dueAt?.toISOString() ?? null,
-    nextRunAt: definition.nextRunAt?.toISOString() ?? null,
-    lastRunAt: definition.lastRunAt?.toISOString() ?? null,
-    createdBy: definition.requesterUserId,
-    createdAt: definition.createdAt.toISOString(),
-    updatedAt: definition.updatedAt.toISOString(),
-    grounding: groundingViewOf(definition.plan.grounding, readable),
-    pinnedAt: definition.pinnedAt?.toISOString() ?? null,
-    templateId: definition.plan.templateId ?? null,
-  }
-}
-
-function readableFor(organizationId: string, userId: string, groundings: (TaskGrounding | null | undefined)[]): Promise<Readable> {
-  return readableDocuments(organizationId, memberReader(userId), groundings.flatMap(groundingDocumentIds))
-}
-
-async function checkedGrounding(
-  session: AuthorizedSession,
-  projectId: string,
-  input: TaskGrounding | null | undefined,
-): Promise<{ grounding: TaskGrounding | null; readable: Readable }> {
-  const grounding = normalizeGrounding(input)
-  if (!grounding) return { grounding: null, readable: new Map() }
-  const readable = await readableFor(session.organizationId, session.userId, [grounding])
-  requireGroundingReadable(grounding, readable, projectId)
-  return { grounding, readable }
-}
-
-async function taskViewFor(session: AuthorizedSession, definition: TaskDefinition): Promise<TaskView> {
-  return toTaskView(definition, await readableFor(session.organizationId, session.userId, [definition.plan.grounding]))
-}
 
 async function resolveAttachedSkill(
   skillName: string | null | undefined,
@@ -362,35 +304,6 @@ export async function runJobNow(
   const run = await fireJob(definition, 'manual', session.userId, pinned)
   const [view] = await toTaskRunViews(session.organizationId, [run])
   return { run: view }
-}
-
-function runTitle(title: string, basis: GroundingSnapshot | null): string {
-  const from = basis?.pinnedFrom
-  if (!from) return title
-  return `${title} · Fassungen vom ${formatShortDay(calendarDayIn(OFFICE_TIME_ZONE, new Date(from.runAt)), 'de')}`
-}
-
-interface PinnedBasis {
-  snapshot: GroundingSnapshot | null
-  newer: NewerVersion[]
-}
-
-async function pinnedBasis(definition: TaskDefinition, fromRunId: string | undefined): Promise<PinnedBasis> {
-  if (!fromRunId) throw new UnprocessableError('Running a task exactly as before names the run to repeat.')
-  const from = await repository.findRunInProject(fromRunId, definition.projectId, definition.organizationId)
-  if (!from || from.definitionId !== definition.id) throw new NotFoundError('Run not found.')
-  const read = from.plan.groundingSnapshot ?? null
-  if (!read) return { snapshot: null, newer: [] }
-  const readable = await readableFor(definition.organizationId, definition.requesterUserId, [read])
-  const snapshot = pinnedSnapshot(read, readable, { runId: from.id, runAt: from.createdAt.toISOString() })
-  return { snapshot, newer: newerThanSnapshot(snapshot, readable) }
-}
-
-async function currentBasis(definition: TaskDefinition): Promise<GroundingSnapshot | null> {
-  const grounding = definition.plan.grounding
-  if (!grounding) return null
-  const readable = await readableFor(definition.organizationId, definition.requesterUserId, [grounding])
-  return groundingSnapshotOf(grounding, readable)
 }
 
 export interface FirePromptInput {

@@ -1,9 +1,9 @@
 import type { TaskTemplateView } from './wire'
 
-export const ARCHOS_TEMPLATES: readonly TaskTemplateView[] = [
+export const BUILTIN_TEMPLATES: readonly TaskTemplateView[] = [
   {
-    id: 'archos:compare-files',
-    source: 'archos',
+    id: 'builtin:compare-files',
+    source: 'builtin',
     name: 'Dateien abgleichen',
     description: 'Zwei Fassungen einer Liste vergleichen, z. B. Raumlisten nach Name und Fläche.',
     category: 'compare',
@@ -17,8 +17,8 @@ export const ARCHOS_TEMPLATES: readonly TaskTemplateView[] = [
     createdAt: null,
   },
   {
-    id: 'archos:check-guideline',
-    source: 'archos',
+    id: 'builtin:check-guideline',
+    source: 'builtin',
     name: 'Gegen Richtlinie prüfen',
     description: 'Pläne oder Listen gegen eine Richtlinie oder Norm prüfen, z. B. Fluchtwege gegen eine Brandschutz-Richtlinie.',
     category: 'check',

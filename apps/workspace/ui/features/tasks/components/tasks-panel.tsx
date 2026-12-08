@@ -9,12 +9,7 @@ import { ArrowLeft, CalendarRange, ListChecks, MessageSquare, Plus } from 'lucid
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { SERIES_SLOT_COUNT } from '@/components/charts/palette'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
-import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { SECTION_READING_COLUMN } from '@/components/shell/section-layout'
-import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
@@ -28,11 +23,19 @@ import { draftFromTemplate } from '../lib/template-draft'
 import { automationHrefs } from '../lib/automation-hrefs'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
 import { seriesColorsFor } from '@/features/jobs/lib/timetable'
-import { ScheduleCard } from '@/features/jobs/components/schedule-card'
 import { ScheduleDetail } from '@/features/jobs/components/schedule-detail'
 import { ScheduleTimetable } from '@/features/jobs/components/schedule-timetable'
 import { ScheduleWizard } from '@/features/jobs/components/schedule-wizard'
 import { TaskDetail } from './task-detail'
+import { StandingTasksSection } from './standing-tasks-section'
+import {
+  clearTemplateFromUrl,
+  readScheduleSelectionFromUrl,
+  readTaskSelectionFromUrl,
+  readTemplateFromUrl,
+  readViewFromUrl,
+  syncStateToUrl,
+} from '../lib/panel-url'
 import { TaskList } from './task-list'
 import { orderTasks } from '../lib/task-order'
 import { type TaskFilter, type TaskRunView } from '../lib/task-view'
@@ -49,68 +52,6 @@ interface TasksPanelProps {
   initialView?: TasksView
   basePath?: string
   pathname?: string
-}
-
-function readTemplateFromUrl(): string | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return new URL(window.location.href).searchParams.get('template')
-  } catch {
-    return null
-  }
-}
-
-function clearTemplateFromUrl(): void {
-  try {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has('template')) return
-    url.searchParams.delete('template')
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-  } catch {
-    // History unavailable (embedded preview).
-  }
-}
-
-function readTaskSelectionFromUrl(): string | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return new URL(window.location.href).searchParams.get('task')
-  } catch {
-    return null
-  }
-}
-
-function readScheduleSelectionFromUrl(): string | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return new URL(window.location.href).searchParams.get('schedule')
-  } catch {
-    return null
-  }
-}
-
-function readViewFromUrl(): TasksView | null {
-  try {
-    if (typeof window === 'undefined') return null
-    const value = new URL(window.location.href).searchParams.get('view')
-    return value === 'list' || value === 'timetable' ? value : null
-  } catch {
-    return null
-  }
-}
-
-function syncStateToUrl(taskId: string | null, scheduleId: string | null, view: TasksView): void {
-  try {
-    const url = new URL(window.location.href)
-    url.searchParams.delete('task')
-    url.searchParams.delete('schedule')
-    if (taskId) url.searchParams.set('task', taskId)
-    if (scheduleId) url.searchParams.set('schedule', scheduleId)
-    url.searchParams.set('view', view)
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-  } catch {
-    // History unavailable (embedded preview) — panels still work.
-  }
 }
 
 export function TasksPanel({
@@ -647,92 +588,5 @@ export function TasksPanel({
         onClose={closeScheduleDetail}
       />
     </div>
-  )
-}
-
-interface StandingTasksSectionProps {
-  jobs: readonly Job[]
-  loading: boolean
-  failed: boolean
-  canManageJobs: boolean
-  accentOf: (jobId: string) => string | undefined
-  onChanged: (next: Job) => void
-  onSelect: (job: Job) => void
-  onCreate: () => void
-  onRetry: () => void
-}
-
-function StandingTasksSection({
-  jobs,
-  loading,
-  failed,
-  canManageJobs,
-  accentOf,
-  onChanged,
-  onSelect,
-  onCreate,
-  onRetry,
-}: StandingTasksSectionProps): JSX.Element {
-  const t = useTranslations(tasksCopy)
-  const tJobs = useTranslations(jobsCopy)
-
-  return (
-    <section
-      className={cn(SECTION_READING_COLUMN, 'pb-4 pt-2')}
-      aria-label={t('standing.heading')}
-    >
-      <SectionLabel as="h2" className="mb-2">
-        {t('standing.heading')}
-      </SectionLabel>
-      {loading ? (
-        <div className="grid gap-3 lg:grid-cols-2" data-testid="standing-loading" aria-hidden="true">
-          {[0, 1].map((row) => (
-            <div key={row} className="bg-muted/50 rounded-lg border p-3">
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="mt-2.5 h-3.5 w-3/5" />
-              <Skeleton className="mt-1.5 h-3.5 w-2/5" />
-            </div>
-          ))}
-        </div>
-      ) : failed ? (
-        <EmptyState
-          icon={CalendarRange}
-          tone="destructive"
-          title={tJobs('loadError')}
-          action={
-            <Button variant="secondary" size="sm" onClick={onRetry} data-attr="jobs-retry">
-              {tJobs('tryAgain')}
-            </Button>
-          }
-        />
-      ) : jobs.length === 0 ? (
-        <EmptyState
-          icon={CalendarRange}
-          title={t('standing.emptyTitle')}
-          description={t('standing.emptyDescription')}
-          action={
-            canManageJobs ? (
-              <Button size="sm" onClick={onCreate} data-attr="tasks-new">
-                <Plus className="size-4" aria-hidden />
-                {t('create.task')}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-2" data-testid="standing-cards">
-          {jobs.map((job) => (
-            <ScheduleCard
-              key={job.id}
-              job={job}
-              canManage={canManageJobs}
-              accent={accentOf(job.id)}
-              onChanged={onChanged}
-              onSelect={onSelect}
-            />
-          ))}
-        </div>
-      )}
-    </section>
   )
 }

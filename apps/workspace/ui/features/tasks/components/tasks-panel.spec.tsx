@@ -165,8 +165,8 @@ beforeEach(async () => {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
       if (url.includes('/task-templates')) {
-        const { ARCHOS_TEMPLATES } = await import('@/lib/task-templates/catalog')
-        return Response.json({ templates: ARCHOS_TEMPLATES })
+        const { BUILTIN_TEMPLATES } = await import('@/lib/task-templates/catalog')
+        return Response.json({ templates: BUILTIN_TEMPLATES })
       }
       if (url.includes('/runs')) {
         taskCalls += 1
@@ -371,20 +371,20 @@ describe('the task board and the chosen task', () => {
 
 describe('setting up from a template', () => {
   test('`?template=` opens the builder filled from that template, which keeps its own URL and leads back to Recommended', async () => {
-    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
     await settle()
     await settle()
     const wizard = screen.getByTestId('schedule-wizard')
-    expect(wizard).toHaveAttribute('data-template-id', 'archos:compare-files')
+    expect(wizard).toHaveAttribute('data-template-id', 'builtin:compare-files')
     expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
-    expect(new URL(window.location.href).searchParams.get('template')).toBe('archos:compare-files')
+    expect(new URL(window.location.href).searchParams.get('template')).toBe('builtin:compare-files')
     expect(new URL(window.location.href).searchParams.get('schedule')).toBeNull()
     expect(screen.getByTestId('wizard-leave')).toHaveTextContent('Back to Recommended')
   })
 
   test('saving selects the new task and leaves the template URL', async () => {
-    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel()
     await settle()
     await settle()
@@ -397,7 +397,7 @@ describe('setting up from a template', () => {
   })
 
   test('a reader who may not manage tasks is not sent into the builder', async () => {
-    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    window.history.replaceState(null, '', '/?template=builtin:compare-files')
     renderPanel({ canManageJobs: false })
     await settle()
     await settle()
