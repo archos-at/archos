@@ -225,7 +225,7 @@ describe('what came with the message (D36)', () => {
   ): AttachmentFact => ({
     part: filePart({
       state: 'filed',
-      storageKey: null,
+      fileId: null,
       filename: null,
       documentId: DOC_ID,
       documentVersionId: 'ver-2',

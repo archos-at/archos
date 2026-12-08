@@ -19,7 +19,7 @@ export {
 export { findStoredFilesByCollectionAndFilename, findReadableStoredFileById, documentExistsInCollection, listDocumentIdsInCollection } from './repository/storage'
 export type { StoredDocumentFile, CollectionDocumentId } from './repository/storage'
 export type { DispatchStart, ReplacingFile } from './repository/mutations'
-export { insertDocument, replaceDocumentFile, deleteProjectDocument, deleteShelfDocumentRow, setDocumentDisplayNameInFolder, setDocumentIngestJob, markDocumentNotIndexed, PLACEMENT_REINGEST_MARKER, markDocumentProcessing, setDocumentBackgroundJob } from './repository/mutations'
+export { insertDocument, replaceDocumentFile, deleteProjectDocument, deleteShelfDocumentRow, setDocumentDisplayNameInFolder, setDocumentIngestJob, markDocumentNotIndexed, markDocumentProcessing, setDocumentBackgroundJob } from './repository/mutations'
 export { findIngestAnnouncementFacts, markDocumentCancelled, markDocumentIngestFailed } from './repository/ingest-state'
 export type { IngestAnnouncementFacts } from './repository/ingest-state'
 export { findFolderPathsInProject, findFolderPathInProject, findFolderPathInOfficeShelf, findFolderPathOnShelf, countDocumentsByProject, folderIsInBin } from './repository/folders'

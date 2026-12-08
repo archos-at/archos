@@ -38,7 +38,7 @@ import {
 } from './revision-announcement-repository'
 import type { RevisionLinkNames } from './revision-links'
 import { mayOpenDocument } from './may-open'
-import { readRevisionLinkNames, refreshCollectionFiles } from './reconcile-status'
+import { readRevisionLinkNames, refreshRevisionLinkNames } from './revision-link-names'
 import {
   findDocumentInOrg,
   findRevisionCounterparts,
@@ -346,7 +346,7 @@ export async function announceSettledVersions(
     settled.filter((document) => collectionFileRef(document)).map((d) => d.collectionName)
   )
   await Promise.all(
-    [...collections].map((collection) => refreshCollectionFiles(collection).catch(() => undefined))
+    [...collections].map((collection) => refreshRevisionLinkNames(collection).catch(() => undefined))
   )
   const effectsOf = await settleEffectsOf(organizationId, settled)
   const checkBatch = settled.length <= documentCheckMaxBatch()

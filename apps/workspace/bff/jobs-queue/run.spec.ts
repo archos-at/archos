@@ -19,13 +19,6 @@ vi.mock('@/lib/documents/reindex', () => ({
   runReindexSlice: (...args: unknown[]) => runReindexSlice(...args),
 }))
 
-const runRestoreFolderSlice = vi.fn()
-const runPurgeBinnedChunksSlice = vi.fn()
-vi.mock('@/lib/projects/folder-bin-jobs', () => ({
-  runRestoreFolderSlice: (...args: unknown[]) => runRestoreFolderSlice(...args),
-  runPurgeBinnedChunksSlice: (...args: unknown[]) => runPurgeBinnedChunksSlice(...args),
-}))
-
 const runAgentWake = vi.fn()
 vi.mock('@/lib/annotations/wake-job', () => ({
   runAgentWake: (...args: unknown[]) => runAgentWake(...args),
@@ -41,7 +34,7 @@ vi.mock('@/lib/auth/pinned-session', () => ({
   resolvePinnedRequesterSession: (...args: unknown[]) => resolvePinnedRequesterSession(...args),
 }))
 
-import { runHandler } from './run'
+import { runHandler, UnknownJobKindError } from './run'
 
 async function runJobSlice() {
   const job = await takenRow()
@@ -83,8 +76,6 @@ beforeEach(() => {
   runReindexSlice.mockReset()
   runReingestFailedSlice.mockReset()
   runBimExtractJob.mockReset()
-  runRestoreFolderSlice.mockReset()
-  runPurgeBinnedChunksSlice.mockReset()
   runAgentWake.mockReset()
   resolvePinnedRequesterSession.mockReset()
   resolvePinnedRequesterSession.mockImplementation(async ({ userId, email, organizationId }) => ({
@@ -199,41 +190,6 @@ describe('runHandler', () => {
     expect(runReindexSlice).not.toHaveBeenCalled()
   })
 
-  describe('the Papierkorb walks', () => {
-    const restore = {
-      projectId: 'p-1',
-      folderId: 'f-1',
-      jobId: '7d2c5e5e-8f0a-4c43-9d4c-2f6f0b1c2a11',
-      requester,
-      cursor: null,
-      counts: emptyCounts(),
-    }
-    const purge = { projectId: 'p-1', folderId: 'f-1', entryId: 'q-1', requester, cursor: null, documents: 0 }
-
-    it('runs a restore as the requester of today, and saves where it got to', async () => {
-      takenRow.mockResolvedValue(row({ kind: 'restore_folder_bin', payload: restore }))
-      runRestoreFolderSlice.mockImplementation(async (_session, state) => ({ done: false, payload: { ...state, cursor: 'doc-25' } }))
-
-      const outcome = await runJobSlice()
-
-      expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'user-1', email: 'user@example.com', organizationId: 'org-1' })
-      expect(runRestoreFolderSlice.mock.calls[0][0]).toMatchObject({ organizationId: 'org-1', organizationMembershipId: 'om-now' })
-      expect(outcome).toMatchObject({ done: false, payload: { cursor: 'doc-25' } })
-    })
-
-    it('finishes a delete’s chunk purge as the system, whoever deleted, and says when the attempt is the last', async () => {
-      takenRow.mockResolvedValue(row({ kind: 'purge_binned_chunks', payload: purge, attempts: 3 }))
-      resolvePinnedRequesterSession.mockResolvedValue(null)
-      runPurgeBinnedChunksSlice.mockImplementation(async (_organizationId, state) => ({ done: true, payload: state }))
-
-      const outcome = await runJobSlice()
-
-      expect(outcome.done).toBe(true)
-      expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-      expect(runPurgeBinnedChunksSlice).toHaveBeenCalledWith('org-1', expect.objectContaining(purge), { last: true })
-    })
-  })
-
   it('runs a wake of the agent, and hands its wait to the runner as a time, not as a failure', async () => {
     const wake = {
       wakeId: '44444444-4444-4444-8444-444444444444',
@@ -296,6 +252,15 @@ describe('runHandler', () => {
 
     await expect(runJobSlice()).rejects.toThrow(/No handler for job kind "make_coffee"/)
   })
+
+  it.each(['documents_zip', 'office_rendition', 'placement_reingest', 'restore_folder_bin', 'purge_binned_chunks'])(
+    'no longer knows %s, which the file service made needless: a job of it left in the queue ends as an unknown kind',
+    async (kind) => {
+      takenRow.mockResolvedValue(row({ kind }))
+
+      await expect(runJobSlice()).rejects.toBeInstanceOf(UnknownJobKindError)
+    },
+  )
 
   describe('the one-step kinds, which run as the system', () => {
     const document = {

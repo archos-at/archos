@@ -201,14 +201,7 @@ describe('listOfficeShelf', () => {
     const reconciled: Array<ReconcilableDocument & DocumentMetadata> = [
       {
         id: 'd1',
-        filename: 'a.pdf',
         status: 'completed',
-        collectionName: 'archiv_org-1',
-        authoredBy: 'user',
-        authoredByProducer: null,
-        publishedVersionId: null,
-        errorMessage: null,
-        metadata: { ingestJobId: 'secret' },
         summary: 's',
       },
     ]

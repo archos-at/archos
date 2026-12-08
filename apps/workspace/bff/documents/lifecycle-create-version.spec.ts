@@ -71,7 +71,7 @@ import {
   recordUploadedVersionOrDiscard,
   transitionDocumentVersion,
 } from './lifecycle'
-import { session, document, version } from './lifecycle.fixtures'
+import { session, document, version, FILE_ID } from './lifecycle.fixtures'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -107,8 +107,7 @@ describe('createDocumentVersion — a human upload', () => {
     createDocumentVersion(session, {
       document,
       op: 'upload',
-      storageKey: 'k',
-      storageBucket: 'b',
+      fileId: FILE_ID,
       contentType: 'application/pdf',
       fileSize: 10,
       contentHash: 'sha256:x',
@@ -175,8 +174,7 @@ describe('createDocumentVersion — a human upload', () => {
       createDocumentVersion(session, {
         document,
         op: 'upload',
-        storageKey: 'k',
-        storageBucket: null,
+        fileId: FILE_ID,
         contentType: null,
         fileSize: null,
         contentHash: null,
@@ -199,8 +197,7 @@ describe('createDocumentVersion — a person files a draft the agent made', () =
     createDocumentVersion(filer, {
       document: agentFile,
       op: 'file',
-      storageKey: 'k',
-      storageBucket: 'b',
+      fileId: FILE_ID,
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       fileSize: 10,
       contentHash: 'sha256:x',
@@ -299,7 +296,7 @@ describe('forkDraftVersion', () => {
     expect(insertDocumentVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         state: 'draft',
-        fileId: '0b7c6f0e-1d2a-4c5b-8e9f-0a1b2c3d4e5f',
+        fileId: FILE_ID,
       }),
     )
   })

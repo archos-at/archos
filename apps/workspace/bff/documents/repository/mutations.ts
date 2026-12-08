@@ -168,8 +168,6 @@ export async function markDocumentNotIndexed(documentId: string, organizationId:
   )
 }
 
-export const PLACEMENT_REINGEST_MARKER = 'placementReingest'
-
 export async function markDocumentProcessing(
   documentId: string,
   organizationId: string,
@@ -181,7 +179,7 @@ export async function markDocumentProcessing(
       .set({
         status: 'processing',
         errorMessage: null,
-        metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId' - 'bffJobId' - ${PLACEMENT_REINGEST_MARKER}::text`,
+        metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId' - 'bffJobId'`,
         updatedAt: new Date(),
       })
       .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId), statusAccepts('process'))),

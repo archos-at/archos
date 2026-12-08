@@ -1,13 +1,8 @@
-// @disk-inputs: bff/documents/ingest-dispatch.ts
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
-import {
-  DRAWING_UNREADABLE_MESSAGE,
-  INGEST_ALLOWANCE_SPENT_MESSAGE,
-  INGEST_DISPATCH_FAILED_MESSAGE,
-  RENDITION_REQUIRED_MESSAGE,
-} from '@/lib/documents/ingest-dispatch'
+import { INGEST_ALLOWANCE_SPENT_MESSAGE, INGEST_DISPATCH_FAILED_MESSAGE } from '@/lib/files/declaration'
+import { failureMessageOf } from '@/lib/files/state-mapping'
 import {
   BFF_FAILURE_PHRASES,
   classifyIngestFailure,
@@ -63,11 +58,24 @@ describe('classifyIngestFailure', () => {
   it.each([
     [INGEST_DISPATCH_FAILED_MESSAGE, 'dispatch_failed'],
     [INGEST_ALLOWANCE_SPENT_MESSAGE, 'allowance_spent'],
-    [RENDITION_REQUIRED_MESSAGE, 'rendition_failed'],
-    [DRAWING_UNREADABLE_MESSAGE, 'drawing_unreadable'],
-  ] as const)('classifies the BFF message %s', (message, kind) => {
+    [failureMessageOf('encrypted'), 'empty'],
+    [failureMessageOf('unreadable'), 'empty'],
+    [failureMessageOf('bytes_missing'), 'download_failed'],
+    [failureMessageOf('crashed'), 'interrupted'],
+  ] as const)('classifies the message the web app writes: %s', (message, kind) => {
     expect(BFF_FAILURE_PHRASES).toHaveProperty([message], kind)
     expect(classifyIngestFailure(message)?.kind).toBe(kind)
+  })
+
+  it.each([
+    ['The PDF version of this file could not be created', 'rendition_failed'],
+    ['This DXF drawing could not be read', 'drawing_unreadable'],
+  ] as const)('still classifies %s, which a row read before the file service carries', (message, kind) => {
+    expect(classifyIngestFailure(message)?.kind).toBe(kind)
+  })
+
+  it.each(['unsupported', 'refused'] as const)('has no sentence of its own for a read that failed as %s', (reason) => {
+    expect(classifyIngestFailure(failureMessageOf(reason))?.kind).toBe('unknown')
   })
 
   it('returns null for no message', () => {

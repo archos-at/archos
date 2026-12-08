@@ -25,7 +25,6 @@ export const SYSTEM_READER_JOBS: Partial<Record<string, SystemReader>> = {
   revision_changes: 'document-notices',
   document_check: 'document-notices',
   annotation_due_reminders: 'document-notices',
-  purge_binned_chunks: 'bin-purge',
 }
 
 export async function runHandler(job: {

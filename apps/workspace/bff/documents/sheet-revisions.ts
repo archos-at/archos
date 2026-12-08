@@ -7,7 +7,7 @@ import { listReviews, type ReviewRecord } from '@/lib/drawing-reviews/repository
 import { reviewView } from '@/lib/drawing-reviews/service'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { getAccessibleDocument } from './access'
-import { uploadDocument } from './document-dispatch'
+import { uploadDocument } from './shelf-upload'
 import { currentTitleBlock, stampedReading } from './revision-title-block'
 import { asOfRevision, broughtBy, itemsOfRevision, revisionSpans, spanAt, type RevisionSpan } from './sheet-revision-facts'
 import { listIssuedRevisions, listRevisionItems, type RevisionRow } from './sheet-revisions-repository'

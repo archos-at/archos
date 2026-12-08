@@ -27,10 +27,10 @@ vi.mock('@/lib/documents/repository', () => ({
 
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
 
-const send = vi.fn()
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: (...args: unknown[]) => send(...args) },
+const files = vi.hoisted(() => ({ bytes: vi.fn() }))
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files,
 }))
 
 vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
@@ -42,6 +42,7 @@ import { findDocumentVersionInOrg } from '@/lib/documents/version-repository'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { withTenant } from '@/lib/db/tenant-context'
+import { FilesRefusal } from '@/lib/files/client'
 import { GET } from './route'
 
 const VERSION = '22222222-2222-4222-8222-222222222222'
@@ -81,7 +82,7 @@ function versionExistsInOrg1(): void {
   vi.mocked(findDocumentInOrg).mockImplementation(async (id: string, organizationId: string) =>
     id === DOCUMENT && organizationId === 'org_1' ? (document as never) : null
   )
-  send.mockResolvedValue({ Body: { transformToString: async () => '# Befund\n\nAbschnitt 3: GK 4.\n' } })
+  files.bytes.mockImplementation(async () => new Response('# Befund\n\nAbschnitt 3: GK 4.\n'))
   vi.mocked(findConversationInOrg).mockImplementation(async (id: string, organizationId: string) =>
     id === CONVERSATION && organizationId === 'org_1'
       ? ({ subjectResourceType: 'document', subjectResourceId: DOCUMENT } as never)
@@ -130,7 +131,7 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
 
       const res = await GET(request(), params)
       expect(res.status).toBe(404)
-      expect(send).not.toHaveBeenCalled()
+      expect(files.bytes).not.toHaveBeenCalled()
     })
 
     it('404s for an ordinary chat, which is about nothing', async () => {
@@ -195,9 +196,9 @@ describe('GET /api/internal/document-versions/[versionId]/content', () => {
       })
     })
 
-    it('404s when the object has no readable body', async () => {
+    it('404s when the file service no longer holds the file', async () => {
       versionExistsInOrg1()
-      send.mockResolvedValue({ Body: undefined })
+      files.bytes.mockRejectedValue(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'gone' }))
       expect((await GET(request(), params)).status).toBe(404)
     })
   })

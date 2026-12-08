@@ -155,7 +155,7 @@ vi.mock('./quiet-batch', () => ({
 vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -343,7 +343,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
 
   it('2. files nothing when the filing job runs before anyone decided', async () => {
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     const requester = {
       userId: MEMBER_ID,
       email: MEMBER_EMAIL,
@@ -363,7 +363,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   it('3. files exactly what the person decided, as that person, and the text becomes nothing', async () => {
     const repository = await import('./repository')
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
       const [row] = Array.from(
         await db.execute(sql`
@@ -453,7 +453,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     const { runInboundMailSenderFile, SENDER_FILE_MAX_WAITS } = await import('./sender-file-job')
     const { runInboundMailFiling } = await import('./file-job')
     const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
     vi.mocked(uploadDocument).mockClear()
     store.memberWrites = true
