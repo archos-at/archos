@@ -40,6 +40,10 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
     inputs: 'Gerechnet aus',
     suggestedMark: 'Vorschlag',
     buildings: 'Gebäudeklasse zeigen für',
+    shift: {
+      from: 'Bisher GK {value} im Bestand',
+      crossed: '{input} {existing} → {planned}, Grenze {limit}',
+    },
     reason: {
       escapeLevel: 'Fluchtniveau {value}',
       storeysAboveGround: '{value} oberirdische Geschoße',

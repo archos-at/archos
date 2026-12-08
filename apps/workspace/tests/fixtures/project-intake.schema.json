@@ -2469,6 +2469,69 @@
                   "maxLength": 200
                 }
               },
+              "shift": {
+                "description": "Set only when the project raises the existing building’s class.",
+                "type": "object",
+                "properties": {
+                  "existing": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "highRise": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "highRise"
+                    ]
+                  },
+                  "crossed": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "existing": {
+                          "type": "number"
+                        },
+                        "planned": {
+                          "type": "number"
+                        },
+                        "limit": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "existing",
+                        "planned",
+                        "limit"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "existing",
+                  "crossed"
+                ]
+              },
               "suggestion": {
                 "anyOf": [
                   {
