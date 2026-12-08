@@ -192,7 +192,7 @@ full-text index.
 | `text` | `text` index (`word` tokenizer, lowercased, `ascii_folding`, `phrase_matching`; no stemmer, so a phrase is the literal words) | Chunk body. Feeds phrase and exact queries. `word` keeps digits: `multilingual` drops them, and "5.1.1" or "43" matched nothing (§12) |
 | `paragraph_refs[]` | keyword | Every `§ n` the text cites (`§ 3`, `§ 12.1`, `§ 3a`), derived at write time. No tokenizer keeps the `§`, so "§ 3" as a phrase is the token `3` and matches "Abs. 3" |
 | `stand` | datetime, `is_principal` on documents | Document date, for recency |
-| `licence_class` | keyword | How the source may be used: `public_open`, `public_restricted`, `licensed` (office base knowledge). Set by `PUT /v1/collections/{c}/knowledge-mark` and by an ingest job that names it (`writes.licence_mark`) |
+| `licence_class` | keyword | How the source may be used: `public_open`, `public_restricted`, `licensed` (office base knowledge). An office copy's mark is declared to the file service with the document (`declareTextUse`, `withholdText`); `PUT /v1/collections/{c}/knowledge-mark` remains for a base-corpus file (`withdrawCorpusFile`) |
 | `knowledge_edition_id` | keyword | The knowledge edition the source belongs to; written like `licence_class`. Every ranked read (`hybrid_search`, `grouped_search`) prefers the editions that bind at the turn's site by it: each channel is rescored by `$score * (1 + EDITION_PREFERENCE)` for a passage of one (`boost.ranking_formula`, 0.05), a preference and never a filter, so another edition's passage stays a candidate |
 | `country_id` | keyword | The country whose pack a base-corpus point belongs to (ADR-0173); `scope.corpus_country_condition` reads only the request's countries |
 | `released` | bool | Whether a base-corpus point's text is released: a release writes true, a rollback and an ingest no release names false, and `corpus_country_condition` reads no point marked false. A point from before the flag has none and is read by its country alone |
@@ -216,13 +216,11 @@ project status and facts are all edited by people in Postgres. They are
   the commit.
 - The mirror carries a `meta_version`, and conditional updates (1.16) refuse to
   apply an older version over a newer one.
-- The existing weekly reconcile (`apps/workspace/bff/platform/vector-reconcile.ts`)
-  repairs drift by copying again rather than by sampling and comparing: its
-  document facts half sends every live collection, in batches of 25, to
-  `POST /v1/maintenance/refresh-document-facts`, which runs
-  `writes.copy_facts(scope)` per collection (the same copy an edit makes,
-  raising instead of swallowing a failure) and reports the files copied and
-  the collections that failed.
+- The scheduled reconcile (`apps/workspace/bff/platform/vector-reconcile.ts`)
+  repairs drift by declaring again rather than by sampling and comparing: it
+  declares every document of every organization to the file service from its
+  rows, and a declaration that already agrees changes nothing. The BFF no
+  longer calls `POST /v1/maintenance/refresh-document-facts`.
 
 This removes the 3× over-fetch and the `$in`/`$nin` file lists. Each filter
 becomes a pre-filter inside the vector search. The post-filters in
@@ -308,8 +306,9 @@ constraint in 1.15. Enforcement therefore stays in our code, which matches
 ADR-0055 (one API and one typed client).
 
 **Moving a document across a restriction boundary** becomes one `set_payload`
-on `restriction_id`. The purge-and-re-embed placement job (ADR-0087) and its
-lag window go away.
+on `restriction_id`. The purge-and-re-embed placement job (ADR-0087) is gone:
+the BFF declares the document with its new scope and the file service moves
+what it already read.
 
 ## 6. Query pipelines
 
@@ -480,14 +479,14 @@ did not hold on Qdrant 1.19.2, and the build differs from it there.
 and `project_status`, indexed (`vector_store/schema.py`; points written before the English key rename still hold the German names, which every read accepts until the rewrite in [`qdrant-payload-rename-runbook.md`](../deployment/qdrant-payload-rename-runbook.md); a collection created
 before them gains the indexes in place, `ensure_indexes`). What is copied is
 what the BFF's similarity reads (`similarityFacts`: confirmed facts, else the
-agent's suggestion). One endpoint writes it, `PUT
-/v1/collections/{c}/project-facts`, which runs a `set_payload` by scope. The
-BFF calls it after every profile save or patch (`persistProfile`) and every
-lifecycle move (`setProjectStatus`), once per collection of the project. The
-call is awaited and never thrown: the person's change is committed, and the
-copy never decides access. A new document's ingest job carries the facts
-itself, and the weekly vector reconcile pushes every project as backfill and
-repair (`cross-project/project-facts-mirror.ts`).
+agent's suggestion). A document's declaration carries them (`facts.project`).
+After every profile save or patch (`persistProfile`) and every lifecycle move
+(`setProjectStatus`) the BFF declares every document of the project to the
+file service again (`syncProjectFacts`, `cross-project/project-facts-mirror.ts`),
+and the service writes the facts onto the passages it already read. The call
+is awaited and never thrown: the person's change is committed, and the copy
+never decides access. The scheduled reconcile declares every document again
+as repair. The BFF no longer calls `PUT /v1/collections/{c}/project-facts`.
 
 **Pre-filters.** The type and discipline filters of a cross-project search
 run inside the query, on the chunks' `tags`. Grouped mode asks each project for
@@ -774,8 +773,8 @@ itself.
 | `knowledge_search` pre-filters under `qdrant`: `doc_class = X` (the stored class over the chunk's guess, as `_hit_doc_class` resolves), `superseded != true` on user shelves unless `file_name=` names a file, `folder` as one match on `folder_ancestors` (case-folded paths, `/`-bounded). No 3× over-fetch and no `file_name $in/$nin` lists for them. The Postgres post-filters stay as a backstop, and the Postgres superseded list still drops hits a lagging mirror let through. The span carries `prefiltered: [fields]` | `vector_store/prefilter.py`; `register.py` — `search` |
 | Payload indexes added to an existing collection on first read or write (`ensure_payload_indexes`), so a new indexed field needs no rebuild | `vector_store/schema.py`, `store.py` — `exists`, `ensure` |
 | Structural reads by filter: `read_passage` (Punkt, page, outline, the whole-document fallback) and the family overview scroll by filter, ordered by `reading_order`, with no embedding and no ranking; Chroma keeps the embedded probe. `family_read` (`fetch` or `retrieve`) on the `retrieve.knowledge_search` span | `BaseRetriever.fetch`, `vector_store/reads.py`, `read_passage._structural_fetch` |
-| Document facts (tags, Dokumentart, superseded, folder) copied again weekly, every live collection, so a copy an edit failed to make (`refresh_facts` never raises) is repaired; counted per file, failed per collection | `POST /v1/maintenance/refresh-document-facts` (`routes/maintenance.py`), `vector_store/writes.py` — `copy_facts`; BFF `platform/vector-reconcile.ts` — `refreshDocumentFacts` |
-| Project facts and status on every chunk of a project, indexed; pushed on profile save, lifecycle move and ingest, swept weekly | `PUT /v1/collections/{c}/project-facts`, `vector_store/payload.py` — `project_payload`; BFF `cross-project/project-facts-mirror.ts` |
+| Document facts (tags, Dokumentart, superseded, folder) copied again weekly, every live collection, so a copy an edit failed to make (`refresh_facts` never raises) is repaired; counted per file, failed per collection | `POST /v1/maintenance/refresh-document-facts` (`routes/maintenance.py`), `vector_store/writes.py` — `copy_facts`; the BFF no longer calls it |
+| Project facts and status on every chunk of a project, indexed; declared with every document of the project on profile save and lifecycle move, declared again by the scheduled reconcile | `vector_store/payload.py` — `project_payload`; BFF `cross-project/project-facts-mirror.ts` — `syncProjectFacts` |
 | Cross-project tag pre-filters and the current project's likeness inside the one grouped query (§7 "As built") | `vector_store/boost.py`, `vector_store/search.py` — `grouped_search`; BFF `cross-project/service.ts` — `searchPage` |
 | Project-fact filters in the agent's cross-project contract (`project_facts` on `search` and `find`), judged on the Postgres profile before the page is cut; likeness still ranks | `tools/cross_project/project_facts.py` — `project_facts_filter`; BFF `cross-project/types.ts` — `crossProjectFactsSchema`, `service.ts` — `holdsFacts`, `projectsInScope` |
 | Similar passages („Im Büro behandelt“): the nearest passages to one the reader is looking at, across the collections the BFF authorized (the reader's project, the projects a solo chat reaches with closed ones, the Bürobibliothek), the source document and superseded Fassungen filtered out in the query. A stored chunk is queried by its point id (by `chunk_id`, or a cited passage found in its file by its text), from the corpus by `lookup_from`; a selection is embedded once through the cached query path. Hits are joined to screened rows only (`SCREENED_ONLY`), so a held document never shows. A `retrieve.similar_passages` retriever observation per call | `vector_store/similar.py` — `find_similar`; `POST /v1/collections/similar` (`routes/similar_passages.py`); BFF `lib/similar-passages/service.ts` — `findSimilarPassages` |
@@ -970,4 +969,4 @@ rest stands.
 4. A sweep for documents the vector store lost: a `documents` row whose
    collection holds no point for it after a peer was lost inside the
    re-sync window or restored from an older snapshot. `reconcile-vectors`
-   finds the opposite case (points with no row) today.
+   looks for neither case: it declares every document again from its rows.

@@ -918,7 +918,7 @@ rows. What is specific to the office:
   the toast says until when it can be restored, and it is gone from every listing,
   search and answer at once. The bin glyph in the head opens the bin as a window
   (`?bin=1`), listing what was deleted, by whom and until when it stays; for 14 days
-  it can be restored to where it was, and read again, then it is deleted for good.
+  it can be restored to where it was, and found by search again, then it is deleted for good.
   Every member sees the bin; restoring and „Endgültig löschen“ need
   `org:office_shelf:manage`. A folder or document under a legal hold cannot be
   deleted. In every Papierkorb (a project's, the Bürobibliothek's and Meine

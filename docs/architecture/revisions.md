@@ -234,11 +234,9 @@ the document again. A link only a person makes has to survive that.
 
 | BFF operation | Undone by | Sends |
 |---|---|---|
-| Archive (`archiveDocument`, `lib/documents/version-content.ts`) | An un-archive, which re-reads the index (the row and every version stay; the BFF has no un-archive yet) | nothing (`permanent: false`) |
-| Folder to the bin (`purgeChunksOf`, `lib/projects/folder-bin.ts`) | Restore from the bin (`restore_folder_bin` job) | nothing |
+| Archive (`archiveDocument`, `lib/documents/version-content.ts`) | An un-archive (`unarchiveDocument`, `lib/documents/unarchive.ts`), which declares the document to the file service again; nothing is read again | nothing (`permanent: false`) |
 | Publish purges the replaced version (`purgeSupersededChunks`, `lib/documents/version-ingest.ts`) | The publish re-reads under the same name | nothing |
 | Delete, Archiv delete, the bin's final purge (`eraseProjectDocument`, `lib/office-shelf/service.ts`) | Nothing | `permanent: true` |
-| Move to another collection (`moveDocument`, `lib/projects/collection-placement.ts`) | Nothing in the old collection: Fassungen share one collection, so its links end there | `permanent: true` |
 
 The flag is one option of the one purge call, `purgeIngestedChunks(…, { permanent: true })`
 (`lib/documents/collection-file-ref.ts`); every caller that omits it asks for the

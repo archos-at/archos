@@ -15,7 +15,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sql } from 'drizzle-orm'
-import { ORG, USER, claimable, db, ids, inOrg, makeDue, queueRow, queuedJobs, url, withPlatformAccess } from './folder-bin.fixtures'
+import { ORG, USER, claimable, db, ids, inOrg, makeDue, queueRow, url, withPlatformAccess } from './folder-bin.fixtures'
 import { OFFICE_SHELF, projectShelf } from '@/lib/documents/shelf'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 import { officeShelfCollectionName } from '@/lib/office-shelf/collection'
@@ -24,17 +24,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 
 const norms = vi.hoisted(() => ({ listed: new Set<string>() }))
 
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 vi.mock('@/lib/documents/document-edits', () => ({
   eraseShelfDocument: vi.fn(async (doc: { id: string; organizationId: string }) => {
     const { deleteShelfDocumentRow } = await import('@/lib/documents/repository')
@@ -42,10 +34,6 @@ vi.mock('@/lib/documents/document-edits', () => ({
     await deleteShelfDocumentRow(doc.id, doc.organizationId, office)
     return true
   }),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({ INGEST_DISPATCH_FAILED_MESSAGE: 'dispatch failed' }))
-vi.mock('@/lib/documents/lifecycle', () => ({
-  redispatchPublishedVersion: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
 }))
 vi.mock('@/lib/base-knowledge/store/repository', () => ({
   entryIdsForDocuments: vi.fn(async (_org: string, documentIds: readonly string[]) =>
@@ -72,13 +60,11 @@ const doc: Record<string, string> = {}
 
 let bin: typeof import('./folder-bin')
 let documentBin: typeof import('./document-bin')
-let jobs: typeof import('./folder-bin-jobs')
 let officeFolders: typeof import('@/lib/office-shelf/folder-service')
 let access: typeof import('@/lib/documents/access')
 let docsRepo: typeof import('@/lib/documents/repository')
 let audit: typeof import('@/lib/audit/service')
-let chunks: typeof import('@/lib/documents/collection-file-ref')
-let dispatch: typeof import('@/lib/documents/document-dispatch')
+let declaration: typeof import('@/lib/files/declaration')
 let edits: typeof import('@/lib/documents/document-edits')
 let repository: typeof import('./folder-bin-repository')
 
@@ -157,8 +143,7 @@ async function wipeOfficeShelf(): Promise<void> {
 }
 
 const legalHold = { status: 409, details: { reason: 'legal_hold' } }
-const purgedChunkFiles = () =>
-  vi.mocked(chunks.purgeIngestedChunks).mock.calls.map(([, ref]) => (ref as { filename: string }).filename).sort()
+const declaredIds = () => vi.mocked(declaration.declareDocuments).mock.calls.flatMap(([, ids]) => [...ids]).sort()
 
 describe('the office shelf bin suite is not silently skipped in CI', () => {
   it('has a database to run against', () => {
@@ -173,13 +158,11 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
     await fixtures.openBinFixtures()
     bin = inTenant(await import('./folder-bin'))
     documentBin = inTenant(await import('./document-bin'))
-    jobs = inTenant(await import('./folder-bin-jobs'))
     officeFolders = inTenant(await import('@/lib/office-shelf/folder-service'))
     access = inTenant(await import('@/lib/documents/access'))
     docsRepo = inTenant(await import('@/lib/documents/repository'))
     audit = await import('@/lib/audit/service')
-    chunks = await import('@/lib/documents/collection-file-ref')
-    dispatch = await import('@/lib/documents/document-dispatch')
+    declaration = await import('@/lib/files/declaration')
     edits = await import('@/lib/documents/document-edits')
     repository = await import('./folder-bin-repository')
   })
@@ -195,9 +178,7 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
     doc.guide = await insertDocument('Leitfaden.pdf', folder.guides)
     doc.fire = await insertDocument('Brandschutz.pdf', folder.fire)
     doc.norm = await insertDocument('ÖNORM B 8115.pdf', folder.topic)
-    vi.mocked(chunks.purgeIngestedChunks).mockReset()
-    vi.mocked(chunks.purgeIngestedChunks).mockResolvedValue(true)
-    vi.mocked(dispatch.dispatchDocument).mockClear()
+    vi.mocked(declaration.declareDocuments).mockReset().mockResolvedValue([])
     vi.mocked(audit.recordAuditEvent).mockClear()
     vi.mocked(edits.eraseShelfDocument).mockClear()
   })
@@ -209,7 +190,7 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
   })
 
   describe('deleting a folder puts it, its subfolders and their documents in the office shelf’s bin', () => {
-    it('marks the subtree, queues the purge for 14 days, takes the chunks out of the index and audits it', async () => {
+    it('marks the subtree, queues the purge for 14 days, declares its documents again and audits it', async () => {
       const before = Date.now()
       const result = await officeFolders.deleteOfficeShelfFolder(curator, folder.guides, new Request('http://test'))
 
@@ -222,8 +203,7 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
       const days = (new Date(entry.purge_after).getTime() - before) / 86_400_000
       expect(days).toBeGreaterThan(13.9)
       expect(days).toBeLessThan(14.1)
-      expect(purgedChunkFiles()).toEqual(['Brandschutz.pdf', 'Leitfaden.pdf'])
-      expect(vi.mocked(chunks.purgeIngestedChunks).mock.calls.every(([, ref]) => (ref as { collectionName: string }).collectionName === COLLECTION)).toBe(true)
+      expect(declaredIds()).toEqual([doc.guide, doc.fire].sort())
       expect(audit.recordAuditEvent).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'office_shelf.folder.binned', targetType: 'organization', targetId: ORG })
       )
@@ -261,9 +241,11 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
       await expect(insertFolder('Neu', folder.guides, 'Leitfäden/Neu')).rejects.toMatchObject({ cause: { code: 'GFD01' } })
     })
 
-    it('undoes the delete when the index does not confirm the chunk purge (502)', async () => {
-      vi.mocked(chunks.purgeIngestedChunks).mockResolvedValue(false)
+    it('undoes the delete when the file service does not take its documents out of search (502)', async () => {
+      vi.mocked(declaration.declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
       await expect(bin.moveFolderToBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })).rejects.toMatchObject({ status: 502 })
+      quiet.mockRestore()
       expect((await folderRow(folder.guides))?.deleted_at).toBeNull()
       expect(await shelfNames()).toEqual(['Brandschutz.pdf', 'Leitfaden.pdf', 'Lose.pdf'])
     })
@@ -294,7 +276,7 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
       await expect(bin.moveFolderToBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })).rejects.toMatchObject(legalHold)
       expect((await folderRow(folder.guides))?.deleted_at).toBeNull()
       expect(await queueRow(folder.guides)).toEqual([])
-      expect(chunks.purgeIngestedChunks).not.toHaveBeenCalled()
+      expect(declaration.declareDocuments).not.toHaveBeenCalled()
     })
 
     it('refuses binning a held document, before any holder folder is made', async () => {
@@ -322,32 +304,18 @@ describe.skipIf(!url)('the Bürobibliothek’s Papierkorb against live Postgres 
   })
 
   describe('restoring', () => {
-    it('puts the folder back where it was, reads its documents again into the office shelf’s collection and audits it', async () => {
+    it('puts the folder back where it was, declares its documents again and audits it', async () => {
       await bin.moveFolderToBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })
+      vi.mocked(declaration.declareDocuments).mockClear()
       const restored = await bin.restoreFolderFromBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })
 
       expect(restored).toEqual({ restoredTo: 'original', folders: 2, documents: 2 })
       expect(await folderRow(folder.fire)).toMatchObject({ deleted_at: null, bin_root_id: null, path: 'Leitfäden/Brandschutz' })
       expect((await queueRow(folder.guides))[0].status).toBe('restored')
-      expect(await documentRow(doc.guide)).toMatchObject({ status: 'processing' })
-      const [job] = await queuedJobs('restore_folder_bin')
-      expect(job.payload).toMatchObject({ projectId: null, folderId: folder.guides })
-
-      await jobs.runRestoreFolderSlice(curator, job.payload as Parameters<typeof jobs.runRestoreFolderSlice>[1])
-      expect(vi.mocked(dispatch.dispatchDocument).mock.calls.map(([input]) => [input.filename, input.collectionName, input.projectId]).sort()).toEqual([
-        ['Brandschutz.pdf', COLLECTION, null],
-        ['Leitfaden.pdf', COLLECTION, null],
-      ])
+      expect(await documentRow(doc.guide)).toMatchObject({ status: 'completed' })
+      expect(declaredIds()).toEqual([doc.guide, doc.fire].sort())
       expect(await shelfNames()).toEqual(['Brandschutz.pdf', 'Leitfaden.pdf', 'Lose.pdf'])
       expect(audit.recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'office_shelf.folder.restored' }))
-    })
-
-    it('stops a restore job whose requester lost the curator’s right, re-dispatching nothing', async () => {
-      await bin.moveFolderToBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })
-      await bin.restoreFolderFromBin(curator, { shelf: OFFICE_SHELF, folderId: folder.guides })
-      const [job] = await queuedJobs('restore_folder_bin')
-      await jobs.runRestoreFolderSlice(member, job.payload as Parameters<typeof jobs.runRestoreFolderSlice>[1])
-      expect(dispatch.dispatchDocument).not.toHaveBeenCalled()
     })
 
     it('puts a subfolder whose parent is gone at the root', async () => {

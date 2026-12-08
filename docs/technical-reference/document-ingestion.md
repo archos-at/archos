@@ -133,8 +133,7 @@ it in the same run (`failDocumentsOfDeadJob`,
 and write, minus the quarter of an hour a row must otherwise have waited. That
 covers what step 4's last attempt cannot: a run whose pod was lost on its last
 attempt, a payload that no longer parses and a kind nobody knows never reach
-the handler, and a folder restore or a placement re-read has no last-attempt
-write of its own. Any kind is covered, because the rows are found by the job id
+the handler. Any kind is covered, because the rows are found by the job id
 they name (`metadata.bffJobId`), one batch of 50; the sweep keeps its dead-job
 branch for the rest, for a pod that died between the two writes and for a
 release that buried a job before this existed.

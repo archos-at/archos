@@ -9,7 +9,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 const reconcileMock = vi.fn()
 vi.mock('@/lib/platform/vector-reconcile', () => ({
-  reconcileOrphanedVectors: () => reconcileMock(),
+  reconcileDeclarations: () => reconcileMock(),
 }))
 
 import { POST } from './route'

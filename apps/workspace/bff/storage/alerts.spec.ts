@@ -10,7 +10,7 @@ vi.mock('@/lib/inbox/repository', () => ({
   findLiveInboxGroupKeys: vi.fn().mockResolvedValue(new Set<string>()),
 }))
 vi.mock('@/lib/organizations/service', () => ({ listOrganizationMembersWithRoles: vi.fn() }))
-vi.mock('./repository', () => ({ aggregateStorageUsageByOrganization: vi.fn() }))
+vi.mock('./repository', () => ({ countDocumentsByOrganization: vi.fn(), sumStorageBytes: vi.fn() }))
 vi.mock('./service', () => ({ getStorageQuotaBytes: vi.fn() }))
 vi.mock('@/lib/authz/org-role-permissions', () => ({
   rolesHoldPermission: vi.fn(async (_org: string, roles: readonly string[]) => roles.includes('admin')),
@@ -21,7 +21,7 @@ import { archiveInboxItemsOfType, findLiveInboxGroupKeys } from '@/lib/inbox/rep
 import { listOrganizationMembersWithRoles } from '@/lib/organizations/service'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import type { OrganizationMemberWithRole } from '@/lib/organizations/service'
-import { aggregateStorageUsageByOrganization } from './repository'
+import { countDocumentsByOrganization, sumStorageBytes } from './repository'
 import { getStorageQuotaBytes } from './service'
 import {
   STORAGE_ALERT_TYPE,
@@ -262,14 +262,14 @@ describe('recipient resolution', () => {
   })
 })
 
+function stores(bytesByOrganization: Record<string, number>): void {
+  vi.mocked(countDocumentsByOrganization).mockResolvedValue(new Map(Object.keys(bytesByOrganization).map((id) => [id, 1])))
+  vi.mocked(sumStorageBytes).mockImplementation(async (organizationId) => bytesByOrganization[organizationId])
+}
+
 describe('runStorageAlertSweep', () => {
   beforeEach(() => {
-    vi.mocked(aggregateStorageUsageByOrganization).mockResolvedValue(
-      new Map([
-        ['org_low', { bytes: gb(10), documents: 3 }],
-        ['org_high', { bytes: gb(85), documents: 40 }],
-      ]),
-    )
+    stores({ org_low: gb(10), org_high: gb(85) })
   })
 
   it('visits every organization with stored bytes and totals the outcome', async () => {
@@ -293,12 +293,7 @@ describe('runStorageAlertSweep', () => {
   })
 
   it('one tenant\'s failure does not cost the others their alert', async () => {
-    vi.mocked(aggregateStorageUsageByOrganization).mockResolvedValue(
-      new Map([
-        ['org_broken', { bytes: gb(90), documents: 1 }],
-        ['org_ok', { bytes: gb(85), documents: 1 }],
-      ]),
-    )
+    stores({ org_broken: gb(90), org_ok: gb(85) })
     vi.mocked(listOrganizationMembersWithRoles).mockImplementation(async (organizationId) => {
       if (organizationId === 'org_broken') throw new Error('WorkOS timed out')
       return [member()]
@@ -317,11 +312,24 @@ describe('runStorageAlertSweep', () => {
     error.mockRestore()
   })
 
+  it('skips an organization whose stored bytes the file service does not tell, and alerts the others', async () => {
+    stores({ org_untold: gb(95), org_ok: gb(85) })
+    vi.mocked(sumStorageBytes).mockImplementation(async (organizationId) => {
+      if (organizationId === 'org_untold') throw new Error('the file service is away')
+      return gb(85)
+    })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const result = await runStorageAlertSweep()
+
+    expect(result).toMatchObject({ organizationsChecked: 2, alerted: 1 })
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('org_untold'), expect.any(Error))
+    error.mockRestore()
+  })
+
   it('honours the configured threshold for the whole sweep', async () => {
     vi.stubEnv('STORAGE_ALERT_THRESHOLD_PERCENT', '50')
-    vi.mocked(aggregateStorageUsageByOrganization).mockResolvedValue(
-      new Map([['org_mid', { bytes: gb(60), documents: 5 }]]),
-    )
+    stores({ org_mid: gb(60) })
 
     const result = await runStorageAlertSweep()
 

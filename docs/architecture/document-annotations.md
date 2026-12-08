@@ -1910,8 +1910,7 @@ the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
 view: `GET …/viewpoint` (`?id=`, `?all=1`) and `GET …/viewpoint/snapshot`; a
 picture asked for by `?id=` is cached as immutable, the newest one is not. The
 bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
-attempt, and are discarded with the mark and swept when the document is erased
-(`object-cleanup.ts`).
+attempt, and are discarded with the mark.
 
 **One door for every caller.** A person's viewer captures the camera, the
 section and the picture. An agent sees no screen, so it names the elements it

@@ -20,6 +20,7 @@ import { REVIEWER_READER } from '@/lib/documents/document-reader'
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://127.0.0.1:9' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_folders_${Date.now()}`
@@ -33,7 +34,10 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
   let shelf: typeof import('./shelf')
   let move: typeof import('./move-to-folder')
   let repo: typeof import('./repository')
+  let declaration: typeof import('@/lib/files/declaration')
   let projectId: string
+
+  const declaredIds = (): string[] => vi.mocked(declaration.declareDocuments).mock.calls.flatMap(([, ids]) => [...ids]).sort()
 
   const session = (organizationId = ORG) =>
     ({
@@ -80,6 +84,7 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     shelf = await import('./shelf')
     move = await import('./move-to-folder')
     repo = await import('./repository')
+    declaration = await import('@/lib/files/declaration')
 
     const rows = await inTenant(() =>
       db.execute<{ id: string }>(sql`
@@ -149,12 +154,21 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
       folders.createShelfFolder(session(), shelf.projectShelf(projectId), { name: 'Pläne' }),
     )
     if (!child.ok || !projectTwin.ok) throw new Error('setup')
+    const filedBelow = '00000000-0000-4000-8000-0000000f0031'
+    const filedInTwin = '00000000-0000-4000-8000-0000000f0032'
+    await insertDocument(filedBelow, 'office_shelf')
+    await insertDocument(filedInTwin, 'project')
+    await inTenant(() => db.execute(sql`UPDATE documents SET folder_id = ${child.folder.id}::uuid WHERE id = ${filedBelow}`))
+    await inTenant(() => db.execute(sql`UPDATE documents SET folder_id = ${projectTwin.folder.id}::uuid WHERE id = ${filedInTwin}`))
+    vi.mocked(declaration.declareDocuments).mockClear()
 
     const renamed = await inTenant(() =>
       folders.updateShelfFolder(session(), shelf.OFFICE_SHELF, { folderId: root.folder.id, name: 'Plaene' }),
     )
 
     expect(renamed.ok).toBe(true)
+    expect(declaredIds()).toEqual([filedBelow])
+    await inTenant(() => db.execute(sql`DELETE FROM documents WHERE id IN (${filedBelow}, ${filedInTwin})`))
     const after = await inTenant(() => folders.listShelfFolders(session(), shelf.OFFICE_SHELF))
     expect(after.map((row) => row.path)).toEqual(expect.arrayContaining(['Plaene', 'Plaene/EG']))
     const projectAfter = await inTenant(() => folders.listShelfFolders(session(), shelf.projectShelf(projectId)))
@@ -218,11 +232,14 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
 
     expect(filed.ok).toBe(true)
     expect(await folderOf(officeShelfDoc)).toBe(child.id)
+    expect(declaredIds()).toContain(officeShelfDoc)
     expect(refused).toEqual({ ok: false, error: 'Folder not found in this project.' })
     expect(await folderOf(projectDoc)).toBeNull()
 
+    vi.mocked(declaration.declareDocuments).mockClear()
     const deleted = await inTenant(() => folders.deleteShelfFolder(session(), shelf.OFFICE_SHELF, child.id))
     expect(deleted.ok && deleted.result).toEqual({ documentsMoved: 1, foldersMoved: 0 })
+    expect(declaredIds()).toEqual([officeShelfDoc])
     expect(await folderOf(officeShelfDoc)).toBe(root.id)
     const left = await inTenant(() => db.execute(sql`SELECT id FROM project_folders WHERE id = ${child.id}`))
     expect(Array.from(left)).toHaveLength(0)
@@ -261,5 +278,21 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     expect(Object.keys(officeShelfRow)).toEqual(
       expect.arrayContaining(['folderId', 'originPath', 'authoredBy', 'lifecycle', 'contentHash']),
     )
+  })
+
+  it('lists every document of a shelf and of an organization, archived ones too, for a declaration of them all', async () => {
+    const declare = await import('./declare-repository')
+    const short = (ids: string[]) => ids.map((id) => id.slice(-2))
+
+    const ofProject = await declare.listShelfDocumentIds(shelf.projectShelf(projectId), ORG, null, 500)
+    expect(short(ofProject)).toEqual(['02', '21', '22', '23'])
+    expect(short(await declare.listShelfDocumentIds(shelf.projectShelf(projectId), ORG, ofProject[1], 500))).toEqual(['22', '23'])
+
+    const ofOrganization = await declare.listOrganizationDocumentIds(ORG, null, 500)
+    expect(short(ofOrganization)).toEqual(['01', '02', '11', '12', '13', '21', '22', '23'])
+    expect(short(await declare.listOrganizationDocumentIds(ORG, ofOrganization[5], 2))).toEqual(['22', '23'])
+    expect(await declare.listOrganizationDocumentIds(OTHER_ORG, null, 500)).toEqual([])
+
+    expect(await declare.listOrganizationsWithDocuments()).toContain(ORG)
   })
 })

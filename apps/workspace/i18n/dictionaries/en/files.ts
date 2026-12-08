@@ -543,7 +543,7 @@ export const files = {
       loadError: 'The access list could not be loaded.',
       savedCustom: '“{name}” now has its own access.',
       savedInherit: '“{name}” now takes the access of its parent folder.',
-      moving: '{count, plural, one {# document is} other {# documents are}} being moved and read again.',
+      moving: '{count, plural, one {# document was} other {# documents were}} moved with the folder’s access.',
       failed:
         '{count, plural, one {# document} other {# documents}} could not be moved yet. Save again to retry.',
       saveError: 'Access could not be changed. Please try again.',
@@ -607,7 +607,7 @@ export const files = {
       project_closed: 'project closed',
       no_write: 'no right to file',
     },
-    restored: '“{name}” is restored. Its documents are being read again.',
+    restored: '“{name}” is restored.',
     restoredToRoot: '“{name}” is restored at the top of the project, because its parent folder is deleted.',
     restoreNameTaken: 'A folder named “{name}” already exists there. Rename it, then restore again.',
     restoreReadOnly: 'It can be restored by someone who could edit the folder.',
@@ -642,7 +642,7 @@ export const files = {
     emptying: '{count, plural, one {# entry is being deleted for good …} other {# entries are being deleted for good …}}',
     emptied: '{count, plural, one {# entry deleted for good.} other {# entries deleted for good.}}',
     restoringMany: '{count, plural, one {# entry is being restored …} other {# entries are being restored …}}',
-    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}} Their documents are read again.',
+    restoredMany: '{count, plural, one {# entry restored.} other {# entries restored.}}',
     manyRefused:
       '{count, plural, one {# entry stays} other {# entries stay}} in the bin: a legal hold applies, you lack the right, or a folder of that name already exists there.',
     manyFailed: '{count, plural, one {# entry} other {# entries}} could not be handled. Please try again.',

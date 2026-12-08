@@ -1,16 +1,7 @@
 import 'server-only'
 import { getBackendUrl } from '@/lib/backend-proxy'
-import type { Document } from '@/lib/db/schema/documents'
-import {
-  chunkPurgeBody,
-  collectionFileRef,
-  type CollectionFileRef,
-} from '@/lib/documents/collection-file-ref'
-import {
-  deleteDocumentObjects,
-  describeCleanupError as describeError,
-  type ExternalCleanupResult,
-} from '@/lib/documents/object-cleanup'
+import { files } from '@/lib/files/client'
+import { homeOf } from '@/lib/files/home'
 import {
   deleteSessionDocumentsByIds,
   listSessionDocumentsForCleanup,
@@ -19,43 +10,13 @@ import {
 
 const BACKEND_FETCH_TIMEOUT_MS = 10_000
 
-export async function purgeCollectionChunks(
-  collectionName: string,
-  refs: CollectionFileRef[],
-): Promise<ExternalCleanupResult> {
-  if (refs.length === 0) return { ok: true }
-  try {
-    const response = await fetch(
-      `${getBackendUrl()}/v1/collections/${encodeURIComponent(collectionName)}/documents`,
-      {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: chunkPurgeBody(refs),
-        signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
-      },
-    )
-    if (!response.ok) {
-      return { ok: false, reason: `chunk purge of ${collectionName} answered ${response.status}` }
-    }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, reason: `chunk purge of ${collectionName}: ${describeError(error)}` }
-  }
+export interface ExternalCleanupResult {
+  ok: boolean
+  reason?: string
 }
 
-export async function purgeChunksAgain(docs: readonly Document[]): Promise<void> {
-  const byCollection = new Map<string, CollectionFileRef[]>()
-  for (const doc of docs) {
-    const ref = collectionFileRef(doc)
-    if (!ref) continue
-    byCollection.set(doc.collectionName, [...(byCollection.get(doc.collectionName) ?? []), ref])
-  }
-  for (const [collectionName, refs] of byCollection) {
-    const again = await purgeCollectionChunks(collectionName, refs)
-    if (!again.ok) {
-      console.warn('[session-documents] second chunk purge after the row delete failed:', again.reason)
-    }
-  }
+function describeError(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).slice(0, 200)
 }
 
 export async function deleteSessionCollection(collectionName: string): Promise<ExternalCleanupResult> {
@@ -85,49 +46,22 @@ export async function purgeSessionDocuments(
   conversationId: string,
   organizationId: string,
 ): Promise<SessionDocumentPurgeResult> {
-  const result: SessionDocumentPurgeResult = { ok: true, purged: 0, retained: 0, failures: [] }
-
-  const attempted = new Set<string>()
-
-  for (;;) {
-    const page = await listSessionDocumentsForCleanup(conversationId, organizationId)
-    const docs = page.filter((doc) => !attempted.has(doc.id))
-    if (docs.length === 0) break
-    for (const doc of docs) attempted.add(doc.id)
-
-    const byCollection = new Map<string, CollectionFileRef[]>()
-    for (const doc of docs) {
-      const ref = collectionFileRef(doc)
-      if (!ref) continue
-      byCollection.set(doc.collectionName, [...(byCollection.get(doc.collectionName) ?? []), ref])
-    }
-    const failedCollections = new Map<string, string>()
-    for (const [collectionName, filenames] of byCollection) {
-      const chunks = await purgeCollectionChunks(collectionName, filenames)
-      if (!chunks.ok) failedCollections.set(collectionName, chunks.reason ?? 'chunk purge failed')
-    }
-
-    const erasedIds: string[] = []
-    for (const doc of docs) {
-      const objects = await deleteDocumentObjects(doc)
-      const chunkFailure = failedCollections.get(doc.collectionName)
-
-      if (objects.ok && !chunkFailure) {
-        erasedIds.push(doc.id)
-        continue
-      }
-      result.retained += 1
-      result.failures.push(`${doc.id}: ${objects.ok ? chunkFailure : objects.reason}`)
-    }
-
-    await deleteSessionDocumentsByIds(erasedIds, organizationId, conversationId)
-    result.purged += erasedIds.length
-
-    await purgeChunksAgain(docs.filter((doc) => erasedIds.includes(doc.id)))
-
-    if (page.length < SESSION_DOCUMENT_LIST_LIMIT) break
+  const home = homeOf({ scope: 'session', projectId: null, conversationId, ownerUserId: null })
+  try {
+    await files.forgetHome(organizationId, home)
+  } catch (error) {
+    const kept = await listSessionDocumentsForCleanup(conversationId, organizationId)
+    return { ok: false, purged: 0, retained: kept.length, failures: [`${home}: ${describeError(error)}`] }
   }
 
-  result.ok = result.retained === 0
-  return result
+  const deleted = new Set<string>()
+  for (;;) {
+    const page = await listSessionDocumentsForCleanup(conversationId, organizationId)
+    const ids = page.map((doc) => doc.id).filter((id) => !deleted.has(id))
+    if (ids.length === 0) break
+    await deleteSessionDocumentsByIds(ids, organizationId, conversationId)
+    for (const id of ids) deleted.add(id)
+    if (page.length < SESSION_DOCUMENT_LIST_LIMIT) break
+  }
+  return { ok: true, purged: deleted.size, retained: 0, failures: [] }
 }

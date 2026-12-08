@@ -8,36 +8,27 @@ import { restrictedCollectionName } from '@/lib/authz/folder-access-rule'
 import {
   COLLECTION,
   ORG,
-  PL,
-  USER,
   access,
   admin,
   bh,
   bin,
   closeBinFixtures,
-  collectionRef,
+  declaration,
   db,
   doc,
-  docsRepo,
   documentRow,
-  documentService,
   folder,
   folderState,
   gf,
-  ids,
   inOrg,
   insertDocument,
   insertFolder,
-  lifecycle,
   manager,
   openBinFixtures,
   pl,
   projectId,
   queueRow,
-  queuedJobs,
-  runRestoreJob,
   seed,
-  sessionOf,
   setting,
   url,
   visibleDocumentNames,
@@ -46,20 +37,9 @@ import {
 } from './folder-bin.fixtures'
 import { projectShelf } from '@/lib/documents/shelf'
 
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn(async () => undefined) }))
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
-vi.mock('@/lib/documents/collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/documents/collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn(async () => true),
-}))
-vi.mock('@/lib/documents/folder-path', () => ({ resolveDocumentFolderPath: vi.fn(async () => null) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({
-  INGEST_DISPATCH_FAILED_MESSAGE: 'dispatch failed',
-}))
 const projectState = vi.hoisted(() => ({ closed: false }))
 vi.mock('@/lib/authz/projects', async () => {
   const { NotFoundError } = await import('@/lib/api/errors')
@@ -89,9 +69,6 @@ vi.mock('@/lib/authz/folder-roles', async () => {
   const { levelsOf } = await import('@/lib/projects/folder-bin.fixtures')
   return { heldFolderLevels: vi.fn(async (_org: string, membershipId: string) => levelsOf(membershipId)) }
 })
-vi.mock('@/lib/documents/lifecycle', () => ({
-  redispatchPublishedVersion: vi.fn(async () => ({ jobId: 'job', status: 'pending' })),
-}))
 
 describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', () => {
   beforeAll(openBinFixtures)
@@ -100,16 +77,13 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
     await wipe()
     await seed()
     await setting.saveDeletedFolderContentPolicy(admin, 'unchanged', new Request('http://test'))
-    vi.mocked(collectionRef.purgeIngestedChunks).mockReset()
-    vi.mocked(collectionRef.purgeIngestedChunks).mockResolvedValue(true)
-    vi.mocked(documentService.dispatchDocument).mockClear()
-    vi.mocked(lifecycle.redispatchPublishedVersion).mockClear()
+    vi.mocked(declaration.declareDocuments).mockReset().mockResolvedValue([])
   })
 
   afterAll(closeBinFixtures)
 
   describe('restoring', () => {
-    it('brings the folder back with exactly the access it had, and reads its documents into the right collections', async () => {
+    it('brings the folder back with exactly the access it had, and declares its documents again where they are', async () => {
       const before = await Promise.all([gf, bh, pl].map((session) => visibleDocumentNames(session)))
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
       expect(await visibleDocumentNames(bh)).toEqual(['Archiv.pdf', 'Lageplan.pdf', 'Plan.pdf'])
@@ -120,17 +94,48 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(await access.getHiddenFolderIds(pl, projectId)).toEqual(expect.arrayContaining([folder.contracts, folder.old]))
       expect(await access.canWriteFolder(bh, projectId, folder.contracts)).toBe(false)
       expect(await access.canWriteFolder(gf, projectId, folder.contracts)).toBe(true)
-      expect(documentService.dispatchDocument).not.toHaveBeenCalled()
-      const [job] = await queuedJobs('restore_folder_bin')
-      expect(job.priority).toBe(1)
-      await runRestoreJob(gf, job.payload)
-      expect(vi.mocked(documentService.dispatchDocument).mock.calls.every(([input]) => input.priority === 'bulk')).toBe(true)
-      const dispatched = new Map(
-        vi.mocked(documentService.dispatchDocument).mock.calls.map(([input]) => [input.filename, input.collectionName])
+      expect(vi.mocked(declaration.declareDocuments).mock.calls.at(-1)?.[1].slice().sort()).toEqual(
+        [doc.protokoll, doc.contract, doc.old].sort()
       )
-      expect(dispatched.get('Vertrag.pdf')).toBe(restrictedCollectionName(COLLECTION, folder.contracts))
-      expect(dispatched.get('Protokoll.pdf')).toBe(COLLECTION)
+      expect((await documentRow(doc.contract)).collection_name).toBe(restrictedCollectionName(COLLECTION, folder.contracts))
+      expect((await documentRow(doc.protokoll)).collection_name).toBe(COLLECTION)
       expect((await queueRow(folder.admin))[0]?.status).toBe('restored')
+    })
+
+    it('declares them after the rows say the folder is back, and asks for no read again', async () => {
+      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+      const backAtDeclare: unknown[] = []
+      vi.mocked(declaration.declareDocuments).mockReset().mockImplementation(async () => {
+        backAtDeclare.push((await folderState(folder.plans))?.deleted_at)
+        return []
+      })
+
+      await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+
+      expect(backAtDeclare).toEqual([null])
+      expect(vi.mocked(declaration.declareDocuments).mock.calls).toEqual([[ORG, expect.arrayContaining([doc.plan, doc.officeShelf])]])
+    })
+
+    it('places a document whose folder came back outside the restriction it lay under', async () => {
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
+      await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })
+
+      const restored = await bin.restoreFolderFromBin(gf, { shelf: projectShelf(projectId), folderId: folder.old })
+
+      expect(restored.restoredTo).toBe('root')
+      expect((await documentRow(doc.old)).collection_name).toBe(COLLECTION)
+    })
+
+    it('restores even when the file service was not told: the rows are the durable ones', async () => {
+      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+      vi.mocked(declaration.declareDocuments).mockReset().mockRejectedValue(new Error('files: 503'))
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      const restored = await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
+
+      quiet.mockRestore()
+      expect(restored).toMatchObject({ restoredTo: 'original', documents: 2 })
+      expect((await folderState(folder.plans))?.deleted_at).toBeNull()
     })
 
     it("counts a colleague's held upload only for the people who may see it (ADR-0086)", async () => {
@@ -147,72 +152,18 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       expect(await countFor(manager)).toBe(4)
     })
 
-    it('marks the documents processing in the restore itself, so a restore cut off never leaves one reading indexed', async () => {
+    it('leaves every status as it was: a quarantined document stays quarantined, a read one stays read', async () => {
       const quarantined = await insertDocument('Gesperrt.pdf', folder.officeShelf)
       await inOrg(() => db.execute(sql`UPDATE documents SET status = 'quarantined' WHERE id = ${quarantined}::uuid`))
       await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
       await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
 
-      const [job] = await queuedJobs('restore_folder_bin')
-      for (const id of [doc.plan, doc.officeShelf]) {
-        expect(await documentRow(id)).toMatchObject({ status: 'processing', metadata: expect.objectContaining({ bffJobId: job.job_id }) })
-      }
+      for (const id of [doc.plan, doc.officeShelf]) expect((await documentRow(id)).status).toBe('completed')
       expect((await documentRow(quarantined)).status).toBe('quarantined')
-      await withPlatformAccess('test: the job is gone', () => db.execute(sql`DELETE FROM bff_job_queue WHERE lane = ${ORG}`))
-      const stuck = await docsRepo.listStuckProcessingDocuments(new Date(Date.now() + 60_000), 1000)
-      expect(stuck.map((row) => row.id)).toEqual(expect.arrayContaining([doc.plan, doc.officeShelf]))
-    })
-
-    it('fails a restored document there is nothing to read from, rather than leaving it indexed with no chunks', async () => {
-      await inOrg(() => db.execute(sql`UPDATE documents SET storage_key = '' WHERE id = ${doc.officeShelf}::uuid`))
-      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      const [job] = await queuedJobs('restore_folder_bin')
-      const finished = await runRestoreJob(pl, job.payload)
-      expect(finished.counts).toMatchObject({ queued: 1, failed: 1 })
-      expect((await documentRow(doc.officeShelf)).status).toBe('failed')
-      expect(vi.mocked(documentService.dispatchDocument).mock.calls.map(([input]) => input.filename)).toEqual(['Plan.pdf'])
-    })
-
-    it("reads a machine's published document back as its published version", async () => {
-      const [report] = ids(
-        await inOrg(() =>
-          db.execute<{ id: string }>(sql`
-            WITH item AS (
-              INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
-                                     authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind)
-              VALUES (${ORG}, ${USER}, 'piloti/bericht.pdf', 'k/bericht', ${COLLECTION}, 'completed', 'project', ${projectId}::uuid,
-                      ${folder.officeShelf}::uuid, 'agent', 'agent_document', 'answer-1', 'answer_artifact')
-              RETURNING id, project_id
-            )
-            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key,
-                                           approved_by, approved_at, published_by, published_at, created_by)
-            SELECT ${ORG}, item.id, item.project_id, 1, 'published', 'k/bericht', ${USER}, now(), ${USER}, now(), ${USER} FROM item
-            RETURNING document_id AS id`)
-        )
+      const queued = await withPlatformAccess('test: read the job queue', () =>
+        db.execute<{ kind: string }>(sql`SELECT kind FROM bff_job_queue WHERE lane = ${ORG}`)
       )
-      await inOrg(() =>
-        db.execute(sql`UPDATE documents SET published_version_id = v.id FROM document_versions v
-                       WHERE documents.id = ${report}::uuid AND v.document_id = documents.id`)
-      )
-      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      const [job] = await queuedJobs('restore_folder_bin')
-      await runRestoreJob(pl, job.payload)
-      expect(vi.mocked(lifecycle.redispatchPublishedVersion).mock.calls.map(([, row, priority]) => [row.id, priority])).toEqual([
-        [report, 'bulk'],
-      ])
-      expect(vi.mocked(documentService.dispatchDocument).mock.calls.map(([input]) => input.filename)).not.toContain('piloti/bericht.pdf')
-    })
-
-    it('stops the walk when the requester lost the project, and leaves the rest to the sweep', async () => {
-      await bin.moveFolderToBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      await bin.restoreFolderFromBin(pl, { shelf: projectShelf(projectId), folderId: folder.plans })
-      const [job] = await queuedJobs('restore_folder_bin')
-      const revoked = sessionOf('user_pl', PL, ['project:view'])
-      await expect(runRestoreJob(revoked, job.payload)).resolves.toMatchObject({ cursor: null })
-      expect(documentService.dispatchDocument).not.toHaveBeenCalled()
-      expect((await documentRow(doc.plan)).status).toBe('processing')
+      expect(Array.from(queued)).toEqual([])
     })
 
     it('needs write on the deleted folder: a reader sees the entry but may not restore it', async () => {
