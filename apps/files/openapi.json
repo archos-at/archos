@@ -1661,6 +1661,18 @@
           }
         }
       },
+      "Heard": {
+        "type": "object",
+        "description": "What a listener answers to a Changed push: the documents it could not take now. Every other document counts as heard; a refused one is told again later, on its own, without holding back the rest.",
+        "properties": {
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentId"
+            }
+          }
+        }
+      },
       "HomeUsage": {
         "type": "object",
         "required": [

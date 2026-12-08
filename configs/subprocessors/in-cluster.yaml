@@ -66,6 +66,7 @@ env:
   APP_MIGRATION_DATABASE_URL: the app database, migration role
   FILES_DATABASE_URL: the app database, where the file service owns its schema files
   FILES_CHANGES_URL: the web app in the cluster, told which documents changed
+  FILES_AGENT_CHANGES_URL: the agent host in the cluster, told what reading learned
   DATABASE_URL: Langfuse's and the CMS's database in the cluster
   NAT_JOB_STORE_DB_URL: the jobs database in the cluster
   LISTEN_DB_URL: direct Postgres DSN for LISTEN, in the cluster

@@ -1028,7 +1028,9 @@ services:
       FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
       FILES_S3_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
+      FILES_CHANGES_URL: ${FILES_CHANGES_URL:-http://frontend:3000/api/internal/files/changed}
       BACKEND_URL: ${BACKEND_URL:-http://api:8000}
+      FILES_AGENT_CHANGES_URL: ${FILES_AGENT_CHANGES_URL:-http://api:8000/v1/documents/learned}
       GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
       FILES_CONVERTING_AT_ONCE: ${FILES_CONVERTING_AT_ONCE:-2}
       FILES_PAGES_AT_ONCE: ${FILES_PAGES_AT_ONCE:-32}

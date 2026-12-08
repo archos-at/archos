@@ -37,6 +37,7 @@ pub struct Config {
     pub calls_at_once: AtOnce,
     pub tracing: Option<Sink>,
     pub changes_to: Option<Url>,
+    pub agent_changes_to: Option<Url>,
     pub public_endpoint: Url,
     pub web_app: Option<Url>,
     pub office_converter: Option<Url>,
@@ -123,6 +124,7 @@ impl Config {
         let office_shards = parsed("QDRANT_SHARD_NUMBER", "1".to_owned());
         let replication = parsed("QDRANT_REPLICATION_FACTOR", "1".to_owned());
         let changes_to = address("FILES_CHANGES_URL", setting("FILES_CHANGES_URL"), &mut wrong);
+        let agent_changes_to = address("FILES_AGENT_CHANGES_URL", setting("FILES_AGENT_CHANGES_URL"), &mut wrong);
         let web_app = address("FRONTEND_INTERNAL_URL", setting("FRONTEND_INTERNAL_URL"), &mut wrong);
         let office_converter = address("GOTENBERG_URL", setting("GOTENBERG_URL"), &mut wrong);
         let drawing_converter = address("BACKEND_URL", setting("BACKEND_URL"), &mut wrong);
@@ -189,6 +191,7 @@ impl Config {
                     calls_at_once: AtOnce { all, per_key },
                     tracing,
                     changes_to,
+                    agent_changes_to,
                     public_endpoint,
                     web_app,
                     office_converter,

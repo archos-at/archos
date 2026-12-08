@@ -182,6 +182,9 @@ export type FilesFile = z.infer<typeof filesFileSchema>
 export const filesFormSchema = z.enum(["original", "pdf"])
 export type FilesForm = z.infer<typeof filesFormSchema>
 
+export const filesHeardSchema = z.object({"refused": z.array(filesDocumentIdSchema).optional()})
+export type FilesHeard = z.infer<typeof filesHeardSchema>
+
 export const filesHomeUsageSchema = z.object({"bytes": z.number().int(), "files": z.number().int(), "home": z.string()})
 export type FilesHomeUsage = z.infer<typeof filesHomeUsageSchema>
 

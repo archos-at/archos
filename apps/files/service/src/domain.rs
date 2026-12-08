@@ -185,6 +185,7 @@ pub struct Document {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Forgotten {
     pub id: DocumentId,
+    pub org: Org,
     pub file: FileId,
     pub scope: Scope,
     pub name: String,

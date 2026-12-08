@@ -2,18 +2,18 @@ import 'server-only'
 import { BadRequestError } from '../api/errors'
 import { withSystemReader } from '../db/tenant-context'
 import { organizationsOfDocuments } from '../documents/repository/ingest-state'
-import { filesChangedSchema, type FilesDocument } from '../files-contract.generated'
-import { applyFilesStates } from './changes'
-import { forwardLearned } from './learned-forward'
+import { filesDocumentSchema, type FilesDocument } from '../files-contract.generated'
+import { applyEachFilesState } from './changes'
 
 export interface HeardChanges {
   documents: number
   applied: number
+  refused: string[]
 }
 
 interface Push {
   told: FilesDocument[]
-  raw: unknown[]
+  unreadable: string[]
 }
 
 function parsedPush(body: string): Push {
@@ -23,31 +23,45 @@ function parsedPush(body: string): Push {
   } catch {
     throw new BadRequestError('Invalid JSON body')
   }
-  const parsed = filesChangedSchema.safeParse(raw)
-  if (!parsed.success) throw new BadRequestError('The body is not a Changed push of the file service')
-  return { told: parsed.data.documents, raw: (raw as { documents: unknown[] }).documents }
+  const documents = (raw as { documents?: unknown } | null)?.documents
+  if (!Array.isArray(documents)) throw new BadRequestError('The body is not a Changed push of the file service')
+  const push: Push = { told: [], unreadable: [] }
+  for (const document of documents) {
+    const parsed = filesDocumentSchema.safeParse(document)
+    if (parsed.success) {
+      push.told.push(parsed.data)
+      continue
+    }
+    const id = (document as { id?: unknown } | null)?.id
+    console.warn(`[files] a told document does not fit the contract and is asked for again: ${String(id)}`, parsed.error.issues)
+    if (typeof id === 'string') push.unreadable.push(id)
+  }
+  return push
 }
 
-function byOrganizationOf<T>(items: readonly T[], idOf: (index: number) => string, organizationOf: Map<string, string>): Map<string | null, T[]> {
-  const grouped = new Map<string | null, T[]>()
-  items.forEach((item, index) => {
-    const organizationId = organizationOf.get(idOf(index)) ?? null
-    grouped.set(organizationId, [...(grouped.get(organizationId) ?? []), item])
-  })
+function byOrganization(told: readonly FilesDocument[], organizationOf: Map<string, string>): Map<string, FilesDocument[]> {
+  const grouped = new Map<string, FilesDocument[]>()
+  for (const document of told) {
+    const organizationId = organizationOf.get(document.id)
+    if (organizationId) grouped.set(organizationId, [...(grouped.get(organizationId) ?? []), document])
+  }
   return grouped
 }
 
 export async function hearFilesChanges(body: string): Promise<HeardChanges> {
-  const { told, raw } = parsedPush(body)
+  const { told, unreadable } = parsedPush(body)
+  const refused = [...unreadable]
   const organizationOf = await organizationsOfDocuments(told.map((document) => document.id))
   let applied = 0
-  for (const [organizationId, documents] of byOrganizationOf(told, (index) => told[index].id, organizationOf)) {
-    if (!organizationId) continue
-    const done = await withSystemReader(organizationId, 'ingestion', () => applyFilesStates(organizationId, documents, 'push'))
-    applied += done.length
+  for (const [organizationId, documents] of byOrganization(told, organizationOf)) {
+    try {
+      const done = await withSystemReader(organizationId, 'ingestion', () => applyEachFilesState(organizationId, documents, 'push'))
+      applied += done.applied.length
+      refused.push(...done.refused)
+    } catch (error) {
+      console.warn(`[files] the states told for organization ${organizationId} were not applied and are asked for again`, error)
+      refused.push(...documents.map((document) => document.id))
+    }
   }
-  for (const [organizationId, documents] of byOrganizationOf(raw, (index) => told[index].id, organizationOf)) {
-    await forwardLearned(JSON.stringify({ documents }), organizationId)
-  }
-  return { documents: told.length, applied }
+  return { documents: told.length + unreadable.length, applied, refused }
 }

@@ -20,6 +20,9 @@ type EnvVar = k8s.types.input.core.v1.EnvVar;
 const MEMORY_GIB = 2;
 const FILE_BYTES_PER_MEMORY = 1 / 4;
 
+export const FILES_CHANGES_PATH = "/api/internal/files/changed";
+export const FILES_AGENT_CHANGES_PATH = "/v1/documents/learned";
+
 export const FILES = {
   ...FILES_ADDRESS,
   uid: 65532,
@@ -55,7 +58,9 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     srefAs("FILES_S3_SECRET_KEY", "SEAWEED_SECRET_KEY"),
     { name: "FILES_S3_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
+    { name: "FILES_CHANGES_URL", value: `http://frontend:${PORT.frontend}${FILES_CHANGES_PATH}` },
     { name: "BACKEND_URL", value: BACKEND_URL },
+    { name: "FILES_AGENT_CHANGES_URL", value: `${BACKEND_URL}${FILES_AGENT_CHANGES_PATH}` },
     ...(w.gotenbergUrl
       ? [
           { name: "GOTENBERG_URL", value: w.gotenbergUrl },

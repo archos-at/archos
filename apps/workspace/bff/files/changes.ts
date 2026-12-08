@@ -18,21 +18,40 @@ export interface AppliedFilesDocument {
   told: FilesDocument
 }
 
+export interface AppliedEach {
+  applied: AppliedFilesDocument[]
+  refused: string[]
+}
+
+export async function applyEachFilesState(
+  organizationId: string,
+  told: readonly FilesDocument[],
+  settledBy: SettledBy
+): Promise<AppliedEach> {
+  const outcomes = await Promise.allSettled(
+    told.map((document) => applyFilesState(organizationId, document.id, document.revision, (row) => changeOf(row, document)))
+  )
+  const applied: AppliedFilesDocument[] = []
+  const refused: string[] = []
+  outcomes.forEach((outcome, index) => {
+    const document = told[index]
+    if (outcome.status === 'rejected') {
+      console.warn(`[files] the state of ${document.id} was not applied and is asked for again`, outcome.reason)
+      refused.push(document.id)
+    } else if (outcome.value) {
+      applied.push({ ...outcome.value, told: document })
+    }
+  })
+  await settleApplied(organizationId, applied, settledBy)
+  return { applied, refused }
+}
+
 export async function applyFilesStates(
   organizationId: string,
   told: readonly FilesDocument[],
   settledBy: SettledBy
 ): Promise<AppliedFilesDocument[]> {
-  const applied = (
-    await Promise.all(
-      told.map(async (document) => {
-        const result = await applyFilesState(organizationId, document.id, document.revision, (row) => changeOf(row, document))
-        return result ? [{ ...result, told: document }] : []
-      })
-    )
-  ).flat()
-  await settleApplied(organizationId, applied, settledBy)
-  return applied
+  return (await applyEachFilesState(organizationId, told, settledBy)).applied
 }
 
 async function settleApplied(organizationId: string, applied: readonly AppliedFilesDocument[], settledBy: SettledBy): Promise<void> {

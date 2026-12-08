@@ -14,7 +14,7 @@ use service::provider::Provider;
 use service::runner::{self, Runner};
 use service::spend::Booker;
 use service::store::Store;
-use service::tell::Teller;
+use service::tell::{Listener, News, Teller};
 use service::understanding::{Limits, Understander};
 use service::work::{Hands, Office};
 use std::sync::Arc;
@@ -52,7 +52,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let provider = Provider::new(config.calls_at_once)?.patient(config.patience);
     let (tracer, tracing) = config.tracing.map(Tracer::start).transpose()?.unzip();
-    let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let wake = Arc::new(Notify::new());
+    let listeners = [(Listener::WebApp, config.changes_to.clone()), (Listener::AgentHost, config.agent_changes_to.clone())];
+    let heard: Vec<_> = listeners.iter().filter(|(_, url)| url.is_some()).map(|_| Arc::new(Notify::new())).collect();
+    let news = News::to(&heard);
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
@@ -67,7 +70,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         forms: forms.clone(),
         office,
         breakers: Breakers::new(config.patience),
-        news: Arc::clone(&news),
+        news,
     };
     let (stopping, stop) = watch::channel(false);
     let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease, patience: config.patience };
@@ -75,8 +78,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(route) = usage {
         running.push(tokio::spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone())));
     }
-    if let Some(listener) = config.changes_to {
-        running.push(tokio::spawn(Teller { db: db.clone(), listener, token: config.token.clone(), news }.run(stop)));
+    let told = listeners.into_iter().filter_map(|(listener, url)| url.map(|url| (listener, url)));
+    for ((listener, url), news) in told.zip(heard) {
+        running.push(tokio::spawn(Teller { db: db.clone(), listener, url, token: config.token.clone(), news }.run(stop.clone())));
     }
     let signer = Signer::new(&config.bucket, &config.public_endpoint);
     let app = Arc::new(App {

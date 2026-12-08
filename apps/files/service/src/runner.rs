@@ -35,7 +35,7 @@ impl Runner {
             };
             let found_work = !claimed.is_empty();
             if found_work {
-                self.hands.news.notify_one();
+                self.hands.news.spread();
             }
             for document in claimed {
                 let Ok(slot) = Arc::clone(&free).acquire_owned().await else { return };
@@ -43,7 +43,7 @@ impl Runner {
                 tokio::spawn(async move {
                     carry_out(&document, &hands, lease, stop).await;
                     drop(slot);
-                    hands.news.notify_one();
+                    hands.news.spread();
                     wake.notify_one();
                 });
             }

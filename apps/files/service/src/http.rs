@@ -63,7 +63,7 @@ impl App {
 }
 
 #[derive(Debug, OpenApi)]
-#[openapi(info(title = "file service", version = "1"))]
+#[openapi(info(title = "file service", version = "1"), components(schemas(crate::api::Heard)))]
 struct Contract;
 
 fn described() -> OpenApiRouter<Arc<App>> {

@@ -16,7 +16,7 @@ vi.mock('./learned', async (actual) => ({
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { applyFilesState } from '../documents/repository/reconcile'
 import { projectReadings } from '../search/facets-projector'
-import { applyFilesStates } from './changes'
+import { applyEachFilesState, applyFilesStates } from './changes'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 
 describe('applyFilesStates', () => {
@@ -39,5 +39,23 @@ describe('applyFilesStates', () => {
         }),
       }),
     ])
+  })
+})
+
+describe('applyEachFilesState', () => {
+  it('applies every document it can and names the ones that failed, so only those are told again', async () => {
+    vi.mocked(applyFilesState).mockImplementation(async (_organizationId, documentId) => {
+      if (documentId === 'doc-broken') throw new Error('a lock timed out')
+      return { before: makeDocument({ id: documentId, status: 'processing' }), after: makeDocument({ id: documentId, status: 'processing' }) }
+    })
+
+    const { applied, refused } = await applyEachFilesState(
+      'org_1',
+      [filesDocument('doc-1', { state: 'reading' }), filesDocument('doc-broken', { state: 'reading' }), filesDocument('doc-2', { state: 'reading' })],
+      'push'
+    )
+
+    expect(applied.map(({ told }) => told.id)).toEqual(['doc-1', 'doc-2'])
+    expect(refused).toEqual(['doc-broken'])
   })
 })

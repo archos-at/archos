@@ -196,11 +196,16 @@ streams in after it while the state stays `reading`:
 - `apps/workspace/bff/files/state-mapping.ts` (`changeOf`)
 - `apps/workspace/bff/documents/repository/reconcile.ts` (`applyFilesState`)
 
-The service posts every document whose state changed to `FILES_CHANGES_URL`, with
-the internal token, at least once. The web app finds each document's
-organization, applies the states inside that organization's tenant context, and
-forwards the same body to the backend (`POST /v1/documents/learned`,
-`bff/files/learned-forward.ts`) so what reading learned reaches its readers.
+The service posts every document whose state changed to two listeners, with the
+internal token, at least once, each with its own cursor (`apps/files/service/src/tell.rs`):
+the web app at `FILES_CHANGES_URL` and the agent host at `FILES_AGENT_CHANGES_URL`
+(`POST /v1/documents/learned`, one organization per push), which writes what
+reading learned into the rows search and chat read. The web app finds each
+document's organization and applies the states inside that organization's tenant
+context. Either listener answers the documents it could not take (`refused`, a
+document that does not fit the contract or whose write failed); the service tells
+those again on their own, backing off to 15 minutes, and counts the rest as heard,
+so one bad document or one listener's outage holds back nothing else.
 
 A state is applied to a row only when its `revision` is larger than the one the
 row last took (`documents.files_revision`) and its `file` is the one the row

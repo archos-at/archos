@@ -15,6 +15,7 @@ use crate::provider::{AskError, Observation};
 use crate::screen::{self, Rules};
 use crate::spend;
 use crate::store::{Held, Store, StoreError};
+use crate::tell::News;
 use crate::understanding::document::{PageWords, PermitRecord, Understood};
 use crate::understanding::model::Asked;
 use crate::understanding::{Learned, PageRead, PagesRead, Pictures, Progress, Understander, Understanding, calls, look, transcribe};
@@ -24,7 +25,7 @@ use serde_json::Value;
 use sqlx::types::Json;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use tokio::sync::{Notify, mpsc, watch};
+use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
 use tracing::{info, warn};
 
@@ -45,7 +46,7 @@ pub struct Hands {
     pub forms: Forms,
     pub office: Option<Office>,
     pub breakers: Breakers,
-    pub news: Arc<Notify>,
+    pub news: News,
 }
 
 #[derive(Debug, Clone)]
@@ -397,7 +398,7 @@ impl Streaming<'_> {
         let progress = Progress::of(self.so_far.values(), !*self.summary.borrow());
         let passages = shown.started.then_some(shown.passages.len() as i32);
         match self.hands.db.progressed(self.document, passages, &progress).await {
-            Ok(_) => self.hands.news.notify_one(),
+            Ok(_) => self.hands.news.spread(),
             Err(error) => warn!(document = %self.document.id.0, %error, "how far the read has come was not kept"),
         }
     }
@@ -470,7 +471,7 @@ impl Streaming<'_> {
             shown.started = true;
             let passages = i32::try_from(passages.len()).unwrap_or(i32::MAX);
             hands.db.shown_so_far(document, self.count as i32, passages).await.map_err(|error| database_trouble(document, &error))?;
-            hands.news.notify_one();
+            hands.news.spread();
         }
         Ok(())
     }

@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
+import { readFileSync } from "node:fs";
+import { load } from "js-yaml";
+import { join } from "node:path";
+import { FILES_AGENT_CHANGES_PATH, FILES_CHANGES_PATH } from "./files";
 import { baseStackConfig } from "../test-support/stack-config";
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, any> }> = [];
@@ -248,6 +252,8 @@ describe("files", () => {
     const value = async (name: string) => resolve(env.find((e) => e.name === name)?.value);
     expect(await value("FRONTEND_INTERNAL_URL")).toBe("http://frontend:3000");
     expect(await value("BACKEND_URL")).toBe("http://api:8000");
+    expect(await value("FILES_CHANGES_URL")).toBe("http://frontend:3000/api/internal/files/changed");
+    expect(await value("FILES_AGENT_CHANGES_URL")).toBe("http://api:8000/v1/documents/learned");
     expect(await value("GOTENBERG_URL")).toBe("http://gotenberg:3000");
     expect(await value("FILES_S3_PUBLIC_ENDPOINT")).toBe("https://s3.example.test");
     const converter = await resolve(find(NETPOL, "gotenberg-files-only").inputs.spec);
@@ -257,5 +263,14 @@ describe("files", () => {
   it("may reach the vector store, which admits named callers only", async () => {
     const { QDRANT_CALLERS } = await import("../platform/network-policies");
     expect(QDRANT_CALLERS).toContain("files");
+  });
+
+  it("tells the listeners at the same paths Compose does", () => {
+    const compose = load(readFileSync(join(__dirname, "..", "..", "..", "compose", "docker-compose.yaml"), "utf8")) as {
+      services: { files: { environment: Record<string, string> } };
+    };
+    const told = compose.services.files.environment;
+    expect(told.FILES_CHANGES_URL).toContain(FILES_CHANGES_PATH);
+    expect(told.FILES_AGENT_CHANGES_URL).toContain(FILES_AGENT_CHANGES_PATH);
   });
 });

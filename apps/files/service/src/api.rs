@@ -218,6 +218,15 @@ pub struct Changed {
     pub documents: Vec<Document>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
+#[schema(
+    description = "What a listener answers to a Changed push: the documents it could not take now. Every other document counts as heard; a refused one is told again later, on its own, without holding back the rest."
+)]
+pub struct Heard {
+    #[serde(default)]
+    pub refused: Vec<DocumentId>,
+}
+
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Usage {
     pub bytes: i64,

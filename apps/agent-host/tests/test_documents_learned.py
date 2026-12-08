@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi import APIRouter
 from fastapi import FastAPI
 from httpx import ASGITransport
@@ -30,6 +31,7 @@ from agent_host.routes.documents_learned import add_documents_learned_routes
 REPOSITORY = Path(__file__).resolve().parents[3]
 FIXTURE = REPOSITORY / "apps/workspace/tests/fixtures/files-changed.json"
 CONTRACT = REPOSITORY / "apps/files/openapi.json"
+COMPOSE = REPOSITORY / "deploy/compose/docker-compose.yaml"
 TOKEN = {"x-internal-token": "s3cr3t"}
 SCOPE = "proj_one"
 NAME = "plan.pdf"
@@ -132,7 +134,7 @@ async def test_the_fixture_fills_the_rows_two_readers_read(rows):
     response = await push(body)
 
     assert response.status_code == 200
-    assert response.json() == {"written": 2, "removed": 4, "unsettled": 3}
+    assert response.json() == {"written": 2, "removed": 6, "unsettled": 4}
     read = stored()
     assert set(read) == {with_coverage["id"], released["id"], *(document["id"] for document in unsettled)}
     row = read[with_coverage["id"]]
@@ -167,7 +169,7 @@ async def test_the_same_push_a_second_time_writes_nothing(rows):
 
     response = await push(body)
 
-    assert response.json() == {"stale": 9}
+    assert response.json() == {"stale": 12}
     assert stored() == before
 
 
@@ -381,13 +383,25 @@ async def test_a_searchable_document_without_a_passage_keeps_no_row(rows):
 async def test_only_an_internal_caller_may_push(rows):
     anonymous = await push(fixture(), headers=None)
     wrong = await push(fixture(), headers={"x-internal-token": "guess"})
-    malformed = await push({"documents": [{"id": "1"}]})
+    malformed = await push({"told": []})
 
     assert (anonymous.status_code, wrong.status_code, malformed.status_code) == (403, 403, 422)
     assert stored() == {}
 
 
-async def test_a_row_that_cannot_be_written_asks_for_the_push_again(rows, monkeypatch):
+async def test_a_document_that_does_not_fit_the_contract_is_asked_for_again_alone(rows):
+    document = by_state(fixture())["searchable"][0]
+    passages(document["id"], "Der Plan zeigt das Erdgeschoss.")
+    unknown = {**document, "id": "d-new", "state": "pondering"}
+
+    response = await push({"documents": [unknown, document]})
+
+    assert response.status_code == 200
+    assert response.json() == {"written": 1, "refused": ["d-new"]}
+    assert set(stored()) == {document["id"]}
+
+
+async def test_a_row_that_cannot_be_written_is_asked_for_again(rows, monkeypatch):
     from knowledge_layer import learned
 
     document = by_state(fixture())["searchable"][0]
@@ -401,7 +415,7 @@ async def test_a_row_that_cannot_be_written_asks_for_the_push_again(rows, monkey
         refused = await push({"documents": [document]})
     again = await push({"documents": [document]})
 
-    assert (refused.status_code, refused.json()["detail"]) == (503, {"not_written": 1})
+    assert (refused.status_code, refused.json()) == (200, {"not_written": 1, "refused": [document["id"]]})
     assert again.status_code == 200 and again.json() == {"written": 1}
 
 
@@ -414,3 +428,9 @@ def test_the_service_names_its_values_as_the_rows_do():
     assert tuple(schemas["FactKey"]["enum"]) == dossier.FACT_KEYS
     assert tuple(schemas["TypeTag"]["enum"]) == DOCUMENT_TYPE_TAGS
     assert tuple(schemas["Discipline"]["enum"]) == DISCIPLINE_TAGS
+
+
+def test_the_file_service_tells_this_route_where_compose_points_it():
+    told = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["services"]["files"]["environment"]
+
+    assert told["FILES_AGENT_CHANGES_URL"].rstrip("}").endswith(LEARNED_PATH)
