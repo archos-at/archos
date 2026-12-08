@@ -174,6 +174,10 @@ const document = (overrides: Partial<ExtractableDocument> = {}): ExtractableDocu
   fileName: 'Einreichplan.pdf',
   contentHash: 'sha256:aaa',
   updatedAt: new Date(NOW),
+  status: 'completed',
+  documentType: null,
+  tags: [],
+  pagesNotRead: null,
   ...overrides,
 })
 
