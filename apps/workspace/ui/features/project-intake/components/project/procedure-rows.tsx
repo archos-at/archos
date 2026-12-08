@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Input } from '@/components/ui/input'
 import { MonthInput } from '@/components/ui/month-input'
-import { Segmented } from '@/features/projects/components/intake-question-field'
-import { useProjectRecordFormat } from '@/features/projects/components/project-record-editor'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLocale, useTranslations } from '@/i18n'
 import { intakeProjectStepCopy } from '@/i18n/namespaces/intake-project-step'
 import type { IntakeDecision, IntakeView, ProcedureDateView } from '@/lib/project-intake/types'
@@ -54,18 +53,22 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
   return (
     <>
       <FactRow label={t('stage.label')} data-testid="project-step-stage" data-stage={stage}>
-        <Segmented
-          value={stage}
+        <ToggleGroup
+          type="single"
+          segmented
           size="sm"
-          ariaLabel={t('stage.aria')}
+          value={stage}
+          aria-label={t('stage.aria')}
           disabled={!canDecide || busy}
-          onChange={choose}
-          options={PROCEDURE_STAGES.map((value) => ({
-            value,
-            label: t(`stage.options.${value}`),
-            disabled: closed ? value !== 'closed' : value === 'closed',
-          }))}
-        />
+          onValueChange={(value) => value && choose(value)}
+          className="flex-wrap"
+        >
+          {PROCEDURE_STAGES.map((value) => (
+            <ToggleGroupItem key={value} value={value} disabled={closed ? value !== 'closed' : value === 'closed'}>
+              {t(`stage.options.${value}`)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         {!closed && <p className="text-muted-foreground mt-1.5 text-xs">{t('stage.closedInOverview')}</p>}
       </FactRow>
       {STAGE_DATES[stage].map((row) => {
@@ -99,10 +102,12 @@ export function ProcedureRows({ view, projectId, project, peopleRecord, canDecid
 
 function MonthRow({ label, month, testId }: { label: string; month: Month | null; testId: string }): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
-  const format = useProjectRecordFormat()
+  const { locale } = useLocale()
+  const shown = (value: Month): string =>
+    new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}-01T00:00:00Z`))
   return (
     <FactRow label={label} data-testid={testId}>
-      {month ? format.month(month) : <span className="text-muted-foreground">{t(testId === 'project-step-end' ? 'stage.running' : 'stage.notKnown')}</span>}
+      {month ? shown(month) : <span className="text-muted-foreground">{t(testId === 'project-step-end' ? 'stage.running' : 'stage.notKnown')}</span>}
     </FactRow>
   )
 }

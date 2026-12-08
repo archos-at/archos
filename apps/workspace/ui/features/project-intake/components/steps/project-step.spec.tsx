@@ -64,8 +64,8 @@ describe('ProjectStep', () => {
     renderStep('fresh')
     const stage = await screen.findByTestId('project-step-stage')
     expect(stage).toHaveAttribute('data-stage', 'planning')
-    expect(within(stage).getByRole('button', { name: 'In planning' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(stage).getByRole('button', { name: 'Closed' })).toBeDisabled()
+    expect(within(stage).getByRole('radio', { name: 'In planning' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(stage).getByRole('radio', { name: 'Closed' })).toBeDisabled()
     expect(screen.getByTestId('project-step-start')).toBeInTheDocument()
     expect(screen.queryByTestId('project-step-filed-on')).not.toBeInTheDocument()
   })
@@ -73,7 +73,7 @@ describe('ProjectStep', () => {
   test('filing records that no decision has come yet and asks the filing day', async () => {
     const user = userEvent.setup()
     const { onDecide } = renderStep('fresh')
-    await user.click(await screen.findByRole('button', { name: 'Filed' }))
+    await user.click(await screen.findByRole('radio', { name: 'Filed' }))
     expect(onDecide).toHaveBeenCalledWith([{ key: 'decided_on@p1', action: 'answer', value: 'pending' }])
     expect(screen.getByTestId('project-step-filed-on')).toBeInTheDocument()
     expect(screen.queryByTestId('project-step-decided-on')).not.toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('ProjectStep', () => {
     const { onDecide } = renderStep('team')
     expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
     expect(screen.getByLabelText('Filed on')).toHaveValue('2024-11-14')
-    await user.click(screen.getByRole('button', { name: 'Approved' }))
+    await user.click(screen.getByRole('radio', { name: 'Approved' }))
     expect(onDecide).toHaveBeenLastCalledWith([{ key: 'decided_on@p1', action: 'clear' }])
     const decided = screen.getByTestId('project-step-decided-on')
     await user.click(within(decided).getByRole('button', { name: "I don't know" }))
@@ -98,7 +98,7 @@ describe('ProjectStep', () => {
   test('a reader sees the stage and its days, and changes nothing', async () => {
     renderStep('viewer')
     const stage = await screen.findByTestId('project-step-stage')
-    expect(within(stage).getByRole('button', { name: 'Filed' })).toBeDisabled()
+    expect(within(stage).getByRole('radio', { name: 'Filed' })).toBeDisabled()
     expect(screen.getByTestId('project-step-filed-on')).toHaveTextContent('Nov 14, 2024')
   })
 
