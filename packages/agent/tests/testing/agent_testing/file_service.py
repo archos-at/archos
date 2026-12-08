@@ -84,6 +84,9 @@ class Held:
     pictures: dict[int, bytes] = field(default_factory=dict)
     states_no_length: bool = False
     stated_size: int | None = None
+    organisation: str | None = None
+    sha256: str = "0" * 64
+    ignores_range: bool = False
 
 
 def page(number: int, text: str, read: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -114,42 +117,71 @@ class StandIn:
         return len(self.asked_of("GET /v1/files/{id}/bytes"))
 
 
-def _refused(status: int, error: str) -> tuple[int, str, bytes, bool | int | None]:
-    return status, "application/json", json.dumps({"error": error, "message": error}).encode("utf-8"), False
+@dataclass(frozen=True)
+class Answer:
+    status: int
+    media: str
+    body: bytes
+    length: bool | int | None = False
+    headers: dict[str, str] = field(default_factory=dict)
 
 
-def _answer(
-    stand_in: StandIn, route: Route, path: str, query: dict[str, str]
-) -> tuple[int, str, bytes, bool | int | None]:
+def _refused(status: int, error: str, headers: dict[str, str] | None = None) -> Answer:
+    body = json.dumps({"error": error, "message": error}).encode("utf-8")
+    return Answer(status, "application/json", body, headers=headers or {})
+
+
+def asked_range(header: str, size: int) -> tuple[int, int] | None:
+    first, _, last = header.strip().removeprefix("bytes=").partition("-")
+    if not first:
+        tail = int(last)
+        return (max(size - tail, 0), size - 1) if tail > 0 and size > 0 else None
+    start, end = int(first), min(int(last), size - 1) if last else size - 1
+    return (start, end) if start < size and start <= end else None
+
+
+def _bytes(held: Held, query: dict[str, str], headers: dict[str, str]) -> Answer:
+    if query.get("form") == "pdf":
+        pdf = held.data if held.media == file_service.PDF_MEDIA else held.pdf
+        if pdf is None:
+            return _refused(404, "no_such_form")
+        return Answer(200, file_service.PDF_MEDIA, pdf)
+    if "range" not in headers or held.ignores_range:
+        return Answer(200, held.media, held.data, held.states_no_length or held.stated_size, {"Accept-Ranges": "bytes"})
+    size = len(held.data)
+    part = asked_range(headers["range"], size)
+    if part is None:
+        return _refused(416, "bad_request", {"Content-Range": f"bytes */{size}"})
+    first, last = part
+    described = {"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{size}"}
+    return Answer(206, held.media, held.data[first : last + 1], headers=described)
+
+
+def _answer(stand_in: StandIn, route: Route, path: str, query: dict[str, str], headers: dict[str, str]) -> Answer:
     parts = path.split("/")
     held = stand_in.files.get(parts[3])
-    if held is None:
+    if held is None or held.organisation not in (None, headers[file_service.ORGANISATION_HEADER]):
         return _refused(404, "no_such_file")
     if route.template == "/v1/files/{id}":
         described = {
             "id": parts[3],
             "home": "project_p1",
             "media": held.media,
-            "size": len(held.data),
-            "sha256": "0" * 64,
+            "size": held.stated_size or len(held.data),
+            "sha256": held.sha256,
             "created": "2026-12-08T09:00:00Z",
             "pages": None if held.pages is None else len(held.pages),
         }
-        return 200, "application/json", json.dumps(described).encode("utf-8"), False
+        return Answer(200, "application/json", json.dumps(described).encode("utf-8"))
     if route.template == "/v1/files/{id}/bytes":
-        if query.get("form") != "pdf":
-            return 200, held.media, held.data, held.states_no_length or held.stated_size
-        pdf = held.data if held.media == file_service.PDF_MEDIA else held.pdf
-        if pdf is None:
-            return _refused(404, "no_such_form")
-        return 200, file_service.PDF_MEDIA, pdf, False
+        return _bytes(held, query, headers)
     if route.template == "/v1/files/{id}/pages":
         start, limit = int(query.get("from", "1")), int(query.get("limit", str(file_service.PAGES_AT_ONCE)))
         served = [one for one in held.pages or () if one["number"] >= start][:limit]
-        return 200, "application/json", json.dumps({"pages": served}).encode("utf-8"), False
+        return Answer(200, "application/json", json.dumps({"pages": served}).encode("utf-8"))
     if route.template == "/v1/files/{id}/pages/{number}/picture":
         picture = held.pictures.get(int(parts[5]))
-        return (200, "image/jpeg", picture, False) if picture is not None else _refused(404, "no_such_file")
+        return Answer(200, "image/jpeg", picture) if picture is not None else _refused(404, "no_such_file")
     return _refused(501, "not_built")
 
 
@@ -167,23 +199,25 @@ class _Handler(BaseHTTPRequestHandler):
         headers = {name.lower(): value for name, value in self.headers.items()}
         if route is None:
             stand_in.off_contract.append(self.path)
-            status, media, body, length = _refused(404, "no_such_route")
+            answer = _refused(404, "no_such_route")
         elif stand_in.down:
-            status, media, body, length = _refused(503, "unavailable")
+            answer = _refused(503, "unavailable")
         elif headers.get(file_service.TOKEN_HEADER) != TOKEN or not headers.get(file_service.ORGANISATION_HEADER):
-            status, media, body, length = _refused(401, "not_allowed")
+            answer = _refused(401, "not_allowed")
         else:
-            status, media, body, length = _answer(stand_in, route, split.path, query)
+            answer = _answer(stand_in, route, split.path, query, headers)
         if route is not None:
             stand_in.asked.append(Asked(route.name, split.path, query, headers))
-        self.send_response(status)
-        self.send_header("Content-Type", media)
-        if length is True:
+        self.send_response(answer.status)
+        self.send_header("Content-Type", answer.media)
+        for name, value in answer.headers.items():
+            self.send_header(name, value)
+        if answer.length is True:
             self.send_header("Connection", "close")
         else:
-            self.send_header("Content-Length", str(length or len(body)))
+            self.send_header("Content-Length", str(answer.length or len(answer.body)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(answer.body)
 
 
 @cache

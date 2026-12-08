@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import os
+import ssl
 from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import cache
 from typing import Any
 from typing import Literal
 
@@ -102,11 +104,18 @@ def _configured() -> tuple[str, str]:
     return url, token
 
 
+@cache
+def _tls() -> ssl.SSLContext:
+    return httpx.create_ssl_context(trust_env=False)
+
+
 @contextmanager
 def _client(organization_id: str, timeout: float) -> Iterator[httpx.Client]:
     url, token = _configured()
     headers = {TOKEN_HEADER: token, ORGANISATION_HEADER: organization_id}
-    client = httpx.Client(base_url=url, headers=headers, timeout=timeout, trust_env=False, follow_redirects=False)
+    client = httpx.Client(
+        base_url=url, headers=headers, timeout=timeout, trust_env=False, follow_redirects=False, verify=_tls()
+    )
     try:
         yield client
     except httpx.HTTPError as exc:
@@ -170,6 +179,27 @@ def file_bytes(organization_id: str, file_id: str, *, max_bytes: int, timeout: f
             response.read()
             raise _refusal(response)
         return _bounded(response, max_bytes)
+
+
+def file_range(organization_id: str, file_id: str, first: int, last: int, *, timeout: float) -> bytes:
+    asked = f"{first}-{last}"
+    with (
+        _client(organization_id, timeout) as client,
+        client.stream("GET", f"/v1/files/{file_id}/bytes", headers={"Range": f"bytes={asked}"}) as response,
+    ):
+        if not response.is_success:
+            response.read()
+            raise _refusal(response)
+        served = response.headers.get("content-range", "").partition("/")[0]
+        if response.status_code != httpx.codes.PARTIAL_CONTENT or served != f"bytes {asked}":
+            raise FileServiceMalformedError(
+                f"the file service answered the range {asked} with {response.status_code} and {served or 'no range'}",
+                status=response.status_code,
+            )
+        held = response.read()
+    if len(held) != last - first + 1:
+        raise FileServiceMalformedError(f"the file service answered the range {asked} with {len(held)} bytes")
+    return held
 
 
 def _window(numbers: list[int] | None, start: int) -> tuple[int, int] | None:

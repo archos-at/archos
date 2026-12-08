@@ -171,3 +171,61 @@ def test_an_answer_of_another_shape_is_named_malformed(service: StandIn) -> None
 
     with pytest.raises(file_service.FileServiceMalformedError):
         file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
+
+
+def test_a_range_is_asked_of_the_bytes_route_with_the_range_header_as_the_office(service: StandIn) -> None:
+    service.hold(data=b"0123456789")
+
+    assert file_service.file_range(ORGANISATION, FILE_ID, 2, 5, timeout=5) == b"2345"
+
+    (asked,) = service.asked
+    assert (asked.route, asked.path, asked.query) == ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes", {})
+    assert asked.headers["range"] == "bytes=2-5"
+    assert asked.headers["x-internal-token"] == TOKEN
+    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert service.off_contract == []
+
+
+def test_a_service_that_ignores_the_range_is_an_error_and_never_the_whole_file(service: StandIn) -> None:
+    service.hold(data=b"0123456789", ignores_range=True)
+
+    with pytest.raises(file_service.FileServiceMalformedError) as malformed:
+        file_service.file_range(ORGANISATION, FILE_ID, 0, 3, timeout=5)
+
+    assert malformed.value.status == 200
+
+
+def test_a_range_the_file_does_not_hold_in_full_is_never_answered_short(service: StandIn) -> None:
+    service.hold(data=b"0123456789")
+
+    with pytest.raises(file_service.FileServiceMalformedError):
+        file_service.file_range(ORGANISATION, FILE_ID, 8, 11, timeout=5)
+
+    with pytest.raises(file_service.FileServiceRefusedError) as refused:
+        file_service.file_range(ORGANISATION, FILE_ID, 10, 11, timeout=5)
+
+    assert (refused.value.status, refused.value.code) == (416, "bad_request")
+
+
+def test_a_file_of_another_office_gives_no_range(service: StandIn) -> None:
+    service.hold(data=b"0123456789", organisation="org_other")
+
+    with pytest.raises(file_service.FileServiceRefusedError) as refused:
+        file_service.file_range(ORGANISATION, FILE_ID, 0, 3, timeout=5)
+
+    assert refused.value.no_such_file
+
+
+def test_the_reads_of_one_process_share_one_tls_context(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
+    service.hold(data=b"0123456789")
+    built: list[object] = []
+    create = file_service.httpx.create_ssl_context
+    monkeypatch.setattr(
+        file_service.httpx, "create_ssl_context", lambda **given: built.append(given) or create(**given)
+    )
+    file_service._tls.cache_clear()
+
+    for first in range(5):
+        file_service.file_range(ORGANISATION, FILE_ID, first, first, timeout=5)
+
+    assert built == [{"trust_env": False}]
