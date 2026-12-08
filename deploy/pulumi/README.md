@@ -461,6 +461,10 @@ All keys live under the `grid-oib:` namespace. **Bold** = required (no default).
 | `browserRendererMinReplicas` / `browserRendererMaxReplicas` | `1` / `3` | The ScaledObject's bounds |
 | `browserRendererSessionsPerPod` | `2` | Browsers one pod runs at once; the next run is answered `busy` |
 | `browserRendererCpuTargetPercent` / `browserRendererMemoryTargetPercent` | `70` / `80` | Utilisation the ScaledObject scales on |
+| `filesEnabled` | `false` | Deploy the `files` Deployment (the file service, `apps/files`), Service, PDB and the `files-callers-only` NetworkPolicy (ingress from `frontend`, `bff-jobs`, `chat`, `api`, `agent-worker` on 8700). It connects to the app database directly as its owner and migrates its schema `files` at start, so each replica and one surge replica count `filesAtOnce` + 4 connections in the Postgres budget (`src/config/pg-connection-budget.ts`); the program refuses a stack the budget does not fit |
+| `filesImage` | `<imageRegistry>/files:<imageTag>` | A full image reference instead of the commit's own build; the staging deploy sets it to the ref it resolved |
+| `filesReplicas` | `2` | Pods of the file service |
+| `filesAtOnce` | `8` | Files one pod works on at once (`FILES_AT_ONCE`) |
 | **CI runners** (ADR-0184): actions-runner-controller and one runner scale set for CI jobs, in `arc-systems` and `arc-runners`. Dev stack only; while the repository is public, only with approval required for every outside contributor's workflow run. Off by default | | |
 | `ciRunnersEnabled` | `false` | Install the controller, the scale set, its NetworkPolicy and the `ci-runner` PriorityClass. On, it needs `networkPolicies`, the three GitHub App keys and a digest-pinned `ciRunnersImage`, or the plan fails naming the missing one |
 | `ciRunnersImage` | — | `ghcr.io/archos-at/ci-runner@sha256:…`, built from `deploy/ci-runner` by the `CI runner image` workflow; a tag is refused |

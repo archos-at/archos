@@ -87,14 +87,14 @@ services:
       LOCK_DB_URL: ${LOCK_DB_URL:-${GRID_LOCK_DB_URL:-${AIQ_LOCK_DB_URL:-postgresql://agent:aiq_dev@postgres:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
       # Shared cache (Dragonfly, ADR-0020): citation-registry snapshots and
       # cross-replica caches. Unset = per-process in-memory fallback.
-      REDIS_URL: ${REDIS_URL:-redis://dragonfly:6379/0}
+      REDIS_URL: &redis-url ${REDIS_URL:-redis://dragonfly:6379/0}
       # Stateless chat tier via the Dragonfly pub/sub conversation bus (ADR-0028).
       # On by default; fails open to local delivery. Set to 0 to opt out.
       CONVERSATION_BUS: ${CONVERSATION_BUS:-${GRID_CONVERSATION_BUS:-1}}
       # Project Memory: the `remember` tool writes via the frontend's internal
       # API (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
+      INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # Object storage, for `look` (ADR-0039): the tool asks the
       # BFF where a document is and then reads the bytes from SeaweedFS itself.
       # These were only ever wired in the Kubernetes deployment, so in compose
@@ -114,14 +114,14 @@ services:
       # tier as read-only; now it is.
       SEAWEED_ACCESS_KEY: ${SEAWEED_READONLY_ACCESS_KEY:-grid-backend-read}
       SEAWEED_SECRET_KEY: ${SEAWEED_READONLY_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      SEAWEED_BUCKET: ${SEAWEED_BUCKET:-grid-documents}
+      SEAWEED_BUCKET: &documents-bucket ${SEAWEED_BUCKET:-grid-documents}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
       # and the ingest worker writes what they read. The backend keeps no files:
       # the base corpus is in SeaweedFS and a table (ADR-0082), its cache is under
       # /tmp.
-      QDRANT_URL: ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
+      QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
+      QDRANT_API_KEY: &qdrant-api-key ${QDRANT_API_KEY:-${GRID_QDRANT_API_KEY:-${AIQ_QDRANT_API_KEY:-}}}
       # Research jobs (ADR-0021) are claimed from Postgres by the `agent-worker`
       # service below: the chat role submits one, the api role streams and cancels it.
       # Encrypts DB-claimed job payloads at rest (AES-256-GCM). Empty = plaintext
@@ -1076,6 +1076,53 @@ services:
       # The first start loads the baked signatures, then freshclam fetches
       # what changed since the image was built.
       start_period: 300s
+    restart: unless-stopped
+
+  files:
+    image: ${FILES_IMAGE:-files:local}
+    build:
+      context: ../../apps/files
+    profiles: [files]
+    environment:
+      FILES_DATABASE_URL: ${APP_MIGRATION_DATABASE_URL:-postgresql://agent:aiq_dev@postgres:5432/app}  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD below)
+      INTERNAL_API_TOKEN: *internal-api-token
+      FILES_S3_ENDPOINT: http://seaweedfs:8333
+      FILES_S3_BUCKET: *documents-bucket
+      FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
+      FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
+      QDRANT_URL: *qdrant-url
+      QDRANT_GRPC_URL: http://qdrant:6334
+      QDRANT_API_KEY: *qdrant-api-key
+      REDIS_URL: *redis-url
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      VLM_MODEL: ${VLM_MODEL:-}
+      VLM_BASE_URL: ${VLM_BASE_URL:-}
+      VLM_API_KEY: ${VLM_API_KEY:-}
+      DECISIONS_IMAGE_MODEL: ${DECISIONS_IMAGE_MODEL:-}
+      DECISIONS_URL: ${DECISIONS_URL:-}
+      DECISIONS_API_KEY: ${DECISIONS_API_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      APP_ENV: ${APP_ENV:-production}
+      GIT_SHA: ${GIT_SHA:-}
+    ports:
+      - "127.0.0.1:${FILES_PORT:-8700}:8700"
+    networks:
+      - app
+    depends_on:
+      postgres-rename-roles:
+        condition: service_completed_successfully
+      seaweedfs-init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_healthy
+      dragonfly:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   dragonfly:

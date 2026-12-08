@@ -24,7 +24,7 @@ const FIX =
   "a value that moves with every commit reached these resources, so every deploy rolls them. " +
   "Derive it from what the resource runs (an image digest, a hash of its files), never from imageTag or the deploy commit";
 
-const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"];
+const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files"];
 const digest = (service: string, build: string) => `sha256:${Buffer.from(`${service}${build}`).toString("hex").padEnd(64, "0").slice(0, 64)}`;
 const ref = (service: string, build: string) => `ghcr.io/archos-at/${service}@${digest(service, build)}`;
 
@@ -34,6 +34,7 @@ function deployYmlConfigFor(commit: string, builds: Record<string, string>): Rec
     "grid-oib:cmsEnabled": "true",
     "grid-oib:codeRunnerEnabled": "true",
     "grid-oib:browserRendererEnabled": "true",
+    "grid-oib:filesEnabled": "true",
     "grid-oib:imageTag": `sha-${commit}`,
     "grid-oib:backendImage": ref("backend", builds.backend),
     "grid-oib:frontendImage": ref("frontend", builds.frontend),
@@ -41,6 +42,7 @@ function deployYmlConfigFor(commit: string, builds: Record<string, string>): Rec
     "grid-oib:cmsImage": ref("cms", builds.cms),
     "grid-oib:codeRunnerImage": ref("code-runner", builds["code-runner"]),
     "grid-oib:browserRendererImage": ref("browser-renderer", builds["browser-renderer"]),
+    "grid-oib:filesImage": ref("files", builds.files),
     "grid-oib:posthogReleaseId": `release-${builds.backend}`,
     "grid-oib:imageCommits": JSON.stringify(builds),
   };

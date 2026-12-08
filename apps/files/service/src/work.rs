@@ -1,0 +1,247 @@
+use crate::db::{Db, DbError};
+use crate::domain::{Document, Failure, Outcome, PageText, Waiting};
+use crate::embedding::{EmbedError, Embedder};
+use crate::index::{Collection, Entry, Index, IndexError, Licence};
+use crate::observe::{FileRead, Tracer};
+use crate::passage::{self, Drawn, Label, Passage, Source};
+use crate::store::{Store, StoreError};
+use crate::understanding::document::PageWords;
+use crate::understanding::model::{AskError, Asked, Observation};
+use crate::understanding::{PageRead, PagesRead, Understander, Understanding, calls, look, transcribe};
+use reader::{OpenError, Page, Pdf};
+use sqlx::types::Json;
+use std::collections::HashMap;
+use std::sync::Arc;
+use time::OffsetDateTime;
+use tracing::{info, warn};
+
+const KNOWN_TOPICS: i64 = 200;
+
+#[derive(Debug, Clone)]
+pub struct Hands {
+    pub db: Db,
+    pub store: Store,
+    pub embedder: Embedder,
+    pub index: Index,
+    pub understander: Understander,
+    pub tracer: Option<Tracer>,
+}
+
+pub async fn run(document: &Document, hands: &Hands) -> Outcome {
+    let stays = document.searchable() && document.shown.as_ref() == Some(&document.scope);
+    if let Some(shown) = document.shown.as_ref().filter(|_| !stays)
+        && let Err(error) = hands.index.remove(shown, document.id).await
+    {
+        return index_trouble(document, &error);
+    }
+    if document.gone {
+        return Outcome::Dropped;
+    }
+    if !document.searchable() {
+        return Outcome::Kept;
+    }
+    if document.fully_read() {
+        return match hands.index.place(entry(document)).await {
+            Ok(()) => Outcome::Placed,
+            Err(error) => index_trouble(document, &error),
+        };
+    }
+    let started = OffsetDateTime::now_utc();
+    let mut observed = Vec::new();
+    let outcome = read(document, hands, &mut observed).await.unwrap_or_else(|stopped| stopped);
+    if !observed.is_empty() {
+        let cost_usd: f64 = calls(&observed).filter_map(|call| call.cost_usd).sum();
+        info!(document = %document.id.0, outcome = outcome.name(), asked = observed.len(), cost_usd, "models were asked about the file");
+    }
+    if let Some(tracer) = hands.tracer.as_ref().filter(|_| !observed.is_empty()) {
+        let reading = FileRead {
+            document: document.id,
+            file: document.file,
+            started,
+            ended: OffsetDateTime::now_utc(),
+            outcome: outcome.name(),
+            observed: &observed,
+            words_stay_out: document.reading.0.facts.licence == Some(Licence::Licensed),
+        };
+        if let Err(error) = tracer.tell(reading).await {
+            warn!(document = %document.id.0, %error, "the trace of this file read was not stored");
+        }
+    }
+    outcome
+}
+
+async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
+    let (pdf, count, read) = opened(document, hands).await?;
+    let read = Arc::new(read);
+    let office = Collection::of(document.scope.as_str()) == Collection::Office;
+    let asks = office || read.iter().any(|page| look::settled_by_rule(page).is_none());
+    let mut first = None;
+    if asks && !document.shows_this_file() {
+        let passages = cut(document, Arc::clone(&read), &[]).await?;
+        let vectors = indexed(document, hands, &passages, None).await?;
+        hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
+        first = Some((passages, vectors));
+    }
+
+    let mut earlier = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
+    earlier.iter_mut().for_each(|page| page.not_read = None);
+    let PagesRead { pages, stopped, observed: asked } = hands.understander.pages(pdf, &read, earlier).await;
+    observed.extend(asked);
+    let mut understanding = Understanding { pages, document: None, permit: None };
+    let words = understanding.words(&read);
+    hands.db.keep_pages(document.file, &kept(count, &read, &understanding, &words)).await.map_err(|error| database_trouble(document, &error))?;
+    if let Some(error) = stopped {
+        return Err(later(document, &error));
+    }
+    if office && words.iter().any(|page| !page.text.trim().is_empty()) {
+        let topics = hands.db.topics(&document.org, KNOWN_TOPICS).await.map_err(|error| database_trouble(document, &error))?;
+        understanding.document = answered(hands.understander.document(&document.name, &words, &topics).await, observed, document)?;
+        if understanding.document.as_ref().is_some_and(|known| known.facts.is_a_notice()) {
+            understanding.permit = answered(hands.understander.permit(&words).await, observed, document)?.flatten();
+        }
+    }
+
+    let passages = cut(document, read, &understanding.pages).await?;
+    if first.as_ref().is_none_or(|(shown, _)| *shown != passages) {
+        indexed(document, hands, &passages, first).await?;
+    }
+    Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, learned: Box::new(understanding.learned()) })
+}
+
+async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Result<Vec<Passage>, Outcome> {
+    let (name, class) = (document.name.clone(), document.reading.0.facts.doc_class.clone());
+    let source = match Collection::of(document.scope.as_str()) {
+        Collection::Corpus => Source::Law,
+        Collection::Office => Source::Office,
+    };
+    let transcripts: Vec<Option<String>> = seen.iter().map(|page| page.transcript.clone()).collect();
+    let drawn = seen.iter().flat_map(|page| {
+        let regions = page.depiction.iter().flat_map(|seen| seen.passages());
+        regions.map(|region| Drawn {
+            page: page.page,
+            text: region.text,
+            kind: region.drawing_type,
+            scale: region.drawing_scale,
+            data: region.drawing_data.to_string(),
+        })
+    });
+    let drawn: Vec<Drawn> = drawn.collect();
+    let cutting = tokio::task::spawn_blocking(move || {
+        let label = Label { file_name: &name, doc_class: class.as_deref() };
+        let transcribed =
+            |(page, transcript): (&Page, &Option<String>)| transcript.as_ref().map_or_else(|| page.clone(), |text| transcribe::as_page(page, text));
+        let replaced: Vec<Page> = if transcripts.iter().any(Option::is_some) { read.iter().zip(&transcripts).map(transcribed).collect() } else { Vec::new() };
+        let mut passages = passage::cut_named(if replaced.is_empty() { &read } else { &replaced }, source, label);
+        passages.extend(passage::drawings(drawn, label));
+        passages
+    });
+    cutting.await.map_err(|_| Outcome::Failed(Failure::Unreadable))
+}
+
+type Embedded = Vec<Vec<f32>>;
+
+async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known: Option<(Vec<Passage>, Embedded)>) -> Result<Embedded, Outcome> {
+    let facts = &document.reading.0.facts;
+    let texts: Vec<String> = passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).collect();
+    let (known_passages, known_vectors) = known.unwrap_or_default();
+    let mut known: HashMap<String, Vec<f32>> =
+        known_passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).zip(known_vectors).collect();
+    let new: Vec<String> = texts.iter().filter(|text| !known.contains_key(*text)).cloned().collect();
+    let embedded = hands.embedder.embed(&new).await.map_err(|error| {
+        warn!(document = %document.id.0, %error, "passages could not be embedded");
+        match error {
+            EmbedError::Busy(_) | EmbedError::Unreachable(_) => Outcome::Later(Waiting::ProviderBusy),
+            EmbedError::RefusedPayment(_) => Outcome::Later(Waiting::ProviderRefusedPayment),
+            EmbedError::Rejected { .. } => Outcome::Failed(Failure::Refused),
+        }
+    })?;
+    info!(document = %document.id.0, passages = new.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
+    known.extend(new.into_iter().zip(embedded.vectors));
+    let vectors: Embedded = texts.iter().filter_map(|text| known.get(text).cloned()).collect();
+    hands.db.showing(document).await.map_err(|error| database_trouble(document, &error))?;
+    hands.index.replace(entry(document), passages, vectors.clone()).await.map_err(|error| index_trouble(document, &error))?;
+    Ok(vectors)
+}
+
+async fn opened(document: &Document, hands: &Hands) -> Result<(Arc<Pdf>, usize, Vec<Page>), Outcome> {
+    let bytes = hands.store.bytes(&document.key).await.map_err(|error| match error {
+        StoreError::Objects(object_store::Error::NotFound { .. }) => Outcome::Failed(Failure::BytesMissing),
+        error => {
+            warn!(document = %document.id.0, %error, "file bytes could not be fetched");
+            Outcome::Later(Waiting::StoreUnreachable)
+        }
+    })?;
+    let opening = tokio::task::spawn_blocking(move || {
+        let pdf = Pdf::open(bytes.to_vec()).map_err(|error| match error {
+            OpenError::Encrypted => Failure::Encrypted,
+            OpenError::Invalid => Failure::Unreadable,
+        })?;
+        let pages = pdf.pages();
+        Ok::<_, Failure>((Arc::new(pdf), pages.len(), pages.into_iter().flatten().collect()))
+    });
+    opening.await.unwrap_or(Err(Failure::Unreadable)).map_err(Outcome::Failed)
+}
+
+fn kept(count: usize, read: &[Page], understanding: &Understanding, words: &[PageWords]) -> Vec<PageText> {
+    let unread = |number| PageText { number, width: 0.0, height: 0.0, text: String::new(), read: None };
+    let mut rows: Vec<PageText> = (1..=count as i32).map(unread).collect();
+    for ((page, seen), words) in read.iter().zip(&understanding.pages).zip(words) {
+        let row = PageText { number: page.number as i32, width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
+        if let Some(at) = (page.number as usize).checked_sub(1).and_then(|at| rows.get_mut(at)) {
+            *at = row;
+        }
+    }
+    rows
+}
+
+fn answered<T>(asked: Asked<T>, observed: &mut Vec<Observation>, document: &Document) -> Result<Option<T>, Outcome> {
+    observed.extend(asked.observed);
+    match asked.outcome {
+        Ok(answer) => Ok(Some(answer)),
+        Err(error) if error.worth_asking_again_later() => Err(later(document, &error)),
+        Err(error) => {
+            warn!(document = %document.id.0, %error, "a model gave no usable answer about the document, and the file is read without it");
+            Ok(None)
+        }
+    }
+}
+
+fn later(document: &Document, error: &AskError) -> Outcome {
+    warn!(document = %document.id.0, %error, "the model provider cannot be asked now");
+    Outcome::Later(if matches!(error, AskError::RefusedPayment(_)) { Waiting::ProviderRefusedPayment } else { Waiting::ProviderBusy })
+}
+
+fn database_trouble(document: &Document, error: &DbError) -> Outcome {
+    warn!(document = %document.id.0, %error, "what was read could not be kept or fetched");
+    Outcome::Later(Waiting::IndexUnreachable)
+}
+
+fn index_trouble(document: &Document, error: &IndexError) -> Outcome {
+    warn!(document = %document.id.0, %error, "the index did not take the change");
+    match error {
+        IndexError::Unreachable(_) => Outcome::Later(Waiting::IndexUnreachable),
+        IndexError::Refused(_) | IndexError::Different { .. } | IndexError::Uneven { .. } => Outcome::Failed(Failure::Refused),
+    }
+}
+
+fn entry(document: &Document) -> Entry<'_> {
+    Entry {
+        id: document.id,
+        org: &document.org,
+        scope: &document.scope,
+        name: &document.name,
+        folder: &document.folder,
+        size: document.size,
+        sha256: &document.sha256,
+        facts: &document.reading.0.facts,
+    }
+}
+
+pub async fn erase_forgotten(hands: &Hands, most: i64) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    let forgotten = hands.db.forgotten_files(most).await?;
+    for (file, key) in &forgotten {
+        hands.store.discard(key).await?;
+        hands.db.erase(*file).await?;
+    }
+    Ok(forgotten.len())
+}

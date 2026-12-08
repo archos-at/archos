@@ -14,7 +14,7 @@ task verify                                  # the merge gate; task verify:fast 
 task generate                                # after changing what a committed file is generated from
 ```
 
-Nothing here installs `task` (go-task), `uv`, `bun` or Node ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Nothing here installs `task` (go-task), `uv`, `bun`, Node or the Rust toolchain of `apps/files` ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ## Start here
 

@@ -43,10 +43,13 @@ check fails loudly without it.
 `task verify` runs the task definitions CI calls, so a pass is strong evidence,
 not a guarantee. Before a push, `task verify:fast` runs what your diff against
 `origin/develop` reaches, as CI's Plan job picks it (`-- --all` for every tier).
-Four gates sit outside `verify`, because each needs PostgreSQL server binaries
-or IfcOpenShell, and are still required:
+Five gates sit outside `verify`, because each needs PostgreSQL server binaries,
+IfcOpenShell or Docker, and are still required:
 
 - `task db:test:rls` when you touch the tenant boundary or the BFF claim queue (CI's **Workspace** job);
 - `task be:test:postgres` when you touch a Python claim queue's SQL (CI's **Backend suites** job);
 - `task cms:test:db` when you touch `apps/cms` (CI's **CMS** job, through `cms:verify`);
-- `task pkg:test` when you touch `packages/ifc-spatial-py` (CI's **Standalone packages** job).
+- `task pkg:test` when you touch `packages/ifc-spatial-py` (CI's **Standalone packages** job);
+- `task files:test:index` (after `task files:stores:up`) and `task files:test:proof` when you touch `apps/files`.
+  CI's **Files** job runs the first. No CI job runs the proof: it needs the test PDFs, which the repository
+  does not carry ([testing-and-verification.md](testing-and-verification.md#the-file-service-appsfiles)).

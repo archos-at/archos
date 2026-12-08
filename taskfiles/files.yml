@@ -1,0 +1,92 @@
+version: '3'
+
+vars:
+  FILES: apps/files
+  NO_RUST: >-
+    apps/files is Rust and no cargo is on PATH. Install rustup (https://rustup.rs), then run: task files:install
+    (cargo takes the pinned toolchain from apps/files/rust-toolchain.toml)
+
+tasks:
+  files:toolchain:
+    internal: true
+    preconditions:
+      - sh: command -v cargo
+        msg: '{{.NO_RUST}}'
+
+  files:install:
+    desc: 'apps/files: install the pinned Rust toolchain and fetch the locked crates'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    cmds:
+      - 'if command -v rustup >/dev/null; then rustup toolchain install --no-self-update; fi'
+      - cargo fetch --locked
+
+  files:install:if-rust:
+    desc: 'apps/files: files:install where cargo is installed, a notice where it is not (task setup runs this)'
+    cmds:
+      - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:install; else echo "files:install skipped. {{.NO_RUST}}"; fi'
+
+  files:format:
+    desc: 'apps/files: apply rustfmt'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    cmds:
+      - cargo fmt --all
+
+  files:lint:
+    desc: 'apps/files: rustfmt check, then clippy on every target with warnings as errors'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    cmds:
+      - cargo fmt --all --check
+      - cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  files:test:
+    desc: 'apps/files: the tests that need no store (the reader; the service''s unit, passage and understanding tests)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    cmds:
+      - cargo test --locked -p reader
+      - cargo test --locked -p service --lib --bins --test 'passage*' --test 'understand*'
+
+  files:stores:up:
+    desc: 'apps/files: start the stores the index and flow tests run against (vector store, cache, Postgres, object store), in production''s versions, on local ports (needs Docker)'
+    cmds:
+      - docker compose -f apps/files/test-stores.yaml up -d --wait
+
+  files:stores:down:
+    desc: 'apps/files: stop the test stores and drop what they hold'
+    cmds:
+      - docker compose -f apps/files/test-stores.yaml down -v
+
+  files:test:index:
+    desc: 'apps/files: the search index, and a file''s whole life through the running service, against real stores (NEEDS task files:stores:up)'
+    deps: [files:toolchain]
+    dir: '{{.FILES}}'
+    env:
+      FILES_INDEX_QDRANT_URL: '{{.FILES_INDEX_QDRANT_URL | default "http://127.0.0.1:57334"}}'
+      FILES_INDEX_REDIS_URL: '{{.FILES_INDEX_REDIS_URL | default "redis://127.0.0.1:57379"}}'
+      FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
+      FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
+    cmds:
+      - cargo test --locked -p service --test flow --test 'index*' {{.CLI_ARGS}}
+
+  files:test:proof:
+    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker and FILES_PROOF_PDFS, the folder of test PDFs; up to an hour)'
+    deps: [files:toolchain]
+    preconditions:
+      - sh: '[ -d "${FILES_PROOF_PDFS:-}" ]'
+        msg: 'Set FILES_PROOF_PDFS to the folder that holds the test PDFs as <name>/doc.pdf (the names: PAGES in apps/files/service/tests/proof/world.rs). The repository does not carry them.'
+    cmds:
+      - '{{.FILES}}/service/tests/proof.sh {{.CLI_ARGS}}'
+
+  files:verify:
+    desc: 'apps/files: what verify runs for the file service (lint, then the tests that need no store)'
+    cmds:
+      - task: files:lint
+      - task: files:test
+
+  files:verify:if-rust:
+    desc: 'apps/files: files:verify where cargo is installed, a notice where it is not (the full task verify runs this)'
+    cmds:
+      - 'if command -v cargo >/dev/null; then "{{.TASK_EXE}}" files:verify; else echo "files:verify skipped; the Files job in CI runs it. {{.NO_RUST}}"; fi'

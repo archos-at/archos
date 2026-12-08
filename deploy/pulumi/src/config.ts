@@ -10,6 +10,7 @@ import { type DnsConfig, loadDns } from "./config/dns";
 import { type DragonflyConfig, type RateLimitConfig, loadDragonfly } from "./config/dragonfly";
 import { type ImagesConfig, loadImages } from "./config/images";
 import { type BrowserRendererConfig, loadBrowserRenderer } from "./config/browser-renderer";
+import { type FilesConfig, loadFiles } from "./config/files";
 import { type CodeRunnerConfig, loadCodeRunner } from "./config/code-runner";
 import { type CiRunnersConfig, loadCiRunners } from "./config/ci-runners";
 import { type LangfuseConfig, loadLangfuse, refuseLangfuseV4WriteMode } from "./config/langfuse";
@@ -92,6 +93,7 @@ export interface DeployConfig {
   codeRunner: CodeRunnerConfig;
 
   browserRenderer: BrowserRendererConfig;
+  files: FilesConfig;
 
   geocoderUrl: string;
 
@@ -268,6 +270,7 @@ export function loadConfig(): DeployConfig {
   );
 
   const codeRunner = loadCodeRunner(cfg, images);
+  const files = loadFiles(cfg, images);
   const namespace = cfg.get("namespace") ?? objectName("namespace");
   if (namespace === LOG_SHIPPER.namespace) {
     throw new Error(
@@ -316,6 +319,7 @@ export function loadConfig(): DeployConfig {
     codeRunner,
     ciRunners: loadCiRunners(cfg),
     browserRenderer: loadBrowserRenderer(cfg, images, codeRunner.enabled),
+    files,
 
     geocoderUrl: loadGeocoderUrl(cfg),
 

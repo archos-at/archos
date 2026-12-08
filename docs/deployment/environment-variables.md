@@ -819,6 +819,32 @@ the image sets the others. It reads no platform variable and no secret.
 | `BROWSER_RENDERER_SESSIONS` | No | `2`; Pulumi sets `grid-oib:browserRendererSessionsPerPod` | Browsers per pod at once; one more answers `503 busy`, and the run answers `busy`. |
 | `BROWSER_RENDERER_WORK_DIR` | No | `/tmp/browser-renderer`, on the memory `emptyDir` at `/tmp` | Each browser's profile and the fontconfig cache, deleted with the session. |
 
+## The file service (`apps/files`, Kubernetes/Pulumi-deployed)
+
+The file service reads these in `service/src/config.rs` and refuses to start when a required one is
+missing, naming every missing one. The deployment (`deploy/pulumi/src/app/files.ts`, only when
+`grid-oib:filesEnabled`) sets them in `filesEnv`, one line per variable; compose sets them on the
+`files` service (profile `files`).
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `FILES_DATABASE_URL` | Yes | Pulumi: the app database's direct owner URL (the Secret key `APP_MIGRATION_DATABASE_URL`) | Postgres. The service creates and migrates its schema `files` at start, under a session advisory lock, so the URL must not go through the transaction pooler. |
+| `INTERNAL_API_TOKEN` | Yes | the stack's internal token | What a caller sends as `x-internal-token`, with the organisation as `x-organization-id`. |
+| `FILES_S3_ENDPOINT`, `FILES_S3_BUCKET` | Yes | Pulumi: the SeaweedFS S3 Service and `grid-oib:seaweedfsBucket` | The object store and the bucket the web app's documents are in. |
+| `FILES_S3_ACCESS_KEY`, `FILES_S3_SECRET_KEY` | Yes | Pulumi: the web app's write identity | The S3 identity. |
+| `FILES_S3_REGION` | No | `us-east-1` | The region the requests are signed for. |
+| `FILES_LISTEN` | No | `0.0.0.0:8700` | Where it listens; `GET /healthz` answers 204. |
+| `FILES_AT_ONCE` | No | `8`; Pulumi sets `grid-oib:filesAtOnce` | Files one process works on at once. Its Postgres pool is this plus 4. |
+| `FILES_MAX_BYTES` | No | `1073741824` | The largest file it accepts. |
+| `FILES_LEASE_SECONDS` | No | `30` | How long a claim on a file's work holds without renewal; a stopped pod's work is free again after it. |
+| `QDRANT_GRPC_URL` | Yes | Pulumi: the Qdrant Service's gRPC port; compose: `http://qdrant:6334` | The search index it writes passages to. `QDRANT_API_KEY`, `QDRANT_SHARD_NUMBER` and `QDRANT_REPLICATION_FACTOR` mean what they mean for the backend, which reads the same collections. |
+| `REDIS_URL` | Yes | the stack's cache | Where it raises a scope's version after every change to the index, so the backend stops serving search results it cached for that scope. |
+| `OPENROUTER_API_KEY` | Yes | Pulumi: the ingest key | The key it asks models and embeds with. `EMBED_API_KEY` replaces it for embedding, `VLM_API_KEY` for reading pages and documents, `DECISIONS_API_KEY` for the look at a page. `EMBED_BASE_URL`, `EMBED_MODEL` and `OPENROUTER_PREFERRED_PROVIDERS` mean what they mean for the backend. Model and base URL of the embedding must equal the backend's: the index refuses passages embedded with another pair. |
+| `VLM_MODEL` | No | `openai/gpt-6-luna`; Pulumi: `grid-oib:vlmModel` | The one model that transcribes a scanned page, describes a drawing and reads the document's facts. `VLM_BASE_URL` (default `https://openrouter.ai/api/v1`) is where it is asked. A page of plain text asks no model. |
+| `DECISIONS_IMAGE_MODEL` | No | `liquid/d1.3-ultra` | The decision model that looks at a page that is not plain text and says what it is and how to read it. `DECISIONS_URL` is its endpoint, for a mock or a proxy. |
+| `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | No | unset: nothing is traced; Pulumi: the stack's Langfuse, where it is deployed | Where the trace `file-read` of every file read that asked a model goes ([`langfuse.md`](../observability/langfuse.md#a-file-read-by-the-file-service)). All three or none. `APP_ENV` is its environment, `GIT_SHA` (baked into the image) its release, `POSTHOG_DEPLOYMENT` its `deployment:<stack>` tag. |
+| `FILES_CHANGES_URL` | No | unset: nothing is told | Where it posts every document whose state changed, with `x-internal-token`, at least once and with a growing `revision` per document. No deployment sets it until the web app has the route that listens. |
+
 ## Renamed variables
 
 No variable carries the product's name. Every variable that started `GRID_`, or `AIQ_` before that, is now read under the rest of its name: `GRID_MAX_ACTIVE_JOBS_PER_ORG` is `MAX_ACTIVE_JOBS_PER_ORG` (`docs/contributing/code-conventions.md#no-brand-names`). For one release both images still read an old name: the backend's entrypoint (`apps/agent-host/entrypoint.py`, `adopt_legacy_names`) and every Node process of the UI image (`apps/workspace/scripts/legacy-env-names.cjs`, loaded through `NODE_OPTIONS`) copy `GRID_X`, else `AIQ_X`, onto `X` when that is unset (with a deprecation warning, once the deployments themselves have moved to the new names), and the Compose files interpolate `${X:-${GRID_X:-${AIQ_X:-default}}}`. A name already set wins. The release after drops all of it.

@@ -331,6 +331,23 @@ A file the office marked licensed (the job config's `licence_class`) traces its
 generations as metadata only: model, usage, cost, and for input and output their
 length and sha256 (`ingest.measures.file_trace`, `licensed_text.licensed_ingest`).
 
+### A file read by the file service
+
+The file service (`apps/files`, off by default) sends one trace `file-read` per
+file read that asked a model, through the ingestion API, after the read ended
+and whatever its outcome (`service/src/observe.rs`). A file of plain text pages
+asks no model and has no trace. The trace carries ids and numbers only: document,
+file, the outcome (`searchable`, `waiting`, `failed`), the count of model calls,
+their cost and the seconds the read took. Each model call is a generation under
+it, named by its step: `file.look` (the decision model's look at a page),
+`file.transcribe`, `file.describe`, `file.understand` and `file.permit`, with
+the model that served it, usage, cost and `provider_generation_id`; a call that
+failed has level `ERROR` and the reason. A page image is never sent: its place
+in the input is its byte length and the first eight hex digits of its sha256.
+A file marked licensed traces the text of input and output the same way.
+The service waits at most five seconds for Langfuse and reads on without the
+trace when it does not answer.
+
 ### Licensed text in any trace
 
 Text an office marked licensed is a reference token (`⟦licensed:lp_…⟧`) in every

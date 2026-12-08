@@ -1,0 +1,400 @@
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode as Answered};
+use axum::routing::post;
+use axum::{Json, Router};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use qdrant_client::Qdrant;
+use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, ScrollPointsBuilder};
+use reqwest::{Client, Method, RequestBuilder, StatusCode};
+use serde_json::{Value, json};
+use service::index::Collection;
+use sha2::{Digest as _, Sha256};
+use sqlx::{AssertSqlSafe, PgPool};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::net::TcpListener;
+use tokio::process::{Child, Command};
+use uuid::Uuid;
+
+mod stand_in;
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+const TOKEN: &str = "flow-token";
+const ORG: &str = "org_flow";
+const DENSE_SIZE: usize = 3072;
+const LOOK: Duration = Duration::from_millis(20);
+const PATIENCE: Duration = Duration::from_secs(30);
+const STROKES_OF_A_PLAN: usize = 2000;
+const A_MODEL_THINKS: Duration = Duration::from_millis(200);
+const PAGES: [(&str, usize); 4] = [
+    ("1 Brandschutz\nDie Trennwand zum Treppenraum ist feuerbestaendig auszufuehren.", 0),
+    ("2 Rettungswege\nDer zweite Rettungsweg fuehrt ueber die Aussentreppe im Hof.", 0),
+    ("3 Loeschwasser\nDie Loeschwasserversorgung erfolgt ueber den Hydranten in der Schulstrasse.", 0),
+    ("Grundriss Erdgeschoss", STROKES_OF_A_PLAN),
+];
+
+fn setting(name: &str) -> Fallible<String> {
+    std::env::var(name).map_err(|_| {
+        format!("{name} is not set: the flow test needs the test stores, task files:stores:up starts them and task files:test:index sets the names").into()
+    })
+}
+
+fn pdf_of(pages: &[(&str, usize)]) -> Vec<u8> {
+    let kids: Vec<String> = (0..pages.len()).map(|at| format!("{} 0 R", 4 + 2 * at)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), pages.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    for (at, (text, strokes)) in pages.iter().enumerate() {
+        let lines: Vec<String> = text.lines().map(|line| format!("({line}) Tj T*")).collect();
+        let drawn: Vec<String> = (0..*strokes).map(|stroke| format!("{} 100 m {} 600 l S", 60 + stroke % 500, 61 + stroke % 500)).collect();
+        let content = format!("BT /F1 12 Tf 14 TL 72 720 Td {} ET {}", lines.join(" "), drawn.join(" "));
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>", 5 + 2 * at));
+        objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));
+    }
+    let mut pdf = "%PDF-1.4\n".to_owned();
+    let mut offsets = Vec::new();
+    for (at, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", at + 1));
+    }
+    let table_at = pdf.len();
+    pdf.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1));
+    for offset in offsets {
+        pdf.push_str(&format!("{offset:010} 00000 n \n"));
+    }
+    pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
+    pdf.into_bytes()
+}
+
+#[derive(Clone, Default)]
+struct Outside {
+    embedded: Arc<AtomicUsize>,
+    decided: Arc<AtomicUsize>,
+    answered: Arc<Mutex<Vec<String>>>,
+    told: Arc<Mutex<Vec<Value>>>,
+}
+
+impl Outside {
+    fn answered(&self, shape: &str) -> usize {
+        self.answered.lock().map_or(0, |answered| answered.iter().filter(|one| *one == shape).count())
+    }
+}
+
+async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) -> Json<Value> {
+    let shape = body.pointer("/response_format/json_schema/name").and_then(Value::as_str).unwrap_or("text");
+    if let Ok(mut answered) = outside.answered.lock() {
+        answered.push(shape.to_owned());
+    }
+    tokio::time::sleep(A_MODEL_THINKS).await;
+    Json(stand_in::chat(&stand_in::content(&body), "stop"))
+}
+
+async fn decisions(State(outside): State<Outside>) -> Json<Value> {
+    outside.decided.fetch_add(1, Ordering::SeqCst);
+    Json(stand_in::decision(&stand_in::sees_a_drawing()))
+}
+
+async fn embeddings(State(outside): State<Outside>, Json(body): Json<Value>) -> Json<Value> {
+    let texts: Vec<&str> = body.get("input").and_then(Value::as_array).map(|texts| texts.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    outside.embedded.fetch_add(texts.len(), Ordering::SeqCst);
+    let data: Vec<Value> = texts
+        .iter()
+        .enumerate()
+        .map(|(index, text)| {
+            let seed = Sha256::digest(text.as_bytes());
+            let bytes: Vec<u8> = seed.iter().cycle().take(DENSE_SIZE).flat_map(|byte| (f32::from(*byte) - 127.5).to_le_bytes()).collect();
+            json!({ "object": "embedding", "index": index, "embedding": STANDARD.encode(bytes) })
+        })
+        .collect();
+    Json(json!({ "object": "list", "model": body.get("model"), "data": data, "usage": { "total_tokens": texts.len(), "cost": 0.0 } }))
+}
+
+async fn changed(State(outside): State<Outside>, headers: HeaderMap, Json(body): Json<Value>) -> Answered {
+    if headers.get("x-internal-token").and_then(|shown| shown.to_str().ok()) != Some(TOKEN) {
+        return Answered::UNAUTHORIZED;
+    }
+    if let (Ok(mut told), Some(documents)) = (outside.told.lock(), body.get("documents").and_then(Value::as_array)) {
+        told.extend(documents.iter().cloned());
+    }
+    Answered::NO_CONTENT
+}
+
+struct World {
+    http: Client,
+    base: String,
+    bucket_at: String,
+    qdrant: Qdrant,
+    outside: Outside,
+    _service: Child,
+}
+
+impl World {
+    async fn open() -> Fallible<Self> {
+        let control_url = setting("FILES_FLOW_DATABASE_URL")?;
+        let endpoint = setting("FILES_FLOW_S3_ENDPOINT")?;
+        let qdrant_url = setting("FILES_INDEX_QDRANT_URL")?;
+        let run = Uuid::new_v4().simple().to_string();
+        let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
+        let control = PgPool::connect(&control_url).await?;
+        sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
+        let http = Client::new();
+        let bucket = format!("flow-{run}");
+        let bucket_at = format!("{endpoint}/{bucket}");
+        http.put(&bucket_at).send().await?.error_for_status()?;
+        let outside = Outside::default();
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let outside_at = format!("http://{}", listener.local_addr()?);
+        let routes = Router::new()
+            .route("/api/v1/embeddings", post(embeddings))
+            .route("/api/v1/chat/completions", post(completions))
+            .route("/api/alpha/decisions", post(decisions))
+            .route("/changed", post(changed))
+            .with_state(outside.clone());
+        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+        let log = std::fs::File::create(format!("{}/flow-{run}.log", env!("CARGO_TARGET_TMPDIR")))?;
+        let settings = [
+            ("FILES_DATABASE_URL", format!("{server}/flow_{run}")),
+            ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
+            ("FILES_S3_ENDPOINT", endpoint),
+            ("FILES_S3_BUCKET", bucket),
+            ("FILES_S3_ACCESS_KEY", "flow".to_owned()),
+            ("FILES_S3_SECRET_KEY", "flow".to_owned()),
+            ("FILES_LISTEN", format!("127.0.0.1:{port}")),
+            ("QDRANT_GRPC_URL", qdrant_url.clone()),
+            ("REDIS_URL", setting("FILES_INDEX_REDIS_URL")?),
+            ("EMBED_BASE_URL", format!("{outside_at}/api/v1")),
+            ("OPENROUTER_API_KEY", "flow-key".to_owned()),
+            ("VLM_BASE_URL", format!("{outside_at}/api/v1")),
+            ("DECISIONS_URL", format!("{outside_at}/api/alpha/decisions")),
+            ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
+        ];
+        let mut command = Command::new(env!("CARGO_BIN_EXE_files"));
+        command.env_clear().envs(settings).stdout(log.try_clone()?).stderr(log).kill_on_drop(true);
+        let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
+        forget_collections(&qdrant).await?;
+        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, outside, _service: command.spawn()? };
+        let started = Instant::now();
+        while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
+            assert!(started.elapsed() < PATIENCE, "the service did not come up");
+            tokio::time::sleep(LOOK).await;
+        }
+        Ok(world)
+    }
+
+    fn ask(&self, method: Method, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}{path}", self.base)).header("x-internal-token", TOKEN).header("x-organization-id", ORG)
+    }
+
+    async fn answer(&self, request: RequestBuilder) -> Fallible<(StatusCode, Value)> {
+        let answer = request.send().await?;
+        let status = answer.status();
+        let body = answer.bytes().await?;
+        Ok((status, serde_json::from_slice(&body).unwrap_or(Value::Null)))
+    }
+
+    async fn upload(&self, id: Uuid, home: &str, more: &str, bytes: Vec<u8>) -> Fallible<(StatusCode, Value)> {
+        self.answer(self.ask(Method::PUT, &format!("/v1/files/{id}?home={home}{more}")).header("content-type", "application/pdf").body(bytes)).await
+    }
+
+    async fn declare(&self, id: Uuid, declared: Value) -> Fallible<Value> {
+        let (status, document) = self.answer(self.ask(Method::PUT, &format!("/v1/documents/{id}")).json(&declared)).await?;
+        assert_eq!(status, StatusCode::OK, "declaring {id}: {document}");
+        Ok(document)
+    }
+
+    async fn settled(&self, id: Uuid, state: &str) -> Fallible<Value> {
+        let started = Instant::now();
+        loop {
+            let (_, document) = self.answer(self.ask(Method::GET, &format!("/v1/documents/{id}"))).await?;
+            if document.get("state").and_then(Value::as_str) == Some(state) {
+                return Ok(document);
+            }
+            assert!(started.elapsed() < PATIENCE, "document {id} did not become {state}: {document}");
+            tokio::time::sleep(LOOK).await;
+        }
+    }
+
+    async fn found_while_read(&self, id: Uuid) -> Fallible<Value> {
+        let started = Instant::now();
+        loop {
+            let (_, document) = self.answer(self.ask(Method::GET, &format!("/v1/documents/{id}"))).await?;
+            let state = text_of(&document, "state");
+            if state == "reading" && number_of(&document, "searchable_passages") > 0 {
+                return Ok(document);
+            }
+            assert!(state != "searchable" && started.elapsed() < PATIENCE, "document {id} was never found while it was read: {document}");
+            tokio::time::sleep(LOOK).await;
+        }
+    }
+
+    async fn until(&self, what: &str, mut reached: impl AsyncFnMut() -> Fallible<bool>) -> Fallible<()> {
+        let started = Instant::now();
+        while !reached().await? {
+            assert!(started.elapsed() < PATIENCE, "{what} was not reached");
+            tokio::time::sleep(LOOK).await;
+        }
+        Ok(())
+    }
+
+    fn of(scope: &str, document: Uuid) -> Filter {
+        Filter::must([Condition::matches("scope", scope.to_owned()), Condition::matches("document_id", document.to_string())])
+    }
+
+    async fn points(&self, scope: &str, document: Uuid) -> Fallible<u64> {
+        let counted = self.qdrant.count(CountPointsBuilder::new("piloti_office").filter(Self::of(scope, document)).exact(true)).await;
+        Ok(counted.ok().and_then(|counted| counted.result).map_or(0, |result| result.count))
+    }
+
+    async fn drawings(&self, scope: &str, document: Uuid) -> Fallible<u64> {
+        let drawn =
+            Filter { must: [Self::of(scope, document).must, vec![Condition::matches("content_type", "drawing".to_owned())]].concat(), ..Filter::default() };
+        Ok(self.qdrant.count(CountPointsBuilder::new("piloti_office").filter(drawn).exact(true)).await?.result.map_or(0, |result| result.count))
+    }
+
+    async fn file_names(&self, scope: &str, document: Uuid) -> Fallible<Vec<String>> {
+        let found = self.qdrant.scroll(ScrollPointsBuilder::new("piloti_office").filter(Self::of(scope, document)).limit(100).with_payload(true)).await?;
+        Ok(found.result.iter().filter_map(|point| point.payload.get("file_name").and_then(|name| name.as_str()).map(ToOwned::to_owned)).collect())
+    }
+
+    async fn objects_left(&self) -> Fallible<usize> {
+        let listing = self.http.get(format!("{}?list-type=2", self.bucket_at)).send().await?.error_for_status()?.text().await?;
+        Ok(listing.matches("<Key>").count())
+    }
+
+    fn told(&self, document: Uuid, state: &str) -> bool {
+        let id = document.to_string();
+        let said = |told: &Value, name: &str, value: &str| told.get(name).and_then(Value::as_str) == Some(value);
+        self.outside.told.lock().is_ok_and(|told| told.iter().any(|told| said(told, "id", &id) && said(told, "state", state)))
+    }
+}
+
+async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
+    for alias in qdrant.list_aliases().await?.aliases {
+        if Collection::ALL.iter().any(|collection| collection.alias() == alias.alias_name) {
+            qdrant.delete_collection(alias.collection_name).await?;
+        }
+    }
+    Ok(())
+}
+
+fn text_of(value: &Value, name: &str) -> String {
+    value.get(name).and_then(Value::as_str).unwrap_or_default().to_owned()
+}
+
+fn number_of(value: &Value, name: &str) -> i64 {
+    value.get(name).and_then(Value::as_i64).unwrap_or(-1)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> {
+    let world = World::open().await?;
+    let run = Uuid::new_v4().simple().to_string();
+    let (here, there) = (format!("proj_{run}_a"), format!("proj_{run}_b"));
+    let (file, copy, first, second) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    let bytes = pdf_of(&PAGES);
+    let size = bytes.len() as i64;
+
+    let (status, stored) = world.upload(file, "project:one", "", bytes.clone()).await?;
+    assert_eq!(status, StatusCode::CREATED, "{stored}");
+    assert_eq!(number_of(&stored, "size"), size);
+    assert_eq!(text_of(&stored, "sha256"), hex::encode(Sha256::digest(&bytes)));
+    let (status, again) = world.upload(file, "project:one", "", bytes.clone()).await?;
+    assert_eq!((status, text_of(&again, "error").as_str()), (StatusCode::CONFLICT, "already_stored"));
+    let (status, refused) = world.upload(Uuid::new_v4(), "project:one", &format!("&limit={}", 2 * size - 1), bytes.clone()).await?;
+    assert_eq!((status, text_of(&refused, "error").as_str(), number_of(&refused, "used")), (StatusCode::INSUFFICIENT_STORAGE, "over_limit", size));
+    let (_, usage) = world.answer(world.ask(Method::GET, "/v1/usage")).await?;
+    assert_eq!(number_of(&usage, "bytes"), size, "a refused upload leaves nothing behind: {usage}");
+
+    let as_document = |scope: &str, name: &str, folder: &str, wanted: &str, round: u32| json!({ "file": file, "scope": scope, "name": name, "folder": folder, "wanted": wanted, "round": round });
+    let declared = as_document(&here, "Brandschutzkonzept.pdf", "Planung/Brandschutz", "searchable", 0);
+    let asked = world.declare(first, declared.clone()).await?;
+    let early = world.found_while_read(first).await?;
+    assert!(number_of(&early, "searchable_passages") >= 4, "the text of a file is found while the models still read it: {early}");
+    let found = world.settled(first, "searchable").await?;
+    assert_eq!(number_of(&found, "searchable_passages"), number_of(&early, "searchable_passages") + 1, "the description of the plan comes on top");
+    let passages = number_of(&found, "passages");
+    assert_eq!(number_of(&found, "pages"), 4);
+    assert!(passages >= 4, "{found}");
+    assert_eq!(world.points(&here, first).await?, passages as u64);
+    assert_eq!(world.drawings(&here, first).await?, 1, "what the model saw on the plan is a passage of its own");
+    let learned = |path: &str| found.pointer(&format!("/learned{path}")).cloned().unwrap_or(Value::Null);
+    assert_eq!((learned("/coverage/pages"), learned("/coverage/drawings_read"), learned("/coverage/not_read")), (json!(4), json!(1), json!(0)), "{found}");
+    assert_eq!(learned("/document/facts/title"), json!("Brandschutzkonzept Neubau Hort"), "{found}");
+    let asked_once = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"), world.outside.answered("document_facts"));
+    assert_eq!(asked_once, (1, 1, 1), "three text pages cost no model call, the plan a look and a description, the document one reading");
+    let (_, plan) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages/4"))).await?;
+    assert_eq!(plan.pointer("/read/look/kind"), Some(&json!("drawing")), "{plan}");
+    assert!(text_of(&plan, "text").contains("Grundriss des Erdgeschosses"), "{plan}");
+    let embedded_once = world.outside.embedded.load(Ordering::SeqCst);
+    assert_eq!(embedded_once, passages as usize);
+    let (_, page) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages/2"))).await?;
+    assert!(text_of(&page, "text").contains("Aussentreppe"), "{page}");
+    let read_back = world.ask(Method::GET, &format!("/v1/files/{file}/bytes")).send().await?.bytes().await?;
+    assert_eq!(read_back.as_ref(), bytes.as_slice());
+
+    let unchanged = world.declare(first, declared).await?;
+    assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
+    assert!(number_of(&asked, "revision") < number_of(&found, "revision"));
+
+    let renamed = "Brandschutz Stand Mai.pdf";
+    world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 0)).await?;
+    world.settled(first, "searchable").await?;
+    assert_eq!(world.file_names(&here, first).await?, vec![renamed.to_owned(); passages as usize]);
+    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded_once, "a rename reads and embeds nothing");
+
+    world.declare(second, json!({ "file": file, "scope": there, "name": "Kopie.pdf", "wanted": "searchable" })).await?;
+    world.settled(second, "searchable").await?;
+    assert_eq!(world.points(&there, second).await?, passages as u64);
+    let asked_twice = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"), world.outside.answered("document_facts"));
+    assert_eq!(asked_twice, (1, 1, 2), "a second document on the same bytes looks at no page again");
+
+    world.declare(first, as_document(&here, renamed, "Archiv", "kept", 0)).await?;
+    world.settled(first, "kept").await?;
+    assert_eq!((world.points(&here, first).await?, world.points(&there, second).await?), (0, passages as u64));
+
+    world.declare(first, as_document(&there, renamed, "Archiv", "searchable", 0)).await?;
+    world.settled(first, "searchable").await?;
+    assert_eq!((world.points(&here, first).await?, world.points(&there, first).await?), (0, passages as u64));
+    world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 0)).await?;
+    world.settled(first, "searchable").await?;
+    assert_eq!((world.points(&here, first).await?, world.points(&there, first).await?), (passages as u64, 0));
+
+    let before_reading_again = world.outside.embedded.load(Ordering::SeqCst);
+    world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 1)).await?;
+    world.settled(first, "searchable").await?;
+    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), before_reading_again + passages as usize, "a new round reads again");
+
+    let (status, copied) = world.upload(copy, "project:two", &format!("&from={file}"), Vec::new()).await?;
+    assert_eq!((status, text_of(&copied, "sha256")), (StatusCode::CREATED, text_of(&stored, "sha256")));
+
+    let unreadable = Uuid::new_v4();
+    world.upload(unreadable, "project:two", "", b"not a pdf at all".to_vec()).await?;
+    let broken = Uuid::new_v4();
+    world.declare(broken, json!({ "file": unreadable, "scope": here, "name": "kaputt.pdf", "wanted": "searchable" })).await?;
+    assert_eq!(text_of(&world.settled(broken, "failed").await?, "reason"), "unreadable");
+
+    world
+        .until("the listener heard searchable, kept and failed", async || {
+            Ok(world.told(first, "searchable") && world.told(first, "kept") && world.told(broken, "failed"))
+        })
+        .await?;
+
+    assert_eq!(world.ask(Method::DELETE, &format!("/v1/files/{file}")).send().await?.status(), StatusCode::NO_CONTENT);
+    assert_eq!(world.ask(Method::GET, &format!("/v1/files/{file}")).send().await?.status(), StatusCode::NOT_FOUND);
+    assert_eq!(world.ask(Method::GET, &format!("/v1/documents/{first}")).send().await?.status(), StatusCode::NOT_FOUND);
+    world.until("the forgotten file leaves search", async || Ok(world.points(&here, first).await? + world.points(&there, second).await? == 0)).await?;
+    let copy_bytes = world.ask(Method::GET, &format!("/v1/files/{copy}/bytes")).send().await?.bytes().await?;
+    assert_eq!(copy_bytes.as_ref(), bytes.as_slice(), "a copy outlives its source");
+
+    assert_eq!(world.ask(Method::DELETE, "/v1/homes/project:two").send().await?.status(), StatusCode::NO_CONTENT);
+    world.until("nothing is stored any more", async || Ok(number_of(&world.answer(world.ask(Method::GET, "/v1/usage")).await?.1, "bytes") == 0)).await?;
+    world.until("the bytes are erased", async || Ok(world.objects_left().await? == 0)).await?;
+    world.http.delete(&world.bucket_at).send().await?.error_for_status()?;
+    forget_collections(&world.qdrant).await
+}

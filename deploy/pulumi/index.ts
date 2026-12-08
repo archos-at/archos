@@ -31,6 +31,7 @@ import { installWeb } from "./src/app/web";
 import { installWebMailSecret } from "./src/app/web-mail";
 import { installGotenberg } from "./src/app/gotenberg";
 import { installBrowserRenderer, installBrowserRendererScaling } from "./src/app/browser-renderer";
+import { installFiles } from "./src/app/files";
 import { installCodeRunner, installCodeRunnerScaling } from "./src/app/code-runner";
 import { installPublicSourceFetcher } from "./src/app/public-source-fetcher";
 import { installClamAV } from "./src/app/clamav";
@@ -196,6 +197,10 @@ if (cfg.auth.requireAuth) {
 }
 
 const workers = installWorkers(wiring, cfg, secrets, [migrations, ...afterBackfills]);
+
+if (cfg.files.enabled) {
+  installFiles(wiring, cfg, secrets, [migrations, seaweed.bucketInitJob, dragonfly.service, qdrant.service]);
+}
 
 const apiDependsOn = [
   hatchet.tokenSync,
@@ -438,6 +443,7 @@ export const deployedImages = {
   cms: cmsImage(cfg.images, cfg.cms.imageOverride),
   "code-runner": cfg.codeRunner.image,
   "browser-renderer": cfg.browserRenderer.image,
+  files: cfg.files.image,
 };
 export const ingestWorkerDeployment = ingestWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;

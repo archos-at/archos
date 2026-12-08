@@ -215,7 +215,8 @@ jobs:
              && same frontend "$FRONTEND_IMAGE_REF" && same web "$WEB_IMAGE_REF" \
              && { [ -z "$CMS_IMAGE_REF" ] || same cms "$CMS_IMAGE_REF"; } \
              && { [ -z "$CODE_RUNNER_IMAGE_REF" ] || same code-runner "$CODE_RUNNER_IMAGE_REF"; } \
-             && { [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || same browser-renderer "$BROWSER_RENDERER_IMAGE_REF"; }; then
+             && { [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || same browser-renderer "$BROWSER_RENDERER_IMAGE_REF"; } \
+             && { [ -z "$FILES_IMAGE_REF" ] || same files "$FILES_IMAGE_REF"; }; then
             echo "::notice::staging already runs ${IMAGE_TAG} on every service; nothing to apply"
             echo "ALREADY_DEPLOYED=true" >> "$GITHUB_ENV"
           fi
@@ -258,6 +259,7 @@ jobs:
           [ -z "$CMS_IMAGE_REF" ] || pulumi config set cmsImage "$CMS_IMAGE_REF"
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
+          [ -z "$FILES_IMAGE_REF" ] || pulumi config set grid-oib:filesImage "$FILES_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # `--json` puts the plan on stdout, but policy-pack violations are NOT
@@ -315,6 +317,7 @@ jobs:
           [ -z "$CMS_IMAGE_REF" ] || pulumi config set cmsImage "$CMS_IMAGE_REF"
           [ -z "$CODE_RUNNER_IMAGE_REF" ] || pulumi config set grid-oib:codeRunnerImage "$CODE_RUNNER_IMAGE_REF"
           [ -z "$BROWSER_RENDERER_IMAGE_REF" ] || pulumi config set grid-oib:browserRendererImage "$BROWSER_RENDERER_IMAGE_REF"
+          [ -z "$FILES_IMAGE_REF" ] || pulumi config set grid-oib:filesImage "$FILES_IMAGE_REF"
           [ -z "$POSTHOG_RELEASE_ID" ] || pulumi config set grid-oib:posthogReleaseId "$POSTHOG_RELEASE_ID"
           pulumi config set grid-oib:imageCommits "$IMAGE_COMMITS"
           # The plan step above previewed this exact config a minute ago, under
@@ -407,6 +410,7 @@ jobs:
             echo "| CMS | \`${CMS_IMAGE_REF:-not pinned}\` |"
             echo "| Code runner | \`${CODE_RUNNER_IMAGE_REF:-not pinned}\` |"
             echo "| Browser renderer | \`${BROWSER_RENDERER_IMAGE_REF:-not pinned}\` |"
+            echo "| Files | \`${FILES_IMAGE_REF:-not pinned}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
@@ -472,7 +476,8 @@ jobs:
           cms_enabled="$(sed -n 's/^  grid-oib:cmsEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
           code_runner_enabled="$(sed -n 's/^  grid-oib:codeRunnerEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
           browser_renderer_enabled="$(sed -n 's/^  grid-oib:browserRendererEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
-          CMS_ENABLED="$cms_enabled" CODE_RUNNER_ENABLED="$code_runner_enabled" BROWSER_RENDERER_ENABLED="$browser_renderer_enabled" \
+          files_enabled="$(sed -n 's/^  grid-oib:filesEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
+          CMS_ENABLED="$cms_enabled" CODE_RUNNER_ENABLED="$code_runner_enabled" BROWSER_RENDERER_ENABLED="$browser_renderer_enabled" FILES_ENABLED="$files_enabled" \
             ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "$tag"
           echo "PROD_IMAGE_TAG=$tag" >> "$GITHUB_ENV"
         env:

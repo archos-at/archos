@@ -1,0 +1,144 @@
+use crate::embedding::{DEFAULT_BASE_URL, DEFAULT_MODEL, Provider, Secret};
+use crate::index::Servers;
+use crate::observe::Sink;
+use crate::store::Bucket;
+use crate::understanding::model::Models;
+use reqwest::Url;
+use std::net::SocketAddr;
+use std::time::Duration;
+
+const DEFAULT_LISTEN: &str = "0.0.0.0:8700";
+const DEFAULT_REGION: &str = "us-east-1";
+const DEFAULT_AT_ONCE: usize = 8;
+const DEFAULT_MAX_BYTES: u64 = 1 << 30;
+const DEFAULT_LEASE_SECONDS: u64 = 30;
+
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub listen: SocketAddr,
+    pub database_url: String,
+    pub token: String,
+    pub bucket: Bucket,
+    pub at_once: usize,
+    pub max_bytes: u64,
+    pub lease: Duration,
+    pub index: Servers,
+    pub embedding: Provider,
+    pub models: Models,
+    pub tracing: Option<Sink>,
+    pub changes_to: Option<Url>,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[error("configuration is incomplete or wrong: {}", .0.join(", "))]
+pub struct ConfigError(Vec<String>);
+
+impl Config {
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+    }
+
+    pub fn from(setting: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let mut wrong = Vec::new();
+        let mut needed = |name: &str| {
+            setting(name).unwrap_or_else(|| {
+                wrong.push(format!("{name} is not set"));
+                String::new()
+            })
+        };
+        let database_url = needed("FILES_DATABASE_URL");
+        let token = needed("INTERNAL_API_TOKEN");
+        let bucket = Bucket {
+            endpoint: needed("FILES_S3_ENDPOINT"),
+            name: needed("FILES_S3_BUCKET"),
+            region: setting("FILES_S3_REGION").unwrap_or_else(|| DEFAULT_REGION.to_owned()),
+            access_key: needed("FILES_S3_ACCESS_KEY"),
+            secret_key: needed("FILES_S3_SECRET_KEY"),
+        };
+        let key = needed("OPENROUTER_API_KEY");
+        let embed_key = setting("EMBED_API_KEY").unwrap_or_else(|| key.clone());
+        let mut models = Models::openrouter(&key);
+        if let Some(decisions) = setting("DECISIONS_URL") {
+            models.decision.url = decisions;
+        }
+        if let Some(own) = setting("DECISIONS_API_KEY") {
+            models.decision.key = Secret(own);
+        }
+        if let Some(model) = setting("DECISIONS_IMAGE_MODEL") {
+            models.decision.model = model;
+        }
+        for reading in [&mut models.transcription, &mut models.vision, &mut models.text] {
+            if let Some(base) = setting("VLM_BASE_URL") {
+                reading.url = format!("{}/chat/completions", base.trim_end_matches('/'));
+            }
+            if let Some(model) = setting("VLM_MODEL") {
+                reading.model = model;
+            }
+            if let Some(own) = setting("VLM_API_KEY") {
+                reading.key = Secret(own);
+            }
+        }
+        let tracing = match (setting("LANGFUSE_HOST"), setting("LANGFUSE_PUBLIC_KEY"), setting("LANGFUSE_SECRET_KEY")) {
+            (Some(host), Some(public_key), Some(secret_key)) => Some(Sink {
+                host,
+                public_key,
+                secret_key: Secret(secret_key),
+                environment: setting("APP_ENV").map(|name| name.to_lowercase().replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'), "-")),
+                release: setting("GIT_SHA"),
+                tags: setting("POSTHOG_DEPLOYMENT").map(|stack| format!("deployment:{stack}")).into_iter().collect(),
+            }),
+            _ => None,
+        };
+        let index = Servers {
+            qdrant_url: needed("QDRANT_GRPC_URL"),
+            qdrant_key: setting("QDRANT_API_KEY").map(Secret),
+            redis_url: Secret(needed("REDIS_URL")),
+            embed_base_url: setting("EMBED_BASE_URL").unwrap_or_else(|| DEFAULT_BASE_URL.to_owned()),
+            embed_model: setting("EMBED_MODEL").unwrap_or_else(|| DEFAULT_MODEL.to_owned()),
+            office_shards: 1,
+            replication: 1,
+        };
+        let mut embedding = Provider::openrouter(embed_key);
+        embedding.base_url.clone_from(&index.embed_base_url);
+        embedding.model.clone_from(&index.embed_model);
+        if let Some(preferred) = setting("OPENROUTER_PREFERRED_PROVIDERS") {
+            embedding.preferred_providers = preferred.split(',').map(|slug| slug.trim().to_owned()).filter(|slug| !slug.is_empty()).collect();
+            for model in [&mut models.decision, &mut models.transcription, &mut models.vision, &mut models.text] {
+                model.preferred_providers.clone_from(&embedding.preferred_providers);
+            }
+        }
+        let parsed = |name: &str, fallback: String| setting(name).unwrap_or(fallback);
+        let office_shards = parsed("QDRANT_SHARD_NUMBER", "1".to_owned());
+        let replication = parsed("QDRANT_REPLICATION_FACTOR", "1".to_owned());
+        let changes_to = setting("FILES_CHANGES_URL");
+        let listen = parsed("FILES_LISTEN", DEFAULT_LISTEN.to_owned());
+        let at_once = parsed("FILES_AT_ONCE", DEFAULT_AT_ONCE.to_string());
+        let max_bytes = parsed("FILES_MAX_BYTES", DEFAULT_MAX_BYTES.to_string());
+        let lease = parsed("FILES_LEASE_SECONDS", DEFAULT_LEASE_SECONDS.to_string());
+        let listen = listen.parse().map_err(|_| wrong.push(format!("FILES_LISTEN is not an address: {listen}")));
+        let at_once = at_once.parse().map_err(|_| wrong.push(format!("FILES_AT_ONCE is not a number: {at_once}")));
+        let max_bytes = max_bytes.parse().map_err(|_| wrong.push(format!("FILES_MAX_BYTES is not a number: {max_bytes}")));
+        let lease =
+            lease.parse().ok().filter(|seconds| *seconds > 0).ok_or_else(|| wrong.push(format!("FILES_LEASE_SECONDS is not a positive number: {lease}")));
+        let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
+        let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
+        let changes_to = changes_to.map(|url| Url::parse(&url).map_err(|_| wrong.push(format!("FILES_CHANGES_URL is not a URL: {url}")))).transpose();
+        match (listen, at_once, max_bytes, lease, office_shards, replication, changes_to) {
+            (Ok(listen), Ok(at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Ok(changes_to)) if wrong.is_empty() => Ok(Self {
+                listen,
+                database_url,
+                token,
+                bucket,
+                at_once,
+                max_bytes,
+                lease: Duration::from_secs(lease),
+                index: Servers { office_shards, replication, ..index },
+                embedding,
+                models,
+                tracing,
+                changes_to,
+            }),
+            _ => Err(ConfigError(wrong)),
+        }
+    }
+}

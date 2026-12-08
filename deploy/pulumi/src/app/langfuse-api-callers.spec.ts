@@ -29,10 +29,11 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
   const envs: Record<string, EnvVar[]> = {};
 
   beforeAll(async () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig() });
+    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig(), "grid-oib:filesEnabled": "true" });
     const { loadConfig } = await import("../config");
     const { frontendEnv, purgerEnv } = await import("./config");
     const { bffJobsEnv } = await import("./bff-jobs-env");
+    const { filesEnv } = await import("./files");
     const { installNetworkPolicies } = await import("../platform/network-policies");
     const cfg = loadConfig();
     expect(cfg.langfuse.enabled).toBe(true);
@@ -51,6 +52,7 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
     envs.frontend = frontendEnv(wiring as never);
     envs.bffJobs = bffJobsEnv(wiring as never);
     envs.purger = purgerEnv(wiring as never);
+    envs.files = filesEnv(wiring as never);
     const policies = installNetworkPolicies(cfg, provider, "grid");
     await Promise.all(policies.map((policy) => new Promise((done) => policy.id.apply(done))));
   }, 60_000);
@@ -59,14 +61,15 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
     expect(apiNames(envs.frontend).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
   });
 
-  it("are in the purger's and bff-jobs', the two pods the network policy admits, once each", () => {
+  it("are in the purger's, bff-jobs' and the file service's, the pods the network policy admits, once each", () => {
     expect(apiNames(envs.purger).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
     expect(apiNames(envs.bffJobs).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+    expect(apiNames(envs.files).sort()).toEqual(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
     const policy = RESOURCES.find((r) => r.type === NETWORK_POLICY && r.name === "allow-workers-to-langfuse");
     expect(policy, "allow-workers-to-langfuse").toBeDefined();
     const admitted = policy!.inputs.spec.ingress[0].from.map(
       (peer: { podSelector: { matchLabels: Record<string, string> } }) => peer.podSelector.matchLabels["app.kubernetes.io/name"],
     );
-    expect(admitted.sort()).toEqual(["bff-jobs", "purger"]);
+    expect(admitted.sort()).toEqual(["bff-jobs", "files", "purger"]);
   });
 });

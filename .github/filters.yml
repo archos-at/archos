@@ -379,6 +379,13 @@ packages:
   - '.github/workflows/ci.yml'
   - '.github/filters.yml'
   - '.github/actions/setup-task/**'
+files:
+  - 'apps/files/**'
+  - 'Taskfile.yml'
+  - 'taskfiles/files.yml'
+  - '.github/workflows/ci.yml'
+  - '.github/filters.yml'
+  - '.github/actions/setup-task/**'
 runner_e2e:
   - 'apps/code-runner/**'
   - 'packages/agent/src/agent/tools/execute/**'

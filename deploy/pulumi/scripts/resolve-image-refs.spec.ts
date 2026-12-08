@@ -56,6 +56,7 @@ beforeAll(() => {
       'if [ "$1 $2 $3" = "config get cmsEnabled" ]; then [ -n "${STUB_CMS_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CMS_ENABLED"; exit 0; fi',
       'if [ "$1 $2 $3" = "config get browserRendererEnabled" ]; then [ -n "${STUB_BROWSER_RENDERER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_BROWSER_RENDERER_ENABLED"; exit 0; fi',
       'if [ "$1 $2 $3" = "config get codeRunnerEnabled" ]; then [ -n "${STUB_CODE_RUNNER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CODE_RUNNER_ENABLED"; exit 0; fi',
+      'if [ "$1 $2 $3" = "config get filesEnabled" ]; then [ -n "${STUB_FILES_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_FILES_ENABLED"; exit 0; fi',
       '[ "$1 $2" = "stack output" ] || exit 64',
       '[ -z "${STUB_PULUMI_FAIL:-}" ] || exit 1',
       'out="${STUB_OUTPUTS:-}"; [ -n "$out" ] || out="{}"',
@@ -119,14 +120,14 @@ function run(script: string, env: Record<string, string>, args: string[] = []): 
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-const repository = (service: string) => (["cms", "code-runner", "browser-renderer"].includes(service) ? service : `grid-oib-${service}`);
+const repository = (service: string) => (["cms", "code-runner", "browser-renderer", "files"].includes(service) ? service : `grid-oib-${service}`);
 
 const ref = (service: string, commitName: string) =>
   `ghcr.io/archos-at/${repository(service)}:sha-${C[commitName]}`;
 
 const publishedAt = (...commitNames: string[]) =>
   commitNames
-    .flatMap((n) => ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"].map((s) => `${s} sha-${C[n]}`))
+    .flatMap((n) => ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files"].map((s) => `${s} sha-${C[n]}`))
     .join("\n");
 
 const deployed = (refs: Record<string, string>) => JSON.stringify({ deployedImages: refs });
@@ -155,6 +156,7 @@ describe("resolve-image-refs.sh", () => {
       CMS_IMAGE_REF: ref("cms", "c5"),
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
+      FILES_IMAGE_REF: ref("files", "c5"),
     });
   });
 
@@ -180,6 +182,7 @@ describe("resolve-image-refs.sh", () => {
       CMS_IMAGE_REF: ref("cms", "c5"),
       CODE_RUNNER_IMAGE_REF: ref("code-runner", "c5"),
       BROWSER_RENDERER_IMAGE_REF: ref("browser-renderer", "c5"),
+      FILES_IMAGE_REF: ref("files", "c5"),
     });
   });
 
@@ -328,7 +331,7 @@ describe("resolve-image-refs.sh", () => {
 });
 
 describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
-  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer"];
+  const SERVICES = ["backend", "frontend", "web", "cms", "code-runner", "browser-renderer", "files"];
   const digest = (service: string, commitName: string) => {
     return `sha256:${execFileSync("sha256sum", { input: `${service} sha-${C[commitName]}`, encoding: "utf8" }).slice(0, 64)}`;
   };
@@ -489,5 +492,14 @@ describe("verify-image-tag.sh", () => {
     const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200"), ...env }, ["archos-at", "sha-a"]);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("not published for code-runner");
+  });
+
+  it("checks the files image as well when the stack runs the file service", () => {
+    const withFiles = `${all("sha-a", "200")}\narchos-at/files:sha-a 200`;
+    const env = { FILES_ENABLED: "true" };
+    expect(run("verify-image-tag.sh", { STUB_CURL_CODES: withFiles, ...env }, ["archos-at", "sha-a"]).status).toBe(0);
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200"), ...env }, ["archos-at", "sha-a"]);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain("not published for files");
   });
 });

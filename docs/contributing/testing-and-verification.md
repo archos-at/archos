@@ -52,7 +52,7 @@ for a pull request, from the same two definitions:
   CI's Repo checks job runs them on every pull request.
 
 It prints the plan first, and names a gate outside `verify` (`db:test:rls`,
-`pkg:test`, `cms:test:db`) when the change touches what that gate guards. A
+`pkg:test`, `cms:test:db`, `files:test:proof`) when the change touches what that gate guards. A
 one-file UI change is about a minute and a half. A change to
 `Taskfile.yml` or `.github/filters.yml` reaches every tier and costs the whole
 run.
@@ -271,6 +271,23 @@ Four required checks are not in `task verify` at all: `db:test:rls` and
 minutes, on a directory most changes never touch — see below), and the
 release-note gate (it needs the PR's base and head). Run the first three by hand
 when you touch what they cover; the last only exists on a PR.
+
+## The file service (`apps/files`)
+
+`apps/files` is Rust. `task setup` and `task verify` skip it with a notice on a machine without
+`cargo`, and CI's **Files** job is then the gate; with [rustup](https://rustup.rs) installed,
+`task files:install` fetches the toolchain `apps/files/rust-toolchain.toml` pins.
+
+| Task | Needs | Runs |
+|---|---|---|
+| `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
+| `task files:test` | cargo | the reader's tests; the service's unit tests and its `passage*` and `understand*` tests |
+| `task files:test:index` | `task files:stores:up` (Docker) | the `flow` test, which takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten), then the `index*` tests. Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`service/tests/stand_in`, the answers `understand*` and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
+| `task files:test:proof` | Docker, `FILES_PROOF_PDFS` | `apps/files/service/tests/proof.sh`: the failure proof against a Postgres, an object store, a vector store and a cache the script starts and removes, in production's versions on ports of its own. Embeddings and model answers come from a stand-in inside the test, never from a provider. Up to an hour; no CI job runs it |
+
+A test marked `#[ignore]` asks a paid model provider (`understand_proof`) or exports data
+(`passage_parity`). No task and no CI job passes `--ignored`, and the Files job holds no secret
+(`tests/test_ci_workflows.py`).
 
 ## The standalone package under `packages/`
 

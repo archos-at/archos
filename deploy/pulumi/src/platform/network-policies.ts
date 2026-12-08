@@ -9,6 +9,7 @@ import { MCP_GATEWAY, MCP_GATEWAY_PORT } from "./mcp-gateway-config";
 import { API_TIER, CHAT_TIER } from "../app/tier-names";
 import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
 import { BROWSER_RENDERER } from "../app/browser-renderer";
+import { FILES } from "../app/files";
 import { CODE_RUNNER } from "../app/code-runner";
 import { LOG_SHIPPER } from "../config/observability";
 import { HEALTH_PORT, OTLP_GRPC_PORT, OTLP_HTTP_PORT, SHIPPER_OTLP_PORT } from "./collector-config";
@@ -33,6 +34,7 @@ export const QDRANT_CALLERS = [
   "agent-worker",
   "ingest-worker",
   "ingest-worker-heavy",
+  FILES.name,
   QDRANT.snapshotJob,
   QDRANT.opsLabel,
   BACKFILL_POD,
@@ -71,6 +73,7 @@ export function installNetworkPolicies(
             ...(cfg.gotenberg.enabled ? [GOTENBERG.name] : []),
             ...(cfg.codeRunner.enabled ? [CODE_RUNNER.name] : []),
             ...(cfg.browserRenderer.enabled ? [BROWSER_RENDERER.name] : []),
+            ...(cfg.files.enabled ? [FILES.name] : []),
             ...(cfg.malwareScan.enabled ? [CLAMAV.name] : []),
             PUBLIC_SOURCE_FETCHER.name,
             QDRANT.name,
@@ -173,7 +176,7 @@ export function installNetworkPolicies(
         policyTypes: ["Ingress"],
         ingress: [
           {
-            from: ["purger", "bff-jobs"].map((name) => ({
+            from: ["purger", "bff-jobs", ...(cfg.files.enabled ? [FILES.name] : [])].map((name) => ({
               podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
             })),
             ports: [{ protocol: "TCP", port: PORT.langfuseWeb }],
@@ -283,6 +286,21 @@ export function installNetworkPolicies(
           },
         ],
         egress: [],
+      })
+    : undefined;
+
+  const files = cfg.files.enabled
+    ? mk("files-callers-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
+        policyTypes: ["Ingress"],
+        ingress: [
+          {
+            from: FILES.callers.map((name) => ({
+              podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+            })),
+            ports: [{ protocol: "TCP", port: FILES.port }],
+          },
+        ],
       })
     : undefined;
 
@@ -442,6 +460,7 @@ export function installNetworkPolicies(
     ...(gotenberg ? [gotenberg] : []),
     ...(codeRunner ? [codeRunner] : []),
     ...(browserRenderer ? [browserRenderer] : []),
+    ...(files ? [files] : []),
     ...(clamav ? [clamav] : []),
     appToQdrant,
     qdrantPeers,

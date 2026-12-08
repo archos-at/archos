@@ -126,7 +126,7 @@ export function sref(key: string): EnvVar {
   return { name: key, valueFrom: { secretKeyRef: { name: SECRET_NAME, key } } };
 }
 
-function srefAs(name: string, key: string): EnvVar {
+export function srefAs(name: string, key: string): EnvVar {
   return { name, valueFrom: { secretKeyRef: { name: SECRET_NAME, key } } };
 }
 
