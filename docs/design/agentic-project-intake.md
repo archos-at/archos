@@ -50,7 +50,7 @@ Quality of life, because a minute is the target:
 create dialog ─▶ POST /api/projects  { name, setup: 'piloti', description?, location?, closing? }
                     │ project row + project_intakes row (status: waiting)
                     ▼
-/app/projects/{id}/setup ─▶ existing folder upload ─▶ ingest ─▶ settleUploadBatches
+setup sheet (?setup) ─▶ existing folder upload ─▶ ingest ─▶ settleUploadBatches
                     │ batch completed, project has an intake
                     ▼  BFF job `project_intake_read` as the uploader
 startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `project_intake`
@@ -67,7 +67,8 @@ startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `pr
 profile: assumptions (agent_suggested) with evidence; alternatives on assumption or fact
 project_intakes: status, documents read, dismissed, counts, job
                     ▼
-/app/projects/{id}/setup: Widersprüche · Rückfragen · Prüfen · Ablage · Ableitungen · Abschließen
+setup sheet over the project (?setup=<step>): Widersprüche · Rückfragen · Prüfen · Ablage · Ableitungen · Abschließen
+  step      ─▶ PUT /api/projects/{id}/intake/step ─▶ project_intakes.setup_step (reopening lands there)
   decisions ─▶ POST /api/projects/{id}/intake/decisions ─▶ patchProjectProfile
   Bauwerke  ─▶ POST /api/projects/{id}/intake/buildings ─▶ patchProjectProfile
   Ablage    ─▶ the project's open filing suggestions, applied or dismissed through /api/proposals
@@ -182,7 +183,11 @@ An adversarial review against the code (2026-10-14) changed the first draft:
 9. **One score.** A decided suggestion posts the existing `piloti-decision`
    score on the run's trace, with `kind = intake_suggestion`.
 10. **English in code, German in copy.** Statuses `waiting | reading | ready |
-    failed | completed`, route `/app/projects/[id]/setup`.
+    failed | completed`. The setup is a sheet over the project, opened by
+    `?setup=<step>` on any project page (KAN-82); `/app/projects/[id]/setup`
+    redirects there. The step the project was left on is kept in
+    `project_intakes.setup_step` (migration 0308) and sent as the view's
+    `setupStep`.
 11. **The answer is the wizard's control.** Answering a Rückfrage renders the
     wizard's own question field for that key and writes through the profile's
     one door; `apps/workspace/AGENTS.md`'s "one editor" rule is amended to say so.
@@ -457,7 +462,7 @@ the quote states the value, as ADR-0096 does.
 | 3 BFF service and routes | `lib/project-intake/{repository,service,run,client}.ts`, the four routes, outcome fallback, settle hook and BFF job, inbox type, `submitBackgroundRun` in `lib/jobs/service.ts` |
 | 4 Worker hosting | `apps/agent-host/src/agent_host/registry.py`, `apps/agent-host/src/agent_host/jobs/runner.py` |
 | 5 The agent | `packages/agent/src/agent/agents/intake/`, `pyproject.toml` entry point, `configs/config_oib_openrouter.yml`, `project_context.TOOL_CONTEXT_REQUIREMENTS` |
-| 6 Create flow and UI | `lib/projects/service.ts`, `app/api/projects/route.ts`, `projects/actions.ts`, `create-project-form.tsx`, `app/app/(shell)/projects/[id]/setup/`, `features/project-intake/`, `/dev/project-setup`, i18n |
+| 6 Create flow and UI | `lib/projects/service.ts`, `app/api/projects/route.ts`, `projects/actions.ts`, `create-project-form.tsx`, `app/app/(shell)/projects/[id]/setup/` (a redirect to the sheet), `features/project-intake/` (`components/setup-sheet.tsx`, mounted by the project layout), `/dev/project-setup`, i18n |
 | 7 Docs | ADR-0111, this doc, `where-is-what.md`, `CONTEXT.md`, `langfuse.md`, `python-endpoints.md`, `apps/workspace/AGENTS.md` |
 
 ## Ablage: the files into documented folders

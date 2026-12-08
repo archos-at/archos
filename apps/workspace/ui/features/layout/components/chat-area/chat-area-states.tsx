@@ -18,6 +18,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
+import { SetupResumeCard } from '@/components/shell/setup-entries'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   <div
@@ -145,6 +146,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
   const { user, isLoading } = useAuth()
   const composerSubject = useChatStore((s) => s.composerSubject)
   const conversationId = useChatStore((s) => s.currentConversation?.id)
+  const projectId = useChatStore((s) => s.projectId)
   const temporary = useTemporarySwitch(conversationId).pressed
   const tFiles = useTranslations(filesCopy)
   const { greetingName } = useChatArrival()
@@ -211,6 +213,7 @@ export const WelcomeState: FC<WelcomeStateProps> = ({
         </p>
       )}
 
+      <SetupResumeCard projectId={projectId} />
     </div>
   )
 }

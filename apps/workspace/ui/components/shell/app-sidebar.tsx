@@ -28,6 +28,7 @@ import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { InboxBell } from '@/features/collaboration/components'
+import { SetupRailEntry } from './setup-entries'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
 import { ProjectSwitcher, type ProjectSwitcherProject } from './project-switcher'
@@ -281,6 +282,8 @@ function AppSidebarFrame(props: AppSidebarProps) {
           >
             <SidebarMenu className="gap-0.5">{projectItems.map(railItem)}</SidebarMenu>
           </nav>
+          {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
+          {mode === 'project' && !iconRail && <SetupRailEntry projectId={sideProjectId} />}
           {/* The project's last chats, as a list of their own under the sections (owner decision 2026-11-11,
               as a chat app lists its recent chats): headed „Letzte Chats“, scrolling between the sections
               and the office's doorways, which both stay put. The icon rail has no room for a title: there

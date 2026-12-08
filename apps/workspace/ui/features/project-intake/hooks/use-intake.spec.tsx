@@ -13,6 +13,7 @@ const client = {
   decide: vi.fn<ProjectIntakeClient['decide']>(),
   changeBuilding: vi.fn<ProjectIntakeClient['changeBuilding']>(),
   complete: vi.fn<ProjectIntakeClient['complete']>(),
+  saveStep: vi.fn<ProjectIntakeClient['saveStep']>(),
 }
 const ID = INTAKE_READY.projectId
 

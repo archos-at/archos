@@ -21,6 +21,7 @@ vi.mock('./repository', () => ({
   findProjectIntakeByJobId: vi.fn(),
   requestIntakeRerun: vi.fn(),
   setIntakeReadingFiles: vi.fn(),
+  setIntakeSetupStep: vi.fn(),
 }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn(), findProjectProfileInOrg: vi.fn() }))
 vi.mock('@/lib/projects/service', () => ({ setProjectStatus: vi.fn() }))
@@ -86,6 +87,7 @@ import {
   findProjectIntakeByJobId,
   requestIntakeRerun,
   setIntakeReadingFiles,
+  setIntakeSetupStep,
 } from './repository'
 import { submitIntakeRun } from './run'
 import {
@@ -99,6 +101,7 @@ import {
   recordIntakeValues,
   reportIntakeProgress,
   runIntakeReadSlice,
+  saveSetupStep,
   settleIntakeOutcome,
   startIntakeRun,
   withdrawIntakeValues,
@@ -140,6 +143,7 @@ const intake = (overrides: Partial<ProjectIntakeRow> = {}): ProjectIntakeRow => 
   documentsRead: [],
   dismissed: [],
   readingFiles: [],
+  setupStep: null,
   counts: null,
   summary: null,
   startedAt: new Date(NOW),
@@ -1068,6 +1072,29 @@ describe('getIntakeView', () => {
   it('is a 404 for a project set up without an intake', async () => {
     vi.mocked(findProjectIntake).mockResolvedValue(null)
     await expect(getIntakeView(SESSION, PROJECT)).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('saveSetupStep', () => {
+  it('keeps the step on the project’s intake, for whoever reopens the setup, and shows it in the view', async () => {
+    vi.mocked(setIntakeSetupStep).mockResolvedValue(intake({ setupStep: 'questions' }))
+
+    expect(await saveSetupStep(SESSION, PROJECT, 'questions')).toEqual({ step: 'questions' })
+
+    expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, ['project:memory:write', 'project:edit'])
+    expect(setIntakeSetupStep).toHaveBeenCalledWith(ORG, PROJECT, 'questions')
+
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ setupStep: 'questions' }))
+    expect((await getIntakeView(SESSION, PROJECT)).setupStep).toBe('questions')
+  })
+
+  it('lets a reader look without moving the step, and is a 404 without an intake', async () => {
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new ForbiddenError())
+    await expect(saveSetupStep(SESSION, PROJECT, 'profile')).rejects.toBeInstanceOf(ForbiddenError)
+    expect(setIntakeSetupStep).not.toHaveBeenCalled()
+
+    vi.mocked(setIntakeSetupStep).mockResolvedValue(null)
+    await expect(saveSetupStep(SESSION, PROJECT, 'profile')).rejects.toBeInstanceOf(NotFoundError)
   })
 })
 

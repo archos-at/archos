@@ -47,6 +47,9 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 export const INTAKE_MODES = ['active', 'closing'] as const
 export type IntakeMode = (typeof INTAKE_MODES)[number]
 
+export const SETUP_STEPS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
+export type SetupStep = (typeof SETUP_STEPS)[number]
+
 export const INTAKE_NEED_TYPES = [
   'single_select',
   'multi_select',
@@ -284,6 +287,7 @@ export const intakeViewSchema = z.object({
   procedure: procedureViewSchema.optional(),
   locationRegister: locationRegisterViewSchema.optional(),
   setupPublished: z.boolean().optional(),
+  setupStep: z.enum(SETUP_STEPS).optional(),
   readingProgress: z.object({
     documentsOpened: count,
     documentsTotal: count,
@@ -306,6 +310,10 @@ export const startIntakeRequestSchema = z
   .object({ scope: z.enum(['new', 'all']) })
   .strict()
 export type StartIntakeRequest = z.infer<typeof startIntakeRequestSchema>
+
+export const setupStepRequestSchema = z.object({ step: z.enum(SETUP_STEPS) }).strict()
+export const setupStepResponseSchema = z.object({ step: z.enum(SETUP_STEPS) })
+export type SetupStepResponse = z.infer<typeof setupStepResponseSchema>
 
 export const intakeDecisionSchema = z.discriminatedUnion('action', [
   z.object({ key, action: z.literal('confirm'), alternativeIndex: alternativeIndex.optional() }).strict(),

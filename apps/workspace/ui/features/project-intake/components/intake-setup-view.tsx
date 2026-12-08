@@ -54,9 +54,11 @@ export interface IntakeSetupViewProps {
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   children?: ReactNode
   participantsClient?: ParticipantsClient
+  onStepShown?: (step: SetupStepId) => void
+  onLeave?: () => void
 }
 
-export const SETUP_STEP_PARAM = 'step'
+export const SETUP_STEP_PARAM = 'setup'
 
 function hasNoDocuments(view: IntakeView): boolean {
   return view.counts.documentsRead + view.counts.unreadDocuments === 0
@@ -64,6 +66,10 @@ function hasNoDocuments(view: IntakeView): boolean {
 
 function hasFoundNothing(view: IntakeView): boolean {
   return view.counts.suggested === 0 && view.groups.every((group) => group.items.length === 0)
+}
+
+export function resumeSetupStep(view: IntakeView): SetupStepId {
+  return view.setupStep ?? defaultSetupStep(view)
 }
 
 export function defaultSetupStep(view: IntakeView): SetupStepId {
@@ -115,7 +121,7 @@ export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupS
 function useSetupStep(view: IntakeView): [SetupStepId, (next: SetupStepId) => void] {
   const searchParams = useSearchParams()
   const fromUrl = searchParams?.get(SETUP_STEP_PARAM)
-  const [fallback] = useState<SetupStepId>(() => defaultSetupStep(view))
+  const [fallback] = useState<SetupStepId>(() => resumeSetupStep(view))
   const step = isSetupStepId(fromUrl) ? fromUrl : fallback
   const go = (next: SetupStepId): void => {
     if (next === step) return
@@ -144,6 +150,8 @@ export function IntakeSetupView({
   filing,
   children,
   participantsClient,
+  onStepShown,
+  onLeave,
 }: IntakeSetupViewProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const t = useTranslations(projectIntakeCopy)
@@ -164,6 +172,9 @@ export function IntakeSetupView({
     shown.current = step
     top.current?.scrollTo?.({ top: 0 })
   }, [step])
+  useEffect(() => {
+    onStepShown?.(step)
+  }, [onStepShown, step])
 
   const failedElsewhere = view.status === 'failed' && step !== 'reading'
   const index = SETUP_STEP_IDS.indexOf(step)
@@ -187,7 +198,7 @@ export function IntakeSetupView({
     <EvidenceProjectContext.Provider value={projectId}>
       <StepFooterProvider value={footer.channel}>
         <div
-          className="bg-background relative flex h-full min-h-0 flex-col"
+          className="bg-background relative flex h-full min-h-0 flex-1 flex-col"
           data-testid="intake-setup"
           data-status={view.status}
           data-step={step}
@@ -208,6 +219,7 @@ export function IntakeSetupView({
             summaries={summaries}
             progress={footer.progress ?? undefined}
             onGoTo={go}
+            onLeave={onLeave}
           />
 
           <main
