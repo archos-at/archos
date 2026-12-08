@@ -4,7 +4,7 @@ import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditi
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import { resolveWriteTarget } from './intake-profile'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
-import { isProcedureDateValue, procedureDateOf, procedureDateQuestion } from './procedure-dates'
+import { isProcedureDateValue, procedureDateOf, procedureDateQuestion } from './intake-stages/procedure'
 
 export function humanizeProfileKey(key: string): string {
   return key

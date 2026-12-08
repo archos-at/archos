@@ -3,7 +3,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { procedureFromProfile, profileHasProcedure } from './profile-procedure'
+import { PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/procedure'
+import { PROFILE_PROCEDURE_IDS, procedureFromProfile, profileHasProcedure } from './profile-procedure'
 
 const fact = (value: unknown) => ({ value })
 
@@ -37,5 +38,11 @@ describe('procedureFromProfile', () => {
   it('knows whether the profile names the procedure', () => {
     expect(profileHasProcedure({ 'filed_on@p1': fact('2023-06-01') }, 'p1')).toBe(true)
     expect(profileHasProcedure({ 'filed_on@p1': fact('2023-06-01') }, 'p2')).toBe(false)
+  })
+})
+
+describe('the procedures setup asks about', () => {
+  it('are the procedures the profile is read for, so a date setup records is a date the law is read on', () => {
+    expect([...PROCEDURE_IDS]).toEqual([...PROFILE_PROCEDURE_IDS])
   })
 })

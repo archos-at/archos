@@ -3,10 +3,10 @@
 # date: 2026-12-08
 features:
   - >
-    The first setup step asks where the project stands: in planning, filed,
-    approved or closed. It then asks only the dates that stage has: the
-    project start while planning, the filing date once filed, the filing and
-    decision dates once approved. „I don't know“ is always an answer.
+    The first setup step asks where the project stands (in planning, filed,
+    approved or closed) and then only that stage's dates, each of which may be
+    answered with „I don't know“. The law that applies is then read on the
+    right day, without questions that do not fit the project.
   - >
-    The Steckbrief says which day the applicable law is read on, and why: the
-    filing date when one is known, otherwise today.
+    The Steckbrief names the day the applicable law is read on: the filing
+    date when one is known, otherwise today.

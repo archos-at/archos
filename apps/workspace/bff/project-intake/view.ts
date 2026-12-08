@@ -9,7 +9,7 @@ import { deriveAll, profileAsTheLawShows } from './derivation-view'
 import { locationRegisterFor } from './location-register'
 import { BUILDING_CLASS_RULE, setupUnpublished } from './setup-scope'
 import { profileKeyParts } from './profile-edits'
-import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/procedure-dates'
+import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/intake-stages/procedure'
 import {
   MAX_INTAKE_NEEDS,
   type DerivationReview,
