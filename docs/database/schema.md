@@ -659,7 +659,7 @@ were is in migrations 0043 and 0075.
 ## task_templates (migration 0309)
 
 An office's own templates, listed on every project's Empfohlen tab next to the
-ARCHOS catalogue, which lives in code (`bff/task-templates/catalog.ts`). A row
+built-in catalogue, which lives in code (`bff/task-templates/catalog.ts`). A row
 is saved from a task: `name`, `description`, `category` (`compare | check |
 plan-status | submission | report`), `prompt`, `skill_name`, `grounding` (jsonb:
 how many files the task needs, whether it takes a guideline, the guidelines it
