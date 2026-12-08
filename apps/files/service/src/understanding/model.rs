@@ -716,4 +716,11 @@ mod understand_model {
         assert!(!refusal(400, String::new()).worth_asking_again_later());
         assert!(!AskError::Unusable(Unusable::Empty).worth_asking_again_later());
     }
+
+    #[test]
+    fn a_provider_that_repeats_the_key_in_its_refusal_is_quoted_without_it() {
+        let endpoint = Endpoint { key: Secret("sk-office-secret".to_owned()), ..Models::openrouter("unused").text };
+        let said = shown("Incorrect API key provided: sk-office-secret. You can find your key at ...", &endpoint);
+        assert_eq!(said, "Incorrect API key provided: [key]. You can find your key at ...");
+    }
 }
