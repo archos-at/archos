@@ -113,20 +113,17 @@ function raisedFrom(derivation: DerivationReview): number | null {
 
 function useReason(derivation: DerivationReview): string {
   const t = useTranslations(intakeProfileStepCopy)
-  const crossed = raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])
-  if (crossed.length > 0) {
-    return crossed
-      .map(({ key, existing, planned, limit }) =>
-        t('class.shift.crossed', {
-          input: shortLabel(keyLabel(key)),
-          existing: displayValue(key, existing),
-          planned: displayValue(key, planned),
-          limit: displayValue(key, limit),
-        }),
-      )
-      .join(' · ')
-  }
-  if (derivation.highRise) return t('class.highRiseReason')
+  const crossed = (raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])).map(
+    ({ key, existing, planned, limit }) =>
+      t('class.shift.crossed', {
+        input: shortLabel(keyLabel(key)),
+        existing: displayValue(key, existing),
+        planned: displayValue(key, planned),
+        limit: displayValue(key, limit),
+      }),
+  )
+  if (derivation.highRise) return [t('class.highRiseReason'), crossed.join(' · ')].filter(Boolean).join(' ')
+  if (crossed.length > 0) return crossed.join(' · ')
   if (derivation.value === null) {
     if (derivation.missing.length === 0) return t('class.none')
     return t('class.missing', { inputs: derivation.missing.map((key) => shortLabel(keyLabel(key))).join(', ') })

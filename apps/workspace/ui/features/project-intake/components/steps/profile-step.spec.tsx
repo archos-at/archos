@@ -6,6 +6,7 @@ import {
   PROFILE_CLASS_SHIFT,
   PROFILE_CONFIRMED,
   PROFILE_HIGH_RISE,
+  PROFILE_HIGH_RISE_SHIFT,
   PROFILE_NOT_ENTITLED,
   PROFILE_READONLY,
   PROFILE_REVIEW,
@@ -185,6 +186,16 @@ describe('ProfileStep', () => {
       const reason = card.getByTestId('profile-class-reason')
       expect(reason).toHaveTextContent('3 → 4, limit 3')
       expect(reason).toHaveTextContent('Fluchtniveau 6,4 m → 9,2 m, limit 7 m')
+    })
+
+    it('still says OIB-RL 2.3 applies when a GK 5 becomes a high-rise, then names the limit crossed', () => {
+      setup(PROFILE_HIGH_RISE_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK5')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
+      expect(card.getByTestId('profile-class-reason')).toHaveTextContent(
+        'OIB-RL 2.3 applies. Fluchtniveau 20 m → 23 m, limit 22 m'
+      )
     })
 
     it('keeps one tile when the class does not rise', () => {

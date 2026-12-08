@@ -12,7 +12,7 @@ import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import { deriveAll } from './derivation-view'
 import { THREE_COUNTRIES, placedProfile } from './setup-countries.fixtures'
 
-const VIENNA_BESTAND = {
+const VIENNA_EXISTING = {
   country: 'at',
   federal_state: 'vienna',
   'building_type@bldg1': 'building',
@@ -33,7 +33,7 @@ const derived = (facts: Record<string, ProjectPrimitiveValue>) =>
 
 describe('the class shift on the derivation', () => {
   it('a rooftop extension lifts GK 3 to GK 4, past the 3 storeys and 7 m of GK 3', () => {
-    const derivation = derived({ ...VIENNA_BESTAND, 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 })
+    const derivation = derived({ ...VIENNA_EXISTING, 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 })
     expect(derivation?.value).toBe(4)
     expect(derivation?.shift).toEqual({
       existing: { value: 3, highRise: false },
@@ -46,7 +46,7 @@ describe('the class shift on the derivation', () => {
 
   it('names the threshold the planned row enters: GK 5 to high-rise past 22 m', () => {
     const derivation = derived({
-      ...VIENNA_BESTAND,
+      ...VIENNA_EXISTING,
       'existing_storeys_above_ground@bldg1': 6,
       'existing_escape_level_m@bldg1': 20,
       'storeys_above_ground@bldg1': 8,
@@ -60,19 +60,19 @@ describe('the class shift on the derivation', () => {
   })
 
   it('carries no shift when the class stays, the existing class is unknown, or the building is new', () => {
-    expect(derived({ ...VIENNA_BESTAND, 'storeys_above_ground@bldg1': 3, 'escape_level_m@bldg1': 6.9 })).not.toHaveProperty('shift')
-    const unknown = { ...VIENNA_BESTAND, 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 } as Record<string, ProjectPrimitiveValue>
+    expect(derived({ ...VIENNA_EXISTING, 'storeys_above_ground@bldg1': 3, 'escape_level_m@bldg1': 6.9 })).not.toHaveProperty('shift')
+    const unknown = { ...VIENNA_EXISTING, 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 } as Record<string, ProjectPrimitiveValue>
     delete unknown['existing_escape_level_m@bldg1']
     expect(derived(unknown)).not.toHaveProperty('shift')
     expect(
-      derived({ ...VIENNA_BESTAND, 'construction_status@bldg1': 'new_build', 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 })
+      derived({ ...VIENNA_EXISTING, 'construction_status@bldg1': 'new_build', 'storeys_above_ground@bldg1': 4, 'escape_level_m@bldg1': 9.2 })
     ).not.toHaveProperty('shift')
   })
 
   it('carries no shift when the project lowers the class', () => {
     expect(
       derived({
-        ...VIENNA_BESTAND,
+        ...VIENNA_EXISTING,
         'existing_storeys_above_ground@bldg1': 4,
         'existing_escape_level_m@bldg1': 9.2,
         'storeys_above_ground@bldg1': 3,
