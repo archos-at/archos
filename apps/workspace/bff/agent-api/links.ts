@@ -39,7 +39,11 @@ const PAGES: Readonly<Record<LinkKind, Page>> = {
   },
   document: {
     idOf: (row) => text(row.id),
-    path: (id, row, callProject) => describeResource('document').deepLink(id, { projectId: projectOf(row, callProject) }),
+    path: (id, row, callProject) =>
+      describeResource('document').deepLink(id, {
+        projectId: projectOf(row, callProject),
+        collectionName: text(row.collectionName),
+      }),
   },
   'task-run': {
     idOf: (row) => text(row.runId) ?? text(row.id),
