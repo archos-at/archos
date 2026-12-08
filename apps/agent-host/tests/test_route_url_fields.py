@@ -32,7 +32,7 @@ GATED_BY_SOURCE: dict[str, str] = {
     "CorpusTextRequest.url": "a public source's PDF, fetched by the same capture through source_transport (ADR-0165)",
 }
 
-_KNOWN_GATED = {"IngestRequest.file_ref", "ArchiveRef.url"}
+_KNOWN_GATED = {"IngestRequest.file_ref", "IngestRequest.preview_ref"}
 
 
 def _mounted_routes() -> list[APIRoute]:

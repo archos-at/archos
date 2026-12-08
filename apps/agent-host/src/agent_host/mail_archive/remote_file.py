@@ -3,23 +3,39 @@ from __future__ import annotations
 import io
 import threading
 from collections import OrderedDict
+from collections.abc import Iterator
+from dataclasses import dataclass
 
-import httpx
+from agent.common import file_service
 
 BLOCK_SIZE = 1024 * 1024
 
 CACHE_BLOCKS = 64
 
+FETCH_TIMEOUT_SECONDS = 60.0
+
 
 class RemoteFileError(OSError): ...
 
 
+@dataclass(frozen=True)
+class ArchiveParts:
+    organization_id: str
+    parts: tuple[str, ...]
+    part_size: int
+    size: int
+
+    def pieces(self, first: int, last: int) -> Iterator[tuple[str, int, int]]:
+        for number in range(first // self.part_size, last // self.part_size + 1):
+            start = number * self.part_size
+            yield self.parts[number], max(first, start) - start, min(last, start + self.part_size - 1) - start
+
+
 class RangeFile(io.RawIOBase):
-    def __init__(self, url: str, size: int, client: httpx.Client) -> None:
+    def __init__(self, archive: ArchiveParts) -> None:
         super().__init__()
-        self._url = url
-        self._size = size
-        self._client = client
+        self._archive = archive
+        self._size = archive.size
         self._position = 0
         self._blocks: OrderedDict[int, bytes] = OrderedDict()
         self._lock = threading.Lock()
@@ -27,17 +43,6 @@ class RangeFile(io.RawIOBase):
 
     def clear_error(self) -> None:
         self.last_error = None
-
-    def renew(self, url: str) -> None:
-        self._url = url
-
-    def prove(self, url: str) -> None:
-        try:
-            response = self._client.get(url, headers={"Range": "bytes=0-0"})
-        except httpx.HTTPError as error:
-            raise RemoteFileError(f"proof read: {type(error).__name__}") from error
-        if response.status_code != 206 or len(response.content) != 1:
-            raise RemoteFileError(f"proof read answered {response.status_code} with {len(response.content)} bytes")
 
     def readable(self) -> bool:
         return True
@@ -93,16 +98,14 @@ class RangeFile(io.RawIOBase):
         return block
 
     def _fetch(self, first: int, last: int) -> bytes:
+        office = self._archive.organization_id
         try:
-            response = self._client.get(self._url, headers={"Range": f"bytes={first}-{last}"})
-        except httpx.HTTPError as error:
-            raise self._failed(f"range {first}-{last}: {type(error).__name__}") from error
-        expected = last - first + 1
-        if response.status_code != 206 or len(response.content) != expected:
-            raise self._failed(
-                f"range {first}-{last} answered {response.status_code} with {len(response.content)} bytes"
+            return b"".join(
+                file_service.file_range(office, part, lo, hi, timeout=FETCH_TIMEOUT_SECONDS)
+                for part, lo, hi in self._archive.pieces(first, last)
             )
-        return response.content
+        except file_service.FileServiceError as error:
+            raise self._failed(f"range {first}-{last}: {error}") from error
 
     def _failed(self, detail: str) -> RemoteFileError:
         self.last_error = RemoteFileError(detail)

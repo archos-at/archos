@@ -70,7 +70,9 @@ browser                     BFF (frontend)                     file service     
   `{ organization_id, parts, part_size, size }` (`archive-client.ts`): the part
   files in order, the size of a full part and the archive's size, and no URL or
   key. `agent_host.mail_archive` reads it through `RangeFile`, a file object
-  over range GETs with a 64 MiB block cache.
+  over range reads of the part files (`GET /v1/files/{id}/bytes` with `Range`,
+  as the office, `agent.common.file_service.file_range`) with a 64 MiB block
+  cache; a read that crosses two parts asks each for its own bytes.
   Items are numbered depth-first over the mail tree, so a position is a cursor.
   The folder tree and each folder's message count are read once when the
   archive opens (`Archive._folders`, `total` in `mail_archive/reader.py`), so
@@ -80,8 +82,9 @@ browser                     BFF (frontend)                     file service     
   same bytes an inbound mail's `Thread-Index` header carries; one derivation,
   `threadIndexGuid` in `lib/mail-thread/mail-threading.ts`, held to
   `contracts/thread-index.json` from both sides), and the Bcc of a sent item. An
-  open archive is cached under the object its presigned URL names
-  (`archives.object_of`), never under the key the caller sends. A slice reads pages of
+  open archive is cached under the office and its part files in order
+  (`ArchiveParts`), so another office naming the same parts opens its own, and
+  the file service refuses that read. A slice reads pages of
   20 messages, and one read of the archive (a page, an attachment) may take
   90 s (`MAIL_IMPORT_PAGE_SIZE`, `MAIL_ARCHIVE_READ_TIMEOUT_MS` in
   `lib/mail-import/config.ts`).
