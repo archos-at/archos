@@ -397,7 +397,7 @@ export const projectsOperations = [
     summary: 'Decide on intake suggestions',
     description:
       'Applies decisions on what ' + PRODUCT_NAME + ' read: `confirm` writes a suggestion (or the alternative at `alternativeIndex`), `dismiss` removes it, `answer` writes the person’s own value, ' +
-      '`unknown` records the key as not known, `clear` takes back the person’s own value and the not-known mark for the key and keeps a suggestion. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.',
+      '`unknown` records the key as not known, `clear` takes back an answer or a not-known mark. Keys come from project-intake-get. Answers one result per decision, in order, and the intake after them.',
     method: 'POST',
     path: '/api/projects/[id]/intake/decisions',
     params: projectParams,

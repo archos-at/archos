@@ -153,7 +153,7 @@ function ProjectStartRow({
           yearLabel={t('stage.year')}
           placeholder={{ month: t('stage.month'), year: t('stage.year') }}
           disabled={pending}
-          className="min-w-0"
+          className="min-w-0 flex-wrap"
         />
         <UnknownButton data-attr="intake-start-unknown" pressed={!peopleRecord.startedOn} disabled={pending} onClick={() => void save(null)} />
       </div>
