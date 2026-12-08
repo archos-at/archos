@@ -1328,6 +1328,10 @@
     "de": "Ein Auftrag, den Piloti in einer Unterhaltung startet, und eine Verbindungsmeldung erscheinen jetzt in dieser Unterhaltung, auch wenn Sie inzwischen eine andere geöffnet haben."
   },
   {
+    "en": "A task can be run again with the newest versions of its files or with exactly the versions an earlier run read. Each run shows which versions it read and what is newer since, and opens to show what it did.",
+    "de": "Eine Aufgabe lässt sich erneut ausführen, mit den neuesten Fassungen ihrer Dateien oder genau mit den Fassungen eines früheren Laufs. Jeder Lauf zeigt, welche Fassungen er gelesen hat und was seither neuer ist, und lässt sich öffnen, um zu sehen, was er getan hat."
+  },
+  {
     "en": "A task can now run once on a date you choose, recur, or run only when you start it. A one-off task such as checking the Einreichplanung the day before the Abgabe no longer needs a weekly schedule you have to delete afterwards.",
     "de": "Eine Aufgabe läuft jetzt einmal zu einem gewählten Termin, wiederkehrend oder nur auf Knopfdruck. Eine einmalige Aufgabe, etwa die Einreichplanung am Tag vor der Abgabe zu prüfen, braucht keinen Wochenplan mehr, den man danach löschen muss."
   },
@@ -2094,6 +2098,10 @@
   {
     "en": "At the top level of a project's files, a new list shows every drawing sheet in the project's PDFs, whatever the files are called: drawing number, view, storey, revision letter and scale, read from what is printed in each sheet's title block. {productName} can list it for you in the chat too.",
     "de": "Auf oberster Ebene der Projektdateien zeigt eine neue Liste alle Planblätter in den Projekt-PDFs – unabhängig von den Dateinamen: Zeichnungsnummer, Ansicht, Geschoss, Revisionsbuchstabe und Maßstab, aus dem Schriftfeld jedes Blatts ausgelesen. {productName} kann diese Liste auch im Chat anzeigen."
+  },
+  {
+    "en": "Aufgaben has a new Empfohlen tab with ready-made tasks to set up, such as comparing two versions of a list or checking plans against a guideline. Every task now has a basis: the files and the guideline it works on.",
+    "de": "Aufgaben hat einen neuen Bereich „Empfohlen“ mit fertigen Aufgaben zum Einrichten, etwa zwei Fassungen einer Liste abgleichen oder Pläne gegen eine Richtlinie prüfen. Jede Aufgabe hat jetzt eine Grundlage: die Dateien und die Richtlinie, mit denen sie arbeitet."
   },
   {
     "en": "Austrian legal texts from the RIS are now part of every task, like your project documents; only web search remains optional. Existing tasks use the RIS the next time they run.",

@@ -20,7 +20,7 @@ export const ARCHOS_TEMPLATES: readonly TaskTemplateView[] = [
     id: 'archos:check-guideline',
     source: 'archos',
     name: 'Gegen Richtlinie prüfen',
-    description: 'Pläne oder Listen gegen eine Richtlinie oder Norm prüfen, z. B. Fluchtwege gegen OIB-RL 2.',
+    description: 'Pläne oder Listen gegen eine Richtlinie oder Norm prüfen, z. B. Fluchtwege gegen eine Brandschutz-Richtlinie.',
     category: 'check',
     skillName: 'listen-abgleich',
     prompt:
