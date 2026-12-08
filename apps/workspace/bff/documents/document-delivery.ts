@@ -31,7 +31,7 @@ const OPTIMIZABLE_IMAGE_CONTENT_TYPES = [
 
 const PDF = 'application/pdf'
 
-const downloadLinkSeconds = (): number => Number(process.env.SEAWEED_PRESIGNED_URL_TTL_SECONDS || 600)
+const downloadLinkSeconds = (): number => Number(process.env.DOCUMENT_LINK_TTL_SECONDS || 600)
 
 const PREVIEW_LINK_SECONDS = 3600
 

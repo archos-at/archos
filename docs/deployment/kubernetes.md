@@ -1134,10 +1134,8 @@ metadata dump and the object copy lands in neither.
 
    **6a — S3-to-S3 sync (default).** Run a throwaway single-node `weed server`
    with `data-seaweedfs-0` mounted read-write at `/data` and its S3 port under
-   a different Service name (`seaweedfs-legacy`), then `rclone sync` or
-   `scripts/migrate-storage.mjs` from that endpoint to `seaweedfs:8333` — the
-   same pattern as the MinIO→SeaweedFS cutover in
-   [`minio-to-seaweedfs-migration.md`](./minio-to-seaweedfs-migration.md). It
+   a different Service name (`seaweedfs-legacy`), then `rclone sync` from that
+   endpoint to `seaweedfs:8333`. It
    needs its own `s3.json`; the simplest source is the existing
    `seaweedfs-s3-config` Secret.
 

@@ -100,7 +100,7 @@ Variables set in `docker-compose.yaml` under `environment:` take precedence over
 | `SEAWEED_ACCESS_KEY` | Yes | `seaweedadmin` | SeaweedFS access key. Change in production. |
 | `SEAWEED_SECRET_KEY` | Yes | `seaweedadmin` | SeaweedFS secret key. Change in production. |
 | `SEAWEED_BUCKET` | Yes | `grid-documents` | S3 bucket name for document storage. Created by `seaweedfs-init`. |
-| `SEAWEED_PRESIGNED_URL_TTL_SECONDS` | No | `600` | Lifetime of a document's download link, which the web app asks the file service to sign (10 minutes; `downloadLinkSeconds` in `apps/workspace/bff/documents/document-delivery.ts`). |
+| `DOCUMENT_LINK_TTL_SECONDS` | No | `600` | Lifetime of a document's download link, which the web app asks the file service to sign (10 minutes; `downloadLinkSeconds` in `apps/workspace/bff/documents/document-delivery.ts`). The web app and the purger get no `SEAWEED_*` variable. |
 
 ---
 

@@ -39,6 +39,13 @@ export const FIXTURE: FileItem = {
   ],
 }
 
+export const FINDABLE_FIXTURE: FileItem = {
+  ...FIXTURE,
+  status: 'processing',
+  inFlight: { stage: 'reading', findable: true },
+  summary: null,
+}
+
 export const GENERATED_FIXTURE: FileItem = {
   id: 'dev-doc-generated',
   filename: 'fluchtweglangen-gebaudeklasse-4-2026-06-14.pdf',

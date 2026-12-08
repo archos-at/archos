@@ -89,11 +89,11 @@ describe('download log coverage: object readers', () => {
       `
       import { getAccessibleDocument } from '@/lib/documents/access'
       import { recordDocumentAccess } from '@/lib/download-log/service'
-      import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+      import { files } from '@/lib/files/client'
       async function load(session, id) { return getAccessibleDocument(session, id) }
       export async function viaHelper(session, id) { const doc = await load(session, id); await recordDocumentAccess(session, doc, 'download') }
-      export async function direct(session, id) { const doc = await getAccessibleDocument(session, id); await getSignedUrl(s3, new GetObjectCommand({ Key: doc.storageKey })) }
-      export async function late(session, id) { const url = await getSignedUrl(s3, new GetObjectCommand({})); await getAccessibleDocument(session, id); return url }
+      export async function direct(session, id) { const doc = await getAccessibleDocument(session, id); await files.link(doc.organizationId, doc.fileId, { name: 'a', seconds: 60 }) }
+      export async function late(session, id) { const url = await files.link(org, id, { name: 'a', seconds: 60 }); await getAccessibleDocument(session, id); return url }
       export async function elsewhere(session, id) { await getAccessibleModel(session, id); await recordDocumentAccess(session, null, 'model') }
       export async function nested(session, id) { await recordDocumentAccess(session, await getAccessibleDocument(session, id), 'pdf') }
       export async function inCondition(session, id) { if (!(await getAccessibleDocument(session, id))) throw new Error(); await recordDocumentAccess(session, null, 'pdf') }
@@ -294,16 +294,16 @@ describe('download log coverage: object readers', () => {
       `
       import { getAccessibleDocument } from '@/lib/documents/access'
       import { recordDocumentAccess } from '@/lib/download-log/service'
-      import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+      import { files } from '@/lib/files/client'
       export class Reader {
         async load(session, id) { return getAccessibleDocument(session, id) }
         async checked(session, id) { const doc = await this.load(session, id); await recordDocumentAccess(session, doc, 'pdf') }
         async unchecked(session, doc) { await recordDocumentAccess(session, doc, 'preview') }
-        presign = async () => getSignedUrl(s3, new GetObjectCommand({}))
-        static { getSignedUrl(s3, new GetObjectCommand({})) }
+        presign = async () => files.link(org, id, { name: 'a', seconds: 60 })
+        static { files.link(org, id, { name: 'a', seconds: 60 }) }
       }
       export default async function (session, doc) { await recordDocumentAccess(session, doc, 'download') }
-      void getSignedUrl(s3, new GetObjectCommand({}))
+      void files.link(org, id, { name: 'a', seconds: 60 })
       `
     )
     const byKey = new Map(functions.map((fn) => [fn.key.replace('lib/example.ts::', ''), fn]))

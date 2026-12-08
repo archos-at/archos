@@ -99,7 +99,7 @@ describe('getDocumentDownload', () => {
   })
 
   it('keeps the link alive for as long as the setting says', async () => {
-    vi.stubEnv('SEAWEED_PRESIGNED_URL_TTL_SECONDS', '90')
+    vi.stubEnv('DOCUMENT_LINK_TTL_SECONDS', '90')
 
     await getDocumentDownload(session, 'doc-1')
 
