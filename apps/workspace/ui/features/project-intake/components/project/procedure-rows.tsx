@@ -151,17 +151,28 @@ function ProjectStartRow({
           disabled={pending}
           className="min-w-0"
         />
-        <UnknownButton pressed={!peopleRecord.startedOn} disabled={pending} onClick={() => void save(null)} />
+        <UnknownButton data-attr="intake-start-unknown" pressed={!peopleRecord.startedOn} disabled={pending} onClick={() => void save(null)} />
       </div>
     </FactRow>
   )
 }
 
-function UnknownButton({ pressed, disabled, onClick }: { pressed: boolean; disabled: boolean; onClick: () => void }): JSX.Element {
+function UnknownButton({
+  pressed,
+  disabled,
+  onClick,
+  'data-attr': dataAttr,
+}: {
+  pressed: boolean
+  disabled: boolean
+  onClick: () => void
+  'data-attr': string
+}): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
   return (
     <Button
       type="button"
+      data-attr={dataAttr}
       variant={pressed ? 'secondary' : 'ghost'}
       size="sm"
       aria-pressed={pressed}
@@ -233,14 +244,14 @@ function DateRow({
             if (event.key === 'Enter') commit()
           }}
         />
-        <UnknownButton pressed={date.state === 'unknown'} disabled={busy} onClick={() => onAnswer('unknown')} />
+        <UnknownButton data-attr="intake-date-unknown" pressed={date.state === 'unknown'} disabled={busy} onClick={() => onAnswer('unknown')} />
       </div>
       {suggested && (
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           <Chip size="sm" variant="info">
             {t('stage.suggested')}
           </Chip>
-          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busy} onClick={onAccept}>
+          <Button type="button" data-attr="intake-date-accept" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busy} onClick={onAccept}>
             {t('stage.accept')}
           </Button>
         </span>
