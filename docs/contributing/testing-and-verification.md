@@ -312,9 +312,13 @@ research before it retrieves anything.
 [`evals/turn-shapes/test_turn_shapes_live.py`](../../evals/turn-shapes/test_turn_shapes_live.py)
 pins both, plus a control question that must still search. It runs the real
 agent on the real prompt against the agent's own model through OpenRouter, with
-stub tools in place of retrieval, and reads the trace from the turn's own
+stand-ins in place of retrieval and filing, and reads the trace from the turn's own
 transcript (every tool call the model asked for), so the assertion is on the
-trace rather than on the prose.
+trace rather than on the prose. A stand-in answers with canned text, but its
+name, description and arguments are the production tool's, read from the
+model-facing snapshot (`packages/agent/tests/fixtures/model_facing_text.json`):
+a tool production drops or renames fails the eval's collection in CI, rather
+than the weekly run offering the model a tool that no longer exists.
 
 It needs a model, so it is not in `task verify`: the `live` marker in
 `pyproject.toml` names the class, and `addopts` deselects it in every run that
