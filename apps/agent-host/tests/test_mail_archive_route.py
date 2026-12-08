@@ -18,11 +18,13 @@ from agent_host.mail_archive.reader import AttachmentInfo
 from agent_host.mail_archive.reader import AttachmentTooLargeError
 from agent_host.mail_archive.reader import MessagePage
 from agent_host.mail_archive.reader import UnreadableItemError
+from agent_host.mail_archive.remote_file import ArchiveParts
 from agent_host.mail_archive.remote_file import RemoteFileError
 from agent_host.routes import mail_archive as route
 
 TOKEN = "test-internal-token"
-ARCHIVE = {"key": "org/o1/mail-import/i1/archiv.pst", "url": "http://seaweedfs:8333/x?sig", "size": 1000}
+PARTS = ["0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b10", "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b11"]
+ARCHIVE = {"organization_id": "org_01HZX", "parts": PARTS, "part_size": 600, "size": 1000}
 
 MAIL = ArchiveMessage(
     position=3,
@@ -66,13 +68,11 @@ class FakeArchive:
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
-    monkeypatch.setenv("SEAWEED_ENDPOINT", "http://seaweedfs:8333")
-    monkeypatch.delenv("SEAWEED_PUBLIC_ENDPOINT", raising=False)
     holder = {"archive": FakeArchive(), "opened": []}
 
     @contextmanager
-    def use_archive(url, size):
-        holder["opened"].append(url)
+    def use_archive(parts):
+        holder["opened"].append(parts)
         yield holder["archive"]
 
     monkeypatch.setattr(route, "use_archive", use_archive)
@@ -85,57 +85,51 @@ def client(monkeypatch):
     return test_client
 
 
-def test_the_routes_refuse_a_caller_without_the_internal_token(client):
-    response = client.post("/v1/mail-archive/messages", json={"archive": ARCHIVE, "start": 0})
-    assert response.status_code == 403
-
-
-OFF_STORE_URLS = [
-    "http://169.254.169.254/latest/meta-data/",
-    "http://seaweedfs:9333/cluster/status",
-    "http://seaweedfs:8333@internal-admin:80/",
-    "file:///etc/passwd",
+ROUTES = [
+    ("/v1/mail-archive/messages", {"start": 0}),
+    ("/v1/mail-archive/attachment", {"position": 3, "index": 0}),
 ]
 
 
-@pytest.mark.parametrize("url", OFF_STORE_URLS)
-@pytest.mark.parametrize(
-    ("path", "body"),
-    [
-        ("/v1/mail-archive/messages", {"start": 0}),
-        ("/v1/mail-archive/attachment", {"position": 3, "index": 0}),
-    ],
-)
-def test_an_archive_url_off_the_object_store_is_refused_before_anything_is_read(client, url, path, body):
-    response = client.post(
-        path,
-        json={**body, "archive": {**ARCHIVE, "url": url}},
-        headers={"x-internal-token": TOKEN},
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "archive", "url"]
+def test_the_routes_refuse_a_caller_without_the_internal_token(client):
+    response = client.post("/v1/mail-archive/messages", json={"archive": ARCHIVE, "start": 0})
+    assert response.status_code == 403
     assert client.holder["opened"] == []
 
 
-def test_a_caller_without_the_token_learns_nothing_about_the_url_gate(client):
-    response = client.post(
-        "/v1/mail-archive/messages",
-        json={"archive": {**ARCHIVE, "url": OFF_STORE_URLS[0]}, "start": 0},
-    )
-    assert response.status_code == 403
-
-
-def test_the_archive_is_read_at_the_configured_origin_whatever_the_spelling(client):
-    spelled = {**ARCHIVE, "url": "HTTP://SeaweedFS:8333/x?sig"}
-    response = client.post(
-        "/v1/mail-archive/messages",
-        json={"archive": spelled, "start": 0, "limit": 1},
-        headers={"x-internal-token": TOKEN},
-    )
+@pytest.mark.parametrize(("path", "body"), ROUTES)
+def test_the_archive_reaches_the_reader_as_its_part_files_in_order_for_the_office(client, path, body):
+    response = client.post(path, json={**body, "archive": ARCHIVE}, headers={"x-internal-token": TOKEN})
 
     assert response.status_code == 200
-    assert client.holder["opened"] == ["http://seaweedfs:8333/x?sig"]
+    assert client.holder["opened"] == [ArchiveParts("org_01HZX", tuple(PARTS), 600, 1000)]
+
+
+OLD_ARCHIVE = {"key": "org/o1/mail-import/i1/archiv.pst", "url": "http://seaweedfs:8333/x?sig", "size": 1000}
+
+REFUSED_ARCHIVES = {
+    "a URL and a key": (OLD_ARCHIVE, "url"),
+    "a URL beside the parts": ({**ARCHIVE, "url": "http://169.254.169.254/latest/meta-data/"}, "url"),
+    "a part that is a path": ({**ARCHIVE, "parts": [PARTS[0], "../../v1/zip"]}, "parts"),
+    "no parts": ({**ARCHIVE, "parts": []}, "parts"),
+    "no office": ({**ARCHIVE, "organization_id": ""}, "organization_id"),
+    "a part size of nothing": ({**ARCHIVE, "part_size": 0}, "part_size"),
+    "a part too few": ({**ARCHIVE, "size": 1201}, None),
+    "a part too many": ({**ARCHIVE, "size": 600}, None),
+}
+
+
+@pytest.mark.parametrize(("path", "body"), ROUTES)
+@pytest.mark.parametrize(("archive", "field"), REFUSED_ARCHIVES.values(), ids=REFUSED_ARCHIVES.keys())
+def test_an_archive_that_is_not_parts_of_one_office_is_refused_before_anything_is_read(
+    client, archive, field, path, body
+):
+    response = client.post(path, json={**body, "archive": archive}, headers={"x-internal-token": TOKEN})
+
+    assert response.status_code == 422
+    refused = ["body", "archive", field] if field else ["body", "archive"]
+    assert refused in [error["loc"][: len(refused)] for error in response.json()["detail"]]
+    assert client.holder["opened"] == []
 
 
 def test_a_page_carries_mail_in_full_and_other_items_by_class(client):

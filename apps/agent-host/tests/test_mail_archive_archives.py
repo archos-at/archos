@@ -1,107 +1,128 @@
 from __future__ import annotations
 
 import threading
-from urllib.parse import parse_qs
+import uuid
 
-import httpx
 import pytest
+from agent_testing.file_service import TOKEN
+from agent_testing.file_service import StandIn
+from agent_testing.file_service import stand_in_file_service
 
 from agent_host.mail_archive import archives
+from agent_host.mail_archive.remote_file import ArchiveParts
+from agent_host.mail_archive.remote_file import RangeFile
 from agent_host.mail_archive.remote_file import RemoteFileError
+
+OFFICE = "org_a"
+PART_SIZE = 6
 
 
 class FakeArchive:
-    def __init__(self) -> None:
+    def __init__(self, file: RangeFile) -> None:
         self.lock = threading.Lock()
         self.closed = False
+        self.header = file.read(4)
 
     def close(self) -> None:
         self.closed = True
 
 
+@pytest.fixture
+def service(monkeypatch) -> StandIn:
+    return stand_in_file_service(monkeypatch)
+
+
 @pytest.fixture(autouse=True)
-def fake_open(monkeypatch):
+def fake_open(monkeypatch, service):
     opened: list[FakeArchive] = []
 
-    def open_archive(_file):
-        archive = FakeArchive()
+    def open_archive(file):
+        archive = FakeArchive(file)
         opened.append(archive)
         return archive
 
     monkeypatch.setattr(archives, "open_archive", open_archive)
     monkeypatch.setattr(archives, "_ensure_janitor", lambda: None)
-    monkeypatch.setattr(archives, "_CLIENT", _store())
     archives.reset_open_archives()
     yield opened
     archives.reset_open_archives()
 
 
-STORE = "http://seaweedfs:8333"
-
-VALID_SIGNATURES = {"1", "2"}
-
-store_requests: list[str] = []
-
-
-def _store() -> httpx.Client:
-    store_requests.clear()
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        store_requests.append(str(request.url))
-        signature = parse_qs(request.url.query.decode()).get("X-Amz-Signature", [""])[0]
-        if signature not in VALID_SIGNATURES:
-            return httpx.Response(403)
-        first, last = (int(part) for part in request.headers["range"].removeprefix("bytes=").split("-"))
-        return httpx.Response(206, content=b"x" * (last - first + 1))
-
-    return httpx.Client(transport=httpx.MockTransport(handler))
+def stored(service: StandIn, office: str = OFFICE, blob: bytes = b"!BDN-archive") -> ArchiveParts:
+    parts = tuple(str(uuid.uuid4()) for _ in range(0, len(blob), PART_SIZE))
+    for number, part in enumerate(parts):
+        service.hold(part, data=blob[number * PART_SIZE : (number + 1) * PART_SIZE], organisation=office)
+    return ArchiveParts(office, parts, PART_SIZE, len(blob))
 
 
-def url(path: str, signature: str = "1") -> str:
-    return f"{STORE}/{path}?X-Amz-Signature={signature}"
+def test_an_archive_is_opened_once_for_the_same_parts(fake_open, service):
+    archive = stored(service)
 
-
-def test_an_archive_is_reused_for_a_fresh_url_of_the_same_object(fake_open):
-    with archives.use_archive(url("staging/org_a/a.pst", "1"), 10) as first:
-        pass
-    with archives.use_archive(url("staging/org_a/a.pst", "2"), 10) as second:
+    with archives.use_archive(archive) as first:
+        assert first.header == b"!BDN"
+    with archives.use_archive(ArchiveParts(OFFICE, archive.parts, PART_SIZE, archive.size)) as second:
         assert second is first
     assert len(fake_open) == 1
+    assert [asked.path.split("/")[3] for asked in service.asked] == list(archive.parts)
 
 
-def test_a_url_for_another_object_never_reaches_an_open_archive(fake_open):
-    with archives.use_archive(url("staging/org_a/a.pst"), 10) as theirs:
+def test_other_parts_never_reach_an_open_archive(fake_open, service):
+    with archives.use_archive(stored(service)) as theirs:
         pass
-    with archives.use_archive(url("staging/org_b/b.pst"), 10) as mine:
+    with archives.use_archive(stored(service, "org_b", b"!BDN-another")) as mine:
         assert mine is not theirs
     assert len(fake_open) == 2
 
 
-def test_the_object_is_the_origin_and_path_without_the_signature():
-    assert archives.object_of(url("bucket/k.pst", "abc")) == f"{STORE}/bucket/k.pst"
-    assert archives.object_of("http://other:8333/bucket/k.pst?sig=1") != archives.object_of(url("bucket/k.pst"))
-    assert archives.object_of("HTTP://SeaweedFS:8333/bucket/k.pst?sig=2") == f"{STORE}/bucket/k.pst"
+def test_a_part_sent_again_opens_the_archive_anew(fake_open, service):
+    archive = stored(service)
+    resent = stored(service, blob=b"!BDN-resent!")
+
+    with archives.use_archive(archive) as before:
+        pass
+    with archives.use_archive(ArchiveParts(OFFICE, (archive.parts[0], resent.parts[1]), PART_SIZE, 12)) as after:
+        assert after is not before
+    assert len(fake_open) == 2
 
 
-def test_eviction_passes_over_an_archive_in_use_and_its_last_holder_closes_it(fake_open):
-    with archives.use_archive(url("held"), 10) as held:
-        for key in ("a", "b", "c"):
-            with archives.use_archive(url(key), 10):
+def test_an_archive_one_office_opened_is_never_handed_to_a_caller_naming_another(fake_open, service):
+    archive = stored(service)
+    with archives.use_archive(archive) as theirs:
+        pass
+
+    with (
+        pytest.raises(RemoteFileError),
+        archives.use_archive(ArchiveParts("org_b", archive.parts, PART_SIZE, archive.size)),
+    ):
+        pytest.fail("another office was handed the open archive")
+
+    assert [asked.headers["x-organization-id"] for asked in service.asked] == [OFFICE, OFFICE, "org_b"]
+    assert list(archives._open) == [archive]
+    with archives.use_archive(archive) as again:
+        assert again is theirs
+    assert len(fake_open) == 1
+
+
+def test_eviction_passes_over_an_archive_in_use_until_it_is_released(fake_open, service):
+    with archives.use_archive(stored(service)) as held:
+        for _ in range(3):
+            with archives.use_archive(stored(service)):
                 pass
         assert held.closed is False
-    with archives.use_archive(url("d"), 10):
+    with archives.use_archive(stored(service)):
         pass
+    assert held.closed is True
     assert sum(1 for archive in fake_open if not archive.closed) <= archives.MAX_OPEN
 
 
-def test_idle_archives_are_closed_after_the_idle_window(fake_open, monkeypatch):
-    with archives.use_archive(url("k"), 10) as archive:
+def test_idle_archives_are_closed_after_the_idle_window(fake_open, service):
+    with archives.use_archive(stored(service)) as archive:
         pass
     archives._close_idle(archives.time.monotonic() + archives.IDLE_SECONDS + 1)
     assert archive.closed is True
 
 
-def test_a_caller_naming_another_offices_key_gets_its_own_object_through_the_route(fake_open, monkeypatch):
+def test_the_route_reads_the_archive_it_was_given_as_the_office_it_was_given(fake_open, service, monkeypatch):
     from fastapi import APIRouter
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -109,38 +130,30 @@ def test_a_caller_naming_another_offices_key_gets_its_own_object_through_the_rou
     from agent_host.mail_archive.reader import MessagePage
     from agent_host.routes import mail_archive as route
 
-    monkeypatch.setenv("INTERNAL_API_TOKEN", "token")
-    monkeypatch.setenv("SEAWEED_ENDPOINT", STORE)
     monkeypatch.setattr(FakeArchive, "page", lambda self, start, limit: MessagePage((), None, 0), raising=False)
     router = APIRouter()
     route.add_mail_archive_routes(router)
     app = FastAPI()
     app.include_router(router)
     client = TestClient(app)
-    victim_key = "grid-documents/org/o1/mail-import/i1/archive.pst"
+    archive = stored(service)
 
-    for path in ("grid-documents/org/o1/mail-import/i1/archive.pst", "grid-documents/org/o2/mail-import/i9/mine.pst"):
+    def ask(office: str) -> int:
+        on_wire = {"organization_id": office, "parts": archive.parts, "part_size": PART_SIZE, "size": archive.size}
         response = client.post(
-            "/v1/mail-archive/messages",
-            json={"archive": {"key": victim_key, "url": url(path), "size": 10}, "start": 0},
-            headers={"x-internal-token": "token"},
+            "/v1/mail-archive/messages", json={"archive": on_wire, "start": 0}, headers={"x-internal-token": TOKEN}
         )
-        assert response.status_code == 200
+        return response.status_code
 
-    assert len(fake_open) == 2
+    assert ask(OFFICE) == 200
+    assert ask("org_b") == 502
+    assert ask(OFFICE) == 200
 
-
-@pytest.mark.parametrize("unproven", [f"{STORE}/staging/org_a/a.pst", url("staging/org_a/a.pst", "forged")])
-def test_a_url_the_store_does_not_honour_never_reaches_an_open_archive(fake_open, unproven):
-    with archives.use_archive(url("staging/org_a/a.pst", "1"), 10) as theirs:
-        pass
-
-    with pytest.raises(RemoteFileError), archives.use_archive(unproven, 10):
-        pytest.fail("an unproven URL was handed the open archive")
-
-    entry = archives._open[archives.object_of(unproven)]
-    assert entry.file._url == url("staging/org_a/a.pst", "1")
-    assert entry.holders == 0
-    with archives.use_archive(url("staging/org_a/a.pst", "2"), 10) as again:
-        assert again is theirs
     assert len(fake_open) == 1
+    assert [(asked.route, asked.path, asked.headers["x-organization-id"]) for asked in service.asked] == [
+        ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[0]}/bytes", OFFICE),
+        ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[1]}/bytes", OFFICE),
+        ("GET /v1/files/{id}/bytes", f"/v1/files/{archive.parts[0]}/bytes", "org_b"),
+    ]
+    assert {asked.headers["x-internal-token"] for asked in service.asked} == {TOKEN}
+    assert service.off_contract == []
