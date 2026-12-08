@@ -156,7 +156,13 @@ the proposing reading's id, so the class derives per building. `dismiss` drops
 the proposal and adds `{ key: 'building_proposal', value: name }` to
 `dismissed`, so no reading proposes that name again. A proposal of a name the
 project already has is refused with the building's id, and its values go on
-that key through `record`.
+that key through `record`. Confirming screens each held value again on its
+final key, against `dismissed` and the files readable at that moment, so a
+value the person dismissed on that building, or one citing a file gone
+since, comes back refused instead of written. A proposal outlives its reading
+and the intake's completion: nothing clears `proposed_buildings`, because no
+person has decided on it yet. Confirmed later, its values carry the old
+reading's id, so only a proposal of the current reading is scored in Langfuse.
 
 ### Why the profile, not a ledger of its own
 

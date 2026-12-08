@@ -79,6 +79,7 @@ export const intakeProfileStep: typeof en.intakeProfileStep = {
       confirmAria: '{name} als Bauwerk übernehmen',
       confirmBusy: 'Wird übernommen …',
       dismiss: 'Verwerfen',
+      dismissBusy: 'Wird verworfen …',
       dismissAria: '{name} verwerfen',
     },
   },

@@ -69,11 +69,12 @@ const confirmation: ConfirmationContext = {
   userId: 'user_1',
   now: NOW,
   dismissed: [],
+  readableFiles: new Set([FILE]),
   record: { needs: { mode: 'active', dismissed: [], records: AT_SETUP_RECORDS }, records: AT_SETUP_RECORDS },
 }
 
-function confirm(profile: ProjectProfile, proposal: BuildingProposal) {
-  const planned = planProposalConfirmation(profile, definition, proposal, confirmation)
+function confirm(profile: ProjectProfile, proposal: BuildingProposal, context: ConfirmationContext = confirmation) {
+  const planned = planProposalConfirmation(profile, definition, proposal, context)
   if (!planned.ok) throw new Error(`refused: ${planned.refusal}`)
   return planned
 }
@@ -199,5 +200,27 @@ describe('confirming a proposed building', () => {
     expect(planned.buildingId).toBe('bldg2')
     expect(buildingsOf(planned.profile, definition)).toHaveLength(2)
     expect(planned.profile.assumptions['escape_level_m@bldg2']?.value).toBe(7)
+  })
+
+  it('leaves out a value the person dismissed on the building it lands on, and says so', () => {
+    const dismissed = [{ key: 'escape_level_m@bldg1', value: 25 }]
+    const planned = confirm(emptyProjectProfile(), proposal('Haus A – Turm', TURM_VALUES), { ...confirmation, dismissed })
+
+    expect(planned.buildingId).toBe('bldg1')
+    expect(planned.profile.assumptions['escape_level_m@bldg1']).toBeUndefined()
+    expect(planned.profile.assumptions['storeys_above_ground@bldg1']?.value).toBe(9)
+    expect(planned.results).toContainEqual({ key: 'escape_level_m@bldg1', outcome: 'refused', reason: 'dismissed' })
+    expect(planned.changedKeys).not.toContain('escape_level_m@bldg1')
+  })
+
+  it('leaves out a value whose file is no longer readable when the person confirms', () => {
+    const planned = confirm(emptyProjectProfile(), proposal('Haus B – Hofhaus', [held('escape_level_m', 7)]), {
+      ...confirmation,
+      readableFiles: new Set<string>(),
+    })
+
+    expect(buildingsOf(planned.profile, definition)).toEqual([{ id: 'bldg1', name: 'Haus B – Hofhaus' }])
+    expect(planned.profile.assumptions['escape_level_m@bldg1']).toBeUndefined()
+    expect(planned.results).toEqual([{ key: 'escape_level_m@bldg1', outcome: 'refused', reason: 'unreadable-file' }])
   })
 })

@@ -182,7 +182,7 @@ function ProposalRow({
             icon={<X aria-hidden />}
             busy={dismissing}
             blocked={busy || confirming}
-            busyLabel={t('buildings.proposed.dismiss')}
+            busyLabel={t('buildings.proposed.dismissBusy')}
             aria-label={t('buildings.proposed.dismissAria', { name: proposal.name })}
             onClick={() => dismiss(() => onChangeBuilding({ action: 'dismiss', proposalId: proposal.id }))}
             data-attr="project-setup-dismiss-proposed-building"

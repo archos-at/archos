@@ -73,7 +73,7 @@ export const MAX_WRITE_ATTEMPTS = 3
 
 export const definition = projectIntakeDefinitionV1
 
-export async function requireIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow> {
+async function requireIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow> {
   const row = await findProjectIntake(organizationId, projectId)
   if (!row) throw new NotFoundError('This project has no intake.')
   return row

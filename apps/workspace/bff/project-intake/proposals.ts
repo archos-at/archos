@@ -143,6 +143,7 @@ function unclaimedDefault(profile: ProjectProfile, buildings: readonly BuildingI
 }
 
 export interface ConfirmationContext extends BuildingContext {
+  readableFiles: ReadonlySet<string>
   record: Omit<RecordContext, 'now' | 'readingId'>
 }
 
@@ -175,7 +176,9 @@ export function planProposalConfirmation(
   if (!building.ok) return building
   const values = proposal.values.map((held) => {
     const key = keyOnBuilding(held.key, building.buildingId)
-    return { key, screened: { ...held, key }, refusal: null }
+    const screened = { ...held, key }
+    const refusal = staticRefusal(screened, { definition, dismissed: context.dismissed, readableFiles: context.readableFiles })
+    return refusal ? { key, screened: null, refusal } : { key, screened, refusal: null }
   })
   const recorded = planRecord(building.profile, definition, values, {
     ...context.record,

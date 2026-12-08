@@ -19,6 +19,7 @@ vi.mock('./repository', () => ({
   endIntakeReading: vi.fn(),
   findProjectIntake: vi.fn(),
   findProjectIntakeByJobId: vi.fn(),
+  findIntakeProposals: vi.fn(),
   replaceIntakeProposals: vi.fn(),
   requestIntakeRerun: vi.fn(),
   setIntakeReadingFiles: vi.fn(),
@@ -83,6 +84,7 @@ import {
   claimIntakeReading,
   completeProjectIntake,
   endIntakeReading,
+  findIntakeProposals,
   findProjectIntake,
   findProjectIntakeByJobId,
   replaceIntakeProposals,
@@ -200,6 +202,10 @@ beforeEach(() => {
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
   contextForPage.mockResolvedValue(contextWith('core'))
   vi.mocked(findProjectIntake).mockResolvedValue(intake())
+  vi.mocked(findIntakeProposals).mockImplementation(async (organizationId, projectId) => {
+    const row = await findProjectIntake(organizationId, projectId)
+    return row && { row, stored: row.proposedBuildings }
+  })
   vi.mocked(findProjectInOrg).mockResolvedValue({
     id: PROJECT,
     name: 'Wohnbau Seestraße',
@@ -1036,6 +1042,33 @@ describe('a building the reading proposes', () => {
       readingId: JOB,
       evidence: [{ kind: 'document', fileName: 'Baubeschreibung.pdf', page: 1, quote: '3 Obergeschoße' }],
     })
+  })
+
+  it('leaves out on a yes a value the person dismissed on the building it lands on', async () => {
+    useProfile(emptyProfile())
+    const dismissed = [{ key: 'storeys_above_ground@bldg1', value: 3 }]
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()], dismissed }))
+    vi.mocked(replaceIntakeProposals).mockImplementation(async (_org, _project, change) =>
+      intake({ status: 'ready', proposedBuildings: [...change.next], dismissed })
+    )
+
+    const answer = await decideProposal(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })
+
+    expect(answer.buildingId).toBe('bldg1')
+    expect(op('/facts/building_name@bldg1')?.value).toMatchObject({ value: 'Haus B – Hofhaus' })
+    expect(op('/assumptions/storeys_above_ground@bldg1')).toBeUndefined()
+  })
+
+  it('leaves out on a yes a value whose file is no longer readable', async () => {
+    useProfile({ ...emptyProfile(), facts: { 'building_type@bldg1': confirmedFact('building') } })
+    vi.mocked(findProjectIntake).mockResolvedValue(intake({ status: 'ready', proposedBuildings: [proposed()] }))
+    vi.mocked(extractableDocuments).mockResolvedValue([document()])
+
+    const answer = await decideProposal(SESSION, PROJECT, { action: 'confirm', proposalId: PROPOSAL_ID })
+
+    expect(answer.buildingId).toBe('bldg2')
+    expect(op('/facts/building_name@bldg2')?.value).toMatchObject({ value: 'Haus B – Hofhaus' })
+    expect(op('/assumptions/storeys_above_ground@bldg2')).toBeUndefined()
   })
 
   it('puts the proposal back when the building cannot be written', async () => {

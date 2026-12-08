@@ -197,8 +197,20 @@ export async function endIntakeReading(
   return first(rows)
 }
 
+export interface StoredProposals {
+  row: ProjectIntakeRow
+  stored: unknown
+}
+
+export async function findIntakeProposals(organizationId: string, projectId: string): Promise<StoredProposals | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().select().from(projectIntakes).where(ofProject(organizationId, projectId)).limit(1)
+  )
+  return rows[0] ? { row: toRow(rows[0]), stored: rows[0].proposedBuildings } : null
+}
+
 export interface ProposalsChange {
-  expected: readonly BuildingProposal[]
+  expected: unknown
   next: readonly BuildingProposal[]
   dismissed?: readonly DismissedValue[]
 }

@@ -14,6 +14,7 @@
  *   - ending a reading is compare-and-swap on its job: a stale job finds
  *     nothing, the current one ends it with what it read;
  *   - dismissed values append, from two writers alike;
+ *   - the proposed buildings are replaced only over the list stored, read raw;
  *   - the outcome lookup finds the intake by its job, in its organization only;
  *   - the open-intake lookup leaves out a finished review;
  *   - the database refuses a reading without a job and a completion without
@@ -182,6 +183,21 @@ describe.skipIf(!url)('project intakes against live Postgres', () => {
     })
     expect(dismissed?.proposedBuildings).toEqual([])
     expect(dismissed?.dismissed).toEqual(expect.arrayContaining([{ key: 'building_proposal', value: 'Haus B – Hofhaus' }]))
+  })
+
+  it('replaces the proposed buildings over what is stored, even an entry this build cannot read', async () => {
+    const unreadable = [{ id: 'proposal-written-by-a-newer-build', name: '' }]
+    await inOrg(ORG, () =>
+      db.execute(
+        sql`update project_intakes set proposed_buildings = ${JSON.stringify(unreadable)}::jsonb where project_id = ${ids.project}::uuid`
+      )
+    )
+    const found = await repo.findIntakeProposals(ORG, ids.project)
+    expect(found?.row.proposedBuildings).toEqual([])
+    expect(found?.stored).toEqual(unreadable)
+
+    const replaced = await repo.replaceIntakeProposals(ORG, ids.project, { expected: found?.stored, next: [] })
+    expect(replaced?.proposedBuildings).toEqual([])
   })
 
   it('finishes the review once, and a finished one is neither open nor claimable', async () => {

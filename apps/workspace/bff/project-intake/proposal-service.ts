@@ -16,7 +16,7 @@ import {
   proposalValueRefusal,
   type ScreenedProposalValue,
 } from './proposals'
-import { replaceIntakeProposals, type ProposalsChange } from './repository'
+import { findIntakeProposals, replaceIntakeProposals, type ProposalsChange } from './repository'
 import {
   buildingRefused,
   definition,
@@ -24,7 +24,6 @@ import {
   MAX_WRITE_ATTEMPTS,
   readableDocuments,
   requireCurrentReading,
-  requireIntake,
   requireProfileWriter,
   staleReading,
   viewOf,
@@ -48,10 +47,11 @@ async function changeProposals(
   change: (row: ProjectIntakeRow) => Omit<ProposalsChange, 'expected'> | null
 ): Promise<ProjectIntakeRow | null> {
   for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt += 1) {
-    const row = await requireIntake(organizationId, projectId)
-    const wanted = change(row)
+    const found = await findIntakeProposals(organizationId, projectId)
+    if (!found) throw new NotFoundError('This project has no intake.')
+    const wanted = change(found.row)
     if (!wanted) return null
-    const saved = await replaceIntakeProposals(organizationId, projectId, { expected: row.proposedBuildings, ...wanted })
+    const saved = await replaceIntakeProposals(organizationId, projectId, { expected: found.stored, ...wanted })
     if (saved) return saved
   }
   throw proposalsChanged()
@@ -108,11 +108,16 @@ async function confirmProposal(
   row: ProjectIntakeRow,
   proposal: BuildingProposal
 ): Promise<string> {
-  const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
+  const [lawWithheld, records, documents] = await Promise.all([
+    lawWithheldAt(session.organizationId, projectId),
+    readSetupRecords(session.organizationId),
+    readableDocuments(session.organizationId, projectId),
+  ])
   const context = {
     userId: session.userId,
     now: new Date().toISOString(),
     dismissed: row.dismissed,
+    readableFiles: new Set(documents.map((document) => document.fileName)),
     record: { needs: { mode: row.mode, dismissed: row.dismissed, records }, records, lawWithheld },
   }
   return writeProfile(session, projectId, (profile) => {

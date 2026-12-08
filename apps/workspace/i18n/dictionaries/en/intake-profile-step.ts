@@ -77,6 +77,7 @@ export const intakeProfileStep = {
       confirmAria: 'Take over {name} as a building',
       confirmBusy: 'Taking over …',
       dismiss: 'Dismiss',
+      dismissBusy: 'Dismissing …',
       dismissAria: 'Dismiss {name}',
     },
   },
