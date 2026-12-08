@@ -1,6 +1,6 @@
 # Project setup in five steps
 
-Status: building. Ticket: Notion ticket 31, the agentic project setup, which took over the archived ticket 26 („Agentische Projekterfassung statt Wizard").
+Status: building. Ticket: Jira KAN-70, the agentic project setup („Agentische Projekterfassung statt Wizard").
 Builds on [agentic-project-intake.md](agentic-project-intake.md) and ADR-0111.
 That document says how the agent reads a project. This one says what a person goes
 through, step by step, and why each step looks the way it does.
@@ -59,6 +59,14 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
 | 3 | Erfassung (`reading`) | Background. Live progress: „Standort ermittelt", „23 Dokumente gelesen", „41 Werte gefunden, 6 Widersprüche, 9 Lücken". The person may leave the screen and is notified. The chat is already usable | Nothing required: watch, leave, open the chat | Built: the documents as a bar („9 von 23 gelesen", no time estimate: nothing the reading reports supports one), one milestone card (Standort, Werte, Widersprüche, Lücken), the values found with their page, the band „Sie müssen nicht warten" with the chat. Reading what is unread and adding documents are quiet links here. A failed reading is said here with „Erneut lesen" as the footer's action; the frame's alert says it on the other steps |
 | 4 | Rückfragen (`questions`) | All Rückfragen and **document requests** on one screen, done in one pass. Upload right at the entry. Starts after the reading. Only gaps that change the legal classification. Closed projects: few questions | One question at a time: answer, „Weiß ich nicht", or hand in the document that answers it | Built: the round (`lib/question-round.ts`) listed on the left in three groups, what is missing, the location documents the register asks for, and the **contradictions**, which are settled here and counted in this step's note. The current question in one card with the wizard's own control and a hand-in row. On a phone the list goes and the answer is the footer's action. The optional interview of other open needs is folded behind „Weitere Angaben" |
 | 5 | Steckbrief (`profile`) | Values grouped by topic, each with source, confidence and **Planausschnitt**. Order: contradictions first, decisive values one by one, the rest in one confirmation. Then the derivations (GK, Hochhaus, …) to confirm, and the rule set's Ampel | Confirm the Gebäudeklasse (its working folds under „Wie gerechnet?"; when the project raises an existing building's class, the card shows the Bestand's class as a muted tile beside the planned one and names the measured values that crossed a limit of the classification table), see which Richtlinien apply (chips, the reason in words on a peek, and above them the day they are read on: „Stand 14.11.2024 · aus der Einreichung“, or today when no filing day is known; no Übergangsbestimmung is recorded for any Land, so the line claims none), check what the agent found in one table (the most decisive rows up front, the rest folded by topic, each source peeking its page excerpt), take values one by one or all open at once, finish. Contradictions are decided in the Rückfragen; a quiet line points there while one is open | Built to the approved mockup: `steps/profile-step.tsx` over `profile/class-card.tsx`, `profile/rules-card.tsx`, `profile/findings-card.tsx`, `profile/source-peek.tsx`. Finishing an ongoing project goes at once (what is not confirmed stays a suggestion); finishing a past one asks first, since it closes the project |
+
+The Steckbrief also shows the project's mail address (KAN-82):
+`profile/mail-address-card.tsx` reads it through `GET /api/projects/[id]/inbound-mail-address`,
+copies it with one click and says in one line that mail sent there lands in the
+project's documents. It draws nothing while the address loads, when the project
+has none, or when the route refuses: the office has no inbound mail, or the
+reader may not review the project's mail (`requireMailReviewer`, the same check
+that places the tile on the overview). Rotating stays in the project settings.
 
 ## Rules for every step
 
