@@ -20,16 +20,14 @@ batch              bff/documents/document-versions.integration.spec.ts
 batch              bff/documents/list-page.integration.spec.ts
 batch              bff/documents/quarantine-listing.integration.spec.ts
 batch              bff/documents/visibility.integration.spec.ts
-batch              bff/documents/local-work-ownership.integration.spec.ts
-batch              bff/documents/dispatch-failure-race.integration.spec.ts
 batch              bff/upload-batches/upload-batches.integration.spec.ts
+batch              bff/documents/repository/reconcile.integration.spec.ts
 batch              bff/budgets/booked-generations.integration.spec.ts
 batch              bff/authz/folder-access.integration.spec.ts
 batch              bff/projects/collection-placement.integration.spec.ts
 batch              bff/projects/folder-visibility.integration.spec.ts
 batch              bff/documents/shelf-folders.integration.spec.ts
 batch              bff/documents/name-per-folder.integration.spec.ts
-batch              bff/documents/stuck-processing.integration.spec.ts
 batch              bff/documents/retry-policy.integration.spec.ts
 batch              bff/project-profile/profile-bindings.integration.spec.ts
 batch              bff/compliance/legal-hold.integration.spec.ts

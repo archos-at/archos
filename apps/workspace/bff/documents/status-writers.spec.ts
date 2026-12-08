@@ -5,10 +5,12 @@ import ts from 'typescript-api'
 import { describe, expect, it } from 'vitest'
 
 const STATUS_WRITERS: Record<string, string> = {
-  'bff/documents/repository/reconcile.ts#setDocumentReconciledStatus':
-    "A job's outcome, mirrored from the backend. Not the lifecycle: a compare-and-set on the status the read saw and the ingest job id, which tells a late report from a true one; a list of states cannot.",
+  'bff/documents/repository/reconcile.ts#applyFilesState':
+    "A state the file service told, mapped by `changeOf`. Not the lifecycle: the row's `files_revision` must be older than the told revision, under `FOR UPDATE`, so a push repeated or arriving late writes nothing; and `changeOf` drops a state about a file the row no longer names.",
   'bff/documents/repository/ingest-state.ts#markDocumentIngestFailed':
-    "`failed`, on the BFF's own word. From local work, not the lifecycle: `stillOwnedBy` (still `processing`, same bytes, same job), so work that lost the row fails nothing. From a dispatch, the lifecycle and `unchangedSinceDispatch` (the ingest job and the bytes the dispatch read), so a request that failed late fails no newer read. From a caller that has just read the row, the lifecycle: `statusAccepts('fail')`.",
+    "`failed`, on the BFF's own word. From its own background work (an IFC extraction), not the lifecycle: still `processing` with the same `bffJobId`, so work that lost the row fails nothing. From a caller that has just read the row (a declaration refused, the allowance spent), the lifecycle: `statusAccepts('fail')`.",
+  'bff/documents/repository/ingest-state.ts#markDocumentCancelled':
+    "`cancelled`, a person stops a read. Not the lifecycle: only a row still `pending` or `processing`; the declaration that follows tells the service to keep the file only.",
   'bff/documents/repository/mutations.ts#setDocumentIngestJob':
     "`pending` with the new job id, on the backend's 202. The lifecycle, `statusAccepts('dispatch')`, and `unchangedSinceDispatch` (the ingest job and the bytes the dispatch read), so a job the backend gave late does not replace a newer dispatch's.",
   'bff/documents/repository/mutations.ts#markDocumentProcessing':
@@ -32,10 +34,8 @@ const STATUS_WRITERS: Record<string, string> = {
 const MAY_WRITE_A_JOB_OUTCOME: Record<string, string> = {
   'bff/documents/repository/reconcile.ts': 'Defines it.',
   'bff/documents/repository.ts': "The repository's index re-exports it.",
-  'bff/documents/reconcile-status.ts':
-    'The reconcile: every read, both sweeps and the settle push arrive here, and its four passes write what the backend said.',
-  'bff/documents/reingest.ts':
-    "A person's re-read and stop: each has just asked the backend about this one row, writes that answer under the same compare-and-set, and runs `onDocumentsSettled` itself.",
+  'bff/files/changes.ts':
+    "`applyFilesStates`: the push, a declaration's answer and every reconcile arrive here, and it runs what follows a settled document.",
 }
 
 const ROOTS = ['app', 'bff', 'ui', 'shared', 'utils', 'workers', 'purger']
@@ -93,7 +93,7 @@ function scan(source: string, path: string): { writers: string[]; namesOutcomeWr
   const writers = new Set<string>()
   let namesOutcomeWriter = false
   const visit = (node: ts.Node) => {
-    if (ts.isIdentifier(node) && node.text === 'setDocumentReconciledStatus') namesOutcomeWriter = true
+    if (ts.isIdentifier(node) && node.text === 'applyFilesState') namesOutcomeWriter = true
     const target = ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) ? node.expression.expression : undefined
     const update = calls(node, 'set') && target && calls(target, 'update') && isTable(target.arguments[0])
     if (calls(node, 'insert') && isTable(node.arguments[0])) writers.add(`${path}#${enclosingFunction(node)}`)
@@ -115,16 +115,16 @@ describe('who may set documents.status', () => {
     expect(
       files.flatMap((file) => file.writers).sort(),
       'A function that sets `documents.status` and is not in STATUS_WRITERS, or an entry whose function is gone. ' +
-        "A job's outcome goes through `setDocumentReconciledStatus`; a new writer says here what guards its WHERE, " +
+        "A state of the file service goes through `applyFilesState`; a new writer says here what guards its WHERE, " +
         'and why that is not the list `./reading-lifecycle` declares if it is not.'
     ).toEqual(Object.keys(STATUS_WRITERS).sort())
   })
 
-  it("lets only the reconcile and a person's re-read or stop write a job's outcome", () => {
+  it('lets only applyFilesStates write what the file service told', () => {
     expect(
       files.filter((file) => file.namesOutcomeWriter).map((file) => file.path).sort(),
-      '`setDocumentReconciledStatus` named in a file MAY_WRITE_A_JOB_OUTCOME does not list. A path that learns a ' +
-        "job's outcome calls `reconcileDocumentStatuses`, which also runs what follows a settled document."
+      '`applyFilesState` named in a file MAY_WRITE_A_JOB_OUTCOME does not list. A path that learns a ' +
+        "document's state calls `applyFilesStates`, which also runs what follows a settled document."
     ).toEqual(Object.keys(MAY_WRITE_A_JOB_OUTCOME).sort())
   })
 

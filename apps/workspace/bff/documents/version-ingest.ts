@@ -5,6 +5,7 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import type { FilesAgentAuthorship, FilesPriority } from '../files-contract.generated'
 import { declareDocuments } from '../files/declaration'
 import { isNamespacedAgentDocument } from './agent-namespace'
+import type { DocumentStatus } from './document-status'
 import { findPublishedVersion } from './version-repository'
 
 export class AgentAuthoredDocumentNotIndexableError extends Error {
@@ -15,7 +16,7 @@ export class AgentAuthoredDocumentNotIndexableError extends Error {
 }
 
 export interface RedeclaredDocument {
-  status: 'queued' | 'failed'
+  status: Extract<DocumentStatus, 'pending' | 'failed'>
 }
 
 export async function ingestPublishedUpload(organizationId: string, document: Document, version: DocumentVersion): Promise<void> {
@@ -44,7 +45,7 @@ export async function redeclareDocument(
   priority: FilesPriority,
 ): Promise<RedeclaredDocument> {
   const [answered] = await declareDocuments(organizationId, [document.id], { readAgain: true, priority })
-  return { status: !answered || answered.state === 'failed' ? 'failed' : 'queued' }
+  return { status: !answered || answered.state === 'failed' ? 'failed' : 'pending' }
 }
 
 export async function redispatchPublishedVersion(
