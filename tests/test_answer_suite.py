@@ -684,7 +684,8 @@ def test_a_local_corpus_directory_is_stored_in_the_file_service_and_read_there(m
     assert suite_preflight.use_local_corpus(corpus) == 1
     assert service.declared_names == ["oib-rl_2_ausgabe_mai_2023.pdf"]
     service.settle()
-    assert suite_preflight._ingest_corpus(poll_seconds=0) is None
+    monkeypatch.setattr(suite_preflight.time, "sleep", lambda _seconds: service.settle())
+    assert suite_preflight._ingest_corpus(poll_seconds=0, timeout_seconds=5) is None
 
     row = corpus_store.get_file("oib-rl_2_ausgabe_mai_2023.pdf")
     assert row is not None and not row.needs_ingestion(oib_sync.CORPUS_ROUND)

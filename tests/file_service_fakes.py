@@ -57,6 +57,9 @@ class FakeFileService:
         if declared.name in self.refused_names:
             raise FileServiceRefusedError("the file service refused the call (422)", status=422, code="refused")
         before = self.documents.get(document_id)
+        self.declarations.append((organization_id, document_id, declared))
+        if before is not None and Declared(**before.model_dump(include=set(Declared.model_fields))) == declared:
+            return before
         document = Document(
             **declared.model_dump(),
             id=document_id,
@@ -66,7 +69,6 @@ class FakeFileService:
             state="queued",
         )
         self.documents[document_id] = document
-        self.declarations.append((organization_id, document_id, declared))
         return document
 
     def document(self, organization_id: str, document_id: str) -> Document | None:
