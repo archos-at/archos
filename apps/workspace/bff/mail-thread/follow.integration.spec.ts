@@ -198,13 +198,13 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
       VALUES (${ORG}, ${projectId}::uuid, ${address.token}, ${address.slug}, ${MEMBER_ID}) RETURNING id`)
     const markdown = '# Einreichplan\n'
     const { id: documentId } = await one<{ id: string }>(sql`
-      INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_hash, screened_hash)
-      VALUES (${ORG}, ${MEMBER_ID}, 'Einreichplan.md', ${`k/${STAMP}/${seed}/thread`}, ${`coll_follow_${STAMP}_${seed}`}, 'completed', 'project', ${projectId}::uuid,
+      INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_hash, screened_hash)
+      VALUES (${ORG}, ${MEMBER_ID}, 'Einreichplan.md', gen_random_uuid(), ${`coll_follow_${STAMP}_${seed}`}, 'completed', 'project', ${projectId}::uuid,
               ${createHash('sha256').update(markdown).digest('hex')}, ${createHash('sha256').update(markdown).digest('hex')})
       RETURNING id`)
     const version = await one<{ id: string }>(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${seed}/thread/v1`}, ${MEMBER_ID}, ${MEMBER_ID}, now()) RETURNING id`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${MEMBER_ID}, ${MEMBER_ID}, now()) RETURNING id`)
     const { id: threadId } = await one<{ id: string }>(sql`
       INSERT INTO mail_threads (organization_id, project_id, document_id, base_subject, participant_domains, locale, created_by, entry_count, rendered_bytes, last_entry_at)
       VALUES (${ORG}, ${projectId}::uuid, ${documentId}::uuid, 'einreichplan', '{buero-muster.at}', 'de', ${MEMBER_ID}, 1, ${markdown.length}, now() - interval '2 days')
@@ -662,20 +662,20 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
           if (!input.folderId) throw new Error('the follow half files an attachment only into an existing folder')
           ;[existing] = Array.from(
             await db.execute(sql`
-              INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-              SELECT ${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/a/${hash}`}, collection_name, 'completed', 'project',
+              INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+              SELECT ${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), collection_name, 'completed', 'project',
                      ${input.projectId}::uuid, ${input.folderId}::uuid
               FROM projects WHERE id = ${input.projectId}::uuid RETURNING id`),
           ) as Array<{ id: string }>
           await db.execute(sql`
-            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-            VALUES (${asWho.organizationId}, ${existing!.id}::uuid, ${input.projectId}::uuid, 0, 'superseded', ${`k/${STAMP}/a/${hash}/v0`}, ${asWho.userId}, ${asWho.userId}, now())`)
+            INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+            VALUES (${asWho.organizationId}, ${existing!.id}::uuid, ${input.projectId}::uuid, 0, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
         }
         await db.execute(sql`UPDATE documents SET content_hash = ${hash}, screened_hash = ${hash} WHERE id = ${existing.id}::uuid`)
         await db.execute(sql`
-          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
+          INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
           SELECT ${asWho.organizationId}, ${existing.id}::uuid, ${input.projectId}::uuid, max(version_number) + 1, 'superseded',
-                 ${`k/${STAMP}/v/${hash}`}, ${asWho.userId}, ${asWho.userId}, now()
+                 gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now()
           FROM document_versions WHERE document_id = ${existing.id}::uuid`)
         return { documentId: existing.id, jobId: 'job', status: 'pending', filename: input.file.name }
       })

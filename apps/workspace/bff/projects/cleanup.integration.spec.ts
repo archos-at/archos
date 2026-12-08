@@ -98,8 +98,8 @@ describe.skipIf(!url)('Ausmisten against Postgres', () => {
   async function insertDocument(filename: string, folderId: string | null, collection: string): Promise<string> {
     const rows = await inOrg(() =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
         RETURNING id
       `)
     )

@@ -43,6 +43,10 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
 
+vi.mock('@/lib/files/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/files/client')>()),
+  files: { forgetHome: vi.fn(async () => undefined) },
+}))
 vi.mock('@/lib/session-documents/repository', () => ({
   listSessionDocumentsForCleanup: vi.fn().mockResolvedValue([]),
   deleteSessionDocumentsByIds: vi.fn().mockResolvedValue(undefined),

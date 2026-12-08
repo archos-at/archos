@@ -467,7 +467,7 @@ When you select files, the UI shows each file's status in real time:
 3. **completed** — Ingestion finished successfully; the document is searchable
 4. **failed** — Ingestion encountered an error (hover the row for details)
 
-After upload, the `UploadOrchestrator` reads the ingestion job via `/api/v1/documents/{jobId}/status` until the job reaches a terminal state: at once when the shelf's live channel says a read settled, and once a minute otherwise. A chat's attachments have no such channel; their listing is re-read every 5 seconds for at most 420 attempts (~35 minutes), then once a minute. Running out of that budget, or a job the backend no longer knows, is not a failure: the rows keep reading „Wird gelesen“, a notice says reading continues in the background, and the workspace listing settles them when the documents finish. A file that is open in the preview asks `/api/documents/{id}/status` on its own and shows the summary, page count and tags as soon as indexing finishes.
+After upload, the `UploadOrchestrator` follows each row by its document id (`/api/documents/{id}/status`) until it settles: at once when the shelf's live channel says a read settled, and once a minute otherwise.
 
 On **page refresh**, the orchestrator resumes polling from persisted job state in localStorage, so in-progress uploads are not lost.
 
@@ -482,17 +482,17 @@ User uploads file
        │
        ▼
    ┌──────────┐
-   │ uploaded  │  File saved to SeaweedFS, DB row inserted
+   │ uploaded  │  File stored in the file service, DB row inserted
    └─────┬────┘
-         │ BFF calls POST /v1/ingest with presigned URL
+         │ The web app declares the document to the file service
          ▼
    ┌──────────┐
-   │ pending   │  Ingestion job created (status: 'pending')
+   │ pending   │  The service has it queued
    └─────┬────┘
-         │ Background thread processes file
+         │ The service reads the file
          ▼
    ┌──────────┐
-   │ ingesting │  Text extracted, chunked, embedded, stored in Qdrant
+   │processing │  Text read, screened, embedded, written to the search index
    └─────┬────┘
          │
     ┌────┴────┐
@@ -505,10 +505,10 @@ User uploads file
 ### Step-by-step
 
 1. **Upload** — `FileUploadZone` captures the file, the `useFileUpload` hook validates it against configured limits, then POSTs it as `multipart/form-data` to `/api/documents/upload` with `projectId` and `file`.
-2. **BFF upload route** — The Next.js API route generates a UUID `documentId`, stores the file in SeaweedFS at `org/{orgId}/project/{projId}/doc/{docId}/{filename}`, inserts a `documents` row in Drizzle (status: `uploaded`), generates a presigned GET URL, and calls the Python backend's `POST /v1/ingest` with that URL.
-3. **Python ingest route** — Downloads the file from the presigned URL via `httpx`, saves it to a tempfile, and submits it to the active ingestor via `submit_job()`.
-4. **Background ingestion** — the LlamaIndex backend extracts text (pdfplumber for PDFs and for the PDF rendition of a Word or presentation file; dedicated office extractors for spreadsheets, one chunk per sheet), optionally extracts tables (`pdfplumber`) and images (`pypdfium2`) with VLM captioning, chunks the content, generates embeddings via NVIDIA models, and stores the vectors in Qdrant.
-5. **Status polling** — The `UploadOrchestrator` polls the backend job through `/api/v1/documents/{jobId}/status`. Document lists and the open preview read `/api/documents/{id}/status`, which reconciles the `documents` row with the backend and returns its status together with the summary, page count, chunk count, content types and tags. Details: [Document ingestion, step 5](../technical-reference/document-ingestion.md#step-5-status-polling).
+2. **BFF upload route** — The Next.js API route stores the file in the file service (`apps/files`), inserts a `documents` row (status: `uploaded`) with the file's id, and declares the document to the service.
+3. **Reading** — The file service reads the file by its kind, screens the text against the office's policy, embeds the passages and writes them to the search index.
+4. **State** — The service tells the web app each change of state (`POST /api/internal/files/changed`), and the row's status follows: `pending`, `processing`, then `completed`, `failed` or `quarantined`.
+5. **Status in the browser** — The `UploadOrchestrator`, document lists and the open preview read `/api/documents/{id}/status`, which returns the status together with the summary, page count, passage count, content types and tags. Details: [Document ingestion, step 5](../technical-reference/document-ingestion.md#step-5-the-state-comes-back).
 6. **Searchable** — Once `status = 'completed'`, the document's chunks are queryable via the knowledge search function.
 
 ---

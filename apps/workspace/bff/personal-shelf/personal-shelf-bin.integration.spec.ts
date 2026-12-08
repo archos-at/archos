@@ -100,8 +100,8 @@ describe.skipIf(!url)('the Papierkorb of Meine Ablage against live Postgres (mig
   async function insertDocument(filename: string, folderId: string | null): Promise<string> {
     const [row] = await rows<{ id: string }>(
       OWNER,
-      sql`INSERT INTO documents (organization_id, scope, owner_user_id, created_by, filename, storage_key, collection_name, status, folder_id)
-          VALUES (${ORG}, 'personal', ${OWNER}, ${OWNER}, ${filename}, ${`k/${filename}`}, ${COLLECTION}, 'completed', ${folderId}::uuid)
+      sql`INSERT INTO documents (organization_id, scope, owner_user_id, created_by, filename, file_id, collection_name, status, folder_id)
+          VALUES (${ORG}, 'personal', ${OWNER}, ${OWNER}, ${filename}, gen_random_uuid(), ${COLLECTION}, 'completed', ${folderId}::uuid)
           RETURNING id`
     )
     return String(row.id)

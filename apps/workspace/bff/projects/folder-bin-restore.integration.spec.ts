@@ -141,8 +141,8 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
     it("counts a colleague's held upload only for the people who may see it (ADR-0086)", async () => {
       await inOrg(() =>
         db.execute(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${ORG}, 'user_colleague', 'Lohnzettel.pdf', 'k/Lohnzettel.pdf', ${COLLECTION}, 'processing', 'project', ${projectId}::uuid, ${folder.admin}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${ORG}, 'user_colleague', 'Lohnzettel.pdf', gen_random_uuid(), ${COLLECTION}, 'processing', 'project', ${projectId}::uuid, ${folder.admin}::uuid)
         `)
       )
       await bin.moveFolderToBin(gf, { shelf: projectShelf(projectId), folderId: folder.admin })

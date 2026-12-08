@@ -93,8 +93,8 @@ async function insertDocument(filename: string, folderId: string | null): Promis
   const [id] = ids(
     await inOrg(() =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, folder_id)
-        VALUES (${ORG}, ${USER}, ${filename}, ${`k/${filename}`}, ${COLLECTION}, 'completed', 'office_shelf', ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, folder_id)
+        VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${COLLECTION}, 'completed', 'office_shelf', ${folderId}::uuid)
         RETURNING id`)
     )
   )

@@ -36,8 +36,8 @@ describe.skipIf(!url)('site photos on marks against Postgres', () => {
   const first = (rows: unknown): string => (rows as { rows?: { id: string }[] }).rows?.[0]?.id ?? (rows as { id: string }[])[0].id
   const insertDocument = (name: string, contentType: string) =>
     as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-                     VALUES (${ORG}, ${ANNA}, ${name}, ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${ids.project}::uuid, ${contentType}) RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+                     VALUES (${ORG}, ${ANNA}, ${name}, gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid, ${contentType}) RETURNING id`)
     ).then(first)
   const insertMark = (number: number) =>
     as(ORG, () =>

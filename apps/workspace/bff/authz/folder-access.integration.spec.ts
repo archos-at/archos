@@ -65,9 +65,9 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
         VALUES
-          (${ORG}, ${USER}, ${filename}, ${`k/${filename}`}, ${collection}, 'completed', 'project',
+          (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project',
            ${projectId}::uuid, ${folderId}::uuid)
       `)
     )
@@ -254,9 +254,9 @@ describe.skipIf(!url)('IFC models and restricted folders against Postgres', () =
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
           VALUES
-            (${IFC_ORG}, ${USER}, ${filename}, ${`k/${filename}`}, 'proj_ifc', 'completed', 'project',
+            (${IFC_ORG}, ${USER}, ${filename}, gen_random_uuid(), 'proj_ifc', 'completed', 'project',
              ${projectId}::uuid, ${folderId}::uuid)
           RETURNING id
         `)

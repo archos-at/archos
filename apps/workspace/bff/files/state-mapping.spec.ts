@@ -3,12 +3,18 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Document } from '@/lib/db/schema/documents'
+import type { FilesDocument } from '@/lib/files-contract.generated'
 import { CURRENT_INGEST_READER_VERSION } from '@/lib/documents/retry-policy'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { FILE_ID, filesDocument, held, searchable } from './files-document.fixtures'
 import { changeOf, failureMessageOf } from './state-mapping'
 
 const JUDGED = `sha256:${'cd'.repeat(32)}`
+const SCREENED: FilesDocument['reading'] = {
+  priority: 'normal',
+  facts: { filed_mail: false },
+  screening: { check: 'policy', content_terms: ['Lohnzettel'], detectors: [] },
+}
 
 function declared(overrides: Partial<Document> = {}, metadata: Record<string, unknown> = {}): Document {
   return makeDocument({
@@ -25,7 +31,7 @@ describe('changeOf', () => {
   })
 
   it('completes a searchable document with the screening outcome and the hash the declaration judged', () => {
-    const change = changeOf(declared(), filesDocument('doc-1', searchable({ screened: 'partial' }), { round: 2 }))
+    const change = changeOf(declared(), filesDocument('doc-1', searchable({ screened: 'partial' }), { round: 2, reading: SCREENED }))
 
     expect(change).toMatchObject({
       status: 'completed',
@@ -37,6 +43,39 @@ describe('changeOf', () => {
     })
     expect(change?.metadata).toMatchObject({ filesRead: { file: FILE_ID, round: 2 } })
     expect(change?.metadata).not.toHaveProperty('bffJobId')
+  })
+
+  it('writes no outcome for a reading declared with the screening off, so the outcome on the row stays', () => {
+    const change = changeOf(declared(), filesDocument('doc-1', searchable({ screened: 'unchecked' })))
+
+    expect(change).toMatchObject({ status: 'completed', screenedHash: JUDGED, judged: { judgedHash: JUDGED, passed: true } })
+    expect(change).not.toHaveProperty('screeningOutcome')
+  })
+
+  it('keeps a held document held when it is read again with the screening off: no verdict lifts a hold', () => {
+    const change = changeOf(declared({ screeningOutcome: 'quarantined' }), filesDocument('doc-1', searchable({ screened: 'unchecked' })))
+
+    expect(change).toMatchObject({ status: 'completed', judged: { judgedHash: JUDGED, passed: false } })
+    expect(change).not.toHaveProperty('screeningOutcome')
+  })
+
+  it.each([{ state: 'queued' }, { state: 'reading' }, searchable({ screened: 'clean' }), { state: 'failed', reason: 'crashed' }] as const)(
+    'leaves a quarantined row where it is when the service says $state: a release or a re-screen moves it first',
+    (state) => {
+      const quarantined = declared({ status: 'quarantined', screeningOutcome: 'quarantined' })
+
+      expect(changeOf(quarantined, filesDocument('doc-1', state, { reading: SCREENED }))).toBeNull()
+      expect(changeOf(quarantined, filesDocument('doc-1', held()))).toMatchObject({ status: 'quarantined' })
+    },
+  )
+
+  it('lifts a hold when a screened reading passes', () => {
+    const change = changeOf(
+      declared({ screeningOutcome: 'quarantined' }),
+      filesDocument('doc-1', searchable({ screened: 'clean' }), { reading: SCREENED }),
+    )
+
+    expect(change).toMatchObject({ status: 'completed', screeningOutcome: 'clean', judged: { judgedHash: JUDGED, passed: true } })
   })
 
   it('holds a document the screening stopped, as quarantined with its verdict', () => {

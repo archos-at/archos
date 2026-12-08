@@ -69,12 +69,12 @@ describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
                      VALUES (${ORG}, 'Aside', ${ANNA}, ${`c_${randomUUID()}`}) RETURNING id`)
     ).then(first)
     ids.doc = await as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${ids.project}::uuid) RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid) RETURNING id`)
     ).then(first)
     ids.version = await as(ORG, () =>
-      db.execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by)
-                     VALUES (${ORG}, ${ids.doc}::uuid, ${ids.project}::uuid, 1, 'draft', ${`k/${randomUUID()}`}, ${ANNA}) RETURNING id`)
+      db.execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by)
+                     VALUES (${ORG}, ${ids.doc}::uuid, ${ids.project}::uuid, 1, 'draft', gen_random_uuid(), ${ANNA}) RETURNING id`)
     ).then(first)
   })
 

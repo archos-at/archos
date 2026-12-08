@@ -301,11 +301,10 @@ export const documents = pgTable('documents', {
   // (migration 0048); only a move that keeps both documents rewrites it.
   filename: text('filename').notNull(),
   displayName: text('display_name'),
-  storageKey: text('storage_key').notNull(),
-  // NULL = the deployment's shared bucket (SEAWEED_BUCKET). Recorded rather than
-  // derived from the organization id, which is what makes per-organization
-  // buckets reversible — see ADR-0043 and migration 0033.
-  storageBucket: text('storage_bucket'),
+  // The file the file service holds for this document (migration 0308).
+  fileId: uuid('file_id').notNull(),
+  // The revision of the last state the file service told about this row.
+  filesRevision: bigint('files_revision', { mode: 'number' }).notNull().default(0),
   collectionName: text('collection_name').notNull(),
   fileSize: integer('file_size'),
   contentType: text('content_type'),
@@ -354,16 +353,18 @@ export const documents = pgTable('documents', {
 | `authored_by_ref_kind` | `text` | | **Migration `0066`**: what kind of identifier `authored_by_ref` holds — `agent_run` (a backend async job id in the `agent_host` job store) or `answer_artifact` (one artifact inside one chat answer). `NULL` for everything a person uploaded. Derived from `authored_by_producer` by the one filing path (`GENERATED_DOCUMENT_PRODUCER_REF_KINDS`), never chosen at a call site, so a producer and the kind of identity it files under cannot disagree. No CHECK on the value, so a further kind is a TypeScript change — the `authored_by`/`scope` arrangement. It is ALSO the WorkOS audit target type on `document.generated`, so a kind added to `AUTHORED_REF_KINDS` owes an entry in `lib/audit/schemas.mjs` — without it WorkOS rejects the event, and because that emit throws, the rejection unfiles the document rather than losing a log line. Backfilled from the producer by `0066`, which refuses to run rather than guess a kind for a producer it does not know. |
 | `filename` | `text` | NOT NULL | Original filename — the document's IDENTITY, not its label. It addresses the SeaweedFS object and, as `(collection_name, filename)`, every chunk the retrieval index holds for the document, so it is written at upload and never updated. A document the agent wrote whose versions may be **published** carries the namespace `piloti/<document id>/<name>` from creation (ADR-0054, `lib/documents/agent-namespace.ts`), so a model-chosen title cannot collide with a person's upload; the OBJECT key is built from the bare name and stays flat, and the ingest dispatch states this column as `file_name` rather than letting the backend derive it from the key. |
 | `display_name` | `text` | | **Migration `0048`**: what a reader sees, once somebody has renamed the document. `NULL` = never renamed → show `filename`, which is what every earlier row means (no backfill). Resolve the pair with `documentDisplayName` (`lib/documents/display-name`) rather than reading the column directly. Written by `PATCH /api/documents/{id}`, which also mirrors the value onto the backend metadata store's `display_title` so citation chips follow the rename without a re-ingestion. Renaming `filename` instead would orphan the document's chunks — the migration spells out why. |
-| `storage_key` | `text` | NOT NULL | Object storage key |
-| `storage_bucket` | `text` | | **ADR-0043** (migration `0033`): the S3 bucket holding this document's bytes. `NULL` means the deployment's shared bucket (`SEAWEED_BUCKET`), which is what every row written before per-organization buckets existed means — and the meaning is fixed, so no backfill is needed or wanted. Recorded rather than derived from `organization_id`: deriving it would make `SEAWEED_PER_ORG_BUCKETS` a cutover, where flipping it makes every earlier object unreachable. `resolveDocumentBucket` in `lib/storage/bucket` is the one place that turns it back into a name. |
+| `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it; the web app holds no object key. |
+| `files_revision` | `bigint` | NOT NULL, DEFAULT `0` | **Migration `0308`**: the `revision` of the last state the file service told about this row. A state is applied only when its revision is larger (`applyFilesState`, `lib/documents/repository/reconcile.ts`), so a late or repeated push changes nothing. |
+| `storage_key` | `text` | nullable since `0308` | Where the bytes of a row of before the switch sat in the object store; no longer written or read by the web app. Dropped by the migration that makes `file_id` NOT NULL. |
+| `storage_bucket` | `text` | | **ADR-0043** (migration `0033`): the S3 bucket of a row of before the switch; `NULL` meant the deployment's shared bucket. No longer written or read by the web app; dropped with `storage_key`. |
 | `collection_name` | `text` | NOT NULL | The retrieval collection holding the document's chunks. For a project document it is the project's `collection_name`, **or, under a restricted folder, that folder's own collection** `<project collection>_r<12 hex of the folder id>` (ADR-0087). Which one is a function of the folder tree: `lib/projects/collection-placement.ts` moves rows when the tree changes: it re-points the row and declares the document to the file service with the new scope, which moves what it already read. |
 | `file_size` | `integer` | | Size in bytes |
 | `content_type` | `text` | | MIME type |
-| `status` | `text` | NOT NULL, DEFAULT `'uploaded'`, CHECK `documents_status_known` | **Migration `0135`** (ADR-0104): one of `uploaded` (bytes here, nothing dispatched), `pending` (an ingest job is queued), `processing` (the BFF works on it locally: IFC, Office rendition, placement re-read), `completed` (read; citable), `failed`, `quarantined` (the content check holds it, ADR-0086), `stored` (bytes here and deliberately not read: an agent document nobody published, an archived document), `cancelled` (a person stopped the read before it finished; **migration `0153`** widened the CHECK to add it). TERMINAL: `completed`, `failed`, `quarantined`, `stored`, `uploaded`, `cancelled`; `stored` and `cancelled` must stay out of the in-flight set the reconcile polls, and a `cancelled` row is re-checked for a short window in case its job finalized in the same instant as the stop (`reconcile-status.ts`). Open `text` until 0135, which rewrote the legacy spellings (`ready`, `ingested`, `success`, `processed` → `completed`; `error` → `failed`). Vocabulary: `lib/documents/document-status.ts` — `DOCUMENT_STATUSES` |
+| `status` | `text` | NOT NULL, DEFAULT `'uploaded'`, CHECK `documents_status_known` | **Migration `0135`** (ADR-0104): one of `uploaded` (bytes here, the file service has not answered yet), `pending` (the file service has it queued or waiting), `processing` (the file service is reading it, or the BFF works on it locally: the extraction of an IFC model), `completed` (read; citable), `failed`, `quarantined` (the content check holds it, ADR-0086), `stored` (bytes here and deliberately not read: an agent document nobody published, an archived document), `cancelled` (a person stopped the read before it finished; **migration `0153`** widened the CHECK to add it). TERMINAL: `completed`, `failed`, `quarantined`, `stored`, `uploaded`, `cancelled`; `stored` and `cancelled` must stay out of the in-flight set the sweep of unsettled documents asks about (`lib/documents/stale-pending.ts`). Open `text` until 0135, which rewrote the legacy spellings (`ready`, `ingested`, `success`, `processed` → `completed`; `error` → `failed`). Vocabulary: `lib/documents/document-status.ts` — `DOCUMENT_STATUSES` |
 | `error_message` | `text` | | Error details if status is `failed`. A `quarantined` row still carries the job's legacy `quarantined:{json}` text for one release; nothing reads it but `quarantineVerdictOf`, and only where `quarantine` is NULL |
-| `quarantine` | `jsonb` | CHECK `documents_quarantine_shape_check` (NULL, or an object with a `reasons` array), CHECK `documents_quarantine_held_check` (NULL unless `status = 'quarantined'`) | **Migration `0148`, ADR-0113**: why the content check held the row, as the ingest job's typed verdict (`{reasons:[{kind, term?, count, pages, pages_truncated?, sample?}], checked, omitted?, after_transcription?}`; kinds kept as the job wrote them). Written by `setDocumentReconciledStatus` with the `quarantined` status, cleared by `markScreeningReleased`. Read through `quarantineVerdictOf` (`lib/upload-screening/quarantine.ts`), and shown only to whoever may see the held row. The migration backfilled it row by row from `error_message`; a row whose message did not parse stays NULL and is read from the message. The down drops it (lossless for older builds, which read `error_message`) |
-| `metadata` | `jsonb` | | Internal to the BFF, never sent to a browser. `ingestJobId` and `ingestContentHash` (the dispatch's job and the digest of the bytes it reads, `setDocumentIngestJob`, which rewrites the object), `filingChoice` (`{documentType?, revisionOfId?}`: what the person filing those bytes chose, the Fassung as the older document's id, recorded by the same dispatch so a reviewer's release of a held file sends it again after re-resolving the id; `lib/documents/filing-choice.ts`), `bffJobId` (a job at `processing`, below) |
-| `screening_outcome` | `text` | CHECK `NULL` or `clean`/`partial`/`unchecked`/`quarantined`/`released` | **Migration `0109`, ADR-0086**: what the local content screening found before the first model call. `NULL` = not screened (a row older than the column, or one replaced since: a replacement resets it). `partial` = some pages had no text layer and were checked by name only; `unchecked` = no text could be read locally at all; `quarantined` = a term or detector matched and nothing went to a model. Written by reconciliation from the ingest job's `file_details[].screening`. |
+| `quarantine` | `jsonb` | CHECK `documents_quarantine_shape_check` (NULL, or an object with a `reasons` array), CHECK `documents_quarantine_held_check` (NULL unless `status = 'quarantined'`) | **Migration `0148`, ADR-0113**: why the content check held the row, as the ingest job's typed verdict (`{reasons:[{kind, term?, count, pages, pages_truncated?, sample?}], checked, omitted?, after_transcription?}`; kinds kept as the job wrote them). Written by `applyFilesState` with the `quarantined` status, from the verdict of the file service's `held` state (`storedVerdictOf`, `lib/files/state-mapping.ts`); cleared by `markScreeningReleased`. Read through `quarantineVerdictOf` (`lib/upload-screening/quarantine.ts`), and shown only to whoever may see the held row. The migration backfilled it row by row from `error_message`; a row whose message did not parse stays NULL and is read from the message. The down drops it (lossless for older builds, which read `error_message`) |
+| `metadata` | `jsonb` | | Internal to the BFF, never sent to a browser. `filesFile`, `filesRound` and `ingestContentHash` (the file, the round and the digest the last declaration to the file service named, written by `stampDeclarations` before the declaration is sent; a state told about another file is ignored), `filesRead` (`{file, round}` of the last reading that made the row `completed`, so a move or rename of a read document keeps it `completed`), `filingChoice` (`{documentType?, revisionOfId?}`: what the person filing those bytes chose, the Fassung as the older document's id, kept so a reviewer's release of a held file declares it again after re-resolving the id; `lib/documents/filing-choice.ts`), `bffJobId` (a job at `processing`, below) |
+| `screening_outcome` | `text` | CHECK `NULL` or `clean`/`partial`/`unchecked`/`quarantined`/`released` | **Migration `0109`, ADR-0086**: what the local content screening found before the first model call. `NULL` = not screened (a row older than the column, or one replaced since: a replacement resets it). `partial` = some pages had no text layer and were checked by name only; `unchecked` = no text could be read locally at all; `quarantined` = a term or detector matched and nothing went to a model. Written by `applyFilesState` from the file service's state: `quarantined` for a `held` state, the reported result for a `searchable` state of a screened reading. A reading declared with the screening off writes none, so a held document stays held. |
 | `screened_hash` | `text` | | **Migration `0123`, ADR-0086**: the `content_hash` of the bytes `screening_outcome` judged (or, with screening off, the completed read covered). Recorded by the dispatch beside its job id (`metadata.ingestContentHash`), written by reconciliation with the verdict and by a release. A person's upload passes the hold only while it equals `content_hash`, so bytes swapped in after a verdict are held until their own screen. Backfilled to `content_hash` for every person's upload; NULL for the agent's documents, which are never held. |
 | `screening_released_hash` / `screening_released_by` / `screening_released_at` | `text` / `text` / `timestamptz` | all three or none (CHECK) | **Migration `0109`**: a reviewer released a quarantined document. The release names the BYTES (`content_hash` at the time), so a replacement under the same id is screened again instead of riding the old release. |
 | `upload_batch_id` | `uuid` | partial index | **Migration `0110`**: the upload gesture this row arrived in (`upload_batches.id`). Recorded only when the batch is the uploader's own, open one for this shelf; anything else is ignored rather than refused. No FK: a batch is history, and pruning it must not touch documents. |
@@ -417,9 +418,9 @@ threw the previous bytes away. That was versioning without the history. Now:
 | a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
 
 `documents.published_version_id` points at the live version and the item's
-`storage_key` / `storage_bucket` / `file_size` / `content_type` / `content_hash`
-mirror it, which is what makes every existing reader — preview, download,
-thumbnail, ingest, the quota ledger — work unchanged.
+`file_id` / `file_size` / `content_type` / `content_hash` mirror it, which is
+what makes every reader of the item (preview, download, thumbnail, declaration)
+work without asking for the version.
 
 **Columns:** `id`, `organization_id`, `document_id` + `project_id` (composite FK
 to `documents (id, project_id)`, the `documents_folder_id_project_id_fkey`
@@ -428,8 +429,9 @@ SIMPLE skips the check — and cascades nothing — which is why migration `0094
 adds the plain `document_versions_document_id_fkey`, `document_id → documents
 (id) ON DELETE CASCADE`, holding on every shelf; a 23503 on either key is an
 upload recording its version for a document deleted first,
-`DocumentDeletedError`, a 409), `version_number`, `state`, `storage_key`,
-`storage_bucket`, `content_type`, `file_size`, `content_hash`,
+`DocumentDeletedError`, a 409), `version_number`, `state`, `file_id`
+(migration `0308`; `storage_key` and `storage_bucket` stay nullable for rows of
+before the switch), `content_type`, `file_size`, `content_hash`,
 `submitted_by`/`_at`, `reviewed_by`/`_at`, `approved_by`/`_at`,
 `published_by`/`_at`, `review_comment`, `created_by`,
 `origin_conversation_id` (migration `0084`), `submitted_by_actor` (migration
@@ -533,27 +535,25 @@ against the organization's storage quota, because they exist. A per-organization
 retention policy is a later row on a later table.
 
 **Replacing a draft's bytes (`PUT …/content`):** the swap is `UPDATE … WHERE
-state = $read AND storage_key = $read AND content_hash = $read` (`IS NULL` for a
+state = $read AND file_id = $read AND content_hash = $read` (`IS NULL` for a
 row with no digest), not `state` alone. `update` goes draft → draft, so a state
 guard let two writers holding the same `If-Match` both win. The new bytes are
-written FIRST, under a fresh `v<n>/<write id>/` key nobody else is aiming at;
-the loser's object is deleted, and the draft's previous object is deleted once
-neither the item nor any version names it (a fresh fork's key is the published
-version's, and stays). The swap, the item mirror (when the version IS the
+stored FIRST, as a new file nobody else is aiming at; the loser's file is
+forgotten, and the draft's previous file is forgotten once neither the item nor
+any version names it (a fresh fork's file is the published version's, and
+stays). The swap, the item mirror (when the version IS the
 item's bytes) and that orphan check are one transaction
 (`swapVersionContent`).
 
-**And the ledger says so.** That sentence was a claim the code did not honour
-for a while: usage summed `documents.file_size` alone, which is the LIVE bytes,
-so every superseded version and every written-to draft was invisible to the
-quota it was supposed to be charged against. `lib/storage/repository.ts` now adds
-`versionOverheadBytes` — every `document_versions` row whose `storage_key` is not
-its item's `storage_key` — to `sumStorageBytes`, to the per-scope breakdown, and
-to both admitting transactions, so the ceiling and the number a reader is shown
-measure the same thing. The predicate compares KEYS rather than ids on purpose:
-a draft forked from the published version deliberately shares that version's
-object until its content is replaced, and two rows over one object are one
-charge.
+**And the ledger says so.** The bytes an organization is charged for are the
+file service's count (`files.usage`, `lib/storage/repository.ts`), which counts
+every file it holds: the live bytes, every superseded version and every draft.
+A draft forked from the published version names that version's file until its
+content is replaced, and two rows over one file are one charge. The number of
+documents per shelf beside those bytes comes from
+`organization_documents_by_scope()` (migration `0311`), a definer function that
+returns totals and no rows, so a colleague's personal shelf is counted and never
+read (ADR-0193).
 
 **What each admission charges.** A re-upload (`replaceDocumentWithinQuota`)
 charges the FULL new size against the whole organization's usage: the replaced
@@ -1601,7 +1601,7 @@ exists. The audit trail holds the event under its own retention.
 | `id` | `uuid` | PK, `gen_random_uuid()` | The event's idempotency key, `document.quarantined:<id>` |
 | `organization_id` | `text` | NOT NULL | RLS: `organization_id = current_org()` |
 | `document_id` | `uuid` | NOT NULL | No FK: a reviewer may delete the file before the decision reaches the trail. The retention, not the document, ends the row |
-| `job_id` | `text` | UNIQUE with `document_id` (`document_quarantine_decisions_dispatch_key`) | The ingest job whose gate decided: one dispatch, one decision. NULL only when the row carried no job (the backend's file list said quarantined). A row that carries a job takes a failure only from that job, never from the file list, whose failed entry under the name may be an earlier dispatch's (`attributableFailure`, `apps/workspace/bff/documents/reconcile-status/ingest-resolution.ts`) |
+| `job_id` | `text` | UNIQUE with `document_id` (`document_quarantine_decisions_dispatch_key`) | What decided: `files:<revision>` for a `held` state of the file service, the revision being the one the state was told with, so a state told twice records one decision (`applyFilesState`, `apps/workspace/bff/documents/repository/reconcile.ts`). Rows of before the switch carry the ingest job's id, or NULL where the row carried no job |
 | `decided_at` | `timestamptz` | NOT NULL, `now()` | The event's `occurredAt` |
 | `scope` | `text` | NOT NULL, CHECK `project`/`office_shelf`/`session` | |
 | `project_id` | `uuid` | | CHECK `(scope = 'project') = (project_id IS NOT NULL)` |

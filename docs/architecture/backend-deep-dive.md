@@ -864,9 +864,7 @@ document summary:
    heuristic, so a drawing that is pure linework plus a stamped watermark does
    not read as "has text". Each line's font size and weight are kept
    (`line_styles`): a tenant PDF is chunked on its own headings
-   (`section_chunking`), an OIB Richtlinie on its Punkte (`clause_chunking`);
-   the table of chunk locators is in
-   [`document-ingestion.md`](../technical-reference/document-ingestion.md#_run_ingestionjob_id-file_paths-collection_name-config).
+   (`section_chunking`), an OIB Richtlinie on its Punkte (`clause_chunking`).
 2. **Tables** — `_extract_tables_from_pdf` (pdfplumber), gated on
    `extract_tables`; each table is indexed as row groups that repeat its header.
 3. **Embedded raster images** — `_extract_images_from_pdf` (pypdfium2 image

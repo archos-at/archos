@@ -71,8 +71,8 @@ export async function seedDocument(organizationId: string, filename: string): Pr
   const rows = await platform<{ id: string }>(
     'seed a BIM fixture document',
     sql`
-      INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status)
-      VALUES (${organizationId}, 'seed', ${filename}, ${`seed/${filename}`}, 'seed', 'completed')
+      INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status)
+      VALUES (${organizationId}, 'seed', ${filename}, gen_random_uuid(), 'seed', 'completed')
       RETURNING id
     `
   )

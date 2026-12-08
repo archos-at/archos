@@ -68,8 +68,6 @@ const version = {
   state: 'in_review' as const,
   contentType: 'text/markdown',
   contentHash: 'hash-3',
-  storageKey: 'org/o1/project/p1/doc/d1/v3/befund.md',
-  storageBucket: null,
   fileSize: 42,
 }
 

@@ -54,7 +54,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/declare-repository.ts#listOrganizationsWithDocuments':
     'Which organizations keep a document at all, so the scheduled reconcile declares each one. Organization ids only, to a job.',
   'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
-  'lib/storage/repository.ts#countDocumentsByScope': 'How many documents an organization keeps on each shelf, beside the bytes the file service counts. Numbers only.',
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
@@ -87,8 +86,14 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
     'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
-  'lib/bim/model-bounds.ts#boundsRead|bimModels':
-    "Whether a model's element boxes are stored, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag, no fact.",
+  'lib/bim/model-bounds.ts#boundsState|bimModels':
+    "Whether a model's element boxes are stored and which file holds its source, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag and a file id, no fact.",
+  'lib/bim/extraction-repository.ts#startBimModel|bimModels':
+    'Inside the extraction job: the files the earlier run of this document left, locked so the new run replaces them. File ids to the job, nothing to a person.',
+  'lib/bim/extraction-repository.ts#modelSourceFile|bimModels':
+    'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
+  'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
+    'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':

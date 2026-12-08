@@ -1,4 +1,5 @@
 import 'server-only'
+import { announceIngestStarted } from '../analytics/ingest-events'
 import { isBcfFilename, isIfcFilename } from '../bim/types'
 import { heldAmong, copyMarkForIngest } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
@@ -205,17 +206,23 @@ export async function declareDocuments(
     }))
   )
 
-  await stampDeclarations(
+  const attempts = await stampDeclarations(
     organizationId,
     planned.map((plan) => ({
       documentId: plan.row.document.id,
       metadata: { [DECLARED_FILE_KEY]: plan.file, [DECLARED_ROUND_KEY]: plan.round, [DECLARED_HASH_KEY]: plan.judgedHash },
+      reads: reading.includes(plan),
     }))
   )
 
   const answered: FilesDocument[] = []
   for (let start = 0; start < declared.length; start += DECLARED_AT_ONCE) {
     answered.push(...(await sent(organizationId, declared.slice(start, start + DECLARED_AT_ONCE))))
+  }
+  const taken = new Set(answered.map((document) => document.id))
+  for (const plan of reading) {
+    const { id, filename } = plan.row.document
+    if (taken.has(id)) announceIngestStarted(organizationId, { documentId: id, filename, attempt: attempts.get(id) ?? null, round: plan.round })
   }
   await applyFilesStates(organizationId, answered, 'read')
   return answered

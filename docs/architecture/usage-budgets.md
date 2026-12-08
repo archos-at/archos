@@ -276,8 +276,8 @@ reading documents in is paid from an allowance of its own:
   back to its token amount, or the default. 0 stops new readings. Every office
   is run with a monthly limit (product decision, KAN-53, 2026-11-18); the code
   still reads a missing token limit, with no amount set, as "no ceiling".
-- **Enforced at the start of a job, never inside one**: `dispatchIngest`
-  refuses to start a new ingestion once the allowance is spent and fails the
+- **Enforced at the start of a read, never inside one**: `declareDocuments`
+  (`apps/workspace/bff/files/declaration.ts`) declares no new read once the allowance is spent and fails the
   row with `INGEST_ALLOWANCE_SPENT_MESSAGE` (the file stays stored; "read
   again" works after the limit is raised). A running job always finishes, and the
   check runs per document before that upload's spend lands, so one batch

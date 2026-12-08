@@ -115,7 +115,6 @@ vi.mock('./access', async (importOriginal) => {
 
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countDrawingPages } from '@/lib/sheets/service'
-import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
@@ -147,7 +146,6 @@ import { deleteDocument, renameDocument, updateDocumentTags } from './document-e
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 import { reingestFailedOrgDocuments, runReingestFailedSlice, REINGEST_SLICE_DOCUMENTS } from './ingest-recovery'
 import { reindexProject, runReindexSlice, REINDEX_SLICE_DOCUMENTS } from './reindex'
-import { reingestDocument } from './reingest'
 import { fetchGroupedSemanticHits, joinHitsToFiles } from './semantic-search'
 import { deleteOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { encodeDocumentLevelCursor } from './list-cursor'

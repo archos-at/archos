@@ -106,7 +106,6 @@ env:
   MINIO_SECRET_KEY: the retired in-cluster MinIO, read by the storage migration script
   SECRET_KEY: a constant's name in the storage migration script, not a variable
   ENCRYPTION_KEY: Langfuse's encryption key, in the cluster
-  FILING_CHOICE_METADATA_KEY: a constant's name, not a variable
   HATCHET_CLIENT_TOKEN: the token of our own Hatchet
   HATCHET_TOKEN_SECRET: the secret of our own Hatchet
   INBOUND_MAIL_SIGNING_KEY: signs mail between the Cloudflare Worker and our BFF (cloudflare.yaml)

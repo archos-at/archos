@@ -253,8 +253,8 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       const upload = inOrg(() =>
         db.transaction(async (tx) => {
           const rows = await tx.execute<{ id: string }>(sql`
-            INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-            VALUES (${ORG}, ${USER}, 'Spät.pdf', 'k/spaet', ${COLLECTION}, 'completed', 'project', ${projectId}::uuid, ${folder.officeShelf}::uuid)
+            INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+            VALUES (${ORG}, ${USER}, 'Spät.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project', ${projectId}::uuid, ${folder.officeShelf}::uuid)
             RETURNING id`)
           insertedId = ids(rows)[0]
           await gate

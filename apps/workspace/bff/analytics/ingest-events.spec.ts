@@ -252,14 +252,14 @@ describe('a failed ingest', () => {
 })
 
 describe('announceIngestStarted', () => {
-  it('sends the start with the document, job, extension and attempt, never the name', () => {
-    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, jobId: 'job-1' })
+  it('sends the start with the document, round, extension and attempt, never the name', () => {
+    announceIngestStarted('org-1', { documentId: 'doc-1', filename: 'Plan Meier.PDF', attempt: 1, round: 2 })
 
     expect(captureServer).toHaveBeenCalledWith({
       event: 'document_ingest_started',
       distinctId: null,
       organizationId: 'org-1',
-      properties: { document_id: 'doc-1', job_id: 'job-1', file_type: 'pdf', attempt: 1 },
+      properties: { document_id: 'doc-1', round: 2, file_type: 'pdf', attempt: 1 },
     })
   })
 })

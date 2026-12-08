@@ -367,13 +367,13 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
       const [row] = Array.from(
         await db.execute(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/upload`}, ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
           RETURNING id`)
       ) as Array<{ id: string }>
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/upload/v1`}, ${asWho.userId}, ${asWho.userId}, now())`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
       return { documentId: row!.id, jobId: 'job', status: 'pending', filename: input.file.name }
     })
 

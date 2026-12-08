@@ -40,13 +40,13 @@ describe.skipIf(!url)('plan checks against Postgres', () => {
     ).then(first)
   const insertDocument = (projectId: string, name: string) =>
     as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-                     VALUES (${ORG}, ${ANNA}, ${name}, ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${projectId}::uuid) RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+                     VALUES (${ORG}, ${ANNA}, ${name}, gen_random_uuid(), 'c', 'completed', 'project', ${projectId}::uuid) RETURNING id`)
     ).then(first)
   const insertVersion = (documentId: string, projectId: string) =>
     as(ORG, () =>
-      db.execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by)
-                     VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'draft', ${`k/${randomUUID()}`}, ${ANNA}) RETURNING id`)
+      db.execute(sql`INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by)
+                     VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'draft', gen_random_uuid(), ${ANNA}) RETURNING id`)
     ).then(first)
 
   const newCheck = (over: Partial<Parameters<typeof repo.insertPlanCheck>[0]> = {}) =>

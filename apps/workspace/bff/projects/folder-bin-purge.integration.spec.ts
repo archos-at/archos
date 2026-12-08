@@ -255,9 +255,9 @@ describe.skipIf(!url)('the Papierkorb against live Postgres (migration 0115)', (
       const [report] = ids(
         await inOrg(() =>
           db.execute<{ id: string }>(sql`
-            INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+            INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
                                    authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind)
-            VALUES (${ORG}, ${USER}, 'piloti/bericht.pdf', 'k/bericht', ${COLLECTION}, 'completed', 'project', ${projectId}::uuid,
+            VALUES (${ORG}, ${USER}, 'piloti/bericht.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project', ${projectId}::uuid,
                     'agent', 'report', ${message.cites}, 'answer_artifact')
             RETURNING id`)
         )

@@ -170,8 +170,7 @@ apart, author, institution, supervision, location, strategies, process steps,
 watermark (quarantined), the **title block** (Plankopf: `document_number`,
 `revision` as printed, `revision_date` as ISO, `scale`, `title`; every field `null`
 when not legible, none guessed; added in v5 and stored per document as
-`revision_facts`, see
-[`document-ingestion.md`](../technical-reference/document-ingestion.md#title-block-facts-plankopf)),
+`revision_facts`),
 and a free-text summary kept alongside the structured data.
 
 The vocabulary is not in the schema. `space`, `circulation`, `envelope`,
