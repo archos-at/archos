@@ -141,6 +141,22 @@ async def test_a_ruling_gets_its_verdict_in_the_masthead_and_the_kind_from_code(
     assert meta["verdict"]["reference"] == {"document": "OIB-Richtlinie 2", "section": "Punkt 3.1"}
 
 
+async def test_a_ruling_whose_lookups_found_nothing_ships_without_its_verdict_instead_of_failing(monkeypatch):
+    from langchain_core.messages import ToolMessage
+
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "HWB"}}])
+    turn = [search, ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")]
+
+    settled = await settle(RULING + "Ihre Checkliste nennt einen HWB unter 25 kWh/m²a.", SourceRegistry(), turn=turn)
+
+    assert settled.kind == "walkthrough" and settled.final.lookup_found_nothing
+    assert "verdict" not in (settled.final.answer_meta or {})
+    assert "HWB unter 25 kWh/m²a" in settled.content
+
+
 async def test_a_landed_patch_still_reports_the_fake_citation_the_first_pass_removed():
     passage = (
         "Vorher steht ein Satz über Geländer. Die lichte Durchgangshöhe von Treppen muss mindestens 2,10 m "

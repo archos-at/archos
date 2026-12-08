@@ -50,6 +50,7 @@ from agent.core.answer_pipeline import _renumbered
 from agent.core.answer_pipeline import _verified_grounding
 from agent.core.answer_pipeline import answer_index
 from agent.core.answer_pipeline import this_turn
+from agent.core.answer_pipeline import without_unsourced_verdict
 from agent.core.answer_shape import drop_restated_mindmaps
 from agent.core.deep.middleware.grounding import is_measured
 from agent.core.deep.middleware.grounding import with_full_results
@@ -151,8 +152,10 @@ async def settle_answer(
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
     sources = registry.all_sources()
+    found_nothing = _lookup_found_nothing(sources, turn, tools)
+    meta = without_unsourced_verdict(read.meta) if found_nothing else read.meta
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
-    dialect = _held_to_dialect(grounding.content, read.meta)
+    dialect = _held_to_dialect(grounding.content, meta)
     sanitized = sanitize_report(dialect.text)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
@@ -181,17 +184,17 @@ async def settle_answer(
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
         source_lookup_attempted=_source_lookup_attempted(turn),
-        answer_meta=_gated(read.meta, content, registry),
+        answer_meta=_gated(meta, content, registry),
         cited=cited,
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
-        lookup_found_nothing=_lookup_found_nothing(read.meta, sources, turn, tools),
+        lookup_found_nothing=found_nothing,
         skills_applied=skills_read([call for m in turn for call in getattr(m, "tool_calls", None) or ()]),
     )
     kept = read.header + with_card_fences(content, read.cards)
     evidence = asdict(evidence_for(answered, context))
-    return Settled(content, kept, final, str(read.meta.kind), evidence, read.unread)
+    return Settled(content, kept, final, str(meta.kind), evidence, read.unread)
 
 
 async def read_settled_input(text: str, turn: Sequence[Any]) -> Read:

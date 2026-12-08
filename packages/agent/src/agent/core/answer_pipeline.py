@@ -269,13 +269,17 @@ def _held_to_dialect(content: str, meta: AnswerMeta | None) -> DialectResult:
     return dialect
 
 
-def _lookup_found_nothing(
-    meta: AnswerMeta | None, sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]
-) -> bool:
+def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], tools: Sequence[BaseTool]) -> bool:
     if any(not is_look_place(source) for source in sources):
         return False
-    ruling = meta is not None and meta.kind == "ruling"
-    return _require_retrieval(_passage_lookup_attempted(turn), tools, ruling=ruling)
+    return _require_retrieval(_passage_lookup_attempted(turn), tools)
+
+
+def without_unsourced_verdict(meta: AnswerMeta) -> AnswerMeta:
+    if meta.kind != "ruling":
+        return meta
+    logger.info("A ruling whose lookups found nothing ships as a walkthrough, without its verdict")
+    return meta.model_copy(update={"kind": "walkthrough", "verdict": None})
 
 
 async def _verified_grounding(

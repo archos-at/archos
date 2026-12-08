@@ -14,6 +14,8 @@ from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.tools.workspace import cards
 from agent.tools.workspace import register as workspace
+from agent.tools.workspace.signed_links import WITHHELD_LINK
+from agent.tools.workspace.signed_links import structure_without_signed_links
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -172,6 +174,22 @@ async def test_a_read_returns_the_servers_text_unchanged(server, registry) -> No
     text = await workspace.run_call("project-list", {})
 
     assert text.split("\n\nFull result (", 1)[0] == '{"projects": []}'
+
+
+async def test_a_signed_download_link_never_reaches_the_model(server, registry) -> None:
+    signed = (
+        "https://s3.example.test/bucket/doc/Checkliste.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+        "&X-Amz-Credential=grid%2F20261208&X-Amz-Expires=3600&X-Amz-Signature=77402e6cbda3e6e6"
+    )
+    body = json.dumps({"url": signed, "name": "Checkliste.pdf"})
+    server.append(structured_answer({"url": signed}, body))
+
+    text = await workspace.run_call("document-preview-get", {"params": {"id": "d1"}})
+
+    assert "X-Amz" not in text and "s3.example.test" not in text
+    assert "Checkliste.pdf" in text and "name the document by its file name" in text
+    kept = structure_without_signed_links({"files": [{"url": signed, "size": 3}]})
+    assert kept == {"files": [{"url": WITHHELD_LINK, "size": 3}]}
 
 
 async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is_told(server) -> None:

@@ -39,6 +39,8 @@ from .cards import emit_revision_compare_card
 from .cards import proposal_from
 from .client import WorkspaceError
 from .client import call_tool_result
+from .signed_links import structure_without_signed_links
+from .signed_links import without_signed_links
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +168,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
         return RATE_LIMITED
     if step == "call":
+        text, observed["signed_links_withheld"] = without_signed_links(text)
         text = _show_proposal(result.structured, arguments, text, observed)
         if arguments.get("name") == REVISION_COMPARE_OPERATION:
             number = emit_revision_compare_card(result.structured, arguments.get("input"))
@@ -203,7 +206,7 @@ async def _hand_over_read(result: Any, arguments: dict[str, Any], outcome: dict[
             tool="workspace",
             operation=operation,
             about=WORKSPACE_ABOUT.get(operation, operation),
-            content=structured,
+            content=structure_without_signed_links(structured),
             provenance="As the workspace answered the operation for the signed-in person; nothing was computed.",
         )
     )
