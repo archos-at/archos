@@ -546,8 +546,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
     const cause = await rejectionCause(() =>
       withTenant({ organizationId: ORG_A }, () =>
         db.execute(
-          sql`insert into conversations (id, organization_id, created_by, project_id)
-              values (${'conv_cross_' + ORG_A}, ${ORG_A}, 'u', ${projectOfB.id})`
+          sql`insert into conversations (id, organization_id, created_by, project_id, visibility)
+              values (${'conv_cross_' + ORG_A}, ${ORG_A}, 'u', ${projectOfB.id}, 'project')`
         )
       )
     )
@@ -567,8 +567,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
         ...(await db.execute(sql`select id from projects where organization_id = ${ORG_A}`)),
       ]
       await db.execute(
-        sql`insert into conversations (id, organization_id, created_by, project_id)
-            values (${conversationId}, ${ORG_A}, 'u', ${own.id})`
+        sql`insert into conversations (id, organization_id, created_by, project_id, visibility)
+            values (${conversationId}, ${ORG_A}, 'u', ${own.id}, 'project')`
       )
     })
 
@@ -602,8 +602,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
         ...(await db.execute(sql`select id from projects where organization_id = ${ORG_A}`)),
       ]
       await db.execute(
-        sql`insert into conversations (id, organization_id, created_by, project_id)
-            values (${conversationId}, ${ORG_A}, 'u', ${project.id})`
+        sql`insert into conversations (id, organization_id, created_by, project_id, visibility)
+            values (${conversationId}, ${ORG_A}, 'u', ${project.id}, 'project')`
       )
       await db.execute(
         sql`insert into messages (conversation_id, role, content)
@@ -746,8 +746,8 @@ describe.skipIf(!url)('tenant isolation against live Postgres', () => {
       const conversationId = `conv_folder_${ORG_A}`
       await withTenant({ organizationId: ORG_A }, () =>
         db.execute(
-          sql`insert into conversations (id, organization_id, created_by, project_id)
-              values (${conversationId}, ${ORG_A}, 'u', ${projectA})`,
+          sql`insert into conversations (id, organization_id, created_by, project_id, visibility)
+              values (${conversationId}, ${ORG_A}, 'u', ${projectA}, 'project')`,
         ),
       )
       const cause = await rejectionCause(() =>

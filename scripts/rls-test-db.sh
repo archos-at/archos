@@ -5172,12 +5172,12 @@ echo "==> 0304 viewpoints, BCF import columns, their CHECKs and their down migra
 
 echo "==> verifying the 0308 private project chat policy and its down migration on ppc_0308"
 migrate_until ppc_0308 0308_private_project_chat_owner_only
-PPC0308="SELECT (SELECT (qual LIKE '%visibility <> %private%')::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'conversations') || ':' || (pg_get_functiondef('personal_conversation_hidden(text)'::regprocedure) LIKE '%visibility = ''private''%')::text"
-check_in ppc_0308 "$PPC0308" "true:true" "0308 holds a private chat in a project to its people, on conversations and every table that asks personal_conversation_hidden"
+PPC0308="SELECT (SELECT (qual LIKE '%visibility <> %private%')::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'conversations') || ':' || (pg_get_functiondef('personal_conversation_hidden(text)'::regprocedure) LIKE '%visibility = ''private''%')::text || ':' || (SELECT prosecdef::text FROM pg_proc WHERE oid = 'legal_hold_blocks(text, text, text)'::regprocedure)"
+check_in ppc_0308 "$PPC0308" "true:true:true" "0308 holds a private chat in a project to its people, on conversations and every table that asks personal_conversation_hidden, and a legal hold reads past it"
 apply_in ppc_0308 0308_private_project_chat_owner_only.down.sql
-check_in ppc_0308 "$PPC0308" "false:false" "0308 down gives a private project chat back to the organization"
+check_in ppc_0308 "$PPC0308" "false:false:false" "0308 down gives a private project chat back to the organization and the legal hold to its caller"
 check_in ppc_0308 "SELECT (qual LIKE '%current_system_reader%')::text FROM pg_policies WHERE schemaname = 'public' AND tablename = 'conversations'" "true" "0308 down keeps 0269's hold on a chat without a project"
 apply_in ppc_0308 0308_private_project_chat_owner_only.sql
 apply_in ppc_0308 0308_private_project_chat_owner_only.sql   # up twice: idempotent
-check_in ppc_0308 "$PPC0308" "true:true" "0308 applies again after its down, twice"
+check_in ppc_0308 "$PPC0308" "true:true:true" "0308 applies again after its down, twice"
 echo "==> 0308 private project chat policy and its down migration verified"

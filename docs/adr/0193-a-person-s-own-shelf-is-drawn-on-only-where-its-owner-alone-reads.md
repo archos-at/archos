@@ -163,6 +163,8 @@ it follows.
   answers drawn on it), a member leaving a project and a project deleted
   (`collaboration-cleanup`, which voids the requests and inbox items of its
   chats). The agent's proposal from a chat runs as the asker.
+* A legal hold covers a private chat whoever asks: `legal_hold_blocks` reads
+  past the policies within the organization it is asked about.
 * What leaves the database past this policy is the platform's: the platform
   role, a chat turn's trace in Langfuse (its question and answer, for 30 days)
   and a voted answer in the platform's answer feedback.

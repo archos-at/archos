@@ -118,7 +118,13 @@ request `withSystemReader` keeps the person; an action that person was
 authorized for and that must reach every chat of a project, not only theirs,
 runs as its reader in place of them with `withSystemReaderInsteadOfPerson`,
 after the authorization (purging a folder from the bin now, a member leaving a
-project, deleting a project; 0308). A child table asks
+project, deleting a project; 0308).
+
+A legal hold is asked of `legal_hold_blocks`, which reads past these policies
+(SECURITY DEFINER) within the organization it is asked about, and refuses a
+tenant context that asks about another. A hold has to fail closed whoever asks:
+run as its caller, it answered „not held“ for a private chat the caller cannot
+read (0308). A child table asks
 `personal_conversation_hidden(conversation_id)` or `personal_document_hidden(document_id)`,
 SECURITY DEFINER functions that read past the parent's policy.
 

@@ -66,8 +66,8 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
           (${OTHER_PROJECT}, ${ORG}, 'Free', ${USER}, ${'proj_' + OTHER_PROJECT})
       `)
       await db.execute(sql`
-        insert into conversations (id, organization_id, created_by, project_id)
-        values (${CHAT}, ${ORG}, ${USER}, ${PROJECT})
+        insert into conversations (id, organization_id, created_by, project_id, visibility)
+        values (${CHAT}, ${ORG}, ${USER}, ${PROJECT}, 'private')
       `)
       await db.execute(sql`
         insert into documents (id, organization_id, project_id, scope, conversation_id, filename, storage_key, collection_name, created_by) values
@@ -158,6 +158,30 @@ describe.skipIf(!url)('legal holds against live Postgres (migration 0093)', () =
     await inOrg(() => db.execute(sql`update legal_holds set released_at = now() where organization_id = ${ORG}`))
     expect(await covered('document', OTHER_DOC)).toBe(false)
     expect(await covered('conversation', CHAT)).toBe(false)
+  })
+
+  it('covers a private chat in a project for whoever asks, a colleague who cannot read it too (0308)', async () => {
+    const asColleague = <T>(fn: () => PromiseLike<T>) => withTenant({ organizationId: ORG, userId: COLLEAGUE }, fn)
+    expect([...(await asColleague(() => db.execute(sql`select id from conversations where id = ${CHAT}`)))]).toEqual([])
+
+    await hold('project', PROJECT)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'conversation', CHAT))).toBe(true)
+
+    await withPlatformAccess('test: clear holds', () => db.execute(sql`delete from legal_holds where organization_id = ${ORG}`))
+    await hold('user', USER)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'project', PROJECT))).toBe(true)
+    expect(await asColleague(() => isCoveredByActiveHold(ORG, 'conversation', CHAT))).toBe(true)
+  })
+
+  it('refuses a tenant that asks about another organization’s holds', async () => {
+    await hold('organization', ORG)
+    const refusal = await withTenant({ organizationId: OTHER_ORG, userId: USER }, () =>
+      db.execute(sql`select legal_hold_blocks('organization', ${ORG}, ${ORG}) as held`),
+    ).then(
+      () => null,
+      (error: unknown) => rootCause(error),
+    )
+    expect(refusal?.message).toMatch(/a legal hold of .* is asked from/)
   })
 
   it("never lets another organization's hold cover this one's rows", async () => {
