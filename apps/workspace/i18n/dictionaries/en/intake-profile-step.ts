@@ -38,6 +38,10 @@ export const intakeProfileStep = {
     inputs: 'Worked out from',
     suggestedMark: 'suggestion',
     buildings: 'Show the class of',
+    shift: {
+      from: 'Up from GK {value} of the existing building',
+      crossed: '{input} {existing} → {planned}, limit {limit}',
+    },
     reason: {
       escapeLevel: 'Escape level {value}',
       storeysAboveGround: '{value} storeys above ground',

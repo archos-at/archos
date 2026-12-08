@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { ArrowRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SectionLabel } from '@/components/ui/section-label'
@@ -75,15 +75,28 @@ export function ClassCard({ derivations, buildings, onAnswer }: ClassCardProps):
   )
 }
 
-function ClassTile({ value, highRise = false }: { value: number | null; highRise?: boolean }): JSX.Element {
+function ClassTile({
+  value,
+  highRise = false,
+  existing = false,
+}: {
+  value: number | null
+  highRise?: boolean
+  existing?: boolean
+}): JSX.Element {
   const t = useTranslations(intakeProfileStepCopy)
   const known = value !== null || highRise
   return (
     <div
       aria-hidden
+      data-testid={existing ? 'profile-class-existing-tile' : undefined}
       className={cn(
         'flex size-[72px] shrink-0 flex-col items-center justify-center rounded-2xl md:size-[84px]',
-        known ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground border-border border border-dashed',
+        existing
+          ? 'bg-muted text-muted-foreground border-border border'
+          : known
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted text-muted-foreground border-border border border-dashed',
       )}
     >
       {!highRise && <span className="text-[11px] tracking-[0.06em] opacity-70">{t('class.eyebrow')}</span>}
@@ -94,8 +107,25 @@ function ClassTile({ value, highRise = false }: { value: number | null; highRise
   )
 }
 
+function raisedFrom(derivation: DerivationReview): number | null {
+  return derivation.shift?.existing.value ?? null
+}
+
 function useReason(derivation: DerivationReview): string {
   const t = useTranslations(intakeProfileStepCopy)
+  const crossed = raisedFrom(derivation) === null ? [] : (derivation.shift?.crossed ?? [])
+  if (crossed.length > 0) {
+    return crossed
+      .map(({ key, existing, planned, limit }) =>
+        t('class.shift.crossed', {
+          input: shortLabel(keyLabel(key)),
+          existing: displayValue(key, existing),
+          planned: displayValue(key, planned),
+          limit: displayValue(key, limit),
+        }),
+      )
+      .join(' · ')
+  }
   if (derivation.highRise) return t('class.highRiseReason')
   if (derivation.value === null) {
     if (derivation.missing.length === 0) return t('class.none')
@@ -127,11 +157,25 @@ function ClassResult({
       : t('class.title', { value: derivation.value })
   const unconfirmed = derivation.inputs.filter((input) => input.suggested).length
   const missingAsked = derivation.value === null && !derivation.highRise && derivation.missing.length > 0
+  const existingClass = raisedFrom(derivation)
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} data-testid={`profile-class-${derivation.buildingId}`}>
-      <div className="flex items-center gap-4 md:gap-5">
-        <ClassTile value={derivation.value} highRise={derivation.highRise} />
+      <div
+        className={cn(
+          'flex gap-4 md:gap-5',
+          existingClass === null ? 'items-center' : 'flex-col items-start sm:flex-row sm:items-center',
+        )}
+      >
+        {existingClass === null ? (
+          <ClassTile value={derivation.value} highRise={derivation.highRise} />
+        ) : (
+          <div className="flex shrink-0 items-center gap-1.5" data-testid="profile-class-shift">
+            <ClassTile value={existingClass} existing />
+            <ArrowRight className="text-muted-foreground size-4" aria-hidden />
+            <ClassTile value={derivation.value} highRise={derivation.highRise} />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <p className="text-base font-medium" data-testid="profile-class-title">
@@ -139,6 +183,11 @@ function ClassResult({
             </p>
             {switcher}
           </div>
+          {existingClass !== null && (
+            <p className="text-muted-foreground mt-1 text-[13px] leading-snug" data-testid="profile-class-from">
+              {t('class.shift.from', { value: existingClass })}
+            </p>
+          )}
           <p className="text-muted-foreground mt-1 text-[13px] leading-snug" data-testid="profile-class-reason">
             {reason}
           </p>

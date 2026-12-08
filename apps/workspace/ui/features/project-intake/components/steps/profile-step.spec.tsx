@@ -3,6 +3,7 @@ import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  PROFILE_CLASS_SHIFT,
   PROFILE_CONFIRMED,
   PROFILE_HIGH_RISE,
   PROFILE_NOT_ENTITLED,
@@ -173,6 +174,23 @@ describe('ProfileStep', () => {
       setup(PROFILE_HIGH_RISE)
       expect(screen.getByTestId('profile-class-title')).toHaveTextContent('High-rise')
       expect(screen.getByTestId('profile-class-reason')).toHaveTextContent('OIB-RL 2.3 applies')
+    })
+
+    it('shows the existing building’s class beside the planned one, and which values crossed which limit', () => {
+      setup(PROFILE_CLASS_SHIFT)
+      const card = within(screen.getByTestId('profile-class'))
+      expect(card.getByTestId('profile-class-existing-tile')).toHaveTextContent('GK3')
+      expect(card.getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse 4')
+      expect(card.getByTestId('profile-class-from')).toHaveTextContent('Up from GK 3 of the existing building')
+      const reason = card.getByTestId('profile-class-reason')
+      expect(reason).toHaveTextContent('3 → 4, limit 3')
+      expect(reason).toHaveTextContent('Fluchtniveau 6,4 m → 9,2 m, limit 7 m')
+    })
+
+    it('keeps one tile when the class does not rise', () => {
+      setup(PROFILE_REVIEW)
+      expect(screen.queryByTestId('profile-class-existing-tile')).toBeNull()
+      expect(screen.queryByTestId('profile-class-from')).toBeNull()
     })
   })
 
