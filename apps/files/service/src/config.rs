@@ -13,6 +13,7 @@ use std::time::Duration;
 const DEFAULT_LISTEN: &str = "0.0.0.0:8700";
 const DEFAULT_REGION: &str = "us-east-1";
 const DEFAULT_AT_ONCE: usize = 8;
+const DEFAULT_DB_CONNECTIONS: usize = 5;
 const DEFAULT_MAX_BYTES: u64 = 1 << 30;
 const DEFAULT_LEASE_SECONDS: u64 = 30;
 
@@ -23,6 +24,7 @@ pub struct Config {
     pub token: String,
     pub bucket: Bucket,
     pub at_once: usize,
+    pub db_connections: u32,
     pub pages_at_once: usize,
     pub max_bytes: u64,
     pub lease: Duration,
@@ -146,6 +148,7 @@ impl Config {
             said.parse().ok().filter(|calls| *calls > 0).ok_or_else(|| wrong.push(format!("{name} is not a positive number: {said}")))
         };
         let calls_at_once = (calls("FILES_MODEL_CALLS_AT_ONCE", DEFAULT_CALLS_AT_ONCE), calls("FILES_MODEL_CALLS_PER_KEY", DEFAULT_CALLS_PER_KEY));
+        let db_connections = calls("FILES_DB_CONNECTIONS", DEFAULT_DB_CONNECTIONS);
         let listen = listen.parse().map_err(|_| wrong.push(format!("FILES_LISTEN is not an address: {listen}")));
         let at_once = at_once.parse().map_err(|_| wrong.push(format!("FILES_AT_ONCE is not a number: {at_once}")));
         let max_bytes = max_bytes.parse().map_err(|_| wrong.push(format!("FILES_MAX_BYTES is not a number: {max_bytes}")));
@@ -153,7 +156,7 @@ impl Config {
             lease.parse().ok().filter(|seconds| *seconds > 0).ok_or_else(|| wrong.push(format!("FILES_LEASE_SECONDS is not a positive number: {lease}")));
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
-        let (Ok(all), Ok(per_key)) = calls_at_once else { return Err(ConfigError(wrong)) };
+        let ((Ok(all), Ok(per_key)), Ok(db_connections)) = (calls_at_once, db_connections) else { return Err(ConfigError(wrong)) };
         match (listen, at_once, pages_at_once, max_bytes, lease, patience, office_shards, replication, public_endpoint) {
             (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(patience), Ok(office_shards), Ok(replication), Some(public_endpoint))
                 if wrong.is_empty() =>
@@ -164,6 +167,7 @@ impl Config {
                     token,
                     bucket,
                     at_once,
+                    db_connections: db_connections as u32,
                     pages_at_once,
                     max_bytes,
                     lease: Duration::from_secs(lease),

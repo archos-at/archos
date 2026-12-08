@@ -540,6 +540,16 @@
         "memory": "128Mi"
       }
     },
+    "4d147ac951c858c4": {
+      "limits": {
+        "cpu": "2",
+        "memory": "2Gi"
+      },
+      "requests": {
+        "cpu": "500m",
+        "memory": "512Mi"
+      }
+    },
     "264d93e1b07ff711": {
       "limits": {
         "cpu": "1",
@@ -671,6 +681,16 @@
       }
     },
     "448e15dfa96a87a8": {
+      "limits": {
+        "cpu": "500m",
+        "memory": "512Mi"
+      },
+      "requests": {
+        "cpu": "50m",
+        "memory": "128Mi"
+      }
+    },
+    "5a614ca5b96e7d02": {
       "limits": {
         "cpu": "500m",
         "memory": "512Mi"

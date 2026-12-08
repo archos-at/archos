@@ -29,7 +29,7 @@ describe("Langfuse's API credentials, with the tier deployed", () => {
   const envs: Record<string, EnvVar[]> = {};
 
   beforeAll(async () => {
-    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig(), "grid-oib:filesEnabled": "true" });
+    pulumi.runtime.setAllConfig({ ...baseStackConfig(), ...langfuseStackConfig() });
     const { loadConfig } = await import("../config");
     const { frontendEnv, purgerEnv } = await import("./config");
     const { bffJobsEnv } = await import("./bff-jobs-env");

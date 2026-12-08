@@ -258,6 +258,22 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "adopt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "adopt_bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {

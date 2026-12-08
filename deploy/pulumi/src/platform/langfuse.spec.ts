@@ -348,7 +348,7 @@ describe("with the Langfuse tier enabled", () => {
       ]);
     });
 
-    it("names the purger and bff-jobs as the only API callers, on the web port", async () => {
+    it("names the purger, bff-jobs and the file service as the only API callers, on the web port", async () => {
       const spec = (await resolve(
         find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-workers-to-langfuse").inputs.spec,
       )) as any;
@@ -356,7 +356,7 @@ describe("with the Langfuse tier enabled", () => {
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
       expect(
         (spec.ingress[0].from as any[]).map((f) => f.podSelector.matchLabels["app.kubernetes.io/name"]).sort(),
-      ).toEqual(["bff-jobs", "purger"]);
+      ).toEqual(["bff-jobs", "files", "purger"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
   });

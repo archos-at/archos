@@ -72,7 +72,7 @@ export function installNetworkPolicies(
             ...(cfg.gotenberg.enabled ? [GOTENBERG.name] : []),
             ...(cfg.codeRunner.enabled ? [CODE_RUNNER.name] : []),
             ...(cfg.browserRenderer.enabled ? [BROWSER_RENDERER.name] : []),
-            ...(cfg.files.enabled ? [FILES.name] : []),
+            FILES.name,
             ...(cfg.malwareScan.enabled ? [CLAMAV.name] : []),
             PUBLIC_SOURCE_FETCHER.name,
             QDRANT.name,
@@ -175,7 +175,7 @@ export function installNetworkPolicies(
         policyTypes: ["Ingress"],
         ingress: [
           {
-            from: ["purger", "bff-jobs", ...(cfg.files.enabled ? [FILES.name] : [])].map((name) => ({
+            from: ["purger", "bff-jobs", FILES.name].map((name) => ({
               podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
             })),
             ports: [{ protocol: "TCP", port: PORT.langfuseWeb }],
@@ -240,7 +240,7 @@ export function installNetworkPolicies(
             from: [
               { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
               { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
-              ...(cfg.files.enabled ? [{ podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } } }] : []),
+              { podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } } },
               ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
             ],
             ports: [{ protocol: "TCP", port: PORT.gotenberg }],
@@ -289,20 +289,18 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  const files = cfg.files.enabled
-    ? mk("files-callers-only", {
-        podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
-        policyTypes: ["Ingress"],
-        ingress: [
-          {
-            from: FILES.callers.map((name) => ({
-              podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
-            })),
-            ports: [{ protocol: "TCP", port: FILES.port }],
-          },
-        ],
-      })
-    : undefined;
+  const files = mk("files-callers-only", {
+    podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
+    policyTypes: ["Ingress"],
+    ingress: [
+      {
+        from: FILES.callers.map((name) => ({
+          podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+        })),
+        ports: [{ protocol: "TCP", port: FILES.port }],
+      },
+    ],
+  });
 
   const kedaOperator = [{ ...nsLabel(KEDA_NAMESPACE), podSelector: { matchLabels: { ...KEDA_OPERATOR_LABEL } } }];
 

@@ -626,6 +626,8 @@ services:
       - APP_DATABASE_URL=${APP_DATABASE_URL:-${GRID_APP_DATABASE_URL:-postgresql://app_rw:${APP_RUNTIME_PASSWORD:-grid_app_rw_dev}@pgbouncer:5432/app}}
       # Shared service token for the internal memory endpoint (must match chat)
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
+      # Every byte an office stores, and every reading of it, goes through the file service.
+      - FILES_URL=${FILES_URL:-http://files:8700}
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
       # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
@@ -882,14 +884,8 @@ services:
       # the BFF, which owns its steps.
       - FRONTEND_INTERNAL_URL=${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
-      - SEAWEED_ENDPOINT=http://seaweedfs:8333
-      - SEAWEED_PUBLIC_ENDPOINT=${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      - SEAWEED_ACCESS_KEY=${SEAWEED_ACCESS_KEY:-seaweedadmin}
-      - SEAWEED_SECRET_KEY=${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_BUCKET=grid-documents
-      # No per-organization bucket variables here on purpose: the purge reads
-      # the buckets its documents recorded rather than deriving them, so it
-      # needs neither the naming rule nor the feature flag (ADR-0043).
+      # A purged project's and chat's files are forgotten by the file service.
+      - FILES_URL=${FILES_URL:-http://files:8700}
       - WORKOS_API_KEY=${WORKOS_API_KEY}
       - PURGER_POLL_INTERVAL_MS=${PURGER_POLL_INTERVAL_MS:-60000}
     networks:
@@ -1038,7 +1034,6 @@ services:
     image: ${FILES_IMAGE:-files:local}
     build:
       context: ../../apps/files
-    profiles: [files]
     environment:
       FILES_DATABASE_URL: ${APP_MIGRATION_DATABASE_URL:-postgresql://agent:aiq_dev@postgres:5432/app}  # pragma: allowlist secret (local compose default, the POSTGRES_PASSWORD below)
       INTERNAL_API_TOKEN: *internal-api-token
@@ -1054,6 +1049,7 @@ services:
       FILES_MODEL_CALLS_AT_ONCE: ${FILES_MODEL_CALLS_AT_ONCE:-64}
       FILES_MODEL_CALLS_PER_KEY: ${FILES_MODEL_CALLS_PER_KEY:-32}
       FILES_PATIENCE: ${FILES_PATIENCE:-1}
+      FILES_DB_CONNECTIONS: ${FILES_DB_CONNECTIONS:-5}
       QDRANT_URL: *qdrant-url
       QDRANT_GRPC_URL: http://qdrant:6334
       QDRANT_API_KEY: *qdrant-api-key

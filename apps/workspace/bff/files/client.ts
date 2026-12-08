@@ -156,6 +156,24 @@ export const files = {
     return read(filesFileSchema, ask(organizationId, 'upload', { params: { id }, query: copy }))
   },
 
+  async adopt(
+    organizationId: string,
+    id: string,
+    adopted: { key: string; bucket: string | null; home: string; contentType: string },
+  ): Promise<boolean> {
+    const bytes = { body: '', contentType: adopted.contentType, length: 0 }
+    const query = { home: adopted.home, adopt: adopted.key, adopt_bucket: adopted.bucket ?? undefined }
+    try {
+      await ask(organizationId, 'upload', { params: { id }, query, bytes })
+      return true
+    } catch (error) {
+      if (!(error instanceof FilesRefusal)) throw error
+      if (error.refused.error === 'already_stored') return true
+      if (error.refused.error === 'no_such_file') return false
+      throw error
+    }
+  },
+
   file(organizationId: string, id: string): Promise<FilesFile | null> {
     return orNone(read(filesFileSchema, ask(organizationId, 'file', { params: { id } })), 'no_such_file')
   },

@@ -232,7 +232,7 @@ release_databases
 #    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
 #    skips without a Hatchet engine.
 QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
-SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source files-adoption"
 app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
 clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
 for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done

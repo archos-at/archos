@@ -67,7 +67,7 @@ repository_of() {
 
 optional() {
   case "$1" in
-    cms|code-runner|browser-renderer|files) return 0 ;;
+    cms|code-runner|browser-renderer) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -84,7 +84,6 @@ config_key() {
     cms) printf 'cms%s' "$2" ;;
     code-runner) printf 'codeRunner%s' "$2" ;;
     browser-renderer) printf 'browserRenderer%s' "$2" ;;
-    files) printf 'files%s' "$2" ;;
   esac
 }
 

@@ -205,7 +205,7 @@ export function chatEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w),
     ...codeRunnerEnv(w.codeRunnerUrl),
-    ...filesUrlEnv(w.cfg),
+    ...filesUrlEnv(),
     { name: "PROCESS_ROLE", value: "chat" },
   ];
 }
@@ -213,7 +213,7 @@ export function chatEnv(w: AppWiring): EnvVar[] {
 export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
-    ...filesUrlEnv(w.cfg),
+    ...filesUrlEnv(),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -222,7 +222,7 @@ export function workerEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "grid-agent-worker", "research"),
     ...codeRunnerEnv(w.codeRunnerUrl),
-    ...filesUrlEnv(w.cfg),
+    ...filesUrlEnv(),
     { name: "PROCESS_ROLE", value: "worker" },
     { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
   ];
@@ -257,6 +257,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "FRONTEND_REPLICAS", value: String(cfg.frontend.minReplicas) },
     sref("APP_DATABASE_URL"),
     sref("INTERNAL_API_TOKEN"),
+    ...filesUrlEnv(),
     sref("ADMIN_TOKEN"),
     sref("CORPUS_EXPORT_TOKEN"),
     sref("INBOUND_MAIL_SIGNING_KEYS"),
@@ -332,6 +333,7 @@ export function purgerEnv(w: AppWiring): EnvVar[] {
     { name: "BACKEND_URL", value: BACKEND_URL },
     { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
     sref("INTERNAL_API_TOKEN"),
+    ...filesUrlEnv(),
     sref("WORKOS_API_KEY"),
     ...langfuseApiEnv(cfg),
     { name: "PURGER_POLL_INTERVAL_MS", value: String(APP_DEFAULTS.purgerPollMs) },

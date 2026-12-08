@@ -353,7 +353,7 @@ export const documents = pgTable('documents', {
 | `authored_by_ref_kind` | `text` | | **Migration `0066`**: what kind of identifier `authored_by_ref` holds — `agent_run` (a backend async job id in the `agent_host` job store) or `answer_artifact` (one artifact inside one chat answer). `NULL` for everything a person uploaded. Derived from `authored_by_producer` by the one filing path (`GENERATED_DOCUMENT_PRODUCER_REF_KINDS`), never chosen at a call site, so a producer and the kind of identity it files under cannot disagree. No CHECK on the value, so a further kind is a TypeScript change — the `authored_by`/`scope` arrangement. It is ALSO the WorkOS audit target type on `document.generated`, so a kind added to `AUTHORED_REF_KINDS` owes an entry in `lib/audit/schemas.mjs` — without it WorkOS rejects the event, and because that emit throws, the rejection unfiles the document rather than losing a log line. Backfilled from the producer by `0066`, which refuses to run rather than guess a kind for a producer it does not know. |
 | `filename` | `text` | NOT NULL | Original filename — the document's IDENTITY, not its label. It addresses the SeaweedFS object and, as `(collection_name, filename)`, every chunk the retrieval index holds for the document, so it is written at upload and never updated. A document the agent wrote whose versions may be **published** carries the namespace `piloti/<document id>/<name>` from creation (ADR-0054, `lib/documents/agent-namespace.ts`), so a model-chosen title cannot collide with a person's upload; the OBJECT key is built from the bare name and stays flat, and the ingest dispatch states this column as `file_name` rather than letting the backend derive it from the key. |
 | `display_name` | `text` | | **Migration `0048`**: what a reader sees, once somebody has renamed the document. `NULL` = never renamed → show `filename`, which is what every earlier row means (no backfill). Resolve the pair with `documentDisplayName` (`lib/documents/display-name`) rather than reading the column directly. Written by `PATCH /api/documents/{id}`, which also mirrors the value onto the backend metadata store's `display_title` so citation chips follow the rename without a re-ingestion. Renaming `filename` instead would orphan the document's chunks — the migration spells out why. |
-| `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it; the web app holds no object key. |
+| `file_id` | `uuid` | NULL only on a row of before the switch, until the copy job names its file (or finds its object gone) | **Migration `0308`**: the file the file service (`apps/files`) holds for this document. Every read, link and declaration names it; the web app holds no object key. |
 | `files_revision` | `bigint` | NOT NULL, DEFAULT `0` | **Migration `0308`**: the `revision` of the last state the file service told about this row. A state is applied only when its revision is larger (`applyFilesState`, `lib/documents/repository/reconcile.ts`), so a late or repeated push changes nothing. |
 | `storage_key` | `text` | nullable since `0308` | Where the bytes of a row of before the switch sat in the object store; no longer written or read by the web app. Dropped by the migration that makes `file_id` NOT NULL. |
 | `storage_bucket` | `text` | | **ADR-0043** (migration `0033`): the S3 bucket of a row of before the switch; `NULL` meant the deployment's shared bucket. No longer written or read by the web app; dropped with `storage_key`. |
@@ -1021,6 +1021,22 @@ Nine tables, one job each:
   `original_bucket`, `original_storage_key`) stay, nullable and no longer
   written, until the switch's copy job has stored their objects in the
   service.
+- **The copy job.** The deploy's `after-switch` backfill
+  `files-adopt-stored-objects` (`scripts/files_adopt_stored_objects.py`) asks
+  `POST /api/internal/maintenance/adopt-stored-objects` (`bff/files/adopt-stored.ts`)
+  until a round moves nothing. Each round takes up to 100 rows of every
+  column pair that still holds a key and no file id (documents, versions,
+  annotation photos and their small copies, views, feedback images, a mail's
+  raw and read, staged attachments, filed originals, archive imports, a model's
+  index), asks the file service to move the object at that bucket and key under
+  the file id `uuidv5(org, bucket, key)` (`PUT /v1/files/{id}?adopt=&adopt_bucket=`:
+  stored, then deleted at the old key), names it on the row and clears the key.
+  Two rows on one object get one file. A row whose object is gone loses its key
+  and the bytes' facts its CHECKs tie to them; a row whose CHECKs refuse bytes
+  (a mail or part that ended since migration 0309) has the moved file forgotten
+  and loses its key. The documents it named are declared to the file service at
+  once. The same run moves each base-corpus PDF (`base-corpus/<name>` in the
+  shared bucket) under its `file_id_of`. `--check` fails while a key is left.
 - **Legal hold.** `BEFORE DELETE` triggers on `inbound_mails`,
   `mail_thread_entries` and `mail_thread_entry_attachments`
   (`grid_refuse_held_project_row_delete`) refuse with SQLSTATE `GLH01` when

@@ -56,7 +56,6 @@ beforeAll(() => {
       'if [ "$1 $2 $3" = "config get cmsEnabled" ]; then [ -n "${STUB_CMS_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CMS_ENABLED"; exit 0; fi',
       'if [ "$1 $2 $3" = "config get browserRendererEnabled" ]; then [ -n "${STUB_BROWSER_RENDERER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_BROWSER_RENDERER_ENABLED"; exit 0; fi',
       'if [ "$1 $2 $3" = "config get codeRunnerEnabled" ]; then [ -n "${STUB_CODE_RUNNER_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_CODE_RUNNER_ENABLED"; exit 0; fi',
-      'if [ "$1 $2 $3" = "config get filesEnabled" ]; then [ -n "${STUB_FILES_ENABLED:-}" ] || exit 1; printf \'%s\' "$STUB_FILES_ENABLED"; exit 0; fi',
       '[ "$1 $2" = "stack output" ] || exit 64',
       '[ -z "${STUB_PULUMI_FAIL:-}" ] || exit 1',
       'out="${STUB_OUTPUTS:-}"; [ -n "$out" ] || out="{}"',
@@ -271,7 +270,7 @@ describe("resolve-image-refs.sh", () => {
     const out = resolve({
       RESOLVE_DEPTH: "2",
       STUB_PUBLISHED: publishedAt("c1"),
-      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1"), cms: ref("cms", "c1") }),
+      STUB_OUTPUTS: deployed({ backend: keep, frontend: ref("frontend", "c1"), web: ref("web", "c1"), cms: ref("cms", "c1"), files: ref("files", "c1") }),
     });
     expect(out.status, out.stderr).toBe(0);
     expect(pinned(out).BACKEND_IMAGE_REF).toBe(keep);
@@ -385,7 +384,7 @@ describe("resolve-image-refs.sh with PIN_DIGESTS=1", () => {
 });
 
 describe("resolve-image-refs.sh, the code runner", () => {
-  const older = () => ["backend", "frontend", "web", "cms"].map((s) => `${s} sha-${C.c2}`).join("\n");
+  const older = () => ["backend", "frontend", "web", "cms", "files"].map((s) => `${s} sha-${C.c2}`).join("\n");
 
   it("looks the code runner up in its own repository and prints CODE_RUNNER_IMAGE_REF", () => {
     const out = resolve({ STUB_PUBLISHED: publishedAt("c3") });
@@ -462,9 +461,9 @@ describe("find-published-tag.sh", () => {
 
 describe("verify-image-tag.sh", () => {
   const all = (tag: string, code: string) =>
-    ["backend", "frontend", "web"].map((s) => `archos-at/grid-oib-${s}:${tag} ${code}`).join("\n");
+    [...["backend", "frontend", "web"].map((s) => `archos-at/grid-oib-${s}:${tag} ${code}`), `archos-at/files:${tag} ${code}`].join("\n");
 
-  it("passes when all three images carry the tag", () => {
+  it("passes when all four images carry the tag", () => {
     const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200") }, ["archos-at", "sha-a"]);
     expect(out.status, out.stdout + out.stderr).toBe(0);
   });
@@ -494,11 +493,9 @@ describe("verify-image-tag.sh", () => {
     expect(out.stdout).toContain("not published for code-runner");
   });
 
-  it("checks the files image as well when the stack runs the file service", () => {
-    const withFiles = `${all("sha-a", "200")}\narchos-at/files:sha-a 200`;
-    const env = { FILES_ENABLED: "true" };
-    expect(run("verify-image-tag.sh", { STUB_CURL_CODES: withFiles, ...env }, ["archos-at", "sha-a"]).status).toBe(0);
-    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: all("sha-a", "200"), ...env }, ["archos-at", "sha-a"]);
+  it("always checks the files image: the web app and the agent cannot run without the file service", () => {
+    const withoutFiles = all("sha-a", "200").split("\n").filter((line) => !line.includes("/files:")).join("\n");
+    const out = run("verify-image-tag.sh", { STUB_CURL_CODES: withoutFiles }, ["archos-at", "sha-a"]);
     expect(out.status).toBe(1);
     expect(out.stdout).toContain("not published for files");
   });

@@ -1,9 +1,10 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { DeployConfig } from "../config";
+import { FILES_DB_CONNECTIONS } from "../config/files";
 import { scaledCpuRequest } from "../config/cpu-requests";
 import { pullPolicyFor } from "../config/images";
-import { PORT, QDRANT } from "../constants";
+import { BACKFILL_POD, PORT, QDRANT } from "../constants";
 import { commonLabels } from "../platform/namespaces";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
@@ -22,7 +23,7 @@ const FILE_BYTES_PER_MEMORY = 1 / 4;
 export const FILES = {
   ...FILES_ADDRESS,
   uid: 65532,
-  callers: ["frontend", "bff-jobs", CHAT_TIER, API_TIER, "agent-worker"] as const,
+  callers: ["frontend", "bff-jobs", "purger", CHAT_TIER, API_TIER, "agent-worker", BACKFILL_POD] as const,
   leaseSeconds: 30,
   pagesAtOnce: 32,
   modelCallsAtOnce: 64,
@@ -57,6 +58,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "BACKEND_URL", value: BACKEND_URL },
     ...(w.gotenbergUrl ? [{ name: "GOTENBERG_URL", value: w.gotenbergUrl }] : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
+    { name: "FILES_DB_CONNECTIONS", value: String(FILES_DB_CONNECTIONS) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
     { name: "FILES_PAGES_AT_ONCE", value: String(FILES.pagesAtOnce) },

@@ -344,7 +344,7 @@ export function loadConfig(): DeployConfig {
 
     vectorReconcile: {
       enabled: bool(cfg, "vectorReconcileEnabled", true),
-      schedule: cfg.get("vectorReconcileSchedule") ?? "0 3 * * 0",
+      schedule: cfg.get("vectorReconcileSchedule") ?? "0 3 * * *",
     },
 
     observability,

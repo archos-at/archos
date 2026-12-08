@@ -43,6 +43,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
+  'lib/files/adopt-stored.ts#housingOf':
+    'The switch to the file service moves the bytes of every row still under an old key into a file, held documents and their versions, photos and views too, filed under their document\'s home. Keys and file ids to the service, never to a person.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
     'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
   'lib/documents/declare-repository.ts#listDocumentIdsUnderPaths':
@@ -293,6 +295,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
   },
   'lib/documents/model-extraction-job.ts#runBimExtractJob': { makes: ['internal:ingest'], why: 'The model job reads the row whose IFC it extracts (no person).' },
+  'lib/documents/revision-service.ts#linkChosenRevision': {
+    makes: ['internal:ingest'],
+    why: 'After the file service told the newer document read, the push links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
+  },
   'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
     makes: ['internal:ingest'],
     why: 'Analytics: the attempt count and upload batch of rows the file service just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',

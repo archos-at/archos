@@ -57,6 +57,23 @@ describe('the file service client', () => {
     expect((refusal as FilesRefusal).refused).toMatchObject({ error: 'already_stored', file: stored })
   })
 
+  it('moves an object stored under an old key, and counts one it already moved as moved and a missing one as not there', async () => {
+    const adopted = { key: 'org/one/project/p/plan.pdf', bucket: 'grid-org-one', home: 'project.one', contentType: 'application/pdf' }
+    const fetched = answering(201, stored)
+
+    expect(await files.adopt(ORGANIZATION, FILE, adopted)).toBe(true)
+    const [url, init] = fetched.mock.calls[0]
+    expect(url).toBe(`http://files.internal:8700/v1/files/${FILE}?home=project.one&adopt=org%2Fone%2Fproject%2Fp%2Fplan.pdf&adopt_bucket=grid-org-one`)
+    expect(init.method).toBe('PUT')
+
+    answering(409, { error: 'already_stored', message: 'a file with this id is already stored', file: stored })
+    expect(await files.adopt(ORGANIZATION, FILE, { ...adopted, bucket: null })).toBe(true)
+    answering(404, { error: 'no_such_file', message: 'no such file' })
+    expect(await files.adopt(ORGANIZATION, FILE, adopted)).toBe(false)
+    answering(400, { error: 'bad_request', message: 'adopt names an object no file of this service holds' })
+    await expect(files.adopt(ORGANIZATION, FILE, adopted)).rejects.toBeInstanceOf(FilesRefusal)
+  })
+
   it('reports an answer that is no refusal of the service as unavailable', async () => {
     answering(502, '<html>bad gateway</html>')
 

@@ -24,14 +24,13 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{Notify, watch};
 use tracing::{info, warn};
 
-const SPARE_CONNECTIONS: u32 = 4;
 const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().init();
     let config = Config::from_env()?;
-    let db = Db::connect(&config.database_url, config.at_once as u32 + SPARE_CONNECTIONS).await?.patient(config.patience);
+    let db = Db::connect(&config.database_url, config.db_connections).await?.patient(config.patience);
     let store = Store::s3(&config.bucket, config.max_bytes)?;
     let forms = Forms::new(Converters { office: config.office_converter, drawing: config.drawing_converter, token: config.token.clone() })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
@@ -75,7 +74,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         running.push(tokio::spawn(Teller { db: db.clone(), listener, token: config.token.clone(), news }.run(stop)));
     }
     let signer = Signer::new(&config.bucket, &config.public_endpoint);
-    let app = Arc::new(App { db, store, wake, token: config.token, max_bytes: config.max_bytes, forms, signer, opened: Opened::default() });
+    let app = Arc::new(App {
+        db,
+        store,
+        bucket: config.bucket.clone(),
+        wake,
+        token: config.token,
+        max_bytes: config.max_bytes,
+        forms,
+        signer,
+        opened: Opened::default(),
+    });
     let listener = TcpListener::bind(config.listen).await?;
     info!(listen = %config.listen, "file service is up");
     let mut terminate = signal(SignalKind::terminate())?;

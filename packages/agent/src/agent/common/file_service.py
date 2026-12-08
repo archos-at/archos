@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from agent.common import bff_http
 from agent.common.files_contract import ALREADY_STORED
+from agent.common.files_contract import NO_SUCH_FILE
 from agent.common.files_contract import Declared
 from agent.common.files_contract import Document
 from agent.common.files_contract import File
@@ -273,6 +274,23 @@ def store_file(organization_id: str, file_id: str, home: str, content: bytes, *,
     if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
         return
     _parsed(File, response)
+
+
+def adopt_object(organization_id: str, file_id: str, home: str, key: str, *, media: str) -> bool:
+    with _client(organization_id, STORE_TIMEOUT_SECONDS) as client:
+        response = client.request(
+            "PUT",
+            f"/v1/files/{file_id}",
+            params={"home": home, "adopt": key},
+            content=b"",
+            headers={"content-type": media},
+        )
+    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+        return True
+    if response.status_code == 404 and _refusal(response).code == NO_SUCH_FILE:
+        return False
+    _parsed(File, response)
+    return True
 
 
 def declare(organization_id: str, document_id: str, declared: Declared) -> Document:

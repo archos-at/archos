@@ -7,7 +7,7 @@ use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId,
 use crate::form::{FormError, Forms, Original};
 use crate::link::{LONGEST_SECONDS, Served, Signer};
 use crate::picture::{self, PictureError};
-use crate::store::{Kept, Store, StoreError};
+use crate::store::{Bucket, Kept, Store, StoreError};
 use crate::words;
 use crate::zip::{self, Entry, LARGEST_ENTRY};
 use axum::body::Body;
@@ -47,6 +47,7 @@ const LONGEST_PATH: usize = 1024;
 pub struct App {
     pub db: Db,
     pub store: Store,
+    pub bucket: Bucket,
     pub wake: Arc<Notify>,
     pub token: String,
     pub max_bytes: u64,
@@ -110,6 +111,8 @@ pub enum Refusal {
     ReleasedOtherBytes,
     #[error("no such file")]
     NoSuchFile,
+    #[error("a file comes from at most one of from and adopt, adopt names an object no file of this service holds, in a bucket named as S3 names one")]
+    BadSource,
     #[error("no such document")]
     NoSuchDocument,
     #[error("this file has no such form")]
@@ -150,7 +153,8 @@ impl IntoResponse for Refusal {
             | Self::BadEntries
             | Self::BadPart(_)
             | Self::Unusable(_)
-            | Self::ReleasedOtherBytes => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
+            | Self::ReleasedOtherBytes
+            | Self::BadSource => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
             Self::NotInRange { .. } => (StatusCode::RANGE_NOT_SATISFIABLE, RefusalCode::BadRequest),
             Self::Form(form) | Self::Picture(PictureError::Form(form)) => match form {
                 FormError::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
@@ -222,8 +226,21 @@ async fn upload(
 ) -> Result<(StatusCode, Json<File>), Refusal> {
     let id = FileId(id);
     let home = Home::parse(&wanted.home)?;
+    let elsewhere = match wanted.adopt_bucket.as_deref() {
+        Some(name) if name != app.bucket.name => Some(Store::s3(&Bucket { name: bucket_named(name)?.to_owned(), ..app.bucket.clone() }, app.max_bytes)?),
+        _ => None,
+    };
+    let old_store = elsewhere.as_ref().unwrap_or(&app.store);
     if let Some(refusal) = held(&app, &caller.org, id).await? {
+        if let (Some(adopted), Refusal::AlreadyStored(_)) = (&wanted.adopt, &refusal) {
+            old_store.discard(adopted).await?;
+        }
         return Err(refusal);
+    }
+    if let Some(adopted) = &wanted.adopt
+        && (wanted.from.is_some() || (elsewhere.is_none() && owned(&app, adopted).await?))
+    {
+        return Err(Refusal::BadSource);
     }
     let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
     let announced = header(CONTENT_LENGTH).and_then(|length| length.parse::<i64>().ok()).unwrap_or(0);
@@ -234,23 +251,50 @@ async fn upload(
         }
     }
     let key = format!("{}/{}/{}", caller.org.as_str(), id.0, Uuid::new_v4());
-    let (kept, media) = match wanted.from {
-        Some(source) => {
+    let announced_media = || header(CONTENT_TYPE).unwrap_or(UNKNOWN_MEDIA).to_owned();
+    let (kept, media) = match (wanted.from, &wanted.adopt) {
+        (Some(source), _) => {
             let source = app.db.file(&caller.org, FileId(source)).await?.ok_or(Refusal::NoSuchFile)?;
             app.store.copy(&source.key, &key).await?;
             (Kept { size: source.size, sha256: source.sha256 }, source.media)
         }
-        None => (app.store.keep(&key, body.into_data_stream(), app.max_bytes).await?, header(CONTENT_TYPE).unwrap_or(UNKNOWN_MEDIA).to_owned()),
+        (None, Some(adopted)) => {
+            let old = match old_store.stream(adopted).await {
+                Err(StoreError::Objects(object_store::Error::NotFound { .. })) => return Err(Refusal::NoSuchFile),
+                other => other?,
+            };
+            (app.store.keep(&key, old, app.max_bytes).await?, announced_media())
+        }
+        (None, None) => (app.store.keep(&key, body.into_data_stream(), app.max_bytes).await?, announced_media()),
     };
     let admission = Admission { id, org: caller.org, home, media, size: kept.size, sha256: kept.sha256, key, limit: wanted.limit };
     let refused = match app.db.admit(&admission).await {
-        Ok(Admitted::New(file)) => return Ok((StatusCode::CREATED, Json(file))),
+        Ok(Admitted::New(file)) => {
+            if let Some(adopted) = &wanted.adopt {
+                old_store.discard(adopted).await?;
+            }
+            return Ok((StatusCode::CREATED, Json(file)));
+        }
         Ok(Admitted::IdTaken) => held(&app, &admission.org, id).await?.unwrap_or(Refusal::IdInUse),
         Ok(Admitted::OverLimit { used }) => Refusal::OverLimit { used, limit: wanted.limit.unwrap_or(used) },
         Err(error) => error.into(),
     };
     app.store.discard(&admission.key).await?;
     Err(refused)
+}
+
+fn bucket_named(name: &str) -> Result<&str, Refusal> {
+    let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.';
+    let ends = |c: Option<char>| c.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    let named = (3..=63).contains(&name.len()) && name.chars().all(fits) && ends(name.chars().next()) && ends(name.chars().last());
+    if named { Ok(name) } else { Err(Refusal::BadSource) }
+}
+
+async fn owned(app: &App, key: &str) -> Result<bool, DbError> {
+    match key.split('/').nth(1).map(Uuid::parse_str) {
+        Some(Ok(file)) => app.db.file_id_taken(FileId(file)).await,
+        _ => Ok(false),
+    }
 }
 
 async fn held(app: &App, org: &Org, id: FileId) -> Result<Option<Refusal>, DbError> {

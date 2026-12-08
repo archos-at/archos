@@ -34,7 +34,6 @@ function deployYmlConfigFor(commit: string, builds: Record<string, string>): Rec
     "grid-oib:cmsEnabled": "true",
     "grid-oib:codeRunnerEnabled": "true",
     "grid-oib:browserRendererEnabled": "true",
-    "grid-oib:filesEnabled": "true",
     "grid-oib:imageTag": `sha-${commit}`,
     "grid-oib:backendImage": ref("backend", builds.backend),
     "grid-oib:frontendImage": ref("frontend", builds.frontend),

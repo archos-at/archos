@@ -476,8 +476,7 @@ jobs:
           cms_enabled="$(sed -n 's/^  grid-oib:cmsEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
           code_runner_enabled="$(sed -n 's/^  grid-oib:codeRunnerEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
           browser_renderer_enabled="$(sed -n 's/^  grid-oib:browserRendererEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
-          files_enabled="$(sed -n 's/^  grid-oib:filesEnabled: *//p' Pulumi.prod.yaml | tr -d '"' | tr -d "'")"
-          CMS_ENABLED="$cms_enabled" CODE_RUNNER_ENABLED="$code_runner_enabled" BROWSER_RENDERER_ENABLED="$browser_renderer_enabled" FILES_ENABLED="$files_enabled" \
+          CMS_ENABLED="$cms_enabled" CODE_RUNNER_ENABLED="$code_runner_enabled" BROWSER_RENDERER_ENABLED="$browser_renderer_enabled" \
             ./scripts/verify-image-tag.sh "$GITHUB_REPOSITORY_OWNER" "$tag"
           echo "PROD_IMAGE_TAG=$tag" >> "$GITHUB_ENV"
         env:

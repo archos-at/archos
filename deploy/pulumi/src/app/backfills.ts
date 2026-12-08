@@ -12,6 +12,7 @@ import { BACKFILL_POD, BOOTSTRAP_JOB_RESOURCES, JOB_DEFAULTS, LIGHT_WORKER_RESOU
 import { AppSecrets, AppWiring, backendEnv, backendQdrantEnv } from "./config";
 import { backfillDatabaseEnv } from "./job-env";
 import { scaledCpuRequest } from "../config/cpu-requests";
+import { filesUrlEnv } from "./files-address";
 
 type Container = k8s.types.input.core.v1.Container;
 
@@ -62,6 +63,7 @@ export const BACKEND_BACKFILL_ENV = [
   "SUMMARY_DB",
   "FRONTEND_INTERNAL_URL",
   "INTERNAL_API_TOKEN",
+  "FILES_URL",
 ] as const;
 
 function invalid(name: string, why: string): never {
@@ -153,7 +155,7 @@ export const QDRANT_SEQUENCE = 'set -e; "$@"; "$@" --apply; "$@" --check';
 
 function backendBackfillEnv(w: AppWiring): Container["env"] {
   const wanted = new Set<string>(BACKEND_BACKFILL_ENV);
-  return backendEnv(w).filter((e) => typeof e.name === "string" && wanted.has(e.name));
+  return [...backendEnv(w), ...filesUrlEnv()].filter((e) => typeof e.name === "string" && wanted.has(e.name));
 }
 
 function backendImageContainer(w: AppWiring, cfg: DeployConfig, b: QdrantBackfill | BackendBackfill): Container {

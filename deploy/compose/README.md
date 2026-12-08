@@ -83,9 +83,9 @@ cd deploy/compose
 docker compose --env-file ../.env -f docker-compose.yaml up -d --build
 ```
 
-The file service (`apps/files`) is opt-in: add `--profile files` to build and start it on
-`127.0.0.1:8700`, on the stack's Postgres (database `app`, its own schema `files`), SeaweedFS
-bucket, Qdrant and Dragonfly. Nothing in the stack calls it yet.
+The file service (`apps/files`) starts with the stack on `127.0.0.1:8700`, on the stack's
+Postgres (database `app`, its own schema `files`), SeaweedFS bucket, Qdrant and Dragonfly. The
+web app, its jobs, the purger and the agent tiers reach it at `FILES_URL`.
 
 ### Option 2: Use pre-built images from registry
 

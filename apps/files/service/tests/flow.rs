@@ -503,6 +503,7 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     world.declare(first, as_document(&here, renamed, "Archiv", "kept", 0)).await?;
     world.settled(first, "kept").await?;
     assert_eq!((world.points(&here, first).await?, world.points(&there, second).await?), (0, passages as u64));
+    world.until("the listener heard kept while it lasted", async || Ok(world.told(first, "kept"))).await?;
 
     world.declare(first, as_document(&there, renamed, "Archiv", "searchable", 0)).await?;
     world.settled(first, "searchable").await?;
@@ -552,11 +553,7 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let still_shown = (number_of(&no_longer_read, "searchable_passages"), world.points(&there, second).await?);
     assert_eq!(still_shown, (0, 0), "a failed document is not found by what it showed before: {no_longer_read}");
 
-    world
-        .until("the listener heard searchable, kept and failed", async || {
-            Ok(world.told(first, "searchable") && world.told(first, "kept") && world.told(broken, "failed"))
-        })
-        .await?;
+    world.until("the listener heard searchable and failed", async || Ok(world.told(first, "searchable") && world.told(broken, "failed"))).await?;
 
     assert_eq!(world.ask(Method::DELETE, &format!("/v1/files/{file}")).send().await?.status(), StatusCode::NO_CONTENT);
     assert_eq!(world.ask(Method::GET, &format!("/v1/files/{file}")).send().await?.status(), StatusCode::NOT_FOUND);
@@ -709,6 +706,59 @@ async fn flow_a_read_shows_nothing_once_its_document_is_kept_or_forgotten() -> F
     assert_eq!(world.ask(Method::DELETE, &format!("/v1/documents/{forgotten}")).send().await?.status(), StatusCode::NO_CONTENT);
     world.until("the forgotten document is dropped", async || Ok(world.rows(forgotten).await? == 0)).await?;
     assert_eq!(world.points(&scope, forgotten).await?, 0, "the passages the running read placed are gone");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_an_object_stored_before_the_service_is_moved_under_a_file_once() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let bytes = pdf_of(&PAGES);
+    let old_bucket = format!("{}-org-before", world.bucket_at.rsplit('/').next().ok_or("the bucket has no name")?);
+    let old_at = format!("{}-org-before", world.bucket_at);
+    world.http.put(&old_at).send().await?.error_for_status()?;
+    let before = format!("{old_at}/org/flow/Plan.pdf");
+    world.http.put(&before).body(bytes.clone()).send().await?.error_for_status()?;
+    let adopt = async |id: Uuid, more: &str| {
+        let query = format!("&adopt=org/flow/Plan.pdf&adopt_bucket={old_bucket}{more}");
+        world.upload_as(id, "project:kinds", &query, "application/pdf", Vec::new()).await
+    };
+
+    let moved = Uuid::new_v4();
+    let (status, file) = adopt(moved, "").await?;
+    assert_eq!(
+        (status, text_of(&file, "sha256"), number_of(&file, "size")),
+        (StatusCode::CREATED, hex::encode(Sha256::digest(&bytes)), bytes.len() as i64),
+        "{file}"
+    );
+    let read = world.ask(Method::GET, &format!("/v1/files/{moved}/bytes")).send().await?.bytes().await?;
+    assert_eq!(read.as_ref(), bytes.as_slice(), "the file holds the bytes of the object it moved");
+    assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::NOT_FOUND, "the object is gone from its old key");
+
+    world.http.put(&before).body(bytes.clone()).send().await?.error_for_status()?;
+    let (status, again) = adopt(moved, "").await?;
+    assert_eq!((status, text_of(&again, "error").as_str()), (StatusCode::CONFLICT, "already_stored"), "{again}");
+    assert_eq!(world.http.get(&before).send().await?.status(), StatusCode::NOT_FOUND, "asked again, the move deletes what was left at the old key");
+
+    let (status, missing) = adopt(Uuid::new_v4(), "").await?;
+    assert_eq!((status, text_of(&missing, "error").as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "{missing}");
+    let (status, both) = adopt(Uuid::new_v4(), &format!("&from={moved}")).await?;
+    assert_eq!((status, text_of(&both, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{both}");
+    let (status, misnamed) = world.upload_as(Uuid::new_v4(), "project:kinds", "&adopt=Plan.pdf&adopt_bucket=../Other", "application/pdf", Vec::new()).await?;
+    assert_eq!((status, text_of(&misnamed, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{misnamed}");
+    world.http.delete(&old_at).send().await?.error_for_status()?;
+
+    let listing = world.http.get(format!("{}?list-type=2", world.bucket_at)).send().await?.error_for_status()?.text().await?;
+    let own = named(&listing, "Key").into_iter().find(|key| key.contains(&moved.to_string())).ok_or("the moved file has no object")?.to_owned();
+    let taken = world.upload_as(Uuid::new_v4(), "project:kinds", &format!("&adopt={own}"), "application/pdf", Vec::new()).await?;
+    assert_eq!(
+        (taken.0, text_of(&taken.1, "error").as_str()),
+        (StatusCode::BAD_REQUEST, "bad_request"),
+        "an object of the service is never moved: {}",
+        taken.1
+    );
+    let still = world.ask(Method::GET, &format!("/v1/files/{moved}/bytes")).send().await?.bytes().await?;
+    assert_eq!(still.as_ref(), bytes.as_slice());
     world.closed().await
 }
 

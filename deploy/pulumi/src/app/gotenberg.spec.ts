@@ -123,7 +123,7 @@ describe("gotenberg", () => {
     expect(envDisabled.some((e) => e.name === "GOTENBERG_URL")).toBe(false);
   });
 
-  it("admits the frontend and the bff-jobs pool alone, and denies every egress", async () => {
+  it("admits the frontend, the bff-jobs pool and the file service alone, and denies every egress", async () => {
     const pol = await resolve(find(NETPOL, "gotenberg-frontend-only").inputs.spec);
     expect(pol.policyTypes).toEqual(["Ingress", "Egress"]);
     expect(pol.egress).toEqual([]);
@@ -132,6 +132,7 @@ describe("gotenberg", () => {
         from: [
           { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
           { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
+          { podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } },
         ],
         ports: [{ protocol: "TCP", port: 3000 }],
       },

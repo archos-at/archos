@@ -238,6 +238,8 @@ pub struct Upload {
     pub home: String,
     pub limit: Option<i64>,
     pub from: Option<Uuid>,
+    pub adopt: Option<String>,
+    pub adopt_bucket: Option<String>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]

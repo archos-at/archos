@@ -28,7 +28,7 @@ oib_corpus_files
   job_mark_generation    int null           -- the mark_generation the document was last declared at
 ```
 
-A table from before the file service also holds `failed_job_id`; nothing reads or writes it. It held `storage_key` too, the object `base-corpus/<file name>` the PDF had in the object store: the first use of the table drops that column (`DROPPED_FILE_COLUMNS`).
+A table from before the file service also holds `failed_job_id`; nothing reads or writes it. It held `storage_key` too, the object `base-corpus/<file name>` the PDF had in the object store: the first use of the table drops that column (`DROPPED_FILE_COLUMNS`). The deploy's backfill `files-adopt-stored-objects` moves that object under the row's `file_id_of` once (see the copy job in [`schema.md`](../database/schema.md)).
 
 The last two were added after the table (`ADDED_FILE_COLUMNS`): a table created before them gets them on first use, under the schema lock and only when the catalog says they are missing.
 

@@ -46,12 +46,12 @@ describe("files", () => {
     pulumi.runtime.setAllConfig({
       ...baseStackConfig(),
       "grid-oib:observabilityEnabled": "false",
-      "grid-oib:filesEnabled": "true",
     });
     const { loadConfig } = await import("../config");
     const { installFiles } = await import("./files");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { SECRET_NAME, chatEnv, apiEnv, workerEnv } = await import("./config");
+    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, frontendEnv, purgerEnv } = await import("./config");
+    const { bffJobsEnv } = await import("./bff-jobs-env");
     secretName = SECRET_NAME;
     const cfg = loadConfig();
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -69,12 +69,13 @@ describe("files", () => {
     };
     const secret = new k8s.core.v1.Secret("app", { metadata: { name: SECRET_NAME } }, { provider });
     const files = installFiles(wiring, cfg, { secret, checksum: pulumi.output("abc") }, []);
-    const off = { ...wiring, cfg: { ...cfg, files: { ...cfg.files, enabled: false } } };
     callerEnv = {
       chat: chatEnv(wiring) as EnvVar[],
       api: apiEnv(wiring) as EnvVar[],
       worker: workerEnv(wiring) as EnvVar[],
-      chatOff: chatEnv(off) as EnvVar[],
+      frontend: frontendEnv(wiring) as EnvVar[],
+      "bff-jobs": bffJobsEnv(wiring) as EnvVar[],
+      purger: purgerEnv(wiring) as EnvVar[],
     };
     installNetworkPolicies(cfg, provider, "grid");
     await new Promise((done) => files.service.id.apply(done));
@@ -83,7 +84,7 @@ describe("files", () => {
     env = await resolve(spec.template.spec.containers[0].env);
   });
 
-  it("is off by default, from the registry the app images come from", async () => {
+  it("runs from the registry the app images come from, with a pool of five connections per replica", async () => {
     const { loadFiles, filesPgConnections } = await import("../config/files");
     const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {} };
     const config = (values: Record<string, string>) =>
@@ -93,11 +94,11 @@ describe("files", () => {
         getBoolean: (k: string) => (values[k] === undefined ? undefined : values[k] === "true"),
       }) as never;
 
-    const off = loadFiles(config({}), images);
-    expect(off).toEqual({ enabled: false, image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
-    expect(filesPgConnections(off)).toBe(0);
+    const files = loadFiles(config({}), images);
+    expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
     expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
-    expect(filesPgConnections({ ...off, enabled: true })).toBe((2 + 1) * (8 + 4));
+    expect(filesPgConnections(files)).toBe((2 + 1) * 5);
+    expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
   });
 
   it("runs as the image's non-root user with a read-only root, no token and no service links", async () => {
@@ -162,7 +163,7 @@ describe("files", () => {
     const cfg = loadConfig();
     const budget = pgConnectionBudget(cfg);
 
-    expect(budget.reserve.find((part) => /file service/.test(part.name))?.connections).toBe(36);
+    expect(budget.reserve.find((part) => /file service/.test(part.name))?.connections).toBe(15);
     expect(budget.total).toBe(budget.pooled + budget.reserveTotal);
   });
 
@@ -217,13 +218,13 @@ describe("files", () => {
     expect(env.filter((e) => e.name.startsWith("LANGFUSE_"))).toEqual([]);
   });
 
-  it("is reachable from the web app's server side and the agent host alone, on 8700, and has no public route", async () => {
+  it("is reachable from the web app's server side, the purger, the agent host and the deploy's backfills alone, on 8700, and has no public route", async () => {
     const pol = await resolve(find(NETPOL, "files-callers-only").inputs.spec);
     expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "files" } });
     expect(pol.policyTypes).toEqual(["Ingress"]);
     expect(pol.ingress).toEqual([
       {
-        from: ["frontend", "bff-jobs", "chat", "api", "agent-worker"].map((name) => ({
+        from: ["frontend", "bff-jobs", "purger", "chat", "api", "agent-worker", "app-backfill"].map((name) => ({
           podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
         })),
         ports: [{ protocol: "TCP", port: 8700 }],
@@ -234,14 +235,13 @@ describe("files", () => {
     expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
   });
 
-  it("hands its address to every Python process that answers, and to none where it is off", async () => {
+  it("hands its address to every tier that calls it", async () => {
     const address = (tier: string) => callerEnv[tier].find((e) => e.name === "FILES_URL")?.value;
     const svc = await resolve(find(SERVICE, "files").inputs.spec);
 
-    for (const tier of ["chat", "api", "worker"]) {
+    for (const tier of Object.keys(callerEnv)) {
       expect(address(tier), tier).toBe(`http://files:${svc.ports[0].port}`);
     }
-    expect(address("chatOff")).toBeUndefined();
   });
 
   it("books usage with and pulls keys from the web app, converts through Gotenberg and the agent host, and signs links for the browser's address", async () => {
