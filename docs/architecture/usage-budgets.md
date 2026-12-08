@@ -328,7 +328,7 @@ Enforcement points:
 | GET | `/api/organization/budgets` | member (org limits + own); admin (+ all active policies) | `unit` and the limits in it |
 | PUT | `/api/organization/budgets` | org admin; project scope also project admin | set a policy (supersede), bare `dailyLimit` / `monthlyLimit`; the unit follows the key mode, never the caller |
 | GET | `/api/organization/model-config/models` | org models admin | model search; `creditsPerRequest` (the reference request priced at the active list) for a credit organization, `null` on an own key; never per-token USD |
-| POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker); rows are priced here |
+| POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker, file service); rows are priced here; a `generationId` booked within 7 days is booked once (`bff/budgets/booked-generations.ts`) |
 | GET/PUT | `/api/platform/pricing` | `platform:settings:view` / `manage` | the price list, its bounds, the version trail |
 | GET/PUT | `/api/platform/organizations/:organizationId/budgets` | `platform:organizations:view` / `manage` | view usage, effective daily/monthly limits and the ingest allowance (`ingest`), or supersede the org policy in its current unit; a stale unit is rejected with 409 |
 | PUT | `/api/platform/organizations/:organizationId/ingest-allowance` | `platform:organizations:manage` | `{ unit, monthlyAllowance }`: set the ingest allowance for the current unit, `null` back to the default; a stale unit is rejected with 409; audited as `org.ingest_allowance.updated` |
