@@ -803,6 +803,7 @@ missing, naming every missing one. The deployment (`deploy/pulumi/src/app/files.
 | `BACKEND_URL` | No | unset: a DXF has no PDF form (503 `unavailable`) | The agent host, whose `/v1/renditions/dxf` draws the PDF form of a DXF. |
 | `FILES_LISTEN` | No | `0.0.0.0:8700` | Where it listens; `GET /healthz` answers 204. |
 | `FILES_AT_ONCE` | No | `8`; Pulumi sets `grid-oib:filesAtOnce` | Files one process works on at once. Its Postgres pool is this plus 4. |
+| `FILES_PAGES_AT_ONCE` | No | `32` | Pages of one file it reads with the models at once: one look and one description or transcription each. 32 covers the 20 drawings one file has described in one wave. A busy answer halves it for that file. What bounds one office against the others is the cap per key on model calls. |
 | `FILES_MAX_BYTES` | No | `1073741824` | The largest file it accepts. |
 | `FILES_LEASE_SECONDS` | No | `30` | How long a claim on a file's work holds without renewal; a stopped pod's work is free again after it. |
 | `QDRANT_GRPC_URL` | Yes | Pulumi: the Qdrant Service's gRPC port; compose: `http://qdrant:6334` | The search index it writes passages to. `QDRANT_API_KEY`, `QDRANT_SHARD_NUMBER` and `QDRANT_REPLICATION_FACTOR` mean what they mean for the backend, which reads the same collections. |

@@ -1,5 +1,5 @@
 use crate::api::{Reading, Screened, Screening, Verdict};
-use crate::understanding::{Learned, PageRead};
+use crate::understanding::{Learned, PageRead, Progress};
 use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::Json;
 use time::OffsetDateTime;
@@ -148,6 +148,7 @@ pub struct Document {
     pub pages: Option<i32>,
     pub passages: Option<i32>,
     pub learned: Option<Json<Learned>>,
+    pub progress: Option<Json<Progress>>,
     pub claim: i64,
     pub attempts: i16,
     pub due: OffsetDateTime,

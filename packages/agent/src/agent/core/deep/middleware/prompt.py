@@ -37,6 +37,7 @@ from agent.core.prompt import record_static_prompt_metadata
 from agent.core.prompt import shelf_label
 from agent.core.prompt import trigger_block
 from agent.knowledge.inventory_notes import in_flight_paragraph
+from agent.knowledge.inventory_notes import still_reading_paragraph
 from agent.observability.langfuse_trace_attributes import record_prompt_link
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 
@@ -78,6 +79,7 @@ NOTE_VALUES = frozenset(
         "answer_excerpt_block",
         "workspace_block",
         "in_flight_documents",
+        "still_reading_documents",
         "recalled_memory",
         "law_base_update",
     }
@@ -235,6 +237,7 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
         trigger_block(turn, tool_names),
         answer_excerpt_block(turn),
         in_flight_paragraph(turn.in_flight_documents),
+        still_reading_paragraph(turn.still_reading_documents),
         workspace,
         law_base_update(),
         recalled_notes(turn),

@@ -13,7 +13,7 @@ use reader::Pdf;
 use serde_json::{Value, json};
 use service::domain::{Digest, DocumentId, Org, Scope};
 use service::embedding::{EmbedError, Embedder, Provider, Secret};
-use service::index::{Collection, Country, Entry, Facts, Index, IndexError, Servers, passage_id};
+use service::index::{Collection, Country, Entry, Facts, Index, IndexError, Others, Servers, passage_id};
 use service::passage::{Label, Passage, Source, cut_named};
 use sha2::{Digest as _, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -369,6 +369,28 @@ async fn index_replace_keeps_unchanged_passages_and_removes_older_ones() -> Fall
     assert_eq!(world.write(&file, &Facts::default(), &[]).await?, 0);
     assert_eq!(world.written(&file).await?.len(), 0);
     assert_eq!(world.written(&untouched).await?.len(), first.len());
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_a_file_written_batch_by_batch_is_the_file_written_whole() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = a_file(&scope("proj_"), "Brandschutzkonzept.pdf", "")?;
+    let passages = passages_of(&THREE_PAGES)?;
+    let texts: Vec<String> = passages.iter().map(|passage| passage.embedded(&file.name, None)).collect();
+    let vectors = world.embedder.embed(&texts).await?.vectors;
+    let (head, tail) = passages.split_at(1);
+    let (head_vectors, tail_vectors) = vectors.split_at(1);
+    let version = world.version(file.scope.as_str()).await?;
+    world.index.write(file.entry(&Facts::default()), tail, tail_vectors.to_vec(), 1, Others::Removed).await?;
+    assert!(world.version(file.scope.as_str()).await? > version, "a batch is found at once, not after the cache expires");
+    world.index.write(file.entry(&Facts::default()), head, head_vectors.to_vec(), 0, Others::Kept).await?;
+    let batched: Vec<String> = world.written(&file).await?.into_iter().map(|point| point.id).collect();
+    assert_eq!(batched.len(), passages.len(), "a later batch keeps what an earlier one wrote");
+
+    world.write(&file, &Facts::default(), &passages).await?;
+    let whole: Vec<String> = world.written(&file).await?.into_iter().map(|point| point.id).collect();
+    assert_eq!(whole, batched, "the whole file written again finds every passage under the id its batch gave it");
     Ok(())
 }
 

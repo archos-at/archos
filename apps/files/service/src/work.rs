@@ -3,7 +3,7 @@ use crate::db::{Db, DbError};
 use crate::domain::{Document, Failure, Outcome, PageText, Waiting};
 use crate::embedding::{EmbedError, Embedder};
 use crate::form::{Forms, pdf_key};
-use crate::index::{Collection, Entry, Index, IndexError, Licence};
+use crate::index::{Collection, Entry, Index, IndexError, Licence, Others};
 use crate::key::OfficeKeys;
 use crate::kind::{self, Kind};
 use crate::observe::{FileRead, Tracer};
@@ -12,19 +12,26 @@ use crate::picture::thumbnail_key;
 use crate::screen::{self, Rules};
 use crate::spend;
 use crate::store::{Store, StoreError};
-use crate::understanding::document::PageWords;
+use crate::understanding::document::{PageWords, PermitRecord, Understood};
 use crate::understanding::model::{AskError, Asked, Observation};
-use crate::understanding::{PageRead, PagesRead, Pictures, Understander, Understanding, calls, look, transcribe};
+use crate::understanding::{PageRead, PagesRead, Pictures, Progress, Understander, Understanding, calls, look, transcribe};
 use bytes::Bytes;
+use futures::{FutureExt, StreamExt, stream};
 use reader::{Ink, OpenError, Page, Pdf, Raster};
 use serde_json::Value;
 use sqlx::types::Json;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use time::OffsetDateTime;
+use tokio::sync::{Notify, mpsc, watch};
+use tokio::time::{Duration, Instant};
 use tracing::{info, warn};
 
 const KNOWN_TOPICS: i64 = 200;
+const FIRST_BATCH: usize = 16;
+const LATER_BATCH: usize = 64;
+const BATCHES_AT_ONCE: usize = 4;
+const TOLD_AT_MOST_EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
 pub struct Hands {
@@ -36,6 +43,7 @@ pub struct Hands {
     pub tracer: Option<Tracer>,
     pub forms: Forms,
     pub office: Option<OfficeKeys>,
+    pub news: Arc<Notify>,
 }
 
 pub async fn run(document: &Document, hands: &Hands) -> Outcome {
@@ -182,20 +190,37 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     let read = Arc::new(read);
     let office = Collection::of(document.scope.as_str()) == Collection::Office;
     let asks = office || !settled;
-    let mut first = None;
-    if asks && !document.shows_this_file() {
-        let passages = cut(document, Arc::clone(&read), &[]).await?;
-        if !passages.is_empty() {
-            let vectors = indexed(document, hands, &passages, None).await?;
-            hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
-            first = Some((passages, vectors));
-        }
-    }
+    let streams = asks && !document.shows_this_file();
+    let first = if streams { cut(document, Arc::clone(&read), &[]).await? } else { Vec::new() };
 
     let mut earlier = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
     earlier.iter_mut().for_each(|page| page.not_read = None);
-    let PagesRead { pages, stopped, observed: asked } = hands.understander.pages(pictures, &read, earlier).await;
+    let so_far: BTreeMap<u32, PageRead> = earlier.iter().map(|page| (page.page, page.clone())).collect();
+    let (seen_page, seen) = mpsc::unbounded_channel();
+    let reading = {
+        let (read, understander) = (Arc::clone(&read), &hands.understander);
+        async move {
+            let tell = move |page: &PageRead| drop(seen_page.send(page.clone()));
+            understander.pages_told(pictures, &read, earlier, &tell).await
+        }
+    };
+    let (summary_done, summary) = watch::channel(!office);
+    let mut summary_seen = Vec::new();
+    let summarising = async {
+        if !(office && settled) {
+            return None;
+        }
+        let words: Vec<PageWords> = read.iter().map(|page| PageWords { number: page.number, text: page.text() }).collect();
+        let summary = summarised(document, hands, &words, &mut summary_seen).await;
+        drop(summary_done.send(true));
+        Some(summary)
+    };
+    let streaming = Streaming { document, hands, check: &check, count, so_far, summary }.run(streams, first, seen);
+    let (pages_read, shown, summarised_early) = tokio::join!(reading, streaming, summarising);
+    observed.extend(summary_seen);
+    let PagesRead { pages, stopped, observed: asked, drawn } = pages_read;
     observed.extend(asked);
+    info!(document = %document.id.0, drawn, "pages were drawn for the models");
     let (transcribed, described) = produced(&pages);
     if let Check::Rules(rules) = &check {
         held(document, rules, &transcribed, &described, Checked::Partial, true)?;
@@ -209,31 +234,180 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     let mut understanding = Understanding { pages, document: None, permit: None };
     let words = understanding.words(&read);
     hands.db.keep_pages(document.file, &kept(count, &read, &understanding, &words)).await.map_err(|error| database_trouble(document, &error))?;
+    let shown = shown?;
     if let Some(error) = stopped {
         return Err(later(document, &error));
     }
-    if office && words.iter().any(|page| !page.text.trim().is_empty()) {
-        let topics = hands.db.topics(&document.org, KNOWN_TOPICS).await.map_err(|error| database_trouble(document, &error))?;
-        understanding.document = answered(hands.understander.document(&document.name, &words, &topics).await, observed, document)?;
-        if understanding.document.as_ref().is_some_and(|known| known.facts.is_a_notice()) {
-            understanding.permit = answered(hands.understander.permit(&words).await, observed, document)?.flatten();
-        }
-    }
+    (understanding.document, understanding.permit) = match summarised_early {
+        Some(summary) => summary?,
+        None if office => summarised(document, hands, &words, observed).await?,
+        None => (None, None),
+    };
 
     let passages = cut(document, read, &understanding.pages).await?;
-    if first.as_ref().is_none_or(|(shown, _)| *shown != passages) {
-        indexed(document, hands, &passages, first).await?;
+    if !shown.started || shown.passages != passages {
+        indexed(document, hands, &passages, Some((shown.passages, shown.vectors))).await?;
     }
     Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(understanding.learned()) })
 }
 
-async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Result<Vec<Passage>, Outcome> {
-    let (name, class) = (document.name.clone(), document.reading.0.facts.doc_class.clone());
-    let source = match Collection::of(document.scope.as_str()) {
-        Collection::Corpus => Source::Law,
-        Collection::Office => Source::Office,
+type Summary = (Option<Understood>, Option<PermitRecord>);
+
+async fn summarised(document: &Document, hands: &Hands, words: &[PageWords], observed: &mut Vec<Observation>) -> Result<Summary, Outcome> {
+    if words.iter().all(|page| page.text.trim().is_empty()) {
+        return Ok((None, None));
+    }
+    let topics = hands.db.topics(&document.org, KNOWN_TOPICS).await.map_err(|error| database_trouble(document, &error))?;
+    let understood = answered(hands.understander.document(&document.name, words, &topics).await, observed, document)?;
+    let permit = match understood.as_ref().is_some_and(|known| known.facts.is_a_notice()) {
+        true => answered(hands.understander.permit(words).await, observed, document)?.flatten(),
+        false => None,
     };
-    let transcripts: Vec<Option<String>> = seen.iter().map(|page| page.transcript.clone()).collect();
+    Ok((understood, permit))
+}
+
+#[derive(Debug, Default)]
+struct Shown {
+    passages: Vec<Passage>,
+    vectors: Embedded,
+    started: bool,
+}
+
+struct Streaming<'a> {
+    document: &'a Document,
+    hands: &'a Hands,
+    check: &'a Check,
+    count: usize,
+    so_far: BTreeMap<u32, PageRead>,
+    summary: watch::Receiver<bool>,
+}
+
+impl Streaming<'_> {
+    async fn run(mut self, streams: bool, first: Vec<Passage>, mut seen: mpsc::UnboundedReceiver<PageRead>) -> Result<Shown, Outcome> {
+        let mut shown = Shown::default();
+        if !first.is_empty() {
+            self.first(&mut shown, first).await?;
+        }
+        let mut drawings = streams;
+        let (mut told, mut untold, mut summary_open) = (None::<Instant>, streams, true);
+        loop {
+            let pause = told.map_or(Duration::ZERO, |at| TOLD_AT_MOST_EVERY.saturating_sub(at.elapsed()));
+            tokio::select! {
+                page = seen.recv() => match page {
+                    Some(page) => {
+                        if drawings && page.depiction.is_some() {
+                            drawings = self.drawing(&mut shown, &page).await;
+                        }
+                        self.so_far.insert(page.page, page);
+                        untold = true;
+                    }
+                    None => break,
+                },
+                changed = self.summary.changed(), if summary_open => {
+                    summary_open = changed.is_ok();
+                    untold = true;
+                }
+                () = tokio::time::sleep(pause), if untold => {
+                    self.tell(&shown).await;
+                    (told, untold) = (Some(Instant::now()), false);
+                }
+            }
+        }
+        if untold {
+            self.tell(&shown).await;
+        }
+        Ok(shown)
+    }
+
+    async fn tell(&self, shown: &Shown) {
+        let progress = Progress::of(self.so_far.values(), !*self.summary.borrow());
+        let passages = shown.started.then(|| shown.passages.len() as i32);
+        match self.hands.db.progressed(self.document, passages, &progress).await {
+            Ok(_) => self.hands.news.notify_one(),
+            Err(error) => warn!(document = %self.document.id.0, %error, "how far the read has come was not kept"),
+        }
+    }
+
+    async fn first(&self, shown: &mut Shown, passages: Vec<Passage>) -> Result<(), Outcome> {
+        let texts = embedded_texts(self.document, &passages);
+        let mut batches = Vec::new();
+        let (mut start, mut size) = (0, FIRST_BATCH);
+        while start < texts.len() {
+            let end = (start + size).min(texts.len());
+            batches.push(start..end);
+            (start, size) = (end, LATER_BATCH);
+        }
+        let texts = &texts;
+        let embedding: Vec<_> = batches
+            .into_iter()
+            .map(|range| async move { (range.clone(), self.hands.embedder.embed(texts.get(range).unwrap_or_default()).await) }.boxed())
+            .collect();
+        let mut arriving = stream::iter(embedding).buffer_unordered(BATCHES_AT_ONCE);
+        let mut vectors: Vec<Option<Vec<f32>>> = vec![None; passages.len()];
+        while let Some((range, embedded)) = arriving.next().await {
+            let embedded = embedded.map_err(|error| embed_trouble(self.document, error))?;
+            info!(document = %self.document.id.0, passages = range.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
+            let batch = passages.get(range.clone()).unwrap_or_default();
+            self.write(shown, batch, embedded.vectors.clone(), range.start).await?;
+            for (at, vector) in range.zip(embedded.vectors) {
+                if let Some(slot) = vectors.get_mut(at) {
+                    *slot = Some(vector);
+                }
+            }
+        }
+        shown.vectors = vectors.into_iter().flatten().collect();
+        shown.passages = passages;
+        Ok(())
+    }
+
+    async fn drawing(&self, shown: &mut Shown, page: &PageRead) -> bool {
+        let passages = drawings_of(self.document, page);
+        if let Check::Rules(rules) = self.check {
+            let said = produced(std::slice::from_ref(page)).1;
+            if !rules.screen(&[], &said).is_empty() {
+                return false;
+            }
+        }
+        let embedded = match self.hands.embedder.embed(&embedded_texts(self.document, &passages)).await {
+            Ok(embedded) => embedded,
+            Err(error) => {
+                warn!(document = %self.document.id.0, %error, "the description of a page waits for the end of the read");
+                return true;
+            }
+        };
+        info!(document = %self.document.id.0, passages = passages.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
+        let from = shown.passages.len();
+        if self.write(shown, &passages, embedded.vectors.clone(), from).await.is_err() {
+            return false;
+        }
+        shown.passages.extend(passages);
+        shown.vectors.extend(embedded.vectors);
+        true
+    }
+
+    async fn write(&self, shown: &mut Shown, passages: &[Passage], vectors: Embedded, from: usize) -> Result<(), Outcome> {
+        let (document, hands) = (self.document, self.hands);
+        let others = if shown.started { Others::Kept } else { Others::Removed };
+        if !shown.started {
+            hands.db.showing(document).await.map_err(|error| database_trouble(document, &error))?;
+        }
+        hands.index.write(entry(document), passages, vectors, from, others).await.map_err(|error| index_trouble(document, &error))?;
+        if !shown.started {
+            shown.started = true;
+            let passages = i32::try_from(passages.len()).unwrap_or(i32::MAX);
+            hands.db.shown_so_far(document, self.count as i32, passages).await.map_err(|error| database_trouble(document, &error))?;
+            hands.news.notify_one();
+        }
+        Ok(())
+    }
+}
+
+fn embedded_texts(document: &Document, passages: &[Passage]) -> Vec<String> {
+    let class = document.reading.0.facts.doc_class.as_deref();
+    passages.iter().map(|passage| passage.embedded(&document.name, class)).collect()
+}
+
+fn drawn(seen: &[PageRead]) -> Vec<Drawn> {
     let drawn = seen.iter().flat_map(|page| {
         let regions = page.depiction.iter().flat_map(|seen| seen.passages());
         regions.map(|region| Drawn {
@@ -244,7 +418,22 @@ async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Re
             data: region.drawing_data.to_string(),
         })
     });
-    let drawn: Vec<Drawn> = drawn.collect();
+    drawn.collect()
+}
+
+fn drawings_of(document: &Document, page: &PageRead) -> Vec<Passage> {
+    let label = Label { file_name: &document.name, doc_class: document.reading.0.facts.doc_class.as_deref() };
+    passage::drawings(drawn(std::slice::from_ref(page)), label)
+}
+
+async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Result<Vec<Passage>, Outcome> {
+    let (name, class) = (document.name.clone(), document.reading.0.facts.doc_class.clone());
+    let source = match Collection::of(document.scope.as_str()) {
+        Collection::Corpus => Source::Law,
+        Collection::Office => Source::Office,
+    };
+    let transcripts: Vec<Option<String>> = seen.iter().map(|page| page.transcript.clone()).collect();
+    let drawn = drawn(seen);
     let cutting = tokio::task::spawn_blocking(move || {
         let label = Label { file_name: &name, doc_class: class.as_deref() };
         let transcribed =
@@ -259,21 +448,21 @@ async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Re
 
 type Embedded = Vec<Vec<f32>>;
 
+fn embed_trouble(document: &Document, error: EmbedError) -> Outcome {
+    warn!(document = %document.id.0, %error, "passages could not be embedded");
+    match error {
+        EmbedError::Busy(_) | EmbedError::Unreachable(_) => Outcome::Later(Waiting::ProviderBusy),
+        EmbedError::RefusedPayment(_) => Outcome::Later(Waiting::ProviderRefusedPayment),
+        EmbedError::Rejected { .. } => Outcome::Failed(Failure::Refused),
+    }
+}
+
 async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known: Option<(Vec<Passage>, Embedded)>) -> Result<Embedded, Outcome> {
-    let facts = &document.reading.0.facts;
-    let texts: Vec<String> = passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).collect();
+    let texts = embedded_texts(document, passages);
     let (known_passages, known_vectors) = known.unwrap_or_default();
-    let mut known: HashMap<String, Vec<f32>> =
-        known_passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).zip(known_vectors).collect();
+    let mut known: HashMap<String, Vec<f32>> = embedded_texts(document, &known_passages).into_iter().zip(known_vectors).collect();
     let new: Vec<String> = texts.iter().filter(|text| !known.contains_key(*text)).cloned().collect();
-    let embedded = hands.embedder.embed(&new).await.map_err(|error| {
-        warn!(document = %document.id.0, %error, "passages could not be embedded");
-        match error {
-            EmbedError::Busy(_) | EmbedError::Unreachable(_) => Outcome::Later(Waiting::ProviderBusy),
-            EmbedError::RefusedPayment(_) => Outcome::Later(Waiting::ProviderRefusedPayment),
-            EmbedError::Rejected { .. } => Outcome::Failed(Failure::Refused),
-        }
-    })?;
+    let embedded = hands.embedder.embed(&new).await.map_err(|error| embed_trouble(document, error))?;
     info!(document = %document.id.0, passages = new.len(), tokens = embedded.tokens(), cost_usd = embedded.cost_usd(), "passages embedded");
     known.extend(new.into_iter().zip(embedded.vectors));
     let vectors: Embedded = texts.iter().filter_map(|text| known.get(text).cloned()).collect();

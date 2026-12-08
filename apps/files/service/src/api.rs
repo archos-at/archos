@@ -1,6 +1,6 @@
 use crate::domain::{self, DocumentId, Failure, File, FileId, HomeUsage, PageText, Waiting, Wanted};
 use crate::index::Facts;
-use crate::understanding::Learned;
+use crate::understanding::{Learned, Progress};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -81,6 +81,7 @@ pub struct Document {
     #[serde(flatten)]
     pub state: State,
     pub searchable_passages: i32,
+    pub progress: Option<Progress>,
     #[serde(with = "time::serde::rfc3339")]
     pub changed: OffsetDateTime,
 }
@@ -161,6 +162,7 @@ impl From<domain::Document> for Document {
     fn from(row: domain::Document) -> Self {
         let settled = row.done >= row.asked;
         let searchable_passages = row.passages_shown();
+        let progress = row.progress.filter(|_| !settled).map(|progress| progress.0);
         let state = match (row.failed, row.held, row.waiting) {
             (Some(reason), _, _) => State::Failed { reason },
             (None, Some(verdict), _) => State::Held { verdict: verdict.0 },
@@ -184,7 +186,7 @@ impl From<domain::Document> for Document {
             round: row.round,
             reading: row.reading.0,
         };
-        Self { id: row.id, revision: row.revision, declared, state, searchable_passages, changed: row.changed }
+        Self { id: row.id, revision: row.revision, declared, state, searchable_passages, progress, changed: row.changed }
     }
 }
 

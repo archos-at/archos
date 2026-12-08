@@ -34,19 +34,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if usage.is_none() {
         warn!("FRONTEND_INTERNAL_URL is not set: model calls are not booked and every read uses the platform's key");
     }
+    let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
         embedder: Embedder::new(config.embedding)?,
         index: Index::new(config.index)?,
-        understander: Understander { asker: Asker::new()?, models: config.models, limits: Limits::default() },
+        understander: Understander { asker: Asker::new()?, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
         tracer: config.tracing.map(Tracer::new).transpose()?,
         forms: forms.clone(),
         office: credentials.map(|route| OfficeKeys::new(route, config.token.clone())).transpose()?,
+        news: Arc::clone(&news),
     };
-    let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let (stopping, stop) = watch::channel(false);
-    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), news: Arc::clone(&news), at_once: config.at_once, lease: config.lease };
+    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease };
     let mut running = vec![tokio::spawn(runner.run(stop.clone())), tokio::spawn(runner::erase(hands, stop.clone()))];
     if let Some(route) = usage {
         running.push(tokio::spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone())));

@@ -77,6 +77,7 @@ def workflow_harness(monkeypatch):
     monkeypatch.setattr(register_mod, "_build_agent", scripted_agent)
     monkeypatch.setattr(inventory_mod, "get_available_documents_async", no_documents)
     monkeypatch.setattr(learned_revisions, "in_flight_files", lambda _names: {})
+    monkeypatch.setattr(learned_revisions, "findable_files", lambda _names: {})
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lambda _cid: LessonsResolution(digest=None, arm="off"))
     monkeypatch.setattr(
         register_mod, "schedule_post_answer_stages", lambda facts, llms: seen["scheduled"].append(facts) or []

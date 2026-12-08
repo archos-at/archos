@@ -15,7 +15,6 @@ const AFTER_AN_ERASE_FAILED: Duration = Duration::from_secs(5);
 pub struct Runner {
     pub hands: Hands,
     pub wake: Arc<Notify>,
-    pub news: Arc<Notify>,
     pub at_once: usize,
     pub lease: Duration,
 }
@@ -33,15 +32,15 @@ impl Runner {
             };
             let found_work = !claimed.is_empty();
             if found_work {
-                self.news.notify_one();
+                self.hands.news.notify_one();
             }
             for document in claimed {
                 let Ok(slot) = Arc::clone(&free).acquire_owned().await else { return };
-                let (hands, wake, news, lease) = (self.hands.clone(), Arc::clone(&self.wake), Arc::clone(&self.news), self.lease);
+                let (hands, wake, lease) = (self.hands.clone(), Arc::clone(&self.wake), self.lease);
                 tokio::spawn(async move {
                     carry_out(&document, &hands, lease).await;
                     drop(slot);
-                    news.notify_one();
+                    hands.news.notify_one();
                     wake.notify_one();
                 });
             }

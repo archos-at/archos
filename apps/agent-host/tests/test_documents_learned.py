@@ -191,7 +191,9 @@ async def test_a_document_the_service_is_reading_is_in_flight_until_it_settles(r
     now = datetime.now(UTC)
     moments = [(now - timedelta(seconds=30 - step)).isoformat() for step in range(3)]
     queued = {**states["queued"][0], "id": "d-new", "name": "new.pdf", "revision": 1, "changed": moments[0]}
+    queued["searchable_passages"] = 0
     reading = {**states["reading"][0], "id": "d-new", "name": "new.pdf", "revision": 2, "changed": moments[1]}
+    reading["searchable_passages"] = 0
     elsewhere = {**queued, "id": "d-else", "scope": "proj_other", "name": "else.pdf"}
     long_ago = {**queued, "id": "d-old", "name": "old.pdf", "changed": (now - timedelta(hours=2)).isoformat()}
 
@@ -207,6 +209,18 @@ async def test_a_document_the_service_is_reading_is_in_flight_until_it_settles(r
 
     assert learned_revisions.in_flight_files([SCOPE]) == {}
     assert learned_revisions.in_flight_files([]) == {}
+
+
+async def test_a_document_found_while_it_is_read_is_waited_for_no_longer(rows):
+    reading = {**by_state(fixture())["reading"][0], "id": "d-found", "name": "found.pdf", "revision": 2}
+    reading["changed"] = datetime.now(UTC).isoformat()
+
+    await push({"documents": [{**reading, "searchable_passages": 0}]})
+    assert learned_revisions.in_flight_files([SCOPE]) == {SCOPE: ["found.pdf"]}
+    await push({"documents": [{**reading, "revision": 3, "searchable_passages": 12}]})
+
+    assert learned_revisions.in_flight_files([SCOPE]) == {}
+    assert learned_revisions.findable_files([SCOPE]) == {SCOPE: ["found.pdf"]}
 
 
 async def test_a_document_declared_anew_counts_from_one_again(rows):

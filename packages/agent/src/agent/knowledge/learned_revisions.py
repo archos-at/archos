@@ -34,6 +34,7 @@ applied = Table(
 )
 
 IN_FLIGHT_STATES = ("queued", "reading", "waiting")
+FINDABLE = "findable"
 IN_FLIGHT_SECONDS = 30 * 60
 
 _initialized: set[str] = set()
@@ -79,7 +80,19 @@ def last_applied(document_id: str) -> Applied | None:
     return Applied(row.collection, row.file_name, int(row.revision), int(row.changed_microseconds), row.state)
 
 
+def applied_state(state: str, searchable_passages: int) -> str:
+    return FINDABLE if state in IN_FLIGHT_STATES and searchable_passages > 0 else state
+
+
 def in_flight_files(collections: Iterable[str]) -> dict[str, list[str]]:
+    return _files_in(collections, IN_FLIGHT_STATES)
+
+
+def findable_files(collections: Iterable[str]) -> dict[str, list[str]]:
+    return _files_in(collections, (FINDABLE,))
+
+
+def _files_in(collections: Iterable[str], states: tuple[str, ...]) -> dict[str, list[str]]:
     wanted = list(dict.fromkeys(collections))
     if not wanted:
         return {}
@@ -87,7 +100,7 @@ def in_flight_files(collections: Iterable[str]) -> dict[str, list[str]]:
     statement = (
         select(applied.c.collection, applied.c.file_name)
         .where(applied.c.collection.in_(wanted))
-        .where(applied.c.state.in_(IN_FLIGHT_STATES))
+        .where(applied.c.state.in_(states))
         .where(applied.c.changed_microseconds >= since)
         .order_by(applied.c.changed_microseconds)
     )

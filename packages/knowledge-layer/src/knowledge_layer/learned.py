@@ -37,9 +37,8 @@ def apply(document: Document) -> Outcome:
         if before is not None and before.collection != document.scope:
             unregister_summary(before.collection, before.file_name, document_id=document.id)
         outcome = _settled(document)
-        learned_revisions.record(
-            document.id, document.scope, document.name, document.revision, document.changed, document.state
-        )
+        state = learned_revisions.applied_state(document.state, document.searchable_passages)
+        learned_revisions.record(document.id, document.scope, document.name, document.revision, document.changed, state)
         return outcome
 
 

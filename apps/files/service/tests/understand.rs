@@ -16,13 +16,13 @@ use service::understanding::title_block::TitleBlock;
 use service::understanding::{Limits, Pictures, Understander, calls, describe, document, look, relate, transcribe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
 mod stand_in;
-use stand_in::{COST_PER_CALL, COST_PER_DECISION};
+use stand_in::{COST_PER_CALL, COST_PER_DECISION, pdf_of};
 
 type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -31,7 +31,22 @@ const STAND_IN_KEY: &str = "stand-in-key";
 #[derive(Debug, Default)]
 struct StandIn {
     requests: AtomicUsize,
+    chats: AtomicUsize,
+    decisions: AtomicUsize,
     bodies: Mutex<Vec<Value>>,
+    timeline: Mutex<Vec<(&'static str, Instant)>>,
+}
+
+impl StandIn {
+    fn happened(&self, what: &'static str) {
+        if let Ok(mut timeline) = self.timeline.lock() {
+            timeline.push((what, Instant::now()));
+        }
+    }
+
+    fn first(&self, what: &str) -> Option<Instant> {
+        self.timeline.lock().ok()?.iter().find(|(happened, _)| *happened == what).map(|(_, at)| *at)
+    }
 }
 
 fn chat(content: &str, finish: &str) -> (StatusCode, HeaderMap, Json<Value>) {
@@ -46,6 +61,8 @@ fn refused(status: StatusCode, message: &str) -> (StatusCode, HeaderMap, Json<Va
 
 async fn completions(State(stand_in): State<Arc<StandIn>>, headers: HeaderMap, Json(body): Json<Value>) -> (StatusCode, HeaderMap, Json<Value>) {
     let nth = stand_in.requests.fetch_add(1, Ordering::SeqCst);
+    let chat_nth = stand_in.chats.fetch_add(1, Ordering::SeqCst);
+    stand_in.happened("chat asked");
     if let Ok(mut bodies) = stand_in.bodies.lock() {
         bodies.push(body.clone());
     }
@@ -56,6 +73,7 @@ async fn completions(State(stand_in): State<Arc<StandIn>>, headers: HeaderMap, J
     match body.get("model").and_then(Value::as_str).unwrap_or_default() {
         "busy" => refused(StatusCode::TOO_MANY_REQUESTS, "rate limited"),
         "busy-once" if nth == 0 => refused(StatusCode::SERVICE_UNAVAILABLE, "overloaded"),
+        "busy-thrice" if chat_nth < 3 => refused(StatusCode::TOO_MANY_REQUESTS, "rate limited"),
         "unpaid" => refused(StatusCode::PAYMENT_REQUIRED, "insufficient credits"),
         "rejects" => refused(StatusCode::BAD_REQUEST, "this model does not accept the request"),
         "badly" => chat("Gern, hier ist meine Einschätzung: das Dokument ist ein Konzept.", "stop"),
@@ -68,6 +86,11 @@ async fn completions(State(stand_in): State<Arc<StandIn>>, headers: HeaderMap, J
 
 async fn decisions(State(stand_in): State<Arc<StandIn>>, Json(body): Json<Value>) -> (StatusCode, HeaderMap, Json<Value>) {
     stand_in.requests.fetch_add(1, Ordering::SeqCst);
+    let nth = stand_in.decisions.fetch_add(1, Ordering::SeqCst);
+    if body.get("model").and_then(Value::as_str) == Some("slow-second") && nth == 1 {
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        stand_in.happened("slow decision answered");
+    }
     if body.pointer("/questions/title_block/type") == Some(&json!("box")) {
         return refused(StatusCode::BAD_REQUEST, "Liquid does not accept box questions");
     }
@@ -261,6 +284,51 @@ async fn understand_relates_by_title_block_before_it_asks() -> Fallible<()> {
         .outcome?;
     assert_eq!(judged.map(|relation| (relation.of, relation.basis)), Some(("Lageplan_alt.pdf".to_owned(), Basis::Judged)));
     assert_eq!(stand_in.requests.load(Ordering::SeqCst), 2);
+    Ok(())
+}
+
+fn two_plans() -> Fallible<(Arc<reader::Pdf>, Vec<Page>)> {
+    let pdf = Arc::new(reader::Pdf::open(pdf_of(&[("Grundriss EG", 2000), ("Grundriss OG", 2000)]))?);
+    let read: Vec<Page> = pdf.pages().into_iter().flatten().collect();
+    Ok((pdf, read))
+}
+
+fn reading_plans(base: &str, decides: &str, sees: &str, at_once: usize) -> Fallible<Understander> {
+    let mut models = Models::openrouter(STAND_IN_KEY);
+    models.decision = endpoint(base, "/decisions", decides);
+    models.vision = endpoint(base, "/chat/completions", sees);
+    models.transcription = models.vision.clone();
+    let limits = Limits { at_once, slow_down: Duration::from_millis(1), ..Limits::default() };
+    Ok(Understander { asker: asker()?, models, limits })
+}
+
+#[tokio::test]
+async fn understand_describes_a_page_as_soon_as_its_own_look_returns_and_draws_it_once() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (pdf, read) = two_plans()?;
+    let told = Mutex::new(Vec::new());
+    let tell = |page: &service::understanding::PageRead| told.lock().iter_mut().for_each(|told| told.push((page.page, page.depiction.is_some())));
+    let understander = reading_plans(&base, "slow-second", "well", 2)?;
+    let read = understander.pages_told(Pictures::Pdf(pdf), &read, Vec::new(), &tell).await;
+    assert_eq!(read.stopped, None);
+    assert!(read.pages.iter().all(|page| page.depiction.is_some()), "{:?}", read.pages);
+    let (described, slow_look) = (stand_in.first("chat asked"), stand_in.first("slow decision answered"));
+    assert!(described.zip(slow_look).is_some_and(|(described, slow_look)| described < slow_look), "one page waits for no other page's look");
+    assert_eq!(read.drawn, 2, "a page that is looked at and then described is drawn once");
+    let told = told.into_inner().unwrap_or_default();
+    assert_eq!(told.iter().filter(|(_, described)| *described).count(), 2, "every described page is told as it is read: {told:?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn understand_slows_a_file_down_when_the_provider_is_busy_and_still_reads_every_page() -> Fallible<()> {
+    let (base, stand_in) = stand_in().await?;
+    let (pdf, read) = two_plans()?;
+    let understander = reading_plans(&base, "sees-a-plan", "busy-thrice", 1)?;
+    let read = understander.pages(Pictures::Pdf(pdf), &read, Vec::new()).await;
+    assert_eq!(read.stopped, None, "a busy answer for one page stops no page");
+    assert!(read.pages.iter().all(|page| page.depiction.is_some()), "{:?}", read.pages);
+    assert_eq!(stand_in.chats.load(Ordering::SeqCst), 5, "three busy answers, then each page once");
     Ok(())
 }
 
