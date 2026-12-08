@@ -200,6 +200,7 @@ impl World {
             ("FILES_S3_ACCESS_KEY", "flow".to_owned()),
             ("FILES_S3_SECRET_KEY", "flow".to_owned()),
             ("FILES_LISTEN", format!("127.0.0.1:{port}")),
+            ("FILES_PATIENCE", "0.02".to_owned()),
             ("QDRANT_GRPC_URL", qdrant_url.clone()),
             ("REDIS_URL", setting("FILES_INDEX_REDIS_URL")?),
             ("EMBED_BASE_URL", format!("{outside_at}/api/v1")),

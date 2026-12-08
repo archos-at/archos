@@ -25,6 +25,8 @@ export interface SeaweedfsConfig {
   filerDatabase: string;
   filerDatabaseUser: string;
   filerDatabasePassword: pulumi.Output<string>;
+  backendReadAccessKey: string;
+  backendReadSecretKey: pulumi.Output<string>;
   perOrgBuckets: boolean;
   tenantBucketPrefix: string;
   tenantAdminAccessKey: string;
@@ -178,7 +180,7 @@ export function loadSeaweedfs(cfg: pulumi.Config): SeaweedfsConfig {
           `grid-oib:seaweedfsTenantBucketPrefix "${seaweedTenantPrefix}" is a prefix of the platform ` +
             `bucket "${bucket}". Tenant grants are wildcard-scoped (\`Read:${seaweedTenantPrefix}*\`) and ` +
             "match by string prefix, so this would hand that bucket to every identity holding a " +
-            "tenant scope.",
+            "tenant scope — including the read-only agent credential.",
         );
       }
     }
@@ -247,6 +249,8 @@ export function loadSeaweedfs(cfg: pulumi.Config): SeaweedfsConfig {
     bucket: cfg.get("seaweedfsBucket") ?? "grid-documents",
     accessKey: cfg.get("seaweedfsAccessKey") ?? "grid",
     secretKey: cfg.requireSecret("seaweedfsSecretKey"),
+    backendReadAccessKey: cfg.get("seaweedfsBackendReadAccessKey") ?? "grid-backend-read",
+    backendReadSecretKey: cfg.requireSecret("seaweedfsBackendReadSecretKey"),
     perOrgBuckets: seaweedPerOrgBuckets,
     tenantBucketPrefix: seaweedTenantPrefix,
     tenantAdminAccessKey: cfg.get("seaweedfsTenantAdminAccessKey") ?? "grid-tenant-admin",

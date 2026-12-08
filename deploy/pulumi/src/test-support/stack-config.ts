@@ -5,6 +5,7 @@ export function baseStackConfig(): Record<string, string> {
     "grid-oib:storageClass": "premium",
     "grid-oib:letsEncryptEmail": "ops@example.test",
     "grid-oib:seaweedfsSecretKey": "s3-secret", // pragma: allowlist secret
+    "grid-oib:seaweedfsBackendReadSecretKey": "read-secret", // pragma: allowlist secret
     "grid-oib:seaweedfsFilerDbPassword": "filer-secret", // pragma: allowlist secret
     "grid-oib:seaweedfsTenantAdminSecretKey": "tenant-secret", // pragma: allowlist secret
     "grid-oib:pgAppPassword": "pg-secret", // pragma: allowlist secret

@@ -72,7 +72,7 @@ impl Db {
              WHERE id = (SELECT id FROM files.document
                          WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL
                            AND due > now() AND (lease_until IS NULL OR lease_until <= now())
-                         ORDER BY due LIMIT 1)",
+                         ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED)",
         )
         .bind(waiting)
         .bind(org)
@@ -84,7 +84,9 @@ impl Db {
     pub async fn woken(&self, waiting: Waiting, org: Option<&Org>) -> Result<u64, DbError> {
         let woken = sqlx::query(
             "UPDATE files.document SET due = now(), delays = 0, changed = now()
-             WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL AND due > now()",
+             WHERE id IN (SELECT id FROM files.document
+                          WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL AND due > now()
+                          ORDER BY id FOR UPDATE SKIP LOCKED)",
         )
         .bind(waiting)
         .bind(org)

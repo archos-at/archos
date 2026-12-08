@@ -155,6 +155,10 @@ export function loadLangfuse(
     const s3Collides = [
       ["seaweedfsSecretKey", cfg.get("seaweedfsSecretKey")],
       [
+        "seaweedfsBackendReadSecretKey",
+        cfg.get("seaweedfsBackendReadSecretKey"),
+      ],
+      [
         "seaweedfsTenantAdminSecretKey",
         cfg.get("seaweedfsTenantAdminSecretKey"),
       ],

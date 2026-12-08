@@ -43,5 +43,5 @@ curl -fs -o /dev/null -X DELETE "$FILES_PROOF_S3_ENDPOINT/proof-ready"
 until curl -fs -o /dev/null http://127.0.0.1:58333/readyz; do sleep 1; done
 until docker exec "$cache" redis-cli -p 6379 ping 2>/dev/null | grep -q PONG; do sleep 1; done
 
-timeout 3600 cargo test -p service --release --test proof -- --nocapture "$@"
+timeout 3600 cargo test -p service ${FILES_PROOF_FULL:+--release} --test proof -- --nocapture "$@"
 cat "$FILES_PROOF_OUT"/*/numbers.tsv
