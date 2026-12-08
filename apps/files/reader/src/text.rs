@@ -7,6 +7,9 @@ const SAME_ROW: f32 = 0.4;
 const ROW_SIZES: f32 = 3.0;
 const WORD_GAP: f32 = 0.22;
 const PIECE_GAP: f32 = 2.0;
+const FIGURE_GAP: f32 = 0.8;
+const RAISED_DIGIT_SIZE: f32 = 0.85;
+const RAISED_DIGIT_BY: std::ops::RangeInclusive<f32> = 0.15..=0.9;
 const DOUBLE_STRUCK: f32 = 0.15;
 const ASCENT: f32 = 0.8;
 const DESCENT: f32 = 0.22;
@@ -47,7 +50,21 @@ struct Local {
     glyph: Glyph,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cut {
+    Phrases,
+    Figures,
+}
+
 pub(crate) fn fragments(glyphs: Vec<Glyph>) -> Vec<Fragment> {
+    cut(glyphs, Cut::Phrases)
+}
+
+pub(crate) fn figures(glyphs: Vec<Glyph>) -> Vec<Fragment> {
+    cut(glyphs, Cut::Figures)
+}
+
+fn cut(glyphs: Vec<Glyph>, into: Cut) -> Vec<Fragment> {
     let mut by_turn: BTreeMap<i16, Vec<Local>> = BTreeMap::new();
     for glyph in glyphs {
         let (u, v) = Turned::by(glyph.turn).local(glyph.x, glyph.y);
@@ -73,7 +90,7 @@ pub(crate) fn fragments(glyphs: Vec<Glyph>) -> Vec<Fragment> {
         }
         for mut row in lowered(rows) {
             row.sort_by(|a, b| a.u.total_cmp(&b.u));
-            pieces(turn, row, &mut out);
+            pieces(turn, row, into, &mut out);
         }
     }
     out
@@ -145,11 +162,25 @@ struct Piece {
     bold: f32,
     sizes: BTreeMap<i32, u32>,
     last: Option<(String, f32)>,
+    line: f32,
 }
 
 impl Piece {
     fn start(u: f32) -> Self {
-        Self { text: String::new(), u0: u, end: u, v_sum: 0.0, count: 0.0, tallest: 0.0, bold: 0.0, sizes: BTreeMap::new(), last: None }
+        Self { text: String::new(), u0: u, end: u, v_sum: 0.0, count: 0.0, tallest: 0.0, bold: 0.0, sizes: BTreeMap::new(), last: None, line: 0.0 }
+    }
+
+    fn ends_a_number(&self) -> bool {
+        let last = self.text.rsplit(char::is_whitespace).next().unwrap_or_default();
+        let digits = |text: &str| !text.is_empty() && text.chars().all(|letter| letter.is_ascii_digit());
+        let (whole, part) = last.split_once(['.', ',']).unwrap_or((last, "0"));
+        digits(whole) && digits(part)
+    }
+
+    fn raises(&self, glyph: &Glyph, v: f32) -> Option<char> {
+        let digit = single(&glyph.text).and_then(superscript)?;
+        let lifted = RAISED_DIGIT_BY.contains(&((self.line - v) / self.tallest.max(f32::EPSILON)));
+        (glyph.size <= RAISED_DIGIT_SIZE * self.tallest && lifted && self.ends_a_number()).then_some(digit)
     }
 
     fn finish(mut self, turn: i16, out: &mut Vec<Fragment>) {
@@ -176,14 +207,25 @@ impl Piece {
     }
 }
 
-fn pieces(turn: i16, row: Vec<Local>, out: &mut Vec<Fragment>) {
+fn single(text: &str) -> Option<char> {
+    let mut letters = text.chars();
+    letters.next().filter(|_| letters.next().is_none())
+}
+
+fn superscript(digit: char) -> Option<char> {
+    const RAISED: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    digit.to_digit(10).and_then(|digit| RAISED.get(digit as usize)).copied()
+}
+
+fn pieces(turn: i16, row: Vec<Local>, into: Cut, out: &mut Vec<Fragment>) {
+    let widest = if into == Cut::Figures { FIGURE_GAP } else { PIECE_GAP };
     let mut piece: Option<Piece> = None;
     for Local { u, v, glyph } in row {
         let blank = glyph.text.chars().all(char::is_whitespace);
         if let Some(open) = piece.as_mut() {
             let gap = u - open.end;
             let size = open.tallest.max(glyph.size);
-            if gap > PIECE_GAP * size {
+            if gap > widest * size {
                 if let Some(done) = piece.take() {
                     done.finish(turn, out);
                 }
@@ -204,6 +246,13 @@ fn pieces(turn: i16, row: Vec<Local>, out: &mut Vec<Fragment>) {
             continue;
         }
         let open = piece.get_or_insert_with(|| Piece::start(u));
+        if let Some(raised) = Some(&*open).filter(|_| into == Cut::Figures).and_then(|open| open.raises(&glyph, v)) {
+            open.text.push(raised);
+            open.end = open.end.max(u + glyph.advance);
+            open.last = Some((glyph.text, u));
+            continue;
+        }
+        open.line = v;
         open.text.push_str(&glyph.text);
         open.end = open.end.max(u + glyph.advance.max(glyph.size * 0.2));
         open.v_sum += v;
@@ -288,6 +337,38 @@ mod tests {
             blocks(fragments(glyphs), labelled).into_iter().map(|block| block.lines.into_iter().map(|line| line.text).collect()).collect();
         read.sort();
         read
+    }
+
+    fn figure_texts(glyphs: Vec<Glyph>) -> Vec<String> {
+        let mut texts: Vec<String> = figures(glyphs).into_iter().map(|figure| figure.text).collect();
+        texts.sort();
+        texts
+    }
+
+    fn small(digit: &str, x: f32, y: f32) -> Vec<Glyph> {
+        vec![Glyph { text: digit.to_owned(), x, y, advance: 3.0, size: 6.0, turn: 0, bold: false }]
+    }
+
+    #[test]
+    fn a_figure_ends_where_the_next_one_starts_and_a_phrase_runs_on() {
+        let glyphs = [word("2,38", 50.0, 100.0), word("1,20", 82.0, 100.0)].concat();
+        assert_eq!(figure_texts(glyphs.clone()), ["1,20", "2,38"]);
+        assert_eq!(read(glyphs, false), [["2,38 1,20"]]);
+    }
+
+    #[test]
+    fn a_small_digit_raised_behind_a_number_is_written_as_a_superscript_in_a_figure() {
+        assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 96.0)].concat()), ["2,38⁵"]);
+        assert_eq!(figure_texts([word("36", 50.0, 100.0), small("5", 60.0, 95.0)].concat()), ["36⁵"]);
+        assert_eq!(figure_texts([word("m", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["m2"]);
+        assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 100.0)].concat()), ["2,385"]);
+    }
+
+    #[test]
+    fn a_raised_digit_leaves_the_place_of_its_figure_alone() {
+        let plain = figures(word("2,38", 50.0, 100.0));
+        let raised = figures([word("2,38", 50.0, 100.0), small("5", 70.0, 96.0)].concat());
+        assert_eq!(plain.first().map(|figure| figure.v), raised.first().map(|figure| figure.v));
     }
 
     #[test]
