@@ -10,12 +10,7 @@ const NAMED_FILE_ERRORS = 3
 function describeFileError(error: FileValidationError, t: Translator): string {
   switch (error.code) {
     case 'DUPLICATE_FILE':
-      return t(
-        error.reason === 'duplicate-in-batch'
-          ? 'errors.validation.duplicateInBatch'
-          : 'errors.validation.duplicateExisting',
-        error.params
-      )
+      return t('errors.validation.duplicateInBatch', error.params)
     case 'INVALID_TYPE':
       return t('errors.validation.invalidType', error.params)
     case 'FILE_TOO_LARGE':

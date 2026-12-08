@@ -18,7 +18,11 @@ it shows. **Projekt** opens the chat of the project of this office you opened
 last, or the project overview when there is none. Under **Projekt** the project picker sits below it, then **„Neuer
 Chat“**, **„Ablage“** and the project's other sections. Under **Persönlich** it
 lists **„Neuer Chat“** and **„Meine Ablage“**; a new chat started there has no
-project, and it does not read any project's files (ADR-0193).
+project, and it does not read any project's files (ADR-0193). It does read your
+Meine Ablage while the chat is yours alone: ask „welche Dateien liegen in meiner
+Ablage?“ or about one of them, and ARCHOS lists, searches, reads and looks at
+them. Until 2026-12 it could only search them, so it answered such a question
+with „keine Dateien gefunden“.
 
 **„Letzte Chats“** lists the side you are on: under Persönlich your chats
 without a project, under Projekt that project's chats: at most eight, newest
@@ -92,7 +96,7 @@ The composer is a translucent card floating over the thread, with the message fi
 - **`#` for a document**: typing `#` opens a search over this project's documents (the office's, in a chat outside a project); ↑↓ choose, Enter inserts, Esc closes. Picking one writes its name into the message and makes it the subject of the turn, the same as **Mit ARCHOS besprechen** on that file.
 - **Attached files**: each file added to this chat shows as a chip above the field, with its reading status, a retry when the upload failed and **×** to remove it; a click opens it read-only and makes it the subject of the turn. The file count at the start of the control row (on a phone the „… Dateien verwalten“ link under the chips) opens **Dateien verwalten**, the full list. A message sent while a file is still being read waits for it — „Wird gesendet, sobald die Datei gelesen ist.“ — and „Jetzt ohne die Datei fragen“ sends it at once.
 - **„Aufwand“**: a chip beside the paperclip names how long ARCHOS thinks before it answers, for this chat (it starts at the organization's default). It opens a slider from „Schneller“ to „Intelligenter“ over five levels (Minimal, Niedrig, Mittel, Hoch, Maximal); at „Maximal“ it warns that ARCHOS rarely answers better and costs far more tokens. While ARCHOS is waiting for your reply to its own question the chip is hidden.
-- **Attach / dictation / send**: with a mouse the paperclip opens the file picker. On a touch screen it opens a menu: **Foto aufnehmen** (the camera, directly), **Aus Mediathek** and **Datei auswählen**, and it says that what you add stays in this chat; for the project's files, upload under **Ablage**, whose upload menu offers the same two photo entries. Adding a file whose name the chat already holds is refused only while that file is on its way or ready; one that failed or was cancelled never reached ARCHOS, so adding it again replaces it. Photos are accepted where the office has image upload switched on and a vision model is configured; otherwise the two entries stay visible, disabled, with the reason. A photo is named after the moment it was taken (`Foto 2026-10-15 14-32-05.jpg`), because a file uploaded under a name the chat or folder already holds replaces that file. The microphone sits beside Send; on a touch screen a recording shows a full-width bar with the time against the 45-second limit, and a tap anywhere on it inserts the text. A microphone this browser cannot use says why when you press it.
+- **Attach / dictation / send**: with a mouse the paperclip opens the file picker. On a touch screen it opens a menu: **Foto aufnehmen** (the camera, directly), **Aus Mediathek** and **Datei auswählen**, and it says that what you add stays in this chat; for the project's files, upload under **Ablage**, whose upload menu offers the same two photo entries. Adding a file whose name the chat already holds replaces that file with the new Fassung, in a chat with or without a project; only the same name twice in one selection is refused. Photos are accepted where the office has image upload switched on and a vision model is configured; otherwise the two entries stay visible, disabled, with the reason. A photo is named after the moment it was taken (`Foto 2026-10-15 14-32-05.jpg`), because a file uploaded under a name the chat or folder already holds replaces that file. The microphone sits beside Send; on a touch screen a recording shows a full-width bar with the time against the 45-second limit, and a tap anywhere on it inserts the text. A microphone this browser cannot use says why when you press it.
 
 On a phone the control row stays one line. The `@` list keeps the keyboard open when you pick a name.
 
@@ -106,7 +110,7 @@ Under the composer of a running chat, from your first message on, one line reads
 
 Whoever can raise the limit (an organization budget admin, or for a project budget a project admin) gets **Limit erhöhen**, straight to where it is set; everyone else is told an admin can, and gets a link to their usage. Amounts appear only to people who may already read them: whoever can change the limit, and you for your own limit. Everyone else sees the percentage. Each level can be closed with **×** and stays closed for that budget window; the next level, or the next window, shows again. **Used up** cannot be closed.
 
-There is no control in the composer for which sources a question may use (see [Data sources](#data-sources)). Uploading a file into the chat binds the next send to that file — "Fass den Inhalt zusammen" does not walk the rest of the project or the Bürobibliothek.
+There is no control in the composer for which sources a question may use (see [Data sources](#data-sources)). Uploading a file into the chat binds the next send to that file, the newest one when you add several — "Fass den Inhalt zusammen" does not walk the rest of the project or the Bürobibliothek.
 
 Documents sit on four nested shelves. Asking **which files** sit where is answered from that shelf only:
 

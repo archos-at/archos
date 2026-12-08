@@ -1203,7 +1203,6 @@ export const files: typeof en.files = {
       'Die Liste sensibler Daten Ihres Büros konnte nicht geladen werden. Es wurde nichts hochgeladen. Versuchen Sie es erneut.',
     validation: {
       duplicateInBatch: '„{name}“ ist mehrfach in dieser Auswahl',
-      duplicateExisting: '„{name}“ wurde bereits hinzugefügt',
       invalidType: '„{name}“ ist kein unterstützter Dateityp. Zulässig: {accepted}',
       fileTooLarge: '„{name}“ hat {size} — das Limit liegt bei {limit}',
       totalSizeExceeded: 'Das ergäbe {total}; frei sind nur {available} von {limit}',

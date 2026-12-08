@@ -112,6 +112,35 @@ describe('attaching on a touch screen', () => {
   })
 })
 
+describe('the attach menu says where a file it adds lands', () => {
+  const inChat = (projectId: string | null) =>
+    useChatStore.setState({
+      currentConversation: { id: 'c-1', projectId } as unknown as ReturnType<
+        typeof useChatStore.getState
+      >['currentConversation'],
+    })
+  afterEach(() => useChatStore.setState({ currentConversation: null }))
+
+  test('in a chat without a project it points to My files, not to a project', async () => {
+    pointer(true)
+    inChat(null)
+    render(<InputArea isAuthenticated={true} />)
+
+    const menu = await openAttachMenu()
+
+    expect(menu).toHaveTextContent('To keep it, upload it under “My files”.')
+    expect(menu).not.toHaveTextContent('project')
+  })
+
+  test('in a project chat it points to the project files', async () => {
+    pointer(true)
+    inChat('p-1')
+    render(<InputArea isAuthenticated={true} />)
+
+    expect(await openAttachMenu()).toHaveTextContent('For the project files, upload under “Documents”.')
+  })
+})
+
 describe('a site photo is uploaded under a name of its own', () => {
   test('a camera capture iOS calls image.jpg goes up as „Photo <when it was taken>"', async () => {
     pointer(true)

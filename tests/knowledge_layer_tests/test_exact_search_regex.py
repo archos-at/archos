@@ -531,11 +531,21 @@ class TestShelfScope:
 
     async def test_a_shelf_out_of_scope_or_unknown_is_said_not_answered_with_a_no(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", match="exact", shelf="office")
-        assert "must be one of project, office, base" in await _search(query="Fluchtweg", match="exact", shelf="x")
+        unknown = await _search(query="Fluchtweg", match="exact", shelf="x")
+        assert "must be one of project, office, personal, base" in unknown
         assert two_shelves.calls == []
 
     async def test_the_ranked_search_takes_the_same_refusal(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", shelf="office")
+
+    def test_shelf_personal_keeps_meine_ablage_alone(self):
+        from types import SimpleNamespace
+
+        from knowledge_layer.browse import entries_on_shelf
+
+        mine = SimpleNamespace(collection="personal_org_o__user_u", shelf="personal")
+        chat = SimpleNamespace(collection="s_c", shelf="session")
+        assert entries_on_shelf([chat, mine], "personal") == ([mine], "")
 
 
 class TestPageEndReachesTheHit:

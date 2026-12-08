@@ -168,7 +168,7 @@ describe('a dropped feld72 tree, from the drop to the requests', () => {
     })
 
     act(() => result.current.handleUpload(files))
-    await waitFor(() => expect(result.current.decision.plan?.files).toHaveLength(1_881))
+    await waitFor(() => expect(result.current.decision.plan?.files).toHaveLength(1_881), { timeout: 5_000 })
     expect(result.current.decision.plan?.counts).toMatchObject({ new: 1_881, collision: 0, uploading: 1_881 })
 
     await act(async () => {

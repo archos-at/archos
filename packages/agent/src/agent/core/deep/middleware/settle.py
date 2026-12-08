@@ -151,6 +151,7 @@ async def settle_answer(
     turn = with_full_results(this_turn(messages))
     read = await read_settled_input(content_to_text(messages[index].content), turn)
     sources = registry.all_sources()
+    found_nothing = _lookup_found_nothing(sources, turn, tools)
     grounding = await _verified_grounding(read.content, registry, patch, turn, sources)
     dialect = _held_to_dialect(grounding.content, read.meta)
     sanitized = sanitize_report(dialect.text)
@@ -181,12 +182,12 @@ async def settle_answer(
         quotes_verified=not grounding.unverified_quotes,
         unverified_quote_count=len(grounding.unverified_quotes),
         source_lookup_attempted=_source_lookup_attempted(turn),
-        answer_meta=_gated(read.meta, content, registry),
+        answer_meta=_gated(read.meta, content, registry, lookup_found_nothing=found_nothing),
         cited=cited,
         removed_citations=grounding.removed_citations,
         quote_stamps=tuple(stamps),
         dialect_repairs=tuple(dialect.repairs),
-        lookup_found_nothing=_lookup_found_nothing(read.meta, sources, turn, tools),
+        lookup_found_nothing=found_nothing,
         skills_applied=skills_read([call for m in turn for call in getattr(m, "tool_calls", None) or ()]),
     )
     kept = read.header + with_card_fences(content, read.cards)
@@ -224,13 +225,16 @@ def _derived_meta(written: AnswerMeta | None, turn: Sequence[Any]) -> AnswerMeta
     )
 
 
-def _gated(meta: AnswerMeta, content: str, registry: SourceRegistry) -> dict[str, Any] | None:
+def _gated(
+    meta: AnswerMeta, content: str, registry: SourceRegistry, *, lookup_found_nothing: bool
+) -> dict[str, Any] | None:
     prose = prose_without_references(content)
     gated = gate_answer_meta(
         meta,
         prose_chars=len(prose),
         prose=prose,
         agent_authored_documents=agent_authored_document_names(registry),
+        lookup_found_nothing=lookup_found_nothing,
     )
     if gated is None:
         return None

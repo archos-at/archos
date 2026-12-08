@@ -720,6 +720,10 @@
     "de": "Ein Link zu einem Chat öffnet diesen nun, ohne dass der Chat kurzzeitig aus der URL verschwindet und die Seite neu geladen wird. Auf langsamen Smartphones konnte der Chat aus der URL verschwunden bleiben, sodass Zurückgehen oder Teilen des Links nicht mehr zu diesem Chat führte."
   },
   {
+    "en": "A link to a file in „Meine Ablage“ that {productName} hands to another assistant now opens it in „Meine Ablage“, not on the office shelf, where it could not be found.",
+    "de": "Ein Link zu einer Datei in „Meine Ablage“, den {productName} an eine andere Assistenz weitergibt, öffnet die Datei jetzt in „Meine Ablage“ statt in der Büroablage, wo sie nicht gefunden werden konnte."
+  },
+  {
     "en": "A link to a project you cannot open, because it was deleted or is not shared with you, now shows the \"page not found\" page instead of an error.",
     "de": "Ein Link zu einem Projekt, das Sie nicht öffnen können, weil es gelöscht wurde oder nicht für Sie freigegeben ist, führt jetzt zur Seite „Seite nicht gefunden“ statt zu einer Fehlermeldung."
   },
@@ -1074,6 +1078,10 @@
   {
     "en": "A question that touches the Richtlinien, the RIS and the web now checks all three in its first round instead of saving one for later.",
     "de": "Berührt eine Frage die Richtlinien, das RIS und das Web, prüft Piloti alle drei gleich in der ersten Runde, statt eine davon auf später zu verschieben."
+  },
+  {
+    "en": "A question whose sources turned up nothing now gets an answer marked as such, without a verdict, instead of an error message.",
+    "de": "Eine Frage, zu der die Quellen nichts ergeben, erhält jetzt statt einer Fehlermeldung eine entsprechend gekennzeichnete Antwort ohne Urteil."
   },
   {
     "en": "A question your connected assistant asks Piloti now always ends with an answer or a reason, and one Piloti could not take leaves no empty conversation behind. Stopping a question takes effect at once.",
@@ -3358,6 +3366,14 @@
   {
     "en": "In a narrow Dateien list, such as beside the chat, file names no longer collapse under their status and long names are no longer cut off mid-letter: the list shows fewer columns and keeps the end of each name readable.",
     "de": "In einer schmalen Dateienliste, etwa neben dem Chat, werden Dateinamen nicht mehr vom Status überlagert und lange Namen nicht mehr mitten in einem Buchstaben abgeschnitten: Die Liste zeigt weniger Spalten an und hält das Ende jedes Namens lesbar."
+  },
+  {
+    "en": "In a personal chat with several attachments, a question now goes to the file you uploaded last, and „Datei anzeigen“ opens the preview again. Uploading a file with the same name as an earlier one adds a new version instead of being refused.",
+    "de": "In einem persönlichen Chat mit mehreren Anhängen bezieht sich eine Frage nun auf die zuletzt von Ihnen hochgeladene Datei, und „Datei anzeigen“ öffnet die Vorschau erneut. Wenn Sie eine Datei mit demselben Namen wie eine frühere hochladen, wird sie nicht mehr abgelehnt, sondern als neue Version hinzugefügt."
+  },
+  {
+    "en": "In a personal chat, {productName} now finds and lists the files in „Meine Ablage“ when you ask about them. Before, it answered that it found nothing, even for a file it had already read.",
+    "de": "In einem persönlichen Chat findet und listet {productName} jetzt die Dateien in „Meine Ablage“ auf, wenn Sie danach fragen. Bisher antwortet es, dass es nichts findet – selbst bei einer Datei, die es bereits gelesen hat."
   },
   {
     "en": "In a personal chat, „In Meine Ablage legen“ now asks which folder of Meine Ablage the draft goes into.",
@@ -6714,6 +6730,10 @@
   {
     "en": "When another AI assistant searches your documents through Piloti, a long result now keeps every hit with its citation instead of losing the last ones, and the assistant is no longer asked for a note it never needed.",
     "de": "Wenn ein anderer KI-Assistent Ihre Dokumente über Piloti durchsucht, bleiben bei langen Ergebnissen jetzt alle Treffer samt Quellenangaben erhalten, statt dass die letzten verloren gehen, und der Assistent wird nicht mehr nach einer Notiz gefragt, die er nie benötigt hat."
+  },
+  {
+    "en": "When another assistant asks {productName} a follow-up in a conversation it did not start with a question, the refusal now says to start a new conversation instead of only reporting it as not found.",
+    "de": "Wenn ein anderer Assistent {productName} in einer Unterhaltung, die nicht mit einer Frage begonnen wurde, eine Rückfrage stellt, fordert die Ablehnung jetzt dazu auf, eine neue Unterhaltung zu beginnen, statt nur zu melden, dass nichts gefunden wurde."
   },
   {
     "en": "When another edition of a standard binds on your project's reference day than the one in the Büroablage, the answer may still use your copy, and says which edition binds and under what. Without a reference day it says that it used today's date.",

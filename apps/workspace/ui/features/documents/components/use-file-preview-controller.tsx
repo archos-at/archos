@@ -71,6 +71,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
   onLifecycleChanged,
   onMarksChanged,
   scope = 'files',
+  shelf = scope === 'officeShelf' ? 'office_shelf' : 'project',
   onClose,
   onReingested,
   onTagsUpdated,
@@ -194,7 +195,7 @@ export function useFilePreviewController(props: FilePreviewPaneProps) {
       projectId: scope === 'officeShelf' ? null : projectId,
       fileName: file.filename,
       versionState: file.versionState ?? null,
-      shelf: 'project',
+      shelf,
       chatHosted: inChat,
     },
   })

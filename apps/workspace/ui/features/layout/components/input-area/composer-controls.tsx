@@ -139,6 +139,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <ComposerAttach
               acceptedTypes={controller.fileUploadConfig.acceptedTypes}
               photos={controller.photos}
+              personal={!controller.chatHasProject}
               disabled={
                 controller.cannotContribute ||
                 controller.isUploading ||

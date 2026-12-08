@@ -347,8 +347,8 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed"
+      "kind": "reports",
+      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_reports_meine_ablage_when_asked_for_it"
     },
     "members": []
   },

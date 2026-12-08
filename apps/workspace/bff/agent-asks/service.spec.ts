@@ -437,6 +437,14 @@ describe('askAgent', () => {
     expect(insertAsk).not.toHaveBeenCalled()
   })
 
+  it('tells the caller to omit conversationId when no ask started the conversation', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation())
+    vi.mocked(hasAskedInConversation).mockResolvedValue(false)
+    await expect(askAgent(SESSION, { question: 'Und?', conversationId: THREAD })).rejects.toThrow(
+      /Omit conversationId to start one/,
+    )
+  })
+
   it('refuses to move a continued conversation to another project', async () => {
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: null }))
     vi.mocked(hasAskedInConversation).mockResolvedValue(true)

@@ -115,7 +115,7 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
     () => ({
       existingTotalSize: presentFiles.reduce((sum, f) => sum + f.fileSize, 0),
       existingFileCount: presentFiles.length,
-      existingFileNames: new Set(presentFiles.map((f) => f.fileName)),
+      existingFileSizes: new Map(presentFiles.map((f) => [f.fileName, f.fileSize])),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
     }),
     [presentFiles, projectId, officeShelf, personalShelf]
