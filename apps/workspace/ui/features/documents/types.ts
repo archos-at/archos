@@ -41,6 +41,17 @@ export function mayRetryUpload(file: Pick<TrackedFile, 'status' | 'retryable'>):
   return file.status !== 'held' && file.retryable !== false
 }
 
+const SHOWN_STATUS: Record<TrackedFileStatus, string> = {
+  uploading: 'uploading',
+  ingesting: 'ingesting',
+  success: 'completed',
+  failed: 'failed',
+  deleting: 'deleting',
+  canceled: 'cancelled',
+  held: 'quarantined',
+  stored: 'stored',
+}
+
 export function trackedFileToFileItem(file: TrackedFile): FileItem {
   return {
     id: file.serverFileId ?? file.id,
@@ -48,7 +59,7 @@ export function trackedFileToFileItem(file: TrackedFile): FileItem {
     displayName: null,
     fileSize: file.fileSize ?? null,
     contentType: null,
-    status: file.status === 'held' ? 'quarantined' : file.status,
+    status: SHOWN_STATUS[file.status],
     folderId: null,
     createdAt: file.uploadedAt ?? new Date().toISOString(),
     errorMessage: file.errorMessage ?? null,

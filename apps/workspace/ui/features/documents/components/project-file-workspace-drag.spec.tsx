@@ -119,7 +119,7 @@ describe('ProjectFileWorkspace — dragging a file into a folder', () => {
               displayName: null,
               fileSize: 1024,
               contentType: 'application/pdf',
-              status: 'ready',
+              status: 'completed',
               folderId: null,
               createdAt: '2026-01-01T00:00:00Z',
               errorMessage: null,

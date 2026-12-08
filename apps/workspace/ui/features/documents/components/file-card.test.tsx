@@ -14,7 +14,7 @@ function file(id: string, filename: string, contentType: string | null): FileIte
     displayName: null,
     fileSize: 1024,
     contentType,
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
     errorMessage: null,
@@ -196,7 +196,7 @@ describe('ThumbnailWithFallback', () => {
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
     )
 
-    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'ready' }} />)
+    rerender(<ThumbnailWithFallback file={{ ...uploading, status: 'completed' }} />)
 
     await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
     expect(hits).toBe(2)
@@ -247,7 +247,7 @@ describe('FileCard while the document is still being read', () => {
     expect(screen.getByTestId('file-card-summary-skeleton')).toHaveAttribute('aria-hidden')
     unmount()
 
-    const summarized: FileItem = { ...unsettled, status: 'ready', summary: 'Perspektivischer Schnitt, Bauteil A.' }
+    const summarized: FileItem = { ...unsettled, status: 'completed', summary: 'Perspektivischer Schnitt, Bauteil A.' }
     render(<FileCard file={summarized} isSelected={false} onSelect={() => {}} locale="de" hideFooter />)
     expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
     expect(screen.getByText('Perspektivischer Schnitt, Bauteil A.')).toBeInTheDocument()
@@ -309,7 +309,7 @@ describe('FileCard for a report the agent wrote', () => {
 
   it('stays silent about authorship for an uploaded file', () => {
     render(
-      <FileCard file={{ ...generated, authoredBy: 'user', status: 'ready' }} isSelected={false} onSelect={() => {}} locale="de" />,
+      <FileCard file={{ ...generated, authoredBy: 'user', status: 'completed' }} isSelected={false} onSelect={() => {}} locale="de" />,
     )
 
     expect(screen.queryByText(`Created by ${PRODUCT_NAME}`)).not.toBeInTheDocument()

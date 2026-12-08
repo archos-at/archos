@@ -138,7 +138,7 @@ describe('FilePreviewPane', () => {
       await waitFor(() => expect(detailsCalls).toBe(1))
       expect(screen.queryByTestId('page-readings')).toBeNull()
 
-      rerender(<FilePreviewPane file={{ ...reading, status: 'ready' }} projectId="proj-1" />)
+      rerender(<FilePreviewPane file={{ ...reading, status: 'completed' }} projectId="proj-1" />)
 
       expect(await screen.findByText('Ein Grundriss.')).toBeInTheDocument()
       expect(detailsCalls).toBe(2)
@@ -175,7 +175,7 @@ describe('FilePreviewPane', () => {
       expect(screen.queryByText('Fire safety')).toBeNull()
 
       rerender(
-        <FilePreviewPane file={{ ...mockFile, status: 'ready', tags: ['Brandschutz'] }} projectId="proj-1" />
+        <FilePreviewPane file={{ ...mockFile, status: 'completed', tags: ['Brandschutz'] }} projectId="proj-1" />
       )
 
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Fire safety')).toBeInTheDocument()
@@ -213,7 +213,7 @@ describe('FilePreviewPane', () => {
       )
       rerender(
         <FilePreviewPane
-          file={{ ...mockFile, status: 'ready', summary: 'Ein Brandschutzkonzept.' }}
+          file={{ ...mockFile, status: 'completed', summary: 'Ein Brandschutzkonzept.' }}
           projectId="proj-1"
         />
       )

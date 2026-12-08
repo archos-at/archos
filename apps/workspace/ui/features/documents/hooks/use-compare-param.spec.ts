@@ -21,7 +21,7 @@ const row = (id: string, filename: string): FileItem =>
     id,
     filename,
     displayName: null,
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00Z',
   }) as FileItem

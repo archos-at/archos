@@ -15,7 +15,7 @@ const file = (overrides: Partial<FileItem> & { id: string }): FileItem =>
     displayName: null,
     fileSize: 1,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     errorMessage: null,
@@ -31,10 +31,9 @@ describe('statusGroupOf', () => {
   test('collapses the pipeline vocabulary onto the three questions people ask', () => {
     expect(statusGroupOf('ingesting')).toBe('processing')
     expect(statusGroupOf('processing')).toBe('processing')
-    expect(statusGroupOf('ingested')).toBe('ready')
-    expect(statusGroupOf('success')).toBe('ready')
+    expect(statusGroupOf('pending')).toBe('processing')
     expect(statusGroupOf('completed')).toBe('ready')
-    expect(statusGroupOf('error')).toBe('failed')
+    expect(statusGroupOf('failed')).toBe('failed')
   })
 
   test('puts a stored, quarantined or uploaded row in no group', () => {
@@ -69,7 +68,7 @@ describe('FILE_KIND_FILTERS', () => {
 
 describe('applyFileFilters', () => {
   const files = [
-    file({ id: 'a', filename: 'Grundriss EG.pdf', status: 'ready' }),
+    file({ id: 'a', filename: 'Grundriss EG.pdf', status: 'completed' }),
     file({ id: 'b', filename: 'Bericht.pdf', status: 'failed' }),
     file({ id: 'c', filename: 'Modell.ifc', status: 'ingesting' }),
   ]
@@ -95,7 +94,7 @@ describe('applyFileFilters', () => {
 
   test('a file in no status group matches no status filter, and is shown with none on', () => {
     const held = [
-      file({ id: 'ready', status: 'ready' }),
+      file({ id: 'ready', status: 'completed' }),
       file({ id: 'stored', status: 'stored' }),
       file({ id: 'quarantined', status: 'quarantined' }),
     ]

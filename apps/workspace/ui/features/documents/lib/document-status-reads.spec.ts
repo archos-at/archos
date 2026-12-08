@@ -128,8 +128,8 @@ describe('trackedPatchFromStatus', () => {
     expect(trackedPatchFromStatus('uploaded')).toBeNull()
   })
 
-  it('settles every spelling of a failure as failed', () => {
-    expect(trackedPatchFromStatus('error', 'Kaputt')).toEqual({ status: 'failed', errorMessage: 'Kaputt' })
+  it('settles a failure as failed and a quarantine as held', () => {
+    expect(trackedPatchFromStatus('failed', 'Kaputt')).toEqual({ status: 'failed', errorMessage: 'Kaputt' })
     expect(trackedPatchFromStatus('quarantined')).toEqual({ status: 'held' })
     expect(trackedPatchFromStatus('failed')).toEqual({ status: 'failed' })
   })

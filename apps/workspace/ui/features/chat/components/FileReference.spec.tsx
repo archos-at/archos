@@ -20,7 +20,7 @@ const file = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 2_400_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-09-01T00:00:00Z',
   errorMessage: null,

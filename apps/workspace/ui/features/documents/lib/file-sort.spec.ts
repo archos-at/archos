@@ -11,7 +11,7 @@ const doc = (overrides: Partial<FileItem> = {}): FileItem => ({
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -40,7 +40,7 @@ describe('sortFiles', () => {
 
   test('puts what needs acting on first when sorting by status', () => {
     const files = [
-      doc({ filename: 'ready.pdf', status: 'ready' }),
+      doc({ filename: 'ready.pdf', status: 'completed' }),
       doc({ filename: 'processing.pdf', status: 'processing' }),
       doc({ filename: 'failed.pdf', status: 'failed' }),
     ]
@@ -56,7 +56,7 @@ describe('sortFiles', () => {
     const files = [
       doc({ filename: 'stored.pdf', status: 'stored' }),
       doc({ filename: 'quarantined.pdf', status: 'quarantined' }),
-      doc({ filename: 'ready.pdf', status: 'processed' }),
+      doc({ filename: 'ready.pdf', status: 'completed' }),
       doc({ filename: 'failed.pdf', status: 'failed' }),
       doc({ filename: 'processing.pdf', status: 'ingesting' }),
     ]

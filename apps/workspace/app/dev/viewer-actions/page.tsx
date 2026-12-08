@@ -25,7 +25,7 @@ const row = (id: string, filename: string) => ({
   displayName: null,
   fileSize: 1_200_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-10-20T08:00:00Z',
   pageCount: 12,

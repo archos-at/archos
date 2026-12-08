@@ -489,7 +489,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 })
 
 describe('re-uploading a filename this collection already holds', () => {
-  const existing = makeLiveDocumentMatch({ id: 'doc-existing', fileSize: 900, contentHash: null, folderId: null, status: 'ready' })
+  const existing = makeLiveDocumentMatch({ id: 'doc-existing', fileSize: 900, contentHash: null, folderId: null, status: 'completed' })
 
   beforeEach(() => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
@@ -696,7 +696,7 @@ describe('a delete that lands after the upload wrote its row', () => {
 })
 
 describe('a re-upload whose document is deleted underneath it', () => {
-  const existing = makeLiveDocumentMatch({ id: 'doc-deleted', fileSize: 900, contentHash: null, folderId: null, status: 'ready' })
+  const existing = makeLiveDocumentMatch({ id: 'doc-deleted', fileSize: 900, contentHash: null, folderId: null, status: 'completed' })
 
   beforeEach(() => {
     vi.mocked(findLiveDocumentByFilename).mockResolvedValueOnce(existing).mockResolvedValueOnce(null)
@@ -720,7 +720,7 @@ describe('a re-upload whose document is deleted underneath it', () => {
 
 describe('an upload into a folder that holds the name: the Finder’s three answers', () => {
   const PLANS = 'folder-plans'
-  const holder = makeLiveDocumentMatch({ id: 'doc-plan', filename: 'Plan.pdf', folderId: PLANS, status: 'ready' })
+  const holder = makeLiveDocumentMatch({ id: 'doc-plan', filename: 'Plan.pdf', folderId: PLANS, status: 'completed' })
   const into = (onConflict: UploadConflictPolicy, folderId: string = PLANS) =>
     uploadDocument(session, { ...makeInput(), folderId, onConflict }, REQUEST)
   const holding = (held: typeof holder) =>

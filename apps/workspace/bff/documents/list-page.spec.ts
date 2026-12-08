@@ -398,7 +398,7 @@ describe('listDocumentLevelPage', () => {
     const { sql, params } = onlyQuery()
     expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(/)
     expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) not in \(/)
-    expect(params).toEqual(expect.arrayContaining(['failed', 'error', 'ready', 'quarantined', 'stored']))
+    expect(params).toEqual(expect.arrayContaining(['failed', 'completed', 'quarantined', 'stored']))
   })
 
   it('reads the Archiv shelf the same way', async () => {
@@ -477,8 +477,8 @@ describe('listShelfFailedDocuments', () => {
     answer = Array.from({ length: 1001 }, (_, n) => [`00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, null])
     const result = await listShelfFailedDocuments(projectShelf('p1'), 'org-1', { reader })
     const { sql, params } = onlyQuery()
-    expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(\$\d+, \$\d+\)/)
-    expect(params).toEqual(expect.arrayContaining(['failed', 'error']))
+    expect(sql).toMatch(/lower\((?:"documents"\.)?"status"\) in \(\$\d+\)/)
+    expect(params).toEqual(expect.arrayContaining(['failed']))
     expect(params.at(-1)).toBe(1001)
     expect(result.failed).toHaveLength(1000)
     expect(result.failedTruncated).toBe(true)

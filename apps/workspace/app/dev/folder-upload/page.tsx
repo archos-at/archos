@@ -31,7 +31,7 @@ function doc(filename: string, extra: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 1_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,

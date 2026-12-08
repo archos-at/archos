@@ -10,7 +10,7 @@ export function makeFile(id: string, filename: string, summary: string, extra: R
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00Z',
     errorMessage: null,

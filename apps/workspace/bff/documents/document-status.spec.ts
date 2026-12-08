@@ -338,7 +338,7 @@ describe('the declaration answers about values, not about prototypes', () => {
   })
 
   it('reads a status the way the column writes it', () => {
-    expect(documentStatusFacts('READY')).toEqual(DOCUMENT_STATUS_FACTS.ready)
+    expect(documentStatusFacts('COMPLETED')).toEqual(DOCUMENT_STATUS_FACTS.completed)
     expect(documentStatusFacts(null)).toBeNull()
     expect(documentStatusFacts('')).toBeNull()
   })
@@ -385,6 +385,10 @@ describe('the column vocabulary (migration 0135, extended by 0153)', () => {
       .map((token) => token.text)
     expect(listed, `the CHECK in ${latest}`).toBeDefined()
     expect([...(listed ?? [])].sort()).toEqual([...DOCUMENT_STATUSES].sort())
+  })
+
+  it('knows no synonym: the column values and the two a browser gives a file it still sends or follows', () => {
+    expect(Object.keys(DOCUMENT_STATUS_FACTS).sort()).toEqual([...DOCUMENT_STATUSES, 'uploading', 'ingesting'].sort())
   })
 
   it('narrows an outside set to the column, for a SQL filter', () => {
