@@ -8,7 +8,7 @@ type Params = { id: string }
 export const POST = apiRoute<Params>(
   async ({ session, params, request }): Promise<IntakeBuildingResponse> => {
     const { operation } = await parseJsonBody(request, intakeBuildingRequestSchema)
-    if (operation.action === 'confirm' || operation.action === 'dismiss') return decideProposal(session, params.id, operation)
+    if ('proposalId' in operation) return decideProposal(session, params.id, operation)
     return applyBuildingOperation(session, params.id, operation)
   },
   {
