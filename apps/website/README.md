@@ -190,7 +190,7 @@ the file the `srcset` chose): with 2560 px masters the hero was enlarged 1.08× 
 (390 × 3: 500 px high at 5:2 is about 3300 device pixels); `ai-search-compare-photo` (1104 px) 1.27×
 on every retina screen; the founder portraits (560 and 380 px) up to 2.8× on a phone. Everything else
 was drawn at or below its file's size. The hero, the gallery, the floor plan and the demo background
-are now 3840 px masters from the Drive originals; `ai-search-compare-photo` and the founder portraits
+are now 3840 px masters from the Drive originals; `ai-search-compare-photo` and two of the founder portraits
 still want larger originals. Images uploaded into a Claude chat
 arrive at 2000 px on the long edge, smaller than these masters: replace a master only from the
 original file (Drive, or committed to the branch), never from a chat upload.
@@ -215,7 +215,7 @@ section order there.
 | `knowledge-video-poster.webp` | The video's frame at 6 s ("Doch es liegt verstreut."), 2432 × 1216 | Same video, poster |
 | `feld72-team-photo.webp` | The feld72 team photo the owner sent in the chat (JPEG, 2000 × 1294, sRGB), as WebP quality 92; © Vilma Pflaum Photography, credited under the photo. 2000 px is enough here: the widest drawing is about 1400 device pixels | Home, beside the feld72 quote, wide (`Quote` with `wide`, in its own proportions, never cropped) |
 | `jonathan-uhlemann.webp` | Drive `Founder/Unknown.jpg` (702 × 700), cropped to 4:5, 560 × 700 | Home, founders row "Das Planungsbüro der Zukunft entsteht heute." (portrait, 4:5) |
-| `matthias-bigl.webp` | the retired site's original portrait (git history, 1086 × 1448, colour), cropped to 4:5 and set in greyscale like the others, 560 × 700 | Home, founders row (portrait, 4:5) |
+| `matthias-bigl.webp` | AI-generated studio headshot from the owner's own selfies (GPT Image 2.6 Sunburst, 2026-12-08), framed to the other two portraits' eye and chin lines and set in greyscale, 1232 × 1536. Carries no `AITag`: the owner's decision, an exception to `packages/brand/docs/components/AITag.md` | Home, founders row (portrait, 4:5) |
 | `ferdinand-rubenbauer.webp` | the retired site's team graphic (git history, `team.png`, right card, duotone), cropped to 4:5 and set in greyscale, 380 × 475; the largest version that exists, a new photo is still welcome | Home, founders row (portrait, 4:5) |
 | `demo-panel-background.webp` | Drive `11_Demo_Hintergrund.png` (5248 × 2992, from the owner's zip), 3840 × 2189 | Demo, background of the form panel |
 | `example-module-plan-rev-c.svg`, `example-module-plan-rev-d.svg` | Drawn for the blocks page with the blog covers' pens (`packages/brand/docs/blog-covers.md`): one residential module in plan, 1600 × 1000, as two plan states. Rev. D adds a desk to the kitchen counter, a built-in cabinet and an installation wall. Vector, so no `<Image>` variants; imported with `?url` | „Bausteine für Blogbeiträge“ (`/blog-bausteine/`, unlisted): the before/after comparison and the annotated image |
