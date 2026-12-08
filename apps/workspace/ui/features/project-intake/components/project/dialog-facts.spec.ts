@@ -172,6 +172,26 @@ describe('saveFacts', () => {
     expect(onRefresh).toHaveBeenCalled()
   })
 
+  test('a refresh that fails after the site was written still reports what was saved, and never throws', async () => {
+    const address = { text: SITE.label, place: null, site: SITE }
+    const onRefresh = vi.fn(async () => {
+      throw new Error('offline')
+    })
+    expect(await saveFacts({ ...base, address, decisions: [], siteClient: siteClient(), onRefresh })).toBe('saved')
+    const decisions = factDecisions({ address: null, description: null }, { address, description: 'Zubau' })
+    expect(await saveFacts({ ...base, address, decisions, siteClient: siteClient(), onDecide: vi.fn(async () => false), onRefresh })).toBe('partial')
+    expect(onRefresh).toHaveBeenCalledTimes(2)
+  })
+
+  test('an answer call that throws after the site was written is a partial save', async () => {
+    const address = { text: SITE.label, place: null, site: SITE }
+    const decisions = factDecisions({ address: null, description: null }, { address, description: 'Zubau' })
+    const onDecide = vi.fn(async (): Promise<boolean> => {
+      throw new Error('500')
+    })
+    expect(await saveFacts({ ...base, address, decisions, siteClient: siteClient(), onDecide })).toBe('partial')
+  })
+
   test('without the site feature a refused answer is a plain failure', async () => {
     const address = { text: 'Hauptplatz 1, St. Pölten', place: null, site: null }
     const decisions = factDecisions({ address: null, description: null }, { address, description: '' })

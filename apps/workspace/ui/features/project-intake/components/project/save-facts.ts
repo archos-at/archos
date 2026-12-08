@@ -26,6 +26,7 @@ export function siteBody(address: AddressValue): ProjectSiteSetBody | null {
 export type SaveOutcome = 'saved' | 'partial' | 'failed'
 
 export async function saveFacts({ projectId, before, address, decisions, siteClient, onDecide, onRefresh }: SaveFactsInput): Promise<SaveOutcome> {
+  const refresh = () => onRefresh().catch(() => undefined)
   const body = address.site || address.text.trim() !== (before.address ?? '') ? siteBody(address) : null
   let siteWritten = false
   if (body) {
@@ -37,11 +38,11 @@ export async function saveFacts({ projectId, before, address, decisions, siteCli
   }
   const rest = siteWritten ? decisions.filter((decision) => !SITE_KEYS.has(decision.key)) : decisions
   if (rest.length === 0) {
-    if (siteWritten) await onRefresh()
+    if (siteWritten) await refresh()
     return 'saved'
   }
-  if (await onDecide(rest)) return 'saved'
+  if (await onDecide(rest).catch(() => false)) return 'saved'
   if (!siteWritten) return 'failed'
-  await onRefresh()
+  await refresh()
   return 'partial'
 }

@@ -22,7 +22,7 @@ import type { ProjectRecordView } from '@/lib/projects/project-record-types'
 import { createSiteResolutionClient, type SiteResolutionClient } from '@/lib/site-resolution/client'
 import { ADDRESS_KEY, FEDERAL_STATE_KEY, COUNTRY_KEY, DESCRIPTION_KEY, dialogFacts } from './dialog-facts'
 import { ProcedureRows } from './procedure-rows'
-import { saveFacts } from './save-facts'
+import { saveFacts, type SaveOutcome } from './save-facts'
 import { useRegisterSite } from './use-register-site'
 import { FactRow, StepCard } from './step-card'
 
@@ -220,8 +220,12 @@ function FactsForm({
     const decisions = factDecisions({ address, description }, { address: addressValue, description: text })
     if (decisions.length === 0 && !addressValue.site) return onDone()
     setSaving(true)
-    const outcome = await saveFacts({ projectId, before: { address }, address: addressValue, decisions, siteClient, onDecide, onRefresh })
-    setSaving(false)
+    let outcome: SaveOutcome = 'failed'
+    try {
+      outcome = await saveFacts({ projectId, before: { address }, address: addressValue, decisions, siteClient, onDecide, onRefresh })
+    } finally {
+      setSaving(false)
+    }
     if (outcome === 'failed') return void toast.error(t('facts.saveFailed'))
     if (outcome === 'partial') return void toast.error(t('facts.addressOnlySaved'))
     toast.success(t('facts.saved'))
