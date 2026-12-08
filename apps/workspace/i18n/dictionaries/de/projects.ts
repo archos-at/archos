@@ -354,6 +354,12 @@ export const projects: typeof en.projects = {
       suggestions: 'Adressvorschläge',
       keepTyped: 'Oder einfach so lassen: {productName} übernimmt die Adresse, wie Sie sie tippen.',
       attribution: '© OpenStreetMap-Mitwirkende',
+      checked: 'Im Adressregister geprüft',
+      notOfficial: 'Auf der Karte gefunden, nicht amtlich',
+      unchecked: 'Nicht geprüft, wie getippt übernommen',
+      registerAsOf: 'Adressregister, Stand {date}',
+      authority: 'Baubehörde: {name}',
+      authorityOpen: 'Baubehörde noch nicht bestimmt',
     },
     site: {
       countryLabel: 'Staat',

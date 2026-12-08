@@ -97,6 +97,7 @@ function ConnectedSetup({
       onReread={() => void intake.reread()}
       onComplete={intake.complete}
       onRetry={() => void intake.refresh()}
+      onRefresh={intake.refresh}
       filing={{ entries: filing.byFolder, onSettled: filing.reload }}
     >
       {files.length > 0 && (

@@ -7,13 +7,18 @@ import {
   type ProjectStepState,
 } from '@/app/dev/_fixtures/project-setup-project'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
+import type { SiteResolutionClient } from '@/lib/site-resolution/client'
+import type { RegisterSite } from '@/lib/site-resolution/wire'
 import type { ComponentProps } from 'react'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProjectStep } from './project-step'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-function renderStep(state: ProjectStepState, overrides: { client?: ParticipantsClient; onDecide?: () => Promise<boolean> } = {}) {
+function renderStep(
+  state: ProjectStepState,
+  overrides: { client?: ParticipantsClient; onDecide?: () => Promise<boolean>; siteClient?: SiteResolutionClient; onRefresh?: () => Promise<void> } = {}
+) {
   const fixture = PROJECT_STEP_FIXTURES[state]
   const onNext = vi.fn()
   const onDecide = vi.fn(overrides.onDecide ?? (async () => true))
@@ -29,9 +34,11 @@ function renderStep(state: ProjectStepState, overrides: { client?: ParticipantsC
       onDecide={onDecide}
       onFiles={vi.fn()}
       onReread={vi.fn()}
+      onRefresh={overrides.onRefresh}
       onNext={onNext}
       onGoTo={vi.fn()}
       client={client}
+      siteClient={overrides.siteClient}
     />
   )
   return { onNext, onDecide, client }
@@ -122,6 +129,43 @@ describe('ProjectStep', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
     expect(onDecide).toHaveBeenCalledWith([{ key: 'context_description', action: 'answer', value: 'Zubau eines Stiegenhauses' }])
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
+  })
+
+  test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution', async () => {
+    const user = userEvent.setup()
+    const site: RegisterSite = {
+      addressId: 'at-bev:42',
+      label: 'Herrengasse 16, 8010 Graz',
+      country: 'AT',
+      state: { territoryId: 'AT-6', name: 'Steiermark', federalState: 'styria' },
+      municipality: { territoryId: 'AT:gkz:60101', name: 'Graz', code: '60101' },
+      locality: 'Graz',
+      postcode: '8010',
+      chain: [],
+      register: { id: 'at-bev', referenceDate: '2025-10-01', attribution: 'Register attribution, 2025-10-01' },
+      authority: { status: 'undetermined', reason: 'no_rule' },
+    }
+    const siteClient: SiteResolutionClient = {
+      resolve: vi.fn(async () => ({ status: 'unverified' as const, typed: 'Herrengasse 16', reason: 'multi_leaf' as const, statedCountry: null, candidates: [site] })),
+      setSite: vi.fn(async () => ({ resolution: { status: 'verified' as const, typed: site.label, site }, profileVersion: 2 })),
+    }
+    const onRefresh = vi.fn(async () => undefined)
+    const { onDecide } = renderStep('fresh', { siteClient, onRefresh })
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    const field = within(sheet).getByRole('combobox', { name: 'Address' })
+    await user.clear(field)
+    await user.type(field, 'Herrengasse 16')
+    const option = await within(sheet).findByRole('option', { name: /Herrengasse 16, 8010 Graz/ })
+    expect(option).toHaveAttribute('data-source', 'register')
+    expect(within(sheet).getByTestId('create-project-address-attribution')).toHaveTextContent('Register attribution, 2025-10-01')
+    await user.click(option)
+    expect(within(sheet).getByTestId('site-check')).toHaveAttribute('data-check', 'register')
+    expect(within(sheet).getByTestId('site-check-authority')).toHaveTextContent('Building authority not determined yet')
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:42' }))
+    expect(onRefresh).toHaveBeenCalled()
+    expect(onDecide).not.toHaveBeenCalled()
   })
 
   test('the creator is already in, marked as the reader, with a role they cannot change here', async () => {
