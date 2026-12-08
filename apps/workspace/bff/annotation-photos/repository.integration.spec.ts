@@ -70,8 +70,8 @@ describe.skipIf(!url)('photos on annotations against Postgres', () => {
                      VALUES (${ORG}, 'Photos', ${ANNA}, ${`c_${randomUUID()}`}) RETURNING id`)
     ).then(first)
     ids.plan = await as(ORG, () =>
-      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', ${`k/${randomUUID()}`}, 'c', 'completed', 'project', ${ids.project}::uuid, 'application/pdf') RETURNING id`)
+      db.execute(sql`INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+                     VALUES (${ORG}, ${ANNA}, 'Ground floor.pdf', gen_random_uuid(), 'c', 'completed', 'project', ${ids.project}::uuid, 'application/pdf') RETURNING id`)
     ).then(first)
     ids.annotation = await as(ORG, () =>
       db.execute(sql`INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, shared_with)

@@ -26,7 +26,7 @@ vi.mock('./quiet-batch', () => ({
   sealQuietBatch: vi.fn(async () => undefined),
 }))
 vi.mock('./service', () => ({ FILING_CLAIM_MS: 300_000 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 vi.mock('@/lib/mail-thread/append', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mail-thread/append')>()),
   appendInboundMessage: vi.fn(),
@@ -94,7 +94,7 @@ import { createHash } from 'node:crypto'
 import { FileTooLargeError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { InboundMailDecisionRow, InboundMailPartRow } from '@/lib/db/schema/inbound-mail'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import type { InboundMailFilePayload } from '@/lib/jobs-queue/types'
 import { appendInboundMessage } from '@/lib/mail-thread/append'
 import { extendFollowsOnFiling, followByDefault } from '@/lib/mail-thread/follows'
@@ -238,7 +238,7 @@ beforeEach(() => {
   )
   vi.mocked(uploadDocument).mockResolvedValue({
     documentId: 'doc-1',
-    jobId: 'job',
+
     status: 'pending',
     filename: 'S-101_C.pdf',
   })
@@ -355,7 +355,7 @@ describe('an attachment', () => {
     vi.mocked(readStagedObjectIfHeld).mockResolvedValue(BYTES)
     vi.mocked(uploadDocument).mockResolvedValue({
       documentId: 'doc-1',
-      jobId: 'job',
+
       status: 'pending',
       filename: 'S-101_C.pdf',
     })
@@ -460,7 +460,7 @@ describe('the run’s claims', () => {
     ])
     vi.mocked(uploadDocument).mockImplementation(async () => {
       vi.setSystemTime(Date.now() + 2 * 60_000)
-      return { documentId: 'doc-1', jobId: 'job', status: 'pending', filename: 'S-101_C.pdf' }
+      return { documentId: 'doc-1', status: 'pending', filename: 'S-101_C.pdf' }
     })
     const startedAt = Date.now()
     await runInboundMailFiling(session, {

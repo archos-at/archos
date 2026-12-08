@@ -13,6 +13,7 @@ import { assertConversationAcceptsUploads, createConversation } from '@/lib/conv
 import type { DocumentStatus } from '@/lib/documents/document-status'
 import { admitUpload } from '@/lib/documents/upload-admission'
 import { declareDocuments } from '@/lib/files/declaration'
+import { leftToTheSweep } from '@/lib/documents/stale-pending'
 import { admitDocument, forgetFile, storeFile } from '@/lib/storage/admission'
 import { documentNameKey } from '@/lib/documents/name-match'
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
@@ -159,7 +160,7 @@ export async function uploadSessionDocument(
     contentHash: stored.contentHash,
   })
 
-  await declareDocuments(session.organizationId, [documentId])
+  await declareDocuments(session.organizationId, [documentId]).catch(leftToTheSweep(documentId))
 
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: 'chat',

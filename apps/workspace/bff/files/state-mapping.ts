@@ -97,6 +97,7 @@ function inFlight(row: Pick<Document, 'status'>, metadata: Record<string, unknow
 export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange | null {
   const metadata = metadataOf(row)
   if (stringAt(metadata, DECLARED_FILE_KEY) !== pushed.file) return null
+  if (row.status === 'quarantined' && pushed.state !== 'held') return null
   delete metadata[BACKGROUND_JOB_KEY]
   const judgedHash = stringAt(metadata, DECLARED_HASH_KEY)
   const settled = { errorMessage: null, quarantine: null, failure: NO_FAILURE, metadata }
@@ -127,9 +128,9 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
       return {
         ...settled,
         status: 'completed',
-        screeningOutcome: pushed.screened,
+        ...(pushed.reading.screening.check === 'off' ? {} : { screeningOutcome: pushed.screened }),
         screenedHash: judgedHash,
-        judged: { judgedHash, passed: true },
+        judged: { judgedHash, passed: pushed.reading.screening.check !== 'off' || row.screeningOutcome !== 'quarantined' },
       }
     case 'kept':
       return { ...settled, status: kept(row) }

@@ -58,20 +58,27 @@ export async function listDeclarableDocuments(organizationId: string, documentId
 
 export async function stampDeclarations(
   organizationId: string,
-  stamps: ReadonlyArray<{ documentId: string; metadata: Record<string, unknown> }>,
-): Promise<void> {
-  if (stamps.length === 0) return
+  stamps: ReadonlyArray<{ documentId: string; metadata: Record<string, unknown>; reads?: boolean }>,
+): Promise<Map<string, number>> {
+  const attempts = new Map<string, number>()
+  if (stamps.length === 0) return attempts
   const db = getDb()
   await withTenant({ organizationId }, () =>
     db.transaction(async (tx) => {
       for (const stamp of stamps) {
-        await tx
+        const [row] = await tx
           .update(documents)
-          .set({ metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) || ${JSON.stringify(stamp.metadata)}::text::jsonb` })
+          .set({
+            metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) || ${JSON.stringify(stamp.metadata)}::text::jsonb`,
+            ...(stamp.reads ? { ingestAttempts: sql`coalesce(${documents.ingestAttempts}, 0) + 1` } : {}),
+          })
           .where(and(eq(documents.id, stamp.documentId), eq(documents.organizationId, organizationId)))
+          .returning({ attempts: documents.ingestAttempts })
+        if (stamp.reads && row) attempts.set(stamp.documentId, Number(row.attempts))
       }
     }),
   )
+  return attempts
 }
 
 export interface BackgroundWork {

@@ -1,58 +1,42 @@
 # Document Ingestion Pipeline
 
-End-to-end flow from file upload to vector search, step by step. The file
-service `apps/files` reads every file; steps 3 and 4 say what the Python backend
-does around it.
+End-to-end flow from file upload to vector search, step by step.
 
-**Since 2026-12-08 the file service (`apps/files`) reads every file kind**, and the
-web app only declares a document (`declareDocuments`, `apps/workspace/bff/files/declaration.ts`)
-and hears its state back (`POST /api/internal/files/changed`). The steps below that
-name `dispatchDocument`, `/v1/ingest`, the `office_rendition` job or
-`document-exists` describe the Python reader and the BFF code it needed, both
-replaced: the web app queues no office conversion (the service reads Word,
-presentation and spreadsheet files itself), and the service, which owns the index,
-needs no question about a document's existence. An IFC model is still extracted by
-the `bim_extract` job, after which its digest is declared.
+The file service (`apps/files`) stores every file and reads every file kind. The
+web app stores the bytes there, declares the document, and hears its state back;
+it holds no object store client and starts no ingest job. An IFC model is the one
+exception in the web app: the `bim_extract` job extracts it, and its digest is
+what gets declared.
 
 ---
 
 ## Overview
 
 ```
-User's Browser                 Next.js BFF                    SeaweedFS          Python Backend          Qdrant
-      │                            │                          │                      │                    │
-      │   POST /api/documents/      │                          │                      │                    │
-      │   upload (multipart)        │                          │                      │                    │
-      ├───────────────────────────► │                          │                      │                    │
-      │                            │                          │                      │                    │
-      │                            │  PutObject               │                      │                    │
-      │                            │ ──────────────────────► │                      │                    │
-      │                            │                          │                      │                    │
-      │                            │  INSERT documents (DB)   │                      │                    │
-      │                            │                          │                      │                    │
-      │                            │  Generate presigned URL  │                      │                    │
-      │                            │ ◄────────────────────── │                      │                    │
-      │                            │                          │                      │                    │
-      │                            │  POST /v1/ingest         │                      │                    │
-      │                            │  {file_ref, collection,  │                      │                    │
-      │                            │   document_id}           │                      │                    │
-      │                            │ ──────────────────────────────────────────────► │                    │
-      │                            │                          │                      │                    │
-      │                            │ ◄────────────────────────────────────────────── │                    │
-      │  {documentId, jobId,       │  202 {job_id} at once:   │                      │                    │
-      │   status: "pending"}       │  submit_job(), no GET    │                      │                    │
-      │ ◄──────────────────────────┤                          │                      │                    │
-      │                            │                          │  job: GET presigned  │                    │
-      │                            │                          │  URL (deferred)      │                    │
-      │                            │                          │ ◄────────────────── │                    │
-      │                            │                          │ ──────────────────► │                    │
-      │                            │                          │     file bytes       │                    │
-      │                            │                          │                      │                    │
-      │  Poll /api/documents/      │                          │                      │                    │
-      │  {id}/status (5s)          │                          │                      │  Extract → Chunk   │
-      │ ├─────────────────────────►│                          │                      │  → Embed → Store   │
-      │ ◄──────────────────────────┤                          │                      │ ────────────────►  │
-      │  {status: "completed"}     │                          │                      │                    │
+Browser                 Web app (BFF)                    File service                 Object store   Search index
+   │                         │                                │                            │              │
+   │  POST /api/documents/   │                                │                            │              │
+   │  upload (multipart)     │                                │                            │              │
+   ├───────────────────────► │  files.upload (file id, home,  │                            │              │
+   │                         │  quota as limit)               │                            │              │
+   │                         │ ─────────────────────────────► │  store the bytes           │              │
+   │                         │ ◄───────────────────────────── │ ─────────────────────────► │              │
+   │                         │  sha256, size                  │                            │              │
+   │                         │                                │                            │              │
+   │                         │  INSERT documents + version    │                            │              │
+   │                         │  (status uploaded, file id)    │                            │              │
+   │                         │                                │                            │              │
+   │                         │  declare (PUT /v1/documents)   │                            │              │
+   │                         │ ─────────────────────────────► │                            │              │
+   │  {documentId,           │ ◄───────────────────────────── │                            │              │
+   │   status: "uploaded"}   │  the document's state          │                            │              │
+   │ ◄───────────────────────┤                                │  read, screen, embed       │              │
+   │                         │                                │ ───────────────────────────────────────► │
+   │                         │  POST /api/internal/files/     │                            │              │
+   │                         │  changed (state, revision)     │                            │              │
+   │                         │ ◄───────────────────────────── │                            │              │
+   │  shelf.changed (live)   │  UPDATE documents.status       │                            │              │
+   │ ◄───────────────────────┤                                │                            │              │
 ```
 
 ---
@@ -94,322 +78,214 @@ Body: { projectId: string, file: File }
 7. **Declare the document** — `declareDocuments(organizationId, [documentId])` (`bff/files/declaration.ts`) tells the file service the document exists and what it holds; the service decides what is read and reports each stage back. The upload route starts no ingest job itself
 8. **Return response** — `{ documentId, status: 'uploaded', filename }`, with `unchanged` or `skipped` and `existingDocumentId` when the upload left an existing document alone
 
-### Office files: convert, then ingest
+### Office files
 
-**File**: `apps/workspace/bff/documents/document-dispatch.ts` (`beginRenditionIngest`)
-
-An office file (`isOfficeRenditionSource` on the row's filename and stored type)
-is converted to its PDF rendition before it is ingested, by a background job
-rather than in the request ([ADR-0071](../adr/0071-word-and-presentation-files-are-indexed-from-their-rendition.md)):
-
-1. The row is set to `processing`, an `office_rendition` job is queued
-   (`interactive` for an upload, `bulk` inside a reindex) and the upload
-   returns.
-2. A `bff-jobs` pod claims the job (fairly across organisations) and runs
-   `ensureRendition` (`lib/documents/rendition.ts`), which writes
-   `<dir>/_render.pdf` through Gotenberg, with a 120-second timeout. Each BFF
-   process runs at most `GOTENBERG_MAX_CONCURRENCY` conversions at once
-   (default 2; a pool pod gets `bffJobsRenditionConcurrency`, 1), readers ahead
-   of background work, and the 120 seconds start when a slot is held, not while
-   the conversion waits for one. The pool's replicas times that number is the
-   fleet-wide ceiling, held to Gotenberg's capacity by `gotenberg.spec.ts`.
-3. `dispatchIngest` posts to `/v1/ingest` with `preview_ref`, a presigned GET of
-   the rendition for the thumbnail, and, when `isIndexedFromRendition(filename)`
-   (`lib/documents/preview-types.ts`: Word, presentations, `.xls`, `.ods`),
-   `extraction_ref`, the same URL for text extraction. `.xlsx` and `.xlsm` get
-   `preview_ref` only.
-4. The dispatch sets the row to `pending` with the job id, or to `failed`. A
-   throw anywhere around it is retried by the queue, and the last attempt marks
-   the row `failed` first, so a row never stays at `processing` because of an
-   error nobody saw.
-
-There is no fallback reader. A failed or timed-out conversion of a Word,
-presentation, `.xls` or `.ods` file marks the row `failed` with
-`RENDITION_REQUIRED_MESSAGE` and dispatches nothing. Without `GOTENBERG_URL` the
-dispatch marks such a file failed the same way, before any background work. A
-`.xlsx` or `.xlsm` goes out without `preview_ref` and is indexed from the
-original, only without a thumbnail. The re-ingest action („Erneut lesen“,
-`POST /api/documents/{id}/reingest`) takes the same path and converts again. A
-process restart during a conversion gives the claim back and another pod runs
-it. A row left at `processing` without a live job (from before the jobs, or one
-whose job died) is found by the `reconcile-background-work` Hatchet task, every minute: a row
-with no job gets a new one, a row whose job is dead is failed with its reason.
-
-A job that goes dead does not wait for that task: the run that buries it
-(`buried`, `apps/workspace/bff/jobs-queue/task-run.ts`) fails the rows that name
-it in the same run (`failDocumentsOfDeadJob`,
-`apps/workspace/bff/documents/stuck-processing.ts`), with the sweep's own listing
-and write, minus the quarter of an hour a row must otherwise have waited. That
-covers what step 4's last attempt cannot: a run whose pod was lost on its last
-attempt, a payload that no longer parses and a kind nobody knows never reach
-the handler. Any kind is covered, because the rows are found by the job id
-they name (`metadata.bffJobId`), one batch of 50; the sweep keeps its dead-job
-branch for the rest, for a pod that died between the two writes and for a
-release that buried a job before this existed.
-
-**SeaweedFS config** (`apps/workspace/bff/s3.ts`):
-- Endpoint: `process.env.SEAWEED_ENDPOINT`
-- Bucket: `process.env.SEAWEED_BUCKET || 'grid-documents'`
-- Region: `us-east-1`, `forcePathStyle: true`
+Word, presentation and spreadsheet files are stored and declared like any other
+file. The file service reads them itself and makes their PDF form; the web app
+queues no conversion and calls no converter. A reader who asks for the PDF form
+of such a file gets it from the service (`files.link` with `form: 'pdf'`).
 
 ---
 
-## Step 3: Reading (the file service)
+## Step 3: Declaration
 
-A file is read by the file service, `apps/files`: it parses the bytes, cuts the
-passages, embeds them and writes them into the collection that is the document's
-`scope`. The Python backend reads no file. Its routes and types are the contract
-(`apps/files/openapi.json`); a caller sends `x-internal-token` and
-`x-organization-id`.
+**File**: `apps/workspace/bff/files/declaration.ts` (`declareDocuments`)
 
-The Python backend declares documents to it in two places, both through
-`packages/agent/src/agent/common/file_documents.py` (`store_file`, `declare`,
-`document`, `forget_document`, `forget_file`):
+A declaration tells the file service that a document exists, which file it
+holds, and what is wanted of it. It is sent after every change that matters to
+the service: an upload, a new version, a move or rename, an archive or restore,
+a re-read, a stop.
 
-| What | Where | Organisation, home and scope |
-|---|---|---|
-| The base corpus | `packages/agent/src/agent/oib_sync.py` — `request_ingestion` stores the PDF and declares it; `settle` asks how far each file is read | `platform`, home and scope `base_corpus`; round `CORPUS_ROUND * 100000 + mark_generation`, so a changed mark is read again |
-| A law text fetched in a conversation | `packages/agent/src/agent/knowledge/session_texts.py` — `index_text` | the conversation's organisation, home `chat.{conversationId}`, scope `s_{conversationId}` |
+For each document the web app sends (`FilesDeclaredAs`):
 
-A corpus file's document id is derived from its name and its file id from name
-and hash (`oib_sync.document_id`, `file_id`), so a second declaration of the
-same bytes is the same document.
+| Field | What it is |
+|---|---|
+| `id` | The document id |
+| `file` | The file to read: the document's file, the published version's file for a document the agent wrote, or the digest of an IFC model |
+| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under |
+| `wanted` | `searchable`, or `kept` for a document that must not be in the index: archived, in the bin, a BCF file, an agent's document with no published version, a text held by the office's licence guard, a read a person stopped |
+| `round` | A counter that grows by one when a person asks for the file to be read again |
+| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
+| `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
+| `reading.screening` | The organization's upload screening policy, or `off` |
 
----
+A document whose status is `quarantined` is not declared: only a reviewer's
+release or a re-screen moves it, and both set it to `uploaded` first.
 
-## Step 4: What the backend keeps of a read document
+Before sending, the web app writes on the row which file, round and content hash
+it declared (`metadata.filesFile`, `filesRound`, `ingestContentHash`;
+`stampDeclarations`). A state that comes back for another file is ignored, so an
+answer about an older version cannot settle a newer one.
 
-### `POST /v1/documents/learned`
+A declaration that would start a read is refused when the organization's
+ingestion allowance of the month is spent: the row fails with
+`INGEST_ALLOWANCE_SPENT_MESSAGE` and nothing is sent.
 
-**File**: `apps/agent-host/src/agent_host/routes/documents_learned.py`; the
-writer is `packages/knowledge-layer/src/knowledge_layer/learned.py` (`apply`).
+The answer to a declaration is the document's state, applied like any pushed
+state (Step 5).
 
-The file service pushes every change of a document to this route as `Changed`
-(`{documents: [Document]}`), and the route writes the `document_metadata` row
-the answer reads: summary, tags, document class, dossier, coverage, page count
-and provenance. Per document, under a lock on its id:
+### When a declaration fails
 
-1. A push no newer than the last one applied is `stale` and changes nothing. The
-   last one applied is a row of `document_learned_revisions`
-   (`packages/agent/src/agent/knowledge/learned_revisions.py`): revision, the
-   service's `changed` time and the state.
-2. A document that moved to another scope loses its row in the old one.
-3. `searchable` writes the row (`written`). `kept`, `held` and `failed` remove it
-   (`removed`), as does a `searchable` document whose passages are not in the
-   collection. `queued`, `reading` and `waiting` write nothing (`unsettled`).
-4. The push is recorded, whatever the outcome.
+The bytes are stored and the row is written before the declaration, so a failed
+declaration loses nothing. The upload still answers `uploaded`; the error is
+logged (`leftToTheSweep`), and the sweep of unsettled documents declares the
+document (below). A document the agent filed stays `stored` and is declared by
+its next declaration.
 
-The answer counts the outcomes. A document that could not be written makes the
-whole answer a 503, so the service sends the batch again; a repeat of what was
-written is `stale`.
+### The sweep of unsettled documents
 
-The base corpus does not wait for a push: `oib_sync.settle` applies what the
-service says of a settled file itself, and marks the file ingested only after
-the row is written.
+**File**: `apps/workspace/bff/documents/stale-pending.ts` (`reconcileStalePending`),
+run every minute by the Hatchet task `reconcile-background-work`.
 
-### Which documents are still being read
-
-`learned_revisions.in_flight_files(collections)` names, per collection, the files
-whose last recorded state is `queued`, `reading` or `waiting` and whose `changed`
-is at most 30 minutes old. The turn's inventory (`agent/turn/inventory.py`), the
-listing tools (`knowledge_layer/browse/tool.py`) and the reconcile pass below
-read it; past the 30 minutes a document the service never settled no longer
-counts.
-
-### Folder cards
-
-The three folder card workflows (`folder-cards-build`, `folder-cards-sweep`,
-`folder-cards-reconcile`) run on a worker of their own, the image role
-`folder-cards-worker` (`apps/agent-host/src/agent_host/jobs/folder_cards_worker.py`),
-because the sweep and the nightly reconcile need a process that is always there
-([`hatchet.md`](../deployment/hatchet.md)).
-
-### Chunking by structure, as a reference
-
-The chunkers that cut a law text by its own structure are no part of reading any
-more. They stay as the reference the retrieval evaluation measures against:
-`evals/oib-retrieval/src/oib_retrieval/chunking/`.
-
-### Configuration
-
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `embed_model` | `openai/text-embedding-3-large` (via OpenRouter) | Embedding model of the query side; the file service embeds passages with the same one — see "Embedding-model changes" below |
-| `generate_summary` | false | Enable document summarization |
-| `summary_model` | null | LLM reference for summarization |
-
-### Embedding-model changes invalidate stored vectors
-
-Stored vectors are only comparable to query vectors from the same model, so
-changing the embedding model invalidates every stored vector. A Qdrant
-collection records the embedder its vectors came from when it is created, and
-refuses reads and writes from any other with an `embedding mismatch` error (see
-the gotchas register, `docs/contributing/gotchas.md`).
-
-After any embedding-model change:
-
-1. Rebuild the collections empty under the new model (`scripts/qdrant_rebuild.py`
-   and [the runbook](../deployment/qdrant-runbook.md)); a dev stack can drop its
-   Qdrant volume instead.
-2. Have the base corpus (OIB sync) and every project collection read again.
-3. Pin `EMBED_MODEL` explicitly wherever the deployment must survive the
-   next default change (production does this and is unaffected).
-
-### TTL Cleanup
-
-Session-scoped collections (`s_*`) are automatically reaped by a background thread, measured from the newest `indexed_at` on their points. Default TTL is 24 hours (`COLLECTION_TTL_HOURS`), checked every 3600 seconds (`TTL_CLEANUP_INTERVAL_SECONDS`). Base/project collections are never auto-deleted.
-
-### A summary row without passages
-
-`POST /v1/maintenance/reconcile-summaries`
-(`apps/agent-host/src/agent_host/routes/maintenance.py`) forgets a
-`document_metadata` row whose file is neither in the collection nor still being
-read ([deletion pipeline](../architecture/deletion-pipeline.md)).
+Rows at `uploaded`, `pending` or `processing` for more than five minutes with no
+background job of their own are asked about (`files.states`), 200 at a time. A
+state the service knows is applied. A document the service does not know was
+never declared, and is declared now at `bulk` priority. This is what makes a
+lost push or a failed declaration cost minutes and never strand a row.
 
 ---
 
-## Step 5: Status Polling
+## Step 4: The file service reads and indexes
 
-Two pollers read two different things.
+**Code**: `apps/files` (its guide: `apps/files/AGENTS.md`)
 
-**Upload progress**: `UploadOrchestrator` (`apps/workspace/ui/features/documents/orchestrator.ts`, a singleton outside the React lifecycle)
-- Reads the backend JOB through the BFF proxy: `GET /api/v1/documents/{jobId}/status` (`documentsClient.getJobStatus`), which reaches `GET /v1/documents/{job_id}/status` in `documents.py` and returns `IngestionJobStatus` with per-file progress
-- For a project or office-shelf upload it reads when the shelf's live channel says a read settled (`shelf.changed`, passed on by `useUploadOrchestrator` as `UploadOrchestrator.askNow()`; the server publishes it from `reconcileDocumentStatuses`, which the ingest worker's settle push reaches the moment the job ends), and once a minute otherwise (`FALLBACK_POLL_MS`), so a lost hint costs time and never strands a row. There is no attempt budget: a long read is followed for as long as it runs. After 35 minutes on one job the person is told once that it is still being read (`STILL_READING_AFTER_MS`). A hint that arrives while a status read is in flight asks once more after it
-- A chat's attachments are on no shelf and have no channel: their listing is re-read every 5 seconds for 420 attempts (~35 minutes), then once a minute (`pollSessionDocuments`)
-- A row no job follows (a detached extraction, a job the store forgot) is asked about by document id on the same hint and the same floor (`lib/document-watch.ts`)
-- Persists job state to localStorage for recovery on page refresh
-- Updates `TrackedFile` entries in the Zustand store from the job status. A file the job ends `failed` with a `quarantine` verdict becomes `held`, not `failed` (`trackedStatusOfJobFile`; a job from before the typed field is read by its `quarantined:{…}` error), so the tray never offers to retry a file the content check held back (ADR-0086). A row settled by a document status read takes the status's read family instead (`trackedPatchFromStatus`): `quarantined` is `held`, `uploaded` and `stored` are `stored`, never `success`. The tray's states: [`docs/ux/file-upload-and-explorer.md`](../ux/file-upload-and-explorer.md#the-rule)
+The service decides what is read and when. It screens the text against the
+declared policy before the first model call, reads the file by its kind, and
+writes the passages to the search index. A document moves through these states,
+each with a `revision` that only grows:
 
-**Document status**: `GET /api/documents/{id}/status` (`apps/workspace/app/api/documents/[id]/status/route.ts` → `getDocumentStatus` in `lib/documents/document-details.ts`)
-- Reads the `documents` row, reconciling an in-flight row first (see below)
-- Returns `{ id, status, filename, displayName, scope, fileSize, contentType, collectionName, errorMessage, createdAt, updatedAt, summary, pageCount, chunkCount, contentTypes, tags, authoredBy, openVersion, versionCount }`. `summary` through `tags` are read-only metadata merged from the backend's collection listing
-- Read by the open file preview, the composer's subject bar and the chat's document peek
+| State | Meaning |
+|---|---|
+| `queued` | Declared, waiting for a reader |
+| `reading` | Being read |
+| `waiting` | Stopped for now, with a reason and the time it tries again |
+| `searchable` | Read and in the index, with page and passage counts, the screening result and what reading learned |
+| `kept` | Stored and deliberately not in the index |
+| `held` | The screening stopped it; the verdict says why |
+| `failed` | Not read, with one of `encrypted`, `unreadable`, `unsupported`, `bytes_missing`, `refused`, `crashed` |
 
-**The open file follows ingestion live.** `file-preview-host.tsx` polls
-`/api/documents/{id}/status` while the open document's status can still change
-(`useSettlingRefresh`) and patches every field the payload carries into the
-open file: status, error, summary, page count, chunk count, content types, tags
-and version count. The summary and tags appear in the pane the moment indexing
-finishes, without closing and reopening the file. If a terminal answer still
-arrives without a summary, the host polls up to three more times
-(`METADATA_GRACE_POLLS`) and then stops, because some documents never get one.
+---
 
-### Status reconciliation (BFF)
+## Step 5: The state comes back
 
-**File**: `apps/workspace/bff/documents/reconcile-status.ts`
+**Files**:
+- `apps/workspace/app/api/internal/files/changed/route.ts` (`POST /api/internal/files/changed`)
+- `apps/workspace/bff/files/listener.ts` (`hearFilesChanges`)
+- `apps/workspace/bff/files/changes.ts` (`applyFilesStates`)
+- `apps/workspace/bff/files/state-mapping.ts` (`changeOf`)
+- `apps/workspace/bff/documents/repository/reconcile.ts` (`applyFilesState`)
 
-Backend ingestion is fire-and-forget from the BFF's perspective — there is no completion
-callback, so the `documents` row would otherwise stay `pending` forever. Instead, the BFF
-reconciles lazily on every read of document rows (`GET /api/documents` list and
-`GET /api/documents/{id}/status`):
+The service posts every document whose state changed to `FILES_CHANGES_URL`, with
+the internal token, at least once. The web app finds each document's
+organization, applies the states inside that organization's tenant context, and
+forwards the same body to the backend (`POST /v1/documents/learned`,
+`bff/files/learned-forward.ts`) so what reading learned reaches its readers.
 
-1. For each row with an in-flight status (`pending` / `processing` / `ingesting`), query
-   `GET {BACKEND_URL}/v1/documents/{metadata.ingestJobId}/status`
-2. Terminal job → update the row to `completed` or `failed` (+ `errorMessage`) in Postgres
-3. Job unknown (404 — e.g. backend restart wiped the in-memory job registry) or no recorded
-   job id (legacy rows) → fall back to `GET /v1/collections/{collection}/documents` and match
-   by filename: `success` → `completed`, `failed` → `failed`
-4. Backend unreachable → leave the row untouched; the next read retries
+A state is applied to a row only when its `revision` is larger than the one the
+row last took (`documents.files_revision`) and its `file` is the one the row
+declared. The same three paths apply a state the same way: the push, the answer
+to a declaration, and a read of the row (`reconcileDocumentStatuses` asks
+`files.states` when a list or a status is read).
 
-A job the backend lost to a restart is not an in-flight job forever: its status
-row stops being vouched for by a heartbeat, and the status endpoint answers
-`failed` with `error_message` starting `interrupted:` once the heartbeat is two
-minutes old, which step 2 records like any other failure and re-ingest can
-retry ([python endpoints](../api/python-endpoints.md#ingestion)).
+| Service state | Row status |
+|---|---|
+| `queued`, `waiting` | `pending` |
+| `reading` | `processing` |
+| `searchable` | `completed`, or `stored` when `kept` was wanted |
+| `kept` | `stored` (`cancelled` stays `cancelled`) |
+| `held` | `quarantined`, with the verdict on the row and a quarantine decision recorded |
+| `failed` | `failed`, with a message, a failure category and whether it can be read again |
 
-Dispatch (`dispatchIngest` in `service.ts`) sends `POST /v1/ingest` with a
-ten-second budget. A timeout is sent once more: the backend is idempotent per
-document and object, so the second request joins the job the first one started.
-Only a second timeout, a non-2xx answer or a connection that never reached the
-backend records `failed` with „Ingestion could not be started".
+A row that is `completed` and is only being placed again (same file, same round:
+a move or a rename) stays `completed` while the service works.
 
-The collection file list is fetched at most once per collection per request.
+### The hold (ADR-0086)
+
+- A `held` state sets the screening outcome `quarantined`.
+- A `searchable` state of a screened reading writes the outcome the service
+  reports (`clean`, `partial`, `released`), which is what lets other people see
+  a person's upload.
+- A reading declared with the screening `off` writes no outcome. The outcome on
+  the row stays, so a document that was held stays held: no verdict lifts a hold.
+- A row whose status is `quarantined` takes only a `held` state. Every other
+  state is ignored until a release or a re-screen has moved the row.
+
+### When a row settles
+
+`settleApplied` in `changes.ts`: the shelf's live channel is told
+(`shelf.changed`), upload batches are counted down, the ingest event is recorded,
+and for a `completed` row the search facets are projected and the page map and
+permit record the service learned are stored.
+
+### Status in the browser
+
+**Upload progress**: `UploadOrchestrator`
+(`apps/workspace/ui/features/documents/orchestrator.ts`) follows an uploaded row
+by its document id (`lib/document-watch.ts`): it reads when the shelf's live
+channel says a read settled, and once a minute otherwise (`FALLBACK_POLL_MS`). A
+chat's attachments are on no shelf and have no channel: their listing is re-read
+every five seconds, then once a minute.
+
+**Document status**: `GET /api/documents/{id}/status`
+(`getDocumentStatus` in `bff/documents/document-details.ts`) reads the row,
+asking the service for its state first, and answers the status, the error, the
+quarantine verdict and what reading learned (summary, page and passage counts,
+content types, tags). The open file preview polls it while the status can still
+change.
 
 ### Stopping a read (cancel)
 
-A read in progress can be stopped from the file's own menu, or from the upload
-list while the row is being read. Both send one request,
 `POST /api/documents/{id}/cancel` (`cancelDocumentIngest` in
-`bff/documents/reingest.ts`), which reads the row's `metadata.ingestJobId` and
-forwards `POST /v1/documents/{job_id}/cancel` to the backend.
+`bff/documents/reingest.ts`). A row that is not in flight answers `finished`.
+Otherwise the row is set to `cancelled` and declared again; a cancelled row is
+declared as `kept`, so the service stops reading it and keeps the bytes. The
+answer is `cancelled`. „Erneut lesen“ reads it again.
 
-The answer is one of three: `cancelled` (a live job was stopped), `finished`
-(no live job was left: the row the reader clicked was stale, or the job
-completed or failed while its run was being cancelled), or `unavailable` (the
-job has no Hatchet run, because it runs in an API pod's own pool or inside the
-BFF, or Hatchet could not be reached). Only `cancelled` changes the document
-row: to the terminal `cancelled` status (migration 0153). The files the job had
-not finished were not indexed, the bytes stay, and a re-ingest reads them
-again. `cancelled` is neutral in the UI („Abgebrochen“), never a failure.
-Because a stop can land between the worker's last ownership check and its
-write, a `cancelled` row is re-checked for thirty minutes like an `interrupted`
-one (`resolveCancelledRow`, `reconcile-status/ingest-resolution.ts`): a job that did finalize
-heals the row to `completed`.
+### Reading again
+
+`POST /api/documents/{id}/reingest` (`reingestDocument`) declares the document
+with `readAgain`, which raises the `round`. A document still in flight answers
+409 `INGEST_RUNNING`.
 
 ### Which failures are read again
 
-A terminal job also says *why* each file failed: `failure_category`,
-`failure_reason` and `retryable` (the categories are spelled once, in
-`packages/agent/src/agent/common/failure_categories.py`), and the reader's
-version. Step 2 writes them onto the row
-(`ingest_failure_category`, `ingest_retryable`, `ingest_reader_version`, migration 0134),
-and `lib/documents/retry-policy.ts` (`canRetry`) decides from them whether reading the
-file again can come out differently:
+`changeOf` writes a category and a retryable flag for each failure reason, and
+`bff/documents/retry-policy.ts` (`canRetry`) decides from them whether reading
+the file again can come out differently:
 
-| category | read again |
-|---|---|
-| `transient` (timeout, connection, 5xx, 429) | yes |
-| `configuration` (401/403/404, a missing vision model) | yes |
-| `deterministic` (encrypted, empty, unparsable bytes, other 4xx) | only once the bytes changed or the deployed reader is newer |
-| `quarantined` | no: a reviewer decides (ADR-0086) |
-| `unknown`, or none recorded | yes, as before the column |
+| Reason | Category | Read again |
+|---|---|---|
+| `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed or the reader is newer |
+| `bytes_missing`, `crashed` | `transient` | yes |
+| `refused` (the model provider refused) | `configuration` | yes |
+| held by the screening | `quarantined` | no: a reviewer decides (ADR-0086) |
 
-A refused „Erneut lesen“ answers 409 with `code: INGEST_WOULD_FAIL_AGAIN`. The bulk
-„Alle erneut lesen“ and the org rescan select with the same rule in SQL
-(`retryAllowedSql` in `repository.ts`, held to `canRetryRow` by
-`retry-policy.integration.spec.ts`), so they never send a file that would fail the same
-way. Raise `CURRENT_INGEST_READER_VERSION` when a
-reader change could read bytes that failed before; that re-opens every `deterministic`
-failure.
-
-
-Metadata enrichment reads the listing through a 15-second cache
-(`loadCollectionFilesCached`), except in two cases that read it fresh and
-replace the cache entry:
-
-- the read that moves a row to a terminal status. That read tells every client
-  to stop polling, and a cached listing from before the file was indexed would
-  have handed them a `completed` with no summary, counts or tags;
-- a row whose `updatedAt` is newer than the cached listing, which covers a
-  transition written by another read or by re-ingest.
+A refused „Erneut lesen“ answers 409 with `code: INGEST_WOULD_FAIL_AGAIN`. The
+bulk „Alle erneut lesen“ and the organization rescan select with the same rule in
+SQL (`retryAllowedSql`, held to `canRetryRow` by
+`retry-policy.integration.spec.ts`). Raise `CURRENT_INGEST_READER_VERSION` when
+a reader change could read bytes that failed before; that re-opens every
+`deterministic` failure.
 
 ---
 
-## Step 6: Search (Knowledge Retrieval)
+## Step 6: Search
 
-At query time, the `knowledge_retrieval` function:
-
-1. Resolves target collections via `_resolve_target_collections()` (see [Collection Scoping](collection-scoping.md))
-2. For each collection, calls `retriever.retrieve(query, collection_name, top_k)` (config `top_k`, default 5; the working OpenRouter config uses 8)
-3. The `LlamaIndexRetriever` runs one hybrid Qdrant query (dense and German BM25, fused) for the `top_k` best chunks
-4. Results from all collections are merged by relevance score (cosine similarity) with a per-document diversity cap (`max_chunks_per_document`, default 2): a first pass takes at most that many chunks per distinct document (keyed by its `document_id`, a chunk without one by collection + file_name), then remaining slots up to `top_k` are filled with the highest-scoring leftovers — so cross-cutting questions span multiple Richtlinien instead of all chunks coming from the 1-2 top-scoring PDFs
-5. Formatted with citations (filename, page number) for LLM consumption (chunk content truncated at 2500 chars so OIB tables survive intact)
-
-Note this search path reads **only** the Qdrant index — it is
-independent of the SQL `document_metadata` table that feeds `available_documents`
-(the per-document summary list injected into agent prompts, described in step 4
-and in `docs/architecture/backend-deep-dive.md` §6). The two stores remain
-architecturally distinct, so a document can in principle be returned here
-without a `document_metadata` row (the reconciliation backstop above closes this for
-every ingestion path in practice), and conversely `available_documents`
-cannot show a document that failed to index into Qdrant.
+A question is answered from the index the file service writes. The backend
+reads an office's documents through the service as well (`FILES_URL`): the bytes
+of a file and its PDF form, its page text, a page's picture. How collections are
+chosen for a question: [Collection Scoping](collection-scoping.md).
 
 ---
 
 ## File: Download
 
 **File**: `apps/workspace/app/api/documents/[id]/download/route.ts`
-- Auth check (`requireAuthorizedSession`)
-- Reads `storageKey` from the `documents` table
-- Generates a presigned GET URL with `ResponseContentDisposition: attachment`
+(`getDocumentDownload` in `bff/documents/document-delivery.ts`)
+
+- Reads the document through its reader (`getAccessibleDocument`)
+- Asks the file service for a signed link to the document's file (`files.link`),
+  as the original or, with `format=pdf`, as its PDF form; the link lives
+  `SEAWEED_PRESIGNED_URL_TTL_SECONDS` (default 600)
+- Records the access in the download log
 - Returns `{ downloadUrl, filename, contentType, fileSize }`

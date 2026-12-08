@@ -276,8 +276,8 @@ reading documents in is paid from an allowance of its own:
   back to its token amount, or the default. 0 stops new readings. Every office
   is run with a monthly limit (product decision, KAN-53, 2026-11-18); the code
   still reads a missing token limit, with no amount set, as "no ceiling".
-- **Enforced at the start of a job, never inside one**: `dispatchIngest`
-  refuses to start a new ingestion once the allowance is spent and fails the
+- **Enforced at the start of a read, never inside one**: `declareDocuments`
+  (`apps/workspace/bff/files/declaration.ts`) declares no new read once the allowance is spent and fails the
   row with `INGEST_ALLOWANCE_SPENT_MESSAGE` (the file stays stored; "read
   again" works after the limit is raised). A running job always finishes, and the
   check runs per document before that upload's spend lands, so one batch
@@ -328,7 +328,7 @@ Enforcement points:
 | GET | `/api/organization/budgets` | member (org limits + own); admin (+ all active policies) | `unit` and the limits in it |
 | PUT | `/api/organization/budgets` | org admin; project scope also project admin | set a policy (supersede), bare `dailyLimit` / `monthlyLimit`; the unit follows the key mode, never the caller |
 | GET | `/api/organization/model-config/models` | org models admin | model search; `creditsPerRequest` (the reference request priced at the active list) for a credit organization, `null` on an own key; never per-token USD |
-| POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker, file service); rows are priced here; a `generationId` booked within 7 days is booked once (`bff/budgets/booked-generations.ts`) |
+| POST | `/api/internal/usage` | `x-grid-internal-token` service token | ledger write path (backend tracker, file service); rows are priced here; a `generationId` is booked once per organization: the insert's conflict on `uniq_llm_usage_events_generation` decides (`apps/workspace/bff/budgets/repository.ts`, migration 0310) |
 | GET/PUT | `/api/platform/pricing` | `platform:settings:view` / `manage` | the price list, its bounds, the version trail |
 | GET/PUT | `/api/platform/organizations/:organizationId/budgets` | `platform:organizations:view` / `manage` | view usage, effective daily/monthly limits and the ingest allowance (`ingest`), or supersede the org policy in its current unit; a stale unit is rejected with 409 |
 | PUT | `/api/platform/organizations/:organizationId/ingest-allowance` | `platform:organizations:manage` | `{ unit, monthlyAllowance }`: set the ingest allowance for the current unit, `null` back to the default; a stale unit is rejected with 409; audited as `org.ingest_allowance.updated` |

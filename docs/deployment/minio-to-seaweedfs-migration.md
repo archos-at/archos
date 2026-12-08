@@ -1,7 +1,7 @@
 # MinIO → SeaweedFS data migration
 
 The MinIO → SeaweedFS switch keeps the **same bucket name** (`grid-documents`)
-and the **same object-key layout** (`apps/workspace/bff/s3.ts` `buildStorageKey`), so migrating
+and the **same object-key layout** (`buildStorageKey` in the web app of the time), so migrating
 data is a straight 1:1 object copy — no re-ingestion, and the
 `documents.storage_key` pointers keep resolving unchanged.
 

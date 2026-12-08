@@ -8,16 +8,7 @@ vi.mock('@/lib/authz/organizations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/organizations')>()),
   canManageOfficeShelf: vi.fn(() => false),
 }))
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn() },
-  signingS3Client: { send: vi.fn() },
-  bucketAdminS3Client: { send: vi.fn() },
-  bucketName: 'test-bucket',
-}))
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://seaweedfs.internal/presigned'),
-}))
+vi.mock('./forget', () => ({ forgetDocumentOrKeepRow: vi.fn(), forgetLearnedFacts: vi.fn(async () => true) }))
 vi.mock('./repository', () => ({
   folderIsInBin: vi.fn(async () => false),
   findDocumentInOrg: vi.fn(),
@@ -31,10 +22,7 @@ vi.mock('@/lib/projects/repository', () => ({
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
-vi.mock('./reconcile-status', () => ({
-  reconcileDocumentStatuses: vi.fn(async (rows: unknown[]) => rows),
-  describeBackendIngestState: vi.fn(),
-}))
+vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn(async (rows: unknown[]) => rows) }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -42,7 +30,6 @@ import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { Document } from '@/lib/db/schema/documents'
-import { s3Client } from '@/lib/s3'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { mayReadDocument, memberReader, REVIEWER_READER } from './document-reader'
 import {
@@ -54,6 +41,7 @@ import {
 } from './repository'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { deleteDocument, renameDocument } from './document-edits'
+import { forgetDocumentOrKeepRow } from './forget'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
 
 const personOf = (userId: string, permissions: string[] = []): AuthorizedSession =>
@@ -86,10 +74,6 @@ beforeEach(() => {
     return { role: 'project-viewer' } as Awaited<ReturnType<typeof requireProjectAccess>>
   })
   vi.mocked(canManageOfficeShelf).mockReturnValue(false)
-  vi.mocked(s3Client.send).mockResolvedValue({
-    ContentLength: 64,
-    Body: { transformToByteArray: async () => new TextEncoder().encode('iban;betrag\n') },
-  } as never)
 })
 
 describe('the write paths on a held document', () => {
@@ -101,7 +85,7 @@ describe('the write paths on a held document', () => {
 
   it('answers 404 to a member who would delete it', async () => {
     await expect(deleteDocument(member, 'doc-q', request())).rejects.toBeInstanceOf(NotFoundError)
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
   })
 
   it('answers 404 to a member who would rename it', async () => {

@@ -57,10 +57,10 @@ describe.skipIf(!url)('shelf folders against Postgres', () => {
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+          (id, organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
            lifecycle, authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind)
         VALUES
-          (${id}, ${ORG}, ${USER}, ${id + '.pdf'}, ${'k/' + id},
+          (${id}, ${ORG}, ${USER}, ${id + '.pdf'}, gen_random_uuid(),
            ${scope === 'project' ? 'coll_folders' : 'archiv_' + ORG}, 'completed', ${scope},
            ${scope === 'project' ? projectId : null}::uuid, ${extra.lifecycle ?? 'active'},
            ${extra.agent ? 'agent' : 'user'}, ${extra.agent ? 'deep_research' : null},

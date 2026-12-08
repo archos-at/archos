@@ -10,6 +10,7 @@ import { fileSlug } from '@/lib/text/latinize'
 import { FEATURE_FLAGS, isAgentAuthoredDocumentsEnabled } from '@/lib/authz/feature-flags'
 import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import { recordAuditEventOrThrow } from '@/lib/audit/service'
+import { declareDocuments } from '@/lib/files/declaration'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import {
@@ -270,6 +271,10 @@ export async function fileGeneratedDocument(
     await unfile(documentId, projectId, session.organizationId, stored.fileId)
     throw error
   }
+
+  await declareDocuments(session.organizationId, [documentId]).catch((error: unknown) =>
+    console.error(`[documents] the generated document ${documentId} is filed and was not declared; its next declaration tells the file service`, error),
+  )
 
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: 'agent',

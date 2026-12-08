@@ -8,10 +8,11 @@ vi.mock('@/lib/files/client', async () => {
   return { FilesRefusal, files: { declareMany: vi.fn(), declare: vi.fn() } }
 })
 vi.mock('./changes', () => ({ applyFilesStates: vi.fn().mockResolvedValue([]) }))
+vi.mock('../analytics/ingest-events', () => ({ announceIngestStarted: vi.fn() }))
 vi.mock('../documents/repository/ingest-state', () => ({
   listDeclarableDocuments: vi.fn(),
   markDocumentIngestFailed: vi.fn().mockResolvedValue(true),
-  stampDeclarations: vi.fn().mockResolvedValue(undefined),
+  stampDeclarations: vi.fn(),
 }))
 vi.mock('../documents/repository/mutations', () => ({
   markDocumentProcessing: vi.fn().mockResolvedValue(true),
@@ -36,6 +37,7 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { heldAmong } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
+import { announceIngestStarted } from '../analytics/ingest-events'
 import { listDeclarableDocuments, markDocumentIngestFailed, stampDeclarations, type DeclarableDocument } from '../documents/repository/ingest-state'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
 import { agentProvenance } from '../documents/version-ingest'
@@ -78,6 +80,7 @@ function declared(): FilesDeclaredAs[] {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(stampDeclarations).mockResolvedValue(new Map())
   vi.mocked(files.declareMany).mockImplementation(async (_organizationId, documents) =>
     documents.map((document) => filesDocument(document.id, { state: 'queued' }, { file: document.file }))
   )
@@ -103,9 +106,36 @@ describe('declareDocuments', () => {
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
-      { documentId: 'doc-1', metadata: { filesFile: FILE_ID, filesRound: 0, ingestContentHash: 'sha256:aa' } },
+      { documentId: 'doc-1', metadata: { filesFile: FILE_ID, filesRound: 0, ingestContentHash: 'sha256:aa' }, reads: true },
     ])
     expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
+  })
+
+  it('counts and announces a read the declaration starts, and none for a document only placed or kept', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([
+      row({ id: 'new' }),
+      row({ id: 'read', status: 'completed' }),
+      row({ id: 'archived', lifecycle: 'archived' }),
+    ])
+    vi.mocked(stampDeclarations).mockResolvedValue(new Map([['new', 3]]))
+
+    await declareDocuments(ORG, ['new', 'read', 'archived'])
+
+    expect(vi.mocked(stampDeclarations).mock.calls[0][1].map(({ documentId, reads }) => ({ documentId, reads }))).toEqual([
+      { documentId: 'new', reads: true },
+      { documentId: 'read', reads: false },
+      { documentId: 'archived', reads: false },
+    ])
+    expect(vi.mocked(announceIngestStarted).mock.calls).toEqual([[ORG, { documentId: 'new', filename: 'plan.pdf', attempt: 3, round: 0 }]])
+  })
+
+  it('announces no start for a declaration the file service did not take', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({})])
+    vi.mocked(files.declareMany).mockRejectedValue(new Error('the file service is down'))
+
+    await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow('the file service is down')
+
+    expect(announceIngestStarted).not.toHaveBeenCalled()
   })
 
   it.each([

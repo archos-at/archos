@@ -32,12 +32,13 @@ function isDocumentScope(value: string): value is DocumentScope {
 
 async function countDocumentsByScope(organizationId: string): Promise<Map<DocumentScope, number>> {
   const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ scope: documents.scope, documents: sql<string>`count(*)::bigint` })
-      .from(documents)
-      .groupBy(documents.scope),
+    getDb().execute<{ scope: string; documents: string }>(sql`SELECT scope, documents FROM organization_documents_by_scope()`),
   )
-  return new Map(rows.filter((row) => isDocumentScope(row.scope)).map((row) => [row.scope, Number(row.documents) || 0]))
+  const counted = new Map<DocumentScope, number>()
+  for (const row of rows) {
+    if (isDocumentScope(row.scope)) counted.set(row.scope, Number(row.documents) || 0)
+  }
+  return counted
 }
 
 function bytesByScope(homes: readonly FilesHomeUsage[]): Map<DocumentScope, number> {

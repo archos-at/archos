@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq, lt, sql, type SQL } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -9,11 +9,6 @@ import { documents, type Document } from '@/lib/db/schema/documents'
 import { auditedQuarantineReasons } from '@/lib/upload-screening/quarantine'
 import { documentVisibleTo, heldAtRest, internalRead } from '../visibility'
 import type { FilesStateChange } from '@/lib/files/state-mapping'
-
-export const sameDispatch = (jobId: string | null): SQL =>
-  jobId
-    ? sql`${documents.metadata} ->> 'ingestJobId' = ${jobId}`
-    : sql`(${documents.metadata} ->> 'ingestJobId') IS NULL`
 
 export const dispatchedHash = sql<string | null>`${documents.metadata} ->> 'ingestContentHash'`
 

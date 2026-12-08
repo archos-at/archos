@@ -23011,7 +23011,7 @@
       "get": {
         "operationId": "conversation-draft-rendition-get",
         "summary": "Read a Word, Excel or PowerPoint draft as a PDF",
-        "description": "The PDF of one Word, Excel, PowerPoint or PDF file in the conversation’s working directory, converted for reading, as an attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no converter is configured.",
+        "description": "The PDF of one Word, Excel, PowerPoint or PDF file in the conversation’s working directory, converted for reading, as an attached resource (base64 `blob`) up to 5 MiB. 422 for any other type; 503 when no PDF can be made right now.",
         "tags": [
           "conversations"
         ],

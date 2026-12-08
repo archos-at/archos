@@ -3,9 +3,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents, type NewDocument } from '@/lib/db/schema/documents'
-import { FILING_CHOICE_METADATA_KEY } from '../filing-choice-key'
 import { statusesAccepting, type DocumentReadingEvent } from '../reading-lifecycle'
-import { sameDispatch } from './reconcile'
 import { mapDocumentInsertError, ReplacedDocumentGoneError } from '../unique-conflicts'
 import { shelfDocumentsOf, type DocumentShelf } from '../shelf'
 import {
@@ -118,46 +116,6 @@ export async function setDocumentDisplayNameInFolder(
 
 export const statusAccepts = (event: DocumentReadingEvent): SQL => inArray(documents.status, statusesAccepting(event))
 
-export interface DispatchStart {
-  ingestJobId: string | null
-  fileId: string
-}
-
-export const unchangedSinceDispatch = (start: DispatchStart): SQL | undefined =>
-  and(sameDispatch(start.ingestJobId), eq(documents.fileId, start.fileId))
-
-export async function setDocumentIngestJob(
-  documentId: string,
-  organizationId: string,
-  ingestJobId: string,
-  filingChoice: Record<string, unknown> | null = null,
-  start?: DispatchStart,
-): Promise<boolean> {
-  const db = getDb()
-  const moved = await withTenant({ organizationId }, () =>
-    db
-      .update(documents)
-      .set({
-        status: 'pending',
-        metadata: sql`jsonb_strip_nulls(jsonb_build_object('ingestJobId', ${ingestJobId}::text, 'ingestContentHash', ${documents.contentHash}, ${FILING_CHOICE_METADATA_KEY}::text, ${filingChoice === null ? null : JSON.stringify(filingChoice)}::jsonb))`,
-        ingestFailureCategory: null,
-        ingestRetryable: null,
-        ingestAttempts: sql`coalesce(${documents.ingestAttempts}, 0) + 1`,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(documents.id, documentId),
-          eq(documents.organizationId, organizationId),
-          statusAccepts('dispatch'),
-          start ? unchangedSinceDispatch(start) : undefined,
-        ),
-      )
-      .returning({ id: documents.id }),
-  )
-  return moved.length > 0
-}
-
 export async function markDocumentNotIndexed(documentId: string, organizationId: string): Promise<void> {
   const db = getDb()
   await withTenant({ organizationId }, () =>
@@ -167,8 +125,6 @@ export async function markDocumentNotIndexed(documentId: string, organizationId:
       .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId), statusAccepts('unindex'))),
   )
 }
-
-export const PLACEMENT_REINGEST_MARKER = 'placementReingest'
 
 export async function markDocumentProcessing(
   documentId: string,
@@ -181,7 +137,7 @@ export async function markDocumentProcessing(
       .set({
         status: 'processing',
         errorMessage: null,
-        metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId' - 'bffJobId' - ${PLACEMENT_REINGEST_MARKER}::text`,
+        metadata: sql`coalesce(${documents.metadata}, '{}'::jsonb) - 'ingestJobId' - 'bffJobId'`,
         updatedAt: new Date(),
       })
       .where(and(eq(documents.id, documentId), eq(documents.organizationId, organizationId), statusAccepts('process'))),

@@ -343,7 +343,7 @@ library with a stylesheet, check the import at each render site.
 Sharing is not merging. Keep the pieces that genuinely differ separate and say
 why: `latinize` splits into `transliterateGerman` and `foldDiacritics` precisely
 because Markdown anchors must not gain diacritic folding, since their ids are
-already published in links. `bucket.ts`, `MentionPicker` and `passage-highlight`
+already published in links. `MentionPicker` and `passage-highlight`
 each document why they keep their own fold. **Document the non-adopters.** An
 unexplained holdout reads as an oversight and gets "fixed" later.
 

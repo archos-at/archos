@@ -27,8 +27,7 @@ const archived = {
   status: 'stored',
   authoredBy: 'user',
   filename: 'Plan.pdf',
-  storageKey: 'k',
-  storageBucket: 'b',
+  fileId: '0b7c6f0e-1d2a-4c5b-8e9f-0a1b2c3d4e5f',
   collectionName: 'proj_abc',
 }
 

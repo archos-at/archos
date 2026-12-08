@@ -125,6 +125,7 @@ beforeEach(() => {
   files.forgetFile.mockResolvedValue(undefined)
   insertDocument.mockResolvedValue(undefined)
   recordAuditEventOrThrow.mockResolvedValue(undefined)
+  declareDocuments.mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -177,9 +178,12 @@ describe('every rule of the existing feature still applies', () => {
     expect(admitted().some((row) => 'assignees' in row)).toBe(false)
   })
 
-  it('never declares either file for reading', async () => {
-    await file()
-    expect(declareDocuments).not.toHaveBeenCalled()
+  it('declares both files, so the file service knows what it keeps', async () => {
+    const filed = await file()
+    expect(declareDocuments.mock.calls).toEqual([
+      ['org-1', [filed.svg.documentId]],
+      ['org-1', [filed.pdf?.documentId]],
+    ])
   })
 
   it('asks for the write permission before storing a byte', async () => {

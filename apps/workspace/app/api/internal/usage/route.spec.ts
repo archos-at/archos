@@ -11,11 +11,6 @@ vi.mock('@/lib/budgets/service', () => ({
   recordUsageEvents: vi.fn().mockResolvedValue(1),
 }))
 
-vi.mock('@/lib/budgets/booked-generations', async () => ({
-  ...(await vi.importActual<typeof import('@/lib/budgets/booked-generations')>('@/lib/budgets/booked-generations')),
-  bookedGenerations: vi.fn(async () => new Set<string>()),
-}))
-
 const announceBudgetThresholds = vi.fn(async () => {})
 vi.mock('@/lib/budgets/budget-events', () => ({
   announceBudgetThresholds: (...args: unknown[]) => announceBudgetThresholds(...(args as [])),
@@ -23,7 +18,6 @@ vi.mock('@/lib/budgets/budget-events', () => ({
 
 import { POST } from './route'
 import { recordUsageEvents } from '@/lib/budgets/service'
-import { bookedGenerations } from '@/lib/budgets/booked-generations'
 
 const VALID_EVENT = {
   model: 'deepseek/deepseek-v4-flash',
@@ -195,32 +189,22 @@ describe('POST /api/internal/usage', () => {
   })
 
   describe('a batch the sender posts again', () => {
-    it('books an event a generation id already booked once, never twice', async () => {
-      vi.mocked(bookedGenerations).mockResolvedValueOnce(new Set(['gen-abc123']))
+    it('hands every event to the ledger, whose insert books a generation once, and answers how many it left out', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(1)
 
       const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, { ...VALID_EVENT, generationId: 'gen-new' }] }))
 
-      expect(bookedGenerations).toHaveBeenCalledWith('org_1', ['gen-abc123', 'gen-new'])
-      expect(vi.mocked(recordUsageEvents).mock.calls[0][0].map((row) => row.generationId)).toEqual(['gen-new'])
+      expect(vi.mocked(recordUsageEvents).mock.calls[0][0].map((row) => row.generationId)).toEqual(['gen-abc123', 'gen-new'])
       expect(await res.json()).toEqual({ recorded: 1, skipped: 1 })
     })
 
-    it('books one event of a generation the batch carries twice, and every event without an id', async () => {
-      const { generationId: _none, ...withoutId } = VALID_EVENT
-
-      await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, VALID_EVENT, withoutId, withoutId] }))
-
-      expect(vi.mocked(recordUsageEvents).mock.calls[0][0].map((row) => row.generationId)).toEqual(['gen-abc123', null, null])
-    })
-
-    it('writes nothing and checks no threshold when every event was booked already', async () => {
-      vi.mocked(bookedGenerations).mockResolvedValueOnce(new Set(['gen-abc123']))
+    it('checks no threshold when every event was booked already', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(0)
 
       const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT] }))
 
       expect(res.status).toBe(202)
       expect(await res.json()).toEqual({ recorded: 0, skipped: 1 })
-      expect(recordUsageEvents).not.toHaveBeenCalled()
       expect(announceBudgetThresholds).not.toHaveBeenCalled()
     })
   })

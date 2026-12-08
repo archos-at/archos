@@ -155,7 +155,7 @@ vi.mock('./quiet-batch', () => ({
 vi.mock('@/lib/inbox/service', () => ({
   resolveInboxItemsAnchoredOn: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -343,7 +343,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
 
   it('2. files nothing when the filing job runs before anyone decided', async () => {
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     const requester = {
       userId: MEMBER_ID,
       email: MEMBER_EMAIL,
@@ -363,17 +363,17 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   it('3. files exactly what the person decided, as that person, and the text becomes nothing', async () => {
     const repository = await import('./repository')
     const { runInboundMailFiling } = await import('./file-job')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
       const [row] = Array.from(
         await db.execute(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, ${`k/${STAMP}/upload`}, ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${asWho.organizationId}, ${asWho.userId}, ${input.file.name}, gen_random_uuid(), ${`coll_review_first_${STAMP}`}, 'completed', 'project', ${input.projectId}::uuid, ${input.folderId}::uuid)
           RETURNING id`)
       ) as Array<{ id: string }>
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/upload/v1`}, ${asWho.userId}, ${asWho.userId}, now())`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${asWho.organizationId}, ${row!.id}::uuid, ${input.projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${asWho.userId}, ${asWho.userId}, now())`)
       return { documentId: row!.id, jobId: 'job', status: 'pending', filename: input.file.name }
     })
 
@@ -453,7 +453,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     const { runInboundMailSenderFile, SENDER_FILE_MAX_WAITS } = await import('./sender-file-job')
     const { runInboundMailFiling } = await import('./file-job')
     const { resolvePinnedRequesterSessionStrict } = await import('@/lib/auth/pinned-session')
-    const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+    const { uploadDocument } = await import('@/lib/documents/shelf-upload')
     vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
     vi.mocked(uploadDocument).mockClear()
     store.memberWrites = true

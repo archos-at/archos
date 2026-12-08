@@ -54,8 +54,6 @@ interface OpaqueWrite {
 }
 
 const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
-  'bff/documents/repository/reconcile.ts: resolution.status':
-    "whatever reconcile-status.ts resolved: 'completed' or 'failed'",
   'bff/documents/file-answers.ts: from.status': "the HTTP status of the file service's answer, passed on to the browser; not documents.status",
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
@@ -70,15 +68,10 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
     "a room's outcome in the room schedule check's wire schema, not documents.status",
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
-  'bff/documents/placement-repository.ts: documents.status':
-    "a SELECT and RETURNING projection, not a write; its one write is the literal 'processing'",
   'bff/documents/reingest.ts: doc.status': 'the row being read back, returned to the caller',
   'bff/documents/document-details.ts: reconciled.status': 'a reconciled status, returned to the caller',
   'bff/documents/list-projection.ts: row.status': 'a row being serialized, not a write',
   'bff/documents/shelf-listing.ts: row.status': 'a row handed to the retry rule, not a write',
-  'bff/session-documents/service.ts: status':
-    "the dispatcher's job status, returned to the caller",
-  'bff/documents/shelf-upload.ts: status': "the dispatcher's job status, returned to the caller",
   "bff/documents/announce-settled.ts: row.status as FinishedIngest['status']":
     'the settled status of a row the file service just moved, into an analytics event, not a write',
   'bff/documents/reingest.ts: now.status': 'the row read back after a re-read was declared, returned to the caller',

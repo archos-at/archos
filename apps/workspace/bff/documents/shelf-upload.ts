@@ -7,6 +7,7 @@ import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screen
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { declareDocuments } from '@/lib/files/declaration'
+import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
 import { announceDocumentUploaded, uploadShelfOf } from '@/lib/analytics/ingest-events'
@@ -376,7 +377,9 @@ export async function uploadToShelf(
   })
 
   await input.beforeDispatch?.(documentId)
-  await declareDocuments(session.organizationId, [documentId])
+  await declareDocuments(session.organizationId, [documentId], { priority: input.priority === 'bulk' ? 'bulk' : 'normal' }).catch(
+    leftToTheSweep(documentId),
+  )
 
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: input.priority === 'bulk' ? 'mail' : 'web',

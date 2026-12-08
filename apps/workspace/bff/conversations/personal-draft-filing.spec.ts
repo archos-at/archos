@@ -67,7 +67,7 @@ describe('fileDraftToPersonalShelf', () => {
     vi.clearAllMocks()
     vi.mocked(probePersonalShelfDocumentNames).mockResolvedValue([])
     vi.mocked(findPersonalShelfDocument).mockResolvedValue(null)
-    vi.mocked(uploadToPersonalShelf).mockResolvedValue({ documentId: 'doc-1', jobId: null, status: 'uploaded', filename: 'x' })
+    vi.mocked(uploadToPersonalShelf).mockResolvedValue({ documentId: 'doc-1', status: 'uploaded', filename: 'x' })
     vi.mocked(findOpenVersion).mockResolvedValue({ id: 'ver-1', state: 'draft', versionNumber: 1 } as DocumentVersion)
   })
 

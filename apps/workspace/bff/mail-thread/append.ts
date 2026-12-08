@@ -535,7 +535,7 @@ async function appendTo(request: AppendRequest, target: AppendTarget): Promise<A
     attachments,
     part: { id: request.part.id, documentId: uploaded.documentId, versionId: uploaded.versionId },
     mailId: mail.id,
-    movesOriginal: mail.rawStorageKey !== null,
+    movesOriginal: mail.rawFileId !== null,
   })
   if (committed === 'lost') return { kind: 'busy' }
   if (committed === 'committed') {

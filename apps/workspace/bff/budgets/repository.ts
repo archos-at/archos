@@ -200,9 +200,16 @@ export async function insertUsageEventsWithRollups(events: NewLlmUsageEvent[]): 
   if (events.length === 0) return 0
   const db = getDb()
   return db.transaction(async (tx) => {
-    const inserted = await tx.insert(llmUsageEvents).values(events).returning({ id: llmUsageEvents.id })
+    const inserted = await tx
+      .insert(llmUsageEvents)
+      .values(events)
+      .onConflictDoNothing({
+        target: [llmUsageEvents.organizationId, llmUsageEvents.generationId],
+        where: sql`"generation_id" IS NOT NULL`,
+      })
+      .returning()
 
-    for (const increment of buildRollupIncrements(events)) {
+    for (const increment of buildRollupIncrements(inserted)) {
       const costUsd = increment.costUsd.toFixed(8)
       const ownKeyCostUsd = increment.ownKeyCostUsd.toFixed(8)
       const priceUsd = increment.priceUsd.toFixed(8)

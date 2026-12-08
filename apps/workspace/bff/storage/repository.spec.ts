@@ -7,7 +7,10 @@ const counted = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }
 
 vi.mock('@/lib/files/client', () => ({ files: { usage: vi.fn() } }))
 vi.mock('@/lib/db', () => ({
-  getDb: () => ({ select: () => ({ from: () => ({ groupBy: async () => counted.rows }) }) }),
+  getDb: () => ({
+    select: () => ({ from: () => ({ groupBy: async () => counted.rows }) }),
+    execute: async () => counted.rows,
+  }),
 }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: (_context: unknown, work: () => unknown) => work(),

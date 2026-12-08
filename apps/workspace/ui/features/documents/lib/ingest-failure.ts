@@ -37,6 +37,10 @@ export const BFF_FAILURE_PHRASES = {
   'The ingestion allowance of this month is used up': 'allowance_spent',
   'The PDF version of this file could not be created': 'rendition_failed',
   'This DXF drawing could not be read': 'drawing_unreadable',
+  'This file is protected by a password and could not be read': 'empty',
+  'This file could not be read': 'empty',
+  'The stored file could not be found': 'download_failed',
+  'Reading this file stopped unexpectedly': 'interrupted',
 } as const satisfies Record<string, IngestFailureKind>
 
 const UNREADABLE_PAGES = /(\d+)\s+of\s+(\d+)\s+pages?/i

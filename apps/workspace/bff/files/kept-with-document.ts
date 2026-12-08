@@ -6,7 +6,6 @@ import { annotationViewpoints } from '@/lib/db/schema/annotation-viewpoints'
 import { bimModels } from '@/lib/db/schema/bim'
 import { withTenant } from '@/lib/db/tenant-context'
 
-/** Read before the document's row goes, which takes these rows with it; hand the answer to `forgetBlobs` after. */
 export async function blobsKeptWithDocument(organizationId: string, documentId: string): Promise<string[]> {
   const db = getDb()
   const held = await withTenant({ organizationId }, async () => {

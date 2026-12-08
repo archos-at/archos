@@ -201,14 +201,7 @@ describe('listOfficeShelf', () => {
     const reconciled: Array<ReconcilableDocument & DocumentMetadata> = [
       {
         id: 'd1',
-        filename: 'a.pdf',
         status: 'completed',
-        collectionName: 'archiv_org-1',
-        authoredBy: 'user',
-        authoredByProducer: null,
-        publishedVersionId: null,
-        errorMessage: null,
-        metadata: { ingestJobId: 'secret' },
         summary: 's',
       },
     ]
@@ -291,7 +284,7 @@ describe('uploadOfficeShelfDocument', () => {
         contentHash: `sha256:${SHA}`,
       }),
     )
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )

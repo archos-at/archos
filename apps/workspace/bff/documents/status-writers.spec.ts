@@ -11,8 +11,6 @@ const STATUS_WRITERS: Record<string, string> = {
     "`failed`, on the BFF's own word. From its own background work (an IFC extraction), not the lifecycle: still `processing` with the same `bffJobId`, so work that lost the row fails nothing. From a caller that has just read the row (a declaration refused, the allowance spent), the lifecycle: `statusAccepts('fail')`.",
   'bff/documents/repository/ingest-state.ts#markDocumentCancelled':
     "`cancelled`, a person stops a read. Not the lifecycle: only a row still `pending` or `processing`; the declaration that follows tells the service to keep the file only.",
-  'bff/documents/repository/mutations.ts#setDocumentIngestJob':
-    "`pending` with the new job id, on the backend's 202. The lifecycle, `statusAccepts('dispatch')`, and `unchangedSinceDispatch` (the ingest job and the bytes the dispatch read), so a job the backend gave late does not replace a newer dispatch's.",
   'bff/documents/repository/mutations.ts#markDocumentProcessing':
     "`processing`, for work the BFF runs itself. The lifecycle: `statusAccepts('process')`.",
   'bff/documents/repository/mutations.ts#markDocumentNotIndexed':

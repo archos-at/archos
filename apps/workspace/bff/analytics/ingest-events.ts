@@ -139,7 +139,7 @@ const captureIngestFailure = (organizationId: string, ingest: FinishedIngest, no
 
 export function announceIngestStarted(
   organizationId: string,
-  started: { documentId: string; filename: string; attempt: number | null; jobId: string }
+  started: { documentId: string; filename: string; attempt: number | null; round: number }
 ): void {
   captureServer({
     event: 'document_ingest_started',
@@ -147,7 +147,7 @@ export function announceIngestStarted(
     organizationId,
     properties: {
       document_id: started.documentId,
-      job_id: started.jobId,
+      round: started.round,
       file_type: fileTypeOf(started.filename),
       attempt: started.attempt ?? undefined,
     },

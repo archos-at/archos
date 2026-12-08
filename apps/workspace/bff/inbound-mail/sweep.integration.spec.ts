@@ -981,8 +981,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('ends a follow past its end (audited, settles its renewal row) and asks a follower with five days left, once', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Statik Dach.md', ${`k/sweep/${STAMP}/1`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Statik Dach.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })
@@ -1022,8 +1022,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('ends a follow the close of its project left running (`project_closed`), which the database takes as a reason', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Statik Keller.md', ${`k/sweep/${STAMP}/closed`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Statik Keller.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })
@@ -1051,8 +1051,8 @@ describe.skipIf(!url)('the E-Mail-Eingang’s sweeps against Postgres', () => {
     it('after a document is deleted, erases the originals by file id, then leaves 0 entries and 0 message ids', async () => {
       const documentId = (
         await one<{ id: string }>(sql`
-          INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
-          VALUES (${ORG}, ${MANAGER}, 'Verlauf.md', ${`k/sweep/${STAMP}/2`}, 'coll', 'completed', 'project', ${project}::uuid)
+          INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id)
+          VALUES (${ORG}, ${MANAGER}, 'Verlauf.md', gen_random_uuid(), 'coll', 'completed', 'project', ${project}::uuid)
           RETURNING id`)
       ).id
       const thread = await seedThread({ documentId })

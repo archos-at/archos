@@ -187,12 +187,38 @@ describe('an upload stores its bytes in the file service and names the file on i
     const result = await uploadDocument(session, makeInput(), REQUEST)
 
     expect(declareDocuments).toHaveBeenCalledTimes(1)
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
     expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
     expect(result).not.toHaveProperty('jobId')
+  })
+
+  it('declares a bulk upload at bulk priority, so mail and imports wait behind what a person dropped', async () => {
+    const result = await uploadDocument(session, { ...makeInput(), priority: 'bulk' }, REQUEST)
+
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'bulk' })
+  })
+
+  it('declares an interactive upload at normal priority', async () => {
+    const result = await uploadDocument(session, { ...makeInput(), priority: 'interactive' }, REQUEST)
+
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
+  })
+
+  it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
+    const refused = new Error('the file service did not answer')
+    vi.mocked(declareDocuments).mockRejectedValue(refused)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const result = await uploadDocument(session, makeInput(), REQUEST)
+
+    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
+    expect(files.forgetFile).not.toHaveBeenCalled()
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.uploaded', targetId: result.documentId }))
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(result.documentId), refused)
+    logged.mockRestore()
   })
 
   it('runs what the caller asked for between the rows and the declaration', async () => {
@@ -585,7 +611,7 @@ describe('re-uploading a filename this collection already holds', () => {
     const event = vi.mocked(recordAuditEvent).mock.calls.at(-1)?.[0]
     expect(event?.targetId).toBe('doc-existing')
     expect(event?.metadata).toMatchObject({ replaced: true })
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-existing'])
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-existing'], { priority: 'normal' })
   })
 
   describe('and the bytes are the ones already stored', () => {
@@ -619,7 +645,7 @@ describe('re-uploading a filename this collection already holds', () => {
       await uploadDocument(session, makeInput(), REQUEST)
 
       expect(replaceDocumentFile).toHaveBeenCalled()
-      expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-existing'])
+      expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-existing'], { priority: 'normal' })
     })
   })
 

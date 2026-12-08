@@ -67,8 +67,8 @@ describe.skipIf(!url)('a model row is moved only by the run that started it', ()
   const seedDocument = async (filename: string): Promise<string> => {
     const rows = await withPlatformAccess('seed a BIM fixture document', () =>
       db.execute<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status)
-        VALUES (${ORG}, 'seed', ${filename}, ${`seed/${filename}`}, 'seed', 'processing')
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status)
+        VALUES (${ORG}, 'seed', ${filename}, gen_random_uuid(), 'seed', 'processing')
         RETURNING id
       `)
     )

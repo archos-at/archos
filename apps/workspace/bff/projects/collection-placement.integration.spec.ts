@@ -114,8 +114,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${ORG}, ${USER}, 'Honorarnote.pdf', 'k/Honorarnote.pdf', ${COLLECTION}, 'completed', 'project',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${ORG}, ${USER}, 'Honorarnote.pdf', gen_random_uuid(), ${COLLECTION}, 'completed', 'project',
                   ${projectId}::uuid, ${folderId}::uuid)
           RETURNING id
         `)
@@ -186,9 +186,9 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              screening_outcome, content_hash, screened_hash)
-          VALUES (${ORG}, ${USER}, 'Lohnliste.pdf', 'k/Lohnliste.pdf', ${COLLECTION}, 'quarantined', 'project',
+          VALUES (${ORG}, ${USER}, 'Lohnliste.pdf', gen_random_uuid(), ${COLLECTION}, 'quarantined', 'project',
                   ${projectId}::uuid, ${folderId}::uuid, 'quarantined', 'sha256:lohn', 'sha256:lohn')
           RETURNING id
         `)
@@ -219,8 +219,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
         await inTenant(() =>
           db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-            SELECT ${ORG}, ${USER}, ${prefix} || '-' || g || '.pdf', 'k/' || ${prefix} || '-' || g || '.pdf', ${BULK},
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+            SELECT ${ORG}, ${USER}, ${prefix} || '-' || g || '.pdf', gen_random_uuid(), ${BULK},
                    ${status}, 'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid
             FROM generate_series(1, ${count}::int) AS g
             RETURNING id
@@ -254,8 +254,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          SELECT ${ORG}, ${USER}, 'Angebot-' || g || '.pdf', 'k/Angebot-' || g || '.pdf', ${bulkTarget}, 'completed',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          SELECT ${ORG}, ${USER}, 'Angebot-' || g || '.pdf', gen_random_uuid(), ${bulkTarget}, 'completed',
                  'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid
           FROM generate_series(1, 1000) AS g
         `)
@@ -264,8 +264,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          VALUES (${lastId}::uuid, ${ORG}, ${USER}, 'Honorarangebot.pdf', 'k/Honorarangebot.pdf', ${BULK}, 'completed',
+            (id, organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          VALUES (${lastId}::uuid, ${ORG}, ${USER}, 'Honorarangebot.pdf', gen_random_uuid(), ${BULK}, 'completed',
                   'project', ${bulkProjectId}::uuid, ${bulkFolderId}::uuid)
         `)
       )
@@ -311,8 +311,8 @@ describe.skipIf(!url)('collection placement against Postgres', () => {
       await inTenant(() =>
         db.execute(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-          SELECT ${ORG}, ${USER}, 'Vertrag.pdf', 'k/' || f.id || '/Vertrag.pdf', p.collection_name, 'completed', 'project',
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+          SELECT ${ORG}, ${USER}, 'Vertrag.pdf', gen_random_uuid(), p.collection_name, 'completed', 'project',
                  p.id, f.id
           FROM project_folders f JOIN projects p ON p.id = f.project_id
           WHERE p.organization_id = ${ORG} AND p.name LIKE 'Sweep %'

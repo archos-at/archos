@@ -215,7 +215,7 @@ describe('uploading as base knowledge', () => {
     vi.mocked(uploadOfficeShelfDocument).mockImplementation(async (_session, _file, _request, input) => {
       await input?.beforeDispatch?.('doc-1')
       order.push('dispatch')
-      return { documentId: 'doc-1', jobId: null, status: 'stored', filename: 'ÖNORM B 1600.pdf' }
+      return { documentId: 'doc-1', status: 'stored', filename: 'ÖNORM B 1600.pdf' }
     })
     const file = new File(['%PDF'], 'ÖNORM B 1600.pdf', { type: 'application/pdf' })
     await uploadBaseKnowledge(MANAGER, file, new Request('http://localhost/api/base-knowledge/upload'))
@@ -262,7 +262,7 @@ describe('uploading as base knowledge', () => {
   it('proposes the stored document when the shelf already held these bytes', async () => {
     vi.mocked(uploadOfficeShelfDocument).mockResolvedValue({
       documentId: 'doc-1',
-      jobId: null,
+
       status: 'uploaded',
       filename: 'ÖNORM B 1600.pdf',
       unchanged: true,
@@ -280,7 +280,7 @@ describe('a new edition of a held work', () => {
     vi.mocked(insertEditionOfWork).mockResolvedValue({ workId: 'work_1', editionId: 'edition_2', copyId: 'manifestation_2' })
     vi.mocked(uploadOfficeShelfDocument).mockImplementation(async (_session, _file, _request, input) => {
       await input?.beforeDispatch?.('doc-2')
-      return { documentId: 'doc-2', jobId: null, status: 'stored', filename: 'OENORM_B_1600_2023-02-01.pdf' }
+      return { documentId: 'doc-2', status: 'stored', filename: 'OENORM_B_1600_2023-02-01.pdf' }
     })
     vi.mocked(readOfficeEntries).mockResolvedValue([earlier, stored({ editionId: 'edition_2' })])
     await uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'OENORM_B_1600_2023-02-01.pdf'), new Request('http://localhost/x'), { editionOf: earlier })
@@ -296,7 +296,7 @@ describe('a new edition of a held work', () => {
 
 describe('where an upload lands', () => {
   it('files into the base-knowledge root when no folder is given', async () => {
-    vi.mocked(uploadOfficeShelfDocument).mockResolvedValue({ documentId: 'doc-1', jobId: null, status: 'stored', filename: 'a.pdf' })
+    vi.mocked(uploadOfficeShelfDocument).mockResolvedValue({ documentId: 'doc-1', status: 'stored', filename: 'a.pdf' })
     vi.mocked(readShelfDocument).mockResolvedValue(DOCUMENT)
     await uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'a.pdf'), new Request('http://localhost/x'))
     expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, expect.anything(), expect.anything(), expect.objectContaining({ folderId: 'folder-root' }))

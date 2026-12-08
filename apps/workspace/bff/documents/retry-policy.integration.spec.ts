@@ -89,10 +89,10 @@ describe.skipIf(!url)('the retry rule in SQL against live Postgres', () => {
         const metadata = seed.dispatchedHash ? JSON.stringify({ ingestContentHash: seed.dispatchedHash }) : null
         const rows = await db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id,
              metadata, content_hash, ingest_failure_category, ingest_retryable, ingest_reader_version)
           VALUES
-            (${ORG}, ${USER}, ${name + '.pdf'}, ${'k/' + name}, 'coll_retry', ${seed.status}, 'project',
+            (${ORG}, ${USER}, ${name + '.pdf'}, gen_random_uuid(), 'coll_retry', ${seed.status}, 'project',
              ${PROJECT}::uuid, ${metadata}::jsonb, ${seed.contentHash ?? null}, ${seed.category ?? null},
              ${seed.retryable ?? null}, ${seed.reader ?? null})
           RETURNING id

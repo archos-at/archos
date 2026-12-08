@@ -17,10 +17,10 @@ import {
 const functionsIn = (rel: string, text: string) => functionsInSource(parseSourceText(text, rel))
 
 const PINNED_HELPERS: Record<string, { callers: readonly string[]; reason: string }> = {
-  'lib/documents/version-content.ts::readObjectText': {
-    callers: ['fetchVersionText', 'readVersionForService'],
+  'lib/documents/version-content.ts::storedBytes': {
+    callers: ['fetchVersionText', 'readVersionForService', 'streamVersionFile'],
     reason:
-      'fetchVersionText is wrapped by readVersionContent (records) and readVersionTextForTask (the revision task: the text goes to the model, not to the reviewer); readVersionForService serves the agent.',
+      'fetchVersionText is wrapped by readVersionContent (records) and readVersionTextForTask (the revision task: the text goes to the model, not to the reviewer); streamVersionFile records before the bytes leave; readVersionForService serves the agent.',
   },
   'lib/documents/version-content.ts::fetchVersionText': {
     callers: ['readVersionContent', 'readVersionTextForTask'],

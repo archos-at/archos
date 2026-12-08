@@ -15,8 +15,6 @@ vi.mock('@/lib/documents/ingest-recovery', () => ({
 vi.mock('@/lib/documents/reindex', () => ({
   runReindexSlice: vi.fn(),
 }))
-vi.mock('@/lib/projects/folder-bin-jobs', () => ({ runPurgeBinnedChunksSlice: vi.fn(), runRestoreFolderSlice: vi.fn() }))
-vi.mock('@/lib/projects/collection-placement', () => ({ runPlacementReingestSlice: vi.fn() }))
 vi.mock('@/lib/mail-import/job', () => ({ runMailImportSlice: vi.fn() }))
 vi.mock('@/lib/tasks/service', () => ({ runReportFilingJob: vi.fn() }))
 vi.mock('@/lib/annotations/wake-job', () => ({ runAgentWake: vi.fn() }))

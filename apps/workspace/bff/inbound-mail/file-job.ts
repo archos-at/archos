@@ -6,7 +6,7 @@ import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
 import type { AccessFolder } from '@/lib/authz/folder-access-rule'
 import type { InboundMailDecisionRow, InboundMailPartRow, InboundMailRow } from '@/lib/db/schema/inbound-mail'
 import { memberReader } from '@/lib/documents/document-reader'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
+import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { documentTypeOf } from '@/lib/documents/tag-vocabulary'
 import type { InboundMailFilePayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import {

@@ -44,18 +44,6 @@ vi.mock('@/lib/projects/repository', () => ({
   findProjectInOrg: vi.fn(),
 }))
 
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn().mockResolvedValue(undefined) },
-  signingS3Client: { send: vi.fn().mockResolvedValue(undefined) },
-  bucketAdminS3Client: { send: vi.fn().mockResolvedValue(undefined) },
-  bucketName: 'test-bucket',
-}))
-
-vi.mock('@aws-sdk/s3-request-presigner', () => ({
-  getSignedUrl: vi.fn().mockResolvedValue('https://seaweedfs.internal/presigned'),
-}))
-
 vi.mock('@/lib/backend-proxy', () => ({
   getBackendUrl: vi.fn().mockReturnValue('http://backend:8000'),
 }))
@@ -81,10 +69,6 @@ vi.mock('@/lib/base-knowledge/text-guard', () => ({
   copyMarkForIngest: vi.fn(async () => null),
 }))
 vi.mock('./repository', () => ({
-  setDocumentIngestJob: vi.fn().mockResolvedValue(undefined),
-  markDocumentIngestFailed: vi.fn().mockResolvedValue(undefined),
-  findFolderPathInProject: vi.fn().mockResolvedValue(null),
-  findFolderPathInOfficeShelf: vi.fn().mockResolvedValue(null),
   findDocumentInOrg: vi.fn(),
   findLiveDocumentByFilename: vi.fn().mockResolvedValue(null),
   findFreeDocumentName: vi.fn(),
@@ -95,7 +79,6 @@ vi.mock('./repository', () => ({
   findProjectDocumentsByNames: vi.fn().mockResolvedValue([]),
   deleteShelfDocumentRow: vi.fn().mockResolvedValue(undefined),
   setDocumentDisplayNameInFolder: vi.fn().mockResolvedValue(null),
-  setDocumentReconciledStatus: vi.fn().mockResolvedValue(true),
   listFailedDocumentPageInOrg: vi.fn().mockResolvedValue({ ids: [], nextCursor: null }),
   folderIsInBin: vi.fn(async () => false),
 }))
@@ -110,11 +93,7 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
-vi.mock('./reconcile-status', async (importOriginal) => ({
-  extractIngestJobId: (await importOriginal<typeof import('./reconcile-status')>()).extractIngestJobId,
-  reconcileDocumentStatuses: vi.fn(),
-  describeBackendIngestState: vi.fn(),
-}))
+vi.mock('./reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
 
 vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn().mockResolvedValue(undefined) }))
 
@@ -136,7 +115,6 @@ vi.mock('./access', async (importOriginal) => {
 
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { countDrawingPages } from '@/lib/sheets/service'
-import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
 import { declareDocuments } from '@/lib/files/declaration'
@@ -146,11 +124,7 @@ import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { emptyCounts, type ReindexProjectPayload, type ReingestFailedPayload } from '@/lib/jobs-queue/types'
 import {
-  setDocumentIngestJob,
-  markDocumentIngestFailed,
   findDocumentInOrg,
-  findFolderPathInProject,
-  findFolderPathInOfficeShelf,
   listProjectDocumentPage,
   listDocumentLevelPage,
   findProjectDocumentsByFilenames,
@@ -158,7 +132,6 @@ import {
   findFreeDocumentName,
   deleteShelfDocumentRow,
   setDocumentDisplayNameInFolder,
-  setDocumentReconciledStatus,
   listFailedDocumentPageInOrg,
 } from './repository'
 import {
@@ -169,31 +142,20 @@ import {
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
-import { uploadDocument, dispatchDocument, AgentAuthoredDocumentNotIndexableError } from './document-dispatch'
 import { deleteDocument, renameDocument, updateDocumentTags } from './document-edits'
 import { listDocumentsPage, probeProjectDocumentNames, resolveProjectDocumentsByName } from './document-listing'
-import { INGEST_DISPATCH_FAILED_MESSAGE } from './ingest-dispatch'
 import { reingestFailedOrgDocuments, runReingestFailedSlice, REINGEST_SLICE_DOCUMENTS } from './ingest-recovery'
 import { reindexProject, runReindexSlice, REINDEX_SLICE_DOCUMENTS } from './reindex'
-import { reingestDocument } from './reingest'
 import { fetchGroupedSemanticHits, joinHitsToFiles } from './semantic-search'
 import { deleteOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { encodeDocumentLevelCursor } from './list-cursor'
-import {
-  reconcileDocumentStatuses,
-  describeBackendIngestState,
-  type DocumentMetadata,
-} from './reconcile-status'
+import { reconcileDocumentStatuses, type DocumentMetadata } from './reconcile-status'
 import type { DocumentListRow } from './repository'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import { makeDocument, makeLiveDocumentMatch, makeProject } from '@/test-utils/db-fixtures'
 import { mayReadDocument } from './document-reader'
-import { INGEST_ALREADY_DONE, INGEST_NOT_ELIGIBLE, INGEST_RUNNING } from './reingest-codes'
-import { s3Client } from '@/lib/s3'
-import { __resetBucketCache } from '@/lib/storage/bucket'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { filesDocument } from '@/lib/files/files-document.fixtures'
 import { NAME_TAKEN_REASON } from '@/lib/documents/name-taken'
 
 const session: AuthorizedSession = {
@@ -222,19 +184,9 @@ const sliceState = (overrides: Partial<ReindexProjectPayload> = {}): ReindexProj
   ...overrides,
 })
 
-const makeInput = (overrides: { name?: string; type?: string } = {}) => ({
-  projectId: 'proj-1',
-  folderId: null,
-  onConflict: 'replace' as const,
-  file: {
-    name: overrides.name ?? 'plan.pdf',
-    type: overrides.type ?? 'application/pdf',
-    size: 1234,
-    arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-  } as unknown as File,
-})
-
 const mockFetch = vi.fn()
+
+const declared = (id: string) => filesDocument(id, { state: 'queued' })
 
 beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch)
@@ -253,25 +205,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.clearAllMocks()
-})
-
-describe('dispatchDocument reads the row, and needs one', () => {
-  it('refuses a document whose row it cannot read', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(null)
-
-    await expect(
-      dispatchDocument({
-        organizationId: 'org-1',
-        projectId: 'proj-1',
-        documentId: 'doc-vanished',
-        filename: 'plan.pdf',
-        storageKey: 'k',
-        storageBucket: 'b',
-        collectionName: 'proj_abc',
-      })
-    ).rejects.toBeInstanceOf(AgentAuthoredDocumentNotIndexableError)
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
 })
 
 describe('listDocumentsPage', () => {
@@ -654,376 +587,6 @@ describe('resolveProjectDocumentsByName', () => {
   })
 })
 
-describe('reingestDocument', () => {
-  const failedDoc = makeDocument({
-    id: 'doc-99',
-    status: 'failed' as const,
-    storageKey: 'org/proj/doc/file.pdf',
-  })
-
-  it('happy path: failed -> pending with a fresh job id', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(failedDoc)
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-77' }),
-    })
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(result).toEqual({ id: 'doc-99', status: 'pending' as const, jobId: 'job-77' })
-    expect(setDocumentIngestJob).toHaveBeenCalledWith('doc-99', 'org-1', 'job-77', null, expect.objectContaining({ ingestJobId: null }))
-    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
-  })
-
-  it('presigns against the bucket the document is actually in', async () => {
-    vi.stubEnv('SEAWEED_PER_ORG_BUCKETS', 'true')
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'failed' as const,
-        storageKey: 'org/org-1/project/proj-1/doc/doc-99/plan.pdf',
-        storageBucket: 'grid-org-org-1-deadbeef1234',
-      })
-    )
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({}) })
-    vi.mocked(getSignedUrl).mockClear()
-
-    await reingestDocument(session, 'doc-99')
-
-    const buckets = vi
-      .mocked(getSignedUrl)
-      .mock.calls.map((call) => (call[1] as unknown as { input: { Bucket: string } }).input.Bucket)
-    expect(buckets.length).toBeGreaterThanOrEqual(2)
-    expect(new Set(buckets)).toEqual(new Set(['grid-org-org-1-deadbeef1234']))
-    vi.unstubAllEnvs()
-  })
-
-  it('re-reads an indexed document a person uploaded, through the same dispatch', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...failedDoc, status: 'completed' as const })
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-80' }),
-    })
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(result).toEqual({ id: 'doc-99', status: 'pending' as const, jobId: 'job-80' })
-    expect(describeBackendIngestState).not.toHaveBeenCalled()
-    const methods = mockFetch.mock.calls.map(([, init]) => (init as RequestInit | undefined)?.method)
-    expect(methods).not.toContain('DELETE')
-    expect(String(mockFetch.mock.calls[0]?.[0])).toContain('/v1/ingest')
-  })
-
-  it('refuses to re-read an indexed agent-authored document (409 INGEST_NOT_ELIGIBLE)', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'completed' as const,
-        storageKey: 'org/proj/doc/file.pdf',
-        authoredBy: 'agent',
-        authoredByProducer: 'deep_research',
-        authoredByRef: 'run-7',
-        authoredByRefKind: 'agent_run',
-      })
-    )
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      status: 409,
-      details: { code: INGEST_NOT_ELIGIBLE },
-    })
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it('refuses a row re-ingest does not apply to (409 INGEST_NOT_ELIGIBLE)', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue({ ...failedDoc, status: 'stored' as const })
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      status: 409,
-      details: { status: 'stored' as const, code: INGEST_NOT_ELIGIBLE },
-    })
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-  })
-
-  it('retries a stuck processing row the backend has lost, keeping the id', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({ state: 'absent' })
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-78' }),
-    })
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(result).toEqual({ id: 'doc-99', status: 'pending' as const, jobId: 'job-78' })
-    expect(setDocumentIngestJob).toHaveBeenCalledWith('doc-99', 'org-1', 'job-78', null, expect.objectContaining({ ingestJobId: null }))
-  })
-
-  it('refuses while the backend is genuinely still working (409, no double dispatch)', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({ state: 'in-progress' })
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toBeInstanceOf(ConflictError)
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      details: { status: 'processing' as const, code: INGEST_RUNNING },
-    })
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-  })
-
-  it('heals the row instead of retrying when the backend already finished', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'processing' as const,
-        storageKey: 'org/proj/doc/file.pdf',
-        metadata: { ingestJobId: 'job-80' },
-      })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({
-      state: 'terminal',
-      resolution: { status: 'completed' as const, errorMessage: null },
-    })
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      status: 409,
-      details: { status: 'completed' as const, code: INGEST_ALREADY_DONE },
-    })
-    expect(setDocumentReconciledStatus).toHaveBeenCalledWith(
-      'doc-99',
-      'org-1',
-      { status: 'completed' as const, errorMessage: null },
-      { status: 'processing' as const, jobId: 'job-80' }
-    )
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-  })
-
-  it('settles a row the retry finds quarantined, so the quarantine is audited and its reviewers told', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    const verdict = 'quarantined:{"reasons":[{"kind":"iban"}],"checked":"full"}'
-    vi.mocked(describeBackendIngestState).mockResolvedValue({
-      state: 'terminal',
-      resolution: { status: 'quarantined' as const, errorMessage: verdict, screeningOutcome: 'quarantined' },
-    })
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      details: { status: 'quarantined' as const, code: INGEST_ALREADY_DONE },
-    })
-    expect(onDocumentsSettled).toHaveBeenCalledWith('org-1', [{ id: 'doc-99', status: 'quarantined' as const }])
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-  })
-
-  it('leaves the settling to the listing read that moved the row first', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({
-      state: 'terminal',
-      resolution: { status: 'quarantined' as const, errorMessage: 'quarantined:{}', screeningOutcome: 'quarantined' },
-    })
-    vi.mocked(setDocumentReconciledStatus).mockResolvedValueOnce(false)
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toMatchObject({
-      details: { status: 'quarantined' as const, code: INGEST_ALREADY_DONE },
-    })
-    expect(onDocumentsSettled).not.toHaveBeenCalled()
-  })
-
-  it('heals a row the backend already failed, then retries it', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({
-      state: 'terminal',
-      resolution: { status: 'failed' as const, errorMessage: 'boom' },
-    })
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-81' }),
-    })
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(setDocumentReconciledStatus).toHaveBeenCalledWith(
-      'doc-99',
-      'org-1',
-      { status: 'failed' as const, errorMessage: 'boom' },
-      { status: 'processing' as const, jobId: null }
-    )
-    expect(result).toEqual({ id: 'doc-99', status: 'pending' as const, jobId: 'job-81' })
-    expect(onDocumentsSettled).not.toHaveBeenCalled()
-  })
-
-  it('refuses when the backend cannot be asked (fail-closed, row untouched)', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'processing' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    vi.mocked(describeBackendIngestState).mockResolvedValue({ state: 'unreachable' })
-
-    await expect(reingestDocument(session, 'doc-99')).rejects.toBeInstanceOf(UpstreamError)
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-    expect(markDocumentIngestFailed).not.toHaveBeenCalled()
-  })
-
-  it('retries a row stranded at the uploaded birth status without asking the backend', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-99', status: 'uploaded' as const, storageKey: 'org/proj/doc/file.pdf' })
-    )
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-79' }),
-    })
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(result).toEqual({ id: 'doc-99', status: 'pending' as const, jobId: 'job-79' })
-    expect(describeBackendIngestState).not.toHaveBeenCalled()
-  })
-
-  it('dispatch failure re-marks the document failed', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(failedDoc)
-    mockFetch.mockRejectedValue(new Error('network down'))
-
-    const result = await reingestDocument(session, 'doc-99')
-
-    expect(result.status).toBe('failed')
-    expect(result.jobId).toBeNull()
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith(
-      'doc-99',
-      'org-1',
-      INGEST_DISPATCH_FAILED_MESSAGE,
-      expect.objectContaining({ ingestJobId: null })
-    )
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
-  })
-})
-
-describe('the folder a document is filed in reaches the ingest dispatch', () => {
-  const ingestBody = (): Record<string, unknown> => {
-    const call = mockFetch.mock.calls.find(([url]) => String(url).endsWith('/v1/ingest'))
-    if (!call) throw new Error('no /v1/ingest call was made')
-    return JSON.parse((call[1] as { body: string }).body) as Record<string, unknown>
-  }
-
-  beforeEach(() => {
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve({ job_id: 'job-1' }),
-    })
-  })
-
-  it('sends the folder path an upload was filed into', async () => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Brandschutz/Fluchtwege')
-
-    await uploadDocument(session, { ...makeInput(), folderId: 'folder-1' }, new Request('http://x'))
-
-    expect(ingestBody().folder_path).toBe('Brandschutz/Fluchtwege')
-  })
-
-  it('sends the project’s facts and status, so the new chunks are filtered and lifted like their siblings', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(makeDocument({ projectId: 'proj-1' }))
-    vi.mocked(findProjectInOrg).mockResolvedValue(
-      makeProject({
-        id: 'proj-1',
-        status: 'closed',
-        profile: {
-          facts: {
-            federal_state: { value: 'vienna', source: 'user_confirmed' },
-            construction_method: { value: ['timber'], source: 'user_confirmed' },
-          },
-          goals: {},
-          unknowns: [],
-          assumptions: {},
-        } as unknown as ReturnType<typeof makeProject>['profile'],
-      })
-    )
-
-    await uploadDocument(session, makeInput(), new Request('http://x'))
-
-    expect(ingestBody().project_facts).toEqual({
-      facts: { federal_state: 'vienna', building_class: [], construction_method: ['timber'], uses: [], work_type: [] },
-      status: 'closed',
-    })
-  })
-
-  it('sends null for an upload at the project root', async () => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue(null)
-
-    await uploadDocument(session, makeInput(), new Request('http://x'))
-
-    expect(ingestBody().folder_path).toBeNull()
-  })
-
-  it('re-supplies the folder path when a failed document is re-ingested', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'failed' as const,
-        storageKey: 'org/org-1/project/proj-1/doc/doc-99/plan.pdf',
-        projectId: 'proj-1',
-        folderId: 'folder-1',
-      })
-    )
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Brandschutz')
-
-    await reingestDocument(session, 'doc-99')
-
-    expect(ingestBody().folder_path).toBe('Brandschutz')
-  })
-
-  it('re-supplies an ARCHIV document\u2019s folder path on re-ingest', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'failed' as const,
-        storageKey: 'org/org-1/archiv/doc/doc-99/norm.pdf',
-        projectId: null,
-        scope: 'office_shelf',
-        collectionName: 'archiv_org-1',
-        folderId: 'folder-1',
-      })
-    )
-    vi.mocked(findFolderPathInOfficeShelf).mockResolvedValue('Normen/Brandschutz')
-
-    await reingestDocument({ ...session, role: 'admin', permissions: ['org:office_shelf:manage'] }, 'doc-99')
-
-    expect(findFolderPathInOfficeShelf).toHaveBeenCalledWith('folder-1', 'org-1')
-    expect(findFolderPathInProject).not.toHaveBeenCalled()
-    expect(ingestBody().folder_path).toBe('Normen/Brandschutz')
-  })
-
-  it('sends null on re-ingest for a document that was never filed', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({
-        id: 'doc-99',
-        status: 'failed' as const,
-        storageKey: 'org/org-1/project/proj-1/doc/doc-99/plan.pdf',
-        projectId: 'proj-1',
-        folderId: null,
-      })
-    )
-
-    await reingestDocument(session, 'doc-99')
-
-    expect(ingestBody().folder_path).toBeNull()
-    expect(findFolderPathInProject).not.toHaveBeenCalled()
-  })
-})
-
 describe('deleteDocument', () => {
   const projectDoc = makeDocument()
 
@@ -1081,7 +644,6 @@ describe('deleteDocument', () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
     vi.mocked(isCoveredByActiveHold).mockResolvedValueOnce(true)
-    vi.mocked(s3Client.send).mockClear()
     mockFetch.mockClear()
 
     const error = await deleteDocument(session, 'doc-1', new Request('http://x')).catch(
@@ -1092,7 +654,6 @@ describe('deleteDocument', () => {
     expect((error as ConflictError).details).toEqual({ reason: 'legal_hold', entityType: 'document' })
     expect(isCoveredByActiveHold).toHaveBeenCalledWith('org-1', 'document', 'doc-1')
     expect(mockFetch).not.toHaveBeenCalled()
-    expect(s3Client.send).not.toHaveBeenCalled()
     expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
     expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
@@ -1454,7 +1015,6 @@ describe('the authorship gate on the (collection, filename) join', () => {
     authoredByRef: 'run-7',
     authoredByRefKind: 'agent_run',
     status: 'stored' as const,
-    storageKey: 'org/org-1/project/proj-1/doc/doc-agent/' + collidingName,
   })
 
   const documentCalls = () =>
@@ -1735,62 +1295,55 @@ describe('runReindexSlice', () => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
   })
 
-  it('re-dispatches without deleting the current chunks first', async () => {
+  it('declares each document to be read again, at bulk priority so a person’s upload goes first, and removes nothing itself', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const, storageKey: 'k/plan.pdf' })
+      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const })
     )
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ job_id: 'job-1' }) })
+    vi.mocked(declareDocuments).mockResolvedValueOnce([declared('doc-1')])
 
     const result = await runReindexSlice(session, sliceState())
 
     expect(result.done).toBe(true)
     expect(result.payload.counts).toEqual({ queued: 1, skipped: 0, failed: 0, failedNames: [] })
-    const methods = mockFetch.mock.calls.map(([, init]) => (init as RequestInit | undefined)?.method)
-    expect(methods).not.toContain('DELETE')
-    expect(mockFetch.mock.calls.map(([url]) => String(url))).toEqual([
-      expect.stringContaining('/v1/ingest'),
-    ])
-    expect(setDocumentIngestJob).toHaveBeenCalledWith('doc-1', 'org-1', 'job-1', null, expect.objectContaining({ ingestJobId: null }))
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], { readAgain: true, priority: 'bulk' })
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('dispatches every document with bulk priority, so a person’s upload goes first', async () => {
+  it('counts a document the declaration left out as skipped', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const, storageKey: 'k/plan.pdf' })
+      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const })
     )
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ job_id: 'job-1' }) })
+    vi.mocked(declareDocuments).mockResolvedValueOnce([])
 
-    await runReindexSlice(session, sliceState())
+    const result = await runReindexSlice(session, sliceState())
 
-    const body = JSON.parse(String((mockFetch.mock.calls[0][1] as RequestInit).body))
-    expect(body.priority).toBe('bulk')
+    expect(result.payload.counts).toEqual({ queued: 0, skipped: 1, failed: 0, failedNames: [] })
   })
 
-  it('reports a failed dispatch by name, and sends nothing that removes chunks', async () => {
+  it('reports a declaration that failed by the document’s name', async () => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const, storageKey: 'k/plan.pdf' })
+      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status: 'completed' as const })
     )
-    mockFetch.mockRejectedValue(new Error('backend down'))
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service down'))
 
     const result = await runReindexSlice(session, sliceState())
 
     expect(result.payload.counts).toEqual({ queued: 0, skipped: 0, failed: 1, failedNames: ['plan.pdf'] })
-    const methods = mockFetch.mock.calls.map(([, init]) => (init as RequestInit | undefined)?.method)
-    expect(methods).not.toContain('DELETE')
   })
 
   it.each(['pending', 'processing'] as const)('skips a row that is %s', async (status) => {
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockResolvedValue(
-      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status, storageKey: 'k/plan.pdf' })
+      makeDocument({ id: 'doc-1', filename: 'plan.pdf', status })
     )
 
     const result = await runReindexSlice(session, sliceState())
 
     expect(result.payload.counts).toEqual({ queued: 0, skipped: 1, failed: 0, failedNames: [] })
-    expect(mockFetch).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('skips a quarantined document it may see, and reports it as skipped, not queued', async () => {
@@ -1800,7 +1353,6 @@ describe('runReindexSlice', () => {
         id: 'doc-1',
         filename: 'plan.pdf',
         status: 'quarantined' as const,
-        storageKey: 'k/plan.pdf',
         createdBy: session.userId,
       })
     )
@@ -1808,8 +1360,7 @@ describe('runReindexSlice', () => {
     const result = await runReindexSlice(session, sliceState())
 
     expect(result.payload.counts).toEqual({ queued: 0, skipped: 1, failed: 0, failedNames: [] })
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(setDocumentIngestJob).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('takes one page, returns the cursor to resume from, and carries the counts across slices', async () => {
@@ -1818,9 +1369,9 @@ describe('runReindexSlice', () => {
       .mockResolvedValueOnce({ rows: [listRow('doc-1', 'plan.pdf')], nextCursor: cursor })
       .mockResolvedValueOnce({ rows: [listRow('doc-2', 'old.pdf')], nextCursor: null })
     vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
-      makeDocument({ id, filename: `${id}.pdf`, status: 'completed' as const, storageKey: `k/${id}.pdf` })
+      makeDocument({ id, filename: `${id}.pdf`, status: 'completed' as const })
     )
-    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ job_id: 'job-1' }) })
+    vi.mocked(declareDocuments).mockImplementation(async (_organizationId, ids) => ids.map(declared))
 
     const first = await runReindexSlice(session, sliceState())
     expect(first.done).toBe(false)
@@ -1853,7 +1404,7 @@ describe('runReindexSlice', () => {
 
     expect(result.done).toBe(true)
     expect(listProjectDocumentPage).not.toHaveBeenCalled()
-    expect(mockFetch).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
   })
 
   it('lets any other failure of the access check fail the attempt', async () => {
@@ -1866,9 +1417,9 @@ describe('runReindexSlice', () => {
     const rows = Array.from({ length: 25 }, (_, i) => listRow(`doc-${i}`, `plan-${i}.pdf`))
     vi.mocked(listProjectDocumentPage).mockResolvedValueOnce({ rows, nextCursor: null })
     vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
-      makeDocument({ id, filename: `${id}.pdf`, status: 'completed' as const, storageKey: `k/${id}.pdf` })
+      makeDocument({ id, filename: `${id}.pdf`, status: 'completed' as const })
     )
-    mockFetch.mockRejectedValue(new Error('backend down'))
+    vi.mocked(declareDocuments).mockRejectedValue(new Error('file service down'))
 
     const result = await runReindexSlice(session, sliceState())
 
@@ -1906,14 +1457,19 @@ describe('the org-wide rescan of failed ingestions', () => {
   })
 
   describe('runReingestFailedSlice', () => {
+    const readAgain = new Set<string>()
     const failedDoc = (id: string) =>
-      makeDocument({ id, filename: `${id}.pdf`, status: 'failed' as const, authoredBy: 'user', storageKey: `k/${id}.pdf` })
+      makeDocument({ id, filename: `${id}.pdf`, status: readAgain.has(id) ? ('pending' as const) : ('failed' as const), authoredBy: 'user' })
 
     const admin: AuthorizedSession = { ...session, role: 'admin', permissions: ['org:settings:manage'] }
 
     beforeEach(() => {
       vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-      mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ job_id: 'job-1' }) })
+      readAgain.clear()
+      vi.mocked(declareDocuments).mockImplementation(async (_organizationId, ids) => {
+        for (const id of ids) readAgain.add(id)
+        return ids.map(declared)
+      })
     })
 
     it('stops, without touching a document, when the requester no longer holds the permission the route is gated on', async () => {
@@ -1923,19 +1479,19 @@ describe('the org-wide rescan of failed ingestions', () => {
 
       expect(result.done).toBe(true)
       expect(listFailedDocumentPageInOrg).not.toHaveBeenCalled()
-      expect(mockFetch).not.toHaveBeenCalled()
+      expect(declareDocuments).not.toHaveBeenCalled()
       expect(recordAuditEvent).not.toHaveBeenCalled()
     })
 
     it('sends a page of failed documents back with bulk priority and counts them', async () => {
       vi.mocked(listFailedDocumentPageInOrg).mockResolvedValueOnce({ ids: ['doc-1'], nextCursor: null })
-      vi.mocked(findDocumentInOrg).mockResolvedValue(failedDoc('doc-1'))
+      vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => failedDoc(id))
 
       const result = await runReingestFailedSlice(admin, rescanState())
 
       expect(result.done).toBe(true)
       expect(result.payload.counts).toEqual({ queued: 1, skipped: 0, failed: 0, failedNames: [] })
-      expect(JSON.parse(String((mockFetch.mock.calls[0][1] as RequestInit).body)).priority).toBe('bulk')
+      expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'], { readAgain: true, priority: 'bulk' })
       expect(listFailedDocumentPageInOrg).toHaveBeenCalledWith('org-1', {
         limit: REINGEST_SLICE_DOCUMENTS,
         cursor: null,
@@ -1974,7 +1530,7 @@ describe('the org-wide rescan of failed ingestions', () => {
     it('counts a row that is not retryable as skipped, never as a failure', async () => {
       vi.mocked(listFailedDocumentPageInOrg).mockResolvedValueOnce({ ids: ['doc-1', 'doc-2', 'doc-3'], nextCursor: null })
       vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) =>
-        id === 'doc-1' ? failedDoc(id) : id === 'doc-2' ? makeDocument({ id, status: 'completed' as const, authoredBy: 'agent', storageKey: 'k' }) : (null as never)
+        id === 'doc-1' ? failedDoc(id) : id === 'doc-2' ? makeDocument({ id, status: 'completed' as const, authoredBy: 'agent' }) : (null as never)
       )
 
       const result = await runReingestFailedSlice(admin, rescanState())
@@ -1984,8 +1540,8 @@ describe('the org-wide rescan of failed ingestions', () => {
 
     it('records the id of a document whose retry itself went wrong', async () => {
       vi.mocked(listFailedDocumentPageInOrg).mockResolvedValueOnce({ ids: ['doc-1'], nextCursor: null })
-      vi.mocked(findDocumentInOrg).mockResolvedValue(failedDoc('doc-1'))
-      mockFetch.mockRejectedValue(new Error('backend down'))
+      vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => failedDoc(id))
+      vi.mocked(declareDocuments).mockRejectedValue(new Error('file service down'))
 
       const result = await runReingestFailedSlice(admin, rescanState())
 
