@@ -330,8 +330,10 @@ asked a model, through the ingestion API (`service/src/observe.rs`). Every model
 call goes through one client (`service/src/provider.rs`), which books it and
 traces it as it returns, so no call is left out: a file of plain text pages asks
 no vision or decision model, but its passages are embedded, and that call is a
-generation too. A read that asked nothing (its passages' vectors were all known)
-has no trace. The trace carries ids and numbers only: organization, document,
+generation too. A rename or a move that cuts the passages again from the kept
+page reads is a read too: its embedding calls make a `file-read` trace of their
+own. A read that asked nothing (its passages' vectors were all known) has no
+trace. The trace carries ids and numbers only: organization, document,
 file, and when the read ends the outcome (`searchable`, `waiting`, `failed`),
 the count of model calls, their cost and the seconds the read took; it is
 created at the first call and updated with these at the end. Each model call is

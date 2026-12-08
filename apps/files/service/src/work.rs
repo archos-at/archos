@@ -146,10 +146,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     if let Some(waiting) = hands.breakers.first_open(&needed) {
         return Outcome::Later(waiting);
     }
-    let trace = hands.tracer.as_ref().map(|tracer| {
-        let words_stay_out = document.reading.0.facts.licence == Some(Licence::Licensed);
-        tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file, words_stay_out })
-    });
+    let trace = traced_read(document, hands);
     let mut observed = Vec::new();
     let outcome = observe::traced(trace.clone(), Box::pin(read(document, hands, own_key, &mut observed))).await.unwrap_or_else(|stopped| stopped);
     let outcome = watched(hands, own_key, outcome);
@@ -186,10 +183,22 @@ async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
         info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again under its new name, from its kept page reads");
         Ok(Some(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(learned.0.clone()) }))
     };
-    match relabel.await {
+    let trace = traced_read(document, hands);
+    let outcome = match observe::traced(trace.clone(), relabel).await {
         Ok(outcome) => outcome.map(|outcome| watched(hands, None, outcome)),
         Err(stopped) => Some(watched(hands, None, stopped)),
+    };
+    if let (Some(trace), Some(outcome)) = (trace, outcome.as_ref()) {
+        trace.close(outcome.name());
     }
+    outcome
+}
+
+fn traced_read(document: &Document, hands: &Hands) -> Option<observe::Trace> {
+    hands.tracer.as_ref().map(|tracer| {
+        let words_stay_out = document.reading.0.facts.licence == Some(Licence::Licensed);
+        tracer.open(FileRead { org: document.org.clone(), document: document.id, file: document.file, words_stay_out })
+    })
 }
 
 pub async fn probe(hands: &Hands) {

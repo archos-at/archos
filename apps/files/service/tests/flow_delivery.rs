@@ -710,6 +710,17 @@ async fn flow_delivery_every_model_call_is_traced_as_it_finishes_with_its_office
     assert_eq!(closed.pointer("/metadata/model_calls"), Some(&json!(calls)));
     assert!(world.outside.trace_posts.load(Ordering::SeqCst) >= 2, "a read is traced in more than one request");
     assert!(!serde_json::to_string(&world.outside.traced())?.contains(PLATFORM_KEY), "no key reaches the trace store");
+    let (told, embeds) =
+        (world.settled(ORG, document, "searchable").await?, |of: &[Value]| of.iter().filter(|seen| seen.get("name") == Some(&json!("file.embed"))).count());
+    let renamed = json!({ "file": told.get("file"), "scope": told.get("scope"), "name": "Baubeschreibung Mai.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
+    world.ask_as(ORG, Method::PUT, &format!("/v1/documents/{document}")).json(&renamed).send().await?.error_for_status()?;
+    let searchable = |trace: &&Value| trace.pointer("/metadata/outcome") == Some(&json!("searchable"));
+    let (traced, embedded) = (of("trace-create").iter().filter(searchable).count(), embeds(&of("generation-create")));
+    world
+        .until("a rename's embedding is traced in a read of its own", async || {
+            Ok(of("trace-create").iter().filter(searchable).count() > traced && embeds(&of("generation-create")) > embedded)
+        })
+        .await?;
     forget_collections(&qdrant).await?;
     world.close().await
 }
