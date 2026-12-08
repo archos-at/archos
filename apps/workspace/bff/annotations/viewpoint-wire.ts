@@ -137,10 +137,6 @@ export type ViewpointSummary = z.infer<typeof viewpointSummarySchema>
 export const viewpointResponseSchema = z.object({ viewpoint: viewpointViewSchema })
 export type ViewpointResponse = z.infer<typeof viewpointResponseSchema>
 
-/** Where a document's view snapshots sit in its bucket; erasing the document empties this prefix. */
-export const annotationViewpointPrefix = (organizationId: string, documentId: string): string =>
-  `org/${organizationId}/annotation-viewpoints/${documentId}/`
-
 export const viewpointQuerySchema = z
   .object({
     id: z.string().uuid().optional().describe('One view of the mark by its id; omitted: its newest.'),

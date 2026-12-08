@@ -159,8 +159,7 @@ export async function seedQueryFixture(): Promise<QueryFixture> {
     organizationId: ORG,
     summary,
     elements,
-    indexStorageKey: null,
-    indexStorageBucket: null,
+    files: { indexFileId: null, sourceFileId: null, digestFileId: null },
   })
 
   const revisionElements = elements
@@ -202,8 +201,7 @@ export async function seedQueryFixture(): Promise<QueryFixture> {
     organizationId: ORG,
     summary,
     elements: revisionElements,
-    indexStorageKey: null,
-    indexStorageBucket: null,
+    files: { indexFileId: null, sourceFileId: null, digestFileId: null },
   })
 
   const otherBuildingDocumentId = await seedDocument(ORG, 'nebengebaeude.ifc')
@@ -214,8 +212,7 @@ export async function seedQueryFixture(): Promise<QueryFixture> {
     organizationId: ORG,
     summary,
     elements,
-    indexStorageKey: null,
-    indexStorageBucket: null,
+    files: { indexFileId: null, sourceFileId: null, digestFileId: null },
   })
 
   const projectRows = await platform<{ id: string }>(
@@ -236,8 +233,7 @@ export async function seedQueryFixture(): Promise<QueryFixture> {
     organizationId: OTHER_ORG,
     summary,
     elements,
-    indexStorageKey: null,
-    indexStorageBucket: null,
+    files: { indexFileId: null, sourceFileId: null, digestFileId: null },
   })
 
   const bigDocumentId = await seedDocument(ORG, 'big-building.ifc')
@@ -248,8 +244,7 @@ export async function seedQueryFixture(): Promise<QueryFixture> {
     organizationId: ORG,
     summary,
     elements: [],
-    indexStorageKey: null,
-    indexStorageBucket: null,
+    files: { indexFileId: null, sourceFileId: null, digestFileId: null },
   })
   const bigRows = Array.from({ length: BIG_MODEL_ELEMENTS }, (_, n) => bigElement(n + 1)).map((element) => ({
     global_id: element.globalId,
