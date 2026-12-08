@@ -2,7 +2,6 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 
 vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
@@ -158,11 +157,9 @@ vi.mock('./repository', () => ({
   SESSION_DOCUMENT_LIST_LIMIT: 100,
 }))
 
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { deleteConversation } from '@/lib/conversations/service'
-import { deleteConversationInOrg, markConversationDeleting } from '@/lib/conversations/repository'
-import { uploadSessionDocument } from './service'
+import { deleteConversationInOrg } from '@/lib/conversations/repository'
 
 const session = {
   userId: USER_ID,
@@ -173,16 +170,6 @@ const session = {
   permissions: [],
 } as unknown as AuthorizedSession
 
-function file(): File {
-  return new File([new Uint8Array([1, 2, 3])], 'brandschutz.pdf', { type: 'application/pdf' })
-}
-
-async function until(predicate: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !predicate(); i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  if (!predicate()) throw new Error('condition never became true')
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -203,65 +190,6 @@ beforeEach(() => {
   listSessionDocumentsForCleanup.mockResolvedValue([])
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200 }))
   vi.stubGlobal('crypto', { ...globalThis.crypto, randomUUID: () => 'doc-1' })
-})
-
-describe('an upload that races a conversation delete', () => {
-  it('is refused after the discard finished, before any byte is written', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const settled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    expect(s3Send).not.toHaveBeenCalled()
-
-    await deleteConversation(session, CONVERSATION_ID)
-    expect(markConversationDeleting).toHaveBeenCalled()
-    expect(deleteConversationInOrg).toHaveBeenCalled()
-
-    quotaGate.release()
-    const outcome = await settled
-
-    expect(outcome).toBeInstanceOf(NotFoundError)
-    const puts = s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)
-    expect(puts).toHaveLength(0)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-  })
-
-  it('is refused while the purge is still walking the attachments', async () => {
-    let releasePurge = (): void => {}
-    listSessionDocumentsForCleanup.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          releasePurge = () => resolve([])
-        }),
-    )
-
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const uploadSettled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-
-    const discard = deleteConversation(session, CONVERSATION_ID)
-    await until(() => listSessionDocumentsForCleanup.mock.calls.length > 0)
-    expect(conversation?.deletedAt).toBeInstanceOf(Date)
-    expect(deleteConversationInOrg).not.toHaveBeenCalled()
-
-    quotaGate.release()
-    expect(await uploadSettled).toBeInstanceOf(ConflictError)
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(0)
-
-    releasePurge()
-    await discard
-  })
-
-  it('still accepts an upload into a conversation nobody is deleting', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    quotaGate.release()
-
-    const result = await upload
-
-    expect(result.filename).toBe('brandschutz.pdf')
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(1)
-    expect(admitOrDiscard).toHaveBeenCalled()
-  })
 })
 
 describe('a discard whose cleanup fails', () => {

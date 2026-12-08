@@ -140,7 +140,7 @@ vi.mock('@/lib/inbound-mail/quiet-batch', () => ({
   sealQuietBatch: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/inbox/service', () => ({ resolveInboxItemsAnchoredOn: vi.fn(async () => undefined) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ uploadDocument: vi.fn() }))
+vi.mock('@/lib/documents/shelf-upload', () => ({ uploadDocument: vi.fn() }))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -648,8 +648,9 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
         unreadableReasons: [],
         unreadable: false,
       })
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockImplementation(async (asWho, input) => {
+        if (!(input.file instanceof File)) throw new Error('an attachment is uploaded as bytes, not as a stored file')
         const bytes = new Uint8Array(await input.file.arrayBuffer())
         const hash = createHash('sha256').update(bytes).digest('hex')
         let [existing] = Array.from(
@@ -739,7 +740,7 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     const SIGNED = 'from:to:subject:date:message-id:in-reply-to:references:mime-version:content-type'
 
     it('a reply with signed References becomes exactly one Fassung, filed as the follower; its attachment waits', async () => {
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockClear()
       const mailId = await receive('signed', {}, SIGNED)
       expect(await one(sql`SELECT status, sender_trust FROM inbound_mails WHERE id = ${mailId}::uuid`)).toEqual({
@@ -782,7 +783,7 @@ describe.skipIf(!url)('following an E-Mail-Verlauf against Postgres', () => {
     })
 
     it('a reply’s clean attachment the suggestion places in an existing folder is filed with its text, as the follower (migration 0252)', async () => {
-      const { uploadDocument } = await import('@/lib/documents/document-dispatch')
+      const { uploadDocument } = await import('@/lib/documents/shelf-upload')
       vi.mocked(uploadDocument).mockClear()
       const folder = await one<{ id: string }>(sql`
         INSERT INTO project_folders (organization_id, project_id, name, path) VALUES (${ORG}, ${project.projectId}::uuid, 'Tragwerk', 'Tragwerk') RETURNING id`)

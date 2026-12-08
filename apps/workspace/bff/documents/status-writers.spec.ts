@@ -23,6 +23,10 @@ const STATUS_WRITERS: Record<string, string> = {
     '`uploaded`, new bytes. Not the lifecycle: id and organization only; `assertMayReplaceHeld` upstream and the quarantine trigger (migrations 0122, 0225) refuse a held row.',
   'bff/storage/repository.ts#insertDocumentWithinQuota':
     'The birth of a row, in the status its caller gives it (`uploaded`, or `stored` for a document the agent wrote). No `WHERE`: there is no earlier state.',
+  'bff/documents/repository/mutations.ts#replaceDocumentFile':
+    '`uploaded`, new bytes named by a new file id. Not the lifecycle: id, organization and folder only; `assertMayReplaceHeld` upstream and the quarantine trigger (migrations 0122, 0225) refuse a held row.',
+  'bff/documents/repository/mutations.ts#insertDocument':
+    'The birth of a row, in the status its caller gives it (`uploaded`, or `stored` for a document the agent wrote). No `WHERE`: there is no earlier state.',
   'bff/projects/folder-bin-repository.ts#markDocumentsRestoring':
     "`processing` with the restore job's id, for a folder back from the Papierkorb. The lifecycle: `statusesAccepting('process')`.",
   'bff/documents/placement-repository.ts#repointPlacementRow':

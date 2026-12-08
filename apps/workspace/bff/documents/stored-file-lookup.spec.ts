@@ -26,18 +26,18 @@ vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: (_scope: unknown, fn: () => unknown) => fn(),
 }))
 
-import { findReadableStorageKeyById, findStorageKeysByCollectionAndFilename, listDocumentIdsInCollection } from './repository'
+import { findReadableStoredFileById, findStoredFilesByCollectionAndFilename, listDocumentIdsInCollection } from './repository'
 import { documentVisibleTo, SCREENED_ONLY } from './visibility'
 
 const render = (condition: unknown) => new PgDialect().sqlToQuery(condition as SQL)
 
 const occurrences = (text: string, needle: string) => text.split(needle).length - 1
 
-describe('findStorageKeysByCollectionAndFilename', () => {
+describe('findStoredFilesByCollectionAndFilename', () => {
   beforeEach(() => whereArg.mockReset())
 
   it('puts the authorship predicate in the query, not in a later filter', async () => {
-    await findStorageKeysByCollectionAndFilename('proj_abc', 'brandschutz-2026-08-20.pdf')
+    await findStoredFilesByCollectionAndFilename('proj_abc', 'brandschutz-2026-08-20.pdf')
 
     expect(whereArg).toHaveBeenCalledTimes(1)
     const query = render(whereArg.mock.calls[0][0])
@@ -48,7 +48,7 @@ describe('findStorageKeysByCollectionAndFilename', () => {
   })
 
   it('asks only the live documents of the name, so an archived or binned twin in another folder does not make it ambiguous', async () => {
-    await findStorageKeysByCollectionAndFilename('proj_abc', 'Plan.pdf')
+    await findStoredFilesByCollectionAndFilename('proj_abc', 'Plan.pdf')
 
     const query = render(whereArg.mock.calls[0][0])
     expect(query.sql).toContain('"documents"."lifecycle" = ')
@@ -57,13 +57,13 @@ describe('findStorageKeysByCollectionAndFilename', () => {
   })
 
   it('never resolves a quarantined document, whose bytes no model may read (ADR-0086)', async () => {
-    await findStorageKeysByCollectionAndFilename('proj_abc', 'konten.pdf')
+    await findStoredFilesByCollectionAndFilename('proj_abc', 'konten.pdf')
 
     expect(render(whereArg.mock.calls[0][0]).params).toContain('quarantined')
   })
 
   it('still narrows by organization when the caller can supply one', async () => {
-    await findStorageKeysByCollectionAndFilename('archiv_org-1', 'plan.pdf', 'org-1')
+    await findStoredFilesByCollectionAndFilename('archiv_org-1', 'plan.pdf', 'org-1')
 
     const query = render(whereArg.mock.calls[0][0])
     expect(query.sql).toContain('"documents"."organization_id" = ')
@@ -72,7 +72,7 @@ describe('findStorageKeysByCollectionAndFilename', () => {
   })
 
   it("names 'user' rather than excluding one producer by name", async () => {
-    await findStorageKeysByCollectionAndFilename('proj_abc', 'plan.pdf')
+    await findStoredFilesByCollectionAndFilename('proj_abc', 'plan.pdf')
 
     const lookup = render(whereArg.mock.calls[0][0])
     const visibility = render(documentVisibleTo(SCREENED_ONLY))
@@ -84,11 +84,11 @@ describe('findStorageKeysByCollectionAndFilename', () => {
   })
 })
 
-describe('findReadableStorageKeyById', () => {
+describe('findReadableStoredFileById', () => {
   beforeEach(() => whereArg.mockReset())
 
   it('addresses the row by id inside its collection, as a person-authored, screened document', async () => {
-    await findReadableStorageKeyById('4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1')
+    await findReadableStoredFileById('4f9c1d2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f', 'proj_abc', 'org-1')
 
     const query = render(whereArg.mock.calls[0][0])
     expect(query.sql).toContain('"documents"."id" = ')

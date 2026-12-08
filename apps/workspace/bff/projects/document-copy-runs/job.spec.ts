@@ -11,9 +11,6 @@ vi.mock('./folders', () => ({ createCopiedFolder: vi.fn(), readableFolders: vi.f
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/documents/shelf-upload', () => ({ uploadToShelf: vi.fn() }))
-vi.mock('@/lib/documents/stored-copy', () => ({
-  storedFileOf: vi.fn(async (_document: unknown, name: string) => new File([new Uint8Array([1, 2])], name)),
-}))
 vi.mock('@/lib/documents/document-edits', () => ({ deleteDocument: vi.fn() }))
 vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForAgent: vi.fn() }))
 vi.mock('@/lib/office-shelf/service', () => ({
@@ -28,7 +25,6 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { deleteDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
-import { storedFileOf } from '@/lib/documents/stored-copy'
 import { licenceOfDocument } from '@/lib/base-knowledge/text-guard'
 import { assertMoveKeepsOutOfStandards, isUnderStandards, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
@@ -90,8 +86,8 @@ const source = (id: string, patch: Partial<Document> = {}) =>
     screeningOutcome: null,
     contentHash: 'h',
     screenedHash: 'h',
-    storageKey: `org/${id}`,
-    storageBucket: 'bucket',
+    fileId: `file_${id}`,
+    fileSize: 2,
     contentType: 'application/pdf',
     ...patch,
   }) as Document
@@ -105,7 +101,9 @@ const conflict = {
   suggestedName: 'a 2.pdf',
 }
 
-const stored = (documentId: string, filename: string) => ({ documentId, filename, jobId: 'ingest', status: 'processing' as const })
+const stored = (documentId: string, filename: string) => ({ documentId, filename, status: 'uploaded' as const })
+
+const storedSource = (id: string, name: string) => ({ name, type: 'application/pdf', size: 2, fileId: `file_${id}` })
 
 describe('runCopyItemsSlice', () => {
   beforeEach(() => {
@@ -114,18 +112,17 @@ describe('runCopyItemsSlice', () => {
     vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id))
   })
 
-  it('stores each file again as a new document under its run name, into the target folder, and records the copy', async () => {
+  it('hands each stored file on by its file id, never its bytes, as a new document under its run name in the target folder, and records the copy', async () => {
     vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ id: 'a', name: 'a (Kopie).pdf', choice: 'keep_both' }] }))
     vi.mocked(uploadToShelf).mockResolvedValue(stored('copy_a', 'a (Kopie).pdf'))
     const result = await runCopyItemsSlice(session, payload)
 
     expect(getAccessibleDocument).toHaveBeenCalledWith(session, 'a')
-    expect(storedFileOf).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'a (Kopie).pdf')
-    expect(uploadToShelf).toHaveBeenCalledWith(
-      session,
-      { kind: 'project', projectId: 'p1' },
-      expect.objectContaining({ folderId: 'site', onConflict: 'keep_both' })
-    )
+    expect(uploadToShelf).toHaveBeenCalledWith(session, { kind: 'project', projectId: 'p1' }, {
+      file: storedSource('a', 'a (Kopie).pdf'),
+      folderId: 'site',
+      onConflict: 'keep_both',
+    })
     expect(updateDocumentCopyRun).toHaveBeenCalledWith(
       'org_1',
       payload.runId,
@@ -136,7 +133,7 @@ describe('runCopyItemsSlice', () => {
     expect(result.done).toBe(true)
   })
 
-  it('lists a name the target holds as a conflict, a refused write by its reason, and a held file without reading it', async () => {
+  it('lists a name the target holds as a conflict, a refused write by its reason, and a held file without copying it', async () => {
     vi.mocked(findDocumentCopyRun).mockResolvedValue(
       runRow({
         items: [
@@ -159,7 +156,7 @@ describe('runCopyItemsSlice', () => {
     })
     await runCopyItemsSlice(session, payload)
 
-    expect(storedFileOf).toHaveBeenCalledTimes(3)
+    expect(uploadToShelf).toHaveBeenCalledTimes(3)
     expect(updateDocumentCopyRun).toHaveBeenCalledWith(
       'org_1',
       payload.runId,
@@ -196,7 +193,7 @@ describe('runCopyItemsSlice', () => {
     vi.mocked(uploadOfficeShelfDocument).mockResolvedValue(stored('copy_a', 'a.pdf'))
     await runCopyItemsSlice(session, payload)
     expect(assertMoveKeepsOutOfStandards).toHaveBeenCalledWith(session, 'a', 'site')
-    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(session, expect.any(File), undefined, { folderId: 'site', onConflict: 'refuse' })
+    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(session, storedSource('a', 'a.pdf'), undefined, { folderId: 'site', onConflict: 'refuse' })
     expect(uploadToShelf).not.toHaveBeenCalled()
   })
 
@@ -408,7 +405,7 @@ describe('copying into another shelf', () => {
     )
     vi.mocked(uploadOfficeShelfDocument).mockResolvedValue(stored('copy_a', 'a.pdf'))
     await runCopyItemsSlice(session, payload)
-    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(session, expect.any(File), undefined, { folderId: 'plans', onConflict: 'refuse' })
+    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(session, storedSource('a', 'a.pdf'), undefined, { folderId: 'plans', onConflict: 'refuse' })
     expect(uploadToShelf).not.toHaveBeenCalled()
   })
 

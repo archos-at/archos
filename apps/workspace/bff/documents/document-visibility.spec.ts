@@ -48,14 +48,16 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
-  'lib/documents/version-repository/content-swap.ts#keyIsUnnamed':
-    "Whether any row still names an object before it is deleted: a held row's object must not be.",
+  'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':
+    "Whether any row still names a file before it is forgotten: a held row's file must not be.",
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/storage/repository.ts#aggregateStorageUsageByOrganization': 'Quota, per organization, for the platform view: every byte.',
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
+    'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
 
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
@@ -127,8 +129,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The fork, the status read and the filing paths, each after reading the document (or writing it a moment ago).',
   'lib/documents/version-repository/lookup.ts#listDocumentVersionSummaries|documentVersions':
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
-  'lib/documents/version-repository/lookup.ts#listDocumentVersionObjects|documentVersions':
-    "Erasing a document's objects, after the delete authorized the document.",
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
+    'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
@@ -272,14 +274,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
   },
-  'lib/documents/repository/storage.ts#findStorageKeyByIdAndCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns a raster slot for the file it is reading (service token, no person).',
-  },
-  'lib/documents/repository/storage.ts#findPageTextTarget': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline presigns the page-text slots for the file it is reading (service token, no person).',
-  },
   'lib/documents/repository/storage.ts#documentExistsInCollection': {
     makes: ['internal:ingest'],
     why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
@@ -305,6 +299,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     why: 'A reindex re-dispatches every row of the project; `dispatchDocument` leaves a quarantine where it is.',
   },
   'lib/documents/lifecycle.ts#recordUploadedVersion': {
+    makes: ['internal:just-written'],
+    why: 'Reads back the row the upload wrote a moment ago, to record its version.',
+  },
+  'lib/documents/version-creation.ts#recordUploadedVersionOrForget': {
     makes: ['internal:just-written'],
     why: 'Reads back the row the upload wrote a moment ago, to record its version.',
   },

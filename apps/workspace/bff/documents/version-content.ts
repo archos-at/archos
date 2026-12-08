@@ -1,15 +1,12 @@
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import 'server-only'
-import { randomUUID } from 'node:crypto'
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
-import { ConflictError, InsufficientStorageError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError } from '@/lib/api/errors'
 import { markingIsInBytes, type AiProvenanceMarking } from '@/lib/ai-provenance'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { filedInOf } from '@/lib/audit/document-names'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import { placementCollectionFor } from '@/lib/authz/folder-access'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { withSystemReader } from '@/lib/db/tenant-context'
@@ -18,21 +15,14 @@ import { findProjectCollectionName } from '@/lib/projects/repository'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
-import { bucketAdminS3Client, s3Client } from '@/lib/s3'
-import { discardObject } from '@/lib/storage/discard'
-import {
-  assertWithinStorageQuota,
-  getStorageQuotaBytes,
-  STORAGE_QUOTA_EXCEEDED_MESSAGE,
-} from '@/lib/storage/service'
-import { ensureTenantBucketChecked, resolveDocumentBucket } from '@/lib/storage/bucket'
+import { files, FilesRefusal } from '@/lib/files/client'
+import { declareDocuments } from '@/lib/files/declaration'
+import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { getAccessibleDocument } from './access'
-import { stopReadBeforeArchive } from './archive-read-stop'
 import { contentDisposition } from './content-disposition'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
 import { resolveDocumentBranding, type DocumentBranding } from './branding'
-import { collectionFileRef, purgeIngestedChunks } from './collection-file-ref'
 import { contentDigest } from './content-digest'
 import { documentDisplayName } from './display-name'
 import {
@@ -52,21 +42,6 @@ import {
   swapVersionContent,
   type SwapVersionContentOutcome,
 } from './version-repository'
-
-export const BACKEND_PURGE_TIMEOUT_MS = 10_000
-
-export function newVersionWriteId(): string {
-  return randomUUID().replace(/-/g, '').slice(0, 12)
-}
-
-export function versionWriteKey(key: string, versionNumber: number, writeId: string): string {
-  const segment = `v${versionNumber}/${writeId}`
-  const underDoc = /^(.*\/doc\/[^/]+)\/(?:.+\/)?([^/]+)$/.exec(key)
-  if (underDoc) return `${underDoc[1]}/${segment}/${underDoc[2]}`
-  return key.replace(/\/?([^/]+)$/, (_match, name: string) =>
-    key.includes('/') ? `/${segment}/${name}` : `${segment}/${name}`,
-  )
-}
 
 export function versionMirrorsItem(document: Document, version: DocumentVersion): boolean {
   if (document.publishedVersionId) return document.publishedVersionId === version.id
@@ -134,26 +109,9 @@ export async function renderVersionBytes(
   }
 }
 
-export function versionReplacementCharge(
-  document: Document,
-  version: DocumentVersion,
-  incomingBytes: number,
-): number {
-  const sharesPublishedObject =
-    version.storageKey === document.storageKey && !versionMirrorsItem(document, version)
-  if (sharesPublishedObject) return incomingBytes
-  return incomingBytes - (version.fileSize ?? 0)
-}
-
-export async function admitVersionBytes(
-  organizationId: string,
-  document: Document,
-  version: DocumentVersion,
-  incomingBytes: number,
-): Promise<void> {
-  const charge = versionReplacementCharge(document, version, incomingBytes)
-  if (charge <= 0) return
-  await assertWithinStorageQuota(organizationId, charge)
+export function bytesReleasedByRewriting(document: Document, version: DocumentVersion): number {
+  const sharesPublishedFile = version.fileId === document.fileId && !versionMirrorsItem(document, version)
+  return sharesPublishedFile ? 0 : (version.fileSize ?? 0)
 }
 
 export interface WriteVersionContentInput {
@@ -166,18 +124,11 @@ export interface WriteVersionContentInput {
 
 export async function writeVersionContent(input: WriteVersionContentInput): Promise<DocumentVersion> {
   const { organizationId, document, version, rendered } = input
-  await admitVersionBytes(organizationId, document, version, rendered.bytes.byteLength)
-  const quotaBytes = await getStorageQuotaBytes(organizationId)
-
-  const storageBucket = await resolveVersionBucket(organizationId)
-  const storageKey = versionWriteKey(document.storageKey, version.versionNumber, newVersionWriteId())
-  await s3Client.send(
-    new PutObjectCommand({
-      Bucket: storageBucket,
-      Key: storageKey,
-      Body: rendered.bytes,
-      ContentType: rendered.contentType,
-    }),
+  const stored = await storeFile(
+    organizationId,
+    document,
+    { body: rendered.bytes, contentType: rendered.contentType },
+    { releasedBytes: bytesReleasedByRewriting(document, version) },
   )
 
   let outcome: SwapVersionContentOutcome
@@ -186,61 +137,39 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
       versionId: version.id,
       documentId: document.id,
       organizationId,
-      expected: {
-        state: version.state,
-        storageKey: version.storageKey,
-        contentHash: version.contentHash,
-      },
+      expected: { state: version.state, fileId: version.fileId, contentHash: version.contentHash },
       patch: {
         ...input.stamp,
-        storageKey,
-        storageBucket,
+        fileId: stored.fileId,
         contentType: rendered.contentType,
-        fileSize: rendered.bytes.byteLength,
-        contentHash: rendered.contentHash,
+        fileSize: stored.fileSize,
+        contentHash: stored.contentHash,
       },
       mirrorsItem: versionMirrorsItem(document, version),
-      quotaBytes,
     })
   } catch (error) {
-    await discardObject(storageBucket, storageKey)
+    await forgetFile(organizationId, stored.fileId)
     throw error
   }
 
   if (!outcome.ok) {
-    await discardObject(storageBucket, storageKey)
-    if (outcome.reason === 'quota') {
-      throw new InsufficientStorageError(STORAGE_QUOTA_EXCEEDED_MESSAGE, {
-        quotaBytes: quotaBytes ?? 0,
-        usedBytes: outcome.usedBytes,
-        requestedBytes: rendered.bytes.byteLength,
-      })
-    }
+    await forgetFile(organizationId, stored.fileId)
     throw new ConflictError('The version changed while you were writing', {
       contentHash: version.contentHash,
     })
   }
-  if (outcome.previousKeyOrphaned) {
-    await discardObject(resolveDocumentBucket(version.storageBucket), version.storageKey)
-  }
+  if (outcome.previousFileUnnamed) await forgetFile(organizationId, version.fileId)
   publishShelfChanged(organizationId, documentShelf(document))
   return outcome.version
 }
 
-export async function resolveVersionBucket(organizationId: string): Promise<string> {
-  return ensureTenantBucketChecked(bucketAdminS3Client, organizationId)
-}
-
-async function readObjectText(
-  storageBucket: string | null,
-  storageKey: string,
-): Promise<string> {
-  const object = await s3Client.send(
-    new GetObjectCommand({ Bucket: resolveDocumentBucket(storageBucket), Key: storageKey }),
-  )
-  const body = await object.Body?.transformToString('utf8')
-  if (body === undefined) throw new NotFoundError('Version content not available')
-  return body
+async function storedBytes(organizationId: string, fileId: string): Promise<Response> {
+  try {
+    return await files.bytes(organizationId, fileId)
+  } catch (error) {
+    if (error instanceof FilesRefusal && error.refused.error === 'no_such_file') throw new NotFoundError('Version not found')
+    throw error
+  }
 }
 
 type VersionScreening = Pick<DocumentVersion, 'state' | 'contentHash' | 'screenedHash'>
@@ -279,7 +208,7 @@ async function fetchVersionText(
     ? versionBytesPassedScreening(document, version)
     : await mayReceiveVersionBytes(session, document, version)
   if (!passed) throw new NotFoundError('Version not found')
-  return { document, text: await readObjectText(version.storageBucket, version.storageKey) }
+  return { document, text: await (await storedBytes(session.organizationId, version.fileId)).text() }
 }
 
 export async function readVersionContent(
@@ -313,24 +242,15 @@ export async function streamVersionFile(
   if (!version || !TIMELINE_BYTES_STATES.has(version.state)) throw new NotFoundError('Version not found')
   if (!(await mayReceiveVersionBytes(session, document, version))) throw new NotFoundError('Version not found')
 
-  let body
-  try {
-    const object = await s3Client.send(
-      new GetObjectCommand({ Bucket: resolveDocumentBucket(version.storageBucket), Key: version.storageKey }),
-    )
-    body = object.Body
-  } catch {
-    throw new NotFoundError('Version not found')
-  }
-  if (!body) throw new NotFoundError('Version not found')
+  const stored = await storedBytes(session.organizationId, version.fileId)
   await recordDocumentAccess(session, document, 'version', { versionId })
 
-  const stored = version.contentType ?? document.contentType ?? ''
-  const inline = !download && INLINE_VERSION_CONTENT_TYPES.has(stored)
-  return new Response(body.transformToWebStream(), {
+  const contentType = version.contentType ?? document.contentType ?? ''
+  const inline = !download && INLINE_VERSION_CONTENT_TYPES.has(contentType)
+  return new Response(stored.body, {
     status: 200,
     headers: {
-      'Content-Type': INLINE_VERSION_CONTENT_TYPES.has(stored) ? stored : 'application/octet-stream',
+      'Content-Type': INLINE_VERSION_CONTENT_TYPES.has(contentType) ? contentType : 'application/octet-stream',
       'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', document.filename),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=300',
@@ -418,7 +338,7 @@ export async function readVersionForService(
     contentType: version.contentType,
     filename: document.filename,
     displayName: documentDisplayName(document),
-    content: await readObjectText(version.storageBucket, version.storageKey),
+    content: await (await storedBytes(organizationId, version.fileId)).text(),
     drewOnRestrictedFolder,
   }
 }
@@ -432,13 +352,9 @@ export async function archiveDocument(
   if (document.projectId) {
     await requireProjectAccess(session, document.projectId, ['project:documents:write', 'project:edit'])
   }
-  const readStopped = await stopReadBeforeArchive(session, document)
   await setDocumentLifecycle(documentId, session.organizationId, 'archived')
   publishShelfChanged(session.organizationId, documentShelf(document))
-  const purgeRef = collectionFileRef(document)
-  const chunksPurged = purgeRef
-    ? await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_PURGE_TIMEOUT_MS)
-    : null
+  await declareDocuments(session.organizationId, [documentId])
   await markDocumentNotIndexed(documentId, session.organizationId)
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -451,8 +367,6 @@ export async function archiveDocument(
       projectId: document.projectId ?? '',
       filename: document.filename.slice(0, 200),
       collectionName: document.collectionName,
-      chunksPurged,
-      readStopped,
     },
     request,
   })

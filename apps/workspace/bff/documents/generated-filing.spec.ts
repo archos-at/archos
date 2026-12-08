@@ -2,11 +2,11 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
 import { InsufficientStorageError, NotFoundError } from '@/lib/api/errors'
 import { aiProvenanceMarking } from '@/lib/ai-provenance'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { NewDocument } from '@/lib/db/schema/documents'
+import { FilesRefusal } from '@/lib/files/client'
 import { makeProject } from '@/test-utils/db-fixtures'
 import {
   UnmarkedRenderingError,
@@ -14,12 +14,23 @@ import {
   generatedDocumentMarking,
   generatedFilename,
 } from './generated'
-import { FOLDER, REPORT_MARKING, SESSION, filingInput, render, renderedBytes, sentCommands } from './generated.fixtures'
+import {
+  FOLDER,
+  REPORT_MARKING,
+  SERVICE_SHA256,
+  SESSION,
+  filingInput,
+  render,
+  renderedBytes,
+  storedAsSent,
+  type SentUpload,
+} from './generated.fixtures'
 
 const {
-  s3Send,
-  ensureTenantBucketChecked,
-  admitOrDiscard,
+  files,
+  insertDocument,
+  getStorageQuotaBytes,
+  declareDocuments,
   requireProjectAccess,
   recordAuditEventOrThrow,
   findProjectInOrg,
@@ -27,13 +38,12 @@ const {
   findRootProjectFolderByName,
   findDocumentAuthoredByRef,
   deleteProjectDocument,
-  dispatchDocument,
-  dispatchIngest,
   captureServer,
 } = vi.hoisted(() => ({
-  s3Send: vi.fn(),
-  ensureTenantBucketChecked: vi.fn(),
-  admitOrDiscard: vi.fn(),
+  files: { upload: vi.fn(), forgetFile: vi.fn() },
+  insertDocument: vi.fn(),
+  getStorageQuotaBytes: vi.fn(),
+  declareDocuments: vi.fn(),
   requireProjectAccess: vi.fn(),
   recordAuditEventOrThrow: vi.fn(),
   findProjectInOrg: vi.fn(),
@@ -41,25 +51,14 @@ const {
   findRootProjectFolderByName: vi.fn(),
   findDocumentAuthoredByRef: vi.fn(),
   deleteProjectDocument: vi.fn(),
-  dispatchDocument: vi.fn(),
-  dispatchIngest: vi.fn(),
   captureServer: vi.fn(),
 }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
-vi.mock('@/lib/s3', () => ({
-  s3Client: { send: s3Send },
-  bucketAdminS3Client: {},
-  buildStorageKey: (
-    organizationId: string,
-    projectId: string,
-    documentId: string,
-    filename: string,
-    folderPath?: string | null,
-  ) => `org/${organizationId}/project/${projectId}/${folderPath ?? ''}/doc/${documentId}/${filename}`,
-}))
-vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked }))
-vi.mock('@/lib/storage/admission', () => ({ admitOrDiscard }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
+vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
+vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEventOrThrow }))
@@ -70,18 +69,16 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedSourceProjects: async () => [],
 }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn(async () => []) }))
-vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument }))
-vi.mock('@/lib/documents/document-dispatch', () => ({ dispatchDocument }))
-vi.mock('@/lib/documents/ingest-dispatch', () => ({ dispatchIngest }))
+vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument, insertDocument }))
 
 const file = () => fileGeneratedDocument(filingInput())
 
-const admittedRow = (): NewDocument => admitOrDiscard.mock.calls[0][2] as NewDocument
+const admittedRow = (): NewDocument => insertDocument.mock.calls[0][0] as NewDocument
 
-const onlyPut = (): PutObjectCommand => {
-  const puts = sentCommands(s3Send, PutObjectCommand)
-  expect(puts, 'exactly one object is written per filed document').toHaveLength(1)
-  return puts[0]
+const onlyUpload = () => {
+  expect(files.upload, 'exactly one file is stored per filed document').toHaveBeenCalledTimes(1)
+  const [organizationId, fileId, sent] = files.upload.mock.calls[0] as [string, string, SentUpload]
+  return { organizationId, fileId, sent }
 }
 
 let fetchSpy: ReturnType<typeof vi.spyOn>
@@ -93,9 +90,10 @@ beforeEach(() => {
   findProjectInOrg.mockResolvedValue(makeProject({ id: 'proj-1', collectionName: 'proj_abc' }))
   getOrCreateProjectFolderByName.mockResolvedValue(FOLDER)
   findRootProjectFolderByName.mockResolvedValue(FOLDER)
-  ensureTenantBucketChecked.mockResolvedValue('grid-org-org-1')
-  s3Send.mockResolvedValue({})
-  admitOrDiscard.mockResolvedValue(undefined)
+  getStorageQuotaBytes.mockResolvedValue(1_000_000)
+  files.upload.mockImplementation(storedAsSent)
+  files.forgetFile.mockResolvedValue(undefined)
+  insertDocument.mockResolvedValue(undefined)
   recordAuditEventOrThrow.mockResolvedValue(undefined)
   deleteProjectDocument.mockResolvedValue(undefined)
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this spec'))
@@ -114,9 +112,8 @@ describe('fileGeneratedDocument', () => {
   it('files the bytes as an agent-authored row the quota ledger can see', async () => {
     const result = await file()
 
-    expect(s3Send).toHaveBeenCalledTimes(1)
-    expect(s3Send.mock.calls[0][0]).toBeInstanceOf(PutObjectCommand)
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+    expect(files.upload).toHaveBeenCalledTimes(1)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
 
     const row = admittedRow()
     expect(row.authoredBy).toBe('agent')
@@ -139,77 +136,44 @@ describe('fileGeneratedDocument', () => {
     expect(getOrCreateProjectFolderByName).toHaveBeenCalledWith('proj-1', 'Berichte', 'org-1')
   })
 
-  describe('the row and its object are the same file', () => {
-    it('PUTs the rendered bytes, whole, under the tenant bucket and the built key', async () => {
+  describe('the row names the file the service stored', () => {
+    it('stores the rendered bytes, whole, in the home of the project, under the quota of the organisation', async () => {
       await file()
 
-      const put = onlyPut()
-      const row = admittedRow()
+      const { organizationId, sent } = onlyUpload()
 
-      expect(put.input.Body).toEqual(Buffer.from(renderedBytes(REPORT_MARKING)))
+      expect(organizationId).toBe('org-1')
+      expect(sent.home).toBe('project.proj-1')
+      expect(sent.limit).toBe(1_000_000)
+      expect(sent.contentType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+      expect(sent.body).toEqual(renderedBytes(REPORT_MARKING))
+    })
+
+    it('records that same file on the row, with the size and the hash the service measured', async () => {
+      await file()
+
+      const { fileId } = onlyUpload()
+      const row = admittedRow()
+      expect(row.fileId).toBe(fileId)
       expect(row.fileSize).toBe(renderedBytes(REPORT_MARKING).byteLength)
-      expect(put.input.ContentType).toBe(
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      )
-      expect(put.input.Bucket).toBe('grid-org-org-1')
-      expect(put.input.Key).toBe(
-        `org/org-1/project/proj-1/Berichte/doc/${row.id}/${row.filename}`,
-      )
+      expect(row.contentHash).toBe(`sha256:${SERVICE_SHA256}`)
     })
 
-    it('tells admission about the object it actually wrote', async () => {
+    it('stores the bytes before it writes the row', async () => {
       await file()
 
-      const put = onlyPut()
-      expect(admitOrDiscard.mock.calls[0][0]).toBe(put.input.Bucket)
-      expect(admitOrDiscard.mock.calls[0][1]).toBe(put.input.Key)
+      expect(files.upload.mock.invocationCallOrder[0]).toBeLessThan(insertDocument.mock.invocationCallOrder[0])
     })
 
-    it('records that same location on the row', async () => {
-      await file()
-
-      const put = onlyPut()
-      const row = admittedRow()
-      expect(row.storageKey).toBe(put.input.Key)
-      expect(row.storageBucket).toBe(put.input.Bucket)
-    })
-
-    it('names the file the same way in the row as in the key', async () => {
+    it('names the row after the title, with the type the producer rendered', async () => {
       await file()
 
       const row = admittedRow()
       expect(row.filename).toMatch(/^brandschutz-strassenhaeuser-\d{4}-\d{2}-\d{2}\.docx$/)
-      expect(row.storageKey?.endsWith(`/${row.filename}`)).toBe(true)
       expect(row.displayName).toBe('Brandschutz Straßenhäuser')
       expect(row.contentType).toBe(
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       )
-    })
-
-    describe('the filename namespace', () => {
-      const fileDocument = () =>
-        fileGeneratedDocument({
-          session: SESSION,
-          projectId: 'proj-1',
-          producer: 'agent_document',
-          ref: 's_conv_1-aktenvermerk',
-          title: 'Aktenvermerk',
-          render: async ({ marking }) => ({
-            bytes: new TextEncoder().encode(`# Aktenvermerk\n\n\`\`\`\n${marking}\n\`\`\`\n`),
-            contentType: 'text/markdown',
-            marking,
-          }),
-        })
-
-      it('keeps the object key flat, under the document’s own prefix', async () => {
-        await fileDocument()
-
-        const put = onlyPut()
-        const row = admittedRow()
-        expect(put.input.Key).toMatch(/\/doc\/[^/]+\/aktenvermerk-\d{4}-\d{2}-\d{2}\.md$/)
-        expect(put.input.Key).not.toContain('generated/')
-        expect(row.storageKey).toBe(put.input.Key)
-      })
     })
 
     it('files the row into the project corpus it belongs to', async () => {
@@ -248,8 +212,8 @@ describe('fileGeneratedDocument', () => {
       await expect(file()).rejects.toBeInstanceOf(UnmarkedRenderingError)
 
       expect(getOrCreateProjectFolderByName).not.toHaveBeenCalled()
-      expect(s3Send).not.toHaveBeenCalled()
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
       expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
     })
 
@@ -262,26 +226,26 @@ describe('fileGeneratedDocument', () => {
       }))
 
       await expect(file()).rejects.toBeInstanceOf(UnmarkedRenderingError)
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
   })
 
-  describe('the ouroboros test — a generated document is never ingested', () => {
-    it('makes no ingest dispatch and no HTTP request at all while filing', async () => {
+  describe('the ouroboros test — a generated document is never read', () => {
+    it('declares no document to read and makes no HTTP request of its own while filing', async () => {
       await file()
 
-      expect(dispatchDocument).not.toHaveBeenCalled()
-      expect(dispatchIngest).not.toHaveBeenCalled()
+      expect(admittedRow().status).toBe('stored')
+      expect(declareDocuments).not.toHaveBeenCalled()
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 
-    it('makes no ingest dispatch and no HTTP request when the audit write undoes the filing', async () => {
+    it('declares nothing and makes no HTTP request when the audit write undoes the filing', async () => {
       recordAuditEventOrThrow.mockRejectedValueOnce(new Error('audit rejected'))
 
       await expect(file()).rejects.toThrow('audit rejected')
 
-      expect(dispatchDocument).not.toHaveBeenCalled()
-      expect(dispatchIngest).not.toHaveBeenCalled()
+      expect(declareDocuments).not.toHaveBeenCalled()
       expect(fetchSpy).not.toHaveBeenCalled()
     })
   })
@@ -321,24 +285,31 @@ describe('fileGeneratedDocument', () => {
     })
   })
 
-  it('surfaces a quota refusal and leaves no row — admission has already taken the object back', async () => {
-    const refusal = new InsufficientStorageError('no room', {
-      quotaBytes: 10,
-      usedBytes: 10,
-      requestedBytes: 5,
-    })
-    admitOrDiscard.mockRejectedValue(refusal)
+  it('surfaces a quota refusal of the service and writes no row', async () => {
+    files.upload.mockRejectedValue(
+      new FilesRefusal('upload', 507, { error: 'over_limit', message: 'over the limit', used: 1_000_000, limit: 1_000_000 }),
+    )
 
-    await expect(file()).rejects.toBe(refusal)
+    await expect(file()).rejects.toBeInstanceOf(InsufficientStorageError)
 
+    expect(insertDocument).not.toHaveBeenCalled()
     expect(deleteProjectDocument).not.toHaveBeenCalled()
     expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
   })
 
-  it('files a project that does not exist as a 404 rather than as an orphan object', async () => {
+  it('forgets the file when the row cannot be written', async () => {
+    insertDocument.mockRejectedValue(new Error('deadlock detected'))
+
+    await expect(file()).rejects.toThrow('deadlock detected')
+
+    expect(files.forgetFile).toHaveBeenCalledWith('org-1', onlyUpload().fileId)
+    expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
+  })
+
+  it('files a project that does not exist as a 404 rather than as an orphan file', async () => {
     findProjectInOrg.mockResolvedValue(null)
     await expect(file()).rejects.toBeInstanceOf(NotFoundError)
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 })
 

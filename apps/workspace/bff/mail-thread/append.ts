@@ -17,8 +17,7 @@ import type { MailThreadEntryRow, NewMailThreadEntryRow } from '@/lib/db/schema/
 import { contentDigest } from '@/lib/documents/content-digest'
 import { memberReader } from '@/lib/documents/document-reader'
 import { documentNameKey } from '@/lib/documents/name-match'
-import { uploadDocument } from '@/lib/documents/document-dispatch'
-import type { IngestPriority } from '@/lib/documents/ingest-dispatch'
+import { uploadDocument, type UploadPriority } from '@/lib/documents/shelf-upload'
 import { THREAD_DOCUMENT_TYPE } from '@/lib/inbound-mail/decision'
 import type { InboundMailFilingFailure } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { MailRead } from '@/lib/inbound-mail/read-client'
@@ -263,7 +262,7 @@ export interface ThreadVersionUpload {
   current: WritableThread['document'] | null
   screeningRelease: boolean
   uploadBatchId: string | null
-  priority?: IngestPriority
+  priority?: UploadPriority
   request: Request
 }
 

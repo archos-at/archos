@@ -7,7 +7,6 @@ import { makeDocument } from '@/test-utils/db-fixtures'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { placementCollectionFor } from '@/lib/authz/folder-access'
 import { admitRestrictedUse } from '@/lib/conversations/restricted-use'
-import { s3Client } from '@/lib/s3'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { mayReadDocument } from './document-reader'
 import { getAccessibleDocument } from './access'
@@ -22,8 +21,16 @@ import {
 } from './version-content'
 import { agentDocument, document, session, version } from './version-content.fixtures'
 
+const files = vi.hoisted(() => ({ bytes: vi.fn(), upload: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('./reingest', () => ({ cancelDocumentIngest: vi.fn() }))
+vi.mock('./version-ingest', () => ({
+  ingestPublishedUpload: vi.fn(),
+  purgeSupersededChunks: vi.fn(),
+  agentProvenance: vi.fn(),
+  redispatchPublishedVersion: vi.fn(),
+}))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
   findDocumentVersion: vi.fn(),
@@ -31,7 +38,6 @@ vi.mock('./version-repository', () => ({
   setDocumentLifecycle: vi.fn(),
   swapVersionContent: vi.fn(),
 }))
-vi.mock('@/lib/storage/discard', () => ({ discardObject: vi.fn() }))
 vi.mock('@/lib/conversations/repository', () => ({ findConversationInOrg: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
 vi.mock('@/lib/conversations/restricted-use', () => ({ admitRestrictedUse: vi.fn() }))
@@ -43,28 +49,13 @@ vi.mock('@/lib/organizations/service', () => ({
   getOrganizationDisplayName: vi.fn().mockResolvedValue('Büro Nord ZT GmbH'),
 }))
 vi.mock('@/lib/storage/service', () => ({
-  assertWithinStorageQuota: vi.fn(),
   getStorageQuotaBytes: vi.fn().mockResolvedValue(10_000),
   STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
-}))
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: vi.fn().mockResolvedValue('grid-org-1'),
-  resolveDocumentBucket: () => 'grid-org-1',
 }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/download-log/service', () => ({ recordDocumentAccess: vi.fn(async () => undefined) }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ maySeeHeld: vi.fn() }))
-vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
-vi.mock('./collection-file-ref', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./collection-file-ref')>()),
-  purgeIngestedChunks: vi.fn().mockResolvedValue(true),
-}))
-vi.mock('@/lib/s3', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/s3')>()),
-  s3Client: { send: vi.fn() },
-  bucketAdminS3Client: { send: vi.fn() },
-}))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -73,12 +64,11 @@ beforeEach(() => {
 })
 
 describe('readVersionForService — the conversation is part of the predicate', () => {
-  const body = { transformToString: async () => '# Aktenvermerk' }
 
   beforeEach(() => {
     vi.mocked(findDocumentVersionInOrg).mockResolvedValue(version())
     vi.mocked(findDocumentInOrg).mockResolvedValue(agentDocument)
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: body } as never)
+    files.bytes.mockImplementation(async () => new Response('# Aktenvermerk'))
   })
 
   it('serves the bytes when the version IS that conversation’s subject', async () => {
@@ -130,7 +120,7 @@ describe('readVersionForService — the conversation is part of the predicate', 
     )
 
     await expect(readVersionForService('ver_1', 'org_1', 'conv_1')).rejects.toMatchObject({ status: 404 })
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   it('answers 404 for an upload whose screening has not passed yet (ADR-0086)', async () => {
@@ -144,7 +134,7 @@ describe('readVersionForService — the conversation is part of the predicate', 
     )
 
     await expect(readVersionForService('ver_1', 'org_1', 'conv_1')).rejects.toMatchObject({ status: 404 })
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   describe('the bytes the screen judged, not the item', () => {
@@ -170,7 +160,7 @@ describe('readVersionForService — the conversation is part of the predicate', 
       vi.mocked(findDocumentVersionInOrg).mockResolvedValue(version({ state: 'superseded', contentHash: 'sha256:before' }))
 
       await expect(readVersionForService('ver_1', 'org_1', 'conv_1')).rejects.toMatchObject({ status: 404 })
-      expect(s3Client.send).not.toHaveBeenCalled()
+      expect(files.bytes).not.toHaveBeenCalled()
     })
 
     it('serves an earlier upload whose own verdict passed its bytes (migration 0131)', async () => {
@@ -250,7 +240,7 @@ describe('readVersionForService — the conversation is part of the predicate', 
         status: 404,
       })
       await expect(readVersionForService('ver_1', 'org_1', 'conv_1')).rejects.toMatchObject({ status: 404 })
-      expect(s3Client.send).not.toHaveBeenCalled()
+      expect(files.bytes).not.toHaveBeenCalled()
     })
   })
 
@@ -259,14 +249,14 @@ describe('readVersionForService — the conversation is part of the predicate', 
     await expect(readVersionForService('ver_1', 'org_other', 'conv_1')).rejects.toMatchObject({
       status: 404,
     })
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 })
 
 describe('reading a version’s text, and the download log', () => {
   beforeEach(() => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version())
-    vi.mocked(s3Client.send).mockResolvedValue({ Body: { transformToString: async () => '# Aktenvermerk' } } as never)
+    files.bytes.mockImplementation(async () => new Response('# Aktenvermerk'))
   })
 
   it('records the hand-over to the person, naming the version they opened', async () => {
@@ -296,7 +286,7 @@ describe('reading a version’s text, and the download log', () => {
     vi.mocked(getAccessibleDocument).mockResolvedValueOnce({ ...document, ...held })
 
     await expect(readVersionTextForTask(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   it('refuses the agent task an earlier upload whose bytes no verdict judged, before reading a byte', async () => {
@@ -309,7 +299,7 @@ describe('reading a version’s text, and the download log', () => {
     vi.mocked(findDocumentVersion).mockResolvedValueOnce(version({ state: 'superseded', contentHash: 'sha256:before' }))
 
     await expect(readVersionTextForTask(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
-    expect(s3Client.send).not.toHaveBeenCalled()
+    expect(files.bytes).not.toHaveBeenCalled()
   })
 
   describe('an earlier upload whose bytes no verdict judged (ADR-0086)', () => {
@@ -324,7 +314,7 @@ describe('reading a version’s text, and the download log', () => {
       await expect(readVersionContent(session, 'doc_1', 'ver_1')).rejects.toMatchObject({ status: 404 })
 
       expect(maySeeHeld).toHaveBeenCalledWith(session, screened)
-      expect(s3Client.send).not.toHaveBeenCalled()
+      expect(files.bytes).not.toHaveBeenCalled()
       expect(recordDocumentAccess).not.toHaveBeenCalled()
     })
 

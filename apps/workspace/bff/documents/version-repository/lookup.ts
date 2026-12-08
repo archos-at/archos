@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions, type DocumentVersion } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
@@ -182,41 +182,6 @@ export async function nextVersionNumber(
       ),
     )
   return row?.highest === null || row?.highest === undefined ? 1 : Number(row.highest) + 1
-}
-
-export async function listDocumentVersionObjects(
-  documentId: string,
-  organizationId: string,
-): Promise<Array<Pick<DocumentVersion, 'storageKey' | 'storageBucket'>>> {
-  const db = getDb()
-  const objects = new Map<string, Pick<DocumentVersion, 'storageKey' | 'storageBucket'>>()
-  for (let after = 0; ; ) {
-    const page = await db
-      .select({
-        versionNumber: documentVersions.versionNumber,
-        storageKey: documentVersions.storageKey,
-        storageBucket: documentVersions.storageBucket,
-      })
-      .from(documentVersions)
-      .where(
-        and(
-          eq(documentVersions.documentId, documentId),
-          eq(documentVersions.organizationId, organizationId),
-          isNotNull(documentVersions.storageKey),
-          gt(documentVersions.versionNumber, after),
-        ),
-      )
-      .orderBy(asc(documentVersions.versionNumber))
-      .limit(DOCUMENT_VERSION_LIST_LIMIT)
-    for (const row of page) {
-      objects.set(`${row.storageBucket ?? ''}\u0000${row.storageKey}`, {
-        storageKey: row.storageKey,
-        storageBucket: row.storageBucket,
-      })
-    }
-    if (page.length < DOCUMENT_VERSION_LIST_LIMIT) return [...objects.values()]
-    after = Number(page[page.length - 1].versionNumber)
-  }
 }
 
 export async function listRefusedVersionsForConversation(
