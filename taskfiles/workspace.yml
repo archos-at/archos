@@ -48,6 +48,11 @@ tasks:
   workspace:test:
     desc: Run the UI test suite
     dir: '{{.UI}}'
+    env:
+      UI_WORKERS: '{{.UI_WORKERS}}'
+    vars:
+      UI_WORKERS:
+        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-}"
     cmds:
       - bun run test
 

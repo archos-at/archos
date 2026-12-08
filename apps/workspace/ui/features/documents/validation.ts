@@ -46,7 +46,7 @@ export interface BatchValidationResult {
 export interface ValidationContext {
   existingTotalSize: number
   existingFileCount: number
-  existingFileNames: Set<string>
+  existingFileSizes: ReadonlyMap<string, number>
   durableCorpus?: boolean
 }
 
@@ -109,7 +109,7 @@ export function createEmptyValidationContext(): ValidationContext {
   return {
     existingTotalSize: 0,
     existingFileCount: 0,
-    existingFileNames: new Set(),
+    existingFileSizes: new Map(),
   }
 }
 
@@ -123,7 +123,7 @@ export function validateFileUpload(
   const batchErrors: BatchValidationError[] = []
   const potentiallyValidFiles: File[] = []
 
-  let newFilesTotalSize = 0
+  let addedSize = 0
   let replacingCount = 0
   const newFileNames = new Set<string>()
 
@@ -170,16 +170,17 @@ export function validateFileUpload(
 
     potentiallyValidFiles.push(file)
     newFileNames.add(file.name)
-    if (!context.durableCorpus && context.existingFileNames.has(file.name)) replacingCount += 1
-    else newFilesTotalSize += file.size
+    const replaced = context.durableCorpus ? undefined : context.existingFileSizes.get(file.name)
+    if (replaced !== undefined) replacingCount += 1
+    addedSize += file.size - (replaced ?? 0)
   }
 
-  const totalSize = context.existingTotalSize + newFilesTotalSize
+  const totalSize = context.existingTotalSize + addedSize
   const totalCount = context.existingFileCount + potentiallyValidFiles.length - replacingCount
 
   const carriesIfc =
     potentiallyValidFiles.some((file) => isIfcFilename(file.name)) ||
-    [...context.existingFileNames].some((name) => isIfcFilename(name))
+    [...context.existingFileSizes.keys()].some((name) => isIfcFilename(name))
   const totalCeiling =
     carriesIfc && config.maxIfcFileSize > config.maxTotalSize
       ? config.maxIfcFileSize

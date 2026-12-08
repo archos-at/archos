@@ -142,6 +142,7 @@ def command(task_exe: str, decided: Plan) -> list[str]:
     return argv
 
 
+PREPARE = "release:artifacts:present"
 PYTHON_RUNNERS = frozenset({"be:verify:fast", "be:verify:affected", "be:test:harness"})
 UI_RUNNERS = frozenset({"workspace:test", "workspace:test:related"})
 
@@ -177,6 +178,9 @@ def main(argv: list[str]) -> int:
     print("verify:fast: " + shlex.join(run[: 4 + len(decided.tasks)]), flush=True)
     if args.dry_run:
         return 0
+    prepared = subprocess.run([args.task, PREPARE], cwd=ROOT, check=False)
+    if prepared.returncode != 0:
+        return prepared.returncode
     env = worker_env(decided.tasks, os.cpu_count() or 1, dict(os.environ))
     return subprocess.run(run, cwd=ROOT, check=False, env=env).returncode
 

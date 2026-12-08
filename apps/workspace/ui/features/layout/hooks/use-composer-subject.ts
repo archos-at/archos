@@ -5,11 +5,19 @@ import { useChatStore } from '@/features/chat/store'
 
 type SessionFile = ReturnType<typeof useFileUpload>['sessionFiles'][number]
 
+const uploadOrder = (file: SessionFile): readonly [string, string] => [file.uploadedAt ?? '', file.fileName]
+
+const uploadedAfter = (file: SessionFile, other: SessionFile): boolean => {
+  const [at, name] = uploadOrder(file)
+  const [otherAt, otherName] = uploadOrder(other)
+  return at === otherAt ? name > otherName : at > otherAt
+}
+
 export function newestReadyUpload(sessionFiles: readonly SessionFile[]): SessionFile | null {
   let newest: SessionFile | null = null
   for (const file of sessionFiles) {
     if (file.status !== 'success' && file.status !== 'ingesting') continue
-    if (!newest || (file.uploadedAt ?? '') > (newest.uploadedAt ?? '')) newest = file
+    if (!newest || uploadedAfter(file, newest)) newest = file
   }
   return newest
 }

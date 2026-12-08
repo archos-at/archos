@@ -125,7 +125,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: 1,
-          existingFileNames: new Set(['existing.pdf']),
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
         const result = validateFileUpload([createFile('existing.pdf')], context)
@@ -134,11 +134,28 @@ describe('validation', () => {
         expect(result.validFiles.map((file) => file.name)).toEqual(['existing.pdf'])
       })
 
+      test('counts a replacement by what it adds: the new size in place of the old one', () => {
+        const MB = 1e6
+        const context: ValidationContext = {
+          existingTotalSize: 90 * MB,
+          existingFileCount: 2,
+          existingFileSizes: new Map([['a.pdf', 1 * MB], ['b.pdf', 89 * MB]]),
+        }
+
+        const growing = validateFileUpload([createFile('a.pdf', 50 * MB)], context)
+        const shrinking = validateFileUpload([createFile('b.pdf', 10 * MB)], context)
+
+        expect(growing.batchErrors.map((error) => error.code)).toEqual(['TOTAL_SIZE_EXCEEDED'])
+        expect(growing.batchErrors[0].params.total).toMatch(/139/)
+        expect(shrinking.batchErrors).toEqual([])
+        expect(shrinking.validFiles.map((file) => file.name)).toEqual(['b.pdf'])
+      })
+
       test('never refuses a known name on a durable shelf — that is a new version, asked about elsewhere', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: 1,
-          existingFileNames: new Set(['existing.pdf']),
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
           durableCorpus: true,
         }
 
@@ -152,7 +169,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 0,
           existingFileCount: 0,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
           durableCorpus: true,
         }
 
@@ -183,11 +200,11 @@ describe('validation', () => {
       })
 
       test('a chat file dropped again replaces itself: it counts once toward the chat’s limits', () => {
-        const files = [createFile('existing.pdf', MAX_FILE_SIZE)]
+        const files = [createFile('existing.pdf', 1024)]
         const context: ValidationContext = {
           existingTotalSize: MAX_TOTAL_SIZE - 1024,
           existingFileCount: MAX_FILE_COUNT,
-          existingFileNames: new Set(['existing.pdf']),
+          existingFileSizes: new Map([['existing.pdf', 1024]]),
         }
 
         const result = validateFileUpload(files, context)
@@ -240,7 +257,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: MAX_FILE_COUNT,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
           durableCorpus: true,
         }
 
@@ -255,7 +272,7 @@ describe('validation', () => {
         const context: ValidationContext = {
           existingTotalSize: 1024,
           existingFileCount: MAX_FILE_COUNT,
-          existingFileNames: new Set(),
+          existingFileSizes: new Map(),
         }
 
         const result = validateFileUpload(files, context)
@@ -530,7 +547,7 @@ describe('a model already in the session keeps the IFC ceiling', () => {
   const sessionWithModel = () => ({
     existingTotalSize: Math.round(149.3 * 1024 * 1024),
     existingFileCount: 1,
-    existingFileNames: new Set(['2026-02-17_WB_Lacknergasse-98.ifc']),
+    existingFileSizes: new Map([['2026-02-17_WB_Lacknergasse-98.ifc', Math.round(149.3 * 1024 * 1024)]]),
   })
 
   test('adding a small document alongside it is not refused', () => {
@@ -566,7 +583,7 @@ describe('the batch caps are the session\'s, not the corpus\'s', () => {
   const context = (durableCorpus: boolean) => ({
     existingFileCount: 0,
     existingTotalSize: 0,
-    existingFileNames: new Set<string>(),
+    existingFileSizes: new Map(),
     durableCorpus,
   })
 

@@ -16,6 +16,7 @@ from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from langchain_core.messages import ToolMessage
 
+from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
@@ -448,6 +449,18 @@ async def test_list_files_reports_meine_ablage_when_asked_for_it(personal_scope,
     assert NOTES in message.content and "Skizze.pdf" not in message.content
     assert personal_use.asked == [[PERSONAL]]
     assert admitted[0] is message
+
+
+@pytest.mark.parametrize("revisions_of", [None, NOTES])
+async def test_a_preset_without_meine_ablage_refuses_it_before_reading_it(personal_scope, personal_use, revisions_of):
+    set_turn_intent(source_preset="law")
+    try:
+        text = await _list_files(shelf="personal", revisions_of=revisions_of)
+    finally:
+        set_turn_intent()
+
+    assert NOTES not in text and "Meine Ablage" in text
+    assert personal_use.asked == []
 
 
 async def test_list_files_without_a_shelf_lists_no_meine_ablage_file(personal_scope, personal_use):

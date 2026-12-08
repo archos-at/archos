@@ -14,7 +14,7 @@ const t = translatorFor(filesCopy, 'de')
 const context = (overrides: Partial<ValidationContext> = {}): ValidationContext => ({
   existingTotalSize: 0,
   existingFileCount: 0,
-  existingFileNames: new Set<string>(),
+  existingFileSizes: new Map(),
   durableCorpus: true,
   ...overrides,
 })

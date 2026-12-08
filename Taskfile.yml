@@ -69,7 +69,6 @@ tasks:
   verify:fast:
     desc: 'The gate for what this change can break: the tiers and UI specs the diff against origin/develop reaches (-- --all for every tier, -- --dry-run for the plan)'
     cmds:
-      - task: release:artifacts:present
       - 'SKIP={{.VERIFY_SKIP}} "{{.PY}}" ci/verify_plan.py --task "{{.TASK_EXE}}" {{.CLI_ARGS}}'
 
   verify:workspace:

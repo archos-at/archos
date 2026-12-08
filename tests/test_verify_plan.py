@@ -138,6 +138,32 @@ def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
     )
 
 
+def test_a_dry_run_prints_the_plan_and_runs_nothing(verify_plan, monkeypatch) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(verify_plan, "changed_paths", lambda base: ["docs/README.md"])
+    monkeypatch.setattr(verify_plan.subprocess, "run", lambda argv, **kwargs: ran.append(argv))
+    assert verify_plan.main(["verify_plan.py", "--dry-run"]) == 0
+    assert ran == []
+
+
+def test_a_run_builds_the_release_note_artifacts_before_the_gate(verify_plan, monkeypatch) -> None:
+    ran: list[list[str]] = []
+
+    class Done:
+        returncode = 0
+
+    def record(argv, **kwargs):
+        ran.append(argv)
+        return Done()
+
+    monkeypatch.setattr(verify_plan, "changed_paths", lambda base: ["docs/README.md"])
+    monkeypatch.setattr(verify_plan.subprocess, "run", record)
+    assert verify_plan.main(["verify_plan.py"]) == 0
+    assert ran[0] == ["task", verify_plan.PREPARE]
+    assert ran[1][:2] == ["task", "--parallel"]
+    assert f"\n  {verify_plan.PREPARE}:\n" in (ROOT / "taskfiles" / "repo.yml").read_text(encoding="utf-8")
+
+
 def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) -> None:
     planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
     planned |= {"be:verify:affected", "be:test:harness", "workspace:test", "workspace:test:related"}
