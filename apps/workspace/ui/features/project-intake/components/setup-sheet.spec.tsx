@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { INTAKE_COMPLETED, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import { ProjectIntakeRequestError, type ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
-import { useSetupSheet } from '../lib/setup-sheet'
+import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
 import { ProjectSetupSheet } from './setup-sheet'
 
@@ -54,7 +54,7 @@ function mount(setupOpen = true) {
 beforeEach(() => {
   vi.clearAllMocks()
   address.search = ''
-  useSetupSheet.setState({ progress: {} })
+  useSetupProgressStore.setState({ shown: null })
   client.get.mockResolvedValue(INTAKE_READY)
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
@@ -62,14 +62,14 @@ beforeEach(() => {
 describe('ProjectSetupSheet', () => {
   it('stays closed without `?setup`, and publishes where an open setup stands for the sidebar and the chat', async () => {
     mount()
-    await waitFor(() => expect(useSetupSheet.getState().progress.p1?.step).toBe('questions'))
+    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('questions'))
     expect(screen.queryByTestId('setup-session')).toBeNull()
   })
 
   it('resumes on the step the project was left on', async () => {
     client.get.mockResolvedValue({ ...INTAKE_READY, setupStep: 'filing' } satisfies IntakeView)
     mount()
-    await waitFor(() => expect(useSetupSheet.getState().progress.p1?.step).toBe('filing'))
+    await waitFor(() => expect(useSetupProgressStore.getState().shown?.progress.step).toBe('filing'))
   })
 
   it('opens over the page on `?setup`, keeps each step it shows, and closes back to the page', async () => {
@@ -79,7 +79,7 @@ describe('ProjectSetupSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'show profile' }))
     expect(client.saveStep).toHaveBeenCalledWith('p1', 'profile')
-    expect(useSetupSheet.getState().progress.p1?.step).toBe('profile')
+    expect(useSetupProgressStore.getState().shown?.progress.step).toBe('profile')
 
     await userEvent.click(screen.getByRole('button', { name: 'leave' }))
     expect(address.replace).toHaveBeenCalledWith('/app/projects/p1/files?folder=f1', { scroll: false })
@@ -107,7 +107,7 @@ describe('ProjectSetupSheet', () => {
     const { unmount } = mount()
     await waitFor(() => expect(client.get).toHaveBeenCalled())
     await act(async () => undefined)
-    expect(useSetupSheet.getState().progress).toEqual({})
+    expect(useSetupProgressStore.getState().shown).toBeNull()
     unmount()
 
     client.get.mockClear()

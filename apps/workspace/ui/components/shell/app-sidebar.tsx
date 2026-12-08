@@ -28,7 +28,7 @@ import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 import { InboxBell } from '@/features/collaboration/components'
-import { SetupRailEntry } from '@/features/project-intake/components/setup-entries'
+import { SetupRailEntry } from './setup-entries'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
 import { ProjectSwitcher, type ProjectSwitcherProject } from './project-switcher'

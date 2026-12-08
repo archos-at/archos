@@ -47,7 +47,8 @@ the setup is unfinished, two entry points reopen it: a compact „Einrichtung ·
 N von 5" with a thin bar in the project sidebar, and a card above the chat's
 composer on its start screen („Einrichtung pausiert bei Rückfragen · 3
 Rückfragen offen", the documents read while some are unread). Both read one
-store the sheet publishes into (`lib/setup-sheet.ts`), and both go once the
+store the sheet publishes into (`components/shell/setup-progress.ts`; the
+entries are `components/shell/setup-entries.tsx`), and both go once the
 setup is finished. The create dialog is step 1's entry and stays
 under a minute. Every step stays reachable, and nothing in one blocks the next.
 

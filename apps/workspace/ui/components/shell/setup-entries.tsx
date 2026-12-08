@@ -6,27 +6,28 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { ArrowRight, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { useCurrentProject } from '@/features/projects/lib/current-project'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import { cn } from '@/lib/utils'
-import { setupHref, useSetupProgress, type SetupProgress } from '../lib/setup-sheet'
+import { setupHref } from './setup-address'
+import { useShownSetup, type SetupProgress, type ShownSetup } from './setup-progress'
 
-function useResumeHref(projectId: string, progress: SetupProgress): string {
+function useResumeHref({ projectId, progress }: ShownSetup): string {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   return setupHref(projectId, pathname, searchParams?.toString() ?? null, progress.step)
 }
 
 export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX.Element | null {
-  const progress = useSetupProgress(projectId)
-  if (projectId === null || progress === null) return null
-  return <RailEntry projectId={projectId} progress={progress} />
+  const shown = useShownSetup()
+  if (shown === null || shown.projectId !== projectId) return null
+  return <RailEntry shown={shown} />
 }
 
-function RailEntry({ projectId, progress }: { projectId: string; progress: SetupProgress }): JSX.Element {
+function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
-  const href = useResumeHref(projectId, progress)
+  const href = useResumeHref(shown)
+  const { progress } = shown
   const step = tShell(`steps.${progress.step}`)
   return (
     <Link
@@ -57,10 +58,7 @@ function RailEntry({ projectId, progress }: { projectId: string; progress: Setup
   )
 }
 
-export function setupResumeDetails(
-  progress: SetupProgress,
-  tShell: Translator
-): string[] {
+export function setupResumeDetails(progress: SetupProgress, tShell: Translator): string[] {
   const details: string[] = []
   if (progress.openQuestions > 0) details.push(tShell('resume.questions', { count: progress.openQuestions }))
   if (progress.documents && progress.documents.read < progress.documents.total) {
@@ -70,16 +68,15 @@ export function setupResumeDetails(
 }
 
 export function SetupResumeCard(): JSX.Element | null {
-  const project = useCurrentProject()
-  const projectId = project?.id ?? null
-  const progress = useSetupProgress(projectId)
-  if (projectId === null || progress === null) return null
-  return <ResumeCard projectId={projectId} progress={progress} />
+  const shown = useShownSetup()
+  if (shown === null) return null
+  return <ResumeCard shown={shown} />
 }
 
-function ResumeCard({ projectId, progress }: { projectId: string; progress: SetupProgress }): JSX.Element {
+function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
-  const href = useResumeHref(projectId, progress)
+  const href = useResumeHref(shown)
+  const { progress } = shown
   const details = setupResumeDetails(progress, tShell)
   return (
     <div

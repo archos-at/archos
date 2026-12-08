@@ -1,30 +1,41 @@
 import { render, screen } from '@/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { INTAKE_READING, INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
-import { setupProgressOf, useSetupSheet } from '../lib/setup-sheet'
+import { useSetupProgressStore, type SetupProgress } from './setup-progress'
 import { SetupRailEntry, SetupResumeCard } from './setup-entries'
-
-const current = vi.hoisted(() => ({ project: null as { id: string } | null }))
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/app/projects/p1/chat',
   useSearchParams: () => new URLSearchParams('session=c1'),
 }))
-vi.mock('@/features/projects/lib/current-project', () => ({ useCurrentProject: () => current.project }))
+
+const QUESTIONS: SetupProgress = {
+  step: 'questions',
+  position: 4,
+  total: 5,
+  openQuestions: 3,
+  documents: { read: 23, total: 23 },
+}
+
+const publish = (projectId: string, progress: SetupProgress | null) =>
+  useSetupProgressStore.getState().publish(projectId, progress)
 
 beforeEach(() => {
-  useSetupSheet.setState({ progress: {} })
-  current.project = { id: 'p1' }
+  useSetupProgressStore.setState({ shown: null })
 })
 
 describe('SetupRailEntry', () => {
-  it('shows nothing while the project has no unfinished setup', () => {
+  it('shows nothing while the project has no unfinished setup, or another project has one', () => {
+    const { unmount } = render(<SetupRailEntry projectId="p1" />)
+    expect(screen.queryByTestId('setup-rail-entry')).toBeNull()
+    unmount()
+
+    publish('p2', QUESTIONS)
     render(<SetupRailEntry projectId="p1" />)
     expect(screen.queryByTestId('setup-rail-entry')).toBeNull()
   })
 
   it('says how far the setup is and reopens it on its step, over the page that is open', () => {
-    useSetupSheet.getState().publish('p1', setupProgressOf(INTAKE_READY, 'questions'))
+    publish('p1', QUESTIONS)
     render(<SetupRailEntry projectId="p1" />)
     const entry = screen.getByTestId('setup-rail-entry')
     expect(entry).toHaveTextContent('Setup')
@@ -35,25 +46,17 @@ describe('SetupRailEntry', () => {
 })
 
 describe('SetupResumeCard', () => {
-  it('shows nothing outside a project, or once the setup is finished', () => {
-    current.project = null
-    useSetupSheet.getState().publish('p1', setupProgressOf(INTAKE_READY, 'questions'))
-    const { unmount } = render(<SetupResumeCard />)
-    expect(screen.queryByTestId('setup-resume-card')).toBeNull()
-    unmount()
-
-    current.project = { id: 'p1' }
-    useSetupSheet.getState().publish('p1', null)
+  it('shows nothing without an unfinished setup', () => {
     render(<SetupResumeCard />)
     expect(screen.queryByTestId('setup-resume-card')).toBeNull()
   })
 
   it('says where the setup paused and what is open, with the way to go on', () => {
-    useSetupSheet.getState().publish('p1', setupProgressOf(INTAKE_READY, 'questions'))
+    publish('p1', QUESTIONS)
     render(<SetupResumeCard />)
     const card = screen.getByTestId('setup-resume-card')
     expect(card).toHaveTextContent('Setup paused at Questions')
-    expect(card).toHaveTextContent('4 questions open')
+    expect(card).toHaveTextContent('3 questions open')
     expect(card).not.toHaveTextContent('documents read')
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute(
       'href',
@@ -62,7 +65,7 @@ describe('SetupResumeCard', () => {
   })
 
   it('counts the documents read while some are still unread', () => {
-    useSetupSheet.getState().publish('p1', setupProgressOf(INTAKE_READING, 'reading'))
+    publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, documents: { read: 9, total: 23 } })
     render(<SetupResumeCard />)
     expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents read')
   })

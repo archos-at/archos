@@ -5,7 +5,6 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { LoadError } from '@/components/ui/load-error'
 import { PageSheet } from '@/components/ui/page-sheet'
-import { isNewProjectDropKey } from '@/features/documents/lib/dropped-file-handover'
 import { useTranslations } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
 import {
@@ -15,7 +14,9 @@ import {
 } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { useIntake } from '../hooks/use-intake'
-import { SETUP_DROP_PARAM, SETUP_PARAM, setupProgressOf, useSetupSheet, withoutSetup } from '../lib/setup-sheet'
+import { SETUP_DROP_PARAM, SETUP_PARAM, withoutSetup } from '@/components/shell/setup-address'
+import { useSetupProgressStore } from '@/components/shell/setup-progress'
+import { setupProgressOf } from '../lib/setup-sheet'
 import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
@@ -91,7 +92,7 @@ function SetupSheetHost({
         projectClosed={projectClosed}
         open={open}
         asked={asked}
-        dropKey={isNewProjectDropKey(drop) ? drop : null}
+        dropKey={drop}
         title={title}
         onClose={close}
       />
@@ -200,7 +201,7 @@ function SetupSession({
   }, [open, refresh])
 
   const progress = useMemo(() => setupProgressOf(view, step), [view, step])
-  const publish = useSetupSheet((state) => state.publish)
+  const publish = useSetupProgressStore((state) => state.publish)
   useEffect(() => {
     publish(projectId, progress)
   }, [progress, projectId, publish])

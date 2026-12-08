@@ -18,7 +18,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { researchCopy } from '@/i18n/namespaces/research'
 import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
-import { SetupResumeCard } from '@/features/project-intake/components/setup-entries'
+import { SetupResumeCard } from '@/components/shell/setup-entries'
 
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   <div
