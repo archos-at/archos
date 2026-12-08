@@ -63,8 +63,8 @@ const PDF_ROW = {
   scope: 'project',
 }
 
-const call = (): Promise<Response> =>
-  GET(new Request('https://grid.test/api/documents/doc-1/file') as unknown as NextRequest, {
+const call = (headers: Record<string, string> = {}): Promise<Response> =>
+  GET(new Request('https://grid.test/api/documents/doc-1/file', { headers }) as unknown as NextRequest, {
     params: Promise.resolve({ id: 'doc-1' }),
   })
 
@@ -87,7 +87,33 @@ describe('GET /api/documents/[id]/file', () => {
     expect(response.headers.get('Content-Disposition')).toBe(
       `inline; filename="Einreichplan Ostfassade.pdf"; filename*=UTF-8''Einreichplan%20Ostfassade.pdf`
     )
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=300')
+    expect(response.headers.get('Cache-Control')).toBe('private, no-cache')
+    expect(response.headers.get('ETag')).toMatch(/^"[\w-]+"$/)
+  })
+
+  it('answers 304 without reading storage while the browser holds the current file', async () => {
+    withRow(PDF_ROW)
+    send.mockResolvedValue({ Body: { transformToWebStream: () => new ReadableStream() } })
+    const etag = (await call()).headers.get('ETag')!
+    send.mockClear()
+
+    const response = await call({ 'If-None-Match': etag })
+
+    expect(response.status).toBe(304)
+    expect(response.headers.get('ETag')).toBe(etag)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('sends the new file once the document points at another stored file', async () => {
+    withRow(PDF_ROW)
+    send.mockResolvedValue({ Body: { transformToWebStream: () => new ReadableStream() } })
+    const etag = (await call()).headers.get('ETag')!
+    withRow({ ...PDF_ROW, storageKey: `${String(PDF_ROW.storageKey)}-v2` })
+
+    const response = await call({ 'If-None-Match': etag })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('ETag')).not.toBe(etag)
   })
 
   it('allows same-origin framing so the viewer fallback can render it', async () => {

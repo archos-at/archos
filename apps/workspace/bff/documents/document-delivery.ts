@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
 import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
@@ -183,14 +184,24 @@ export async function getDocumentPreview(
 
 export async function streamDocumentFile(
   session: AuthorizedSession,
-  documentId: string
+  documentId: string,
+  ifNoneMatch: string | null = null
 ): Promise<Response> {
   const doc = await getAccessibleDocument(session, documentId)
-  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'))
+  return streamPdfOf(doc, () => recordDocumentAccess(session, doc, 'pdf'), ifNoneMatch)
+}
+
+const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, bucket: string, key: string): string => {
+  const stamp = [bucket, key, doc.contentHash ?? '', String(new Date(doc.updatedAt ?? 0).getTime())].join('\u0000')
+  return `"${createHash('sha256').update(stamp).digest('base64url').slice(0, 27)}"`
 }
 
 /** The PDF of a document its caller already holds the right to: a member's session, or a guest's link (ADR-0214). */
-export async function streamPdfOf(doc: Document, served: () => Promise<unknown>): Promise<Response> {
+export async function streamPdfOf(
+  doc: Document,
+  served: () => Promise<unknown>,
+  ifNoneMatch: string | null = null
+): Promise<Response> {
   if (!doc.storageKey) throw new NotFoundError('File not available')
 
   const contentType = doc.contentType || 'application/octet-stream'
@@ -205,14 +216,16 @@ export async function streamPdfOf(doc: Document, served: () => Promise<unknown>)
     })
   }
 
+  const bucket = resolveDocumentBucket(doc.storageBucket)
+  const etag = servedTag(doc, bucket, key)
+  const cacheHeaders = { 'Cache-Control': 'private, no-cache', ETag: etag }
+  if (ifNoneMatch?.split(',').some((tag) => tag.trim() === etag)) {
+    return new Response(null, { status: 304, headers: cacheHeaders })
+  }
+
   let body
   try {
-    const object = await s3Client.send(
-      new GetObjectCommand({
-        Bucket: resolveDocumentBucket(doc.storageBucket),
-        Key: key,
-      })
-    )
+    const object = await s3Client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
     body = object.Body
   } catch {
     throw new NotFoundError('File not available')
@@ -225,8 +238,7 @@ export async function streamPdfOf(doc: Document, served: () => Promise<unknown>)
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': contentDisposition('inline', filename),
-      // Private: these bytes are tenant data.
-      'Cache-Control': 'private, max-age=300',
+      ...cacheHeaders,
       'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': "frame-ancestors 'self'",
     },
