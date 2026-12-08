@@ -6,7 +6,7 @@ vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { render, screen, waitFor } from '@/test-utils'
 import { ADDRESS_VARIANTS, PROJECT_ID, fixtureAddressClient } from '@/app/dev/inbound-mail/fixtures'
-import type { InboundMailAddressClient } from '@/features/inbound-mail/lib/client'
+import type { InboundMailAddressClient } from '@/features/inbound-mail/address-value'
 import { MailAddressCard } from './mail-address-card'
 
 const ADDRESS = 'project+bauplatz-12-wohnbau-seestadt.k3x7q2m5p4ab@inbox.example.org'

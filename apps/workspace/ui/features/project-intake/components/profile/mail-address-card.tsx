@@ -4,8 +4,7 @@ import type { JSX } from 'react'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
-import { AddressValue, useActiveInboundMailAddress } from '@/features/inbound-mail/components/address-value'
-import type { InboundMailAddressClient } from '@/features/inbound-mail/lib/client'
+import { AddressValue, useActiveInboundMailAddress, type InboundMailAddressClient } from '@/features/inbound-mail/address-value'
 
 export function MailAddressCard({ projectId, client }: { projectId: string; client?: InboundMailAddressClient }): JSX.Element | null {
   const t = useTranslations(inboundMailCopy)

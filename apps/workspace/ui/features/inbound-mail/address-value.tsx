@@ -5,8 +5,10 @@ import { CopyableValue } from '@/components/ui/copyable-value'
 import { EmailAddress } from '@/components/ui/email-address'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { cn } from '@/lib/utils'
-import { type InboundMailAddressClient } from '../lib/client'
-import { useInboundMailAddress } from '../hooks/use-inbound-mail-address'
+import { type InboundMailAddressClient } from './lib/client'
+import { useInboundMailAddress } from './hooks/use-inbound-mail-address'
+
+export type { InboundMailAddressClient }
 
 export type AddressSurface = 'dialog' | 'never_used' | 'overview' | 'settings' | 'setup' | 'start_hint'
 
