@@ -2,6 +2,7 @@ import 'server-only'
 import { and, asc, eq } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
+import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { liveFolderAccess } from '@/lib/permits/live-access'
 import { servedFrom } from '@/lib/permits/repository'
@@ -40,6 +41,10 @@ export interface ExtractableDocument {
   fileName: string
   contentHash: string | null
   updatedAt: Date
+  status: string | null
+  documentType: string | null
+  tags: readonly string[]
+  pagesNotRead: number | null
 }
 
 export async function extractableDocuments(
@@ -53,10 +58,21 @@ export async function extractableDocuments(
       fileName: documents.filename,
       contentHash: documents.contentHash,
       updatedAt: documents.updatedAt,
+      status: documents.status,
+      documentType: documentSearchFacets.documentType,
+      tags: documentSearchFacets.tags,
+      pagesNotRead: documentSearchFacets.pagesNotRead,
     })
     .from(documents)
+    .leftJoin(
+      documentSearchFacets,
+      and(
+        eq(documentSearchFacets.documentId, documents.id),
+        eq(documentSearchFacets.organizationId, organizationId)
+      )
+    )
     .where(await extractableWhere(organizationId, projectId, collectionName))
     .orderBy(asc(documents.filename), asc(documents.id))
     .limit(MAX_EXTRACTABLE_DOCUMENTS)
-  return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt) }))
+  return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt), tags: row.tags ?? [] }))
 }

@@ -158,6 +158,7 @@ export const QUESTION_AREA: Need = {
   unit: 'm²',
   why: 'Die Fläche entscheidet bei Gebäuden mit bis zu vier Geschoßen mit, ob Gebäudeklasse 2 oder 3 gilt.',
   foundIn: ['Einreichplan (Plankopf)', 'Baubeschreibung'],
+  sourceDocuments: ['titleBlock', 'buildingDescription'],
   decisive: true,
   state: 'open',
 }

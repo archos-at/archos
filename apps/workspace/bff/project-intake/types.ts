@@ -134,6 +134,38 @@ export const needOptionSchema = z.object({
 })
 export type NeedOption = z.infer<typeof needOptionSchema>
 
+export const SOURCE_DOCUMENT_KINDS = [
+  'titleBlock',
+  'siteLayout',
+  'submissionSiteLayout',
+  'floorLayout',
+  'section',
+  'elevation',
+  'buildingDescription',
+  'permit',
+  'landRegister',
+  'zoning',
+  'developmentPlan',
+  'energyCertificate',
+  'fireSafety',
+  'structural',
+  'hazardZonePlan',
+  'contaminatedSites',
+  'noise',
+  'heritageList',
+] as const
+export type SourceDocumentKind = (typeof SOURCE_DOCUMENT_KINDS)[number]
+
+export const UNREADABLE_REASONS = ['failed', 'partial'] as const
+export type UnreadableReason = (typeof UNREADABLE_REASONS)[number]
+export const MAX_UNREADABLE_SOURCES = 3
+
+export const unreadableSourceSchema = z.object({
+  fileName: z.string().min(1).max(500),
+  reason: z.enum(UNREADABLE_REASONS),
+})
+export type UnreadableSource = z.infer<typeof unreadableSourceSchema>
+
 export const needSchema = z.object({
   key,
   baseKey: key,
@@ -144,6 +176,8 @@ export const needSchema = z.object({
   unit: z.string().max(20).optional(),
   why: z.string().max(1000).optional(),
   foundIn: z.array(z.string().min(1).max(100)).max(20),
+  sourceDocuments: z.array(z.enum(SOURCE_DOCUMENT_KINDS)).max(20).optional(),
+  unreadable: z.array(unreadableSourceSchema).max(MAX_UNREADABLE_SOURCES).optional(),
   decisive: z.boolean(),
   state: z.enum(NEED_STATES),
 })
