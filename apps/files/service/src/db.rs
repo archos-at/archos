@@ -1,8 +1,9 @@
 use crate::domain::{Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Home, HomeUsage, Org, Outcome, PageText};
+use crate::spend::{Spending, Spent};
 use crate::understanding::PageRead;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Json;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgPool, Postgres, Transaction};
 use std::time::Duration;
 
 const SCHEMA: &str = "files";
@@ -127,6 +128,56 @@ impl Db {
     pub async fn erase(&self, id: FileId) -> Result<(), DbError> {
         let erased = "DELETE FROM files.file f WHERE f.id = $1 AND f.gone AND NOT EXISTS (SELECT FROM files.document d WHERE d.file = f.id)";
         sqlx::query(erased).bind(id).execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn files(&self, org: &Org, ids: &[FileId]) -> Result<Vec<File>, DbError> {
+        let found = sqlx::query_as::<_, File>("SELECT * FROM files.file WHERE id = ANY($1) AND org = $2 AND NOT gone");
+        Ok(found.bind(ids).bind(org).fetch_all(&self.pool).await?)
+    }
+
+    pub async fn still_stored(&self, id: FileId) -> Result<bool, DbError> {
+        Ok(sqlx::query_scalar("SELECT EXISTS (SELECT FROM files.file WHERE id = $1 AND NOT gone)").bind(id).fetch_one(&self.pool).await?)
+    }
+
+    pub async fn name_of(&self, id: FileId) -> Result<Option<String>, DbError> {
+        let named = sqlx::query_scalar("SELECT name FROM files.document WHERE file = $1 AND NOT gone ORDER BY created, id LIMIT 1");
+        Ok(named.bind(id).fetch_optional(&self.pool).await?)
+    }
+
+    pub async fn making_a_form_of(&self, id: FileId) -> Result<Transaction<'static, Postgres>, DbError> {
+        let mut alone = self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('form:' || $1::text, 0))").bind(id).execute(&mut *alone).await?;
+        Ok(alone)
+    }
+
+    pub async fn spend(&self, org: &Org, document: DocumentId, spending: &Spending) -> Result<(), DbError> {
+        sqlx::query(
+            "INSERT INTO files.spent (org, document, role, requested, model, generation, input_tokens, cached_tokens, output_tokens, cost_usd, own_key)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        )
+        .bind(org)
+        .bind(document)
+        .bind(spending.role)
+        .bind(&spending.requested)
+        .bind(&spending.model)
+        .bind(&spending.generation)
+        .bind(spending.input_tokens)
+        .bind(spending.cached_tokens)
+        .bind(spending.output_tokens)
+        .bind(spending.cost_usd)
+        .bind(spending.own_key)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn unbooked(&self, most: i64) -> Result<Vec<Spent>, DbError> {
+        Ok(sqlx::query_as::<_, Spent>("SELECT * FROM files.spent ORDER BY id LIMIT $1").bind(most).fetch_all(&self.pool).await?)
+    }
+
+    pub async fn booked(&self, ids: &[i64]) -> Result<(), DbError> {
+        sqlx::query("DELETE FROM files.spent WHERE id = ANY($1)").bind(ids).execute(&self.pool).await?;
         Ok(())
     }
 

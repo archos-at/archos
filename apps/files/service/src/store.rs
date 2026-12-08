@@ -4,8 +4,9 @@ use futures::{Stream, StreamExt};
 use object_store::aws::AmazonS3Builder;
 use object_store::buffered::BufWriter;
 use object_store::path::Path;
-use object_store::{ObjectStore, ObjectStoreExt, RetryConfig};
+use object_store::{GetOptions, GetRange, ObjectStore, ObjectStoreExt, RetryConfig};
 use sha2::{Digest as _, Sha256};
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
@@ -91,6 +92,24 @@ impl Store {
 
     pub async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
         Ok(self.objects.get(&Path::from(key)).await?.into_stream())
+    }
+
+    pub async fn part(&self, key: &str, bytes: Range<u64>) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
+        let wanted = GetOptions { range: Some(GetRange::Bounded(bytes)), ..GetOptions::default() };
+        Ok(self.objects.get_opts(&Path::from(key), wanted).await?.into_stream())
+    }
+
+    pub async fn size(&self, key: &str) -> Result<Option<u64>, StoreError> {
+        match self.objects.head(&Path::from(key)).await {
+            Ok(found) => Ok(Some(found.size)),
+            Err(object_store::Error::NotFound { .. }) => Ok(None),
+            Err(other) => Err(other.into()),
+        }
+    }
+
+    pub async fn put(&self, key: &str, bytes: Vec<u8>) -> Result<(), StoreError> {
+        self.objects.put(&Path::from(key), bytes.into()).await?;
+        Ok(())
     }
 
     pub async fn copy(&self, from: &str, to: &str) -> Result<(), StoreError> {
