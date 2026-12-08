@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC
+from datetime import datetime
+
+from agent import oib_sync
+from agent.common import file_documents
+from agent.common.file_documents import Declared
+from agent.common.file_documents import Document
+from agent.common.file_documents import FileDocumentsError
+from agent.common.file_documents import FileDocumentsUnreachableError
+
+
+@dataclass(frozen=True)
+class StoredBytes:
+    organization_id: str
+    home: str
+    content: bytes
+    media: str
+
+
+class FakeFileService:
+    def __init__(self) -> None:
+        self.files: dict[str, StoredBytes] = {}
+        self.documents: dict[str, Document] = {}
+        self.declarations: list[tuple[str, str, Declared]] = []
+        self.forgotten_documents: list[str] = []
+        self.forgotten_files: list[str] = []
+        self.down = False
+        self.refused_names: set[str] = set()
+        self.learned: list[Document] = []
+        self.learned_is_written = True
+
+    def _answer(self) -> None:
+        if self.down:
+            raise FileDocumentsUnreachableError("the file service gave no answer (ConnectError)")
+
+    def store_file(self, organization_id: str, file_id: str, home: str, content: bytes, *, media: str) -> None:
+        self._answer()
+        self.files.setdefault(file_id, StoredBytes(organization_id, home, content, media))
+
+    def declare(self, organization_id: str, document_id: str, declared: Declared) -> Document:
+        self._answer()
+        assert declared.file in self.files, "a document is declared for a stored file"
+        if declared.name in self.refused_names:
+            raise FileDocumentsError("the file service refused the call (422)", status=422, code="refused")
+        before = self.documents.get(document_id)
+        document = Document(
+            **declared.model_dump(),
+            id=document_id,
+            revision=(before.revision if before else 0) + 1,
+            searchable_passages=0,
+            changed=datetime.now(UTC),
+            state="queued",
+        )
+        self.documents[document_id] = document
+        self.declarations.append((organization_id, document_id, declared))
+        return document
+
+    def document(self, organization_id: str, document_id: str) -> Document | None:
+        self._answer()
+        return self.documents.get(document_id)
+
+    def forget_document(self, organization_id: str, document_id: str) -> None:
+        self._answer()
+        self.forgotten_documents.append(document_id)
+        self.documents.pop(document_id, None)
+
+    def forget_file(self, organization_id: str, file_id: str) -> None:
+        self._answer()
+        self.forgotten_files.append(file_id)
+        self.files.pop(file_id, None)
+
+    def apply_learned(self, document: Document) -> None:
+        if not self.learned_is_written:
+            raise RuntimeError("the metadata store is down")
+        self.learned.append(document)
+
+    @property
+    def declared_names(self) -> list[str]:
+        return [declared.name for _organization, _document, declared in self.declarations]
+
+    def settle(self, state: str = "searchable") -> None:
+        for document_id, document in self.documents.items():
+            if document.state in ("queued", "reading", "waiting"):
+                self.documents[document_id] = document.model_copy(
+                    update={"state": state, "revision": document.revision + 1}
+                )
+
+
+def install(monkeypatch) -> FakeFileService:
+    service = FakeFileService()
+    for call in ("store_file", "declare", "document", "forget_document", "forget_file"):
+        monkeypatch.setattr(file_documents, call, getattr(service, call))
+    monkeypatch.setattr(oib_sync, "_apply_learned", service.apply_learned)
+    return service

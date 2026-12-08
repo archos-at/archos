@@ -29,7 +29,6 @@ from ..corpus_upload import extract_zip_pdfs
 from ..corpus_upload import is_zip_upload
 from ..corpus_upload import sanitize_pdf_name
 from ..corpus_upload import squats_a_text_name
-from ..jobs.ingest_dispatch import enqueue_only
 from ..models.knowledge_mark import CorpusReingestResponse
 from ..models.knowledge_mark import OibReingestRequest
 from ..models.requests import OibDocumentDeleteResponse
@@ -87,7 +86,7 @@ def _run_ingestion():
 
     from ..jobs.corpus_payloads import mark_corpus_chunks
 
-    return sync(enqueue=enqueue_only, mark_chunks=mark_corpus_chunks)
+    return sync(mark_chunks=mark_corpus_chunks)
 
 
 def _compute_status():
@@ -99,7 +98,7 @@ def _compute_status():
 def _store_upload(name: str, content: bytes, doc_class: str | None) -> None:
     from agent import oib_sync
 
-    oib_sync.store_and_request(name, content, doc_class, enqueue=enqueue_only)
+    oib_sync.store_and_request(name, content, doc_class)
 
 
 def _queue_reingest(names: list[str], marks: dict | None = None) -> tuple[list[str], list[str]]:
@@ -111,9 +110,15 @@ def _queue_reingest(names: list[str], marks: dict | None = None) -> tuple[list[s
         if not oib_sync.mark_for_reingest(name, (marks or {}).get(name)):
             unknown.append(name)
             continue
-        oib_sync.request_ingestion(name, enqueue=enqueue_only)
+        oib_sync.request_ingestion(name)
         queued.append(name)
     return queued, unknown
+
+
+def _set_on_row(setter, name: str, value: str | None) -> bool:
+    from agent import oib_sync
+
+    return setter(oib_sync.COLLECTION_NAME, name, value, document_id=oib_sync.row_key(name))
 
 
 def _remove_document(name: str) -> bool:
@@ -365,7 +370,6 @@ async def update_oib_doc_class(
     request: UpdateDocClassRequest,
     _: None = Depends(_require_admin_token),
 ) -> dict[str, str]:
-    from agent import oib_sync
     from agent.knowledge.factory import set_document_doc_class
     from agent.knowledge.factory import set_document_doc_class_suggestion
 
@@ -378,7 +382,7 @@ async def update_oib_doc_class(
         )
 
     try:
-        updated = await asyncio.to_thread(set_document_doc_class, oib_sync.COLLECTION_NAME, name, doc_class)
+        updated = await asyncio.to_thread(_set_on_row, set_document_doc_class, name, doc_class)
     except Exception as e:
         logger.exception("OIB doc_class update failed for %s", name)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)) from e
@@ -389,7 +393,7 @@ async def update_oib_doc_class(
             detail=f"No summary found for '{name}' in the base corpus",
         )
     try:
-        await asyncio.to_thread(set_document_doc_class_suggestion, oib_sync.COLLECTION_NAME, name, None)
+        await asyncio.to_thread(_set_on_row, set_document_doc_class_suggestion, name, None)
     except Exception:  # noqa: BLE001 — the class is set; a stale offer is cosmetic
         logger.warning("Could not clear the Dokumentart suggestion for %s", name)
     return {"file_name": name, "doc_class": doc_class}
@@ -407,14 +411,13 @@ async def update_oib_display_title(
     request: UpdateDisplayTitleRequest,
     _: None = Depends(_require_admin_token),
 ) -> dict[str, str | None]:
-    from agent import oib_sync
     from agent.knowledge.factory import set_document_display_title
 
     name = Path(file_name).name
     new_title = (request.display_title or "").strip() or None
 
     try:
-        updated = await asyncio.to_thread(set_document_display_title, oib_sync.COLLECTION_NAME, name, new_title)
+        updated = await asyncio.to_thread(_set_on_row, set_document_display_title, name, new_title)
     except Exception as e:
         logger.exception("OIB display_title update failed for %s", name)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)) from e

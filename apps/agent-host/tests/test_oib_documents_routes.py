@@ -4,43 +4,29 @@ import os
 import tarfile
 import tempfile
 import zipfile
-from datetime import UTC
-from datetime import datetime
 from pathlib import Path
-from unittest.mock import create_autospec
 
 import pytest
-from agent_testing import orchestrator_fake
-from agent_testing.orchestrator_fake import take_run
-from agent_testing.orchestrator_fake import waiting_runs
 from fastapi import APIRouter
 from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 from sqlalchemy import delete
-from sqlalchemy import text
 
 from agent import corpus_store
 from agent import oib_sync
-from agent.knowledge import ingest_status_store
-from agent.knowledge.base import PreparedIngestJob
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.factory import configure_summary_db
 from agent.knowledge.factory import register_summary
-from agent.knowledge.schema import FileProgress
-from agent.knowledge.schema import FileStatus
-from agent.knowledge.schema import IngestionJobStatus
-from agent.knowledge.schema import JobState
-from agent_host.jobs import ingest_dispatch
-from agent_host.routes import oib as oib_routes
 from agent_host.routes.oib import add_oib_routes
+from tests.file_service_fakes import install as install_file_service
 
 _COLLECTION = "base_corpus"
 
 
-def _job_done(name: str, sha256: str, chunk_format_version: int) -> bool:
+def _job_done(name: str, sha256: str, corpus_round: int) -> bool:
     corpus_store.begin_job(name)
-    return corpus_store.mark_ingested(name, sha256, chunk_format_version)
+    return corpus_store.mark_ingested(name, sha256, corpus_round)
 
 
 @pytest.fixture
@@ -93,10 +79,6 @@ def bucket(monkeypatch, tmp_path):
     monkeypatch.setattr(corpus_store, "_download_object", fake.download_object)
     with corpus_store._transaction() as conn:
         conn.execute(delete(corpus_store._files))
-    ingest_status_store.get("never-existed")  # creates the status table
-    with DocumentMetadataStore._get_or_create_sync_engine(ingest_status_store._db_url()).begin() as conn:
-        conn.execute(text("DELETE FROM ingest_jobs"))
-    orchestrator_fake.install_for(monkeypatch)
     return fake
 
 
@@ -105,48 +87,22 @@ def cache_dir(tmp_path):
     return tmp_path / "cache"
 
 
-class _FakeIngestor:
-    supports_durable_jobs = True
-    backend_name = "fake"
+@pytest.fixture
+def service(monkeypatch):
+    return install_file_service(monkeypatch)
 
+
+class _FakeCatalog:
     def __init__(self):
-        self.prepared: list[PreparedIngestJob] = []
-        self.deleted: list[str] = []
+        self.deleted: list[tuple[str, str]] = []
         self.indexed: set[str] = set()
-
-    @property
-    def names(self) -> list[str]:
-        return [job.config["original_filenames"][0] for job in self.prepared]
 
     def get_collection(self, _collection):
         return object()
 
-    def prepare_job(self, file_paths, collection_name, config=None, job_id=None):
-        config = dict(config or {})
-        status = IngestionJobStatus(
-            job_id=job_id,
-            status=JobState.PENDING,
-            submitted_at=datetime.now(UTC).replace(tzinfo=None),
-            total_files=len(file_paths),
-            collection_name=collection_name,
-            backend=self.backend_name,
-            file_details=[
-                FileProgress(file_id=f"{job_id}-{i}", file_name=name, status=FileStatus.UPLOADING)
-                for i, name in enumerate(config["original_filenames"])
-            ],
-        )
-        ingest_status_store.put(status)
-        prepared = PreparedIngestJob(job_id, status, list(file_paths), collection_name, config)
-        self.prepared.append(prepared)
-        return prepared
-
-    def upload_file(self, *_args, **_kwargs):
-        raise AssertionError("a route must queue an ingestion, never run one")
-
-    submit_job = submit_prepared = run_prepared = upload_file
-
-    def delete_file(self, name, _collection):
-        self.deleted.append(name)
+    def delete_document(self, document_id, name, _collection, *, permanent):
+        assert permanent, "a corpus document leaves no trash copy"
+        self.deleted.append((document_id, name))
         self.indexed.discard(name)
         return True
 
@@ -155,15 +111,15 @@ class _FakeIngestor:
 
 
 @pytest.fixture
-def ingestor(monkeypatch, bucket):
+def catalog(monkeypatch, bucket):
     monkeypatch.setattr(oib_sync, "COLLECTION_NAME", _COLLECTION)
-    fake = _FakeIngestor()
-    monkeypatch.setattr(oib_sync, "_get_oib_ingestor", lambda: fake)
+    fake = _FakeCatalog()
+    monkeypatch.setattr(oib_sync, "corpus_catalog", lambda: fake)
     return fake
 
 
 @pytest.fixture
-def app(summary_db, bucket, ingestor):
+def app(summary_db, bucket, catalog, service):
     app = FastAPI()
     router = APIRouter()
     add_oib_routes(router)
@@ -180,7 +136,7 @@ def _pdf_bytes(marker: bytes = b"%PDF-1.4 fake") -> bytes:
 
 
 @pytest.mark.asyncio
-async def test_upload_explicit_doc_class_persists(app, ingestor, bucket, cache_dir):
+async def test_upload_explicit_doc_class_persists(app, service, bucket, cache_dir):
     async with _client(app) as client:
         res = await client.post(
             "/v1/admin/oib/documents",
@@ -197,13 +153,17 @@ async def test_upload_explicit_doc_class_persists(app, ingestor, bucket, cache_d
     assert bucket.objects == {"base-corpus/plan.pdf": _pdf_bytes()}
     assert corpus_store.get_file("plan.pdf") is not None
     assert (cache_dir / "plan.pdf").is_file()
-    assert ingestor.names == ["plan.pdf"]
-    assert ingestor.prepared[0].config["doc_class"] == "oib_guide"
-    assert len(waiting_runs()) == 1
+    organization, document_id, declared = service.declarations[0]
+    assert (organization, document_id) == (oib_sync.PLATFORM_ORGANIZATION, oib_sync.document_id("plan.pdf"))
+    assert (declared.scope, declared.name, declared.wanted) == (_COLLECTION, "plan.pdf", "searchable")
+    assert declared.reading.facts.doc_class == "oib_guide"
+    stored = service.files[declared.file]
+    assert (stored.organization_id, stored.home, stored.content) == ("platform", "base_corpus", _pdf_bytes())
+    assert len(service.declarations) == 1
 
 
 @pytest.mark.asyncio
-async def test_upload_without_doc_class_uses_guess(app, ingestor):
+async def test_upload_without_doc_class_uses_guess(app, service):
     from agent.common.norm_registry import guess_doc_class
 
     name = "oib-rl_2_brandschutz.pdf"
@@ -217,11 +177,11 @@ async def test_upload_without_doc_class_uses_guess(app, ingestor):
 
     assert res.status_code == 200
     assert res.json()["doc_class"] == expected
-    assert ingestor.prepared[0].config["doc_class"] == expected
+    assert service.declarations[0][2].reading.facts.doc_class == expected
 
 
 @pytest.mark.asyncio
-async def test_upload_invalid_doc_class_400(app, bucket, ingestor):
+async def test_upload_invalid_doc_class_400(app, bucket, service):
     async with _client(app) as client:
         res = await client.post(
             "/v1/admin/oib/documents",
@@ -232,7 +192,7 @@ async def test_upload_invalid_doc_class_400(app, bucket, ingestor):
     assert res.status_code == 400
     assert bucket.objects == {}
     assert corpus_store.get_file("plan.pdf") is None
-    assert ingestor.prepared == []
+    assert service.declarations == []
 
 
 def _build_zip(members: dict[str, bytes]) -> bytes:
@@ -244,7 +204,7 @@ def _build_zip(members: dict[str, bytes]) -> bytes:
 
 
 @pytest.mark.asyncio
-async def test_zip_happy_path_and_skips(app, ingestor, bucket):
+async def test_zip_happy_path_and_skips(app, service, bucket):
     content = _build_zip(
         {
             "a.pdf": _pdf_bytes(),
@@ -271,8 +231,7 @@ async def test_zip_happy_path_and_skips(app, ingestor, bucket):
     assert rejected[0]["file_name"] == "notes.txt"
     assert set(bucket.objects) == {"base-corpus/a.pdf", "base-corpus/b.pdf"}
     assert set(corpus_store.list_files()) == {"a.pdf", "b.pdf"}
-    assert sorted(ingestor.names) == ["a.pdf", "b.pdf"]
-    assert len(waiting_runs()) == 2
+    assert sorted(service.declared_names) == ["a.pdf", "b.pdf"]
 
 
 @pytest.mark.asyncio
@@ -300,7 +259,7 @@ async def _upload(app, name: str, content: bytes, content_type: str):
 
 
 @pytest.mark.asyncio
-async def test_a_name_the_corpus_keeps_takes_the_same_bytes_and_no_others(app, bucket, ingestor):
+async def test_a_name_the_corpus_keeps_takes_the_same_bytes_and_no_others(app, bucket):
     reviewed = _pdf_bytes(b"%PDF-1.4 the text a reviewer read")
     assert (await _upload(app, "oib-rl-2.pdf", reviewed, "application/pdf")).status_code == 200
 
@@ -408,7 +367,7 @@ async def test_a_zip_member_two_readers_would_name_differently_is_kept_under_no_
 
 
 @pytest.mark.asyncio
-async def test_upload_the_store_refuses_is_an_error_and_queues_no_ingestion(app, bucket, ingestor, cache_dir):
+async def test_upload_the_store_refuses_is_an_error_and_declares_nothing(app, bucket, service, cache_dir):
     bucket.refuse_uploads = True
 
     async with _client(app) as client:
@@ -418,14 +377,13 @@ async def test_upload_the_store_refuses_is_an_error_and_queues_no_ingestion(app,
 
     assert res.status_code == 500
     assert "refused" in res.json()["detail"]
-    assert ingestor.prepared == []
-    assert len(waiting_runs()) == 0
+    assert service.declarations == [] and service.files == {}
     assert corpus_store.get_file("plan.pdf") is None
     assert not (cache_dir / "plan.pdf").exists()
 
 
 @pytest.mark.asyncio
-async def test_a_zip_member_the_store_refuses_is_rejected_and_the_others_go_on(app, bucket, ingestor):
+async def test_a_zip_member_the_store_refuses_is_rejected_and_the_others_go_on(app, bucket, service):
     bucket.refuse_names = {"bad.pdf"}
     content = _build_zip({"good.pdf": _pdf_bytes(), "bad.pdf": _pdf_bytes()})
 
@@ -436,19 +394,12 @@ async def test_a_zip_member_the_store_refuses_is_rejected_and_the_others_go_on(a
     body = res.json()
     assert body["accepted"] == 1 and body["rejected"] == 1
     assert {m["file_name"]: m["status"] for m in body["members"]} == {"good.pdf": "pending", "bad.pdf": "rejected"}
-    assert ingestor.names == ["good.pdf"]
+    assert service.declared_names == ["good.pdf"]
 
 
 @pytest.mark.asyncio
-async def test_a_zip_member_the_queue_refuses_is_rejected_and_the_others_go_on(app, bucket, ingestor, monkeypatch):
-    real = ingest_dispatch.enqueue_only
-
-    def enqueue(prepared):
-        if prepared.config["original_filenames"] == ["bad.pdf"]:
-            raise ingest_dispatch.QueueUnavailable("could not queue it")
-        return real(prepared)
-
-    monkeypatch.setattr(oib_routes, "enqueue_only", create_autospec(real, side_effect=enqueue))
+async def test_a_zip_member_the_file_service_refuses_is_rejected_and_the_others_go_on(app, bucket, service):
+    service.refused_names = {"bad.pdf"}
     content = _build_zip({"good.pdf": _pdf_bytes(), "bad.pdf": _pdf_bytes()})
 
     async with _client(app) as client:
@@ -457,26 +408,23 @@ async def test_a_zip_member_the_queue_refuses_is_rejected_and_the_others_go_on(a
     assert res.status_code == 200
     body = res.json()
     assert {m["file_name"]: m["status"] for m in body["members"]} == {"good.pdf": "pending", "bad.pdf": "rejected"}
-    assert len(waiting_runs()) == 1
+    assert service.declared_names == ["good.pdf"]
 
 
 @pytest.mark.asyncio
-async def test_an_upload_queues_the_ingestion_of_the_file_it_stored(app, ingestor):
+async def test_an_upload_declares_the_file_it_stored(app, service):
     async with _client(app) as client:
         await client.post("/v1/admin/oib/documents", files={"file": ("plan.pdf", _pdf_bytes(), "application/pdf")})
 
-    assert ingestor.names == ["plan.pdf"]
-    run = take_run()
-    assert run is not None and run.input.job_id == ingestor.prepared[0].job_id
+    row = corpus_store.get_file("plan.pdf")
+    declared = service.documents[oib_sync.document_id("plan.pdf")]
+    assert declared.file == oib_sync.file_id(row) and declared.round == oib_sync.round_of(row)
+    assert service.files[declared.file].content == _pdf_bytes()
 
 
 @pytest.mark.asyncio
-async def test_an_upload_hatchet_cannot_take_is_an_error_not_an_in_process_ingestion(
-    app, bucket, ingestor, monkeypatch
-):
-    from agent.knowledge import ingest_workflow
-
-    ingest_workflow.ingest_workflow().refuse_with = ConnectionError("engine down")
+async def test_an_upload_the_file_service_cannot_take_is_an_error_and_the_next_sync_declares_it(app, bucket, service):
+    service.down = True
 
     async with _client(app) as client:
         res = await client.post(
@@ -484,14 +432,17 @@ async def test_an_upload_hatchet_cannot_take_is_an_error_not_an_in_process_inges
         )
 
     assert res.status_code == 500
-    assert "ConnectionError" in res.json()["detail"]
+    assert "no answer" in res.json()["detail"]
     assert corpus_store.get_file("plan.pdf") is not None
     assert bucket.objects == {"base-corpus/plan.pdf": _pdf_bytes()}
-    assert len(waiting_runs()) == 0
+    assert service.declarations == []
+    service.down = False
+    assert oib_sync.sync().enqueued == 1
+    assert service.declared_names == ["plan.pdf"]
 
 
 @pytest.mark.asyncio
-async def test_the_same_bytes_uploaded_twice_are_one_job(app, ingestor):
+async def test_the_same_bytes_uploaded_twice_are_one_declaration(app, service):
     async with _client(app) as client:
         for _ in range(2):
             res = await client.post(
@@ -499,8 +450,7 @@ async def test_the_same_bytes_uploaded_twice_are_one_job(app, ingestor):
             )
             assert res.status_code == 200
 
-    assert len(waiting_runs()) == 1
-    assert len(ingestor.prepared) == 1
+    assert service.declared_names == ["plan.pdf"]
 
 
 @pytest.mark.asyncio
@@ -598,7 +548,7 @@ async def test_patch_display_title_missing_row_404(app):
 
 
 @pytest.mark.asyncio
-async def test_delete_removes_chunks_row_object_and_cached_copy(app, bucket, ingestor, cache_dir):
+async def test_delete_removes_chunks_row_object_and_cached_copy(app, bucket, catalog, cache_dir):
     corpus_store.put("custom.pdf", _pdf_bytes())
     register_summary(_COLLECTION, "custom.pdf", "summary")
 
@@ -607,27 +557,41 @@ async def test_delete_removes_chunks_row_object_and_cached_copy(app, bucket, ing
 
     assert res.status_code == 200
     assert res.json() == {"success": True, "file_name": "custom.pdf"}
-    assert ingestor.deleted == ["custom.pdf"]
+    assert catalog.deleted == [(oib_sync.document_id("custom.pdf"), "custom.pdf")]
     assert bucket.objects == {}
     assert corpus_store.get_file("custom.pdf") is None
     assert not (cache_dir / "custom.pdf").exists()
 
 
 @pytest.mark.asyncio
-async def test_delete_cancels_the_ingestion_that_is_still_queued(app, ingestor):
+async def test_delete_makes_the_file_service_forget_the_document_and_its_file(app, service):
     async with _client(app) as client:
         await client.post("/v1/admin/oib/documents", files={"file": ("plan.pdf", _pdf_bytes(), "application/pdf")})
-        assert len(waiting_runs()) == 1
+        stored = oib_sync.file_id(corpus_store.get_file("plan.pdf"))
 
         res = await client.delete("/v1/admin/oib/documents/plan.pdf")
 
     assert res.status_code == 200
-    assert len(waiting_runs()) == 0
-    assert ingest_status_store.get(ingestor.prepared[0].job_id) is None
+    assert service.forgotten_documents == [oib_sync.document_id("plan.pdf")]
+    assert service.forgotten_files == [stored]
+    assert service.documents == {} and service.files == {}
 
 
 @pytest.mark.asyncio
-async def test_delete_reaches_a_document_another_replica_uploaded(app, bucket, ingestor, cache_dir):
+async def test_a_delete_the_file_service_cannot_take_is_a_500_and_the_document_stays(app, service, bucket):
+    corpus_store.put("custom.pdf", _pdf_bytes())
+    service.down = True
+
+    async with _client(app) as client:
+        res = await client.delete("/v1/admin/oib/documents/custom.pdf")
+
+    assert res.status_code == 500
+    assert corpus_store.get_file("custom.pdf") is not None
+    assert bucket.objects == {"base-corpus/custom.pdf": _pdf_bytes()}
+
+
+@pytest.mark.asyncio
+async def test_delete_reaches_a_document_another_replica_uploaded(app, bucket, cache_dir):
     corpus_store.put("elsewhere.pdf", _pdf_bytes())
     (cache_dir / "elsewhere.pdf").unlink()  # this replica never held it
 
@@ -639,14 +603,14 @@ async def test_delete_reaches_a_document_another_replica_uploaded(app, bucket, i
 
 
 @pytest.mark.asyncio
-async def test_delete_clears_chunks_the_corpus_no_longer_lists(app, ingestor):
-    ingestor.indexed.add("leftover.pdf")
+async def test_delete_clears_chunks_the_corpus_no_longer_lists(app, catalog):
+    catalog.indexed.add("leftover.pdf")
 
     async with _client(app) as client:
         res = await client.delete("/v1/admin/oib/documents/leftover.pdf")
 
     assert res.status_code == 200
-    assert ingestor.deleted == ["leftover.pdf"]
+    assert catalog.deleted == [(oib_sync.document_id("leftover.pdf"), "leftover.pdf")]
 
 
 @pytest.mark.asyncio
@@ -672,9 +636,7 @@ async def test_a_deleted_document_can_be_uploaded_again(app, bucket):
 
 
 @pytest.mark.asyncio
-async def test_a_store_that_cannot_delete_the_object_is_a_500_and_the_document_is_out_of_the_corpus(
-    app, monkeypatch, ingestor
-):
+async def test_a_store_that_cannot_delete_the_object_is_a_500_and_the_document_is_out_of_the_corpus(app, monkeypatch):
     corpus_store.put("custom.pdf", _pdf_bytes())
 
     def refuse(_name):
@@ -720,10 +682,10 @@ async def test_a_manual_sync_that_breaks_is_a_500(app, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_reingest_queues_only_the_named_documents(app, ingestor):
+async def test_reingest_queues_only_the_named_documents(app, service):
     for name in ("a.pdf", "b.pdf", "c.pdf"):
         corpus_store.put(name, _pdf_bytes())
-        _job_done(name, corpus_store.get_file(name).sha256, oib_sync.CHUNK_FORMAT_VERSION)
+        _job_done(name, corpus_store.get_file(name).sha256, oib_sync.CORPUS_ROUND)
 
     async with _client(app) as client:
         response = await client.post("/v1/admin/oib/reingest", json={"file_names": ["a.pdf", "c.pdf"]})
@@ -733,14 +695,13 @@ async def test_reingest_queues_only_the_named_documents(app, ingestor):
     assert body["status"] == "pending"
     assert sorted(body["queued"]) == ["a.pdf", "c.pdf"]
     assert body["unknown"] == []
-    assert sorted(ingestor.names) == ["a.pdf", "c.pdf"], "b.pdf was not selected and must not be touched"
-    assert len(waiting_runs()) == 2
+    assert sorted(service.declared_names) == ["a.pdf", "c.pdf"], "b.pdf was not selected and must not be touched"
     assert corpus_store.get_file("a.pdf").ingested_sha256 is None
     assert corpus_store.get_file("b.pdf").ingested_sha256 is not None
 
 
 @pytest.mark.asyncio
-async def test_reingest_records_the_country_and_edition_the_platform_sent(app, ingestor):
+async def test_reingest_records_the_country_and_edition_the_platform_sent(app, service):
     corpus_store.put("a.pdf", _pdf_bytes())
     marks = {"a.pdf": {"country_id": "DE", "edition_id": "edition:baybo-2025"}}
 
@@ -755,25 +716,26 @@ async def test_reingest_records_the_country_and_edition_the_platform_sent(app, i
     assert corpus_store.get_mark("a.pdf") == corpus_store.FileMark(
         country_id="DE", edition_id="edition:baybo-2025", released=True
     )
+    facts = service.declarations[0][2].reading.facts
+    assert (facts.country, facts.edition, facts.released) == ("DE", "edition:baybo-2025", True)
     assert refused.status_code == 422
 
 
 @pytest.mark.asyncio
-async def test_reingesting_twice_while_the_first_job_waits_is_still_one_job(app, ingestor):
+async def test_reingesting_twice_while_the_first_reading_waits_is_still_one_declaration(app, service):
     corpus_store.put("a.pdf", _pdf_bytes())
-    _job_done("a.pdf", corpus_store.get_file("a.pdf").sha256, oib_sync.CHUNK_FORMAT_VERSION)
+    _job_done("a.pdf", corpus_store.get_file("a.pdf").sha256, oib_sync.CORPUS_ROUND)
 
     async with _client(app) as client:
         for _ in range(2):
             response = await client.post("/v1/admin/oib/reingest", json={"file_names": ["a.pdf"]})
             assert response.status_code == 200
 
-    assert len(waiting_runs()) == 1
-    assert ingestor.names == ["a.pdf"]
+    assert service.declared_names == ["a.pdf"]
 
 
 @pytest.mark.asyncio
-async def test_reingest_reports_unknown_names_instead_of_failing_the_request(app, ingestor):
+async def test_reingest_reports_unknown_names_instead_of_failing_the_request(app):
     corpus_store.put("a.pdf", _pdf_bytes())
 
     async with _client(app) as client:
@@ -786,13 +748,13 @@ async def test_reingest_reports_unknown_names_instead_of_failing_the_request(app
 
 
 @pytest.mark.asyncio
-async def test_reingest_of_nothing_known_is_a_noop_not_a_pending_job(app, ingestor):
+async def test_reingest_of_nothing_known_is_a_noop_not_a_pending_job(app, service):
     async with _client(app) as client:
         response = await client.post("/v1/admin/oib/reingest", json={"file_names": ["ghost.pdf"]})
 
     assert response.status_code == 200
     assert response.json()["status"] == "noop"
-    assert ingestor.prepared == []
+    assert service.declarations == []
 
 
 @pytest.mark.asyncio

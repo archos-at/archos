@@ -220,7 +220,6 @@ async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_r
     assert response.status_code == 200, "a BFF still on the old name during a rollout reaches the corpus row too"
     withdrawn = corpus_store.FileMark(country_id="AT", edition_id="edition:rl2", released=False)
     assert marks["OIB-RL_2.pdf"] == withdrawn
-    assert withdrawn.job_config() == {"country_id": "AT", "knowledge_edition_id": "edition:rl2", "released": False}
 
 
 @pytest.mark.parametrize("missing", ["chunks", "collection"])

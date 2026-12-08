@@ -68,7 +68,7 @@ def test_the_corpus_sync_leaves_the_switches_to_the_adapter(monkeypatch):
     seen = {}
     monkeypatch.setattr(oib_sync, "get_ingestor", lambda backend, config=None: seen.update(config or {}))
 
-    oib_sync._get_oib_ingestor()
+    oib_sync.corpus_catalog()
 
     assert not {"extract_tables", "extract_images", "extract_charts"} & seen.keys()
 

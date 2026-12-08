@@ -3,13 +3,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from agent_testing import orchestrator_fake
 from sqlalchemy import delete
-from sqlalchemy import text
 
 from agent import corpus_store
-from agent.knowledge import ingest_status_store
-from agent.knowledge.document_metadata_store import DocumentMetadataStore
 
 
 class FakeBucket:
@@ -50,8 +46,4 @@ def install(monkeypatch, tmp_path: Path) -> FakeBucket:
     monkeypatch.setattr(corpus_store, "_download_object", bucket.download_object)
     with corpus_store._transaction() as conn:
         conn.execute(delete(corpus_store._files))
-    ingest_status_store.get("never-existed")
-    with DocumentMetadataStore._get_or_create_sync_engine(ingest_status_store._db_url()).begin() as conn:
-        conn.execute(text("DELETE FROM ingest_jobs"))
-    orchestrator_fake.install_for(monkeypatch)
     return bucket

@@ -66,12 +66,8 @@ class FileRow:
     size_bytes: int
     ingested_sha256: str | None = None
     chunk_format_version: int | None = None
-    failed_job_id: str | None = None
     mark_generation: int = 0
     job_mark_generation: int | None = None
-
-    def job_carries_the_mark(self) -> bool:
-        return self.job_mark_generation == self.mark_generation
 
     def needs_ingestion(self, chunk_format_version: int) -> bool:
         return self.ingested_sha256 != self.sha256 or self.chunk_format_version != chunk_format_version
@@ -147,7 +143,6 @@ def _row_from(record) -> FileRow:
         size_bytes=int(record.size_bytes),
         ingested_sha256=record.ingested_sha256,
         chunk_format_version=None if record.chunk_format_version is None else int(record.chunk_format_version),
-        failed_job_id=record.failed_job_id,
         mark_generation=int(record.mark_generation),
         job_mark_generation=None if record.job_mark_generation is None else int(record.job_mark_generation),
     )
@@ -190,13 +185,6 @@ class FileMark:
     @classmethod
     def of(cls, record) -> FileMark:
         return cls(country_id=record.country_id, edition_id=record.edition_id, released=record.released)
-
-    def job_config(self) -> dict[str, str | bool]:
-        fields = {"country_id": self.country_id, "knowledge_edition_id": self.edition_id}
-        config: dict[str, str | bool] = {key: value for key, value in fields.items() if value}
-        if self.released is not None:
-            config["released"] = self.released
-        return config
 
 
 def set_mark(name: str, mark: FileMark) -> None:
@@ -272,21 +260,21 @@ def mark_ingested(name: str, sha256: str, chunk_format_version: int) -> bool:
                 _files.c.sha256 == sha256,
                 _files.c.job_mark_generation == _files.c.mark_generation,
             )
-            .values(ingested_sha256=sha256, chunk_format_version=chunk_format_version, failed_job_id=None)
+            .values(ingested_sha256=sha256, chunk_format_version=chunk_format_version)
         )
     return result.rowcount == 1
 
 
-def mark_failed(name: str, sha256: str, job_id: str) -> bool:
+def read_again(name: str | None = None) -> None:
+    statement = update(_files).values(mark_generation=_files.c.mark_generation + 1)
+    if name is not None:
+        statement = statement.where(_files.c.file_name == name)
     with _transaction() as conn:
-        result = conn.execute(
-            update(_files).where(_files.c.file_name == name, _files.c.sha256 == sha256).values(failed_job_id=job_id)
-        )
-    return result.rowcount == 1
+        conn.execute(statement)
 
 
 def forget_ingested(name: str | None = None) -> None:
-    statement = update(_files).values(ingested_sha256=None, chunk_format_version=None, failed_job_id=None)
+    statement = update(_files).values(ingested_sha256=None, chunk_format_version=None)
     if name is not None:
         statement = statement.where(_files.c.file_name == name)
     with _transaction() as conn:
@@ -419,40 +407,3 @@ def remove(name: str) -> None:
     _delete_file_row(name)
     _delete_object(name)
     (cache_dir() / name).unlink(missing_ok=True)
-
-
-_KEY_PREFIX = "base-corpus/"
-
-
-class CorpusObjectDownload:
-    __slots__ = ("sha256", "storage_key")
-
-    def __init__(self, storage_key: str, sha256: str) -> None:
-        if not storage_key.startswith(_KEY_PREFIX) or ".." in storage_key:
-            raise CorpusStoreError("not a corpus object key")
-        self.storage_key = storage_key
-        self.sha256 = sha256
-
-    def __repr__(self) -> str:
-        return f"<corpus object download {self.storage_key}>"
-
-    def to_payload(self) -> dict[str, str]:
-        return {"storage_key": self.storage_key, "sha256": self.sha256}
-
-    @classmethod
-    def from_payload(cls, data: dict) -> CorpusObjectDownload:
-        return cls(str(data["storage_key"]), str(data["sha256"]))
-
-    def __call__(self) -> str:
-        fd, name = tempfile.mkstemp(suffix=".pdf")
-        os.close(fd)
-        path = Path(name)
-        try:
-            with path.open("wb") as out:
-                _download_object(self.storage_key, out)
-            if sha256_file(path) != self.sha256:
-                raise CorpusStoreError(f"{self.storage_key} does not match the hash the job was made for")
-        except BaseException:
-            path.unlink(missing_ok=True)
-            raise
-        return name

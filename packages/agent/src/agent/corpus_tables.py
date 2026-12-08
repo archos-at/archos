@@ -25,7 +25,6 @@ files = Table(
     Column("uploaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("ingested_sha256", Text, nullable=True),
     Column("chunk_format_version", Integer, nullable=True),
-    Column("failed_job_id", Text, nullable=True),
     Column("mark_generation", Integer, nullable=False, server_default="0"),
     Column("job_mark_generation", Integer, nullable=True),
 )

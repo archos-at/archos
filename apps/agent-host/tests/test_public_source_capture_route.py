@@ -183,7 +183,7 @@ def kept(monkeypatch):
         sha = calls["existing"].get(name)
         return None if sha is None else corpus_store.FileRow(name, f"base-corpus/{name}", sha, 1)
 
-    def store_and_request(name, data, doc_class=None, *, enqueue):
+    def store_and_request(name, data, doc_class=None):
         calls["stored"].append((name, data))
         return True
 

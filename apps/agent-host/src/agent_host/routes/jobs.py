@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from nat.builder.workflow_builder import WorkflowBuilder
     from nat.front_ends.fastapi.fastapi_front_end_plugin_worker import FastApiFrontEndPluginWorker
 
-from ..jobs.ingest_dispatch import enqueue_only
 from .internal_auth import _require_internal_token
 from .job_event_cleanup import run_event_cleanup
 from .job_models import AgentListResponse
@@ -277,7 +276,7 @@ def _add_housekeeping_routes(app: FastAPI, job_store, db_url: str, expiry_second
 
         _require_internal_token(request)
         moved = await asyncio.to_thread(move_legacy_corpus_scope)
-        result = await asyncio.to_thread(oib_sync.sync, enqueue=enqueue_only, mark_chunks=mark_corpus_chunks)
+        result = await asyncio.to_thread(oib_sync.sync, mark_chunks=mark_corpus_chunks)
         return {
             "scope_moved": moved,
             "enqueued": result.enqueued,
