@@ -1,4 +1,4 @@
-import { countryOf, parseAddress, postcodeAndPlace, type ParsedAddress } from './parse'
+import { countryOf, parseAddress, postcodeAndPlace, type ParsedAddress, type PostalPart } from './parse'
 
 export interface Reading {
   street: string
@@ -15,7 +15,7 @@ const MAX_READINGS = 4
 
 function commaReading(segments: readonly string[]): Reading | null {
   let statedCountry: string | null = null
-  let postal: ReturnType<typeof postcodeAndPlace> = null
+  let postal: PostalPart | null = null
   let street: string | null = null
   const loose: string[] = []
   for (const segment of segments) {
@@ -24,7 +24,7 @@ function commaReading(segments: readonly string[]): Reading | null {
       statedCountry = country
       continue
     }
-    const postcode = postal ? null : postcodeAndPlace(segment)
+    const postcode: PostalPart | null = postal ? null : postcodeAndPlace(segment)
     if (postcode) postal = postcode
     else if (!street && LETTER.test(segment)) street = segment
     else loose.push(segment)

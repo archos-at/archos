@@ -40,7 +40,7 @@ export function rankAddresses(rows: readonly RegisterRow[], reading: Reading, li
   return byScore(
     rows,
     (row) => [
-      flag(row.streetKey === prefix),
+      flag(streetKey(row.streetName) === prefix),
       flag(row.houseKey === house),
       flag(inPlace(row.placeKeys, places)),
       flag(row.postcode === reading.postcode),
