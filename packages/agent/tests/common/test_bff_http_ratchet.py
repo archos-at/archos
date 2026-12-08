@@ -27,6 +27,7 @@ ALLOWED: dict[str, dict[str, int]] = {
     },
     "token_header": {
         "packages/agent/src/agent/common/file_documents.py": 1,
+        "packages/agent/src/agent/common/file_service.py": 1,
         "packages/agent/src/agent/common/llm_credentials.py": 1,
         "packages/agent/src/agent/common/reasoning_settings.py": 1,
         "packages/agent/src/agent/corpus_store.py": 1,

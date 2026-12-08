@@ -13644,8 +13644,6 @@
 "tests/knowledge_layer_tests/test_document_revisions_store.py::TestTheSuggestion::test_the_decoder_keeps_only_the_six_keys": 0.001,
 "tests/knowledge_layer_tests/test_document_revisions_store.py::TestTheSuggestion::test_the_raw_batch_getter_returns_the_stored_json": 0.039,
 "tests/knowledge_layer_tests/test_document_revisions_store.py::TestThroughTheFactory::test_the_seams_round_trip_and_the_available_documents_carry_the_facts": 0.052,
-"tests/knowledge_layer_tests/test_enrichment_after_write.py::test_a_failed_dossier_does_not_fail_the_write": 0.105,
-"tests/knowledge_layer_tests/test_enrichment_after_write.py::test_the_chunks_are_written_before_the_tags_answer_and_the_tags_reach_the_points": 0.146,
 "tests/knowledge_layer_tests/test_estate_action_rows.py::TestGrep::test_a_capped_scan_is_incomplete": 0.012,
 "tests/knowledge_layer_tests/test_estate_action_rows.py::TestGrep::test_a_literal_search_names_its_place_mode_and_denominator": 0.012,
 "tests/knowledge_layer_tests/test_estate_action_rows.py::TestGrep::test_a_path_that_names_no_place_names_no_folder": 0.012,
