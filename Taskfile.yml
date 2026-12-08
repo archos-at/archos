@@ -2,7 +2,7 @@ version: '3'
 
 vars:
   UI: apps/workspace
-  APM_VERSION: 0.28.0
+  APM_VERSION: 0.40.0
   # Two setup scripts read this line with awk: keep it one `NAME: value` line.
   AGENT_BROWSER_VERSION: 0.43.0
   WEBSITE: apps/website
