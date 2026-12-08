@@ -2,7 +2,7 @@ import 'server-only'
 import type { ZodType } from 'zod'
 import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { runBimExtractJob, runOfficeRenditionJob } from '@/lib/documents/extraction-jobs'
+import { runBimExtractJob } from '@/lib/documents/model-extraction-job'
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
 import { runPurgeBinnedChunksSlice, runRestoreFolderSlice } from '@/lib/projects/folder-bin-jobs'
@@ -43,7 +43,6 @@ import {
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
   mailImportPayloadSchema,
-  officeRenditionPayloadSchema,
   agentWakePayloadSchema,
   agentWakeStopPayloadSchema,
   placementReingestPayloadSchema,
@@ -154,7 +153,6 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   purge_binned_chunks: systemSliceHandler(purgeBinnedChunksPayloadSchema, runPurgeBinnedChunksSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
-  office_rendition: systemHandler(officeRenditionPayloadSchema, runOfficeRenditionJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),

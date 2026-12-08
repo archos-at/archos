@@ -19,7 +19,6 @@ export const BFF_JOB_KINDS = [
   'remove_copied_items',
   'purge_binned_chunks',
   'bim_extract',
-  'office_rendition',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
@@ -152,40 +151,13 @@ export const purgeBinnedChunksPayloadSchema = z.object({
 })
 export type PurgeBinnedChunksPayload = z.infer<typeof purgeBinnedChunksPayloadSchema>
 
-const documentWorkPayloadSchema = z.object({
+export const bimExtractPayloadSchema = z.object({
   projectId: z.string().nullable(),
   documentId: z.string().min(1),
   filename: z.string().min(1),
-  storageKey: z.string().min(1),
-  storageBucket: z.string().nullable(),
-  collectionName: z.string().min(1),
-  folderPath: z.string().nullable().optional(),
-  versionId: z.string().nullable().optional(),
-  priority: z.enum(['interactive', 'bulk']).optional(),
+  fileId: z.string().min(1),
 })
-
-export const bimExtractPayloadSchema = documentWorkPayloadSchema
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
-
-export const officeRenditionPayloadSchema = documentWorkPayloadSchema.extend({
-  fileName: z.string().min(1),
-  provenance: z
-    .object({
-      authored_by: z.literal('agent'),
-      approved_by: z.string().nullable(),
-      approved_at: z.string().nullable(),
-      producer: z.string().nullable(),
-    })
-    .nullable()
-    .optional(),
-  revisionOf: z.string().nullable().optional(),
-  revisionOfId: z.string().uuid().nullable().optional(),
-  fassungOf: z.string().nullable().optional(),
-  documentType: z.string().nullable().optional(),
-  mailThread: z.unknown().optional(),
-  mailOrigin: z.unknown().optional(),
-})
-export type OfficeRenditionPayload = z.infer<typeof officeRenditionPayloadSchema>
 
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),

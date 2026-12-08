@@ -5,6 +5,16 @@ of each fix. For the pipeline drawn as diagrams, with what each stage costs and
 what fails a file, start at
 [`architecture/ingestion-pipeline.md`](../architecture/ingestion-pipeline.md).
 
+**Since 2026-12-08 the file service (`apps/files`) reads every file kind**, and the
+web app only declares a document (`declareDocuments`, `apps/workspace/bff/files/declaration.ts`)
+and hears its state back (`POST /api/internal/files/changed`). The steps below that
+name `dispatchDocument`, `/v1/ingest`, the `office_rendition` job or
+`document-exists` describe the Python reader and the BFF code it needed, both
+replaced: the web app queues no office conversion (the service reads Word,
+presentation and spreadsheet files itself), and the service, which owns the index,
+needs no question about a document's existence. An IFC model is still extracted by
+the `bim_extract` job, after which its digest is declared.
+
 ---
 
 ## Overview

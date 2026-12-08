@@ -12,14 +12,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/repository/quarantine-and-retry.ts#listQuarantinedDocuments':
     "The reviewers' queue: held rows are what it lists, and `listQuarantineQueue` authorizes each row with `mayReviewQuarantine`.",
 
-  'lib/documents/repository/ingest-state.ts#listStuckProcessingDocuments':
-    'Sweep: re-dispatches rows left at `processing`, which are held by definition. Returns ids to a worker, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listStalePendingDocuments':
-    'Sweep: reads dispatched ingests back from the backend (`reconcileStalePending`) and writes their status. The rows go to a worker, never to a person.',
-  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts':
-    'Analytics: the attempt count and upload batch of rows a status read just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
-  'lib/documents/repository/ingest-state.ts#listSettleableDocumentsForIngestJobs':
-    "The settle push: the in-flight rows of jobs the worker says ended, held by definition, each reconciled in its own organization. Nothing to a person; the route answers a count.",
   'lib/documents/repository/quarantine-and-retry.ts#listFailedDocumentPageInOrg':
     'Sweep: the failed-ingestion rescan re-dispatches each id through `reingestDocument`. Ids only, to a job.',
   'lib/session-documents/repository.ts#listSessionDocumentsForCleanup':
@@ -91,6 +83,10 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
+    'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
+    'The digest file of the model of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. An id to a service, nothing to a person.',
   'lib/bim/model-bounds.ts#boundsRead|bimModels':
     "Whether a model's element boxes are stored, for the model of a document `placeMarkViews`, the BCF import or export read for this person, or the view backfill's sweep. A flag, no fact.",
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
@@ -291,13 +287,34 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:ingest'],
     why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
   },
-  'lib/documents/ingest-dispatch.ts#dispatchIngest': { makes: ['internal:ingest'], why: "The dispatch reads the row it sends: whose spend, which rules." },
-  'lib/documents/document-dispatch.ts#dispatchDocument': { makes: ['internal:ingest'], why: 'The one funnel every ingest passes reads its row.' },
-  'lib/documents/extraction-jobs.ts#jobStillOwnsRow': { makes: ['internal:ingest'], why: 'A background job asks whether the row is still its own.' },
-  'lib/documents/ingest-recovery.ts#redispatchStuckDocument': { makes: ['internal:ingest'], why: 'The sweep re-dispatches a stuck row.' },
+  'lib/documents/model-extraction-job.ts#runBimExtractJob': { makes: ['internal:ingest'], why: 'The model job reads the row whose IFC it extracts (no person).' },
+  'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
+    makes: ['internal:ingest'],
+    why: 'Analytics: the attempt count and upload batch of rows the file service just settled, for `document_ingest_finished`. Ids and numbers into an event, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listDeclarableDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The declaration to the file service reads every row it declares, quarantined ones included, to say how each is screened. Facts to a service, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listStuckExtractions': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: model extractions whose job was lost, held by definition while they run. Ids to a job, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#listUnsettledDocuments': {
+    makes: ['internal:ingest'],
+    why: 'Sweep: rows still in flight are asked of the file service again, held by definition. Rows to a worker, nothing to a person.',
+  },
+  'lib/documents/repository/ingest-state.ts#organizationsOfDocuments': {
+    makes: ['internal:ingest'],
+    why: 'The file service push names documents, not organizations: which organization each belongs to, so each is reconciled in its own. Ids only.',
+  },
+  'lib/documents/repository/reconcile.ts#applyFilesState': {
+    makes: ['internal:ingest'],
+    why: 'Writes the state the file service reports onto its row, held ones included, under a row lock and the revision guard. Nothing to a person.',
+  },
   'lib/documents/reindex.ts#runReindexSlice': {
     makes: ['internal:ingest'],
-    why: 'A reindex re-dispatches every row of the project; `dispatchDocument` leaves a quarantine where it is.',
+    why: 'A reindex declares every row of the project again; it skips a quarantined row and one still in flight.',
   },
   'lib/documents/lifecycle.ts#recordUploadedVersion': {
     makes: ['internal:just-written'],

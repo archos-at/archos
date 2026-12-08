@@ -1,5 +1,12 @@
 # Documents stuck at `pending` after a bulk upload
 
+**Since 2026-12-08 this is history.** The file service reads every document and pushes
+each state it reaches to `POST /api/internal/files/changed`; the web app asks it
+(`files.states`, at most 200 ids per call, `apps/workspace/bff/files/states.ts`) for the
+rows a push did not settle, and the stale-pending sweep declares again what the service
+does not know (`reconcileStalePending`, `apps/workspace/bff/documents/stale-pending.ts`).
+The incident below, and its queries, are about the Python reader it replaced.
+
 **Symptom.** One upload batch of more than 200 documents shows every document as
 `pending` for days, although `ingest-worker` is healthy. In the app database each
 row has `ingest_attempts = 1`, an empty `ingest_failure_category`, and an
@@ -10,8 +17,8 @@ holds nothing for them, and the batch has `sealed_at` set and `completed_at` emp
 in one call, and `POST /v1/documents/status/batch` refuses more than 200 ids with
 a 422. The BFF read the refusal as an unreachable backend and left every row
 alone, on every read and every sweep. The jobs themselves had run, and a finished
-job's queue row is deleted, so the queue looked empty. The fix sends the ids in
-calls of at most 200 (`apps/workspace/bff/documents/status-batch.ts`). See the
+job's queue row is deleted, so the queue looked empty. The fix sent the ids in
+calls of at most 200. See the
 [gotchas entry](../contributing/gotchas.md) for how it was found.
 
 The sweep re-ingests nothing: it reads each row's outcome back from what the backend
@@ -75,7 +82,7 @@ That is not what the 2026-10 incident got. The backend's job lookup answered a j
 retention as `failed` with `Job ID not found` instead of unknown, so the reconciler never reached
 the listing or the lost-job rule: all 528 rows of the two batches became `failed: Job ID not found`,
 304 of them indexed. The lookup now answers unknown, and a read heals such a row to `completed`
-when its file is indexed (`isForgottenJobFailure` in `bff/documents/lost-job.ts`). Count what is left:
+when its file was indexed. Count what is left:
 
 ```sql
 SELECT count(*) FROM documents

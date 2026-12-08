@@ -9,10 +9,8 @@ const takenRow = vi.fn<() => Promise<BffJobRow>>()
 const runReindexSlice = vi.fn()
 const runReingestFailedSlice = vi.fn()
 const runBimExtractJob = vi.fn()
-const runOfficeRenditionJob = vi.fn()
-vi.mock('@/lib/documents/extraction-jobs', () => ({
+vi.mock('@/lib/documents/model-extraction-job', () => ({
   runBimExtractJob: (...args: unknown[]) => runBimExtractJob(...args),
-  runOfficeRenditionJob: (...args: unknown[]) => runOfficeRenditionJob(...args),
 }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: (...args: unknown[]) => runReingestFailedSlice(...args),
@@ -85,7 +83,6 @@ beforeEach(() => {
   runReindexSlice.mockReset()
   runReingestFailedSlice.mockReset()
   runBimExtractJob.mockReset()
-  runOfficeRenditionJob.mockReset()
   runRestoreFolderSlice.mockReset()
   runPurgeBinnedChunksSlice.mockReset()
   runAgentWake.mockReset()
@@ -305,9 +302,7 @@ describe('runHandler', () => {
       projectId: 'proj-1',
       documentId: 'doc-1',
       filename: 'haus.ifc',
-      storageKey: 'org/org-1/project/proj-1/doc/doc-1/haus.ifc',
-      storageBucket: null,
-      collectionName: 'proj_abc',
+      fileId: 'file-1',
     }
 
     it('runs bim_extract in the lane’s organization and answers done, with no session', async () => {
@@ -322,22 +317,6 @@ describe('runHandler', () => {
       expect(outcome.done).toBe(true)
       expect(runBimExtractJob).toHaveBeenCalledWith('org-1', expect.objectContaining(document), { last: false })
       expect(seenScope!).toMatchObject({ kind: 'tenant', organizationId: 'org-1' })
-      expect(runOfficeRenditionJob).not.toHaveBeenCalled()
-    })
-
-    it('runs office_rendition with the row’s own file name', async () => {
-      takenRow.mockResolvedValue(
-        row({ kind: 'office_rendition', payload: { ...document, filename: 'a.docx', fileName: 'a.docx' } })
-      )
-
-      const outcome = await runJobSlice()
-
-      expect(outcome.done).toBe(true)
-      expect(runOfficeRenditionJob).toHaveBeenCalledWith(
-        'org-1',
-        expect.objectContaining({ fileName: 'a.docx' }),
-        { last: false }
-      )
     })
 
     it('tells a handler when the attempt it runs is the last one the queue gives', async () => {

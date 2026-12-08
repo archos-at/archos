@@ -8,10 +8,7 @@ vi.mock('@/lib/auth/pinned-session', () => ({
   resolvePinnedRequesterSession: vi.fn(),
   resolvePinnedRequesterSessionStrict: vi.fn(),
 }))
-vi.mock('@/lib/documents/extraction-jobs', () => ({
-  runBimExtractJob: vi.fn(),
-  runOfficeRenditionJob: vi.fn(),
-}))
+vi.mock('@/lib/documents/model-extraction-job', () => ({ runBimExtractJob: vi.fn() }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: vi.fn(),
 }))

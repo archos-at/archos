@@ -1505,7 +1505,8 @@ Repository: `lib/conversations/restricted-use-repository.ts`; proven in
 
 Permitting memory (`docs/design/permitting-memory.md`): what a Bescheid or
 Nachforderung demanded, read once at ingest by the platform summary model and
-written only through `POST /api/internal/permit-records`, replaced per
+written only by `storePermitRecord` (since 2026-12-08 from the file service's push,
+`storePermitRecordOf` in `apps/workspace/bff/files/learned.ts`), replaced per
 document. Both tables are secured on `organization_id` and cascade with their
 document and project. Columns are listed in the design doc; the ones that
 carry access:
@@ -2099,7 +2100,7 @@ claim queues ([the audit, "After production's cutover"](../audit/hatchet-use-202
 Under the claim queue, one row was one job a `bff-jobs` replica
 claimed and ran (project reindex, failed-ingestion rescan, the sort of a shelf's root
 `root_sort`, ADR-0121; and, one step each,
-IFC extraction `bim_extract` and office conversion `office_rendition`; the
+IFC extraction `bim_extract`; the
 retired research report filing `file_research_report` has no handler any more). The claim is SQL in
 `apps/workspace/workers/job-queue.js` until ADR-0150 removed it, in the order
 ADR-0076 proved for ingestion: the lane with the fewest live claims, then the
