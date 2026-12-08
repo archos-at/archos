@@ -7,7 +7,7 @@ import pypdfium2.raw as pdfium_c
 import pytest
 from knowledge_layer import view_image as view
 from knowledge_layer import view_regions
-from knowledge_layer.ingest import vision_credentials
+from knowledge_layer import vision_credentials
 from knowledge_layer.view_image import ViewLimits
 from knowledge_layer.view_regions import parse_region
 from knowledge_layer.view_regions import region_render_args

@@ -2,12 +2,9 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
-from typing import Literal
 
 from pydantic import BaseModel
 from pydantic import Field
-from pydantic import SerializerFunctionWrapHandler
-from pydantic import model_serializer
 from pydantic import model_validator
 
 
@@ -100,14 +97,6 @@ class RetrievalResult(BaseModel):
     error_message: str | None = Field(default=None, description="Error details if retrieval failed.")
 
 
-class JobState(StrEnum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-
 class FileStatus(StrEnum):
     UPLOADING = "uploading"
     INGESTING = "ingesting"
@@ -138,49 +127,6 @@ class CollectionInfo(BaseModel):
     )
 
 
-class QuarantineReason(BaseModel):
-    kind: str = Field(..., min_length=1, description="`term`, or the detector that matched.")
-    term: str | None = Field(None, description="The office's term, as it wrote it; only for `kind == 'term'`.")
-    count: int = Field(..., ge=0, description="How often it was found.")
-    pages: list[int] = Field(default_factory=list, description="The pages it was found on, ascending, capped.")
-    pages_truncated: bool = Field(False, description="`pages` is not every page it was found on.")
-    sample: str | None = Field(None, description="A detector's MASKED sample; never the value.")
-
-    @model_serializer(mode="wrap")
-    def _compact(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data = handler(self)
-        for key in ("term", "sample"):
-            if data.get(key) is None:
-                data.pop(key, None)
-        if not data.get("pages_truncated"):
-            data.pop("pages_truncated", None)
-        return data
-
-
-class QuarantineVerdict(BaseModel):
-    reasons: list[QuarantineReason] = Field(default_factory=list)
-    checked: Literal["full", "partial"] = Field(
-        ..., description="`partial` when some of the file's content went unscreened (pages without a text layer)."
-    )
-    omitted: int = Field(0, ge=0, description="Reasons found and not listed.")
-    after_transcription: bool = Field(
-        False,
-        description=(
-            "The match was in the vision model's transcript of the file's scanned pages: the vision model saw "
-            "those pages, and no later model call (summary, tags, embeddings) saw anything of the file."
-        ),
-    )
-
-    @model_serializer(mode="wrap")
-    def _compact(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data = handler(self)
-        if not data.get("omitted"):
-            data.pop("omitted", None)
-        if not data.get("after_transcription"):
-            data.pop("after_transcription", None)
-        return data
-
-
 class FileInfo(BaseModel):
     file_id: str = Field(..., description="Unique file identifier.")
     file_name: str = Field(..., description="Original filename.")
@@ -199,13 +145,6 @@ class FileInfo(BaseModel):
     ingested_at: datetime | None = Field(None, description="When ingestion completed.")
     expiration_date: datetime | None = Field(None, description="When the file will be auto-deleted.")
     error_message: str | None = Field(None, description="Error message if processing failed.")
-    quarantine: QuarantineVerdict | None = Field(
-        None,
-        description=(
-            "Why the upload screen held the file back (ADR-0086), when it did: the job's typed verdict "
-            "(ADR-0113). Read this, never the `quarantined:` text `error_message` still carries for older readers."
-        ),
-    )
     summary: str | None = Field(None, description="One-sentence summary of the document content, if generated.")
     tags: list[str] | None = Field(
         None,
@@ -294,127 +233,6 @@ class FileInfo(BaseModel):
         default_factory=dict,
         description="File-specific metadata (e.g., page count, content types).",
     )
-
-
-class FileProgress(BaseModel):
-    file_id: str = Field(default="", description="Unique identifier for the file.")
-    file_name: str = Field(..., description="Name of the file being processed.")
-    status: FileStatus = Field(default=FileStatus.UPLOADING, description="Current processing status.")
-    progress_percent: float = Field(0.0, ge=0.0, le=100.0, description="Processing progress (0-100).")
-    error_message: str | None = Field(default=None, description="Error message if processing failed.")
-    chunks_created: int = Field(0, ge=0, description="Number of chunks created from this file.")
-    pages_failed: int = Field(
-        0,
-        ge=0,
-        description="PDF pages that could not be read and are missing from the index (below the failure threshold).",
-    )
-    metadata: dict[str, Any] = Field(
-        default_factory=dict,
-        description=(
-            "Extraction counts for this file that the chunk count does not show, e.g. "
-            "`images_over_cap`: embedded images left unanalysed by MAX_IMAGES_PER_DOCUMENT; "
-            "`images_over_pixel_budget`: embedded images refused before decoding by "
-            "MAX_IMAGE_PIXELS; "
-            "`pages_transcribed`, `pages_transcription_failed`, `pages_over_ocr_cap`, "
-            "`pages_not_transcribed_no_vlm`: scanned or garbled PDF pages and what became of them; "
-            "`drawing_pages_over_cap`: drawing pages past MAX_RENDERED_PAGES; "
-            "`pages_read_without_layout`: PDF pages over PDF_PAGE_MAX_OBJECTS, whose text was "
-            "read without tables or line styles."
-        ),
-    )
-    screening: Literal["clean", "partial", "unchecked", "quarantined"] | None = Field(
-        default=None,
-        description=(
-            "What the upload screen made of this file, when the job carried screening rules "
-            "(null otherwise): `clean` (all its content was screened, nothing matched), "
-            "`partial` (its text layer was clean, but some pages go to OCR or drawing analysis "
-            "unscreened), `unchecked` (an image, or no local text at all), `quarantined` "
-            "(a match; the file FAILED and `quarantine` says why)."
-        ),
-    )
-    quarantine: QuarantineVerdict | None = Field(
-        default=None,
-        description=(
-            "Why the upload screen held the file back, set with `screening == 'quarantined'` and null otherwise "
-            "(ADR-0113). The typed verdict: reasons (kind, term, count, pages, pages_truncated, masked sample), "
-            "`checked`, and `omitted`. `error_message` still carries the same verdict as `quarantined:{json}` "
-            "for one release, for a BFF that predates this field; nothing new reads that string."
-        ),
-    )
-    failure_category: str | None = Field(
-        default=None,
-        description=(
-            "Why a FAILED file failed, as a machine category (`agent.knowledge.ingest_failures`): "
-            "`transient` (interrupted, timed out, a download or upstream call failed: reading it again "
-            "may work), `configuration` (the deployment lacks something, e.g. a vision model: reading it "
-            "again works once that is configured), `deterministic` (the bytes themselves: empty, "
-            "encrypted, unparseable, unreadable pages; the same reader fails the same way), "
-            "`quarantined` (not a failure: the content check held the file), or `unknown`. "
-            "Null while the file has not failed."
-        ),
-    )
-    failure_reason: str | None = Field(
-        default=None,
-        description=(
-            "What went wrong with a FAILED file, as one slug of the closed set "
-            "`agent.knowledge.ingest_failures.REASON_CATEGORIES` (e.g. `encrypted`, `no_content`, "
-            "`raw_binary_content`, `pdf_unparseable`, `timeout`, or a message prefix such as "
-            "`interrupted`); `unknown` when nothing recognised the failure. Never the message text. "
-            "Null while the file has not failed, and on jobs from before the field."
-        ),
-    )
-    retryable: bool | None = Field(
-        default=None,
-        description=(
-            "Whether reading the same bytes again with the same reader can succeed; follows "
-            "`failure_category` (false for `deterministic` and `quarantined`). Null while the file "
-            "has not failed."
-        ),
-    )
-
-
-class IngestionJobStatus(BaseModel):
-    job_id: str = Field(..., description="Unique identifier for this ingestion job.")
-    status: JobState = Field(default=JobState.PENDING, description="Overall job status.")
-    submitted_at: datetime = Field(..., description="When the job was submitted.")
-    started_at: datetime | None = Field(None, description="When processing started.")
-    completed_at: datetime | None = Field(None, description="When processing completed.")
-    total_files: int = Field(0, ge=0, description="Total number of files to process.")
-    processed_files: int = Field(0, ge=0, description="Number of files processed so far.")
-    file_details: list[FileProgress] = Field(
-        default_factory=list,
-        description="Detailed progress for each file.",
-    )
-    collection_name: str = Field(..., description="Target collection/index name.")
-    backend: str = Field(..., description="Ingestion backend used.")
-    error_message: str | None = Field(None, description="Error message if job failed.")
-    reader_version: str | None = Field(
-        None,
-        description=(
-            "The extraction logic that read the files (`knowledge_layer.ingest.INGEST_READER_VERSION`), "
-            "stamped when a worker starts the job. A file that failed "
-            "`deterministic` under one reader may read under a newer one. Null until the job runs."
-        ),
-    )
-
-    metadata: dict[str, Any] = Field(
-        default_factory=dict,
-        description="Backend-specific metadata. Contains db info for retrieval.",
-    )
-
-    @property
-    def progress_percent(self) -> float:
-        if self.total_files == 0:
-            return 0.0
-        return (self.processed_files / self.total_files) * 100.0
-
-    @property
-    def is_terminal(self) -> bool:
-        return self.status in (JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED)
-
-    @property
-    def is_success(self) -> bool:
-        return self.status == JobState.COMPLETED and self.processed_files > 0
 
 
 class AvailableDocument(BaseModel):

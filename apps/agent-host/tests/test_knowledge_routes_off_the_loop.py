@@ -14,8 +14,6 @@ from agent.knowledge.factory import set_active_ingestor
 from agent.knowledge.schema import CollectionInfo
 from agent.knowledge.schema import FileInfo
 from agent.knowledge.schema import FileStatus
-from agent.knowledge.schema import IngestionJobStatus
-from agent.knowledge.schema import JobState
 from agent_host.routes import document_edits as edits_module
 from agent_host.routes import documents as documents_module
 from agent_host.routes.collections import add_collection_routes
@@ -59,18 +57,6 @@ class _RecordingIngestor:
         self._record(f"delete_documents(by_id_only={by_id_only})")
         names = [name for _document_id, name in documents]
         return {"successful": names, "failed": [], "total_deleted": len(names)}
-
-    def get_job_status(self, job_id):
-        self._record("get_job_status")
-        if job_id == "unknown":
-            return None
-        return IngestionJobStatus(
-            job_id=job_id,
-            status=JobState.COMPLETED,
-            submitted_at=datetime(2026, 1, 1),
-            collection_name="proj_a",
-            backend="test",
-        )
 
     def get_document_visual_details(self, collection_name, file_name):
         self._record("get_document_visual_details")
@@ -127,8 +113,6 @@ async def test_the_ingestor_is_never_called_on_the_event_loop(client, ingestor, 
     async with client as http:
         listed = await http.get("/v1/collections/proj_a/documents")
         deleted = await http.request("DELETE", "/v1/collections/proj_a/documents", json={"file_ids": ["plan.pdf"]})
-        status = await http.get("/v1/documents/job-1/status")
-        batch = await http.post("/v1/documents/status/batch", json={"job_ids": ["job-1", "unknown"]})
         details = await http.get("/v1/collections/proj_a/documents/plan.pdf/visual-details")
         created = await http.post("/v1/collections", json={"name": "proj_b"})
         fetched = await http.get("/v1/collections/proj_b")
@@ -141,9 +125,6 @@ async def test_the_ingestor_is_never_called_on_the_event_loop(client, ingestor, 
         "total_deleted": 1,
         "message": "Successfully deleted 1 file(s)",
     }
-    assert status.json()["job_id"] == "job-1"
-    assert batch.json()["statuses"]["job-1"]["status"] == "completed"
-    assert batch.json()["statuses"]["unknown"] is None
     assert details.json() == {"details": [{"page": 1, "description": "Grundriss"}]}
     assert created.status_code == 201 and fetched.json()["name"] == "proj_b"
     assert dropped.json() == {"success": True, "collection": "proj_b"}
@@ -155,7 +136,6 @@ async def test_the_ingestor_is_never_called_on_the_event_loop(client, ingestor, 
         "delete_collection",
         "list_files",
         "delete_files",
-        "get_job_status",
         "get_document_visual_details",
     }, "a fake method was never reached; the routes are not wired to it"
     assert _on_the_loop(ingestor.calls) == [], "these ingestor calls blocked the event loop"

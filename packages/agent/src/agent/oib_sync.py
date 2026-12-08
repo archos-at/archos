@@ -99,7 +99,7 @@ def _collection_is_empty(catalog) -> bool:
 
 
 def corpus_catalog():
-    from knowledge_layer.ingest import LlamaIndexIngestor  # noqa: F401
+    from knowledge_layer.catalog import KnowledgeCatalog  # noqa: F401
 
     return get_ingestor("llamaindex")
 

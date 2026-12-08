@@ -84,8 +84,8 @@ Two failure modes make the naive fix worse than the gap:
    catalog fact an org can withhold, which is what ADR-0038 §3 created
    `project:documents:write` for.
 
-5. **Agent-authored documents are never ingested.** No `/v1/ingest` dispatch,
-   so no chunks ever exist. Self-citation becomes **unrepresentable rather than
+5. **Agent-authored documents are never ingested.** Nothing declares them to the file
+   service, so no passages ever exist. Self-citation becomes **unrepresentable rather than
    filtered** — which matters because the retrieval path's documented posture
    is fail-*open*: `rag-system-audit-2026-08.md` §9 records a filter that
    failed to translate, was logged at DEBUG, and *"produced a confident answer

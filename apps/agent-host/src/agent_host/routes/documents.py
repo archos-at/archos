@@ -1,20 +1,15 @@
 import asyncio
 import logging
-import os
-import tempfile
 from collections.abc import Callable
 from functools import partial
-from typing import TYPE_CHECKING
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi import Depends
-from fastapi import File
 from fastapi import HTTPException
 from fastapi import Request
 from fastapi import Response
-from fastapi import UploadFile
 
 from agent.knowledge import get_available_documents_async
 from agent.knowledge.base import BaseIngestor
@@ -22,7 +17,6 @@ from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import FileInfo
 
 from ..models.delete_requests import DeleteFilesRequest
-from ..models.requests import UploadResponse
 from .collections import _require_ingestor
 from .collections import require_collection
 from .document_edits import rewrite_folder_paths_route
@@ -34,21 +28,13 @@ from .document_edits import update_document_folder_path_route
 from .document_edits import update_document_tags_by_id_route
 from .document_edits import update_document_tags_route
 from .document_revisions import put_revision_route
-from .documents_jobs import _add_document_job_routes
-
-if TYPE_CHECKING:
-    from knowledge_layer.ingest import Held
 
 logger = logging.getLogger(__name__)
 
 READING_UNAVAILABLE_HEADER = "X-Reading-Unavailable"
 
 
-def _merge_summaries(
-    files: list[FileInfo],
-    summaries: list[AvailableDocument],
-    held_names: Callable[[], Held | None] | None = None,
-) -> list[FileInfo]:
+def _merge_summaries(files: list[FileInfo], summaries: list[AvailableDocument]) -> list[FileInfo]:
     if not summaries:
         return files
     doc_by_name = {doc.file_name: doc for doc in summaries}
@@ -86,8 +72,6 @@ def _merge_summaries(
             file.change_basis = doc.change_basis
         if file.revision_suggestion is None:
             file.revision_suggestion = _open_suggestion(doc, doc_by_name)
-    if held_names is not None:
-        _attach_derived_suggestions(files, summaries, held_names)
     return files
 
 
@@ -108,26 +92,14 @@ def _summary_index(summaries: list[AvailableDocument]) -> Callable[[FileInfo], A
     return summary_of
 
 
-def _attach_derived_suggestions(
-    files: list[FileInfo], summaries: list[AvailableDocument], held_names: Callable[[], Held | None]
-) -> None:
-    from knowledge_layer.ingest import derive_suggestions
+def _attach_derived_suggestions(files: list[FileInfo], summaries: list[AvailableDocument]) -> None:
+    from knowledge_layer.revision_suggestions import derive_suggestions
 
-    derived = derive_suggestions(summaries, held_names)
+    derived = derive_suggestions(summaries)
     for file in files:
         suggestion = derived.get(file.document_id or "") or derived.get(file.file_name)
         if suggestion is not None and file.revision_suggestion is None:
             file.revision_suggestion = suggestion
-
-
-def _held_names_of(collection_name: str) -> Callable[[], Held | None]:
-
-    def held() -> Held | None:
-        from knowledge_layer.ingest import held_documents
-
-        return held_documents(collection_name)
-
-    return held
 
 
 def _open_suggestion(doc: AvailableDocument, known: dict[str, AvailableDocument]) -> dict[str, Any] | None:
@@ -138,71 +110,6 @@ def _open_suggestion(doc: AvailableDocument, known: dict[str, AvailableDocument]
     if older is None or older.superseded_by or suggestion["of"] in (doc.supersedes or []):
         return None
     return {key: suggestion[key] for key in ("of", "confidence", "reason", "basis")}
-
-
-def _unlink_all(paths: list[str]) -> None:
-    for path in paths:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
-
-
-async def _spool_upload(file: UploadFile, temp_paths: list[str], original_filenames: list[str]) -> None:
-    original_filename = file.filename or "unknown"
-    original_filenames.append(original_filename)
-    suffix = f"_{original_filename}" if original_filename else ""
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        content = await file.read()
-        tmp.write(content)
-        temp_paths.append(tmp.name)
-        logger.debug(f"Saved uploaded file to {tmp.name}")
-
-
-async def upload_documents(
-    collection_name: str,
-    files: list[UploadFile] = File(..., description="Files to upload"),
-    ingestor: BaseIngestor = Depends(_require_ingestor),
-) -> UploadResponse:
-    if not files:
-        raise HTTPException(status_code=400, detail="No files provided")
-
-    await require_collection(ingestor, collection_name)
-
-    temp_paths = []
-    original_filenames = []
-    try:
-        for file in files:
-            await _spool_upload(file, temp_paths, original_filenames)
-
-        job_id = await asyncio.to_thread(
-            ingestor.submit_job,
-            temp_paths,
-            collection_name,
-            config={
-                "cleanup_files": True,
-                "original_filenames": original_filenames,
-            },
-        )
-
-        job_status = await asyncio.to_thread(ingestor.get_job_status, job_id)
-        file_ids = [fd.file_id for fd in job_status.file_details] if job_status else []
-
-        logger.info(f"Submitted ingestion job {job_id} for {len(files)} file(s)")
-
-        return UploadResponse(
-            job_id=job_id,
-            file_ids=file_ids,
-            message=f"Ingestion job submitted for {len(files)} file(s)",
-        )
-
-    except HTTPException:
-        _unlink_all(temp_paths)
-        raise
-    except Exception as e:
-        _unlink_all(temp_paths)
-        logger.error(f"Failed to upload documents: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 async def list_documents(
@@ -220,7 +127,8 @@ async def list_documents(
 
     try:
         summaries = await get_available_documents_async(collection_name)
-        await asyncio.to_thread(_merge_summaries, files, summaries, _held_names_of(collection_name))
+        await asyncio.to_thread(_merge_summaries, files, summaries)
+        await asyncio.to_thread(_attach_derived_suggestions, files, summaries)
     except Exception as e:
         logger.warning(f"Failed to merge summaries for {collection_name}: {e}")
         response.headers[READING_UNAVAILABLE_HEADER] = "1"
@@ -328,13 +236,6 @@ def _add_document_by_id_routes(router: APIRouter) -> None:
 
 
 def add_document_routes(router: APIRouter):
-    router.post(
-        "/v1/collections/{collection_name}/documents",
-        response_model=UploadResponse,
-        status_code=202,
-        tags=["documents"],
-        summary="Upload documents to a collection",
-    )(upload_documents)
     router.get(
         "/v1/collections/{collection_name}/documents",
         response_model=list[FileInfo],
@@ -378,4 +279,3 @@ def add_document_routes(router: APIRouter):
         tags=["documents"],
         summary="Delete files from a collection",
     )(delete_files)
-    _add_document_job_routes(router)

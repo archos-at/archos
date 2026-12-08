@@ -10,7 +10,6 @@ export interface BackendConfig {
   resources: ResourceSpec;
   maxActiveJobsPerOrg: number;
   maxQueuedJobsPerOrg: number;
-  ingestMaxWorkers: number;
   configFile: string;
   replicas: number;
   maxReplicas: number;
@@ -73,7 +72,6 @@ export function loadChatTier(
       resources: backendResources,
       maxActiveJobsPerOrg: num(cfg, "backendMaxActiveJobsPerOrg", 3),
       maxQueuedJobsPerOrg: num(cfg, "backendMaxQueuedJobsPerOrg", 50),
-      ingestMaxWorkers: num(cfg, "backendIngestMaxWorkers", 2),
       configFile: cfg.get("backendConfigFile") ?? "/app/configs/config_oib_openrouter.yml",
       replicas: backendReplicas,
       maxReplicas: backendMaxReplicas,

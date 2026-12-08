@@ -21,8 +21,8 @@ their own namespaces.
 | `aiq-agent` (the **`chat` role**, `PROCESS_ROLE=chat`: the chat socket, the only route a turn runs through, ADR-0082) | **StatefulSet** | N (default 2) | none (no PVC; ADR-0082 step A2) | Horizontally + PDB/spread — §6.4; with `chatAffinity: false` a KEDA ScaledObject on running turns, `backendReplicas`→`backendMaxReplicas` (§6.4b; prod stays at 1) |
 | `aiq-api` (the **`api` role**, `PROCESS_ROLE=api`: every other backend HTTP route; `BACKEND_URL` names its Service, ADR-0082) | Deployment + HPA + PDB | `apiMinReplicas`→`apiMaxReplicas` (default 2→4; prod 1→3, dev 1→2) | — | Horizontally (CPU HPA, `apiHpaCpuTargetPercent`). Stateless: no volume. Drains for 60 s (the SSE close and short requests), not for a chat turn |
 | `frontend` (Next.js + BFF + WS gateway) | Deployment + HPA | `frontendMinReplicas`→`frontendMaxReplicas` (default 2→6; prod and dev 1→3) | — | Horizontally (CPU HPA) |
-| `agent-worker` (research) | Deployment + KEDA ScaledObject | `agentWorkerMinReplicas`→`agentWorkerMaxReplicas` (default 1→8; prod 1→3, dev 1→3; never 0, `ingest-worker.spec.ts`) | — | Horizontally, on the `research-run` backlog in Hatchet (§6.3, [`hatchet.md`](hatchet.md)) |
-| `ingest-worker` (ingestion) | Deployment + KEDA ScaledObject | `ingestWorkerMinReplicas`→`ingestWorkerMaxReplicas` (default 1→5; prod 1→8, dev 0→3) | — | Horizontally, on the `ingest-document` backlog in Hatchet; the ceiling is held to the provider budget (§6.3b, §6.3d) |
+| `agent-worker` (research) | Deployment + KEDA ScaledObject | `agentWorkerMinReplicas`→`agentWorkerMaxReplicas` (default 1→8; prod 1→3, dev 1→3; never 0) | — | Horizontally, on the `research-run` backlog in Hatchet (§6.3, [`hatchet.md`](hatchet.md)) |
+| `folder-cards-worker` (folder cards) | Deployment + KEDA ScaledObject | `folderCardsWorkerMinReplicas`→`folderCardsWorkerMaxReplicas` (default 1→2; never 0) | — | Horizontally, on the `folder-cards-build` backlog in Hatchet (§6.3b) |
 | `bff-jobs` (the BFF's background pool: reindex, rescan, IFC, rendition, report filing; no Service, no route) | Deployment + KEDA ScaledObject | `bffJobsMinReplicas`→`bffJobsMaxReplicas` (default 1→4; prod 1→4, dev 1→2; a floor below 1 fails the plan, the scheduling crons run here) | — | Horizontally, on the `bff-job` backlog in Hatchet (§6.3c) |
 | KEDA (`keda` namespace) | Helm release, chart pinned to the release the plan's CRDs are validated against | 1 operator | — | n/a; what it may read and reach is §6.3d |
 | `purger` | Deployment | 1 | — | n/a (SKIP LOCKED-safe) |
@@ -210,10 +210,10 @@ specs and flips pullPolicy to `Always`) — never a bare `pulumi up --refresh`.
 
 **Size worker groups against the autoscaler ceilings.** The cluster autoscaler
 only adds nodes within a worker group's min/max. In prod the ceilings are
-frontend 3 (HPA) + agent-worker 3 + ingest-worker 8 + bff-jobs 4 (KEDA), plus
+frontend 3 (HPA) + agent-worker 3 + folder-cards-worker 2 + bff-jobs 4 (KEDA), plus
 the chat tier's `backendMaxReplicas` (1 while affinity is on, §6.4b) and the
 fixed tiers; the defaults for a stack that sets none are frontend 6, agent-worker
-8, ingest-worker 5, bff-jobs 4 and web 4. If the sum of limits at those ceilings
+8, folder-cards-worker 2, bff-jobs 4 and web 4. If the sum of limits at those ceilings
 exceeds the group's max capacity, the extra pods sit Pending forever. Check it
 against the group product when sizing, and again whenever a `…MaxReplicas` is
 raised: the ingest tier's is also bounded by the provider budget (§6.3d). A tier
@@ -244,8 +244,7 @@ Every pod template in the program is pinned:
   `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"` on every stack: an
   autoscaler scale-down that evicts a peer is a shard recovery with the PVC
   following the pod. A drain for a node upgrade still moves it.
-- `batch`: `ingest-worker` (6Gi requested and limit in prod, §6.3b),
-  Gotenberg and the legacy corpus import.
+- `batch`: Gotenberg and the legacy corpus import.
 - `Node`: everything else, the chat, api and agent-worker tiers, the frontend,
   web, Langfuse, the collector, the workers and every Job.
 
@@ -277,7 +276,7 @@ pin on dev first, as a change of its own.
 documented prerequisites — an HPA as the first scaling tier, `requests`/`limits`
 on every container, and `topologySpreadConstraints` — are all met: HPAs on
 `frontend` and `web` (CPU), the KEDA-driven queue tiers (`agent-worker`,
-`ingest-worker`, `bff-jobs`, `code-runner`, and the chat tier when it autoscales), requests
+`folder-cards-worker`, `bff-jobs`, `code-runner`, and the chat tier when it autoscales), requests
 **and** limits on every workload, and the spread constraints above. So a burst first scales pods, and only if pods go Pending does
 a node get added.
 
@@ -1242,8 +1241,8 @@ schema.
   opening at most `pgPoolerPoolSize` (default 12) server connections per
   (database, role) pair. The plan refuses a stack whose pooler worst case plus
   the direct reserve passes `max_connections` (200): `assertPgConnectionBudget`
-  prints every part. Prod is 74 pooled + 82 direct = 156; a fresh stack with
-  everything on is 197. Both ingest pools count, the high-memory one too. Clients past the pool wait in PgBouncer instead of
+  prints every part. Prod is 74 pooled + 67 direct = 141; a fresh stack with
+  everything on is 181. Clients past the pool wait in PgBouncer instead of
   failing, so saturation shows as waiting clients rather than errors:
   PgBouncer's `SHOW POOLS` reports them as `cl_waiting`, and a value above 0 for
   long means raise `pgPoolerPoolSize` (and the budget with it). The image is
@@ -1584,8 +1583,7 @@ moved to a shared store, §6.3):
 
 - **CPU / memory:** `backendRequestsCpu/Memory`, `backendLimitsCpu/Memory`.
 - **Admission control (protects the pod under load):** `backendMaxActiveJobsPerOrg`
-  bounds concurrent deep-research runs of one organization;
-  `backendIngestMaxWorkers` bounds concurrent ingestion. A burst of users then
+  bounds concurrent deep-research runs of one organization. A burst of users then
   degrades gracefully (429 / friendly message) instead of starving the event
   loop or exhausting provider rate limits.
 
@@ -1656,69 +1654,31 @@ The token-heavy workload (deep research) now scales out:
 `agentWorkerMinReplicas` /
 `agentWorkerMaxReplicas` / `agentWorkerConcurrency` size the worker tier.
 
-### 6.3b Ingestion — fair Hatchet runs and a tier KEDA scales on their backlog (ADR-0150)
+### 6.3b Folder cards: a worker of their own (ADR-0150)
 
-Ingestion used to be two threads per backend process, FIFO across every tenant,
-lost on restart, and then a claim queue of our own (ADR-0076). Now:
+Documents are read by the file service (`apps/files`), not by a Python tier. What
+it learned about a document reaches the knowledge database through
+`POST /v1/documents/learned` on the `api` role
+([`document-ingestion.md`](../technical-reference/document-ingestion.md)). The one
+piece of background work the Python side keeps for documents is the folder cards:
 
-- **A document is one `ingest-document` run on Hatchet** (ADR-0150,
-  [`hatchet.md`](hatchet.md)). Its concurrency is `GROUP_ROUND_ROBIN` on
-  `input.organization_id`: one office's 556 files wait their share while
-  another office's single upload starts. Inside one office run priority puts
-  `interactive` (the default) before `bulk`. Retries with backoff are per run,
-  each attempt's error is recorded on it, and the input carries ids, the
-  priority and the encrypted payload, never document text. When a job ends the
-  worker pushes `POST /api/internal/ingest/settled`, so the document's status
-  does not wait for someone to read it. The claim queue it replaced,
-  `ingest_job_queue`, stays, unread, until a migration drops it.
-- **A dedicated `ingest-worker` tier** (same image, `PROCESS_ROLE=ingest-worker`,
-  no port, no PVC) runs them, and it is the only process that does: the `chat`
-  and `api` roles only start runs (ADR-0082), so a PDF's parse never shares
-  their CPU. The tier is always deployed.
-- **KEDA scales it on the backlog**, not on CPU (a job mostly waits on the
-  provider): its `postgresql` trigger counts the `ingest-document` runs Hatchet
-  holds queued or running (`hatchetBacklogQuery`, §6.3d) and asks for
-  ceil(runs / `ingestWorkerConcurrency`) replicas between
-  `ingestWorkerMinReplicas` and `ingestWorkerMaxReplicas`. Out at once, in a pod
-  a minute; dev's floor is 0. Pulumi installs KEDA (`installKeda`, default on)
-  and a NetworkPolicy letting it reach `background-work-pg`.
-- **The provider sees a fixed ceiling.** `VLM_FLEET_CONCURRENCY`
-  (`vlmFleetConcurrency`, 32) vision calls in flight fleet-wide, a Dragonfly
-  lease pool; more workers queue on it instead of multiplying 429s on the
-  ingest tier's OpenRouter key (§6.3e). A vision call also holds a slot in its model's own limiter pool
-  (`providerModelLimitCeiling`, 32), so the fleet pool is held to that too.
-
-Sizing: at `ingestWorkerMaxReplicas` the tier asks for max × the ingest-worker
-limits; make the worker group's max hold that (below), or the extra replicas
-sit Pending and add nothing. A worker holds 4 to 6 GB while it parses, so the
-default memory request is 4Gi (limit 6Gi), and its pods spread across nodes
-(`maxSkew` 1 on `kubernetes.io/hostname`, `ScheduleAnyway`). At the old 1536Mi
-request the scheduler packed three workers onto one 16 GB node, they outgrew
-it, and nodes went NotReady one after another (2026-10). Big PDFs, three
-files at once, were then OOMKilled at the 6Gi limit, and prod ran three pods
-of three files at 8Gi / 12Gi. That sizing paid for a text pass that held the
-whole document (2026-10-19, #1095); the pass now holds one page. Prod therefore
-runs the tier wide and small on the `batch` worker group (§2b, 64 GB nodes):
-up to 7 pods of 2 files, 1 CPU / 6Gi requested and 2 CPU / 6Gi limits, beside one
-`ingest-worker-heavy` pod (12Gi, one file of 40 MiB or more at a time, scaled from
-zero on `ingest-document-heavy`'s backlog; [`hatchet.md`](hatchet.md#ingestion-on-two-pools)). Memory
-request equals limit, so the scheduler never places more than a node holds,
-and both pools at their ceilings (7 × 6 + 12 = 54 GB) fit one batch node. Staging sets
-`ingestWorkerHeavyEnabled: "false"`: its 16 GB app nodes never had 12Gi free, so
-from 2026-11-03 every deploy waited 37 minutes on an unschedulable heavy pod and
-failed; without the pool every file goes to the standard one. Two files a pod because pdfplumber parses on
-one core (the GIL): another pod adds parse speed where a third thread does
-not, and an OOM kill costs two jobs an attempt rather than three. Raise the
-memory before the ceiling if `[ingest-mem]` shows a pod near 6Gi. The ceiling
-is also bounded from the other side:
-`ingestWorkerMaxReplicas` × `ingestWorkerConcurrency`, plus the heavy pool's
-replicas × concurrency, is the documents read at once, and the program fails
-the deploy when that is more than `vlmFleetConcurrency`, the lease pool that
-caps vision calls (§6.3d). Each file streams its OCR and vision calls through
-`ingestPageReadParallelism` (16) threads, which bound its threads and memory,
-not the calls. Prod's 7 × 2 + 1 is 15 documents against 32 slots: more pods
-only wait for a vision slot, so the next lever for drawing-heavy files is the
-provider pool, not the ceiling.
+- **A dedicated `folder-cards-worker` tier** (same image,
+  `PROCESS_ROLE=folder-cards-worker`, no port, no PVC) is the only process that
+  serves the Hatchet workflows `folder-cards-build`, `folder-cards-sweep` (a cron,
+  every minute, which starts a build for each collection with a changed folder)
+  and `folder-cards-reconcile` (a cron, nightly). The `chat` and `api` roles only
+  start runs.
+- **KEDA scales it on the backlog** of `folder-cards-build`
+  (`hatchetBacklogQuery`, §6.3d): ceil(runs / `folderCardsWorkerConcurrency`)
+  replicas between `folderCardsWorkerMinReplicas` and
+  `folderCardsWorkerMaxReplicas` (1 and 2). The floor is at least 1 and the plan
+  fails below it: a cron adds nothing to the backlog KEDA reads, so at zero no
+  sweep would run and no build would ever be queued.
+- **A worker builds `folderCardsWorkerConcurrency` collections at once** (2,
+  `FOLDER_CARDS_WORKER_SLOTS`), and one organization one collection at a time
+  (the `folder-cards-org` limit). It runs on the app worker group with the
+  defaults 250m / 1Gi requested and 1 CPU / 2Gi limits, on the OpenRouter key of
+  the background workload (`openrouterIngestKey`, §6.3e).
 
 ### 6.3c BFF background jobs — a pool of frontend-image pods running `bff-job` (ADR-0079, ADR-0150)
 
@@ -1736,8 +1696,8 @@ the organisation.
   one job for the organisation, and return `{ jobId }`. A second click returns the open job. The UI
   says the work started; each document's own status is where it reports.
 - **A job is a sequence of slices.** A slice is one page of 25 documents,
-  re-dispatched to `/v1/ingest` with `priority: "bulk"` (so an upload in the
-  same organisation is claimed first); the job saves its place (a keyset
+  declared to the file service again with priority `bulk` (so an upload in the
+  same organisation is read first); the job saves its place (a keyset
   cursor and the counts) after every slice, so whichever worker claims it next
   resumes there.
 - **The `bff-jobs` Deployment runs them.** The frontend image, command
@@ -1832,7 +1792,7 @@ Fix the cause, then delete the row and run the action again from the UI.
 
 ### 6.3d KEDA across every ScaledObject (ADR-0079)
 
-Four tiers are scaled by KEDA: `ingest-worker`, `agent-worker` and `bff-jobs` on
+Four tiers are scaled by KEDA: `folder-cards-worker`, `agent-worker` and `bff-jobs` on
 their Hatchet workflow's backlog (ADR-0150, [`hatchet.md`](hatchet.md)),
 `aiq-agent` on running turns. What they share is one module
 (`deploy/pulumi/src/app/keda-scaling.ts`), so they cannot drift apart in the
@@ -1867,28 +1827,14 @@ parts that are not about their own signal, and `keda-scaling.spec.ts` holds it.
   claim-queue depth triggers, their grants Job (`keda-scaler-grants`) and the
   `grid-keda-scaler` Secret are gone; the app cluster's `keda_scaler` role is
   still kept by the rename Jobs and reads nothing.
-- **A drain is given time to give back.** The grace period of `ingest-worker`,
+- **A drain is given time to give back.** The grace period of `folder-cards-worker`,
   `agent-worker` and `bff-jobs` is the tier's `…DrainSeconds` plus 30 s
   (`DRAIN_GIVE_BACK_SECONDS`, `agentWorkerRollout`), so the claims a drain did not
   finish are released without an attempt before the kubelet's SIGKILL.
-- **The ingest ceiling is held to the provider budget.** `vlmFleetConcurrency`,
-  `ingestPageReadParallelism`, `providerLimitCeiling` and `providerModelLimitCeiling` are
-  stack config (and reach the pods as `VLM_FLEET_CONCURRENCY`,
-  `INGEST_PAGE_READ_PARALLELISM`, `PROVIDER_LIMIT_CEILING`,
-  `PROVIDER_MODEL_LIMIT_CEILING`). The lease pool caps the calls; a file's
-  page-read pool bounds its threads and memory. `assertVlmPeakFitsCeiling` fails the plan
-  when `ingestWorkerMaxReplicas` × `ingestWorkerConcurrency` documents
-  outnumber `vlmFleetConcurrency`'s slots, when `ingestPageReadParallelism` is
-  above it, or when the vision pool is larger
-  than the key-wide limit or than the vision model's own limit
-  (`providerModelLimitCeiling`: every vision call holds a slot in both pools, so
-  a pool above either never fills). Replicas beyond that only wait for a slot. Prod went
-  from 12 to 8 replicas for it (144 → 96 against a pool of 48), then to 5 (60
-  against a pool of 32) when the vision model's own pool, which the 48 never
-  cleared, was counted: the replicas it lost could not have run a vision call a
-  slot existed for. It is now 3 (36), held there by node memory rather than by
-  this budget (§6.3b). Raise the model limit and the pool together, and the
-  provider's own limit with them, before the replicas.
+- **The provider budget is stack config.** `providerLimitCeiling` and
+  `providerModelLimitCeiling` reach the Python pods as `PROVIDER_LIMIT_CEILING`
+  and `PROVIDER_MODEL_LIMIT_CEILING`: model calls in flight fleet-wide, all
+  models together and any one model.
 - **KEDA reaches exactly its triggers' targets.** Two NetworkPolicies admit the
   KEDA **operator** pod (the metrics server and the webhooks in `keda` poll
   nothing): Postgres on 5432 when any queue tier runs, and the backend on 8000
@@ -1919,7 +1865,7 @@ workload now spends its own:
 |---|---|---|---|
 | `openrouterChatKey` | the conversation | `aiq-agent` (chat), `aiq-api`, `frontend` and `bff-jobs` (model catalog reads only, no completions) | `OPENROUTER_API_KEY`, and on the Python tiers also `EMBED_API_KEY`, `VLM_API_KEY` |
 | `openrouterResearchKey` | research | `agent-worker` | the same three names |
-| `openrouterIngestKey` | ingestion (vision, transcription, embeddings, summaries) | `ingest-worker` | the same three names |
+| `openrouterIngestKey` | reading documents (vision, embeddings) and the folder cards | `files`, `folder-cards-worker` | the same three names |
 
 Each falls back to `openrouterApiKey` while unset, so a stack changes nothing
 until an operator sets one. The env names are the ones the code already reads;
@@ -1954,7 +1900,7 @@ backoff (`common/credit_retry.py`) runs on whichever key the call carries.
 3. Apply. `npm run preview -- --stack prod` shows the `grid-secrets` Secret and
    the secret checksum on every consuming pod template changing; the normal
    pipeline then rolls them. Check one pod per tier without printing a key:
-   `kubectl -n grid exec deploy/ingest-worker -- sh -c 'printf %s "$OPENROUTER_API_KEY" | sha256sum'`
+   `kubectl -n grid exec deploy/folder-cards-worker -- sh -c 'printf %s "$OPENROUTER_API_KEY" | sha256sum'`
    matches `printf %s "sk-or-<ingest key>" | sha256sum` on your machine. In
    OpenRouter's Activity view, a bulk upload now spends only the ingest key.
 4. Keep `openrouterApiKey` until all three are set; then it is only the fallback.
@@ -1979,14 +1925,9 @@ In `db` mode the `aiq-agent` chat tier now runs `backendReplicas` replicas
 
 - **Vectors** are shared (Qdrant, §6.3); **job/checkpoint state** is in
   Postgres; **caches + citation registry** are in Dragonfly.
-- **Ingestion status is persisted** to a shared `ingest_jobs` table
-  (`packages/agent/src/agent/knowledge/ingest_status_store.py`), so a
-  `GET /v1/documents/{job_id}/status` poll resolves from any replica instead of
-  404-ing on the replica that didn't accept the upload. The job itself runs
-  on the accepting replica, which stamps itself as the row's `owner` and
-  refreshes `heartbeat_at` every 30 s; when that replica restarts, its live
-  rows are read as `failed` (reason `interrupted`, retryable) once the
-  heartbeat is two minutes old, rather than as in progress forever.
+- **How far a document is read** is the file service's to say. Each state it
+  pushes is recorded in `document_learned_revisions` in the knowledge database,
+  so any replica answers which files are still being read.
 - **The knowledge TTL-cleanup thread is single-runner**: it
   (`knowledge/base.py` via `knowledge/leader_lock.py`) elects one runner per
   cycle with a Postgres advisory lock, so N replicas don't race
@@ -2008,10 +1949,9 @@ wiped at every restart. What a replica holds on disk is
 a cache of corpus files in `/tmp/base-corpus`, filled on demand and free to
 vanish, so every replica lists, serves, exports and re-ingests the same corpus
 and an upload is no longer lost to the replica that received it. What is
-not yet indexed becomes a job on the durable ingest queue, queued by an upload or
-by the `housekeeping-base-corpus` CronJob and run by the ingest-worker tier (the web
-pods claim where that tier does not run); there is no thread at boot and no
-ingestion in the web process. See [`oib-sync.md`](../technical-reference/oib-sync.md).
+not yet indexed is stored in the file service and declared to it as a document, by an
+upload or by the `housekeeping-base-corpus` CronJob, and the file service reads it;
+there is no thread at boot and no reading in any Python process. See [`oib-sync.md`](../technical-reference/oib-sync.md).
 
 **Rolling this out on a cluster that has the PVC.** The StatefulSet loses its
 `volumeClaimTemplates`, an immutable field, so the first `pulumi up` plans a
@@ -2194,7 +2134,7 @@ emitted somewhere it can read; see §10.
   why, and for what stays plaintext on the wire. `allowUnauthenticatedRedis`
   is the explicit, warned opt-out; there is no silent one.
 - **Backend authentication** (`grid-oib:requireAuth`, default **on**): every
-  backend tier (`aiq-agent`, `aiq-api`, `agent-worker`, `ingest-worker`) gets
+  backend tier (`aiq-agent`, `aiq-api`, `agent-worker`, `folder-cards-worker`) gets
   `REQUIRE_AUTH` and `WORKOS_CLIENT_ID` from the same values as the frontend
   (`backendEnv` in `src/app/config.ts`). With it on, the backend enforces job
   access control (owner, or the project or conversation the BFF signed;
@@ -2799,7 +2739,7 @@ reach PostHog on 443 as they reach OpenRouter.
 **One PostHog configuration.** `posthogHost` and `posthogProjectToken` are read
 once (`loadConfig`) and handed to every runtime: `NEXT_PUBLIC_POSTHOG_*` on the
 frontend and bff-jobs, `POSTHOG_HOST` and `POSTHOG_PROJECT_TOKEN` on
-`aiq-agent`, `aiq-api`, `agent-worker` and `ingest-worker` (`posthogEnv` in
+`aiq-agent`, `aiq-api`, `agent-worker` and `folder-cards-worker` (`posthogEnv` in
 `deploy/pulumi/src/app/config.ts`), and the logs exporter above. Both keys or
 neither: with one unset every runtime stays off. Changing either rolls the pods,
 because they are literal env values in the pod template.

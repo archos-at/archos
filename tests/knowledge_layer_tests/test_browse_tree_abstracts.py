@@ -52,7 +52,7 @@ def scope(monkeypatch):
         "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_1")
     yield
     set_turn_documents(None)

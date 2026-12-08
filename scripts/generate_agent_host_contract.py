@@ -11,8 +11,6 @@ OUT_PATH = Path(__file__).resolve().parent.parent / "apps" / "workspace" / "bff"
 
 DEPLOY_OVERRIDES = ("CHAT_TURN_DEADLINE_SECONDS",)
 
-REQUESTS = "`apps/agent-host/src/agent_host/models/requests.py`"
-MAIL_FACTS = "`apps/agent-host/src/agent_host/models/mail_facts.py`"
 TURN_RECORD = "`apps/agent-host/src/agent_host/turn_record.py`"
 
 
@@ -35,10 +33,6 @@ def _strict_records(model: type[BaseModel]) -> dict[str, list[str]]:
 
 def _request_contract() -> tuple[tuple[str, object, str], ...]:
     from agent_host.chat_turn import TURN_DEADLINE_SECONDS
-    from agent_host.models.mail_facts import MailLocale
-    from agent_host.models.mail_facts import SenderTrust
-    from agent_host.models.requests import IngestRequest
-    from agent_host.routes.documents_jobs import BATCH_STATUS_MAX_IDS
 
     return (
         (
@@ -46,38 +40,6 @@ def _request_contract() -> tuple[tuple[str, object, str], ...]:
             TURN_DEADLINE_SECONDS,
             "The seconds a chat turn runs before the socket ends it, where the deploy sets no "
             "`CHAT_TURN_DEADLINE_SECONDS`: `TURN_DEADLINE_SECONDS` in `apps/agent-host/src/agent_host/chat_turn.py`.",
-        ),
-        (
-            "BATCH_STATUS_MAX_IDS",
-            BATCH_STATUS_MAX_IDS,
-            "The most job ids one batch status read accepts: `BATCH_STATUS_MAX_IDS` in "
-            "`apps/agent-host/src/agent_host/routes/documents_jobs.py`.",
-        ),
-        (
-            "INGEST_REQUEST_FIELDS",
-            list(IngestRequest.model_fields),
-            f"The keys `POST /v1/ingest` reads: the fields of `IngestRequest` in {REQUESTS}.",
-        ),
-        (
-            "INGEST_PRIORITIES",
-            list(get_args(IngestRequest.model_fields["priority"].annotation)),
-            f"The priorities `POST /v1/ingest` accepts: `IngestRequest.priority` in {REQUESTS}.",
-        ),
-        (
-            "INGEST_STRICT_RECORDS",
-            _strict_records(IngestRequest),
-            "The records of an ingest request that refuse a key they do not declare, by the key they are sent "
-            f'under, with the keys they declare: the `extra="forbid"` models of `IngestRequest` in {REQUESTS}.',
-        ),
-        (
-            "SENDER_TRUSTS",
-            list(get_args(SenderTrust)),
-            f"The sender trusts a mail origin may carry: `SenderTrust` in {MAIL_FACTS}.",
-        ),
-        (
-            "MAIL_LOCALES",
-            list(get_args(MailLocale)),
-            f"The locales a mail record may carry: `MailLocale` in {MAIL_FACTS}.",
         ),
     )
 

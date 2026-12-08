@@ -15,7 +15,7 @@ from agent.common.source_kinds import BASE_CORPUS_COLLECTION
 from agent.common.source_kinds import Shelf
 from agent.common.wire_v2 import StatusStep
 from agent.knowledge import get_available_documents_async
-from agent.knowledge import ingest_status_store
+from agent.knowledge import learned_revisions
 from agent.knowledge.inventory import allocate_inventory_detailed
 from agent.knowledge.inventory import get_inventory_drops
 from agent.knowledge.inventory import get_norm_families
@@ -204,7 +204,7 @@ async def load_inventory(
     read_in_flight: ReadInFlight | None = None,
 ) -> Inventory:
     fetch_one = fetch_one or get_available_documents_async
-    read_in_flight = read_in_flight or ingest_status_store.in_flight_files
+    read_in_flight = read_in_flight or learned_revisions.in_flight_files
     try:
         (documents, families, drops, every_row), pending = await asyncio.gather(
             spanned("setup.available_documents", _documents_and_families(scope, fetch_one)),
@@ -239,7 +239,7 @@ async def wait_for_uploads(
                 scope,
                 inventory,
                 fetch_one=fetch_one or get_available_documents_async,
-                read_in_flight=read_in_flight or ingest_status_store.in_flight_files,
+                read_in_flight=read_in_flight or learned_revisions.in_flight_files,
                 timeout_seconds=timeout_seconds,
             )
     except Exception:  # noqa: BLE001 - the inventory already read beats no answer

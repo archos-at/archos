@@ -4,8 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.ingest import LlamaIndexIngestor
-from knowledge_layer.ingest import collection_catalog
+from knowledge_layer.catalog import KnowledgeCatalog
 from knowledge_layer.read_passage import ORDER_FILTERS
 from knowledge_layer.read_passage import PassageTarget
 from knowledge_layer.read_passage import ReadCursor
@@ -18,7 +17,6 @@ from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import superseded
 from knowledge_layer.vector_store import document_chunks
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer_testing.reingest import _wait_terminal
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import local_store
 from knowledge_layer_testing.vector_store import record
@@ -46,18 +44,10 @@ def stores(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def ingestor(stores):
-    ing = LlamaIndexIngestor({"generate_summary": False, "summary_llm": MagicMock()})
+    ing = KnowledgeCatalog({"generate_summary": False, "summary_llm": MagicMock()})
     ing._embed_model = FakeEmbedder()
     ing._initialized = True
     return ing
-
-
-def _ingest(ingestor, tmp_path, document_id: str, folder_path: str, text: str) -> None:
-    upload = tmp_path / f"{document_id}-{len(text)}.txt"
-    upload.write_text(text, encoding="utf-8")
-    config = {"original_filenames": [PLAN], "document_id": document_id, "folder_path": folder_path}
-    status = _wait_terminal(ingestor, ingestor.submit_job([str(upload)], SCOPE, config=config))
-    assert status.file_details[0].status.value == "success", status.file_details[0].error_message
 
 
 def _points(document_id: str | None = None) -> dict[str, dict]:
@@ -65,24 +55,23 @@ def _points(document_id: str | None = None) -> dict[str, dict]:
     return {str(p.payload["chunk_id"]): dict(p.payload) for p in store_module.get_store().scroll(SCOPE, filters)}
 
 
-def _texts(document_id: str) -> set[str]:
-    return {payload["text"] for payload in _points(document_id).values()}
+def _document_of(document_id: str, folder_path: str, text: str) -> None:
+    from agent.knowledge import register_summary
+    from agent.knowledge.factory import set_document_folder_path
+
+    write(SCOPE, [record(text, PLAN)], {"document_id": document_id, "folder_path": folder_path})
+    register_summary(SCOPE, PLAN, text, document_id=document_id)
+    set_document_folder_path(SCOPE, PLAN, folder_path, document_id=document_id)
 
 
 @pytest.fixture()
-def two_plans(ingestor, tmp_path):
-    _ingest(ingestor, tmp_path, "doc-eg", "Einreichung", "Grundriss Erdgeschoss mit Treppenhaus.")
-    _ingest(ingestor, tmp_path, "doc-og", "Ausführung/OG", "Grundriss Obergeschoss mit Dachterrasse.")
+def two_plans(ingestor):
+    _document_of("doc-eg", "Einreichung", "Grundriss Erdgeschoss mit Treppenhaus.")
+    _document_of("doc-og", "Ausführung/OG", "Grundriss Obergeschoss mit Dachterrasse.")
     return ingestor
 
 
 class TestTwoDocumentsThatShareAName:
-    def test_each_ingests_into_its_own_chunks(self, two_plans):
-        assert any("Erdgeschoss" in text for text in _texts("doc-eg"))
-        assert any("Obergeschoss" in text for text in _texts("doc-og"))
-        assert not any("Obergeschoss" in text for text in _texts("doc-eg"))
-        assert {payload["file_name"] for payload in _points().values()} == {PLAN}
-
     def test_each_has_its_own_metadata_row(self, two_plans):
         from agent.knowledge import get_documents
 
@@ -94,15 +83,6 @@ class TestTwoDocumentsThatShareAName:
     def test_each_carries_its_own_folder_on_its_chunks(self, two_plans):
         assert {tuple(p["folder_ancestors"]) for p in _points("doc-eg").values()} == {("einreichung",)}
         assert {tuple(p["folder_ancestors"]) for p in _points("doc-og").values()} == {("ausführung", "ausführung/og")}
-
-    def test_a_re_ingest_of_one_replaces_only_its_own_chunks(self, two_plans, tmp_path):
-        before_og = set(_points("doc-og"))
-
-        _ingest(two_plans, tmp_path, "doc-eg", "Einreichung", "Grundriss Erdgeschoss, Index B, mit Lift.")
-
-        assert any("Index B" in text for text in _texts("doc-eg"))
-        assert not any("Treppenhaus" in text for text in _texts("doc-eg"))
-        assert set(_points("doc-og")) == before_og
 
     def test_deleting_one_leaves_the_other(self, two_plans):
         from agent.knowledge import get_documents
@@ -139,40 +119,6 @@ class TestADocumentHalfGivenItsId:
 
         assert (listed.document_id, listed.chunk_count) == ("doc-eg", 2)
 
-    def test_with_its_new_upload_in_flight_is_listed_once_under_its_id(self, ingestor, monkeypatch):
-        from agent.knowledge.schema import FileInfo
-        from agent.knowledge.schema import FileStatus
-        from agent.knowledge.schema import stable_file_id
-
-        write(SCOPE, [record("vor den Ids", PLAN, chunk_id="legacy-1")])
-        uploading = FileInfo(
-            file_id=stable_file_id(SCOPE, PLAN, "doc-eg"),
-            file_name=PLAN,
-            collection_name=SCOPE,
-            document_id="doc-eg",
-            status=FileStatus.INGESTING,
-        )
-        monkeypatch.setattr(ingestor, "_recorded_files", lambda collection: {"id:doc-eg": uploading})
-
-        (listed,) = ingestor.list_files(SCOPE)
-
-        assert (listed.file_id, listed.status, listed.chunk_count) == (uploading.file_id, FileStatus.INGESTING, 1)
-
-    def test_with_a_job_record_from_before_ids_is_listed_once_under_its_id(self, ingestor, monkeypatch):
-        from agent.knowledge.schema import FileInfo
-        from agent.knowledge.schema import FileStatus
-        from agent.knowledge.schema import stable_file_id
-
-        write(SCOPE, [record("EG", PLAN, chunk_id="eg-1")], {"document_id": "doc-eg"})
-        failed = FileInfo(
-            file_id=stable_file_id(SCOPE, PLAN), file_name=PLAN, collection_name=SCOPE, status=FileStatus.FAILED
-        )
-        monkeypatch.setattr(ingestor, "_recorded_files", lambda collection: {PLAN: failed})
-
-        (listed,) = ingestor.list_files(SCOPE)
-
-        assert (listed.document_id, listed.file_id) == ("doc-eg", stable_file_id(SCOPE, PLAN, "doc-eg"))
-
     def test_beside_a_namesake_leaves_its_points_from_before_ids_to_neither(self, ingestor):
         write(SCOPE, [record("EG", PLAN, chunk_id="eg-1")], {"document_id": "doc-eg"})
         write(SCOPE, [record("OG", PLAN, chunk_id="og-1")], {"document_id": "doc-og"})
@@ -181,7 +127,7 @@ class TestADocumentHalfGivenItsId:
         assert sorted(str(info.document_id) for info in ingestor.list_files(SCOPE)) == ["None", "doc-eg", "doc-og"]
 
 
-class TestThePreviousVersionOfADocument:
+class TestTheNamesOfADocument:
     @pytest.fixture()
     def seeded(self, ingestor):
         write(
@@ -192,44 +138,6 @@ class TestThePreviousVersionOfADocument:
         write(SCOPE, [record("OG", PLAN, chunk_id="og-1")], {"document_id": "doc-og"})
         write(SCOPE, [record("vor den Ids", PLAN, chunk_id="legacy-1")])
         return ingestor
-
-    def test_it_is_found_by_id_and_never_includes_a_namesake(self, seeded):
-        found = seeded._find_previous_version_of_document(SCOPE, PLAN, "doc-eg")
-
-        assert sorted(found.chunk_ids) == ["eg-1", "eg-2", "legacy-1"]
-        assert found.unclaimed_names == [PLAN]
-        assert found.document_id == "doc-eg"
-
-    def test_the_lookup_asks_by_id_or_for_points_without_one(self, seeded, monkeypatch):
-        asked: list = []
-        real = store_module.QdrantStore.scroll
-
-        def recording(self, scope, filters=None, *extra, **kwargs):
-            asked.append(filters)
-            return real(self, scope, filters, *extra, **kwargs)
-
-        monkeypatch.setattr(store_module.QdrantStore, "scroll", recording)
-
-        seeded._find_previous_version_of_document(SCOPE, PLAN, "doc-eg")
-
-        (filters,) = asked
-        by_id, unclaimed = filters["$or"]
-        assert by_id == {"document_id": {"$eq": "doc-eg"}}
-        assert unclaimed["$and"][1] == {"document_id": {"$exists": False}}
-        assert PLAN in unclaimed["$and"][0]["file_name"]["$in"]
-
-    def test_retiring_it_keeps_the_namesake(self, seeded, monkeypatch):
-        monkeypatch.setattr(collection_catalog, "bump_collection_version", lambda name: None)
-        previous = seeded._find_previous_version_of_document(SCOPE, PLAN, "doc-eg")
-
-        seeded._retire_previous_version(SCOPE, PLAN, previous, written=[])
-
-        assert set(_points()) == {"og-1"}
-
-    def test_a_new_document_takes_over_only_the_points_from_before_documents_had_ids(self, seeded):
-        found = seeded._find_previous_version_of_document(SCOPE, PLAN, "doc-neu")
-
-        assert found.chunk_ids == ["legacy-1"]
 
     def test_while_names_still_reach_identified_points_a_job_without_an_id_finds_every_point_of_its_name(
         self, seeded, monkeypatch
@@ -253,30 +161,6 @@ class TestThePreviousVersionOfADocument:
         assert seeded.delete_document("doc-eg", PLAN, SCOPE) is True
 
         assert set(_points()) == {"og-1"}
-
-    def test_a_new_document_beside_two_namesakes_has_no_previous_version(self, ingestor):
-        write(SCOPE, [record("EG", PLAN, chunk_id="eg-1")], {"document_id": "doc-eg"})
-        write(SCOPE, [record("OG", PLAN, chunk_id="og-1")], {"document_id": "doc-og"})
-
-        assert ingestor._find_previous_version_of_document(SCOPE, PLAN, "doc-neu") is None
-
-    def test_a_replacement_holds_its_documents_lock_and_the_one_its_name_was_locked_by(self, ingestor, monkeypatch):
-        from contextlib import ExitStack
-        from contextlib import nullcontext
-
-        taken: list[str] = []
-        monkeypatch.setattr("agent.knowledge.leader_lock.keyed_lock", lambda key: taken.append(key) or nullcontext())
-        for document_id in ("doc-eg", "doc-og"):
-            file = SimpleNamespace(file_name=PLAN, document_id=document_id, scope=ExitStack())
-            run = SimpleNamespace(collection_name=SCOPE, config={})
-            ingestor._take_previous_version(run, file)
-
-        assert taken == [
-            f"reingest:{SCOPE}:{PLAN}",
-            f"reingest:{SCOPE}:id:doc-eg",
-            f"reingest:{SCOPE}:{PLAN}",
-            f"reingest:{SCOPE}:id:doc-og",
-        ]
 
 
 class TestTheChunksOfOneDocument:

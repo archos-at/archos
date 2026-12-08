@@ -3,7 +3,7 @@
 The Docker Compose file is at `deploy/compose/docker-compose.yaml`. It defines
 24 services, several named volumes, and 2 bridge networks. The backend image
 runs as four of them (ADR-0082): the `chat` role (`chat`), the `api` role
-(`api`), the research `agent-worker` and the `ingest-worker`, all against the
+(`api`), the research `agent-worker` and the `folder-cards-worker`, all against the
 shared `qdrant` vector store (ADR-0115). This page describes the core ones; the observability stack
 (`dragonfly`, `clickhouse`, the three `langfuse-*` services) and the four
 background workers (`purger`,
@@ -12,8 +12,8 @@ with their own comments and are not covered here. `housekeeping` is the
 backend's housekeeping clock (ADR-0082 step A1): the backend runs no cleanup
 loop of its own, and this calls its `/v1/maintenance/housekeeping/*` routes on
 the cadences Kubernetes runs as CronJobs. One of them is the base-corpus sync
-(`base-corpus`, every ten minutes), which queues an ingest job for each uploaded OIB PDF that is
-not indexed yet (the `ingest-worker` service claims and runs it); the backend does no sync at boot. `bff-jobs` (ADR-0079) is the frontend image
+(`base-corpus`, every ten minutes), which stores and declares to the `files` service each uploaded OIB PDF that is
+not indexed yet (the file service reads it); the backend does no sync at boot. `bff-jobs` (ADR-0079) is the frontend image
 running `workers/jobs/index.js`: the BFF (or, with `BFF_JOBS_MODE=inprocess`,
 the services bundled into `dist-jobs/slice.mjs` and no server) plus the worker that runs the BFF's
 jobs as `bff-job` runs on Hatchet (ADR-0150; the Compose `hatchet` profile, [`hatchet.md`](hatchet.md), and `bff_job_queue` kept
@@ -83,7 +83,7 @@ Every other HTTP route is [`api`](#api-the-api-role)'s.
 | `PORT` | `8000` |
 
 The environment is written once, on this service, as a YAML anchor
-(`&backend-environment`); `api`, `agent-worker` and `ingest-worker` alias it
+(`&backend-environment`); `api`, `agent-worker` and `folder-cards-worker` alias it
 and set their own `PROCESS_ROLE`, so the four cannot drift.
 
 **Volumes**:
@@ -130,13 +130,14 @@ Postgres (`FOR UPDATE SKIP LOCKED`) and runs them against the shared Qdrant. No
 web port. Healthy while `/tmp/research-worker.alive` is fresh; `stop_grace_period`
 is 660 s, the 600 s drain budget plus the time to give claims back.
 
-### ingest-worker
+### folder-cards-worker
 
-The same image as `PROCESS_ROLE=ingest-worker` (ADR-0076): `POST /v1/ingest`, served
-by `api`, only puts a job in the durable ingest queue, and this is the one
-process that claims it, fairly across organizations. With it stopped, uploads sit
-pending. `INGEST_MAX_WORKERS` (default 2) is the jobs it runs at once. No web
-port. Healthy while `/tmp/ingest-worker.alive` is fresh.
+The same image as `PROCESS_ROLE=folder-cards-worker` (ADR-0150): the one process
+that serves the folder card workflows on Hatchet, the every-minute sweep and
+the nightly reconcile among them. With it stopped, no folder card is written.
+`FOLDER_CARDS_WORKER_SLOTS` (default 2) is the builds it runs at once. No web
+port. Healthy while `/tmp/folder-cards-worker.alive` is fresh. Files are read by
+the `files` service, not by this image.
 
 ### qdrant
 

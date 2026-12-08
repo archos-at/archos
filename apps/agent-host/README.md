@@ -13,7 +13,7 @@ Unified API plugin for the agent host: **Knowledge API** (collections, documents
 PROCESS_ROLE=api dotenv -f deploy/.env run nat serve --config configs/config_oib_openrouter.yml
 ```
 
-`PROCESS_ROLE` is required and has no default (ADR-0082): `api` serves the HTTP routes, `chat` the chat socket (run it on another port beside the `api` process when the UI is in use, as `scripts/start_e2e.sh` does). Ingestion is claimed by `PROCESS_ROLE=ingest-worker python apps/agent-host/entrypoint.py`; without one, set `INGEST_QUEUE=off` and `api` runs ingest jobs itself.
+`PROCESS_ROLE` is required and has no default (ADR-0082): `api` serves the HTTP routes, `chat` the chat socket (run it on another port beside the `api` process when the UI is in use, as `scripts/start_e2e.sh` does). Folder cards are built by `PROCESS_ROLE=folder-cards-worker python apps/agent-host/entrypoint.py`; files are read by the file service `apps/files`, not by this image.
 
 ### Production (PostgreSQL)
 
@@ -385,7 +385,7 @@ access belongs in the BFF, not here.
 **New background work joins as a Hatchet task** (ADR-0150, runbook
 [`docs/deployment/hatchet.md`](../../docs/deployment/hatchet.md)), never as an
 in-process pool alone or a claim table of our own. ADR-0150 describes how
-`research-run` and `ingest-document` behave (fairness per organization, priority,
+`research-run` behaves (fairness per organization, priority,
 retries, the on-failure task). What each task must keep:
 
 - Its input carries ids, the priority and the `payload_crypto` ciphertext, never
@@ -399,8 +399,8 @@ retries, the on-failure task). What each task must keep:
   `running` job silent past the ghost reaper's window), and a losing copy runs nothing.
 - A cancel with no INTERRUPTED recorded is the execution timeout, and ends as
   FAILURE (`agent_job._finish_cancelled`).
-- Only `jobs/ingest_worker.py` serves `ingest-document`; the `chat` and `api` roles
-  dispatch and never run a job.
+- Only `jobs/folder_cards_worker.py` serves the `folder-cards-*` workflows; the
+  `chat` and `api` roles trigger and never run one.
 
 The old `research_job_queue` and `ingest_job_queue` tables stay, unread, until a
 later migration drops them ([the cutover](../../docs/deployment/hatchet.md#cutover-from-the-claim-queues)).

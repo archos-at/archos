@@ -81,11 +81,11 @@ repos:
 
       - id: agent-host-contract
         priority: 10
-        name: the agent host limits and request shapes the BFF relies on are generated from their Python sources
+        name: the agent host limits the BFF relies on are generated from their Python sources
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_agent_host_contract.py'
         language: system
         pass_filenames: false
-        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record|models/[^/]+|routes/documents_jobs)\.py|scripts/generate_agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|scripts/generate_agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
 
       - id: files-contract
         priority: 10
@@ -109,7 +109,7 @@ repos:
         entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_provider_limits.py'
         language: system
         pass_filenames: false
-        files: ^(packages/knowledge-layer/src/knowledge_layer/(env|ingest/(__init__|vision_calls|page_reads))\.py|packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate_provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
 
       - id: data-flow-register
         priority: 10

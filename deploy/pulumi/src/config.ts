@@ -38,7 +38,7 @@ import { type InboundMailConfig, inboundMailConfig } from "./config/inbound-mail
 import {
   type BffJobsConfig,
   type GotenbergConfig,
-  type IngestWorkerConfig,
+  type FolderCardsWorkerConfig,
   type KedaConfig,
   type ProviderLimitsConfig,
   loadWorkers,
@@ -120,7 +120,7 @@ export interface DeployConfig {
   conversationBus: boolean;
   agentWorker: AgentWorkerConfig;
 
-  ingestWorker: IngestWorkerConfig;
+  folderCardsWorker: FolderCardsWorkerConfig;
 
   bffJobs: BffJobsConfig;
 

@@ -62,7 +62,6 @@ from .routes.filing_fit import add_filing_fit_routes
 from .routes.folder_proposals import add_folder_proposals_routes
 from .routes.generate_conversation_title import add_generate_conversation_title_routes
 from .routes.generate_summary import add_generate_summary_routes
-from .routes.ingest import add_ingest_routes
 from .routes.internal_tools import add_internal_tool_routes
 from .routes.jobs import register_job_routes
 from .routes.knowledge_mark import add_knowledge_mark_routes
@@ -244,7 +243,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
         add_lesson_distill_routes,
         add_note_embedding_routes,
         add_project_experience_routes,
-        add_ingest_routes,
         *_INTERNAL_SERVICE_ROUTERS,
         add_oib_routes,
         add_norm_routes,

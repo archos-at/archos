@@ -32,7 +32,6 @@ from .factory_reads import get_superseded_files  # noqa: F401 - the facade's nam
 from .factory_reads import get_superseded_ids  # noqa: F401 - the facade's name
 from .factory_reads import get_topic_vocabulary  # noqa: F401 - the facade's name
 from .factory_reads import list_summary_collections  # noqa: F401 - the facade's name
-from .factory_reconcile import reconcile_collection_summaries  # noqa: F401 - the facade's name
 
 if TYPE_CHECKING:
     from .document_metadata_store import DocumentMetadataStore

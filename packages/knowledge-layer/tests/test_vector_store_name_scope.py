@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from knowledge_layer.ingest import collection_catalog
+from knowledge_layer.catalog import collection_catalog
 from knowledge_layer.search import hit_metadata
 from knowledge_layer.search import superseded
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD

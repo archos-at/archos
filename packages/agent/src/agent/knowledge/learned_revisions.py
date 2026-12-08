@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import datetime
@@ -28,7 +30,11 @@ applied = Table(
     Column("file_name", Text, nullable=False),
     Column("revision", BigInteger, nullable=False),
     Column("changed_microseconds", BigInteger, nullable=False),
+    Column("state", Text, nullable=False),
 )
+
+IN_FLIGHT_STATES = ("queued", "reading", "waiting")
+IN_FLIGHT_SECONDS = 30 * 60
 
 _initialized: set[str] = set()
 _INIT_LOCK = threading.Lock()
@@ -40,6 +46,7 @@ class Applied:
     file_name: str
     revision: int
     changed_microseconds: int
+    state: str
 
     def covers(self, revision: int, changed: datetime) -> bool:
         return revision <= self.revision and microseconds(changed) <= self.changed_microseconds
@@ -69,15 +76,35 @@ def last_applied(document_id: str) -> Applied | None:
         row = conn.execute(select(applied).where(applied.c.document_id == document_id)).first()
     if row is None:
         return None
-    return Applied(row.collection, row.file_name, int(row.revision), int(row.changed_microseconds))
+    return Applied(row.collection, row.file_name, int(row.revision), int(row.changed_microseconds), row.state)
 
 
-def record(document_id: str, collection: str, file_name: str, revision: int, changed: datetime) -> None:
+def in_flight_files(collections: Iterable[str]) -> dict[str, list[str]]:
+    wanted = list(dict.fromkeys(collections))
+    if not wanted:
+        return {}
+    since = int((time.time() - IN_FLIGHT_SECONDS) * 1_000_000)
+    statement = (
+        select(applied.c.collection, applied.c.file_name)
+        .where(applied.c.collection.in_(wanted))
+        .where(applied.c.state.in_(IN_FLIGHT_STATES))
+        .where(applied.c.changed_microseconds >= since)
+        .order_by(applied.c.changed_microseconds)
+    )
+    found: dict[str, list[str]] = {}
+    with _transaction() as conn:
+        for row in conn.execute(statement):
+            found.setdefault(row.collection, []).append(row.file_name)
+    return found
+
+
+def record(document_id: str, collection: str, file_name: str, revision: int, changed: datetime, state: str) -> None:
     values = {
         "collection": collection,
         "file_name": file_name,
         "revision": revision,
         "changed_microseconds": microseconds(changed),
+        "state": state,
     }
     with _transaction() as conn:
         insert = postgresql.insert if conn.dialect.name == "postgresql" else sqlite.insert

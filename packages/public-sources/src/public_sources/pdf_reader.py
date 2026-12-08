@@ -47,17 +47,52 @@ def _within(pages: list[str], limit: int) -> list[str]:
     return kept
 
 
-def extract(content: bytes, max_pages: int = MAX_PDF_PAGES, max_chars: int = MAX_TEXT_CHARS) -> dict:
-    from knowledge_layer.ingest import pdf_page_texts
-    from knowledge_layer.ingest import unreadable_pdf_verdict
+MAX_FAILED_PAGE_FRACTION = 0.2
 
+
+def _text_of(page) -> str:
+    textpage = page.get_textpage()
+    try:
+        return str(textpage.get_text_range() or "").replace("\r\n", "\n").strip()
+    finally:
+        textpage.close()
+
+
+def _page_text(document, index: int) -> str | None:
+    try:
+        page = document[index]
+        try:
+            return _text_of(page)
+        finally:
+            page.close()
+    except Exception:  # noqa: BLE001 - one unreadable page is counted, not fatal
+        return None
+
+
+def _page_texts(content: bytes) -> list[str | None]:
+    import pypdfium2 as pdfium
+
+    document = pdfium.PdfDocument(content)
+    try:
+        return [_page_text(document, index) for index in range(len(document))]
+    finally:
+        document.close()
+
+
+def _unreadable(pages: list[str | None]) -> str | None:
+    failed = sum(1 for page in pages if page is None)
+    if not failed or (failed < len(pages) and failed / len(pages) <= MAX_FAILED_PAGE_FRACTION):
+        return None
+    return f"pdf_pages_unreadable: {failed} of {len(pages)} pages could not be read"
+
+
+def extract(content: bytes, max_pages: int = MAX_PDF_PAGES, max_chars: int = MAX_TEXT_CHARS) -> dict:
     page_count, title = _gate(content, max_pages)
-    read = pdf_page_texts(content)
-    verdict = unreadable_pdf_verdict(read)
+    read = _page_texts(content)
+    verdict = _unreadable(read)
     if verdict:
         raise PdfError("pdf_malformed", verdict)
-    by_number = {entry["page_number"]: str(entry.get("text") or "") for entry in read}
-    pages = [by_number.get(number, "") for number in range(1, page_count + 1)]
+    pages = [page or "" for page in read]
     return {"pages": _within(pages, max_chars), "page_count": page_count, "title": title}
 
 

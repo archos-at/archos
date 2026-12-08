@@ -54,22 +54,12 @@ config:
   grid-oib:backendLimitsCpu: "4"
   grid-oib:backendLimitsMemory: 8Gi
   grid-oib:backendMaxActiveJobsPerOrg: "3"
-  grid-oib:backendIngestMaxWorkers: "2"
 
   grid-oib:agentWorkerMinReplicas: "1"
   grid-oib:agentWorkerMaxReplicas: "3"
   grid-oib:agentWorkerConcurrency: "1"
 
   grid-oib:agentWorkerDrainSeconds: "600"
-
-  grid-oib:ingestWorkerMinReplicas: "1"
-  grid-oib:ingestWorkerMaxReplicas: "7"
-  grid-oib:ingestWorkerRequestsCpu: "1200m"
-  grid-oib:ingestWorkerRequestsMemory: 6Gi
-  grid-oib:ingestWorkerLimitsCpu: "2"
-  grid-oib:ingestWorkerLimitsMemory: 6Gi
-  grid-oib:ingestWorkerConcurrency: "2"
-  grid-oib:ingestWorkerDrainSeconds: "600"
 
   grid-oib:backendReplicas: "1"
 
@@ -105,8 +95,6 @@ config:
   grid-oib:bffJobsDrainSeconds: "60"
   grid-oib:chatAffinity: "true"
   grid-oib:backendMaxReplicas: "1"
-  grid-oib:vlmFleetConcurrency: "32"
-  grid-oib:ingestPageReadParallelism: "16"
   grid-oib:providerLimitCeiling: "128"
   grid-oib:providerModelLimitCeiling: "32"
   grid-oib:pgPoolerInstances: "2"

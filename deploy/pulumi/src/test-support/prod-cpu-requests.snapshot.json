@@ -540,24 +540,14 @@
         "memory": "128Mi"
       }
     },
-    "18927798b9a02531": {
+    "264d93e1b07ff711": {
       "limits": {
-        "cpu": "2",
-        "memory": "6Gi"
-      },
-      "requests": {
-        "cpu": "1200m",
-        "memory": "6Gi"
-      }
-    },
-    "e84374524efaba67": {
-      "limits": {
-        "cpu": "2",
-        "memory": "12Gi"
-      },
-      "requests": {
         "cpu": "1",
-        "memory": "12Gi"
+        "memory": "2Gi"
+      },
+      "requests": {
+        "cpu": "250m",
+        "memory": "1Gi"
       }
     },
     "acfb878569fef639": {

@@ -146,7 +146,7 @@ describe("the program constructs in the split topology", () => {
       chat: envOf("kubernetes:apps/v1:StatefulSet", "chat"),
       api: envOf("kubernetes:apps/v1:Deployment", "api"),
       "agent-worker": envOf("kubernetes:apps/v1:Deployment", "agent-worker"),
-      "ingest-worker": envOf("kubernetes:apps/v1:Deployment", "ingest-worker"),
+      "folder-cards-worker": envOf("kubernetes:apps/v1:Deployment", "folder-cards-worker"),
     };
     for (const [tier, env] of Object.entries(tiers)) {
       expect(valueIn(env, "REQUIRE_AUTH"), `${tier} REQUIRE_AUTH`).toBe(valueIn(frontend, "REQUIRE_AUTH"));
@@ -234,16 +234,8 @@ describe("the program constructs in the split topology", () => {
     return (found!.inputs.spec as unknown as { template: SizedPod }).template;
   };
 
-  it("reserves what an ingest worker holds while it parses, not its idle floor", () => {
-    // 2026-10: at a 1536Mi request three workers packed onto one 16 GB node, grew to 4-6 GB each against a 6Gi limit, and the node went NotReady.
-    const [container] = podOf("kubernetes:apps/v1:Deployment", "ingest-worker").spec.containers;
-
-    expect(container.resources.requests.memory).toBe("4Gi");
-    expect(container.resources.limits.memory).toBe("6Gi");
-  });
-
-  it("spreads the ingest workers across nodes, softly, by their own pod labels", () => {
-    const pod = podOf("kubernetes:apps/v1:Deployment", "ingest-worker");
+  it("spreads the folder-cards workers across nodes, softly, by their own pod labels", () => {
+    const pod = podOf("kubernetes:apps/v1:Deployment", "folder-cards-worker");
 
     expect(pod.spec.topologySpreadConstraints).toEqual([
       {
@@ -269,7 +261,7 @@ describe("the program constructs in the split topology", () => {
       ["kubernetes:apps/v1:StatefulSet", "chat"],
       ["kubernetes:apps/v1:Deployment", "api"],
       ["kubernetes:apps/v1:Deployment", "agent-worker"],
-      ["kubernetes:apps/v1:Deployment", "ingest-worker"],
+      ["kubernetes:apps/v1:Deployment", "folder-cards-worker"],
     ]) {
       const env = RESOURCES.find((r) => r.type === type && r.name === name)?.inputs.spec?.template?.spec.containers[0].env;
       const names = (env ?? []).map((e) => e.name);

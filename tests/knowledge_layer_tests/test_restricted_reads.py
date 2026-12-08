@@ -8,9 +8,9 @@ from unittest.mock import MagicMock
 
 import pytest
 from agent_testing.turn_decision import signed_decision
+from knowledge_layer import vision_credentials
 from knowledge_layer.browse import ListFilesConfig
 from knowledge_layer.browse import list_files
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.read_passage import ReadPassageConfig
 from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
@@ -79,7 +79,7 @@ def scope(monkeypatch):
             }
         )
     )
-    monkeypatch.setattr("agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
 

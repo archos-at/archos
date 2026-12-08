@@ -30,19 +30,28 @@ class NotWritten(RuntimeError): ...
 def apply(document: Document) -> Outcome:
     from agent.knowledge.factory import unregister_summary
 
-    if document.state != "searchable" and document.state not in UNREAD_STATES:
-        return Outcome.UNSETTLED
     with keyed_lock(f"learned:{document.id}"):
         before = learned_revisions.last_applied(document.id)
         if before is not None and before.covers(document.revision, document.changed):
             return Outcome.STALE
         if before is not None and before.collection != document.scope:
             unregister_summary(before.collection, before.file_name, document_id=document.id)
-        outcome = Outcome.WRITTEN if document.state == "searchable" and _write(document) else Outcome.REMOVED
-        if outcome is Outcome.REMOVED:
-            unregister_summary(document.scope, document.name, document_id=document.id)
-        learned_revisions.record(document.id, document.scope, document.name, document.revision, document.changed)
+        outcome = _settled(document)
+        learned_revisions.record(
+            document.id, document.scope, document.name, document.revision, document.changed, document.state
+        )
         return outcome
+
+
+def _settled(document: Document) -> Outcome:
+    from agent.knowledge.factory import unregister_summary
+
+    if document.state != "searchable" and document.state not in UNREAD_STATES:
+        return Outcome.UNSETTLED
+    if document.state == "searchable" and _write(document):
+        return Outcome.WRITTEN
+    unregister_summary(document.scope, document.name, document_id=document.id)
+    return Outcome.REMOVED
 
 
 def _write(document: Document) -> bool:

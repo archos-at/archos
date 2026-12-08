@@ -4,7 +4,7 @@ import base64
 
 import pytest
 from knowledge_layer import view_image as view_image_module
-from knowledge_layer.ingest import vision_credentials
+from knowledge_layer import vision_credentials
 from knowledge_layer.view_image import ViewLimits
 from knowledge_layer.view_image import _find_pdf
 from knowledge_layer.view_image import _is_enabled
@@ -252,7 +252,7 @@ def test_render_page_makes_every_pdfium_call_under_the_process_lock(monkeypatch)
     import sys
     from types import ModuleType
 
-    from knowledge_layer.ingest import pdfium_guard as lock_module
+    from knowledge_layer import pdfium_guard as lock_module
     from PIL import Image
 
     held = lock_module._LOCK._is_owned

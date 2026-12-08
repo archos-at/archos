@@ -457,8 +457,8 @@ describe("with the Langfuse tier enabled", () => {
       ["agent-worker", "kubernetes:apps/v1:Deployment"],
     ];
 
-    it("withholds the keys from the ingest worker, which writes no score", async () => {
-      const env = await containerEnv("ingest-worker");
+    it("withholds the keys from the folder-cards worker, which writes no score", async () => {
+      const env = await containerEnv("folder-cards-worker");
 
       expect(Object.keys(env).filter((k) => k.startsWith("LANGFUSE_"))).toEqual([]);
     });
@@ -479,7 +479,7 @@ describe("with the Langfuse tier enabled", () => {
         const frontend = await podChecksum("frontend");
 
         expect(await podChecksum(name, type)).toBe(frontend);
-        expect(await podChecksum("ingest-worker")).not.toBe(frontend);
+        expect(await podChecksum("folder-cards-worker")).not.toBe(frontend);
       },
     );
   });

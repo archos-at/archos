@@ -685,7 +685,7 @@ signature covers the forward, not what it quotes, RT-S2), and the line
 „Weitergeleitet von“ names the sender by the usual rule. An attachment's
 `mail_origin` does the same: `from_*` and `sent_at` are the author's,
 `forwarded_by_name`, `forwarded_by_domain` and `forwarded_at` the forwarder's
-(`ingest-facts.ts`, `agent_host/models/mail_facts.py`, printed by
+(`ingest-facts.ts`, printed by
 `agent/knowledge/mail_facts.py`). The document's „kam mit der E-Mail“ line in
 the UI (`mail-origins.ts`, `MailOriginView`) still names the sender, whose
 trust it shows.

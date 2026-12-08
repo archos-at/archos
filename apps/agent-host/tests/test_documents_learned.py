@@ -3,6 +3,9 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+from datetime import UTC
+from datetime import datetime
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +18,7 @@ from knowledge_layer import vector_store
 from knowledge_layer_testing import vector_store as qdrant_testing
 
 from agent.knowledge import dossier
+from agent.knowledge import learned_revisions
 from agent.knowledge.document_classification import DISCIPLINE_TAGS
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
@@ -165,7 +169,7 @@ async def test_the_same_push_a_second_time_writes_nothing(rows):
 
     response = await push(body)
 
-    assert response.json() == {"stale": 5, "unsettled": 3}
+    assert response.json() == {"stale": 8}
     assert stored() == before
 
 
@@ -180,6 +184,29 @@ async def test_an_older_revision_after_a_newer_one_is_dropped(rows):
     assert newer.json() == {"removed": 1}
     assert older.json() == {"stale": 1}
     assert stored() == {}
+
+
+async def test_a_document_the_service_is_reading_is_in_flight_until_it_settles(rows):
+    states = by_state(fixture())
+    now = datetime.now(UTC)
+    moments = [(now - timedelta(seconds=30 - step)).isoformat() for step in range(3)]
+    queued = {**states["queued"][0], "id": "d-new", "name": "new.pdf", "revision": 1, "changed": moments[0]}
+    reading = {**states["reading"][0], "id": "d-new", "name": "new.pdf", "revision": 2, "changed": moments[1]}
+    elsewhere = {**queued, "id": "d-else", "scope": "proj_other", "name": "else.pdf"}
+    long_ago = {**queued, "id": "d-old", "name": "old.pdf", "changed": (now - timedelta(hours=2)).isoformat()}
+
+    await push({"documents": [queued, elsewhere, long_ago]})
+    assert learned_revisions.in_flight_files([SCOPE, "proj_other"]) == {SCOPE: ["new.pdf"], "proj_other": ["else.pdf"]}
+    await push({"documents": [reading]})
+    await push({"documents": [queued]})
+    assert learned_revisions.in_flight_files([SCOPE]) == {SCOPE: ["new.pdf"]}
+
+    passages("d-new", "Der Plan zeigt das Erdgeschoss.", name="new.pdf")
+    searchable = {**states["searchable"][0], "id": "d-new", "name": "new.pdf", "revision": 3, "changed": moments[2]}
+    await push({"documents": [searchable]})
+
+    assert learned_revisions.in_flight_files([SCOPE]) == {}
+    assert learned_revisions.in_flight_files([]) == {}
 
 
 async def test_a_document_declared_anew_counts_from_one_again(rows):

@@ -1,6 +1,6 @@
 # Ingestion north star: from "file uploaded" to "the agent knows what this brings the project"
 
-Status: proposed, 2026-10-27. Current state, drawn: [`docs/architecture/ingestion-pipeline.md`](../architecture/ingestion-pipeline.md).
+Status: proposed, 2026-10-27. Current state, drawn: `docs/architecture/ingestion-pipeline.md`.
 Every claim about today below is measured or cited there.
 
 The app is the workspace a planning office runs its projects in. Ingestion is the
@@ -88,7 +88,7 @@ architecture doc.
   Unstructured and the drawing tools (Bluebeam, Togal, Kreo) all render, detect
   regions (views, title block, legend), crop, then read each region. Our schema asks
   the vision model to segment a whole sheet in one reply; the region detector is the
-  documented gap ([`visual-ingestion.md`](../architecture/visual-ingestion.md#direction-not-yet-built)).
+  documented gap (`visual-ingestion.md`).
 - **A cheap first stage, an expensive second.** Visual retrieval pipelines put a fast
   first pass (BM25 or one vector) in front of late-interaction scoring
   ([Mixpeek](https://mixpeek.com/guides/visual-document-retrieval)). The PULSAR
