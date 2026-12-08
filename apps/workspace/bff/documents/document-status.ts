@@ -11,6 +11,8 @@ export const DOCUMENT_STATUSES = [
 
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]
 
+export const AWAITING_DECLARATION = 'uploaded' satisfies DocumentStatus
+
 const COLUMN_STATUSES: ReadonlySet<string> = new Set(DOCUMENT_STATUSES)
 
 export function isDocumentStatus(value: string | null | undefined): value is DocumentStatus {

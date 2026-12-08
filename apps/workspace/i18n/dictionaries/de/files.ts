@@ -77,7 +77,16 @@ export const files: typeof en.files = {
     cancelled: 'Abgebrochen',
     quarantined: 'Zurückgehalten',
     unknown: 'Unbekannt',
-    queuedAhead: '{count, plural, one {Wartet\u00A0· # Datei davor} other {Wartet\u00A0· # Dateien davor}}',
+    queued: 'Wartet',
+    waiting: 'Wartet\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Ablage nicht erreichbar',
+      index_unreachable: 'Suchindex nicht erreichbar',
+      provider_busy: 'Lesedienst ausgelastet',
+      provider_refused_payment: 'Konto des Lesedienstes gesperrt',
+      converter_unreachable: 'Umwandlung nicht erreichbar',
+    },
+    retryAt: 'Neuer Versuch um {time}',
   },
   toast: {
     ingestionComplete: '„{name}“ ist jetzt in {productName}s Wissen – zitierbar',

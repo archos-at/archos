@@ -183,7 +183,9 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(publishShelfChanged).toHaveBeenCalledWith('org-1', { kind: 'project', projectId: 'proj-1' })
   })
 
-  it('declares the document once its rows are written, and answers it as uploaded with no job', async () => {
+  it('declares the document once its rows are written, and answers the state the declaration left its row in', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => makeDocument({ id, status: 'pending' }))
+
     const result = await uploadDocument(session, makeInput(), REQUEST)
 
     expect(declareDocuments).toHaveBeenCalledTimes(1)
@@ -191,8 +193,16 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
     expect(result).not.toHaveProperty('jobId')
+  })
+
+  it('answers a read that ended at the declaration as it ended, never as stored', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => makeDocument({ id, status: 'failed', errorMessage: 'allowance_spent' }))
+
+    const result = await uploadDocument(session, makeInput(), REQUEST)
+
+    expect(result.status).toBe('failed')
   })
 
   it('declares a bulk upload at bulk priority, so mail and imports wait behind what a person dropped', async () => {
@@ -210,6 +220,7 @@ describe('an upload stores its bytes in the file service and names the file on i
   it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
     const refused = new Error('the file service did not answer')
     vi.mocked(declareDocuments).mockRejectedValue(refused)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => makeDocument({ id, status: 'uploaded' }))
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const result = await uploadDocument(session, makeInput(), REQUEST)
@@ -326,7 +337,7 @@ describe('uploadDocument server-side type gate', () => {
       REQUEST,
     )
 
-    expect(result.status).toBe('uploaded')
+    expect(result.status).toBe('completed')
     expect(files.upload.mock.calls[0][2]).toMatchObject({ contentType: 'image/png' })
   })
 
@@ -363,7 +374,7 @@ describe('uploadDocument server-side name screening', () => {
   it('stores a matching file the uploader released, and audits the override', async () => {
     const result = await uploadDocument(session, { ...makeInput({ name: 'Architektenvertrag.pdf' }), screeningRelease: true }, REQUEST)
 
-    expect(result.status).toBe('uploaded')
+    expect(result.status).toBe('completed')
     expect(insertDocument).toHaveBeenCalled()
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -788,7 +799,7 @@ describe('an upload into a folder that holds the name: the Finder’s three answ
   it('„Überspringen“ leaves the folder as it was, names the document that is there, and sends no byte', async () => {
     const result = await into('skip')
 
-    expect(result).toEqual({ documentId: 'doc-plan', status: 'uploaded', filename: 'Plan.pdf', skipped: true, existingDocumentId: 'doc-plan' })
+    expect(result).toEqual({ documentId: 'doc-plan', status: 'completed', filename: 'Plan.pdf', skipped: true, existingDocumentId: 'doc-plan' })
     expect(files.upload).not.toHaveBeenCalled()
     expect(declareDocuments).not.toHaveBeenCalled()
   })

@@ -1,40 +1,17 @@
 import { toast } from 'sonner'
-import { createDocumentsClient } from '@/adapters/api'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listSessionDocuments } from '@/adapters/api/session-documents-client'
 import { useDocumentsStore } from './store'
 import { useLayoutStore } from '@/features/layout/store'
-import type { TrackedFile } from './types'
-import { isEndedJobStatus, trackedStatusOfJobFile } from './utils'
-import { classifyIngestFailure, ingestFailureSentence } from './lib/ingest-failure'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import { createDocumentWatch } from './lib/document-watch'
-import {
-  persistJob,
-  removePersistedJob,
-  getPersistedJobForCollection,
-  updatePersistedJobFiles,
-  sessionHasKnownCollection,
-  markSessionHasCollection,
-  unmarkSessionCollection,
-  removePersistedJobForCollection,
-} from './persistence'
+import { sessionHasKnownCollection, markSessionHasCollection, unmarkSessionCollection } from './persistence'
 
 const SESSION_POLL_INTERVAL_MS = 5000
 const MAX_SESSION_POLL_ATTEMPTS = 420
 export const FALLBACK_POLL_MS = 60_000
-const STILL_READING_AFTER_MS = 35 * 60_000
 const STILL_READING_TOAST_ID = 'upload-still-reading'
-
-interface PollingState {
-  jobId: string
-  collectionName: string
-  timeoutId: NodeJS.Timeout | null
-  askAgain: boolean
-  since: number
-  abortController: AbortController
-}
 
 export type OrchestratorShelf = 'session' | 'corpus'
 
@@ -45,37 +22,23 @@ interface SessionPollState {
   abortController: AbortController
 }
 
-export interface PendingJob {
-  jobId: string
-  collectionName: string
-  files: TrackedFile[]
-}
-
 export interface OrchestratorCallbacks {
   onComplete?: () => void
-  onError?: (error: Error) => void
 }
 
 class UploadOrchestratorImpl {
-  private pollingState: PollingState | null = null
   private sessionPoll: SessionPollState | null = null
   private currentShelf: OrchestratorShelf = 'corpus'
-  private jobQueue: PendingJob[] = []
   private currentSessionId: string | null = null
   private lastLoadedSessionId: string | null = null
-  private authToken: string | undefined = undefined
   private subscribers = new Set<OrchestratorCallbacks>()
   private documentWatch = createDocumentWatch({
     intervalMs: FALLBACK_POLL_MS,
     onSettled: () => {
       notifyDocumentsChanged()
-      this.emit('onComplete')
+      this.emitComplete()
     },
   })
-
-  setAuthToken(token: string | undefined): void {
-    this.authToken = token
-  }
 
   subscribe(callbacks: OrchestratorCallbacks): () => void {
     this.subscribers.add(callbacks)
@@ -84,39 +47,18 @@ class UploadOrchestratorImpl {
     }
   }
 
-  private emit(event: 'onComplete'): void
-  private emit(event: 'onError', error: Error): void
-  private emit(event: 'onComplete' | 'onError', error?: Error): void {
+  private emitComplete(): void {
     for (const subscriber of [...this.subscribers]) {
       try {
-        if (event === 'onComplete') subscriber.onComplete?.()
-        else if (error) subscriber.onError?.(error)
+        subscriber.onComplete?.()
       } catch (err) {
         console.warn('[UploadOrchestrator] a subscriber threw', err)
       }
     }
   }
 
-  private getClient() {
-    return createDocumentsClient({ authToken: this.authToken })
-  }
-
   private getStore() {
     return useDocumentsStore.getState()
-  }
-
-  enqueueJobs(jobs: PendingJob[]): void {
-    this.jobQueue.push(...jobs)
-    if (!this.pollingState && this.jobQueue.length > 0) {
-      this.dequeueAndPoll()
-    }
-  }
-
-  private dequeueAndPoll(): void {
-    const next = this.jobQueue.shift()
-    if (next) {
-      this.startPolling(next.jobId, next.collectionName, next.files)
-    }
   }
 
   async handleSessionChange(
@@ -130,9 +72,7 @@ class UploadOrchestratorImpl {
     }
     this.currentShelf = shelf
 
-    this.stopPolling()
     this.stopSessionPolling()
-    this.jobQueue = []
 
     this.getStore().clearError()
 
@@ -145,20 +85,6 @@ class UploadOrchestratorImpl {
 
     if (newSessionId && sessionHasKnownCollection(newSessionId)) {
       this.getStore().setLoadingFiles(true)
-    }
-
-    if (newSessionId && shelf === 'session') {
-      removePersistedJobForCollection(newSessionId)
-    }
-
-    if (newSessionId && shelf !== 'session') {
-      const persistedJob = getPersistedJobForCollection(newSessionId)
-      if (persistedJob) {
-        if (this.currentSessionId === newSessionId) {
-          await this.resumeFromPersistence(newSessionId, persistedJob.jobId)
-        }
-        return
-      }
     }
 
     if (newSessionId && this.currentSessionId === newSessionId) {
@@ -190,51 +116,13 @@ class UploadOrchestratorImpl {
       return
     }
 
-    const hasKnownCollection = sessionHasKnownCollection(sessionId)
-    const hasPersistedJob = getPersistedJobForCollection(sessionId) !== null
-    if (!hasKnownCollection && !hasPersistedJob) {
+    if (this.currentShelf !== 'session' || !sessionHasKnownCollection(sessionId)) {
       this.lastLoadedSessionId = sessionId
       store.setLoadingFiles(false)
       return
     }
 
-    if (this.currentShelf === 'session') {
-      await this.loadSessionDocuments(sessionId)
-      return
-    }
-
-    const client = this.getClient()
-
-    store.setLoadingFiles(true)
-    try {
-      const collection = await client.getCollection(sessionId)
-
-      if (sessionId !== this.currentSessionId) {
-        return
-      }
-
-      if (collection) {
-        const files = await client.listFiles(sessionId)
-
-        if (sessionId !== this.currentSessionId) {
-          return
-        }
-
-        store.setFilesFromServer(sessionId, files)
-        store.setCurrentCollection(sessionId)
-        store.setCollectionInfo(collection)
-
-        markSessionHasCollection(sessionId)
-      } else {
-        unmarkSessionCollection(sessionId)
-      }
-
-      this.lastLoadedSessionId = sessionId
-    } catch (_error) {
-      this.lastLoadedSessionId = sessionId
-    } finally {
-      store.setLoadingFiles(false)
-    }
+    await this.loadSessionDocuments(sessionId)
   }
 
   private async loadSessionDocuments(conversationId: string): Promise<void> {
@@ -279,7 +167,7 @@ class UploadOrchestratorImpl {
     if (this.sessionPoll.timeoutId) clearTimeout(this.sessionPoll.timeoutId)
     this.sessionPoll.abortController.abort()
     this.sessionPoll = null
-    this.getStore().setPolling(this.pollingState !== null)
+    this.getStore().setPolling(false)
   }
 
   private scheduleSessionPoll(): void {
@@ -309,7 +197,7 @@ class UploadOrchestratorImpl {
       if (!files.some((file) => file.status === 'ingesting')) {
         this.stopSessionPolling()
         notifyDocumentsChanged()
-        this.emit('onComplete')
+        this.emitComplete()
         return
       }
     } catch (err) {
@@ -319,197 +207,14 @@ class UploadOrchestratorImpl {
     this.scheduleSessionPoll()
   }
 
-  private async resumeFromPersistence(sessionId: string, jobId: string): Promise<void> {
-    const store = this.getStore()
-    const client = this.getClient()
-    const persistedJob = getPersistedJobForCollection(sessionId)
-
-    if (!persistedJob) return
-
-    try {
-      const [serverFiles, jobStatus] = await Promise.all([
-        client.listFiles(sessionId).catch(() => []),
-        client.getJobStatus(jobId).catch(() => null),
-      ])
-
-      if (serverFiles.length > 0) {
-        store.setFilesFromServer(sessionId, serverFiles)
-      }
-
-      if (jobStatus && !isEndedJobStatus(jobStatus.status)) {
-        const serverFileNames = new Set(serverFiles.map((f) => f.file_name))
-        for (const jobFile of jobStatus.file_details) {
-          if (!serverFileNames.has(jobFile.file_name)) {
-            const persistedFile = persistedJob.files.find((f) => f.fileName === jobFile.file_name)
-            if (persistedFile) {
-              store.addTrackedFile({
-                ...persistedFile,
-                status: trackedStatusOfJobFile(jobFile),
-                progress: jobFile.progress_percent,
-                errorMessage: jobFile.error_message ?? undefined,
-                quarantine: jobFile.quarantine ?? null,
-                serverFileId: jobFile.file_id,
-              } as TrackedFile)
-            }
-          }
-        }
-      }
-
-      if (serverFiles.length === 0 && (!jobStatus || jobStatus.file_details.length === 0)) {
-        for (const file of persistedJob.files) {
-          store.addTrackedFile(file as TrackedFile)
-        }
-      }
-    } catch {
-      for (const file of persistedJob.files) {
-        store.addTrackedFile(file as TrackedFile)
-      }
-    }
-
-    this.startPolling(jobId, sessionId)
-  }
-
-  startPolling(jobId: string, collectionName: string, filesToPersist?: TrackedFile[]): void {
-    this.stopPolling()
-
-    const store = this.getStore()
-    store.setPolling(true)
-    store.setActiveJobId(jobId)
-
-    if (filesToPersist && filesToPersist.length > 0) {
-      persistJob(jobId, collectionName, filesToPersist)
-    }
-
-    const abortController = new AbortController()
-
-    this.pollingState = {
-      jobId,
-      collectionName,
-      timeoutId: null,
-      askAgain: false,
-      since: Date.now(),
-      abortController,
-    }
-
-    void this.pollJobStatus()
-  }
-
   askNow(): void {
-    const job = this.pollingState
-    if (job?.timeoutId) {
-      clearTimeout(job.timeoutId)
-      job.timeoutId = null
-      void this.pollJobStatus()
-    } else if (job) job.askAgain = true
     this.documentWatch.askNow()
   }
 
-  stopPolling(): void {
-    if (this.pollingState) {
-      if (this.pollingState.timeoutId) {
-        clearTimeout(this.pollingState.timeoutId)
-      }
-      this.pollingState.abortController.abort()
-      this.pollingState = null
-    }
-
-    const store = this.getStore()
-    store.setPolling(this.sessionPoll !== null)
-    store.setActiveJobId(null)
-  }
-
   stopPollingIfCollection(collectionName: string): void {
-    if (this.pollingState?.collectionName === collectionName) {
-      this.stopPolling()
-    }
     if (this.sessionPoll?.conversationId === collectionName) {
       this.stopSessionPolling()
     }
-  }
-
-  private async pollJobStatus(): Promise<void> {
-    if (!this.pollingState) return
-
-    const { jobId, collectionName, abortController } = this.pollingState
-    const store = this.getStore()
-    const client = this.getClient()
-
-    if (abortController.signal.aborted) {
-      this.stopPolling()
-      return
-    }
-
-    try {
-      const status = await client.getJobStatus(jobId, abortController.signal)
-
-      if (!status) {
-        this.handOverToListing(jobId)
-        return
-      }
-
-      store.updateFilesFromJobStatus(status)
-
-      const currentFiles = this.getStore().trackedFiles.filter((f) => f.jobId === jobId)
-      if (currentFiles.length > 0) {
-        updatePersistedJobFiles(jobId, currentFiles)
-      }
-
-      const isTerminal = isEndedJobStatus(status.status)
-      console.debug('[UploadOrchestrator] Job status:', status.status, 'isTerminal:', isTerminal)
-
-      if (isTerminal) {
-        this.stopPolling()
-        removePersistedJob(jobId)
-
-        notifyDocumentsChanged()
-
-        if (status.status === 'completed') {
-          this.emit('onComplete')
-        } else if (status.status !== 'cancelled' && status.error_message) {
-          const failure = classifyIngestFailure(status.error_message)
-          store.setError(failure ? ingestFailureSentence(failure, getStoreTranslator(filesCopy)) : status.error_message)
-          this.emit('onError', new Error(status.error_message))
-        }
-
-        if (this.jobQueue.length > 0) {
-          this.dequeueAndPoll()
-          return
-        }
-
-        this.lastLoadedSessionId = null
-        void this.loadFilesForSession(collectionName)
-        return
-      }
-
-      this.scheduleNextPoll()
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        this.stopPolling()
-        return
-      }
-
-      console.error('[UploadOrchestrator] Poll error:', err)
-
-      if (!this.pollingState) return
-
-      this.scheduleNextPoll()
-    }
-  }
-
-  private handOverToListing(jobId: string): void {
-    this.stopPolling()
-    removePersistedJob(jobId)
-    const store = this.getStore()
-    const handedOver: string[] = []
-    for (const file of store.trackedFiles) {
-      if (file.jobId !== jobId) continue
-      if (file.status !== 'uploading' && file.status !== 'ingesting') continue
-      store.updateTrackedFile(file.id, { jobId: undefined, status: 'ingesting' })
-      handedOver.push(file.id)
-    }
-    this.watchDocuments(handedOver)
-    this.announceStillReading()
-    if (this.jobQueue.length > 0) this.dequeueAndPoll()
   }
 
   watchDocuments(trackedIds: readonly string[]): void {
@@ -520,21 +225,6 @@ class UploadOrchestratorImpl {
     toast.info(getStoreTranslator(filesCopy)('uploads.stillReading'), { id: STILL_READING_TOAST_ID })
   }
 
-  private scheduleNextPoll(): void {
-    const job = this.pollingState
-    if (!job) return
-    if (job.since && Date.now() - job.since >= STILL_READING_AFTER_MS) {
-      job.since = 0
-      this.announceStillReading()
-    }
-    const wait = job.askAgain ? 0 : FALLBACK_POLL_MS
-    job.askAgain = false
-    job.timeoutId = setTimeout(() => {
-      job.timeoutId = null
-      if (this.pollingState === job) void this.pollJobStatus()
-    }, wait)
-  }
-
   async refreshFilesForSession(sessionId: string): Promise<void> {
     if (sessionId === this.currentSessionId) {
       this.lastLoadedSessionId = null
@@ -543,10 +233,8 @@ class UploadOrchestratorImpl {
   }
 
   cleanup(): void {
-    this.stopPolling()
     this.stopSessionPolling()
     this.documentWatch.stop()
-    this.jobQueue = []
     this.currentSessionId = null
     this.lastLoadedSessionId = null
   }

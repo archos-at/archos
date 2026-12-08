@@ -75,7 +75,16 @@ export const files = {
     cancelled: 'Cancelled',
     quarantined: 'Held back',
     unknown: 'Unknown',
-    queuedAhead: '{count, plural, one {Waiting\u00A0· # file ahead} other {Waiting\u00A0· # files ahead}}',
+    queued: 'Waiting',
+    waiting: 'Waiting\u00A0· {reason}',
+    waitingFor: {
+      store_unreachable: 'Storage unreachable',
+      index_unreachable: 'Search index unreachable',
+      provider_busy: 'Reading service busy',
+      provider_refused_payment: 'Reading service account blocked',
+      converter_unreachable: 'Conversion unreachable',
+    },
+    retryAt: 'Tries again at {time}',
   },
   toast: {
     ingestionComplete: '“{name}” is now in {productName}’s knowledge — citable',

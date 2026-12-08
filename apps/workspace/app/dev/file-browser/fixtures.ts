@@ -118,7 +118,7 @@ export const UPLOADING_FILES: FileItem[] = [
   }),
   makeFile('u2', 'Baubeschreibung_Einreichung.pdf', '', {
     status: 'pending',
-    queueAhead: 2,
+    inFlight: { stage: 'queued' },
     summary: null,
     fileSize: 1_700_000,
   }),

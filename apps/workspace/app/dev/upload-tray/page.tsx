@@ -16,7 +16,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       if (url === '/api/documents/doc-h2/quarantine') return Response.json({ canReview: true, canAskForReview: false })
       if (url === '/api/documents/doc-h2/quarantine/release')
-        return Response.json({ id: 'doc-h2', status: 'processing', jobId: null })
+        return Response.json({ id: 'doc-h2', status: 'processing' })
       return real(input, init)
     }
   }

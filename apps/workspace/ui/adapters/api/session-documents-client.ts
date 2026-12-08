@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AWAITING_DECLARATION } from '@/lib/documents/document-status'
 import { surfaceStateOf, type SurfaceState } from '@/lib/documents/surface-state'
 import { verdictSchema } from '@/lib/upload-screening/quarantine'
 import type { FileInfo, ListedFileStatus } from './documents-schemas'
@@ -34,7 +35,7 @@ const LISTED_STATUS_BY_STATE: Record<SurfaceState, ListedFileStatus> = {
 }
 
 export function sessionDocumentFileStatus(status: string): ListedFileStatus {
-  return LISTED_STATUS_BY_STATE[surfaceStateOf(status)]
+  return status === AWAITING_DECLARATION ? 'ingesting' : LISTED_STATUS_BY_STATE[surfaceStateOf(status)]
 }
 
 export function sessionDocumentToFileInfo(row: SessionDocumentRow): FileInfo {
@@ -48,7 +49,6 @@ export function sessionDocumentToFileInfo(row: SessionDocumentRow): FileInfo {
     uploaded_at: row.createdAt ?? null,
     error_message: row.errorMessage ?? null,
     quarantine: row.quarantine ?? null,
-    metadata: {},
   }
 }
 

@@ -9,10 +9,12 @@ import {
   surfaceStateVariant,
   type SurfaceState,
 } from '@/lib/documents/surface-state'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import type { InFlight } from '@/lib/documents/in-flight'
 import { cn } from '@/lib/utils'
+import { inFlightLabel, retryAtLine } from '../lib/in-flight-wording'
 import { IngestionGlyph } from './ingestion-atoms'
 
 export function fileTypeIcon(contentType: string | null | undefined, filename?: string): LucideIcon {
@@ -85,29 +87,32 @@ interface DocumentStatusBadgeProps {
   status: string | null | undefined
   className?: string
   title?: string
-  queueAhead?: number | null
+  inFlight?: InFlight | null
 }
 
-export function DocumentStatusBadge({ status, className, title, queueAhead }: DocumentStatusBadgeProps) {
+export function DocumentStatusBadge({ status, className, title, inFlight }: DocumentStatusBadgeProps) {
   const t = useTranslations(filesCopy)
+  const { locale } = useLocale()
   const state = surfaceStateOf(status)
   const variant = surfaceStateVariant(state)
-  const waiting = queueAhead != null && queueAhead > 0 && documentStatusFacts(status)?.phase === 'in-flight'
-  const label = waiting ? t('status.queuedAhead', { count: queueAhead }) : labelOfState(state, status, t)
+  const stage = documentStatusFacts(status)?.phase === 'in-flight' ? inFlight : null
+  const waiting = inFlightLabel(stage, t)
+  const label = waiting ?? labelOfState(state, status, t)
+  const retry = retryAtLine(stage, t, locale)
   return (
     <Badge
       variant={variant === 'destructive' ? 'danger' : variant === 'info' ? 'secondary' : variant}
       data-variant={variant}
       className={cn('shrink-0', className)}
-      title={title ?? label}
+      title={title ?? (retry ? `${label} · ${retry}` : label)}
     >
       {/* Icon + word: the glyph is what tells „Wartet" from „Wird gelesen"
           and „Abgelegt" from „Unbekannt" (each pair one grey). */}
       <IngestionGlyph mark={waiting ? 'queued' : state} />
       {/* The word gives way, the glyph never does. A caller that caps the
           badge (the Files list's status column) gets an ellipsis at the end
-          of the word; the badge's own centring clipped „Wartet · 3 Dateien
-          davor" at both edges. */}
+          of the word; the badge's own centring clipped „Wartet · Lesedienst
+          ausgelastet" at both edges. */}
       <span className="min-w-0 truncate">{label}</span>
     </Badge>
   )

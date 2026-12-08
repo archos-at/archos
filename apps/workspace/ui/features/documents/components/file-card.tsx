@@ -275,7 +275,7 @@ export const FileCard = memo(function FileCard({
             {showStatus && (
               <DocumentStatusBadge
                 status={file.status}
-                queueAhead={file.queueAhead}
+                inFlight={file.inFlight}
                         className="absolute bottom-2 left-2 h-5 max-w-[calc(100%-1rem)] border-transparent bg-background px-1.5 py-0 text-[11px] font-medium leading-none"
               />
             )}

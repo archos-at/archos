@@ -35,6 +35,7 @@ import { projectShelf, shelfOwner, type DocumentShelf } from './shelf'
 import { requireShelfWrite } from './shelf-authz'
 import { admitUpload } from './upload-admission'
 import { storedContentType } from './preview-types'
+import { answeredStatusOf } from './upload-answer'
 import { shelfCollectionName } from './shelf-collection'
 import type { DocumentTypeTag } from './tag-vocabulary'
 import type { MailOriginIngestFacts, MailThreadIngestFacts } from '@/lib/mail-thread/ingest-facts'
@@ -361,7 +362,7 @@ export async function uploadToShelf(
 
   const placed = (await skippedBeforeStoring(session, upload)) ?? (await storeAndPlace(session, shelf, upload))
   if (placed.kind !== 'stored') {
-    const left = { documentId: placed.documentId, status: 'uploaded' as const, filename: placed.filename }
+    const left = { documentId: placed.documentId, status: await answeredStatusOf(session, placed.documentId), filename: placed.filename }
     return placed.kind === 'unchanged'
       ? { ...left, unchanged: true, ...ignored }
       : { ...left, skipped: true, existingDocumentId: placed.documentId }
@@ -412,7 +413,7 @@ export async function uploadToShelf(
     request,
   )
 
-  return { documentId, status: 'uploaded', filename, ...ignored }
+  return { documentId, status: await answeredStatusOf(session, documentId), filename, ...ignored }
 }
 
 type StoredAndPlaced = LeftAlone | (Extract<Placed, { kind: 'stored' }> & { stored: StoredFile })

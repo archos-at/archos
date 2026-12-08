@@ -119,7 +119,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       }
       if (url.startsWith('/api/quarantine')) return Response.json({ items: empty ? [] : [...CARD_ITEMS, ...ITEMS] })
       if (url.startsWith('/api/projects')) return Response.json(PROJECTS)
-      if (url.includes('/quarantine/release')) return Response.json({ id: 'doc', status: 'pending', jobId: null })
+      if (url.includes('/quarantine/release')) return Response.json({ id: 'doc', status: 'pending' })
       if (init?.method === 'DELETE') return new Response(null, { status: 204 })
       return real(input, init)
     }
