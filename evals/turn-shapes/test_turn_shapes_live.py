@@ -15,8 +15,10 @@ from langchain_core.tools import StructuredTool
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common.data_source_registry import get_source_id_for_tool
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
+from agent.common.data_source_registry import with_declared_tools
 from agent.common.llm_factory import apply_openrouter_structured_defaults
 from agent.common.llm_factory import enforce_chat_request_contract
 from agent.core.answer_pipeline import this_turn
@@ -186,7 +188,7 @@ def _answer_text(result: ConversationState) -> str:
 @pytest.fixture(autouse=True)
 def _data_source_registry():
     reset_registry()
-    populate_from_config(_production_sources())
+    populate_from_config(with_declared_tools(_production_sources()))
     yield
     reset_registry()
 
@@ -201,6 +203,14 @@ def test_the_eval_builds_its_agent_from_the_parts_production_uses():
     agent = _build_agent(_filing_stubs(backend), llm=GenericFakeChatModel(messages=iter([])))
 
     assert agent is not None
+
+
+def test_every_evidence_stand_in_counts_as_a_source_lookup_as_in_production():
+    assert {name: get_source_id_for_tool(name) for name in _DATA_SOURCE_TOOL_NAMES} == {
+        "knowledge_search": "knowledge_layer",
+        "law_lookup": "ris",
+        "web_search_tool": "web_search",
+    }
 
 
 async def test_a_stand_in_takes_the_arguments_the_production_tool_takes():
