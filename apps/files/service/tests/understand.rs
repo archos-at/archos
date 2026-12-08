@@ -276,12 +276,17 @@ async fn understand_stops_a_file_when_the_provider_wants_payment_and_keeps_what_
     models.vision = endpoint(&base, "/chat/completions", "well");
     models.transcription = models.vision.clone();
     let mut understander = Understander { asker: asker()?, models, limits: Limits { at_once: 1, ..Limits::default() } };
-    let unpaid = understander.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new()).await;
+    let (answered, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    let unpaid = understander.pages(Pictures::Pdf(Arc::clone(&pdf)), &read, Vec::new(), &answered).await;
     assert!(matches!(unpaid.stopped, Some(AskError::RefusedPayment(_))), "{:?}", unpaid.stopped);
     assert_eq!(unpaid.pages.iter().map(|page| page.look.map(|look| look.settled_by)).collect::<Vec<_>>(), vec![Some(SettledBy::Rule), None]);
     assert_eq!(stand_in.requests.swap(0, Ordering::SeqCst), 1);
     understander.models.decision.model = "sees-a-plan".to_owned();
-    let resumed = understander.pages(Pictures::Pdf(pdf), &read, unpaid.pages).await;
+    assert!(heard.try_recv().is_err(), "a page nobody answered is not kept");
+    let resumed = understander.pages(Pictures::Pdf(pdf), &read, unpaid.pages, &answered).await;
+    let kept: Vec<(u32, bool, bool)> =
+        std::iter::from_fn(|| heard.try_recv().ok()).map(|page| (page.page, page.look.is_some(), page.depiction.is_some())).collect();
+    assert_eq!(kept, vec![(2, true, false), (2, true, true)], "each answer is handed on as it comes, to be kept before the next");
     assert_eq!(resumed.stopped, None);
     assert_eq!(resumed.pages.iter().map(|page| page.look.map(|look| look.reading)).collect::<Vec<_>>(), vec![Some(Reading::None), Some(Reading::Describe)]);
     assert!(resumed.pages.get(1).is_some_and(|page| page.depiction.is_some()));

@@ -41,6 +41,7 @@ export const BFF_FAILURE_PHRASES = {
   'This file could not be read': 'empty',
   'The stored file could not be found': 'download_failed',
   'Reading this file stopped unexpectedly': 'interrupted',
+  'Reading this file waited too long for a service that did not answer': 'timeout',
 } as const satisfies Record<string, IngestFailureKind>
 
 const UNREADABLE_PAGES = /(\d+)\s+of\s+(\d+)\s+pages?/i

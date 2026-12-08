@@ -1,15 +1,13 @@
 use crate::api::{Changed, Document};
 use crate::db::Db;
+use crate::http::TOKEN;
+use crate::outbox::Outbox;
 use reqwest::{Client, Url};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Notify, watch};
-use tracing::warn;
 
-const TOKEN: &str = "x-internal-token";
 const AT_ONCE: i64 = 200;
-const LOOK_AGAIN: Duration = Duration::from_secs(1);
-const AFTER_A_REFUSAL: Duration = Duration::from_secs(5);
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone)]
@@ -29,23 +27,10 @@ enum NotTold {
 }
 
 impl Teller {
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
+    pub async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
-        while !*stop.borrow() {
-            let pause = match self.tell(&http).await {
-                Ok(told) if told == AT_ONCE as usize => continue,
-                Ok(_) => LOOK_AGAIN,
-                Err(error) => {
-                    warn!(%error, "state changes were not told and will be told again");
-                    AFTER_A_REFUSAL
-                }
-            };
-            tokio::select! {
-                () = self.news.notified() => {}
-                () = tokio::time::sleep(pause) => {}
-                _ = stop.changed() => {}
-            }
-        }
+        let outbox = Outbox { name: "state changes", at_once: AT_ONCE as usize, news: Some(Arc::clone(&self.news)) };
+        outbox.drain(stop, || self.tell(&http)).await;
     }
 
     async fn tell(&self, http: &Client) -> Result<usize, NotTold> {

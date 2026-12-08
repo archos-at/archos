@@ -36,6 +36,7 @@ const FAILURES: Record<FilesFailure, { message: string; category: IngestFailureC
   bytes_missing: { message: 'The stored file could not be found', category: 'transient', retryable: true },
   refused: { message: 'The model provider refused to read this file', category: 'configuration', retryable: true },
   crashed: { message: 'Reading this file stopped unexpectedly', category: 'transient', retryable: true },
+  gave_up: { message: 'Reading this file waited too long for a service that did not answer', category: 'transient', retryable: true },
 }
 
 export function failureMessageOf(reason: FilesFailure): string {

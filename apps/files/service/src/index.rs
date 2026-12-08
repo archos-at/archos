@@ -14,6 +14,7 @@ use qdrant_client::qdrant::{
     TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
+use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -42,6 +43,7 @@ const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const VERSION_WITHIN: Duration = Duration::from_secs(3);
 const PAYLOAD_M: u64 = 16;
 const WRITE_CONSISTENCY: u32 = 1;
 const AGENT: &str = "agent";
@@ -313,7 +315,7 @@ impl From<QdrantError> for IndexError {
 #[derive(Clone)]
 pub struct Index {
     qdrant: Qdrant,
-    redis: redis::Client,
+    versions: ConnectionManager,
     servers: Servers,
     created: Arc<(OnceCell<()>, OnceCell<()>)>,
     version_floors: Arc<Mutex<HashMap<String, i64>>>,
@@ -329,9 +331,12 @@ impl Index {
     pub fn new(servers: Servers) -> Result<Self, IndexError> {
         let key = servers.qdrant_key.as_ref().map(|key| key.0.clone());
         let qdrant = Qdrant::from_url(&servers.qdrant_url).api_key(key).timeout(REQUEST_TIMEOUT).skip_compatibility_check().build()?;
-        let redis =
-            redis::Client::open(servers.redis_url.0.as_str()).map_err(|error| IndexError::Refused(format!("the Redis address is not usable: {error}")))?;
-        Ok(Self { qdrant, redis, servers, created: Arc::default(), version_floors: Arc::default() })
+        let unusable = |error: redis::RedisError| IndexError::Refused(format!("the Redis address is not usable: {error}"));
+        let redis = redis::Client::open(servers.redis_url.0.as_str()).map_err(unusable)?;
+        let patience =
+            ConnectionManagerConfig::new().set_number_of_retries(1).set_connection_timeout(Some(VERSION_WITHIN)).set_response_timeout(Some(VERSION_WITHIN));
+        let versions = ConnectionManager::new_lazy_with_config(redis, patience).map_err(unusable)?;
+        Ok(Self { qdrant, versions, servers, created: Arc::default(), version_floors: Arc::default() })
     }
 
     pub async fn replace(&self, entry: Entry<'_>, passages: &[Passage], vectors: Vec<Vec<f32>>) -> Result<usize, IndexError> {
@@ -476,7 +481,7 @@ impl Index {
     async fn raise_version(&self, scope: &str) {
         let floor = self.version_floors.lock().map(|floors| floors.get(scope).copied().unwrap_or(0) + 1).unwrap_or(1);
         let raised: Result<i64, redis::RedisError> = async {
-            let mut connection = self.redis.get_multiplexed_async_connection().await?;
+            let mut connection = self.versions.clone();
             redis::Script::new(RAISE_VERSION).key(format!("{VERSION_KEY}{scope}")).arg(floor).invoke_async(&mut connection).await
         }
         .await;

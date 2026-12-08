@@ -1,5 +1,6 @@
 use crate::domain::Org;
 use crate::embedding::Secret;
+use crate::http::TOKEN;
 use crate::understanding::Understander;
 use crate::understanding::model::{Endpoint, Models};
 use reqwest::{Client, Url};
@@ -9,7 +10,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tracing::{info, warn};
 
-const TOKEN: &str = "x-internal-token";
 const HELD: Duration = Duration::from_secs(60);
 const NONE_HELD: Duration = Duration::from_secs(30);
 const ANSWER_WITHIN: Duration = Duration::from_secs(3);

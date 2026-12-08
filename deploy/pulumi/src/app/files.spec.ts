@@ -152,6 +152,10 @@ describe("files", () => {
     expect(FILES.resources.limits.memory).toBe("2Gi");
   });
 
+  it("takes no file larger than a quarter of its memory, which is also the most file bytes its reads and pictures hold at once", async () => {
+    expect(env.find((e) => e.name === "FILES_MAX_BYTES")?.value).toBe(String(512 * 1024 ** 2));
+  });
+
   it("reserves its pool for each replica and one surge replica in the Postgres connection budget", async () => {
     const { pgConnectionBudget } = await import("../config/pg-connection-budget");
     const { loadConfig } = await import("../config");

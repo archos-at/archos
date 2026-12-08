@@ -12,7 +12,7 @@ use service::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
 use std::io::{Cursor, Write};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
@@ -32,6 +32,8 @@ const LOOK: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(30);
 const STROKES_OF_A_PLAN: usize = 2000;
 const A_MODEL_THINKS: Duration = Duration::from_millis(200);
+const A_MODEL_STALLS: Duration = Duration::from_secs(120);
+const A_DEPLOY_ALLOWS: Duration = Duration::from_secs(10);
 const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 static ONE_AT_A_TIME: Turn<()> = Turn::const_new(());
@@ -104,12 +106,27 @@ fn photo() -> Fallible<Vec<u8>> {
     Ok(reader::Pdf::open(pdf_of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct Outside {
     embedded: Arc<AtomicUsize>,
     decided: Arc<AtomicUsize>,
     answered: Arc<Mutex<Vec<String>>>,
     told: Arc<Mutex<Vec<Value>>>,
+    described_before_stalling: Arc<AtomicUsize>,
+    down: Arc<AtomicBool>,
+}
+
+impl Default for Outside {
+    fn default() -> Self {
+        Self {
+            embedded: Arc::default(),
+            decided: Arc::default(),
+            answered: Arc::default(),
+            told: Arc::default(),
+            described_before_stalling: Arc::new(AtomicUsize::new(usize::MAX)),
+            down: Arc::default(),
+        }
+    }
 }
 
 impl Outside {
@@ -118,18 +135,25 @@ impl Outside {
     }
 }
 
-async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) -> Json<Value> {
+async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) -> (Answered, Json<Value>) {
     let shape = body.pointer("/response_format/json_schema/name").and_then(Value::as_str).unwrap_or("text");
-    if let Ok(mut answered) = outside.answered.lock() {
+    let described = outside.answered.lock().map_or(0, |mut answered| {
         answered.push(shape.to_owned());
+        answered.iter().filter(|one| *one == "depiction").count()
+    });
+    if shape == "depiction" && described > outside.described_before_stalling.load(Ordering::SeqCst) {
+        tokio::time::sleep(A_MODEL_STALLS).await;
     }
     tokio::time::sleep(A_MODEL_THINKS).await;
-    Json(stand_in::chat(&stand_in::content(&body), "stop"))
+    (Answered::OK, Json(stand_in::chat(&stand_in::content(&body), "stop")))
 }
 
-async fn decisions(State(outside): State<Outside>) -> Json<Value> {
+async fn decisions(State(outside): State<Outside>) -> (Answered, Json<Value>) {
     outside.decided.fetch_add(1, Ordering::SeqCst);
-    Json(stand_in::decision(&stand_in::sees_a_drawing()))
+    if outside.down.load(Ordering::SeqCst) {
+        return (Answered::SERVICE_UNAVAILABLE, Json(json!({ "error": { "message": "down" } })));
+    }
+    (Answered::OK, Json(stand_in::decision(&stand_in::sees_a_drawing())))
 }
 
 async fn embeddings(State(outside): State<Outside>, Json(body): Json<Value>) -> Json<Value> {
@@ -164,11 +188,15 @@ struct World {
     qdrant: Qdrant,
     database: String,
     outside: Outside,
-    _service: Child,
+    service: Child,
 }
 
 impl World {
     async fn open() -> Fallible<Self> {
+        Self::open_with(Outside::default(), &[]).await
+    }
+
+    async fn open_with(outside: Outside, more: &[(&str, &str)]) -> Fallible<Self> {
         let control_url = setting("FILES_FLOW_DATABASE_URL")?;
         let endpoint = setting("FILES_FLOW_S3_ENDPOINT")?;
         let qdrant_url = setting("FILES_INDEX_QDRANT_URL")?;
@@ -181,7 +209,6 @@ impl World {
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
         http.put(&bucket_at).send().await?.error_for_status()?;
-        let outside = Outside::default();
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let outside_at = format!("http://{}", listener.local_addr()?);
         let routes = Router::new()
@@ -210,11 +237,11 @@ impl World {
             ("FILES_CHANGES_URL", format!("{outside_at}/changed")),
         ];
         let mut command = Command::new(env!("CARGO_BIN_EXE_files"));
-        command.env_clear().envs(settings).stdout(log.try_clone()?).stderr(log).kill_on_drop(true);
+        command.env_clear().envs(settings).envs(more.iter().copied()).stdout(log.try_clone()?).stderr(log).kill_on_drop(true);
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
         let database = format!("{server}/flow_{run}");
-        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, database, outside, _service: command.spawn()? };
+        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, database, outside, service: command.spawn()? };
         let started = Instant::now();
         while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -257,6 +284,21 @@ impl World {
 
     fn asked(&self) -> (usize, usize, usize) {
         (self.outside.decided.load(Ordering::SeqCst), self.outside.answered("depiction"), self.outside.answered("document_facts"))
+    }
+
+    async fn row<T: for<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow> + Send + Unpin>(&self, query: &str, document: Uuid) -> Fallible<T> {
+        let database = PgPool::connect(&self.database).await?;
+        let row = sqlx::query_as(AssertSqlSafe(query.to_owned())).bind(document).fetch_one(&database).await?;
+        database.close().await;
+        Ok(row)
+    }
+
+    async fn asked_to_stop(&mut self) -> Fallible<Duration> {
+        let pid = self.service.id().ok_or("the service is not running")?;
+        let asked = Instant::now();
+        Command::new("kill").arg("-TERM").arg(pid.to_string()).status().await?;
+        tokio::time::timeout(A_DEPLOY_ALLOWS, self.service.wait()).await.map_err(|_| "the service did not stop within the time a deploy allows")??;
+        Ok(asked.elapsed())
     }
 
     async fn rows(&self, document: Uuid) -> Fallible<i64> {
@@ -672,5 +714,79 @@ async fn flow_a_read_shows_nothing_once_its_document_is_kept_or_forgotten() -> F
     assert_eq!(world.ask(Method::DELETE, &format!("/v1/documents/{forgotten}")).send().await?.status(), StatusCode::NO_CONTENT);
     world.until("the forgotten document is dropped", async || Ok(world.rows(forgotten).await? == 0)).await?;
     assert_eq!(world.points(&scope, forgotten).await?, 0, "the passages the running read placed are gone");
+    world.closed().await
+}
+
+fn plans(sheets: usize, title: &str) -> Vec<u8> {
+    let named: Vec<String> = (1..=sheets).map(|sheet| format!("{title} Blatt {sheet}")).collect();
+    let pages: Vec<(&str, usize)> = named.iter().map(|name| (name.as_str(), STROKES_OF_A_PLAN)).collect();
+    pdf_of(&pages)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_a_stopped_service_keeps_each_page_a_model_answered_and_gives_back_the_read() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let outside = Outside::default();
+    outside.described_before_stalling.store(2, Ordering::SeqCst);
+    let mut world = World::open_with(outside, &[]).await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let (file, document) = (world.stored("application/pdf", plans(3, "Grundriss")).await?, Uuid::new_v4());
+    world.declare(document, searchable(file, &scope, "Plaene.pdf", json!({ "check": "off" }))).await?;
+
+    let described =
+        "SELECT count(*) FROM files.page WHERE file = (SELECT file FROM files.document WHERE id = $1) AND read ? 'depiction' AND read->'depiction' <> 'null'";
+    world.until("two of three plans are kept while the third is still asked", async || Ok(world.row::<(i64,)>(described, document).await?.0 == 2)).await?;
+    assert_eq!(text_of(&world.answer(world.ask(Method::GET, &format!("/v1/documents/{document}"))).await?.1, "state"), "reading");
+
+    let stopped_after = world.asked_to_stop().await?;
+    let (leased, attempts, done, asked): (bool, i16, i64, i64) =
+        world.row("SELECT lease_until IS NOT NULL, attempts, done, asked FROM files.document WHERE id = $1", document).await?;
+    assert_eq!((leased, attempts), (false, 0), "the read is given back at once and costs no attempt (stopped after {stopped_after:?})");
+    assert!(done < asked, "the document is still to be read");
+    assert_eq!(world.row::<(i64,)>(described, document).await?.0, 2, "what was paid for is still there for the next read");
+    forget_collections(&world.qdrant).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_an_outage_one_read_found_spares_the_others_their_download() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let outside = Outside::default();
+    outside.down.store(true, Ordering::SeqCst);
+    let world = World::open_with(outside, &[("FILES_AT_ONCE", "1")]).await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let mut documents = Vec::new();
+    for at in 0..6 {
+        let (file, document) = (world.stored("application/pdf", plans(1, &format!("Ansicht {at}"))).await?, Uuid::new_v4());
+        world.declare(document, searchable(file, &scope, &format!("Ansicht {at}.pdf"), json!({ "check": "off" }))).await?;
+        documents.push(document);
+    }
+    let first = world.settled(documents[0], "waiting").await?;
+    assert_eq!(text_of(&first, "reason"), "provider_busy");
+    let asked_by_one = world.outside.decided.load(Ordering::SeqCst);
+    for document in &documents {
+        assert_eq!(text_of(&world.settled(*document, "waiting").await?, "reason"), "provider_busy");
+    }
+    assert_eq!(world.outside.decided.load(Ordering::SeqCst), asked_by_one, "the other documents wait without asking the provider again");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_a_document_that_waited_longer_than_a_day_fails_as_given_up() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let outside = Outside::default();
+    outside.down.store(true, Ordering::SeqCst);
+    let world = World::open_with(outside, &[]).await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let (file, document) = (world.stored("application/pdf", plans(1, "Schnitt")).await?, Uuid::new_v4());
+    world.declare(document, searchable(file, &scope, "Schnitt.pdf", json!({ "check": "off" }))).await?;
+    world.settled(document, "waiting").await?;
+    let (since,): (bool,) = world.row("SELECT waiting_since IS NOT NULL FROM files.document WHERE id = $1", document).await?;
+    assert!(since, "the first wait is remembered");
+    let database = PgPool::connect(&world.database).await?;
+    sqlx::query("UPDATE files.document SET waiting_since = now() - interval '25 hours', due = now() WHERE id = $1").bind(document).execute(&database).await?;
+    database.close().await;
+    let given_up = world.settled(document, "failed").await?;
+    assert_eq!(text_of(&given_up, "reason"), "gave_up", "{given_up}");
+    assert_eq!(world.points(&scope, document).await?, 0, "a document given up is not found");
     world.closed().await
 }

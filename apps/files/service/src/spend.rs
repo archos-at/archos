@@ -1,5 +1,7 @@
 use crate::db::{Db, DbError};
 use crate::domain::{Document, DocumentId, Org};
+use crate::http::TOKEN;
+use crate::outbox::Outbox;
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -8,11 +10,8 @@ use tokio::sync::{mpsc, watch};
 use tracing::{error, warn};
 use uuid::Uuid;
 
-const TOKEN: &str = "x-internal-token";
 const ACTIVITY: &str = "ingest";
 const AT_ONCE: i64 = 100;
-const LOOK_AGAIN: Duration = Duration::from_secs(1);
-const AFTER_A_REFUSAL: Duration = Duration::from_secs(5);
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
 const LONGEST_MODEL: usize = 200;
 const LONGEST_GENERATION: usize = 120;
@@ -163,22 +162,10 @@ enum NotBooked {
 }
 
 impl Booker {
-    pub async fn run(self, mut stop: watch::Receiver<bool>) {
+    pub async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
-        while !*stop.borrow() {
-            let pause = match self.book(&http).await {
-                Ok(booked) if booked == AT_ONCE as usize => continue,
-                Ok(_) => LOOK_AGAIN,
-                Err(error) => {
-                    warn!(%error, "model usage was not booked and will be booked again");
-                    AFTER_A_REFUSAL
-                }
-            };
-            tokio::select! {
-                () = tokio::time::sleep(pause) => {}
-                _ = stop.changed() => {}
-            }
-        }
+        let outbox = Outbox { name: "model usage", at_once: AT_ONCE as usize, news: None };
+        outbox.drain(stop, || self.book(&http)).await;
     }
 
     async fn book(&self, http: &Client) -> Result<usize, NotBooked> {

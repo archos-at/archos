@@ -23,7 +23,13 @@ describe('the file service contract', () => {
       'held',
       'waiting',
       'failed',
+      'waiting',
+      'failed',
       'forgotten',
+    ])
+    expect(read.documents.slice(-3, -1).map((document) => ('reason' in document ? document.reason : null))).toEqual([
+      'database_unreachable',
+      'gave_up',
     ])
   })
 

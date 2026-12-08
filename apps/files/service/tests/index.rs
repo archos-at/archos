@@ -479,3 +479,39 @@ async fn index_refuses_a_collection_written_with_another_embedding() -> Fallible
     assert!(matches!(uneven, Err(IndexError::Uneven { passages: 3, vectors: 1 })));
     Ok(())
 }
+
+async fn counted_redis(redis_url: &str) -> Fallible<(String, Arc<AtomicUsize>)> {
+    let target = redis_url.trim_start_matches("redis://").trim_end_matches('/').to_owned();
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let at = format!("redis://{}", listener.local_addr()?);
+    let opened = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&opened);
+    tokio::spawn(async move {
+        while let Ok((mut caller, _)) = listener.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            let target = target.clone();
+            tokio::spawn(async move {
+                if let Ok(mut redis) = tokio::net::TcpStream::connect(target).await {
+                    let _ = tokio::io::copy_bidirectional(&mut caller, &mut redis).await;
+                }
+            });
+        }
+    });
+    Ok((at, opened))
+}
+
+#[tokio::test]
+async fn index_writes_raise_the_version_over_one_connection() -> Fallible<()> {
+    let world = World::open().await?;
+    let (redis_url, opened) = counted_redis(&setting("FILES_INDEX_REDIS_URL")?).await?;
+    let index = Index::new(Servers { redis_url: Secret(redis_url), ..servers()? })?;
+    let file = a_file(&scope("office_versions_"), "Raumprogramm.pdf", "")?;
+    world.write(&file, &Facts::default(), &passages_of(&THREE_PAGES)?).await?;
+    let version = world.version(file.scope.as_str()).await?;
+    for _ in 0..4 {
+        index.remove(&file.scope, file.id).await?;
+    }
+    assert_eq!(world.version(file.scope.as_str()).await?, version + 4);
+    assert_eq!(opened.load(Ordering::SeqCst), 1, "every write raises the version over the same connection");
+    Ok(())
+}
