@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-08T12:35:18.124969+00:00'
+generated_at: '2026-12-08T12:41:35.791105+00:00'
 apm_version: 0.40.0
 manifest_targets:
 - agent-skills
@@ -15,11 +15,11 @@ dependencies:
   - .claude/skills/agents-board
   - .claude/skills/agents-board/SKILL.md
   deployed_file_hashes:
-    .agents/skills/agents-board/SKILL.md: sha256:674ed0e2f29d72c498c62dd75c7d10afbb03008cf29d70592234207bd2f31ed0
-    .claude/skills/agents-board/SKILL.md: sha256:674ed0e2f29d72c498c62dd75c7d10afbb03008cf29d70592234207bd2f31ed0
+    .agents/skills/agents-board/SKILL.md: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
+    .claude/skills/agents-board/SKILL.md: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
   source: local
   local_path: ./skills/agents-board
-  content_hash: sha256:453987f2b823048598b5aaaea0823aea265515adff0cc9a788c917470998c8b5
+  content_hash: sha256:c1db6177f62eb4c76497f81e2853608311506ba0316a25de41f082fdf3383d40
 - repo_url: _local/querying-product-analytics
   name: querying-product-analytics
   version: unknown
@@ -1604,7 +1604,7 @@ deployments:
   owners:
   - ./skills/agents-board
   active_owner: ./skills/agents-board
-  content_hash: sha256:674ed0e2f29d72c498c62dd75c7d10afbb03008cf29d70592234207bd2f31ed0
+  content_hash: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/blast-radius
@@ -4367,7 +4367,7 @@ deployments:
   owners:
   - ./skills/agents-board
   active_owner: ./skills/agents-board
-  content_hash: sha256:674ed0e2f29d72c498c62dd75c7d10afbb03008cf29d70592234207bd2f31ed0
+  content_hash: sha256:4d2067969f4ba56beb69b463384d709e72334a6ea67d2253051e27bdfccf78c6
 - kind: project-relative
   target: claude
   value: .claude/skills/blast-radius
