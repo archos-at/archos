@@ -1,6 +1,7 @@
 use crate::domain::{self, DocumentId, Failure, File, FileId, HomeUsage, PageText, Waiting, Wanted};
 use crate::index::Facts;
 use crate::understanding::Learned;
+use reader::{Rect, Words};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -237,6 +238,7 @@ pub struct PagesWanted {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct Pages {
+    pub count: Option<i32>,
     pub pages: Vec<PageText>,
 }
 
@@ -244,6 +246,55 @@ pub struct Pages {
 #[into_params(parameter_in = Query)]
 pub struct PictureWanted {
     pub long_side: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Part {
+    pub x: Option<f32>,
+    pub y: Option<f32>,
+    pub width: Option<f32>,
+    pub height: Option<f32>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("a part is x, y, width and height together, as shares of the shown page from its top left, within the page and wider and taller than nothing")]
+pub struct BadPart;
+
+impl Part {
+    pub fn shares(self) -> Result<Option<Rect>, BadPart> {
+        match (self.x, self.y, self.width, self.height) {
+            (None, None, None, None) => Ok(None),
+            (Some(x), Some(y), Some(width), Some(height)) => Rect::shares(x, y, width, height).map(Some).ok_or(BadPart),
+            _ => Err(BadPart),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct PageWord {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub turn: i16,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct PageWords {
+    pub width: f32,
+    pub height: f32,
+    pub unit: f32,
+    pub printed: u32,
+    pub widened: bool,
+    pub words: Vec<PageWord>,
+}
+
+impl From<Words> for PageWords {
+    fn from(read: Words) -> Self {
+        let words = read.words.into_iter().map(|word| PageWord { text: word.text, x: word.x, y: word.y, size: word.size, turn: word.turn }).collect();
+        Self { width: read.width, height: read.height, unit: read.unit, printed: read.printed, widened: read.widened, words }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]

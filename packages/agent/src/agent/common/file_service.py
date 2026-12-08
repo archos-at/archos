@@ -2,18 +2,26 @@ from __future__ import annotations
 
 import os
 import ssl
+import threading
 from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 from typing import Any
-from typing import Literal
 
 import httpx
 from pydantic import BaseModel
 from pydantic import ValidationError
 
 from agent.common import bff_http
+from agent.common.files_contract import ALREADY_STORED
+from agent.common.files_contract import Declared
+from agent.common.files_contract import Document
+from agent.common.files_contract import File
+from agent.common.files_contract import Form
+from agent.common.files_contract import Pages
+from agent.common.files_contract import PageText
+from agent.common.files_contract import PageWords
 
 URL_ENV = "FILES_URL"
 TOKEN_HEADER = "x-internal-token"
@@ -22,44 +30,10 @@ ORGANISATION_HEADER = "x-organization-id"
 PAGES_AT_ONCE = 200
 PDF_MEDIA = "application/pdf"
 
-Form = Literal["original", "pdf"]
-PageKind = Literal["drawing", "text", "table", "photo", "form"]
+STORE_TIMEOUT_SECONDS = 300.0
+CALL_TIMEOUT_SECONDS = 30.0
 
-
-class StoredFile(BaseModel):
-    id: str
-    home: str
-    media: str
-    size: int
-    sha256: str
-    pages: int | None = None
-
-
-class Depiction(BaseModel):
-    words: str
-
-
-class PageLook(BaseModel):
-    kind: PageKind | None = None
-
-
-class PageRead(BaseModel):
-    transcript: str | None = None
-    depiction: Depiction | None = None
-    look: PageLook | None = None
-    not_read: str | None = None
-
-
-class PageText(BaseModel):
-    number: int
-    width: float
-    height: float
-    text: str
-    read: PageRead | None = None
-
-
-class Pages(BaseModel):
-    pages: list[PageText]
+Region = tuple[float, float, float, float]
 
 
 class FileServiceError(RuntimeError):
@@ -109,19 +83,55 @@ def _tls() -> ssl.SSLContext:
     return httpx.create_ssl_context(trust_env=False)
 
 
+_pools: dict[tuple[str, str], httpx.Client] = {}
+_pools_lock = threading.Lock()
+
+
+def _pool(url: str, token: str) -> httpx.Client:
+    with _pools_lock:
+        pool = _pools.get((url, token))
+        if pool is None:
+            pool = httpx.Client(
+                base_url=url,
+                headers={TOKEN_HEADER: token},
+                trust_env=False,
+                follow_redirects=False,
+                verify=_tls(),
+            )
+            _pools[(url, token)] = pool
+        return pool
+
+
 @contextmanager
-def _client(organization_id: str, timeout: float) -> Iterator[httpx.Client]:
-    url, token = _configured()
-    headers = {TOKEN_HEADER: token, ORGANISATION_HEADER: organization_id}
-    client = httpx.Client(
-        base_url=url, headers=headers, timeout=timeout, trust_env=False, follow_redirects=False, verify=_tls()
-    )
+def _client(organization_id: str, timeout: float) -> Iterator[_Asking]:
+    asking = _Asking(_pool(*_configured()), {ORGANISATION_HEADER: organization_id}, timeout)
     try:
-        yield client
+        yield asking
     except httpx.HTTPError as exc:
         raise FileServiceUnreachableError(f"the file service gave no answer ({type(exc).__name__})") from exc
-    finally:
-        client.close()
+
+
+class _Asking:
+    def __init__(self, pool: httpx.Client, headers: dict[str, str], timeout: float) -> None:
+        self._pool = pool
+        self._headers = headers
+        self._timeout = timeout
+
+    def _with(self, headers: dict[str, str] | None) -> dict[str, str]:
+        return {**self._headers, **(headers or {})}
+
+    def request(self, method: str, path: str, **asked: Any) -> httpx.Response:
+        headers = self._with(asked.pop("headers", None))
+        return self._pool.request(method, path, headers=headers, timeout=self._timeout, **asked)
+
+    def get(self, path: str, **asked: Any) -> httpx.Response:
+        return self.request("GET", path, **asked)
+
+    @contextmanager
+    def stream(self, method: str, path: str, **asked: Any) -> Iterator[httpx.Response]:
+        headers = self._with(asked.pop("headers", None))
+        with self._pool.stream(method, path, headers=headers, timeout=self._timeout, **asked) as response:
+            yield response
 
 
 def _refusal(response: httpx.Response) -> FileServiceRefusedError:
@@ -152,9 +162,9 @@ def _parsed[Shape: BaseModel](shape: type[Shape], response: httpx.Response) -> S
         ) from exc
 
 
-def stored_file(organization_id: str, file_id: str, *, timeout: float) -> StoredFile:
+def stored_file(organization_id: str, file_id: str, *, timeout: float) -> File:
     with _client(organization_id, timeout) as client:
-        return _parsed(StoredFile, client.get(f"/v1/files/{file_id}"))
+        return _parsed(File, client.get(f"/v1/files/{file_id}"))
 
 
 def _bounded(response: httpx.Response, max_bytes: int) -> bytes:
@@ -212,23 +222,83 @@ def _window(numbers: list[int] | None, start: int) -> tuple[int, int] | None:
     return first, max(number for number in ahead if number < first + PAGES_AT_ONCE) - first + 1
 
 
-def page_texts(
-    organization_id: str, file_id: str, *, timeout: float, wanted: Iterable[int] | None = None
-) -> list[PageText]:
+def page_texts(organization_id: str, file_id: str, *, timeout: float, wanted: Iterable[int] | None = None) -> Pages:
     numbers = sorted({number for number in wanted if number > 0}) if wanted is not None else None
     found: list[PageText] = []
+    count: int | None = None
     window = _window(numbers, 1)
     with _client(organization_id, timeout) as client:
         while window is not None:
             start, limit = window
-            response = client.get(f"/v1/files/{file_id}/pages", params={"from": start, "limit": limit})
-            served = _parsed(Pages, response).pages
-            found.extend(page for page in served if numbers is None or page.number in numbers)
-            window = _window(numbers, served[-1].number + 1) if len(served) == limit else None
-    return found
+            served = _parsed(Pages, client.get(f"/v1/files/{file_id}/pages", params={"from": start, "limit": limit}))
+            count = served.count
+            found.extend(page for page in served.pages if numbers is None or page.number in numbers)
+            more = len(served.pages) == limit
+            window = _window(numbers, served.pages[-1].number + 1) if more else None
+    return Pages(count=count, pages=found)
 
 
-def page_picture(organization_id: str, file_id: str, number: int, *, long_side: int, timeout: float) -> bytes:
+def first_pages(organization_id: str, file_id: str, *, limit: int, timeout: float) -> Pages:
     with _client(organization_id, timeout) as client:
-        response = client.get(f"/v1/files/{file_id}/pages/{number}/picture", params={"long_side": long_side})
-        return _answered(response).content
+        return _parsed(Pages, client.get(f"/v1/files/{file_id}/pages", params={"from": 1, "limit": limit}))
+
+
+def _part(region: Region | None) -> dict[str, float]:
+    if region is None:
+        return {}
+    x, y, width, height = region
+    return {"x": x, "y": y, "width": width, "height": height}
+
+
+def page_picture(
+    organization_id: str, file_id: str, number: int, *, long_side: int, timeout: float, region: Region | None = None
+) -> bytes:
+    query = {"long_side": long_side, **_part(region)}
+    with _client(organization_id, timeout) as client:
+        return _answered(client.get(f"/v1/files/{file_id}/pages/{number}/picture", params=query)).content
+
+
+def page_words(
+    organization_id: str, file_id: str, number: int, *, timeout: float, region: Region | None = None
+) -> PageWords:
+    with _client(organization_id, timeout) as client:
+        return _parsed(PageWords, client.get(f"/v1/files/{file_id}/pages/{number}/words", params=_part(region)))
+
+
+def store_file(organization_id: str, file_id: str, home: str, content: bytes, *, media: str) -> None:
+    with _client(organization_id, STORE_TIMEOUT_SECONDS) as client:
+        response = client.request(
+            "PUT", f"/v1/files/{file_id}", params={"home": home}, content=content, headers={"content-type": media}
+        )
+    if response.status_code == 409 and _refusal(response).code == ALREADY_STORED:
+        return
+    _parsed(File, response)
+
+
+def declare(organization_id: str, document_id: str, declared: Declared) -> Document:
+    with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
+        response = client.request("PUT", f"/v1/documents/{document_id}", json=declared.model_dump(mode="json"))
+    return _parsed(Document, response)
+
+
+def document(organization_id: str, document_id: str) -> Document | None:
+    with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
+        response = client.get(f"/v1/documents/{document_id}")
+    if response.status_code == 404:
+        return None
+    return _parsed(Document, response)
+
+
+def _forget(organization_id: str, path: str) -> None:
+    with _client(organization_id, CALL_TIMEOUT_SECONDS) as client:
+        response = client.request("DELETE", path)
+    if response.status_code not in (204, 404):
+        raise _refusal(response)
+
+
+def forget_document(organization_id: str, document_id: str) -> None:
+    _forget(organization_id, f"/v1/documents/{document_id}")
+
+
+def forget_file(organization_id: str, file_id: str) -> None:
+    _forget(organization_id, f"/v1/files/{file_id}")

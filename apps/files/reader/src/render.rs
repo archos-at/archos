@@ -72,6 +72,14 @@ impl Raster {
         self.pixels.height()
     }
 
+    pub fn part(&self, shares: Rect) -> Self {
+        let shown = shares.on_page(self.width() as f32, self.height() as f32);
+        let (x, y) = (shown.x0.round() as u32, shown.y0.round() as u32);
+        let width = (shown.width().round() as u32).min(self.width().saturating_sub(x)).max(1);
+        let height = (shown.height().round() as u32).min(self.height().saturating_sub(y)).max(1);
+        Self { pixels: imageops::crop_imm(&self.pixels, x, y, width, height).to_image() }
+    }
+
     pub fn fitted(&self, long_side: u32) -> Self {
         let longest = self.width().max(self.height());
         if longest <= long_side || longest == 0 {

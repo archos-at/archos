@@ -1,6 +1,6 @@
 use crate::api::{
-    Changed, Declared, DeclaredMany, Document, Form, InForm, Link, LinkWanted, Pages, PagesWanted, PdfWanted, PictureWanted, RefusalCode, Refused, Screening,
-    StatesWanted, Upload, Usage, ZipWanted,
+    BadPart, Changed, Declared, DeclaredMany, Document, Form, InForm, Link, LinkWanted, PageWords, Pages, PagesWanted, Part, PdfWanted, PictureWanted,
+    RefusalCode, Refused, Screening, StatesWanted, Upload, Usage, ZipWanted,
 };
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
@@ -8,6 +8,7 @@ use crate::form::{FormError, Forms, Original};
 use crate::link::{LONGEST_SECONDS, Served, Signer};
 use crate::picture::{self, PictureError};
 use crate::store::{Kept, Store, StoreError};
+use crate::words;
 use crate::zip::{self, Entry, LARGEST_ENTRY};
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, FromRequestParts, Path, Query, State};
@@ -66,6 +67,7 @@ fn described() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(pages))
         .routes(routes!(page))
         .routes(routes!(picture))
+        .routes(routes!(page_words))
         .routes(routes!(forget_home))
         .routes(routes!(usage))
         .routes(routes!(declare_many))
@@ -114,6 +116,8 @@ pub enum Refusal {
     #[error("the asked range is not within the {size} bytes of this file")]
     NotInRange { size: u64 },
     #[error(transparent)]
+    BadPart(#[from] BadPart),
+    #[error(transparent)]
     Form(#[from] FormError),
     #[error(transparent)]
     Picture(#[from] PictureError),
@@ -139,6 +143,7 @@ impl IntoResponse for Refusal {
             | Self::TooMany
             | Self::BadLifetime
             | Self::BadEntries
+            | Self::BadPart(_)
             | Self::Unusable(_)
             | Self::ReleasedOtherBytes => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
             Self::NotBuilt => (StatusCode::NOT_IMPLEMENTED, RefusalCode::NotBuilt),
@@ -329,20 +334,38 @@ async fn page(State(app): State<Arc<App>>, caller: Caller, Path((id, number)): P
 async fn pages(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Query(wanted): Query<PagesWanted>) -> Result<Json<Pages>, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
     let (from, limit) = (wanted.from.unwrap_or(1), wanted.limit.unwrap_or(PAGES_AT_ONCE).clamp(1, PAGES_AT_ONCE));
-    Ok(Json(Pages { pages: app.db.pages(file.id, from, limit).await? }))
+    Ok(Json(Pages { count: file.pages, pages: app.db.pages(file.id, from, limit).await? }))
 }
 
-#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture", params(("id" = Uuid, Path), ("number" = i32, Path), PictureWanted), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
+fn page_number(number: i32) -> Result<u32, PictureError> {
+    u32::try_from(number).ok().filter(|number| *number > 0).ok_or(PictureError::NoSuchPage(0))
+}
+
+#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture", params(("id" = Uuid, Path), ("number" = i32, Path), PictureWanted, Part), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
 async fn picture(
     State(app): State<Arc<App>>,
     caller: Caller,
     Path((id, number)): Path<(Uuid, i32)>,
     Query(wanted): Query<PictureWanted>,
+    Query(part): Query<Part>,
 ) -> Result<Response, Refusal> {
+    let part = part.shares()?;
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
-    let number = u32::try_from(number).ok().filter(|number| *number > 0).ok_or(PictureError::NoSuchPage(0))?;
-    let drawn = picture::page(&app.forms, &app.db, &app.store, Original::from(&file), number, wanted.long_side).await?;
+    let drawn = picture::page(&app.forms, &app.db, &app.store, Original::from(&file), page_number(number)?, part, wanted.long_side).await?;
     Ok(([(CONTENT_TYPE, JPEG)], drawn).into_response())
+}
+
+#[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/words", params(("id" = Uuid, Path), ("number" = i32, Path), Part), responses((status = 200, body = PageWords), (status = "default", body = Refused)))]
+async fn page_words(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path((id, number)): Path<(Uuid, i32)>,
+    Query(part): Query<Part>,
+) -> Result<Json<PageWords>, Refusal> {
+    let part = part.shares()?;
+    let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
+    let read = words::page(&app.forms, &app.db, &app.store, Original::from(&file), page_number(number)?, part).await?;
+    Ok(Json(read.into()))
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/thumbnail", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]

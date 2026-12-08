@@ -5,7 +5,8 @@ import logging
 import re
 import uuid
 
-from agent.common import file_documents
+from agent.common import file_service
+from agent.common import files_contract
 
 logger = logging.getLogger(__name__)
 
@@ -51,14 +52,14 @@ def keep(text: str, file_name: str, source_url: str) -> str | None:
         return None
     content = f"Source: {source_url}\n\n{text}".encode()
     file_id = str(uuid.uuid5(_IDS, f"file\0{scope}\0{file_name}\0{hashlib.sha256(content).hexdigest()}"))
-    file_documents.store_file(organization_id, file_id, chat_home(scope), content, media=MEDIA)
-    declared = file_documents.Declared(
+    file_service.store_file(organization_id, file_id, chat_home(scope), content, media=MEDIA)
+    declared = files_contract.Declared(
         file=file_id,
         scope=scope,
         name=file_name,
         wanted="searchable",
-        reading=file_documents.Reading(priority="normal", facts=file_documents.Facts(), screening={"check": "off"}),
+        reading=files_contract.Reading(priority="normal", facts=files_contract.Facts(), screening={"check": "off"}),
     )
-    file_documents.declare(organization_id, document_id(scope, file_name), declared)
+    file_service.declare(organization_id, document_id(scope, file_name), declared)
     logger.info("Declared the fetched text '%s' to the file service in '%s'", file_name, scope)
     return file_name

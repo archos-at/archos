@@ -8,8 +8,8 @@ from fastapi import APIRouter
 from fastapi import HTTPException
 from fastapi import Request
 
-from agent.common.file_documents import Changed
-from agent.common.file_documents import Document
+from agent.common.files_contract import Changed
+from agent.common.files_contract import Document
 
 from .internal_auth import _require_internal_token
 

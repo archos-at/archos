@@ -402,6 +402,32 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     assert_eq!(long_side(&picture.bytes().await?)?, 500);
     let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/9/picture"))).await?;
     assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_form"));
+    let corner =
+        world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/1/picture?long_side=300&x=0&y=0&width=0.5&height=0.25")).send().await?.error_for_status()?;
+    let corner = Raster::decode(&corner.bytes().await?)?;
+    assert_eq!(corner.width().max(corner.height()), 300, "a part is drawn at the asked long side");
+    assert!(corner.width() > corner.height(), "half the width by a quarter of the height of a letter page is a wide box");
+    let words: Value = world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/1/words")).send().await?.error_for_status()?.json().await?;
+    let printed: Vec<&str> = words.get("words").and_then(Value::as_array).into_iter().flatten().filter_map(|word| word.get("text")?.as_str()).collect();
+    assert!(printed.iter().any(|text| text.contains("Baubeschreibung")), "{words}");
+    assert_eq!((words.get("width"), words.get("height"), words.get("unit")), (Some(&json!(612.0)), Some(&json!(792.0)), Some(&json!(1.0))), "{words}");
+    let top = world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/1/words?x=0&y=0&width=1&height=0.2")).send().await?.error_for_status()?;
+    let top: Value = top.json().await?;
+    let bottom: Value =
+        world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/1/words?x=0&y=0.5&width=1&height=0.5")).send().await?.error_for_status()?.json().await?;
+    let count = |answer: &Value| answer.get("words").and_then(Value::as_array).map_or(0, Vec::len);
+    assert_eq!((count(&top), count(&bottom)), (printed.len(), 0), "a part answers the words whose centre lies in it: {top} {bottom}");
+    assert_eq!(bottom.get("printed"), words.get("printed"), "and counts every word of the page");
+    for asked in ["x=0.5", "x=0.9&y=0&width=0.2&height=0.1", "x=0&y=0&width=0&height=0.1"] {
+        for route in ["words", "picture"] {
+            let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/1/{route}?{asked}"))).await?;
+            assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "{route}?{asked}");
+        }
+    }
+    let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{pdf}/pages/9/words"))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_form"));
+    let (status, error) = world.refusal(world.ask(Method::GET, &format!("/v1/files/{notes}/pages/1/words"))).await?;
+    assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_form"));
 
     let objects_before = world.objects().await?.len();
     let loose = world.ask(Method::POST, "/v1/pdf?name=Entwurf.docx").header("content-type", DOCX).body(b"PK\x03\x04 a draft".to_vec()).send().await?;

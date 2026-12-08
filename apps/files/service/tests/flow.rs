@@ -549,6 +549,7 @@ async fn flow_every_kind_an_office_stores_becomes_passages() -> Fallible<()> {
         assert!(texts.iter().any(|text| text.contains(said)), "{name}: {texts:?}");
         let (_, stored) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}"))).await?;
         assert_eq!(number_of(&stored, "pages"), texts.len() as i64, "{name}: {stored}");
+        assert_eq!(number_of(&pages, "count"), texts.len() as i64, "{name}: the pages answer counts the whole file: {pages}");
     }
     assert_eq!(world.asked(), (0, 0, 4), "text and tables cost no look at a page, only the reading of the document");
 

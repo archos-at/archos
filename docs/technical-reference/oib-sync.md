@@ -2,7 +2,7 @@
 
 How the base corpus (the OIB, Österreichisches Institut für Bautechnik, Richtlinien and the other documents the platform owner uploads) is stored and read into the `base_corpus` collection in Qdrant (named `oib_knowledge` until 2026-11; the sync moves points still filed under the old name before each cycle, `move_legacy_base_corpus`). ADR-0082 step A2.
 
-There is one design and no switch: the corpus is stored once, in the file service (`apps/files`), one table says what is in it, and every file that is not read yet is declared to the service as one document. The file service reads it; nothing is read in the web process or in any Python process, and no Python process keeps a copy. The code is `packages/agent/src/agent/corpus_store.py` (the table), `packages/agent/src/agent/oib_sync.py` (declaring and bookkeeping), `packages/agent/src/agent/common/file_documents.py` (the calls to the file service), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
+There is one design and no switch: the corpus is stored once, in the file service (`apps/files`), one table says what is in it, and every file that is not read yet is declared to the service as one document. The file service reads it; nothing is read in the web process or in any Python process, and no Python process keeps a copy. The code is `packages/agent/src/agent/corpus_store.py` (the table), `packages/agent/src/agent/oib_sync.py` (declaring and bookkeeping), `packages/agent/src/agent/common/file_service.py` (the calls to the file service), `packages/agent/src/agent/oib_status.py` (the status view) and `apps/agent-host/src/agent_host/routes/oib.py` (the routes).
 
 ---
 
@@ -219,7 +219,7 @@ apps/agent-host routes/oib.py  ·  routes/jobs.py (housekeeping/base-corpus)  ·
        ▼
 packages/agent/src/agent/oib_sync.py ──────────► packages/agent/src/agent/corpus_store.py
        │                                  └ tables: oib_corpus_files, oib_corpus_marks (SUMMARY_DB)
-       ├── agent.common.file_documents      (store the file, declare the document, read its state, forget both)
+       ├── agent.common.file_service        (store the file, declare the document, read its state, forget both)
        │        └─► the file service (FILES_URL), which reads the file and writes the passages
        ├── knowledge_layer.learned          (writes what the service learned into document_metadata)
        ├── the collection catalogue         (is the collection empty, which names it holds, delete)

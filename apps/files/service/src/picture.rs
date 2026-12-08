@@ -3,7 +3,7 @@ use crate::form::{FormError, Forms, Kind, Original};
 use crate::store::{Store, StoreError};
 use crate::understanding::DRAWING_AT_ONCE;
 use bytes::Bytes;
-use reader::{PageError, Pdf, Raster};
+use reader::{PageError, Pdf, Raster, Rect};
 use std::sync::Arc;
 
 pub const THUMBNAIL_LONG_SIDE: u32 = 400;
@@ -40,7 +40,7 @@ pub async fn thumbnail(forms: &Forms, db: &Db, store: &Store, original: Original
         Err(StoreError::Objects(object_store::Error::NotFound { .. })) => {}
         Err(other) => return Err(other.into()),
     }
-    let drawn = drawn(forms, db, store, original, 1, THUMBNAIL_LONG_SIDE, THUMBNAIL_QUALITY).await?;
+    let drawn = drawn(forms, db, store, original, Asked { number: 1, part: None, long_side: THUMBNAIL_LONG_SIDE, quality: THUMBNAIL_QUALITY }).await?;
     store.put(&key, drawn.to_vec()).await?;
     if !db.still_stored(original.id).await.map_err(FormError::from)? {
         store.discard(&key).await?;
@@ -48,9 +48,17 @@ pub async fn thumbnail(forms: &Forms, db: &Db, store: &Store, original: Original
     Ok(drawn)
 }
 
-pub async fn page(forms: &Forms, db: &Db, store: &Store, original: Original<'_>, number: u32, long_side: Option<u32>) -> Result<Bytes, PictureError> {
+pub async fn page(
+    forms: &Forms,
+    db: &Db,
+    store: &Store,
+    original: Original<'_>,
+    number: u32,
+    part: Option<Rect>,
+    long_side: Option<u32>,
+) -> Result<Bytes, PictureError> {
     let long_side = long_side.unwrap_or(DEFAULT_LONG_SIDE).clamp(SHORTEST_SIDE, LONGEST_SIDE);
-    drawn(forms, db, store, original, number, long_side, PICTURE_QUALITY).await
+    drawn(forms, db, store, original, Asked { number, part, long_side, quality: PICTURE_QUALITY }).await
 }
 
 enum Source {
@@ -58,7 +66,16 @@ enum Source {
     Picture(Bytes),
 }
 
-async fn drawn(forms: &Forms, db: &Db, store: &Store, original: Original<'_>, number: u32, long_side: u32, quality: u8) -> Result<Bytes, PictureError> {
+#[derive(Debug, Clone, Copy)]
+struct Asked {
+    number: u32,
+    part: Option<Rect>,
+    long_side: u32,
+    quality: u8,
+}
+
+async fn drawn(forms: &Forms, db: &Db, store: &Store, original: Original<'_>, asked: Asked) -> Result<Bytes, PictureError> {
+    let Asked { number, part, long_side, quality } = asked;
     let source = match forms.kind(db, original).await? {
         Kind::Picture if number == 1 => Source::Picture(store.bytes(original.key).await?),
         Kind::Picture => return Err(PictureError::NoSuchPage(number)),
@@ -68,10 +85,17 @@ async fn drawn(forms: &Forms, db: &Db, store: &Store, original: Original<'_>, nu
     let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await.map_err(|_| PictureError::Undrawable)?;
     let drawing = tokio::task::spawn_blocking(move || {
         let raster = match source {
-            Source::Picture(bytes) => Raster::decode(&bytes).map_err(|_| PictureError::Undrawable)?.fitted(long_side),
+            Source::Picture(bytes) => {
+                let picture = Raster::decode(&bytes).map_err(|_| PictureError::Undrawable)?;
+                part.map_or(picture.fitted(long_side), |part| picture.part(part).fitted(long_side))
+            }
             Source::Pdf(bytes) => {
                 let pdf = Pdf::open(bytes.to_vec()).map_err(|_| PictureError::Undrawable)?;
-                let drawn = pdf.render(number, long_side + 1).map_err(|error| match error {
+                let drawn = match part {
+                    None => pdf.render(number, long_side + 1),
+                    Some(part) => pdf.render_part(number, part, long_side + 1),
+                };
+                let drawn = drawn.map_err(|error| match error {
                     PageError::OutOfRange(_) => PictureError::NoSuchPage(number),
                     PageError::Unreadable { .. } | PageError::TooLarge(_) => PictureError::Undrawable,
                 })?;

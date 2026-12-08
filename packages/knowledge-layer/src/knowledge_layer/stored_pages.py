@@ -9,11 +9,13 @@ from dataclasses import field
 from typing import Any
 
 from agent.common import file_service
+from agent.common import files_contract
 from agent.common.stored_file import StoredFile
 
 logger = logging.getLogger(__name__)
 
 FETCH_TIMEOUT_SECONDS = 6.0
+OPENING_PAGES = 20
 
 SOURCE_TEXT_LAYER = "text_layer"
 SOURCE_OCR = "ocr"
@@ -74,7 +76,7 @@ def _read_chunks(
     return rows or None
 
 
-def page_of(served: file_service.PageText) -> Page:
+def page_of(served: files_contract.PageText) -> Page:
     read = served.read
     transcript = (read.transcript or "").strip() if read else ""
     depicted = read.depiction.words.strip() if read and read.depiction else ""
@@ -94,13 +96,15 @@ def page_of(served: file_service.PageText) -> Page:
     )
 
 
-def _served(stored: StoredFile, wanted: set[int] | None) -> PageText:
+def _served(stored: StoredFile, wanted: set[int] | None, opening: bool) -> PageText:
     organization, file_id = stored.organization_id, stored.file_id
-    held = file_service.stored_file(organization, file_id, timeout=FETCH_TIMEOUT_SECONDS)
-    if not held.pages:
+    if opening and wanted is None:
+        served = file_service.first_pages(organization, file_id, limit=OPENING_PAGES, timeout=FETCH_TIMEOUT_SECONDS)
+    else:
+        served = file_service.page_texts(organization, file_id, timeout=FETCH_TIMEOUT_SECONDS, wanted=wanted)
+    if not served.count:
         return PageText(pages=[], origin="stored", page_count=0)
-    served = file_service.page_texts(organization, file_id, timeout=FETCH_TIMEOUT_SECONDS, wanted=wanted)
-    return PageText(pages=[page_of(page) for page in served], origin="stored", page_count=held.pages)
+    return PageText(pages=[page_of(page) for page in served.pages], origin="stored", page_count=served.count)
 
 
 def pages_from_chunks(rows: list[tuple[Any, str, dict[str, Any]]]) -> list[Page]:
@@ -134,6 +138,7 @@ async def read_stored(
     wanted: set[int] | None = None,
     locate: Locator | None = None,
     document_id: str | None = None,
+    opening: bool = False,
 ) -> PageText | None:
     try:
         stored = await asyncio.wait_for((locate or _locate)(collection, file_name, document_id), FETCH_TIMEOUT_SECONDS)
@@ -142,7 +147,7 @@ async def read_stored(
         return None
     if stored is None:
         return None
-    return await asyncio.to_thread(_served, stored, wanted)
+    return await asyncio.to_thread(_served, stored, wanted, opening)
 
 
 async def rebuild(
@@ -163,8 +168,11 @@ async def read_pages(
     locate: Locator | None = None,
     read_chunks: ChunkReader | None = None,
     document_id: str | None = None,
+    opening: bool = False,
 ) -> PageText | None:
-    found = await read_stored(collection, file_name, wanted=wanted, locate=locate, document_id=document_id)
+    found = await read_stored(
+        collection, file_name, wanted=wanted, locate=locate, document_id=document_id, opening=opening
+    )
     if found is not None:
         return found
     return await rebuild(collection, file_name, read_chunks=read_chunks, document_id=document_id)

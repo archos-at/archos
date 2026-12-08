@@ -1,15 +1,9 @@
 import io
 import math
-from typing import Any
-
-from knowledge_layer.pdfium_guard import detached_pil
-from knowledge_layer.pdfium_guard import pdfium_lock
 
 from .view_regions import _MIN_REGION_PX
 from .view_regions import Region
 from .view_regions import _grown
-from .view_regions import region_box_pt
-from .view_regions import region_render_args
 
 _JPEG_QUALITY = 90
 
@@ -25,39 +19,6 @@ def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, i
     buf = io.BytesIO()
     pil_image.save(buf, format="JPEG", quality=_JPEG_QUALITY)
     return buf.getvalue(), pil_image.width, pil_image.height
-
-
-def _render_pdf_region(
-    source: str | bytes, page_number: int, region: Region, max_dim: int
-) -> tuple[bytes, int, int, bool]:
-    import pypdfium2 as pdfium
-
-    with pdfium_lock():
-        doc = pdfium.PdfDocument(source)
-        try:
-            pil_image, width_pt, height_pt = _render_page_region(
-                doc, page_number, region, max_dim, pdfium.PdfBitmap.new_native
-            )
-        finally:
-            doc.close()
-    widened = region_box_pt(region, width_pt, height_pt)[2:] != (region[2] * width_pt, region[3] * height_pt)
-    rgb = pil_image.convert("RGB")
-    buf = io.BytesIO()
-    rgb.save(buf, format="JPEG", quality=_JPEG_QUALITY)
-    return buf.getvalue(), rgb.width, rgb.height, widened
-
-
-def _render_page_region(
-    doc: Any, page_number: int, region: Region, max_dim: int, bitmap_maker: Any
-) -> tuple[Any, float, float]:
-    page = doc[page_number - 1]
-    try:
-        width_pt, height_pt = page.get_size()
-        scale, crop = region_render_args(region, width_pt, height_pt, max_dim)
-        bitmap = page.render(scale=scale, crop=crop, bitmap_maker=bitmap_maker)
-        return detached_pil(bitmap), width_pt, height_pt
-    finally:
-        page.close()
 
 
 def _crop_image_region(image_bytes: bytes, region: Region, max_dim: int) -> tuple[bytes, int, int, bool]:

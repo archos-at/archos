@@ -41,7 +41,7 @@ These routes manage knowledge collections (logical groupings of documents for re
 
 Per document, under a lock on its id: a push no newer than the last one applied (`document_learned_revisions`: revision and the service's `changed` time) is `stale`; a document that moved to another scope loses its row in the old one; `searchable` writes the row (`written`); `kept`, `held` and `failed` remove it (`removed`), as does a `searchable` document whose passages are not in the collection; `queued`, `reading` and `waiting` write nothing (`unsettled`). Every push is recorded with its state, which is how a listing knows a file is still being read ([document ingestion](../technical-reference/document-ingestion.md#step-4-what-the-backend-keeps-of-a-read-document)).
 
-The backend has no route that reads a file. A file is stored and declared at the file service, by the BFF for an office's documents and by the backend for the base corpus and a law text fetched in a conversation (`agent.common.file_documents`).
+The backend has no route that reads a file. A file is stored and declared at the file service, by the BFF for an office's documents and by the backend for the base corpus and a law text fetched in a conversation (`agent.common.file_service`).
 
 ## Outlook archives (internal; ADR-0085)
 

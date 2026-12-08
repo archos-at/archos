@@ -1,4 +1,4 @@
-use reader::{PageError, Pdf, Rect, SMALLEST_PART, Word};
+use reader::{PageError, Pdf, Raster, Rect, SMALLEST_PART, Word};
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -7,14 +7,15 @@ const A4: (f32, f32) = (595.0, 842.0);
 const A0: (f32, f32) = (2384.0, 3370.0);
 
 fn pdf(size: (f32, f32), rotate: u16, content: &str) -> Vec<u8> {
+    pdf_with(size, &format!("/Rotate {rotate}"), content)
+}
+
+fn pdf_with(size: (f32, f32), entries: &str, content: &str) -> Vec<u8> {
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [4 0 R] /Count 1 >>".to_owned(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
-        format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Rotate {rotate} /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>",
-            size.0, size.1
-        ),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] {entries} /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>", size.0, size.1),
         format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
     ];
     let mut pdf = "%PDF-1.4\n".to_owned();
@@ -113,6 +114,22 @@ fn a_part_smaller_than_the_smallest_is_widened_about_its_centre_for_words_and_pi
 }
 
 #[test]
+fn a_page_names_its_user_unit_so_its_sheet_is_measured_true() -> Outcome {
+    assert_eq!(Pdf::open(sheet())?.words(1, None)?.unit, 1.0);
+    let large = Pdf::open(pdf_with(A1, "/UserUnit 2.5", &text(100.0, 100.0, 10.0, "A")))?.words(1, None)?;
+    assert_eq!((large.width, large.unit), (A1.0, 2.5));
+    Ok(())
+}
+
+#[test]
+fn a_word_names_its_direction_clockwise_from_left_to_right_as_shown() -> Outcome {
+    let upward = "BT /F1 10 Tf 0 1 -1 0 500 500 Tm (Schnitt) Tj ET";
+    let words = Pdf::open(pdf(A4, 0, upward))?.words(1, None)?;
+    assert_eq!(words.words.iter().map(|word| (word.text.as_str(), word.turn)).collect::<Vec<_>>(), [("Schnitt", 270)]);
+    Ok(())
+}
+
+#[test]
 fn a_page_without_a_text_layer_answers_no_words() -> Outcome {
     let words = Pdf::open(red_corner(A4, 0))?.words(1, None)?;
     assert_eq!((words.printed, words.words.len()), (0, 0));
@@ -126,6 +143,18 @@ fn a_turned_page_is_measured_and_cut_as_it_is_shown() -> Outcome {
     assert_eq!((words.width, words.height), (A1.1, A1.0));
     let drawn = Pdf::open(red_corner(A4, 90))?.render_part(1, shares(0.0, 0.0, 0.5, 0.25)?, 1024)?;
     assert!(drawn.width() > drawn.height(), "half the width of the turned page by a quarter of its height is a wide box");
+    Ok(())
+}
+
+#[test]
+fn a_part_of_a_turned_page_is_cut_from_the_page_as_it_is_shown() -> Outcome {
+    for (rotate, x, y) in [(90, 0.75, 0.0), (180, 0.75, 0.75), (270, 0.0, 0.75)] {
+        let pdf = Pdf::open(red_corner(A4, rotate))?;
+        let shown = pdf.render_part(1, shares(x, y, 0.25, 0.25)?, 512)?;
+        assert!(red(pixel(&shown.jpeg(90)?, shown.width() / 2, shown.height() / 2)?), "turned by {rotate}");
+        let stored = pdf.render_part(1, shares(0.0, 0.0, 0.25, 0.25)?, 512)?;
+        assert!(white(pixel(&stored.jpeg(90)?, stored.width() / 2, stored.height() / 2)?), "turned by {rotate}");
+    }
     Ok(())
 }
 
@@ -152,6 +181,25 @@ fn a_part_of_a_large_sheet_fills_the_asked_long_side_and_a_missing_page_is_named
     assert_eq!(drawn.width().max(drawn.height()), 2048);
     assert_eq!(sheet.render_part(3, shares(0.0, 0.0, 0.5, 0.5)?, 512).err(), Some(PageError::OutOfRange(3)));
     assert_eq!(sheet.words(3, None).err(), Some(PageError::OutOfRange(3)));
+    Ok(())
+}
+
+#[test]
+fn a_part_of_a_picture_is_cut_from_its_pixels_and_widened_like_a_page() -> Outcome {
+    let mut pixels = image::RgbImage::from_pixel(400, 200, image::Rgb([255, 255, 255]));
+    for (x, y) in (0..100).flat_map(|x| (0..50).map(move |y| (x, y))) {
+        pixels.put_pixel(x, y, image::Rgb([255, 0, 0]));
+    }
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgb8(pixels).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
+    let picture = Raster::decode(&png)?;
+    let corner = picture.part(shares(0.0, 0.0, 0.25, 0.25)?);
+    assert_eq!((corner.width(), corner.height()), (100, 50));
+    assert!(red(pixel(&corner.jpeg(90)?, 50, 25)?));
+    let beside = picture.part(shares(0.5, 0.5, 0.25, 0.25)?);
+    assert!(white(pixel(&beside.jpeg(90)?, 50, 25)?));
+    let tiny = picture.part(shares(0.5, 0.5, 0.001, 0.001)?);
+    assert_eq!((tiny.width(), tiny.height()), (24, 24));
     Ok(())
 }
 

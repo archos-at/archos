@@ -25,7 +25,6 @@ ALLOWED: dict[str, dict[str, int]] = {
         "apps/agent-host/src/agent_host/internal_api.py": 2,
     },
     "token_header": {
-        "packages/agent/src/agent/common/file_documents.py": 1,
         "packages/agent/src/agent/common/file_service.py": 1,
         "packages/agent/src/agent/common/llm_credentials.py": 1,
         "packages/agent/src/agent/common/reasoning_settings.py": 1,

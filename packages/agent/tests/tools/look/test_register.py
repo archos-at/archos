@@ -11,6 +11,8 @@ from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import bound_stand_in
+from agent_testing.file_service import word
+from agent_testing.file_service import words
 from agent_testing.look import _pdf
 
 from agent import project_context
@@ -24,6 +26,11 @@ stored = look.stored
 room = look.room
 
 CORPUS_FILE_ID = "5b0d2f0e-3c1a-5e6f-8a7b-9c0d1e2f3a4b"
+PLAN_BYTES = 8_000_000
+
+
+def _measured(what: str, service) -> None:
+    print(f"[measured] {what}: {len(service.asked)} service round trips, {service.sent} bytes")
 
 
 def _glows(calls) -> list[dict]:
@@ -59,7 +66,7 @@ class TestWhichFile:
     async def test_a_base_corpus_file_needs_no_envelope_and_glows_nowhere(self, stored, monkeypatch, calls) -> None:
         corpus_file = StoredFile("platform", CORPUS_FILE_ID)
         service = bound_stand_in()
-        service.hold(CORPUS_FILE_ID, data=_pdf(), pictures={1: JPEG}, organisation="platform")
+        service.hold(CORPUS_FILE_ID, data=_pdf(), pictures={1: JPEG}, words={1: words()}, organisation="platform")
         monkeypatch.setattr(view, "_corpus_file", lambda name: corpus_file if name == "OIB-RL2.pdf" else None)
         monkeypatch.setattr(project_context, "get_request_envelope_from_context", lambda: (None, None))
 
@@ -278,32 +285,41 @@ class TestWhereThePixelsComeFrom:
     def service(self, stored):
         return bound_stand_in()
 
-    async def test_a_whole_page_is_the_services_picture_and_its_printed_text_comes_from_the_pdf_form(
-        self, service
-    ) -> None:
+    @pytest.fixture
+    def plan(self, service):
+        held = service.files[FILE_ID]
+        held.data = b"%PDF-1.7 " + b"0" * PLAN_BYTES
+        held.words = {number: words(word("2,38", 300.0, 400.0), width=595.0, height=842.0) for number in (1, 2)}
+        return service
+
+    async def test_a_whole_page_is_the_services_picture_and_its_printed_words_and_never_the_file(self, plan) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
         result = await run_look(page=2)
+        _measured("whole-page look", plan)
 
-        assert isinstance(result, list)
-        assert sorted((asked.route, tuple(asked.query.items())) for asked in service.asked) == [
-            ("GET /v1/files/{id}/bytes", (("form", "pdf"),)),
+        assert isinstance(result, list) and "2,38 | x=0.504 y=0.475" in result[0]["text"]
+        assert sorted((asked.route, tuple(asked.query.items())) for asked in plan.asked) == [
             ("GET /v1/files/{id}/pages/{number}/picture", (("long_side", "2048"),)),
+            ("GET /v1/files/{id}/pages/{number}/words", ()),
         ]
-        assert [asked.path for asked in service.asked_of("GET /v1/files/{id}/pages/{number}/picture")] == [
-            f"/v1/files/{FILE_ID}/pages/2/picture"
-        ]
-        assert service.off_contract == []
+        assert {asked.path.split("/")[5] for asked in plan.asked} == {"2"}
+        assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000
+        assert plan.off_contract == []
 
-    async def test_a_region_is_cut_from_the_pdf_form_and_asks_for_no_picture(self, service) -> None:
+    async def test_a_region_is_drawn_and_read_by_the_service_and_never_downloaded(self, plan) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
-        result = await run_look(page=1, region=[0.1, 0.1, 0.3, 0.2])
+        result = await run_look(page=1, region=[0.1, 0.1, 0.5, 0.5])
+        _measured("region look", plan)
 
-        assert isinstance(result, list)
-        assert [(asked.route, asked.query) for asked in service.asked] == [
-            ("GET /v1/files/{id}/bytes", {"form": "pdf"})
+        assert isinstance(result, list) and "2,38 | x=0.504 y=0.475" in result[0]["text"]
+        box = (("height", "0.5"), ("width", "0.5"), ("x", "0.1"), ("y", "0.1"))
+        assert sorted((asked.route, tuple(sorted(asked.query.items()))) for asked in plan.asked) == [
+            ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted((*box, ("long_side", "2048"))))),
+            ("GET /v1/files/{id}/pages/{number}/words", box),
         ]
+        assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000
 
     async def test_a_page_the_service_has_no_picture_of_is_said_and_never_drawn_here(self, service) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)

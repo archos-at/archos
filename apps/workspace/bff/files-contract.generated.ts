@@ -218,7 +218,13 @@ export type FilesPageRead = z.infer<typeof filesPageReadSchema>
 export const filesPageTextSchema = z.object({"height": z.number(), "number": z.number().int(), "read": filesPageReadSchema.nullable().optional(), "text": z.string(), "width": z.number()})
 export type FilesPageText = z.infer<typeof filesPageTextSchema>
 
-export const filesPagesSchema = z.object({"pages": z.array(filesPageTextSchema)})
+export const filesPageWordSchema = z.object({"size": z.number(), "text": z.string(), "turn": z.number().int(), "x": z.number(), "y": z.number()})
+export type FilesPageWord = z.infer<typeof filesPageWordSchema>
+
+export const filesPageWordsSchema = z.object({"height": z.number(), "printed": z.number().int(), "unit": z.number(), "widened": z.boolean(), "width": z.number(), "words": z.array(filesPageWordSchema)})
+export type FilesPageWords = z.infer<typeof filesPageWordsSchema>
+
+export const filesPagesSchema = z.object({"count": z.number().int().nullable().optional(), "pages": z.array(filesPageTextSchema)})
 export type FilesPages = z.infer<typeof filesPagesSchema>
 
 export const filesRefusalCodeSchema = z.enum(["not_allowed", "bad_request", "no_such_file", "no_such_document", "no_such_form", "already_stored", "id_in_use", "over_limit", "too_large", "upload_broke_off", "unavailable", "not_built"])
@@ -276,6 +282,10 @@ export const FILES_ROUTES = {
   "page": {
     "method": "GET",
     "path": "/v1/files/{id}/pages/{number}"
+  },
+  "page_words": {
+    "method": "GET",
+    "path": "/v1/files/{id}/pages/{number}/words"
   },
   "pages": {
     "method": "GET",

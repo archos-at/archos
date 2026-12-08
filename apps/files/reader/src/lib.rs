@@ -86,6 +86,7 @@ pub struct Word {
 pub struct Words {
     pub width: f32,
     pub height: f32,
+    pub unit: f32,
     pub printed: u32,
     pub widened: bool,
     pub words: Vec<Word>,
@@ -214,7 +215,7 @@ impl Pdf {
             let shown = placed.filter(|((x, y), _)| part.is_none_or(|part| part.holds(*x, *y)));
             let words = shown.map(|((x, y), figure)| Word { text: figure.text, x, y, size: figure.size, turn: figure.turn }).collect();
             let widened = shares.is_some_and(|shares| shares.widened_on(seen.width, seen.height));
-            Words { width: seen.width, height: seen.height, printed, widened, words }
+            Words { width: seen.width, height: seen.height, unit: user_unit(page), printed, widened, words }
         })
     }
 
@@ -233,6 +234,10 @@ impl Pdf {
         let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
         index.and_then(|index| self.parsed.pages().get(index)).ok_or(PageError::OutOfRange(number))
     }
+}
+
+fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {
+    page.raw().get::<f32>(b"UserUnit".as_slice()).filter(|unit| unit.is_finite() && *unit > 0.0).unwrap_or(1.0)
 }
 
 fn guarded<T>(page: u32, work: impl FnOnce() -> T) -> Result<T, PageError> {

@@ -8,6 +8,8 @@ from agent_testing.file_service import TOKEN
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import page
 from agent_testing.file_service import stand_in_file_service
+from agent_testing.file_service import word
+from agent_testing.file_service import words
 
 from agent.common import bff_http
 from agent.common import file_service
@@ -99,7 +101,7 @@ def test_page_texts_are_read_in_windows_of_two_hundred_until_the_file_ends(servi
 
     served = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
 
-    assert [one.number for one in served] == list(range(1, 451))
+    assert [one.number for one in served.pages] == list(range(1, 451)) and served.count == 450
     assert [asked.query for asked in service.asked] == [
         {"from": "1", "limit": "200"},
         {"from": "201", "limit": "200"},
@@ -113,7 +115,8 @@ def test_wanted_pages_ask_only_for_the_windows_that_hold_them(service: StandIn) 
 
     served = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5, wanted={3, 4, 850})
 
-    assert [(one.number, one.text) for one in served] == [(3, "Seite 3"), (4, "Seite 4"), (850, "Seite 850")]
+    assert served.count == 900
+    assert [(one.number, one.text) for one in served.pages] == [(3, "Seite 3"), (4, "Seite 4"), (850, "Seite 850")]
     assert [asked.query for asked in service.asked] == [{"from": "3", "limit": "2"}, {"from": "850", "limit": "1"}]
 
 
@@ -127,7 +130,7 @@ def test_what_a_model_read_on_a_page_arrives_typed(service: StandIn) -> None:
     }
     service.hold(pages=[page(1, "", read)])
 
-    (served,) = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
+    (served,) = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5).pages
 
     assert served.read is not None
     assert (served.read.transcript, served.read.depiction.words, served.read.look.kind) == (
@@ -154,7 +157,33 @@ def test_a_page_the_file_does_not_have_is_a_refusal_that_says_so(service: StandI
         file_service.page_picture(ORGANISATION, FILE_ID, 9, long_side=1600, timeout=5)
 
     assert refused.value.no_such_file
-    assert refused.value.code == "no_such_file"
+    assert refused.value.code == "no_such_form"
+
+
+def test_the_first_window_is_one_call_that_counts_the_whole_file(service: StandIn) -> None:
+    service.hold(pages=[page(number, f"Seite {number}") for number in range(1, 451)])
+
+    served = file_service.first_pages(ORGANISATION, FILE_ID, limit=20, timeout=5)
+
+    assert ([one.number for one in served.pages], served.count) == (list(range(1, 21)), 450)
+    assert [asked.query for asked in service.asked] == [{"from": "1", "limit": "20"}]
+
+
+def test_a_picture_and_the_words_of_a_part_are_asked_with_the_part_as_shares(service: StandIn) -> None:
+    placed = words(word("2,38", 300.0, 400.0), word("EG", 50.0, 50.0), width=595.0, height=842.0)
+    service.hold(pictures={1: JPEG}, words={1: placed})
+    part = (0.25, 0.25, 0.5, 0.5)
+
+    assert file_service.page_picture(ORGANISATION, FILE_ID, 1, long_side=800, timeout=5, region=part) == JPEG
+    read = file_service.page_words(ORGANISATION, FILE_ID, 1, timeout=5, region=part)
+
+    assert [one.text for one in read.words] == ["2,38"] and read.printed == 2
+    box = {"x": "0.25", "y": "0.25", "width": "0.5", "height": "0.5"}
+    assert [(asked.route, asked.query) for asked in service.asked] == [
+        ("GET /v1/files/{id}/pages/{number}/picture", {"long_side": "800", **box}),
+        ("GET /v1/files/{id}/pages/{number}/words", box),
+    ]
+    assert service.off_contract == []
 
 
 def test_the_file_as_the_service_describes_it(service: StandIn) -> None:
@@ -216,16 +245,13 @@ def test_a_file_of_another_office_gives_no_range(service: StandIn) -> None:
     assert refused.value.no_such_file
 
 
-def test_the_reads_of_one_process_share_one_tls_context(service: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
-    service.hold(data=b"0123456789")
-    built: list[object] = []
-    create = file_service.httpx.create_ssl_context
-    monkeypatch.setattr(
-        file_service.httpx, "create_ssl_context", lambda **given: built.append(given) or create(**given)
-    )
-    file_service._tls.cache_clear()
+def test_the_calls_of_one_process_share_one_pooled_connection(service: StandIn) -> None:
+    service.hold(data=b"0123456789", pages=[page(1, "a")], pictures={1: JPEG})
 
-    for first in range(5):
+    for first in range(3):
         file_service.file_range(ORGANISATION, FILE_ID, first, first, timeout=5)
+    file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
+    file_service.page_picture(ORGANISATION, FILE_ID, 1, long_side=400, timeout=5)
+    print(f"[measured] {len(service.asked)} sequential calls: {service.connections} TCP connections")
 
-    assert built == [{"trust_env": False}]
+    assert len(service.asked) == 5 and service.connections == 1

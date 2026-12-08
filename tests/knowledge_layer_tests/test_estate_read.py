@@ -159,7 +159,7 @@ class TestTheBlocks:
         assert "Rebuilt from the index; page breaks inside a passage are approximate." in result.text
 
     async def test_a_drawing_page_says_it_is_a_reading_and_not_a_measurement(self) -> None:
-        async def read(collection, file_name, *, wanted=None, document_id=None):
+        async def read(collection, file_name, *, wanted=None, document_id=None, opening=False):
             page = stored_pages.Page(number=1, text="Grundriss EG 1:100", source="vlm_reading")
             return stored_pages.PageText(pages=[page], origin="stored", page_count=1)
 
@@ -196,7 +196,6 @@ class TestPageAddresses:
         assert pages_for_lines(pages, 1, 2) == [1, 2]
 
 
-FILE = "GET /v1/files/{id}"
 PAGE_TEXTS = "GET /v1/files/{id}/pages"
 
 
@@ -222,7 +221,7 @@ class TestStoredPages:
         assert [(one.number, one.text, one.source) for one in text.pages] == [
             (number, body, "text_layer") for number, body in PAGES.items()
         ]
-        assert service.routes == [FILE, PAGE_TEXTS]
+        assert service.routes == [PAGE_TEXTS]
         assert service.asked[-1].path == f"/v1/files/{FILE_ID}/pages"
         assert service.asked[-1].headers["x-organization-id"] == ORGANISATION
         assert service.off_contract == []
@@ -233,6 +232,19 @@ class TestStoredPages:
         assert text is not None and text.page_count == len(PAGES)
         assert [(one.number, one.text) for one in text.pages] == [(2, PAGES[2])]
         assert [asked.query for asked in service.asked_of(PAGE_TEXTS)] == [{"from": "2", "limit": "1"}]
+
+    async def test_an_estate_read_without_pages_asks_for_the_opening_window_once(self, service, monkeypatch) -> None:
+        service.hold(pages=[page(number, f"Seite {number}\n" + "Text " * 400) for number in range(1, 452)])
+        monkeypatch.setattr(stored_pages, "_locate", self._locate)
+
+        result = await _backend(page_reader=stored_pages.read_pages).read_file(
+            "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md"
+        )
+        print(f"[measured] estate read: {len(service.asked)} service round trips, {service.sent} bytes")
+
+        assert result.status == "ok" and "Seite 1" in result.text and "page 1 of 451" in result.text
+        assert [asked.query for asked in service.asked] == [{"from": "1", "limit": str(stored_pages.OPENING_PAGES)}]
+        assert service.sent < 50_000
 
     async def test_a_long_document_is_read_in_the_services_windows(self, service) -> None:
         service.hold(pages=[page(number, f"Seite {number}") for number in range(1, 452)])
@@ -266,13 +278,13 @@ class TestStoredPages:
             ("Raumbuch", stored_pages.SOURCE_TEXT_LAYER, ("table",), False),
         ]
 
-    async def test_a_file_without_pages_is_read_as_one_and_no_page_is_asked_for(self, service) -> None:
+    async def test_a_file_without_pages_is_read_as_one_in_one_call(self, service) -> None:
         service.hold(data=b"ISO-10303-21;", media="application/x-step")
 
         text = await stored_pages.read_stored("proj_a", "Modell.ifc", locate=self._locate)
 
         assert text is not None and text.pages == [] and text.page_count == 0
-        assert service.routes == [FILE]
+        assert service.routes == [PAGE_TEXTS]
 
     async def test_a_document_no_file_is_stored_for_is_rebuilt_from_the_chunks(self, service) -> None:
         def chunks(collection, file_name, document_id=None):
@@ -306,7 +318,7 @@ class TestStoredPages:
         )
 
         assert result.status == "error"
-        assert service.routes == [FILE]
+        assert service.routes == [PAGE_TEXTS]
 
 
 async def _async(value):
