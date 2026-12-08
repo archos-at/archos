@@ -266,6 +266,18 @@ export const DERIVATION_OPEN: DerivationReview = {
   suggestion: null,
 }
 
+export const PROCEDURE_IN_PLANNING: NonNullable<IntakeView['procedure']> = {
+  filedOn: { key: 'filed_on@p1', value: null, state: 'open' },
+  decidedOn: { key: 'decided_on@p1', value: null, state: 'open' },
+  worksStartedOn: { key: 'works_started_on@p1', value: null, state: 'open' },
+}
+
+export const PROCEDURE_FILED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_IN_PLANNING,
+  filedOn: { key: 'filed_on@p1', value: '2024-11-14', state: 'confirmed' },
+  decidedOn: { key: 'decided_on@p1', value: 'pending', state: 'confirmed' },
+}
+
 const BASE: IntakeView = {
   projectId: FIXTURE_PROJECT_ID,
   status: 'waiting',
@@ -285,6 +297,7 @@ const BASE: IntakeView = {
   buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
   canDecide: true,
   canComplete: true,
+  procedure: PROCEDURE_IN_PLANNING,
   readingProgress: {
     documentsOpened: 0,
     documentsTotal: 0,

@@ -43,6 +43,7 @@ export const LAW_VIENNA: ProjectLaw = {
     { workId: 'work:oib-erl-2', editionId: 'edition:oib-erl-2-2023', role: 'interpretation', qualifier: null, designation: 'OIB-RL 2 Erläuterungen', editionLabel: '2023', applicability: null, sourceUrl: null },
   ],
   factLabels: { uses: 'Nutzungen', escape_level_m: 'Fluchtniveau' },
+  referenceDate: { date: '2024-11-14', basis: 'filed_on' },
 }
 
 const confirm = (item: Suggestion): Suggestion => ({ ...item, state: 'confirmed', alternatives: [], decisive: false })
@@ -135,6 +136,7 @@ export const PROFILE_UNCURATED: IntakeView = {
       { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2023', role: 'information', qualifier: null, designation: 'OIB-RL 2', editionLabel: '2023', applicability: null, sourceUrl: null },
     ],
     factLabels: {},
+    referenceDate: { date: '2026-12-08', basis: 'today' },
   },
 }
 

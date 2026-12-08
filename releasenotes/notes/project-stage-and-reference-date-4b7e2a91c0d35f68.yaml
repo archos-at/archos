@@ -1,0 +1,12 @@
+---
+# area: projects
+# date: 2026-12-08
+features:
+  - >
+    The first setup step asks where the project stands: in planning, filed,
+    approved or closed. It then asks only the dates that stage has: the
+    project start while planning, the filing date once filed, the filing and
+    decision dates once approved. „I don't know“ is always an answer.
+  - >
+    The Steckbrief says which day the applicable law is read on, and why: the
+    filing date when one is known, otherwise today.

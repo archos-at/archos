@@ -200,6 +200,13 @@ a pure function. The agent's `intake_needs` returns its result.
    key, scoped per Bauwerk as the wizard scopes it (`key@bldgN`). The Bundesland
    is asked unless another country was chosen (`excludes_any` on `A2_country`):
    a reading finds „Bundesland: Wien“ long before any document names Austria.
+   The procedure's dates (ADR-0171) are asked per procedure, not per Bauwerk:
+   `filed_on@p1`, `decided_on@p1` and `works_started_on@p1`, from
+   `PROCEDURE_DATE_QUESTIONS` (`lib/project-profile/procedure-dates.ts`). Their
+   value is a calendar day `YYYY-MM-DD`, or the word ADR-0171 names (`pending`
+   for the decision, `not_started` for the works); anything else is refused as
+   vocabulary, from the reading and from a patch alike. Setup step 1 asks them
+   (the „Stand“), so they never reach the Rückfragen' „Weitere Angaben“.
 2. Minus what is confirmed, and minus keys a person marked unknown. A key with
    only a suggestion stays, as `state: 'suggested'`, so the agent can corroborate
    it or find a contradiction. A confirmed Gebäudeklasse input stays too, as
@@ -365,7 +372,7 @@ All zod lives in `apps/workspace/bff/project-intake/types.ts` (no
 |---|---|---|---|
 | `GET /api/projects/[id]/intake` | — | `IntakeView`: status, counts, needs, suggestions grouped by the wizard's modules (each with evidence and alternatives), contradictions, derivations, closing intent | `project:view` |
 | `POST /api/projects/[id]/intake` | `{ scope: 'new' \| 'all' }` | start a reading now (`all` forgets `documents_read`) | profile write (`project:memory:write` or `project:edit`) |
-| `POST /api/projects/[id]/intake/decisions` | `{ decisions: [{ key, action: 'confirm' \| 'dismiss' \| 'answer' \| 'unknown', value?, alternativeIndex? }] }`, 1..60 | confirm writes the suggestion (or the chosen alternative) as a fact with its evidence; answer writes the person's value as a fact with `person` evidence; dismiss removes the suggestion and remembers it; unknown records the key as „nicht bekannt" | profile write |
+| `POST /api/projects/[id]/intake/decisions` | `{ decisions: [{ key, action: 'confirm' \| 'dismiss' \| 'answer' \| 'unknown' \| 'clear', value?, alternativeIndex? }] }`, 1..60 | confirm writes the suggestion (or the chosen alternative) as a fact with its evidence; answer writes the person's value as a fact with `person` evidence; dismiss removes the suggestion and remembers it; unknown records the key as „nicht bekannt"; clear takes back the person's fact and „nicht bekannt" for the key and keeps a suggestion (step 1's „Stand“ uses it when a later stage is taken back, and before „Weiß ich nicht“ on a day given earlier) | profile write |
 | `POST /api/projects/[id]/intake/buildings` | `{ operation: { action: 'add', name? } \| { action: 'rename', buildingId, name } \| { action: 'remove', buildingId } }` | one building operation, answered with `{ buildingId, intake }` (see „Bauwerke" below); 409 `last-building` for the last one, 404 for a building the profile does not describe | profile write |
 | `POST /api/projects/[id]/intake/complete` | — | finish the review; for a closing intent, `setProjectStatus(closed)` with its outcome and period | `project:manage` when closing, else profile write |
 
@@ -402,7 +409,8 @@ envelope, `withTenant`. Discriminated on `op`, each branch strict, each with
 
 A stale `jobId` answers 409 `stale-reading`. The BFF decides what a value
 becomes: a token outside the question's vocabulary is refused; a key no wizard
-question writes, in the scope that question is asked in, or on a Bauwerk the
+question writes, in the scope that question is asked in (the project, a
+procedure `@pN`, a Bauwerk `@bldgN`, a zone), or on a Bauwerk the
 profile does not describe, is refused (`unknown-key`; `questionForKey` in
 `needs.ts`), while a key whose question is not asked yet is taken, so the
 Wohnungen found before the Nutzungen that open them are kept and a batch has no

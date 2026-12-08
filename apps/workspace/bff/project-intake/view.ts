@@ -9,12 +9,15 @@ import { deriveAll, profileAsTheLawShows } from './derivation-view'
 import { locationRegisterFor } from './location-register'
 import { BUILDING_CLASS_RULE, setupUnpublished } from './setup-scope'
 import { profileKeyParts } from './profile-edits'
+import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/procedure-dates'
 import {
   MAX_INTAKE_NEEDS,
   type DerivationReview,
   type IntakeCounts,
   type IntakeView,
   type Need,
+  type ProcedureDateView,
+  type ProcedureView,
   type ReadingProgress,
   type Suggestion,
   type SuggestionGroup,
@@ -179,6 +182,25 @@ export interface IntakeViewInput {
 const iso = (value: Date | string | null | undefined): string | null =>
   value ? new Date(value).toISOString() : null
 
+function procedureDateView(profile: ProjectProfile, base: ProcedureDateKey): ProcedureDateView {
+  const key = procedureDateKey(base)
+  const shown = (value: unknown): string | null => (typeof value === 'string' ? value.slice(0, 20) : null)
+  const fact = profile.facts[key]
+  if (fact) return { key, value: shown(fact.value), state: 'confirmed' }
+  if (profile.unknowns.includes(key)) return { key, value: null, state: 'unknown' }
+  const assumption = profile.assumptions[key]
+  if (assumption) return { key, value: shown(assumption.value), state: 'suggested' }
+  return { key, value: null, state: 'open' }
+}
+
+export function procedureView(profile: ProjectProfile): ProcedureView {
+  return {
+    filedOn: procedureDateView(profile, 'filed_on'),
+    decidedOn: procedureDateView(profile, 'decided_on'),
+    worksStartedOn: procedureDateView(profile, 'works_started_on'),
+  }
+}
+
 export function buildIntakeView(input: IntakeViewInput): IntakeView {
   const { row, definition, needs } = input
   const lawWithheld = input.applicableLaw ? !gateNamesLaw(input.applicableLaw.gate) : false
@@ -186,7 +208,9 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
   const groups = suggestionGroups(profile, definition, needs)
   const contradictions = contestedItems(profile, definition, needs)
   const questions = needs.filter((need) => need.decisive && need.state === 'open').slice(0, MAX_INTAKE_NEEDS)
-  const openQuestions = needs.filter((need) => !need.decisive && need.state === 'open').slice(0, MAX_INTAKE_NEEDS)
+  const openQuestions = needs
+    .filter((need) => !need.decisive && need.state === 'open' && procedureDateOf(need.key) === null)
+    .slice(0, MAX_INTAKE_NEEDS)
   const counts = intakeCounts(profile, definition, needs, row.documentsRead.length)
   return {
     projectId: row.projectId,
@@ -208,6 +232,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     canDecide: input.canDecide,
     canComplete: input.canComplete,
     ...(input.applicableLaw ? { applicableLaw: input.applicableLaw } : {}),
+    procedure: procedureView(input.profile),
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
     readingProgress: readingProgressOf(input),

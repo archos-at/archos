@@ -6,9 +6,9 @@ import { ExternalLink, MessageSquareText } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { intakeProfileStepCopy } from '@/i18n/namespaces/intake-profile-step'
-import type { ProjectLawUse } from '@/lib/base-knowledge/wire/project-law'
+import type { ProjectLawUse, ProjectReferenceDate } from '@/lib/base-knowledge/wire/project-law'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { cn } from '@/lib/utils'
 
@@ -56,6 +56,7 @@ export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
       <h2 id="profile-rules-heading" className="text-sm font-medium">
         {t('rules.heading')}
       </h2>
+      {!refusal && law.referenceDate && <ReferenceDateLine referenceDate={law.referenceDate} />}
       {refusal ? (
         <p className="text-muted-foreground mt-3 text-[13px]" data-testid="profile-rules-gate">
           {t(`rules.gate.${refusal}`)}
@@ -75,6 +76,17 @@ export function RulesCard({ view }: { view: IntakeView }): JSX.Element | null {
         </p>
       )}
     </section>
+  )
+}
+
+function ReferenceDateLine({ referenceDate }: { referenceDate: ProjectReferenceDate }): JSX.Element {
+  const t = useTranslations(intakeProfileStepCopy)
+  const { locale } = useLocale()
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${referenceDate.date}T00:00:00Z`))
+  return (
+    <p className="text-muted-foreground mt-1.5 text-xs" data-testid="profile-rules-as-of" data-basis={referenceDate.basis}>
+      {t(`rules.asOf.${referenceDate.basis}`, { date })}
+    </p>
   )
 }
 

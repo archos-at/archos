@@ -316,12 +316,14 @@ export function Segmented({
   onChange,
   ariaLabel,
   size = 'md',
+  disabled = false,
 }: {
   value: string
-  options: { value: string; label: string; tone?: SegmentTone }[]
+  options: { value: string; label: string; tone?: SegmentTone; disabled?: boolean }[]
   onChange: (value: string) => void
   ariaLabel: string
   size?: 'sm' | 'md'
+  disabled?: boolean
 }) {
   const pillId = useId()
   return (
@@ -338,8 +340,11 @@ export function Segmented({
             key={opt.value}
             type="button"
             aria-pressed={active}
+            disabled={disabled || opt.disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
+              'disabled:cursor-not-allowed',
+              !active && 'disabled:text-muted-foreground disabled:hover:bg-card',
               'border-border relative isolate inline-flex items-center justify-center transition-colors duration-quick ease-out motion-reduce:transition-none',
               i > 0 && 'border-l',
               size === 'sm'

@@ -60,6 +60,56 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(screen.getByTestId('project-step-status')).toHaveTextContent(/Completed, closes after the review · Mar 2019 – Aug 2022/))
   })
 
+  test('a project in planning asks its start; closing a project is left to the overview', async () => {
+    renderStep('fresh')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(stage).toHaveAttribute('data-stage', 'planning')
+    expect(within(stage).getByRole('button', { name: 'In planning' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(stage).getByRole('button', { name: 'Closed' })).toBeDisabled()
+    expect(screen.getByTestId('project-step-start')).toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-filed-on')).not.toBeInTheDocument()
+  })
+
+  test('filing records that no decision has come yet and asks the filing day', async () => {
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('fresh')
+    await user.click(await screen.findByRole('button', { name: 'Filed' }))
+    expect(onDecide).toHaveBeenCalledWith([{ key: 'decided_on@p1', action: 'answer', value: 'pending' }])
+    expect(screen.getByTestId('project-step-filed-on')).toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-decided-on')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('project-step-start')).not.toBeInTheDocument()
+  })
+
+  test('a filed project shows its filing day; approved asks the decision day too, and either may be unknown', async () => {
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('team')
+    expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
+    expect(screen.getByLabelText('Filed on')).toHaveValue('2024-11-14')
+    await user.click(screen.getByRole('button', { name: 'Approved' }))
+    expect(onDecide).toHaveBeenLastCalledWith([{ key: 'decided_on@p1', action: 'clear' }])
+    const decided = screen.getByTestId('project-step-decided-on')
+    await user.click(within(decided).getByRole('button', { name: "I don't know" }))
+    expect(onDecide).toHaveBeenLastCalledWith([
+      { key: 'decided_on@p1', action: 'clear' },
+      { key: 'decided_on@p1', action: 'unknown' },
+    ])
+  })
+
+  test('a reader sees the stage and its days, and changes nothing', async () => {
+    renderStep('viewer')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(within(stage).getByRole('button', { name: 'Filed' })).toBeDisabled()
+    expect(screen.getByTestId('project-step-filed-on')).toHaveTextContent('Nov 14, 2024')
+  })
+
+  test('a past project is closed, with its start and end', async () => {
+    renderStep('closing')
+    const stage = await screen.findByTestId('project-step-stage')
+    expect(stage).toHaveAttribute('data-stage', 'closed')
+    expect(screen.getByTestId('project-step-start')).toHaveTextContent('Mar 2019')
+    expect(screen.getByTestId('project-step-end')).toHaveTextContent('Aug 2022')
+  })
+
   test('the description is changed in a sheet, through the review’s decisions, as the person’s answer', async () => {
     const user = userEvent.setup()
     const { onDecide } = renderStep('fresh')

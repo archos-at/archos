@@ -4,6 +4,7 @@ import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditi
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import { resolveWriteTarget } from './intake-profile'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
+import { isProcedureDateValue, procedureDateOf, procedureDateQuestion } from './procedure-dates'
 
 export function humanizeProfileKey(key: string): string {
   return key
@@ -15,6 +16,8 @@ export function humanizeProfileKey(key: string): string {
 }
 
 export function labelForProfileKey(definition: ProjectIntakeDefinition, key: string): string {
+  const procedureDate = procedureDateOf(key)
+  if (procedureDate) return procedureDateQuestion(procedureDate).label
   const base = key.split('@')[0]
   for (const question of flattenIntakeQuestions(definition)) {
     const target = resolveWriteTarget(question.writesTo)
@@ -28,6 +31,11 @@ export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperati
     if (operation.op === 'remove') continue
     const key = extractVocabKey(operation.path)
     if (!key) continue
+    const procedureDate = procedureDateOf(key)
+    if (procedureDate) {
+      assertProcedureDate(procedureDate, unwrapPatchValue(operation.value))
+      continue
+    }
     const question = questionForKey(key)
     if (!question) continue
     assertVocabulary(question, unwrapPatchValue(operation.value))
@@ -57,6 +65,12 @@ function questionForKey(key: string): ProjectIntakeQuestion | undefined {
   return flattenIntakeQuestions(projectIntakeDefinitionV1).find(
     (question) => resolveWriteTarget(question.writesTo)?.key === base
   )
+}
+
+function assertProcedureDate(base: Parameters<typeof isProcedureDateValue>[0], value: unknown): void {
+  if (isProcedureDateValue(base, value)) return
+  const label = procedureDateQuestion(base).label
+  throw new Error(`Invalid value for "${label}": ${JSON.stringify(value)} is not a calendar day (YYYY-MM-DD).`)
 }
 
 function unwrapPatchValue(value: unknown): unknown {
