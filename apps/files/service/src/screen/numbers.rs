@@ -18,7 +18,7 @@ const TAX_ID_LABELS: [&str; 8] = [
     "idnr",
 ];
 
-pub const IBAN_LENGTHS: [(&str, usize); 117] = [
+pub const IBAN_LENGTHS: [(&str, usize); 127] = [
     ("AD", 24), ("AE", 23), ("AL", 28), ("AO", 25), ("AT", 20), ("AX", 18), ("AZ", 28), ("BA", 20), ("BE", 16), ("BF", 28),
     ("BG", 22), ("BH", 22), ("BI", 27), ("BJ", 28), ("BL", 27), ("BR", 29), ("BY", 28), ("CF", 27), ("CG", 27), ("CH", 21),
     ("CI", 28), ("CM", 27), ("CR", 22), ("CV", 25), ("CY", 28), ("CZ", 24), ("DE", 22), ("DJ", 27), ("DK", 18), ("DO", 28),

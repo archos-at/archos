@@ -1,4 +1,6 @@
 mod cards;
+#[cfg(test)]
+mod cases;
 mod chars;
 mod numbers;
 mod pages;
