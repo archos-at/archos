@@ -98,6 +98,23 @@ describe('screenUploadName', () => {
   })
 })
 
+describe('screenUploadName on one policy, many names', () => {
+  it('answers a repeated segment the same as the first time, with the kind it has now', () => {
+    const p = policy()
+    const first = screenUploadName(p, { filename: 'Rechnung.pdf' })
+    const again = screenUploadName(p, { filename: 'Plan.pdf', folderPath: 'Rechnung.pdf' })
+    expect(first.matches).toEqual([{ term: 'Rechnung', segment: 'Rechnung.pdf', kind: 'file' }])
+    expect(again.matches).toEqual([{ term: 'Rechnung', segment: 'Rechnung.pdf', kind: 'folder' }])
+  })
+
+  it('still screens correctly after more names than it remembers', () => {
+    const p = policy()
+    for (let i = 0; i < 12_000; i++) screenUploadName(p, { filename: `Plan ${i}.pdf` })
+    expect(screenUploadName(p, { filename: 'Schlussrechnung.pdf' }).blocked).toBe(true)
+    expect(screenUploadName(p, { filename: 'Plan 3.pdf' }).blocked).toBe(false)
+  })
+})
+
 describe('foldForScreening', () => {
   it('maps every umlaut and ß', () => {
     expect(foldForScreening('ÄÖÜäöüß')).toBe('aeoeueaeoeuess')
