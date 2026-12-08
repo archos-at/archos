@@ -27,10 +27,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 
 const uploads = vi.hoisted(() => [] as Array<{ filename: string; folderId: string | null; text: string; batch: string | null }>)
-vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/documents/document-dispatch')>()
+vi.mock('@/lib/documents/shelf-upload', () => {
   return {
-    ...actual,
     uploadDocument: vi.fn(async (session: { userId: string; organizationId: string }, input: {
       projectId: string
       folderId: string | null
@@ -65,7 +63,7 @@ vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
         SELECT ${session.organizationId}, ${documentId}::uuid, ${input.projectId}::uuid, coalesce(max(version_number), 0) + 1, 'superseded',
                ${`k/${digest}/v`}, ${session.userId}, ${session.userId}, now()
           FROM document_versions WHERE document_id = ${documentId}::uuid`)
-      return { documentId, jobId: null, status: 'uploaded', filename: input.file.name }
+      return { documentId, status: 'uploaded', filename: input.file.name }
     }),
   }
 })

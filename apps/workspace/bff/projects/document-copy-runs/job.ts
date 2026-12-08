@@ -8,8 +8,8 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { verdictPasses } from '@/lib/documents/document-reader'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { NAME_CONFLICT_REASON, WITHOUT_REPLACE } from '@/lib/documents/name-conflict-wire'
-import { uploadToShelf, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
-import { storedFileOf } from '@/lib/documents/stored-copy'
+import { uploadToShelf, type StoredSource, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
+import { UNKNOWN_CONTENT_TYPE } from '@/lib/storage/admission'
 import type { DocumentCopyRunPayload, JobSliceResult } from '@/lib/jobs-queue/types'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
@@ -57,7 +57,7 @@ async function storeCopy(
   session: AuthorizedSession,
   run: DocumentCopyRun,
   folderId: string | null,
-  file: File,
+  file: StoredSource,
   onConflict: UploadConflictPolicy
 ): Promise<UploadDocumentResult> {
   const target = targetShelfOf(run)
@@ -91,7 +91,6 @@ async function copyDocument(
   try {
     const source = await getAccessibleDocument(session, item.id)
     if (isHeld(source)) return { reason: 'held' }
-    if (!source.storageKey) return { reason: 'gone' }
     const { refuseLicensedFileForAgent } = await import('@/lib/base-knowledge/door-guard')
     await refuseLicensedFileForAgent(session, item.id)
     if (copiesAcross(run)) {
@@ -101,7 +100,12 @@ async function copyDocument(
       const { assertMoveKeepsOutOfStandards } = await import('@/lib/office-shelf/service')
       await assertMoveKeepsOutOfStandards(session, item.id, folderId)
     }
-    const file = await storedFileOf(source, item.name)
+    const file = {
+      name: item.name,
+      type: source.contentType ?? UNKNOWN_CONTENT_TYPE,
+      size: source.fileSize ?? 0,
+      fileId: source.fileId,
+    }
     const result = await storeCopy(session, run, folderId, file, item.choice ?? 'refuse')
     if (result.skipped || result.unchanged) return { skipped: true }
     const replaced = item.replaces !== undefined && result.documentId === item.replaces

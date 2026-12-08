@@ -1,0 +1,142 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const files = vi.hoisted(() => ({ forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+
+vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), insertDocument: vi.fn() }))
+vi.mock('./version-repository', () => ({
+  findOpenVersion: vi.fn(),
+  findPublishedVersion: vi.fn(),
+  insertDocumentVersion: vi.fn(),
+  insertPublishedVersion: vi.fn(),
+}))
+vi.mock('./version-effects', () => ({ runEffects: vi.fn() }))
+vi.mock('./version-transition-rules', () => ({ requireTransitionPermission: vi.fn() }))
+vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
+vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes: vi.fn(), STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
+
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { DocumentVersion } from '@/lib/db/schema/document-versions'
+import { makeDocument } from '@/test-utils/db-fixtures'
+import { getAccessibleDocument } from './access'
+import { findDocumentInOrg } from './repository'
+import { DocumentDeletedError } from './unique-conflicts'
+import { createDocumentVersion, forkDraftVersion, recordUploadedVersionOrForget } from './version-creation'
+import { runEffects } from './version-effects'
+import { findOpenVersion, findPublishedVersion, insertDocumentVersion, insertPublishedVersion } from './version-repository'
+
+const session = {
+  userId: 'user_1',
+  email: 'lena@example.test',
+  name: 'Lena',
+  accessToken: '',
+  organizationId: 'org_1',
+  organizationMembershipId: 'om_1',
+  role: 'member',
+  permissions: [],
+  featureFlags: null,
+} satisfies AuthorizedSession
+
+const ITEM_FILE = '00000000-0000-4000-8000-0000000000a1'
+const PUBLISHED_FILE = '00000000-0000-4000-8000-0000000000a2'
+const UPLOADED_FILE = '00000000-0000-4000-8000-0000000000a3'
+
+const document = makeDocument({ id: 'doc_1', projectId: 'proj_1', fileId: ITEM_FILE, contentType: 'text/markdown', fileSize: 12, contentHash: 'sha256:item' })
+
+const versionOf = (values: Partial<DocumentVersion>): DocumentVersion => ({ id: 'ver_new', versionNumber: 2, ...values }) as DocumentVersion
+
+const uploaded = { fileId: UPLOADED_FILE, contentType: 'application/pdf', fileSize: 1234, contentHash: 'sha256:new' }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  files.forgetFile.mockResolvedValue(undefined)
+  vi.mocked(getAccessibleDocument).mockResolvedValue(document)
+  vi.mocked(findDocumentInOrg).mockResolvedValue(document)
+  vi.mocked(findOpenVersion).mockResolvedValue(null)
+  vi.mocked(findPublishedVersion).mockResolvedValue(null)
+  vi.mocked(insertDocumentVersion).mockImplementation(async (values) => versionOf(values as Partial<DocumentVersion>))
+  vi.mocked(insertPublishedVersion).mockImplementation(async (values) => ({
+    version: versionOf(values as Partial<DocumentVersion>),
+    superseded: [],
+  }))
+})
+
+describe('createDocumentVersion', () => {
+  it('names the file the upload stored, with the size and the hash the service measured, and no key', async () => {
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded })
+
+    const values = vi.mocked(insertPublishedVersion).mock.calls[0][0]
+    expect(values).toMatchObject({ documentId: 'doc_1', state: 'published', origin: 'upload', ...uploaded })
+    expect(values).not.toHaveProperty('storageKey')
+    expect(values).not.toHaveProperty('storageBucket')
+  })
+
+  it('runs the effects of the new version after its row is written', async () => {
+    await createDocumentVersion(session, { document, op: 'upload', ...uploaded })
+
+    expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(runEffects).mock.invocationCallOrder[0])
+    expect(vi.mocked(runEffects).mock.calls[0][0]).toMatchObject({ document, version: { fileId: UPLOADED_FILE }, previous: null })
+  })
+})
+
+describe('recordUploadedVersionOrForget', () => {
+  it('records the version of the row the upload just wrote, and keeps its file', async () => {
+    const version = await recordUploadedVersionOrForget(session, 'doc_1', undefined, uploaded)
+
+    expect(version.fileId).toBe(UPLOADED_FILE)
+    expect(files.forgetFile).not.toHaveBeenCalled()
+  })
+
+  it('refuses with a 409 and forgets the stored file when the document is already gone', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(null)
+
+    const refused = await recordUploadedVersionOrForget(session, 'doc_1', undefined, uploaded).catch((error: unknown) => error)
+
+    expect(refused).toBeInstanceOf(DocumentDeletedError)
+    expect(refused).toMatchObject({ status: 409, details: { reason: 'deleted_during_upload' } })
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', UPLOADED_FILE)
+    expect(insertPublishedVersion).not.toHaveBeenCalled()
+  })
+
+  it('forgets the stored file when the document is deleted while its version is written', async () => {
+    vi.mocked(insertPublishedVersion).mockRejectedValue(new DocumentDeletedError('doc_1'))
+
+    await expect(recordUploadedVersionOrForget(session, 'doc_1', undefined, uploaded)).rejects.toBeInstanceOf(DocumentDeletedError)
+
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', UPLOADED_FILE)
+  })
+
+  it('keeps the file and lets any other failure through, for a caller that may retry', async () => {
+    const failure = new Error('deadlock detected')
+    vi.mocked(insertPublishedVersion).mockRejectedValue(failure)
+
+    await expect(recordUploadedVersionOrForget(session, 'doc_1', undefined, uploaded)).rejects.toBe(failure)
+
+    expect(files.forgetFile).not.toHaveBeenCalled()
+  })
+})
+
+describe('forkDraftVersion', () => {
+  it('opens a draft that names the file of the published version, and stores no byte', async () => {
+    vi.mocked(findPublishedVersion).mockResolvedValue(
+      versionOf({ id: 'ver_live', state: 'published', fileId: PUBLISHED_FILE, contentType: 'text/markdown', fileSize: 40, contentHash: 'sha256:live' }),
+    )
+
+    const draft = await forkDraftVersion(session, 'doc_1')
+
+    expect(insertDocumentVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'draft', origin: 'draft', fileId: PUBLISHED_FILE, fileSize: 40, contentHash: 'sha256:live' }),
+    )
+    expect(draft.fileId).toBe(PUBLISHED_FILE)
+  })
+
+  it('names the file of the document itself when no version was published yet', async () => {
+    await forkDraftVersion(session, 'doc_1')
+
+    expect(insertDocumentVersion).toHaveBeenCalledWith(expect.objectContaining({ state: 'draft', fileId: ITEM_FILE, contentHash: 'sha256:item' }))
+  })
+})

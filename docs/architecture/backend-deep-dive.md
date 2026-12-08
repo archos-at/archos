@@ -1386,9 +1386,8 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    by the presign route; the backend stops at the first refusal). The caption
    chunk records `image_key` and `stored_image_index`; `_format_results` shows
    an `Image: stored (look image_index=N)` line only for such a
-   chunk, and the tool's `image_index` argument fetches that raster through
-   `GET /api/internal/document-file?imageIndex=N` — the BFF derives the key
-   from the document's own row, so the backend never names an object key. Fail
+   chunk. `GET /api/internal/document-file` no longer answers an `imageIndex`:
+   it names the document's file of the file service and no object key. Fail
    open at every step: a presign or upload failure keeps the caption and stops
    storing for that file; an unknown index points the model back at the page
    render. The `_img/` prefix is swept with the document by
@@ -1396,7 +1395,7 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    call the tool at most `MAX_IMAGE_VIEWS_PER_TURN` times (6,
    `common/image_view_budget.py`, a per-turn ContextVar bound beside the card
    registry in `core/conversation_register.py`); past that it answers with a
-   text block. Because the SeaweedFS `storage_key` lives only in the frontend's
+   text block. Because the file a document names lives only in the frontend's
    `documents` table, the tool resolves the document (by its `documentId` when the
    turn's row carries one, else by `(collection, filename)`, which answers `409`
    for a name two documents hold, ADR-0200) through a token-guarded BFF route

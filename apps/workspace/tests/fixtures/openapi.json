@@ -8282,7 +8282,7 @@
       "post": {
         "operationId": "session-document-upload",
         "summary": "Attach a file to a conversation",
-        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, jobId, status, filename }`; follow ingestion with document-status.",
+        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-status.",
         "tags": [
           "documents"
         ],

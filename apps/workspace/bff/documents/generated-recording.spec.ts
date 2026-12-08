@@ -2,17 +2,17 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { AUDIT_SCHEMAS } from '@/lib/audit/schemas.mjs'
 import type { NewDocument } from '@/lib/db/schema/documents'
 import { makeProject } from '@/test-utils/db-fixtures'
 import { GENERATED_DOCUMENT_PRODUCER_REF_KINDS, fileGeneratedDocument } from './generated'
-import { FOLDER, filingInput, render, sentCommands } from './generated.fixtures'
+import { FOLDER, filingInput, render, storedAsSent } from './generated.fixtures'
 
 const {
-  s3Send,
-  ensureTenantBucketChecked,
-  admitOrDiscard,
+  files,
+  insertDocument,
+  getStorageQuotaBytes,
+  declareDocuments,
   requireProjectAccess,
   recordAuditEventOrThrow,
   findProjectInOrg,
@@ -21,9 +21,10 @@ const {
   findDocumentAuthoredByRef,
   deleteProjectDocument,
 } = vi.hoisted(() => ({
-  s3Send: vi.fn(),
-  ensureTenantBucketChecked: vi.fn(),
-  admitOrDiscard: vi.fn(),
+  files: { upload: vi.fn(), forgetFile: vi.fn() },
+  insertDocument: vi.fn(),
+  getStorageQuotaBytes: vi.fn(),
+  declareDocuments: vi.fn(),
   requireProjectAccess: vi.fn(),
   recordAuditEventOrThrow: vi.fn(),
   findProjectInOrg: vi.fn(),
@@ -34,19 +35,10 @@ const {
 }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
-vi.mock('@/lib/s3', () => ({
-  s3Client: { send: s3Send },
-  bucketAdminS3Client: {},
-  buildStorageKey: (
-    organizationId: string,
-    projectId: string,
-    documentId: string,
-    filename: string,
-    folderPath?: string | null,
-  ) => `org/${organizationId}/project/${projectId}/${folderPath ?? ''}/doc/${documentId}/${filename}`,
-}))
-vi.mock('@/lib/storage/bucket', () => ({ ensureTenantBucketChecked }))
-vi.mock('@/lib/storage/admission', () => ({ admitOrDiscard }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments }))
+vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
+vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEventOrThrow }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg }))
@@ -56,11 +48,11 @@ vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedSourceProjects: async () => [],
 }))
 vi.mock('@/lib/authz/folder-access-repository', () => ({ listProjectFolderTree: vi.fn(async () => []) }))
-vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument }))
+vi.mock('./repository', () => ({ findDocumentAuthoredByRef, deleteProjectDocument, insertDocument }))
 
 const file = () => fileGeneratedDocument(filingInput())
 
-const admittedRow = (): NewDocument => admitOrDiscard.mock.calls[0][2] as NewDocument
+const admittedRow = (): NewDocument => insertDocument.mock.calls[0][0] as NewDocument
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -69,9 +61,10 @@ beforeEach(() => {
   findProjectInOrg.mockResolvedValue(makeProject({ id: 'proj-1', collectionName: 'proj_abc' }))
   getOrCreateProjectFolderByName.mockResolvedValue(FOLDER)
   findRootProjectFolderByName.mockResolvedValue(FOLDER)
-  ensureTenantBucketChecked.mockResolvedValue('grid-org-org-1')
-  s3Send.mockResolvedValue({})
-  admitOrDiscard.mockResolvedValue(undefined)
+  getStorageQuotaBytes.mockResolvedValue(1_000_000)
+  files.upload.mockImplementation(storedAsSent)
+  files.forgetFile.mockResolvedValue(undefined)
+  insertDocument.mockResolvedValue(undefined)
   recordAuditEventOrThrow.mockResolvedValue(undefined)
   deleteProjectDocument.mockResolvedValue(undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -103,8 +96,8 @@ describe('fileGeneratedDocument', () => {
         alreadyFiled: true,
       })
       expect(render).not.toHaveBeenCalled()
-      expect(s3Send).not.toHaveBeenCalled()
-      expect(admitOrDiscard).not.toHaveBeenCalled()
+      expect(files.upload).not.toHaveBeenCalled()
+      expect(insertDocument).not.toHaveBeenCalled()
     })
 
     it('files the same run twice into one document', async () => {
@@ -118,10 +111,10 @@ describe('fileGeneratedDocument', () => {
 
       expect(second.documentId).toBe(first.documentId)
       expect(second.alreadyFiled).toBe(true)
-      expect(admitOrDiscard).toHaveBeenCalledTimes(1)
+      expect(insertDocument).toHaveBeenCalledTimes(1)
     })
 
-    it('files ONE document and leaves ONE object when two tabs file the same run at once', async () => {
+    it('files ONE document and keeps ONE file when two tabs file the same run at once', async () => {
       const filedByRef = new Map<string, NewDocument>()
       let probes = 0
 
@@ -134,13 +127,12 @@ describe('fileGeneratedDocument', () => {
         return row ? { id: row.id, filename: row.filename, folderId: row.folderId } : null
       })
 
-      admitOrDiscard.mockImplementation(async (bucket: string, key: string, row: NewDocument) => {
+      insertDocument.mockImplementation(async (row: NewDocument) => {
         const ref = row.authoredByRef ?? ''
         if (!filedByRef.has(ref)) {
           filedByRef.set(ref, row)
           return
         }
-        await s3Send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
         throw new Error('Failed query: insert into "documents" …', {
           cause: Object.assign(
             new Error(
@@ -161,21 +153,18 @@ describe('fileGeneratedDocument', () => {
       expect(second.filename).toBe(winner?.filename)
       expect([first.alreadyFiled, second.alreadyFiled].sort()).toEqual([false, true])
 
-      const puts = sentCommands(s3Send, PutObjectCommand)
-      const deletes = sentCommands(s3Send, DeleteObjectCommand)
-      expect(puts).toHaveLength(2)
-      expect(deletes).toHaveLength(1)
-      const surviving = puts
-        .map((put) => put.input.Key)
-        .filter((key) => key !== deletes[0].input.Key)
-      expect(surviving).toEqual([winner?.storageKey])
+      const stored = files.upload.mock.calls.map(([, fileId]) => fileId as string)
+      const forgotten = files.forgetFile.mock.calls.map(([, fileId]) => fileId as string)
+      expect(stored).toHaveLength(2)
+      expect(forgotten).toHaveLength(1)
+      expect(stored.filter((fileId) => !forgotten.includes(fileId))).toEqual([winner?.fileId])
 
       expect(recordAuditEventOrThrow).toHaveBeenCalledTimes(1)
       expect(deleteProjectDocument).not.toHaveBeenCalled()
     })
 
     it('re-throws a unique violation the re-probe cannot explain', async () => {
-      admitOrDiscard.mockRejectedValue(
+      insertDocument.mockRejectedValue(
         Object.assign(new Error('duplicate key'), { code: '23505' }),
       )
 
@@ -183,8 +172,8 @@ describe('fileGeneratedDocument', () => {
       expect(recordAuditEventOrThrow).not.toHaveBeenCalled()
     })
 
-    it('re-throws an admission failure that is not a unique violation', async () => {
-      admitOrDiscard.mockRejectedValue(
+    it('re-throws a row failure that is not a unique violation', async () => {
+      insertDocument.mockRejectedValue(
         Object.assign(new Error('deadlock detected'), { code: '40P01' }),
       )
 
@@ -242,8 +231,8 @@ describe('fileGeneratedDocument', () => {
       await expect(file()).rejects.toBe(failure)
 
       expect(deleteProjectDocument).toHaveBeenCalledWith(admittedRow().id, 'org-1', 'proj-1')
-      const deletes = s3Send.mock.calls.filter(([command]) => command instanceof DeleteObjectCommand)
-      expect(deletes).toHaveLength(1)
+      expect(files.forgetFile).toHaveBeenCalledTimes(1)
+      expect(files.forgetFile).toHaveBeenCalledWith('org-1', admittedRow().fileId)
     })
 
     it('still fails the filing when the compensation itself fails', async () => {
@@ -273,27 +262,22 @@ describe('fileGeneratedDocument', () => {
 })
 
 describe('taking a document back when its audit write fails', () => {
-  it('leaves the object alone when the ROW delete fails, so the document still opens', async () => {
+  it('leaves the file alone when the ROW delete fails, so the document still opens', async () => {
     recordAuditEventOrThrow.mockRejectedValueOnce(new Error('audit rejected'))
     deleteProjectDocument.mockRejectedValueOnce(new Error('row delete failed'))
 
     await expect(file()).rejects.toThrow('audit rejected')
 
-    const deletes = s3Send.mock.calls.filter(
-      ([command]) => (command as { constructor: { name: string } }).constructor.name === 'DeleteObjectCommand',
-    )
-    expect(deletes).toHaveLength(0)
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
-  it('takes the object back once the row is known to be gone', async () => {
+  it('forgets the file once the row is known to be gone, and not before', async () => {
     recordAuditEventOrThrow.mockRejectedValueOnce(new Error('audit rejected'))
 
     await expect(file()).rejects.toThrow('audit rejected')
 
-    const deletes = s3Send.mock.calls.filter(
-      ([command]) => (command as { constructor: { name: string } }).constructor.name === 'DeleteObjectCommand',
-    )
-    expect(deletes).toHaveLength(1)
+    expect(files.forgetFile).toHaveBeenCalledTimes(1)
+    expect(deleteProjectDocument.mock.invocationCallOrder[0]).toBeLessThan(files.forgetFile.mock.invocationCallOrder[0])
   })
 
   it('never turns a failure of its own into the error the caller sees', async () => {

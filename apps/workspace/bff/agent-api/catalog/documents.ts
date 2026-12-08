@@ -599,7 +599,7 @@ export const documentsOperations = [
     description:
       `Stores one file privately on one conversation, outside every project shelf, and ingests it there. ${SIZE_NOTE} ` +
       'Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). ' +
-      'Returns `{ documentId, jobId, status, filename }`; follow ingestion with document-status.',
+      'Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-status.',
     method: 'POST',
     path: '/api/session/documents/upload',
     body: sessionUploadBody,

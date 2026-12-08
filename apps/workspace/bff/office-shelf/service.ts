@@ -1,13 +1,17 @@
 import 'server-only'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
-import { collectionFileRef, purgeIngestedChunks } from '@/lib/documents/collection-file-ref'
 import { OFFICE_SHELF } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import { toListedDocuments, toListedLevelPage, type ListedDocument } from '@/lib/documents/shelf-listing'
-import { uploadToShelf, type ShelfUploadInput, type UploadConflictPolicy, type UploadDocumentResult } from '@/lib/documents/shelf-upload'
+import {
+  uploadToShelf,
+  type ShelfUploadInput,
+  type UploadConflictPolicy,
+  type UploadDocumentResult,
+  type UploadSource,
+} from '@/lib/documents/shelf-upload'
 import type { DocumentLevelQuery } from '@/lib/documents/list-query'
 import { findLiveDocumentByFilename, type DocumentNameMatchRow } from '@/lib/documents/repository'
 import { documentNameKey } from '@/lib/documents/name-match'
@@ -15,7 +19,7 @@ import { NAME_TAKEN_DETAILS } from '@/lib/documents/name-taken'
 import { numberedFilename } from '@/lib/mail-import/naming'
 import { revisionCandidatesOnShelf } from '@/lib/documents/revision-candidates'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
-import { eraseDocumentObjectsOrKeepRow } from '@/lib/documents/object-cleanup'
+import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -31,8 +35,6 @@ import {
   findOfficeShelfDocumentsByNames,
   listOfficeShelfDocumentLevel,
 } from './repository'
-
-const BACKEND_FETCH_TIMEOUT_MS = 10_000
 
 export interface OfficeShelfListResult {
   documents: ListedDocument[]
@@ -101,10 +103,10 @@ const NUMBERED_NAMES = 100
 
 async function nameBesideStandards(
   session: AuthorizedSession,
-  file: File,
+  file: UploadSource,
   folderId: string | null,
   hidden: readonly string[],
-): Promise<File> {
+): Promise<UploadSource> {
   if (!folderId || !inTree(hidden, folderId)) return file
   const place = { folderId, collectionName: officeShelfCollectionName(session.organizationId) }
   const filename = documentNameKey(file.name)
@@ -112,7 +114,7 @@ async function nameBesideStandards(
   for (let n = 2; n <= NUMBERED_NAMES; n += 1) {
     const name = numberedFilename(filename, n)
     if (!(await findLiveDocumentByFilename(session.organizationId, place, name))) {
-      return new File([file], name, { type: file.type, lastModified: file.lastModified })
+      return file instanceof File ? new File([file], name, { type: file.type, lastModified: file.lastModified }) : { ...file, name }
     }
   }
   throw new ConflictError(
@@ -137,9 +139,9 @@ async function assertRevisionOfOnSameSide(
 
 async function standardsAwareFile(
   session: AuthorizedSession,
-  file: File,
+  file: UploadSource,
   { folderId, revisionOf, onConflict }: { folderId: string | null; revisionOf?: string | null; onConflict: UploadConflictPolicy },
-): Promise<File> {
+): Promise<UploadSource> {
   const hidden = await officeShelfHiddenFolderIds(session)
   if (hidden.length === 0) return file
   await assertRevisionOfOnSameSide(session, revisionOf, folderId, hidden)
@@ -168,7 +170,7 @@ export async function isUnderStandards(session: AuthorizedSession, folderId: str
 
 export async function uploadOfficeShelfDocument(
   session: AuthorizedSession,
-  file: File,
+  file: UploadSource,
   request: Request | undefined,
   { folderId = null, originPath = null, screeningRelease, uploadBatchId, revisionOf, beforeDispatch, originConversationId, onConflict }: OfficeShelfUploadInput,
 ): Promise<UploadOfficeShelfDocumentResult> {
@@ -208,21 +210,11 @@ export async function deleteOfficeShelfDocument(
   if (!doc) throw new NotFoundError()
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  // Purging by bare filename once deleted a human document's chunks; collectionFileRef returns null for a row that owns none.
-  const purgeRef = collectionFileRef(doc)
-  const chunksPurged = purgeRef
-    ? // Permanent: the document is gone, and its Fassung links with it (ADR-0099).
-      await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-    : null
-
-  const { versionsLeft } = await eraseDocumentObjectsOrKeepRow(doc, session.organizationId)
+  await forgetDocumentOrKeepRow(doc.id, session.organizationId)
 
   await deleteOfficeShelfDocumentRow(documentId, session.organizationId)
   publishShelfChanged(session.organizationId, OFFICE_SHELF)
-
-  const purgedAgain = purgeRef
-    ? await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-    : null
+  const search = (await forgetLearnedFacts(doc)) ? 'removed' : 'failed'
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -230,9 +222,8 @@ export async function deleteOfficeShelfDocument(
     action: 'office_shelf.document.deleted',
     targetType: 'document',
     targetId: documentId,
-    metadata: { filename: doc.filename.slice(0, 200), collectionName: doc.collectionName, chunksPurged, purgedAgain },
+    metadata: { filename: doc.filename.slice(0, 200), collectionName: doc.collectionName },
     request,
   })
-  const search = purgeRef ? (purgedAgain ? 'removed' : 'failed') : 'none'
-  return { database: 'removed', search, objects: versionsLeft > 0 ? 'partial' : 'removed' }
+  return { database: 'removed', search, objects: 'removed' }
 }

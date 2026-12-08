@@ -27,7 +27,6 @@ import { TransactionRollbackError, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import {
   findPreviousVersion,
-  listDocumentVersionObjects,
   swapVersionContent,
   insertDocumentVersion,
   insertPublishedVersion,
@@ -96,7 +95,7 @@ const NEW_VERSION = {
   documentId: 'doc_1',
   projectId: 'proj_1',
   state: 'published' as const,
-  storageKey: 'org/org_1/project/proj_1/doc/doc_1/v3/a1b2c3d4e5f6/plan.pdf',
+  fileId: '00000000-0000-4000-8000-0000000000a3',
   createdBy: 'user_1',
   approvedBy: 'user_1',
   approvedAt: new Date(),
@@ -197,67 +196,66 @@ describe('findPreviousVersion — the diff base', () => {
 describe('swapVersionContent — the swap asserts what was read', () => {
   const dialect = new PgDialect()
 
-  function fakeSwapDb(opts: { swapped: unknown[]; named: boolean; usage?: number[] }) {
+  function fakeSwapDb(opts: { swapped: unknown[]; named: boolean }) {
     const wheres: Array<{ sql: string; params: unknown[] }> = []
+    const sets: Array<Record<string, unknown>> = []
     const statements: string[] = []
-    const usage = [...(opts.usage ?? [])]
     let updates = 0
     const tx = {
       update: () => ({
-        set: () => ({
-          where: (condition: SQL) => {
-            const rendered = dialect.sqlToQuery(condition)
-            wheres.push({ sql: rendered.sql, params: rendered.params })
-            statements.push('UPDATE')
-            updates += 1
-            const result = updates === 1 ? opts.swapped : []
-            return Object.assign(Promise.resolve(result), { returning: async () => result })
-          },
-        }),
+        set: (values: Record<string, unknown>) => {
+          sets.push(values)
+          return {
+            where: (condition: SQL) => {
+              const rendered = dialect.sqlToQuery(condition)
+              wheres.push({ sql: rendered.sql, params: rendered.params })
+              statements.push('UPDATE')
+              updates += 1
+              const result = updates === 1 ? opts.swapped : []
+              return Object.assign(Promise.resolve(result), { returning: async () => result })
+            },
+          }
+        },
       }),
-      select: () => ({
-        from: () => ({
-          where: async () => {
-            statements.push('USAGE')
-            return [{ bytes: String(usage.shift() ?? 0), versionBytes: '0' }]
-          },
-        }),
-      }),
-      execute: async (query: { queryChunks?: unknown[] }) => {
-        const text = JSON.stringify(query.queryChunks ?? query)
-        if (text.includes('pg_advisory_xact_lock')) {
-          statements.push(`LOCK ${text.includes('storage_quota:org_1') ? 'storage_quota:org_1' : text}`)
-          return []
-        }
-        statements.push('ORPHAN CHECK')
+      execute: async (query: SQL) => {
+        const rendered = dialect.sqlToQuery(query)
+        statements.push(rendered.sql.includes('pg_advisory_xact_lock') ? 'LOCK' : 'NAMED CHECK')
+        checks.push(rendered)
         return [{ named: opts.named }]
       },
     }
     return {
       wheres,
+      sets,
       statements,
       db: { transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) },
     }
   }
 
+  const checks: Array<{ sql: string; params: unknown[] }> = []
+  const OLD_FILE = '00000000-0000-4000-8000-0000000000a1'
+  const NEW_FILE = '00000000-0000-4000-8000-0000000000a2'
+
   const input = {
     versionId: 'ver_1',
     documentId: 'doc_1',
     organizationId: 'org_1',
-    expected: { state: 'draft' as const, storageKey: 'k/old', contentHash: 'sha256:alt' },
+    expected: { state: 'draft' as const, fileId: OLD_FILE, contentHash: 'sha256:alt' },
     patch: {
       state: 'draft' as const,
-      storageKey: 'k/new',
-      storageBucket: 'b',
+      fileId: NEW_FILE,
       contentType: 'text/markdown',
       fileSize: 5,
       contentHash: 'sha256:neu',
     },
     mirrorsItem: false,
-    quotaBytes: null,
   }
 
-  it('matches on state, storage key AND content hash', async () => {
+  beforeEach(() => {
+    checks.length = 0
+  })
+
+  it('matches on state, file id AND content hash', async () => {
     const fake = fakeSwapDb({ swapped: [{ id: 'ver_1' }], named: false })
     currentDb = fake.db
 
@@ -265,10 +263,10 @@ describe('swapVersionContent — the swap asserts what was read', () => {
 
     const [where] = fake.wheres
     expect(where.sql).toMatch(/"state" = \$\d/)
-    expect(where.sql).toMatch(/"storage_key" = \$\d/)
+    expect(where.sql).toMatch(/"file_id" = \$\d/)
     expect(where.sql).toMatch(/"content_hash" = \$\d/)
     expect(where.params).toEqual(
-      expect.arrayContaining(['ver_1', 'doc_1', 'org_1', 'draft', 'k/old', 'sha256:alt']),
+      expect.arrayContaining(['ver_1', 'doc_1', 'org_1', 'draft', OLD_FILE, 'sha256:alt']),
     )
   })
 
@@ -289,147 +287,47 @@ describe('swapVersionContent — the swap asserts what was read', () => {
       ok: false,
       reason: 'conflict',
     })
-    expect(fake.statements).toEqual(['LOCK storage_quota:org_1', 'UPDATE'])
+    expect(fake.statements).toEqual(['UPDATE'])
   })
 
-  it('mirrors the item in the same transaction when the version is the item’s bytes', async () => {
-    const fake = fakeSwapDb({ swapped: [{ id: 'ver_1', storageKey: 'k/new' }], named: false })
+  it('mirrors the file onto the item in the same transaction when the version is the item’s bytes', async () => {
+    const swapped = { id: 'ver_1', fileId: NEW_FILE, contentType: 'text/markdown', fileSize: 5, contentHash: 'sha256:neu' }
+    const fake = fakeSwapDb({ swapped: [swapped], named: false })
     currentDb = fake.db
 
     await swapVersionContent({ ...input, mirrorsItem: true })
 
-    expect(fake.statements).toEqual([
-      'LOCK storage_quota:org_1',
-      'UPDATE',
-      'UPDATE',
-      'ORPHAN CHECK',
-    ])
+    expect(fake.statements).toEqual(['UPDATE', 'UPDATE', 'NAMED CHECK'])
+    expect(fake.sets[1]).toMatchObject({ fileId: NEW_FILE, contentType: 'text/markdown', fileSize: 5, contentHash: 'sha256:neu' })
   })
 
-  it('says whether the previous key is still named by anything', async () => {
+  it('leaves the item alone when the version is not the item’s bytes', async () => {
+    const fake = fakeSwapDb({ swapped: [{ id: 'ver_1', fileId: NEW_FILE }], named: false })
+    currentDb = fake.db
+
+    await swapVersionContent(input)
+
+    expect(fake.statements).toEqual(['UPDATE', 'NAMED CHECK'])
+  })
+
+  it('takes no storage lock: the service charged the quota when it stored the bytes', async () => {
+    const fake = fakeSwapDb({ swapped: [{ id: 'ver_1', fileId: NEW_FILE }], named: false })
+    currentDb = fake.db
+
+    await swapVersionContent(input)
+
+    expect(fake.statements).not.toContain('LOCK')
+  })
+
+  it('says whether the previous file is still named by a row of the document', async () => {
     currentDb = fakeSwapDb({ swapped: [{ id: 'ver_1' }], named: true }).db
-    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousKeyOrphaned: false })
+    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousFileUnnamed: false })
 
     currentDb = fakeSwapDb({ swapped: [{ id: 'ver_1' }], named: false }).db
-    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousKeyOrphaned: true })
-  })
-})
+    await expect(swapVersionContent(input)).resolves.toMatchObject({ previousFileUnnamed: true })
 
-describe('swapVersionContent — the quota is measured on the state it commits', () => {
-  const dialect = new PgDialect()
-
-  function fakeQuotaDb(usage: [number, number]) {
-    const statements: string[] = []
-    const reads = [...usage]
-    let updates = 0
-    const tx = {
-      update: () => ({
-        set: () => ({
-          where: (condition: SQL) => {
-            dialect.sqlToQuery(condition)
-            statements.push('UPDATE')
-            updates += 1
-            const result = updates === 1 ? [{ id: 'ver_1' }] : []
-            return Object.assign(Promise.resolve(result), { returning: async () => result })
-          },
-        }),
-      }),
-      select: () => ({
-        from: () => ({
-          where: async () => {
-            statements.push('USAGE')
-            return [{ bytes: String(reads.shift() ?? 0), versionBytes: '0' }]
-          },
-        }),
-      }),
-      execute: async (query: { queryChunks?: unknown[] }) => {
-        const text = JSON.stringify(query.queryChunks ?? query)
-        if (text.includes('organization_storage_by_scope')) {
-          statements.push('USAGE')
-          return [{ scope: 'project', bytes: reads.shift() ?? 0, documents: 1, version_bytes: 0 }]
-        }
-        statements.push(text.includes('pg_advisory_xact_lock') ? 'LOCK' : 'ORPHAN CHECK')
-        return [{ named: true }]
-      },
-    }
-    return { statements, db: { transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } }
-  }
-
-  const inOrg = <T,>(fn: () => Promise<T>): Promise<T> => withTenant({ organizationId: 'org_1' }, fn)
-
-  const base = {
-    versionId: 'ver_1',
-    documentId: 'doc_1',
-    organizationId: 'org_1',
-    expected: { state: 'draft' as const, storageKey: 'k/published', contentHash: 'sha256:alt' },
-    patch: {
-      storageKey: 'k/new',
-      storageBucket: 'b',
-      contentType: 'text/markdown',
-      fileSize: 4_000,
-      contentHash: 'sha256:neu',
-    },
-    mirrorsItem: false,
-  }
-
-  it('takes the storage lock, reads the usage, swaps, and reads it again — in that order', async () => {
-    const fake = fakeQuotaDb([5_000, 9_000])
-    currentDb = fake.db
-    await inOrg(() => swapVersionContent({ ...base, quotaBytes: 10_000 }))
-    expect(fake.statements).toEqual(['LOCK', 'USAGE', 'UPDATE', 'USAGE', 'ORPHAN CHECK'])
-  })
-
-  it('refuses a forked draft’s rewrite at its FULL size, because the published bytes stay', async () => {
-    currentDb = fakeQuotaDb([8_000, 12_000]).db
-    await expect(inOrg(() => swapVersionContent({ ...base, quotaBytes: 10_000 }))).resolves.toEqual({
-      ok: false,
-      reason: 'quota',
-      usedBytes: 8_000,
-    })
-  })
-
-  it('admits a rewrite that fits, and one that shrinks even over a lowered quota', async () => {
-    currentDb = fakeQuotaDb([5_000, 9_000]).db
-    await expect(inOrg(() => swapVersionContent({ ...base, quotaBytes: 10_000 }))).resolves.toMatchObject({
-      ok: true,
-    })
-
-    currentDb = fakeQuotaDb([12_000, 11_000]).db
-    await expect(inOrg(() => swapVersionContent({ ...base, quotaBytes: 10_000 }))).resolves.toMatchObject({
-      ok: true,
-    })
-  })
-
-  it('still serializes on the lock, and reads nothing, when the organization is unlimited', async () => {
-    const fake = fakeQuotaDb([0, 0])
-    currentDb = fake.db
-    await inOrg(() => swapVersionContent({ ...base, quotaBytes: null }))
-    expect(fake.statements).toEqual(['LOCK', 'UPDATE', 'ORPHAN CHECK'])
-  })
-})
-
-describe('listDocumentVersionObjects — past the first page', () => {
-  it('pages by version number until a short page, and returns a shared object once', async () => {
-    const full = Array.from({ length: 500 }, (_, index) => [
-      index + 1,
-      `k/v${index + 1}`,
-      'grid-org-1',
-    ])
-    full[499] = [500, 'k/v499', 'grid-org-1']
-    pages.push(full, [
-      [501, 'k/v501', 'grid-org-1'],
-      [502, 'k/v502', 'grid-org-1'],
-    ])
-
-    const objects = await listDocumentVersionObjects('doc_1', 'org_1')
-
-    expect(captured).toHaveLength(2)
-    expect(captured[1].sql).toMatch(/"version_number" > \$\d/)
-    expect(captured[1].params).toContain(500)
-    expect(
-      captured.every(({ sql }) => /order by "document_versions"."version_number" asc/i.test(sql)),
-    ).toBe(true)
-    expect(objects).toHaveLength(501)
-    expect(objects.map((object) => object.storageKey)).toContain('k/v502')
+    expect(checks[0].sql).toMatch(/v\.file_id = \$\d/)
+    expect(checks[0].sql).toMatch(/d\.file_id = \$\d/)
+    expect(checks[0].params).toEqual(expect.arrayContaining(['doc_1', 'org_1', OLD_FILE]))
   })
 })

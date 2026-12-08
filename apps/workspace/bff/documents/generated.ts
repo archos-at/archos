@@ -1,10 +1,7 @@
 import 'server-only'
-import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { isUniqueViolation } from '@/lib/db/errors'
-import { bucketAdminS3Client, buildStorageKey, s3Client } from '@/lib/s3'
 import { agentDocumentFilename, isNamespacedAgentDocument } from './agent-namespace'
-import { ensureTenantBucketChecked } from '@/lib/storage/bucket'
-import { admitOrDiscard } from '@/lib/storage/admission'
+import { admitOrForget, forgetFile, storeFile } from '@/lib/storage/admission'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { placementCollectionFor, requireFolderWrite } from '@/lib/authz/folder-access'
 import { aiProvenanceMarking, markingIsInBytes, type AiProvenance, type AiProvenanceMarking } from '@/lib/ai-provenance'
@@ -127,13 +124,6 @@ export function generatedFilename(title: string, contentType: string, now: Date)
   return `${slug || 'document'}-${day}.${extension}`
 }
 
-export function storageName(name: string): string {
-  const dot = name.lastIndexOf('.')
-  const extension = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : ''
-  const stem = fileSlug(dot > 0 ? name.slice(0, dot) : name, { lowercase: false, maxLength: 120 })
-  return `${stem || 'document'}${extension ? `.${extension}` : ''}`
-}
-
 type ChosenFolder = Pick<FolderRow, 'id' | 'path'> | null
 
 async function chosenFolder(session: AuthorizedSession, projectId: string, folderId: string | null): Promise<ChosenFolder> {
@@ -220,22 +210,14 @@ export async function fileGeneratedDocument(
   const filename = isNamespacedAgentDocument({ authoredByProducer: producer })
     ? agentDocumentFilename(documentId, storedName)
     : storedName
-  const storageKey = buildStorageKey(session.organizationId, projectId, documentId, storageName(storedName), folder?.path)
-
-  const storageBucket = await ensureTenantBucketChecked(bucketAdminS3Client, session.organizationId)
-
-  const body = Buffer.from(rendered.bytes)
-  await s3Client.send(
-    new PutObjectCommand({
-      Bucket: storageBucket,
-      Key: storageKey,
-      Body: body,
-      ContentType: rendered.contentType,
-    }),
+  const stored = await storeFile(
+    session.organizationId,
+    { scope: 'project', projectId, conversationId: null, ownerUserId: null },
+    { body: rendered.bytes, contentType: rendered.contentType },
   )
 
   try {
-    await admitOrDiscard(storageBucket, storageKey, {
+    await admitOrForget({
       id: documentId,
       organizationId: session.organizationId,
       projectId,
@@ -247,16 +229,16 @@ export async function fileGeneratedDocument(
       authoredByRefKind: refKind,
       filename,
       displayName: title.trim() || storedName,
-      storageKey,
-      storageBucket,
+      fileId: stored.fileId,
       collectionName: await placementCollectionFor(
         session.organizationId,
         projectId,
         project.collectionName,
         folder?.id ?? null,
       ),
-      fileSize: body.byteLength,
+      fileSize: stored.fileSize,
       contentType: rendered.contentType,
+      contentHash: stored.contentHash,
       status: 'stored',
     })
   } catch (error) {
@@ -281,11 +263,11 @@ export async function fileGeneratedDocument(
       targetType: 'document',
       targetId: documentId,
       filedIn: { projectId, folderId: folder?.id ?? null },
-      metadata: { projectId, producer, filename, fileSize: body.byteLength },
+      metadata: { projectId, producer, filename, fileSize: stored.fileSize },
       request,
     })
   } catch (error) {
-    await unfile(documentId, projectId, session.organizationId, storageBucket, storageKey)
+    await unfile(documentId, projectId, session.organizationId, stored.fileId)
     throw error
   }
 
@@ -311,32 +293,17 @@ async function defaultDestination(
   return folder
 }
 
-async function unfile(
-  documentId: string,
-  projectId: string,
-  organizationId: string,
-  bucket: string,
-  storageKey: string,
-): Promise<void> {
+async function unfile(documentId: string, projectId: string, organizationId: string, fileId: string): Promise<void> {
   try {
     await deleteProjectDocument(documentId, organizationId, projectId)
     publishShelfChanged(organizationId, projectShelf(projectId))
   } catch (error) {
     console.error(
       '[documents] failed to delete the row of a generated document after its audit write failed; ' +
-        'its object is deliberately LEFT so the document still opens — delete it through the application',
-      { documentId, bucket, storageKey, cause: error instanceof Error ? error.name : 'unknown' },
+        'its file is deliberately LEFT so the document still opens — delete it through the application',
+      { documentId, fileId, cause: error instanceof Error ? error.name : 'unknown' },
     )
     return
   }
-
-  try {
-    await s3Client.send(new DeleteObjectCommand({ Bucket: bucket, Key: storageKey }))
-  } catch (error) {
-    console.error(
-      '[documents] failed to delete the object of a generated document after its audit write failed; ' +
-        'the row is gone, so this is an orphan object for the project purge',
-      { documentId, bucket, storageKey, cause: error instanceof Error ? error.name : 'unknown' },
-    )
-  }
+  await forgetFile(organizationId, fileId)
 }

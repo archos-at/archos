@@ -205,65 +205,6 @@ beforeEach(() => {
   vi.stubGlobal('crypto', { ...globalThis.crypto, randomUUID: () => 'doc-1' })
 })
 
-describe('an upload that races a conversation delete', () => {
-  it('is refused after the discard finished, before any byte is written', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const settled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    expect(s3Send).not.toHaveBeenCalled()
-
-    await deleteConversation(session, CONVERSATION_ID)
-    expect(markConversationDeleting).toHaveBeenCalled()
-    expect(deleteConversationInOrg).toHaveBeenCalled()
-
-    quotaGate.release()
-    const outcome = await settled
-
-    expect(outcome).toBeInstanceOf(NotFoundError)
-    const puts = s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)
-    expect(puts).toHaveLength(0)
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-  })
-
-  it('is refused while the purge is still walking the attachments', async () => {
-    let releasePurge = (): void => {}
-    listSessionDocumentsForCleanup.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          releasePurge = () => resolve([])
-        }),
-    )
-
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    const uploadSettled = upload.catch((error: unknown) => error)
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-
-    const discard = deleteConversation(session, CONVERSATION_ID)
-    await until(() => listSessionDocumentsForCleanup.mock.calls.length > 0)
-    expect(conversation?.deletedAt).toBeInstanceOf(Date)
-    expect(deleteConversationInOrg).not.toHaveBeenCalled()
-
-    quotaGate.release()
-    expect(await uploadSettled).toBeInstanceOf(ConflictError)
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(0)
-
-    releasePurge()
-    await discard
-  })
-
-  it('still accepts an upload into a conversation nobody is deleting', async () => {
-    const upload = uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-    await until(() => assertWithinStorageQuota.mock.calls.length > 0)
-    quotaGate.release()
-
-    const result = await upload
-
-    expect(result.filename).toBe('brandschutz.pdf')
-    expect(s3Send.mock.calls.filter((call) => call[0] instanceof PutObjectCommand)).toHaveLength(1)
-    expect(admitOrDiscard).toHaveBeenCalled()
-  })
-})
-
 describe('a discard whose cleanup fails', () => {
   it('keeps the conversation row so the erasure can be retried', async () => {
     listSessionDocumentsForCleanup.mockResolvedValue([

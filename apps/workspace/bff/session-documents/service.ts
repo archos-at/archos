@@ -4,34 +4,24 @@ import { assertMayReplaceHeld, shelfReaderFor } from '@/lib/upload-screening/qua
 import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
 import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import 'server-only'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
-import { s3Client, bucketAdminS3Client, buildSessionStorageKey } from '@/lib/s3'
-import { ensureTenantBucketChecked } from '@/lib/storage/bucket'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { NotFoundError, UpstreamError } from '@/lib/api/errors'
+import { NotFoundError } from '@/lib/api/errors'
 import { sessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { assertNoActiveHold } from '@/lib/compliance/holds'
 import { assertConversationAcceptsUploads, createConversation } from '@/lib/conversations/service'
-import { dispatchDocument, type DispatchDocumentResult } from '@/lib/documents/document-dispatch'
+import type { DocumentStatus } from '@/lib/documents/document-status'
 import { admitUpload } from '@/lib/documents/upload-admission'
-import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
-import { contentDigest } from '@/lib/documents/content-digest'
+import { declareDocuments } from '@/lib/files/declaration'
+import { admitDocument, forgetFile, storeFile } from '@/lib/storage/admission'
 import { documentNameKey } from '@/lib/documents/name-match'
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
-import { findLiveDocumentByFilename, type DocumentListRow } from '@/lib/documents/repository'
+import { findLiveDocumentByFilename, replaceDocumentFile, type DocumentListRow } from '@/lib/documents/repository'
 import { keepReadable } from '@/lib/documents/document-reader'
-import { deleteDocumentObjects } from '@/lib/documents/object-cleanup'
-import {
-  nextVersionNumber,
-  recordUploadedVersionOrDiscard,
-} from '@/lib/documents/lifecycle'
-import { newVersionWriteId, versionWriteKey } from '@/lib/documents/version-content'
+import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
 import { retryRacedUpload } from '@/lib/documents/unique-conflicts'
-import { listDocumentVersionObjects } from '@/lib/documents/version-repository'
+import { recordUploadedVersionOrForget } from '@/lib/documents/version-creation'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { purgeCollectionChunks } from './cleanup'
-import { collectionFileRef } from '@/lib/documents/collection-file-ref'
 import { storedContentType } from '@/lib/documents/preview-types'
 import { quarantineVerdictOf, type QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import {
@@ -92,8 +82,7 @@ export interface UploadSessionDocumentInput {
 
 export interface UploadSessionDocumentResult {
   documentId: string
-  jobId: string | null
-  status: DispatchDocumentResult['status']
+  status: DocumentStatus
   filename: string
   collectionName: string
 }
@@ -117,83 +106,60 @@ export async function uploadSessionDocument(
   const collectionName = sessionCollectionName(conversationId)
   const uploadBatchId = await acceptedUploadBatchId(session, input.uploadBatchId, { scope: 'session', projectId: null })
   const droppedName = documentNameKey(file.name)
-  const storageBucket = await ensureTenantBucketChecked(bucketAdminS3Client, session.organizationId)
 
-  const bytes = Buffer.from(await file.arrayBuffer())
-  const contentHash = contentDigest(bytes)
+  await assertConversationAcceptsUploads(conversationId, session.organizationId)
+  const stored = await storeFile(
+    session.organizationId,
+    { scope: 'session', projectId: null, conversationId, ownerUserId: null },
+    { body: file, contentType: storedContentType(file) },
+  )
+  const bytes = {
+    fileId: stored.fileId,
+    fileSize: stored.fileSize,
+    contentType: storedContentType(file),
+    contentHash: stored.contentHash,
+    folderId: null,
+    createdBy: session.userId,
+    uploadBatchId,
+  }
 
-  const { documentId, filename, storageKey, replaced } = await retryRacedUpload(async () => {
+  const { documentId, filename, replaced } = await retryRacedUpload(async () => {
     const superseded = await findLiveDocumentByFilename(session.organizationId, { folderId: null, collectionName }, droppedName)
     if (superseded) await assertMayReplaceHeld(session, superseded, droppedName)
     const documentId = superseded?.id ?? crypto.randomUUID()
     const filename = superseded?.filename ?? droppedName
-    const baseKey = buildSessionStorageKey(session.organizationId, conversationId, documentId, filename)
-    const storageKey = superseded
-      ? versionWriteKey(baseKey, await nextVersionNumber(documentId, session.organizationId), newVersionWriteId())
-      : baseKey
 
     await assertConversationAcceptsUploads(conversationId, session.organizationId)
 
-    await s3Client.send(
-      new PutObjectCommand({
-        Bucket: storageBucket,
-        Key: storageKey,
-        Body: bytes,
-        ContentType: storedContentType(file) ?? 'application/octet-stream',
-      }),
-    )
-
     if (superseded) {
-      await admitReplacementOrDiscard(storageBucket, storageKey, session.organizationId, documentId, {
-        storageKey,
-        storageBucket,
-        fileSize: file.size,
-        contentType: storedContentType(file),
-        contentHash,
-        folderId: null,
-        createdBy: session.userId,
-        uploadBatchId,
-      })
+      await replaceDocumentFile(session.organizationId, documentId, bytes)
     } else {
-      await admitOrDiscard(storageBucket, storageKey, {
+      await admitDocument({
         id: documentId,
         organizationId: session.organizationId,
         projectId: null,
         scope: 'session',
         conversationId,
-        folderId: null,
-        createdBy: session.userId,
+        ...bytes,
         filename,
-        storageKey,
-        storageBucket,
         collectionName,
-        fileSize: file.size,
-        contentType: storedContentType(file),
-        contentHash,
-        uploadBatchId,
         status: 'uploaded',
       })
     }
-    return { documentId, filename, storageKey, replaced: Boolean(superseded) }
+    return { documentId, filename, replaced: Boolean(superseded) }
+  }).catch(async (error: unknown) => {
+    await forgetFile(session.organizationId, stored.fileId)
+    throw error
   })
 
-  await recordUploadedVersionOrDiscard(session, documentId, request, {
-    storageKey,
-    storageBucket,
+  await recordUploadedVersionOrForget(session, documentId, request, {
+    fileId: stored.fileId,
     contentType: storedContentType(file),
-    fileSize: file.size,
-    contentHash,
+    fileSize: stored.fileSize,
+    contentHash: stored.contentHash,
   })
 
-  const { jobId, status } = await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: null,
-    documentId,
-    filename,
-    storageKey,
-    storageBucket,
-    collectionName,
-  })
+  await declareDocuments(session.organizationId, [documentId])
 
   announceDocumentUploaded(session.organizationId, session.userId, {
     source: 'chat',
@@ -212,7 +178,7 @@ export async function uploadSessionDocument(
     metadata: {
       conversationId,
       filename: filename.slice(0, 200),
-      fileSize: file.size,
+      fileSize: stored.fileSize,
       ...(replaced ? { replaced: true } : {}),
     },
     request,
@@ -223,7 +189,7 @@ export async function uploadSessionDocument(
     request,
   )
 
-  return { documentId, jobId, status, filename, collectionName }
+  return { documentId, status: 'uploaded', filename, collectionName }
 }
 
 export async function deleteSessionDocument(
@@ -241,30 +207,10 @@ export async function deleteSessionDocument(
   await requireResourceAccess(session, 'conversation', doc.conversationId, 'collaborator')
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  const purgeRef = collectionFileRef(doc)
-  const chunks = await purgeCollectionChunks(doc.collectionName, purgeRef ? [purgeRef] : [])
-  for (const version of await listDocumentVersionObjects(documentId, session.organizationId)) {
-    if (version.storageKey === doc.storageKey) continue
-    await deleteDocumentObjects(version).catch(() => undefined)
-  }
-  const objects = await deleteDocumentObjects(doc)
-  if (!chunks.ok || !objects.ok) {
-    console.error(
-      '[session-documents] delete aborted, row retained for retry:',
-      documentId,
-      [chunks.reason, objects.reason].filter(Boolean).join('; '),
-    )
-    throw new UpstreamError('Deleting the attachment failed; nothing was removed. Please try again.')
-  }
+  await forgetDocumentOrKeepRow(doc.id, session.organizationId)
 
   await deleteSessionDocumentRow(documentId, session.organizationId, doc.conversationId)
-
-  if (purgeRef) {
-    const again = await purgeCollectionChunks(doc.collectionName, [purgeRef])
-    if (!again.ok) {
-      console.warn('[session-documents] second chunk purge after the row delete failed:', documentId, again.reason)
-    }
-  }
+  await forgetLearnedFacts(doc)
 
   await recordAuditEvent({
     organizationId: session.organizationId,

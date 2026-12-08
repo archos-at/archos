@@ -2,10 +2,11 @@ import 'server-only'
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
-import { documents } from '@/lib/db/schema/documents'
+import { documents, type NewDocument } from '@/lib/db/schema/documents'
 import { FILING_CHOICE_METADATA_KEY } from '../filing-choice-key'
 import { statusesAccepting, type DocumentReadingEvent } from '../reading-lifecycle'
 import { sameDispatch } from './reconcile'
+import { mapDocumentInsertError, ReplacedDocumentGoneError } from '../unique-conflicts'
 import { shelfDocumentsOf, type DocumentShelf } from '../shelf'
 import {
   documentNamesLockKey,
@@ -13,6 +14,55 @@ import {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './lookup-by-ref'
+
+export async function insertDocument(values: NewDocument): Promise<void> {
+  const db = getDb()
+  await withTenant({ organizationId: values.organizationId }, () => db.insert(documents).values(values)).catch((error: unknown) => {
+    throw mapDocumentInsertError(error, values.filename)
+  })
+}
+
+export interface ReplacingFile {
+  fileId: string
+  fileSize: number
+  contentType: string | null
+  contentHash: string
+  folderId: string | null
+  createdBy: string
+  uploadBatchId?: string | null
+  metadata?: Record<string, unknown> | null
+}
+
+export async function replaceDocumentFile(organizationId: string, documentId: string, next: ReplacingFile): Promise<void> {
+  const db = getDb()
+  const updated = await withTenant({ organizationId }, () =>
+    db
+      .update(documents)
+      .set({
+        fileId: next.fileId,
+        fileSize: next.fileSize,
+        contentType: next.contentType,
+        contentHash: next.contentHash,
+        createdBy: next.createdBy,
+        status: 'uploaded',
+        errorMessage: null,
+        screeningOutcome: null,
+        screenedHash: null,
+        uploadBatchId: next.uploadBatchId ?? null,
+        metadata: next.metadata ?? null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(documents.organizationId, organizationId),
+          eq(documents.id, documentId),
+          next.folderId === null ? isNull(documents.folderId) : eq(documents.folderId, next.folderId),
+        ),
+      )
+      .returning({ id: documents.id }),
+  )
+  if (updated.length === 0) throw new ReplacedDocumentGoneError(documentId)
+}
 
 export async function deleteProjectDocument(
   documentId: string,
@@ -70,14 +120,11 @@ export const statusAccepts = (event: DocumentReadingEvent): SQL => inArray(docum
 
 export interface DispatchStart {
   ingestJobId: string | null
-  storageKey: string | null
+  fileId: string
 }
 
 export const unchangedSinceDispatch = (start: DispatchStart): SQL | undefined =>
-  and(
-    sameDispatch(start.ingestJobId),
-    start.storageKey === null ? isNull(documents.storageKey) : eq(documents.storageKey, start.storageKey),
-  )
+  and(sameDispatch(start.ingestJobId), eq(documents.fileId, start.fileId))
 
 export async function setDocumentIngestJob(
   documentId: string,
