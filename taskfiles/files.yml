@@ -76,7 +76,7 @@ tasks:
       FILES_FLOW_DATABASE_URL: '{{.FILES_FLOW_DATABASE_URL | default "postgres://files:files_test@127.0.0.1:57432/files"}}'
       FILES_FLOW_S3_ENDPOINT: '{{.FILES_FLOW_S3_ENDPOINT | default "http://127.0.0.1:57833"}}'
     cmds:
-      - cargo test --locked -p service --test flow --test 'index*' {{.CLI_ARGS}}
+      - cargo test --locked -p service --test 'flow*' --test 'index*' {{.CLI_ARGS}}
 
   files:test:proof:
     desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker and FILES_PROOF_PDFS, the folder of test PDFs; up to an hour)'

@@ -1,4 +1,5 @@
 use crate::embedding::{DEFAULT_PREFERRED_PROVIDERS, Secret};
+use crate::spend::{self, Paid};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use reqwest::header::RETRY_AFTER;
@@ -40,6 +41,19 @@ pub enum Step {
     Relate,
 }
 
+impl Step {
+    pub fn role(self) -> &'static str {
+        match self {
+            Self::Look => "look",
+            Self::Transcribe => "transcribe",
+            Self::Describe => "describe",
+            Self::Understand => "understand",
+            Self::Permit => "permit",
+            Self::Relate => "relate",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Routing {
     ZeroRetention,
@@ -60,6 +74,7 @@ pub struct Endpoint {
 
 #[derive(Debug, Clone)]
 pub struct Models {
+    pub decides: bool,
     pub decision: Endpoint,
     pub transcription: Endpoint,
     pub vision: Endpoint,
@@ -79,6 +94,7 @@ impl Models {
         };
         let chat = format!("{DEFAULT_BASE_URL}/chat/completions");
         Self {
+            decides: true,
             decision: endpoint(DEFAULT_DECISIONS_URL.to_owned(), DEFAULT_DECISION_MODEL, Routing::ZeroRetention, DECISION_TIMEOUT),
             transcription: endpoint(chat.clone(), DEFAULT_READING_MODEL, Routing::ZeroRetentionPinned, VISION_TIMEOUT),
             vision: endpoint(chat.clone(), DEFAULT_READING_MODEL, Routing::ZeroRetentionPinned, VISION_TIMEOUT),
@@ -438,7 +454,7 @@ impl Asker {
         let text = response.text().await.map_err(|error| Refused::now(AskError::Unreachable(error.without_url().to_string())))?;
         let reply: Value = match serde_json::from_str(&text) {
             Ok(reply) => reply,
-            Err(_) if status >= 400 => return Err(Refused { error: refusal(status, shown(&text)), wait }),
+            Err(_) if status >= 400 => return Err(Refused { error: refusal(status, shown(&text, endpoint)), wait }),
             Err(error) => return Err(Refused::now(AskError::Unreachable(format!("the reply is not JSON: {error}")))),
         };
         if let Some(problem) = reply.get("error") {
@@ -446,10 +462,10 @@ impl Asker {
             let said = problem.get("message").and_then(Value::as_str).map_or_else(|| problem.to_string(), str::to_owned);
             let message =
                 problem.pointer("/metadata/raw").map_or(said.clone(), |raw| format!("{said}: {}", raw.as_str().map_or_else(|| raw.to_string(), str::to_owned)));
-            return Err(Refused { error: refusal(code.unwrap_or(status), shown(&message)), wait });
+            return Err(Refused { error: refusal(code.unwrap_or(status), shown(&message, endpoint)), wait });
         }
         if status >= 400 {
-            return Err(Refused { error: refusal(status, shown(&text)), wait });
+            return Err(Refused { error: refusal(status, shown(&text, endpoint)), wait });
         }
         Ok(reply)
     }
@@ -457,6 +473,19 @@ impl Asker {
 
 fn noted(observation: Observation) -> Observation {
     let call = observation.call.as_ref();
+    if let Some(call) = call {
+        spend::note(Paid {
+            role: call.step.role(),
+            requested: &call.requested_model,
+            model: &call.model,
+            generation: call.generation.as_deref(),
+            input_tokens: call.input_tokens,
+            cached_tokens: call.cached_tokens,
+            output_tokens: call.output_tokens,
+            cost_usd: call.cost_usd,
+            own_key: call.own_key,
+        });
+    }
     info!(
         step = ?observation.step,
         model = call.map_or(observation.requested_model.as_str(), |call| call.model.as_str()),
@@ -530,8 +559,10 @@ fn refusal(status: u16, message: String) -> AskError {
     }
 }
 
-fn shown(text: &str) -> String {
-    text.chars().take(SHOWN_REFUSAL_CHARS).collect()
+fn shown(text: &str, endpoint: &Endpoint) -> String {
+    let key = endpoint.key.0.as_str();
+    let hidden = if key.is_empty() { text.to_owned() } else { text.replace(key, "[key]") };
+    hidden.chars().take(SHOWN_REFUSAL_CHARS).collect()
 }
 
 #[derive(Debug)]

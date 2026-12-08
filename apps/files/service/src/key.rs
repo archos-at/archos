@@ -1,5 +1,6 @@
 use crate::domain::Org;
 use crate::embedding::Secret;
+use crate::understanding::Understander;
 use crate::understanding::model::{Endpoint, Models};
 use reqwest::{Client, Url};
 use serde::Deserialize;
@@ -21,12 +22,14 @@ pub struct OfficeKey {
     pub key: Secret,
 }
 
+type Held = HashMap<Org, (Option<OfficeKey>, Instant)>;
+
 #[derive(Debug, Clone)]
 pub struct OfficeKeys {
     http: Client,
     route: Url,
     token: String,
-    held: Arc<Mutex<HashMap<Org, (Option<OfficeKey>, Instant)>>>,
+    held: Arc<Mutex<Held>>,
 }
 
 #[derive(Deserialize)]
@@ -72,8 +75,15 @@ impl OfficeKeys {
         key
     }
 
+    pub async fn understander(&self, org: &Org, platform: &Understander) -> Option<Understander> {
+        let key = self.of(org).await?;
+        Some(Understander { models: applied(&platform.models, &key), ..platform.clone() })
+    }
+
     async fn pulled(&self, org: &Org) -> Result<Option<OfficeKey>, &'static str> {
-        let asked = self.http.get(self.route.clone()).query(&[("organizationId", org.as_str())]).header(TOKEN, &self.token);
+        let mut route = self.route.clone();
+        route.query_pairs_mut().append_pair("organizationId", org.as_str());
+        let asked = self.http.get(route).header(TOKEN, &self.token);
         let answer = asked.send().await.map_err(|_| "the web app did not answer")?;
         if !answer.status().is_success() {
             return Err("the web app refused");
@@ -96,6 +106,8 @@ pub fn applied(platform: &Models, office: &OfficeKey) -> Models {
     }
     if own_openrouter {
         own(&mut models.decision, office);
+    } else {
+        models.decides = false;
     }
     models
 }
@@ -123,12 +135,12 @@ mod tests {
     }
 
     #[test]
-    fn a_key_at_another_provider_reads_there_and_leaves_decisions_to_the_platform() {
+    fn a_key_at_another_provider_reads_there_and_asks_no_decision_of_the_platform() {
         let models = applied(&Models::openrouter("sk-platform"), &office("https://gateway.example/v1/"));
         for reading in [&models.transcription, &models.vision, &models.text] {
             assert_eq!(uses(reading), ("https://gateway.example/v1/chat/completions", "sk-office", true));
         }
-        assert_eq!(uses(&models.decision), ("https://openrouter.ai/api/alpha/decisions", "sk-platform", false));
+        assert!(!models.decides);
     }
 
     #[test]
@@ -139,6 +151,7 @@ mod tests {
         assert_eq!(uses(&models.vision), ("https://eu.openrouter.ai/api/v1/chat/completions", "sk-office", true));
         assert_eq!(uses(&models.text), ("https://openrouter.ai/api/v1/chat/completions", "sk-office", true));
         assert_eq!(uses(&models.decision), ("https://openrouter.ai/api/alpha/decisions", "sk-office", true));
+        assert!(models.decides);
     }
 
     #[test]

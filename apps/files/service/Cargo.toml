@@ -19,14 +19,16 @@ base64 = "0.23.1"
 bpe-openai = "0.3.3"
 bytes = "1.12.2"
 caseless = "0.2.2"
+crc32fast = "1.5.6"
 futures = "0.3.34"
 hex = "0.4.3"
+hmac = "0.13.0"
 object_store = { version = "0.14.2", features = ["aws"] }
 qdrant-client = { version = "1.20.0", default-features = false, features = ["serde"] }
 reader = { path = "../reader" }
 redis = { version = "1.8.4", default-features = false, features = ["tokio-comp", "script"] }
 regex = "1.13.2"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "multipart"] }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
@@ -46,3 +48,4 @@ uuid = { version = "1.29.3", features = ["v4", "v5", "serde"] }
 [dev-dependencies]
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 tokio = { version = "1.54.1", features = ["process", "fs", "net", "io-util"] }
+zip = { version = "9.9.0", default-features = false }

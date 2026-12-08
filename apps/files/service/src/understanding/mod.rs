@@ -20,7 +20,7 @@ use tokio::sync::Semaphore;
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 use utoipa::ToSchema;
 
-static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
+pub(crate) static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -196,7 +196,8 @@ impl Understander {
             read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
         let own = |number: u32| read.iter().find(|page| page.number == number);
 
-        let unlooked: Vec<u32> = pages.iter().filter(|page| page.look.is_none() && page.not_read.is_none()).map(|page| page.page).collect();
+        let unlooked: Vec<u32> =
+            pages.iter().filter(|page| self.models.decides && page.look.is_none() && page.not_read.is_none()).map(|page| page.page).collect();
         let looks = self.each(&pdf, &run.stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
             let page = own(number)?;
             Some(look::look(&self.asker, &self.models.decision, page, &page.text(), picture).await)
