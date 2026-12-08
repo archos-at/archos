@@ -40,11 +40,3 @@ export const mapToDisplayStatus = (status: TrackedFileStatus): FileSourceStatus 
     }
   }
 }
-
-export const normalizeFileName = (backendFileName: string): string => {
-  const match = backendFileName.match(/^tmp_[a-z0-9]+_(.+)$/i)
-  if (match) {
-    return match[1]
-  }
-  return backendFileName
-}

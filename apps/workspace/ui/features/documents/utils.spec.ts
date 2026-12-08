@@ -3,7 +3,6 @@ import { useDocumentsStore } from './store'
 import {
   mapToDisplayStatus,
   mapUploadResponseStatus,
-  normalizeFileName,
 } from './utils'
 
 describe('utils', () => {
@@ -45,22 +44,6 @@ describe('utils', () => {
       expect(mapUploadResponseStatus('processing')).toBe('ingesting')
       expect(mapUploadResponseStatus('failed')).toBe('failed')
       expect(mapUploadResponseStatus('completed')).toBe('success')
-    })
-  })
-
-
-  describe('normalizeFileName', () => {
-    test('extracts original filename from tmp prefix pattern', () => {
-      expect(normalizeFileName('tmp_m04en5b_original-file.pdf')).toBe('original-file.pdf')
-    })
-
-    test('preserves underscores in original filename', () => {
-      expect(normalizeFileName('tmp_abc123_my_file_name.pdf')).toBe('my_file_name.pdf')
-    })
-
-    test('returns original if not matching tmp pattern', () => {
-      expect(normalizeFileName('regular-file.pdf')).toBe('regular-file.pdf')
-      expect(normalizeFileName('document.txt')).toBe('document.txt')
     })
   })
 })
