@@ -719,6 +719,7 @@ export const inboundMail = {
     },
     held: '{productName} files your own mail to this address directly when your domain verifies it and you may file in the project. Everything else waits in Project mail until someone files it; mail from outside the office for {days} days.',
     notPostfach: 'Project mail collects mail sent to the project. The Inbox shows notices for you.',
+    setupLead: 'Mail sent to this address lands in the project’s documents, under Project mail.',
     tileLead: 'Put in Cc, it brings the replies of the authority, the structural engineer and the client into Project mail.',
     start: 'Put the project’s address in Cc or forward mail to it, and it lands here.',
     startDismiss: 'Hide this hint',

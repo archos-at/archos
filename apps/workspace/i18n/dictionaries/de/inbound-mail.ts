@@ -730,6 +730,7 @@ export const inboundMail: typeof en.inboundMail = {
     },
     held: 'Ihre eigenen E-Mails an diese Adresse legt {productName} direkt ab, wenn Ihre Domain sie bestätigt und Sie im Projekt ablegen dürfen. Alles andere wartet im E-Mail-Eingang, bis jemand es ablegt, E-Mails von außerhalb des Büros {days} Tage lang.',
     notPostfach: 'Der E-Mail-Eingang sammelt E-Mails an das Projekt. Das Postfach zeigt Hinweise an Sie.',
+    setupLead: 'E-Mails an diese Adresse landen in der Ablage des Projekts, im E-Mail-Eingang.',
     tileLead: 'In Cc gesetzt, bringt sie die Antworten von Behörde, Statik und Bauherrschaft in den E-Mail-Eingang des Projekts.',
     start: 'Setzen Sie die Adresse des Projekts in Cc oder leiten Sie E-Mails an sie weiter – sie landen hier.',
     startDismiss: 'Hinweis ausblenden',
