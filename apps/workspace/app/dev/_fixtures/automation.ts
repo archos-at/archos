@@ -181,7 +181,7 @@ export function fixtureRuns(): TaskRunView[] {
   return [
     { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], 'a', daysAgo(10), []) },
     { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], 'b', daysAgo(0, 8), [OIB2, OIB4]) },
-    { ...runBase, id: 'r-oib-3', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'J. Wolf', createdAt: daysAgo(7, 14, 40), finishedAt: daysAgo(7, 14, 52), grounding: snapshot([6, 7, 8, 9], 'a', daysAgo(7), [OIB2, OIB4]) },
+    { ...runBase, id: 'r-oib-3', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'J. Wolf', createdAt: daysAgo(7, 14, 40), finishedAt: daysAgo(7, 14, 52), grounding: { ...snapshot([6, 7, 8, 9], 'a', daysAgo(7), [OIB2, OIB4]), pinnedFrom: { runId: 'r-oib-2', runAt: daysAgo(10, 10, 5) } } },
     { ...runBase, id: 'r-oib-2', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(10, 10, 5), finishedAt: daysAgo(10, 10, 15), grounding: snapshot([6, 7, 8], 'a', daysAgo(10), [OIB2]) },
     { ...runBase, id: 'r-oib-1', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'failed', requesterName: 'T. Baumeister', createdAt: daysAgo(17, 16, 22), finishedAt: daysAgo(17, 16, 30), error: 'Der Lauf wurde abgebrochen.', grounding: snapshot([6, 7, 8], 'a', daysAgo(17), [OIB2]) },
     { ...runBase, id: 'r-plan-1', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(1, 7), finishedAt: daysAgo(1, 7, 6), grounding: snapshot([10, 6, 7], 'old', daysAgo(3), []) },
@@ -285,18 +285,9 @@ export function installAutomationShim(): void {
     }
     if (rest[2] === 'run') {
       const from = runs.find((run) => run.id === body.fromRunId)
-      const moved =
-        body.mode === 'exact' && from?.grounding
-          ? from.grounding.documents.filter(
-              (d) => task.grounding?.documents.find((now) => now.documentId === d.documentId)?.current?.versionId !== d.versionId,
-            )
-          : []
-      if (moved.length > 0) {
-        return json({ error: 'The run read versions that are no longer current', code: 'BASIS_MOVED' }, 409)
-      }
       const grounding: GroundingSnapshot | null =
         body.mode === 'exact' && from?.grounding
-          ? from.grounding
+          ? { ...from.grounding, pinnedFrom: from.grounding.pinnedFrom ?? { runId: from.id, runAt: from.createdAt } }
           : task.grounding
             ? {
                 documents: task.grounding.documents.map((d) => ({

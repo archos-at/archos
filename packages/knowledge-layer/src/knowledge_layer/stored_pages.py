@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common.pinned_versions import pinned_version
+
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
@@ -265,4 +267,6 @@ async def read_pages(
         )
         if found is not None:
             return found
+    if pinned_version(document_id):
+        return None
     return await rebuild(collection, file_name, read_chunks=read_chunks, document_id=document_id)

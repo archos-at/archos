@@ -3,21 +3,21 @@
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { RotateCcw } from 'lucide-react'
+import { ChevronRight, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime, formatDate } from '@/lib/format'
+import { formatAbsoluteTime, formatDate, formatShortDay, localCalendarDay } from '@/lib/format'
 import { RUN_STATUS_VARIANT } from '@/lib/tasks/run-display'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
-import type { GroundingSnapshot } from '@/lib/tasks/grounding'
+import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 import type { TaskRunView } from '@/lib/tasks/task-wire'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { taskThreadHref } from '../lib/task-view'
-import { groundingChange, latestVersionDate, type GroundingChange } from '../lib/grounding-diff'
+import { groundingChange, latestVersionDate, newerSinceRun, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
@@ -26,12 +26,13 @@ interface RunLedgerProps {
   projectId: string
   taskId: string
   refreshToken: number
+  current: TaskGroundingView | null
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, canRepeat, onRepeat, onLoaded }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -86,6 +87,7 @@ export function RunLedger({ projectId, taskId, refreshToken, canRepeat, onRepeat
           projectId={projectId}
           run={run}
           change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
+          newer={newerSinceRun(current, run.grounding ?? null)}
           canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
           onRepeat={onRepeat}
         />
@@ -98,12 +100,14 @@ function RunRow({
   projectId,
   run,
   change,
+  newer,
   canRepeat,
   onRepeat,
 }: {
   projectId: string
   run: TaskRunView
   change: GroundingChange
+  newer: NewerDocument[]
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
 }): JSX.Element {
@@ -111,12 +115,13 @@ function RunRow({
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
   const link = taskThreadHref(projectId, run)
+  const [open, setOpen] = useState(false)
+  const grounding = run.grounding ?? null
+  const pinnedDay = grounding?.pinnedFrom ? formatShortDay(localCalendarDay(new Date(grounding.pinnedFrom.runAt)), locale) : null
 
   return (
-    <li
-      className="border-hairline group flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-sm last:border-b-0 md:flex-nowrap"
-      data-testid="run-ledger-row"
-    >
+    <li className="border-hairline border-b last:border-b-0" data-testid="run-ledger-row">
+      <div className="group flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm md:flex-nowrap">
       {link ? (
         <Link href={link} className="w-32 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
           <time dateTime={run.createdAt}>{when}</time>
@@ -127,8 +132,27 @@ function RunRow({
         </time>
       )}
       <span className="text-meta text-muted-foreground w-24 shrink-0 truncate">{run.requesterName ?? ''}</span>
-      <span className="text-meta text-muted-foreground min-w-0 flex-1 truncate" data-testid="run-ledger-basis">
-        {basisLine(t, run.grounding ?? null, locale)}
+      <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-1.5" data-testid="run-ledger-basis">
+        {grounding && grounding.documents.length > 0 ? (
+          <button
+            type="button"
+            className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
+            aria-expanded={open}
+            aria-label={t('runs.filesLabel', { when })}
+            onClick={() => setOpen((value) => !value)}
+            data-testid="run-ledger-files-toggle"
+          >
+            <ChevronRight className={`size-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
+            <span className="truncate">{basisLine(t, grounding, locale)}</span>
+          </button>
+        ) : (
+          <span className="truncate">{basisLine(t, grounding, locale)}</span>
+        )}
+        {pinnedDay && (
+          <Badge variant="outline" className="shrink-0" title={t('runs.pinnedTitle', { date: pinnedDay })} data-testid="run-ledger-pinned">
+            {t('runs.pinned', { date: pinnedDay })}
+          </Badge>
+        )}
       </span>
       <Badge variant={RUN_STATUS_VARIANT[run.status]} className="shrink-0">
         {t(`status.${run.status}`)}
@@ -152,6 +176,26 @@ function RunRow({
           </Button>
         )}
       </span>
+      </div>
+      {open && grounding && (
+        <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-3 pb-3 pl-36" data-testid="run-ledger-files">
+          {grounding.documents.map((doc) => {
+            const moved = newer.find((entry) => entry.documentId === doc.documentId)
+            return (
+              <li key={doc.documentId} data-testid="run-ledger-file">
+                <span className="text-foreground">{doc.name}</span>
+                {doc.versionLabel ? ` · ${doc.versionLabel}` : ''}
+                {moved && (
+                  <span data-testid="run-ledger-file-newer">
+                    {' · '}
+                    {moved.versionLabel ? t('runs.newerMark', { label: moved.versionLabel }) : t('runs.newerMarkUnlabelled')}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </li>
   )
 }

@@ -262,6 +262,7 @@ async def _claim(scope: JobScope, request: JobRequest) -> bool:
 async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_cls: type, models, tools) -> Any:
     from agent.common.cost_tracking import BudgetSnapshot
     from agent.common.cost_tracking import track_llm_costs
+    from agent.common.pinned_versions import pin_versions
     from agent.common.profiler import track_agent_profile
 
     workflow_metadata, parent_metadata = trace_metadata(request, run, agent_cls)
@@ -292,6 +293,7 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
             activity=budget.activity,
         ),
         _bound_card_registry() as card_registry,
+        pin_versions(scope.plan_documents),
     ):
         result = await _run_agent(
             agent=agent,

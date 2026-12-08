@@ -5,12 +5,15 @@ export const MAX_PLAN_DOCUMENTS = 20
 const MAX_NAME_CHARS = 256
 const MAX_TITLE_CHARS = 256
 const MAX_SHELF_CHARS = 64
+const MAX_ID_CHARS = 64
 
 export const planDocumentSchema = z
   .object({
     name: z.string().trim().min(1).max(MAX_NAME_CHARS),
     title: z.string().trim().min(1).max(MAX_TITLE_CHARS).optional(),
     shelf: z.string().trim().min(1).max(MAX_SHELF_CHARS).optional(),
+    documentId: z.string().min(1).max(MAX_ID_CHARS).optional(),
+    versionId: z.string().min(1).max(MAX_ID_CHARS).optional(),
   })
   .strict()
 

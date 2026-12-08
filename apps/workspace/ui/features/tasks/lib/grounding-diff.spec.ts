@@ -51,7 +51,7 @@ describe('newerSinceRun', () => {
       guidelines: [],
     }
     const run = snap([[A, 'v1', '2026-12-01'], [B, 'v1', '2026-12-01'], [C, 'v1', '2026-12-01']])
-    expect(newerSinceRun(grounding, run)).toEqual([{ documentId: A, name: 'A', versionLabel: 'Index E' }])
+    expect(newerSinceRun(grounding, run)).toEqual([{ documentId: A, name: 'A', readLabel: 'v1', versionLabel: 'Index E' }])
   })
 })
 

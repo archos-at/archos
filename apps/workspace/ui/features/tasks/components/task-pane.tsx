@@ -18,7 +18,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
+import { formatRelativeTime, formatShortDay, localCalendarDay } from '@/lib/format'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import {
   deleteJob,
@@ -30,7 +30,7 @@ import {
 } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { whenSummary } from '@/features/jobs'
-import { newerSinceRun } from '../lib/grounding-diff'
+import { newerSinceRun, versionsAsOf, type NewerDocument } from '../lib/grounding-diff'
 import { RunLedger } from './run-ledger'
 
 interface TaskPaneProps {
@@ -70,7 +70,7 @@ export function TaskPane({
   const onLedgerLoaded = useCallback((runs: TaskRunView[]) => setLedgerLast(runs[0] ?? null), [])
 
   const run = async (options: RunJobOptions, from?: TaskRunView) => {
-    const exactWhen = from ? formatAbsoluteTime(from.createdAt, locale) : undefined
+    const exactWhen = from ? formatShortDay(localCalendarDay(new Date(versionsAsOf(from))), locale) : undefined
     setRunning(true)
     try {
       const result = await runJob(projectId, task.id, options)
@@ -86,12 +86,7 @@ export function TaskPane({
         onRan()
       }
     } catch (error) {
-      if (error instanceof JobApiError && error.code === 'BASIS_MOVED') {
-        const moved = newerSinceRun(task.grounding, from?.grounding ?? null)
-        toast.error(t('rerun.basisMoved'), {
-          description: moved.length > 0 ? t('rerun.basisMovedHint', { files: moved.map((doc) => doc.name).join(', ') }) : undefined,
-        })
-      } else if (error instanceof JobApiError && error.status === 409) {
+      if (error instanceof JobApiError && error.status === 409) {
         onChanged({ ...task, enabled: false })
         toast.error(tj('run.disabled'))
       } else {
@@ -211,11 +206,19 @@ export function TaskPane({
           <>
             {task.grounding.documents.length > 0 && (
               <div className="flex max-w-xl flex-wrap gap-1.5">
-                {task.grounding.documents.map((doc) => (
-                  <span key={doc.documentId} className="bg-sheet text-meta inline-flex h-6 items-center rounded-full px-2.5 shadow-press">
-                    {doc.name}
-                  </span>
-                ))}
+                {task.grounding.documents.map((doc) => {
+                  const moved = newer.find((entry) => entry.documentId === doc.documentId)
+                  return (
+                    <span
+                      key={doc.documentId}
+                      className="bg-sheet text-meta inline-flex h-6 items-center gap-1 rounded-full px-2.5 shadow-press"
+                      data-testid="task-pane-basis-file"
+                    >
+                      {doc.name}
+                      {moved && <NewerMark moved={moved} />}
+                    </span>
+                  )
+                })}
               </div>
             )}
             {task.grounding.guidelines.length > 0 && (
@@ -229,16 +232,7 @@ export function TaskPane({
             )}
             {newer.length > 0 && (
               <p className="text-muted-foreground text-sm" data-testid="task-pane-newer">
-                {t('pane.newerSince')}{' '}
-                {newer.map((doc, index) => (
-                  <span key={doc.documentId}>
-                    {index > 0 && ', '}
-                    <b className="text-foreground font-medium">
-                      {doc.name}
-                      {doc.versionLabel ? ` ${doc.versionLabel}` : ''}
-                    </b>
-                  </span>
-                ))}
+                {t('pane.newerCount', { count: newer.length })}
               </p>
             )}
           </>
@@ -253,6 +247,7 @@ export function TaskPane({
           projectId={projectId}
           taskId={task.id}
           refreshToken={refreshToken}
+          current={task.grounding}
           canRepeat={canManage && task.enabled}
           onRepeat={repeat}
           onLoaded={onLedgerLoaded}
@@ -294,7 +289,8 @@ function RerunButton({
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
-  const exactAvailable = lastRun?.grounding != null && newerCount === 0
+  const exactAvailable = lastRun?.grounding != null
+  const exactDay = lastRun ? formatShortDay(localCalendarDay(new Date(versionsAsOf(lastRun))), locale) : ''
   return (
     <div className="inline-flex" data-testid="task-pane-rerun">
       <Button
@@ -325,7 +321,9 @@ function RerunButton({
         <DropdownMenuContent align="end" className="w-96">
           <DropdownMenuItem onSelect={onLatest} data-testid="rerun-latest">
             <span className="flex flex-col">
-              <span className="text-name">{t('rerun.latest')}</span>
+              <span className="text-name">
+                {t('rerun.latest')} <span className="text-muted-foreground font-normal">· {t('rerun.standard')}</span>
+              </span>
               <span className="text-meta text-muted-foreground">
                 {newerCount > 0 ? t('rerun.latestHint', { count: newerCount }) : t('rerun.latestHintNone')}
               </span>
@@ -333,12 +331,10 @@ function RerunButton({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onExact} disabled={!exactAvailable} data-testid="rerun-exact">
             <span className="flex flex-col">
-              <span className="text-name">{t('rerun.exact')}</span>
-              {lastRun && (
+              <span className="text-name">{t('rerun.exact', { date: exactDay })}</span>
+              {exactAvailable && (
                 <span className="text-meta text-muted-foreground">
-                  {lastRun.grounding != null && newerCount > 0
-                    ? t('rerun.exactMoved', { count: newerCount })
-                    : t('rerun.exactHint', { when: formatAbsoluteTime(lastRun.createdAt, locale) })}
+                  {newerCount > 0 ? t('rerun.exactHint', { count: newerCount }) : t('rerun.exactHintSame', { date: exactDay })}
                 </span>
               )}
             </span>
@@ -352,5 +348,14 @@ function RerunButton({
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+  )
+}
+
+function NewerMark({ moved }: { moved: NewerDocument }): JSX.Element {
+  const t = useTranslations(tasksCopy)
+  return (
+    <span className="text-muted-foreground" data-testid="task-pane-newer-mark">
+      {moved.versionLabel ? `· ${t('runs.newerMark', { label: moved.versionLabel })}` : `· ${t('runs.newerMarkUnlabelled')}`}
+    </span>
   )
 }

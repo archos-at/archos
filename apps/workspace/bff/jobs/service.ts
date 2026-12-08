@@ -13,7 +13,9 @@ import {
   planDocumentsOf,
   readableDocuments,
   requireGroundingReadable,
-  requireSameVersions,
+  newerThanSnapshot,
+  pinnedSnapshot,
+  type NewerVersion,
   snapshotOf as groundingSnapshotOf,
   type ReadableDocument,
 } from '@/lib/tasks/grounding-store'
@@ -25,6 +27,7 @@ import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { submitBackgroundRun } from './background-run'
 import { resolveRunContext } from './run-context'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { OFFICE_TIME_ZONE, calendarDayIn, formatShortDay } from '@/lib/format'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { JobOutput } from '@/lib/db/schema/jobs'
 import type { DefinitionTrigger, TaskDefinition, TaskRun, TaskRunTrigger } from '@/lib/db/schema/task-model'
@@ -361,20 +364,26 @@ export async function runJobNow(
   return { run: view }
 }
 
+function runTitle(title: string, basis: GroundingSnapshot | null): string {
+  const from = basis?.pinnedFrom
+  if (!from) return title
+  return `${title} · Fassungen vom ${formatShortDay(calendarDayIn(OFFICE_TIME_ZONE, new Date(from.runAt)), 'de')}`
+}
+
 interface PinnedBasis {
   snapshot: GroundingSnapshot | null
+  newer: NewerVersion[]
 }
 
 async function pinnedBasis(definition: TaskDefinition, fromRunId: string | undefined): Promise<PinnedBasis> {
   if (!fromRunId) throw new UnprocessableError('Running a task exactly as before names the run to repeat.')
   const from = await repository.findRunInProject(fromRunId, definition.projectId, definition.organizationId)
   if (!from || from.definitionId !== definition.id) throw new NotFoundError('Run not found.')
-  const snapshot = from.plan.groundingSnapshot ?? null
-  if (snapshot) {
-    const readable = await readableFor(definition.organizationId, definition.requesterUserId, [snapshot])
-    requireSameVersions(snapshot, readable)
-  }
-  return { snapshot }
+  const read = from.plan.groundingSnapshot ?? null
+  if (!read) return { snapshot: null, newer: [] }
+  const readable = await readableFor(definition.organizationId, definition.requesterUserId, [read])
+  const snapshot = pinnedSnapshot(read, readable, { runId: from.id, runAt: from.createdAt.toISOString() })
+  return { snapshot, newer: newerThanSnapshot(snapshot, readable) }
 }
 
 async function currentBasis(definition: TaskDefinition): Promise<GroundingSnapshot | null> {
@@ -483,7 +492,7 @@ export async function fireJob(
     if (!pinned) basis = await currentBasis(definition)
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const firePrompt = [fired, groundingBlock(basis), decisions]
+    const firePrompt = [fired, groundingBlock(basis, pinned?.newer), decisions]
       .filter(Boolean)
       .join('\n\n')
     const thread = await createTaskThread(definition)
@@ -492,7 +501,7 @@ export async function fireJob(
       projectId,
       userId: definition.requesterUserId,
       ownerEmail: definition.requesterEmail,
-      title: definition.title,
+      title: runTitle(definition.title, basis),
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
       output: 'chat',

@@ -12,6 +12,7 @@ vi.mock('@/lib/documents/document-storage-keys', () => ({
   findDocumentStorageKeyById: vi.fn(),
   findDocumentImageStorageKey: vi.fn(),
   findDocumentImageStorageKeyById: vi.fn(),
+  findDocumentVersionStorageKey: vi.fn(),
 }))
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
@@ -38,6 +39,7 @@ import {
   findDocumentImageStorageKey,
   findDocumentStorageKey,
   findDocumentStorageKeyById,
+  findDocumentVersionStorageKey,
 } from '@/lib/documents/document-storage-keys'
 import { REQUEST_CONTEXT_HEADER_NAMES, buildRequestContextEnvelope } from '@/lib/request-context'
 import { closedContext } from '@/lib/conversation-context/context.fixtures'
@@ -149,6 +151,22 @@ describe('GET /api/internal/document-file', () => {
       expect((await GET(request('?collection=proj_1&documentId=Plan.pdf&filename=Plan.pdf'))).status).toBe(400)
       expect(findDocumentStorageKey).not.toHaveBeenCalled()
       expect(findDocumentStorageKeyById).not.toHaveBeenCalled()
+    })
+
+    it('answers the key of the earlier version a pinned run names, once the document itself is readable', async () => {
+      const VERSION = '55555555-5555-4555-8555-555555555555'
+      vi.mocked(findDocumentStorageKeyById).mockResolvedValue(DRAFT)
+      vi.mocked(findDocumentVersionStorageKey).mockResolvedValue({ ...DRAFT, storageKey: 'org/o1/project/p1/doc/v2/w/Plan.pdf', versionId: VERSION })
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&versionId=${VERSION}`))
+      expect(await res.json()).toMatchObject({ documentId: DRAFT.id, versionId: VERSION, storageKey: 'org/o1/project/p1/doc/v2/w/Plan.pdf' })
+      expect(vi.mocked(findDocumentVersionStorageKey).mock.calls[0]).toEqual([DRAFT, VERSION, undefined])
+    })
+
+    it('404s a version that is not one of the document, never the current file instead', async () => {
+      vi.mocked(findDocumentStorageKeyById).mockResolvedValue(DRAFT)
+      vi.mocked(findDocumentVersionStorageKey).mockResolvedValue(null)
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&versionId=55555555-5555-4555-8555-555555555555`))
+      expect(res.status).toBe(404)
     })
 
     it('404s an id with no readable row in that collection', async () => {

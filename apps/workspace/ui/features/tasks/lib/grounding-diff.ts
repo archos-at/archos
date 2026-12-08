@@ -8,6 +8,7 @@ import type {
 export interface NewerDocument {
   documentId: string
   name: string
+  readLabel: string | null
   versionLabel: string | null
 }
 
@@ -23,7 +24,7 @@ export function newerSinceRun(
     const now = doc.current
     if (!before || !now?.versionId || !before.versionId) continue
     if (now.versionId !== before.versionId) {
-      newer.push({ documentId: doc.documentId, name: doc.name, versionLabel: now.versionLabel })
+      newer.push({ documentId: doc.documentId, name: doc.name, readLabel: before.versionLabel, versionLabel: now.versionLabel })
     }
   }
   return newer
@@ -82,4 +83,8 @@ export function latestVersionDate(snapshot: GroundingSnapshot): string | null {
     if (doc.versionAt && (latest === null || doc.versionAt > latest)) latest = doc.versionAt
   }
   return latest
+}
+
+export function versionsAsOf(run: { createdAt: string; grounding?: GroundingSnapshot | null }): string {
+  return run.grounding?.pinnedFrom?.runAt ?? run.createdAt
 }

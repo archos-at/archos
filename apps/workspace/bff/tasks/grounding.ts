@@ -56,9 +56,15 @@ export interface SnapshotGuideline extends GroundingGuideline {
   versionLabel?: string | null
 }
 
+export interface PinnedOrigin {
+  runId: string
+  runAt: string
+}
+
 export interface GroundingSnapshot {
   documents: SnapshotDocument[]
   guidelines: SnapshotGuideline[]
+  pinnedFrom?: PinnedOrigin | null
 }
 
 const RERUN_MODES = ['latest', 'exact'] as const

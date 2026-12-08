@@ -16,7 +16,7 @@ export {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './repository/lookup-by-ref'
-export { findStorageKeysByCollectionAndFilename, findReadableStorageKeyById, findPageTextTarget, findStorageKeyByIdAndCollection, documentExistsInCollection, listDocumentIdsInCollection } from './repository/storage'
+export { findStorageKeysByCollectionAndFilename, findReadableStorageKeyById, findPageTextTarget, findStorageKeyByIdAndCollection, findPublishedVersionFile, documentExistsInCollection, listDocumentIdsInCollection } from './repository/storage'
 export type { StoredDocumentFile, CollectionDocumentId } from './repository/storage'
 export type { DispatchStart } from './repository/mutations'
 export { deleteProjectDocument, deleteShelfDocumentRow, setDocumentDisplayNameInFolder, setDocumentIngestJob, markDocumentNotIndexed, PLACEMENT_REINGEST_MARKER, markDocumentProcessing, setDocumentBackgroundJob } from './repository/mutations'

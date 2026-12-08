@@ -5,6 +5,7 @@ import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { AmbiguousDocumentNameError } from './ambiguous-name'
 import {
   findPageTextTarget,
+  findPublishedVersionFile,
   findReadableStorageKeyById,
   findStorageKeyByIdAndCollection,
   findStorageKeysByCollectionAndFilename,
@@ -113,4 +114,13 @@ export async function findDocumentStorageKeyById(
   organizationId?: string
 ): Promise<StoredDocumentFile | null> {
   return findReadableStorageKeyById(documentId, collectionName, organizationId)
+}
+
+export async function findDocumentVersionStorageKey(
+  document: StoredDocumentFile,
+  versionId: string,
+  organizationId?: string
+): Promise<StoredDocumentFile | null> {
+  if (document.versionId === versionId) return document
+  return findPublishedVersionFile(document.id, versionId, organizationId)
 }

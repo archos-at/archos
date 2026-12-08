@@ -3,12 +3,12 @@ import { describe, expect, test, vi } from 'vitest'
 vi.mock('@/lib/db', () => ({ getDb: () => { throw new Error('no database in this spec') } }))
 
 const {
-  BasisMovedError,
   groundingBlock,
   groundingViewOf,
   planDocumentsOf,
+  newerThanSnapshot,
+  pinnedSnapshot,
   requireGroundingReadable,
-  requireSameVersions,
   snapshotOf,
 } = await import('./grounding-store')
 type ReadableDocument = import('./grounding-store').ReadableDocument
@@ -98,29 +98,34 @@ describe('the versions a run reads', () => {
     expect(view?.documents[0].current?.versionLabel).toBe('Index C')
   })
 
-  test('repeating a run exactly is refused once a file it read has a newer version', () => {
-    const snapshot = snapshotOf(grounding, docs)!
-    const moved = readable([
+  test('repeating a run keeps the versions it read, and names the files that are newer now', () => {
+    const read = snapshotOf(grounding, docs)!
+    const now = readable([
       [DOC_A, { name: 'Raumliste_V3.xlsx', current: version('va2', 'Index D') }],
       [DOC_B, { name: 'Raumliste_V4.pdf', current: version('vb1', 'V3') }],
+      [SHELF, { scope: 'office_shelf', projectId: null, current: version('vs1', 'V1') }],
     ])
-    let caught: unknown
-    try {
-      requireSameVersions(snapshot, moved)
-    } catch (error) {
-      caught = error
-    }
-    expect(caught).toBeInstanceOf(BasisMovedError)
-    expect((caught as InstanceType<typeof BasisMovedError>).status).toBe(409)
-    expect((caught as InstanceType<typeof BasisMovedError>).code).toBe('BASIS_MOVED')
-    expect((caught as InstanceType<typeof BasisMovedError>).details).toEqual([
-      { name: 'Raumliste_V3.xlsx', read: 'Index C', now: 'Index D' },
+    const pinned = pinnedSnapshot(read, now, { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' })
+    expect(pinned.documents.map((doc) => doc.versionId)).toEqual(['va1', 'vb1'])
+    expect(pinned.pinnedFrom).toEqual({ runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' })
+    expect(newerThanSnapshot(pinned, now)).toEqual([
+      { documentId: DOC_A, name: 'Raumliste_V3.xlsx', read: 'Index C', now: 'Index D' },
     ])
   })
 
-  test('the same versions repeat without a word', () => {
-    const snapshot = snapshotOf(grounding, docs)!
-    expect(() => requireSameVersions(snapshot, docs)).not.toThrow()
+  test('repeating a repeat keeps the first date, and drops files the person can no longer read', () => {
+    const read = { ...snapshotOf(grounding, docs)!, pinnedFrom: { runId: 'r0', runAt: '2026-11-20T09:00:00.000Z' } }
+    const pinned = pinnedSnapshot(read, readable([[DOC_A, { current: version('va1', 'Index C') }]]), {
+      runId: 'r1',
+      runAt: '2026-12-01T09:00:00.000Z',
+    })
+    expect(pinned.pinnedFrom?.runId).toBe('r0')
+    expect(pinned.documents.map((doc) => doc.documentId)).toEqual([DOC_A])
+    expect(pinned.guidelines.map((g) => g.id)).toEqual(['norm-1'])
+  })
+
+  test('the same versions are nothing newer', () => {
+    expect(newerThanSnapshot(snapshotOf(grounding, docs)!, docs)).toEqual([])
   })
 })
 
@@ -141,6 +146,27 @@ describe('what the agent is told', () => {
     expect(block).toContain('- Raumliste_V3.xlsx (Index C, 2026-12-01)')
     expect(block).toContain('- Norm 1')
     expect(block).toContain('- Büro-Richtlinie (Büroablage, V1)')
+  })
+
+  test('a run on earlier versions says so first, and keeps the older file despite a newer one', () => {
+    const read = snapshotOf(grounding, readable([[DOC_A, { name: 'Raumliste_V3.xlsx', current: version('va1', 'Index C') }]]))!
+    const block = groundingBlock({ ...read, pinnedFrom: { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' } }, [
+      { documentId: DOC_A, name: 'Raumliste_V3.xlsx', read: 'Index C', now: 'Index D' },
+    ])
+    expect(block).toContain('absichtlich auf den Fassungen vom 2026-12-01, nicht auf dem aktuellen Stand')
+    expect(block).toContain('inzwischen gibt es Index D, lies trotzdem diese')
+  })
+
+  test('a run on earlier versions hands the agent each file with the version to read', () => {
+    const read = snapshotOf(grounding, readable([[DOC_A, { name: 'Raumliste_V3.xlsx', current: version('va1', 'Index C') }]]))!
+    expect(planDocumentsOf(read)?.basis[0]).toEqual({ name: 'Raumliste_V3.xlsx', shelf: 'project' })
+    const pinned = { ...read, pinnedFrom: { runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' } }
+    expect(planDocumentsOf(pinned)?.basis[0]).toEqual({
+      name: 'Raumliste_V3.xlsx',
+      shelf: 'project',
+      documentId: DOC_A,
+      versionId: 'va1',
+    })
   })
 
   test('a task without a basis adds nothing to the prompt', () => {

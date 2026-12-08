@@ -12,6 +12,7 @@ import {
   findDocumentImageStorageKeyById,
   findDocumentStorageKey,
   findDocumentStorageKeyById,
+  findDocumentVersionStorageKey,
 } from '@/lib/documents/document-storage-keys'
 import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
 import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
@@ -26,6 +27,7 @@ const querySchema = z
   .object({
     collection: z.string().min(1),
     documentId: z.guid().optional(),
+    versionId: z.guid().optional(),
     filename: z.string().min(1).optional(),
     organizationId: z.string().min(1).optional(),
     imageIndex: z.coerce.number().int().min(0).optional(),
@@ -112,8 +114,10 @@ async function lookUp(query: DocumentFileQuery, organizationId: string | undefin
     if (!image) throw new NotFoundError('Document image not found')
     return { storageKey: image.storageKey, storageBucket: image.storageBucket, contentType: image.contentType }
   }
-  const document = await documentOf(query, organizationId)
-  if (!document) throw new NotFoundError('Document not found')
+  const current = await documentOf(query, organizationId)
+  if (!current) throw new NotFoundError('Document not found')
+  const document = query.versionId ? await findDocumentVersionStorageKey(current, query.versionId, organizationId) : current
+  if (!document) throw new NotFoundError('Document version not found')
   return {
     documentId: document.id,
     storageKey: document.storageKey,

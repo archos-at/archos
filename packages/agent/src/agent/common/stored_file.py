@@ -4,6 +4,7 @@ from typing import Literal
 
 from agent.common import bff_http
 from agent.common import seaweed_s3
+from agent.common.pinned_versions import pinned_version
 
 DOCUMENT_FILE_PATH = "/api/internal/document-file"
 
@@ -37,6 +38,9 @@ def document_file_query(collection: str, file_name: str, document_id: str | None
     query = {"collection": collection, "filename": file_name}
     if document_id:
         query["documentId"] = document_id
+    version_id = pinned_version(document_id)
+    if version_id:
+        query["versionId"] = version_id
     return query
 
 
