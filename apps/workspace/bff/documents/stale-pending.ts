@@ -7,6 +7,11 @@ import { listUnsettledDocuments } from './repository/ingest-state'
 export const STALE_PENDING_AFTER_MINUTES = 5
 export const STALE_PENDING_BATCH = 200
 
+export function leftToTheSweep(documentId: string): (error: unknown) => void {
+  return (error) =>
+    console.error(`[documents] ${documentId} is stored and was not declared; the sweep of unsettled documents declares it`, error)
+}
+
 export interface StalePendingSweepResult {
   checked: number
   organizations: number

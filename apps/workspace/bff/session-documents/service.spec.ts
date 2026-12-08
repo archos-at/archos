@@ -170,6 +170,19 @@ describe('uploadSessionDocument, a genuinely new file', () => {
     expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
   })
 
+  it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
+    const refused = new Error('the file service did not answer')
+    vi.mocked(declareDocuments).mockRejectedValueOnce(refused)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const result = await upload('neu.pdf')
+
+    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
+    expect(files.forgetFile).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(result.documentId), refused)
+    logged.mockRestore()
+  })
+
   it('forgets the file when the row cannot be written', async () => {
     vi.mocked(insertDocument).mockRejectedValue(new Error('deadlock detected'))
 

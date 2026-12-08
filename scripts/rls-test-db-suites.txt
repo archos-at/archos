@@ -22,7 +22,7 @@ batch              bff/documents/quarantine-listing.integration.spec.ts
 batch              bff/documents/visibility.integration.spec.ts
 batch              bff/upload-batches/upload-batches.integration.spec.ts
 batch              bff/documents/repository/reconcile.integration.spec.ts
-batch              bff/budgets/booked-generations.integration.spec.ts
+batch              bff/budgets/usage-once-per-generation.integration.spec.ts
 batch              bff/authz/folder-access.integration.spec.ts
 batch              bff/projects/collection-placement.integration.spec.ts
 batch              bff/projects/folder-visibility.integration.spec.ts

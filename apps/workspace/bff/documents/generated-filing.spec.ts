@@ -94,6 +94,7 @@ beforeEach(() => {
   files.upload.mockImplementation(storedAsSent)
   files.forgetFile.mockResolvedValue(undefined)
   insertDocument.mockResolvedValue(undefined)
+  declareDocuments.mockResolvedValue([])
   recordAuditEventOrThrow.mockResolvedValue(undefined)
   deleteProjectDocument.mockResolvedValue(undefined)
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this spec'))
@@ -231,12 +232,14 @@ describe('fileGeneratedDocument', () => {
     })
   })
 
-  describe('the ouroboros test — a generated document is never read', () => {
-    it('declares no document to read and makes no HTTP request of its own while filing', async () => {
-      await file()
+  describe('the ouroboros test — a generated document is declared and never read', () => {
+    it('declares the document once it is audited, with a row no declaration reads: stored, agent-authored, nothing published', async () => {
+      const filed = await file()
 
-      expect(admittedRow().status).toBe('stored')
-      expect(declareDocuments).not.toHaveBeenCalled()
+      expect(admittedRow()).toMatchObject({ status: 'stored', authoredBy: 'agent' })
+      expect(declareDocuments).toHaveBeenCalledTimes(1)
+      expect(declareDocuments).toHaveBeenCalledWith('org-1', [filed.documentId])
+      expect(recordAuditEventOrThrow.mock.invocationCallOrder[0]).toBeLessThan(declareDocuments.mock.invocationCallOrder[0])
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 
@@ -247,6 +250,16 @@ describe('fileGeneratedDocument', () => {
 
       expect(declareDocuments).not.toHaveBeenCalled()
       expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    it('files the document all the same when the declaration fails, and keeps its file', async () => {
+      declareDocuments.mockRejectedValueOnce(new Error('the file service did not answer'))
+
+      const filed = await file()
+
+      expect(filed.alreadyFiled).toBe(false)
+      expect(files.forgetFile).not.toHaveBeenCalled()
+      expect(deleteProjectDocument).not.toHaveBeenCalled()
     })
   })
 

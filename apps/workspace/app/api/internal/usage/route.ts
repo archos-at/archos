@@ -3,7 +3,6 @@ import { COST_SOURCES, USAGE_ACTIVITIES } from '@/lib/db/schema/budgets'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
 import { withTenant } from '@/lib/db/tenant-context'
 import { recordUsageEvents } from '@/lib/budgets/service'
-import { bookedGenerations, unbookedEvents } from '@/lib/budgets/booked-generations'
 import { announceBudgetThresholds } from '@/lib/budgets/budget-events'
 
 const usageEventSchema = z.object({
@@ -48,45 +47,34 @@ export const POST = internalApiRoute(
     }
 
     const organizationId = batch.organizationId
-    const generations = batch.events.flatMap((event) =>
-      event.generationId ? [event.generationId] : []
-    )
-    const { recorded, skipped } = await withTenant({ organizationId }, async () => {
-      const fresh = unbookedEvents(
-        batch.events,
-        await bookedGenerations(organizationId, generations)
+    const recorded = await withTenant({ organizationId }, () =>
+      recordUsageEvents(
+        batch.events.map((event) => ({
+          organizationId,
+          userId: batch.userId ?? null,
+          projectId: batch.projectId ?? null,
+          conversationId: batch.conversationId ?? null,
+          jobId: batch.jobId ?? null,
+          messageId: batch.messageId ?? null,
+          activity: batch.activity ?? null,
+          agentGroup: event.role ?? null,
+          requestedModel: event.requestedModel ?? null,
+          model: event.model ?? null,
+          generationId: event.generationId ?? null,
+          promptTokens: event.promptTokens,
+          completionTokens: event.completionTokens,
+          totalTokens: event.totalTokens,
+          cachedTokens: event.cachedTokens,
+          cacheWriteTokens: event.cacheWriteTokens,
+          reasoningTokens: event.reasoningTokens,
+          costUsd: event.costUsd.toFixed(8),
+          costSource: event.costSource,
+          isByok: event.isByok ?? null,
+          audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
+        }))
       )
-      const skipped = batch.events.length - fresh.length
-      if (fresh.length === 0) return { recorded: 0, skipped }
-      return {
-        skipped,
-        recorded: await recordUsageEvents(
-          fresh.map((event) => ({
-            organizationId,
-            userId: batch.userId ?? null,
-            projectId: batch.projectId ?? null,
-            conversationId: batch.conversationId ?? null,
-            jobId: batch.jobId ?? null,
-            messageId: batch.messageId ?? null,
-            activity: batch.activity ?? null,
-            agentGroup: event.role ?? null,
-            requestedModel: event.requestedModel ?? null,
-            model: event.model ?? null,
-            generationId: event.generationId ?? null,
-            promptTokens: event.promptTokens,
-            completionTokens: event.completionTokens,
-            totalTokens: event.totalTokens,
-            cachedTokens: event.cachedTokens,
-            cacheWriteTokens: event.cacheWriteTokens,
-            reasoningTokens: event.reasoningTokens,
-            costUsd: event.costUsd.toFixed(8),
-            costSource: event.costSource,
-            isByok: event.isByok ?? null,
-            audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
-          }))
-        ),
-      }
-    })
+    )
+    const skipped = batch.events.length - recorded
     if (recorded === 0) return { recorded, skipped }
     void announceBudgetThresholds({
       organizationId,

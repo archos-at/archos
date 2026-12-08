@@ -84,8 +84,8 @@ Two failure modes make the naive fix worse than the gap:
    catalog fact an org can withhold, which is what ADR-0038 §3 created
    `project:documents:write` for.
 
-5. **Agent-authored documents are never ingested.** No `/v1/ingest` dispatch,
-   so no chunks ever exist. Self-citation becomes **unrepresentable rather than
+5. **Agent-authored documents are never ingested.** The file service is told
+   of the document only to keep it (`wanted: 'kept'`), so no passages ever exist. Self-citation becomes **unrepresentable rather than
    filtered** — which matters because the retrieval path's documented posture
    is fail-*open*: `rag-system-audit-2026-08.md` §9 records a filter that
    failed to translate, was logged at DEBUG, and *"produced a confident answer
@@ -269,8 +269,10 @@ collection. One click made the report citable Projektwissen — and because the
 not-citable UI derives from `status` rather than from `authored_by`, it then
 *looked* like an ordinary indexed document.
 
-The invariant now sits in `dispatchDocument`, the one place every ingestion path
-funnels through, and it reads the row instead of trusting an argument. The
+The invariant now sits in `declareDocuments` (`bff/files/declaration.ts`), the one
+place every path tells the file service of a document, and it reads the row
+instead of trusting an argument: an agent-authored row with nothing published is
+declared as kept, never as searchable. The
 general lesson is the one ADR-0042 already states about admission: an invariant
 enforced at each caller is an invariant each caller can forget.
 
@@ -360,8 +362,9 @@ step, and it is why the audit commit lands first.
 ## Testing
 
 - **The ouroboros test, in CI, forever**: a document with `authored_by='agent'`
-  produces no collection write and no chunks; asserted at the dispatch site, not
-  by inspecting retrieval output.
+  is declared to the file service as kept and never as searchable; asserted at
+  the declaration (`declaration.spec.ts`, `generated-filing.spec.ts`), not by
+  inspecting retrieval output.
 - Quota: a refusal deletes the object and leaves no row (reuse the existing
   `admitOrDiscard` spec shape).
 - Authorization: the commit path is refused for a session without
@@ -518,7 +521,7 @@ Decision 4 gated the filing on `project:documents:write` and called that "a
 capability an organization can withhold, which is what ADR-0038 §3 created
 `project:documents:write` for". The second half was false. That permission also
 authorizes an ordinary **human upload**, a delete and a whole-project re-index
-(`lib/documents/document-dispatch.ts`, `document-edits.ts`, `reindex.ts`), so an organization that wanted the agent to answer
+(`lib/documents/shelf-upload.ts`, `document-edits.ts`, `reindex.ts`), so an organization that wanted the agent to answer
 without writing into its file system had exactly one lever, and pulling it
 stopped its own architects uploading plans.
 

@@ -75,6 +75,7 @@ beforeEach(() => {
   files.upload.mockImplementation(storedAsSent)
   files.forgetFile.mockResolvedValue(undefined)
   insertDocument.mockResolvedValue(undefined)
+  declareDocuments.mockResolvedValue([])
   recordAuditEventOrThrow.mockResolvedValue(undefined)
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
