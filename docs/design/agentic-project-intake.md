@@ -269,6 +269,18 @@ Fluchtniveau above 22 m is no Gebäudeklasse: the derivation says Hochhaus
 (OIB-RL 2.3) and writes nothing; the applicability panel reads `escape_level_m`
 itself.
 
+For an existing building (`construction_status@bldgN` is `existing`) the
+derivation also classifies the Bestand, on the `existing_*` values the country's
+fact definitions name as each input's `existingKey`
+(`bff/project-intake/class-shift.ts`, the same code `classification-evaluate`
+runs). When both sides are decided and the planned class is higher, the
+derivation carries a `shift`: the existing class and the limits crossed, read
+from the table itself as the numeric comparisons of the Bestand's row that the
+planned values break and those of the planned row they newly meet (a GK 3
+Bestand raised to 4 storeys and a 9.2 m Fluchtniveau crosses GK 3's 3 storeys
+and 7 m). The Steckbrief's class card shows it. The ruleset carries no
+consequences of a class, so the card names none.
+
 ## Bauwerke: several buildings on one site
 
 A customer set up a site with high-rise and low buildings and found one

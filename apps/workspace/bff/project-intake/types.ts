@@ -163,6 +163,20 @@ export const suggestionSchema = z.object({
 })
 export type Suggestion = z.infer<typeof suggestionSchema>
 
+export const crossedLimitSchema = z.object({
+  key,
+  existing: z.number(),
+  planned: z.number(),
+  limit: z.number(),
+})
+export type CrossedLimit = z.infer<typeof crossedLimitSchema>
+
+export const classShiftSchema = z.object({
+  existing: z.object({ value: z.number().int().min(1).max(5).nullable(), highRise: z.boolean() }),
+  crossed: z.array(crossedLimitSchema).max(20),
+})
+export type ClassShift = z.infer<typeof classShiftSchema>
+
 export const derivationViewSchema = z.object({
   buildingId: z.string().min(1).max(32),
   rule: z.enum(DERIVATION_RULES),
@@ -171,6 +185,7 @@ export const derivationViewSchema = z.object({
   highRise: z.boolean(),
   inputs: z.array(derivationInputSchema).max(20),
   missing: z.array(key).max(20),
+  shift: classShiftSchema.optional().describe('Set only when the project raises the existing building’s class.'),
 })
 export type DerivationView = z.infer<typeof derivationViewSchema>
 
