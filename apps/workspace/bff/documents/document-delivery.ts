@@ -212,13 +212,7 @@ export async function getDocumentThumbnail(
   const doc = await getAccessibleDocument(session, documentId)
   if (!hasPassedScreening(doc)) return { url: null }
 
-  const url = buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb')
-  if (!url) return { url: null }
-
-  const thumbnail = await thumbnailOf(doc)
-  if (!thumbnail) return { url: null }
-  await thumbnail.body?.cancel().catch(() => undefined)
-  return { url }
+  return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
 
 export async function streamDocumentImage(

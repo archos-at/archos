@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
@@ -89,6 +89,19 @@ describe('ThumbnailWithFallback', () => {
     server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({}, { status: 404 })))
 
     render(<ThumbnailWithFallback file={file('i3', 'Bild.jpg', 'image/jpeg')} />)
+
+    await waitFor(() =>
+      expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')
+    )
+  })
+
+  it('draws the kind sketch when the signed image answers no thumbnail', async () => {
+    server.use(http.get('/api/documents/:id/thumbnail', () => HttpResponse.json({ url: '/api/documents/i5/image?v=thumb' })))
+
+    const { container } = render(<ThumbnailWithFallback file={file('i5', 'Ansicht.png', 'image/png')} />)
+
+    await waitFor(() => expect(container.querySelector('img')).toBeInTheDocument())
+    fireEvent.error(container.querySelector('img') as HTMLImageElement)
 
     await waitFor(() =>
       expect(screen.getByTestId('document-kind-thumbnail')).toHaveAttribute('data-state', 'placeholder')

@@ -131,7 +131,7 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
         className="object-cover"
         onError={() => {
           thumbnailCache.delete(file.id)
-          setState('error')
+          setState('none')
         }}
       />
     )

@@ -23,7 +23,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
-      'the file service’s small JPEG of the first page, not the file. getDocumentThumbnail asks it for a member who may read the document, once the document passed screening, and streamDocumentImage for the signed URL that member was handed. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+      'the file service’s small JPEG of the first page, not the file. streamDocumentImage asks it for the signed URL getDocumentThumbnail handed a member who may read the document, once the document passed screening. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
   },
   'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,

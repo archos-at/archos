@@ -173,7 +173,6 @@ describe('a document whose screening passed', () => {
     store(quarantined({ status: 'completed' as const, errorMessage: null, screeningOutcome: 'clean' }))
     const { url } = await getDocumentThumbnail(member, 'doc-q')
     expect(url).toMatch(/^\/api\/documents\/doc-q\/image\?/)
-    expect(files.thumbnail).toHaveBeenCalledWith('org-1', FILE)
   })
 })
 

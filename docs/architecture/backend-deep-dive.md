@@ -839,23 +839,24 @@ The file service draws a file's thumbnail and keeps it once made
 (`GET /v1/files/{id}/thumbnail`); the backend draws none.
 
 **Serving:**
-- `GET /api/documents/{id}/thumbnail` → `getDocumentThumbnail()` presigns a
-  browser-facing GET URL for `_thumb.jpg`. Returns `{ url: string | null }`;
-  `null` means no thumbnail exists (a type with none, an office original whose
-  conversion failed, or a render that failed) or the file is held, its
-  screening not passed (ADR-0086), whoever asks.
+- `GET /api/documents/{id}/thumbnail` → `getDocumentThumbnail()` answers
+  `{ url: string | null }` without asking the file service: the signed
+  same-origin URL of `GET /api/documents/{id}/image?v=thumb`, or `null` while
+  the file is held, its screening not passed (ADR-0086), whoever asks.
+- The signed URL is the one call to the file service per card
+  (`streamDocumentImage`). It answers 404 when no thumbnail exists (a type with
+  none, an office original whose conversion failed, or a render that failed).
 
 **Frontend:**
-- `ThumbnailWithFallback` (file-browser-pane.tsx) and
-  `ArchivThumbnailWithFallback` (archiv-library-pane.tsx) lazily
-  `GET /api/documents/{id}/thumbnail` on mount, render the real image when
-  a URL comes back, and fall back to the SVG sketch on error or missing
-  thumbnail.
+- `ThumbnailWithFallback` (`features/documents/components/file-card.tsx`)
+  lazily `GET /api/documents/{id}/thumbnail` when the card is visible and
+  renders the image when a URL comes back. A missing thumbnail, a `null` URL
+  or an image that does not load falls back to the SVG sketch; only a failed
+  `/thumbnail` request shows the "preview unavailable" tile. The review
+  minutes leave the sheet out when its image does not load.
 
-Thumbnails are ephemeral: there is no separate DB column — the key is derived
-deterministically from `storageKey`, and a missing/expired SeaweedFS object falls
-back gracefully to the SVG sketch. Re-ingesting a document overwrites the
-thumbnail at the same key.
+The file service keeps a file's thumbnail once made; nothing in Postgres
+records it.
 
 ### The grounding block: a record, and the text that renders it (ADR-0061)
 
