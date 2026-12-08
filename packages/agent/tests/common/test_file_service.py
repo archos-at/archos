@@ -54,6 +54,15 @@ def test_a_file_over_the_limit_is_refused_by_its_stated_length_before_it_is_read
     assert (refused.value.reason, refused.value.size) == ("too_large", 2048)
 
 
+def test_a_file_stated_larger_than_the_limit_is_refused_before_its_body_is_read(service: StandIn) -> None:
+    service.hold(data=b"x" * 16, stated_size=5_000_000)
+
+    with pytest.raises(StoredFileUnavailable) as refused:
+        stored_file.read_stored_file(STORED, 1024)
+
+    assert (refused.value.reason, refused.value.size) == ("too_large", 5_000_000)
+
+
 def test_a_file_that_states_no_length_is_still_bounded(service: StandIn) -> None:
     service.hold(data=b"x" * 2048, states_no_length=True)
 
