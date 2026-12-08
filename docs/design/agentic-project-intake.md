@@ -221,8 +221,9 @@ a pure function. The agent's `intake_needs` returns its result.
    On the view, an open need also names up to three `unreadable` files of
    those kinds (`source-documents.ts`): a reading that failed (the document's
    status) or read only part of its pages (`pages_not_read` of its search
-   facets). A file is of a kind by its reading's type or tag, else by the words
-   of its name, since a failed file has no reading. No model call is made.
+   facets). A file is of a kind by its reading's type or tag. Only a file whose
+   reading gave neither (a failed file has none) goes by its name, matched at
+   the start of a word: `Grundrissplan` is a floor plan, `Ausschnitt` no section. No model call is made.
 4. In `mode: 'closing'` nothing is decisive: what matters is what the documents say.
 
 ## The location register

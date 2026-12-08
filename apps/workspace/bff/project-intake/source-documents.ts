@@ -50,18 +50,22 @@ export function unreadableReason(document: ReadingOutcome): UnreadableReason | n
 }
 
 const nameWords = (fileName: string): string =>
-  fileName
+  ` ${fileName
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')}`
 
 export function documentHolds(kind: SourceDocumentKind, document: ReadingOutcome): boolean {
   const match = SOURCE_DOCUMENT_MATCHES[kind]
-  if (document.documentType && (match.types as readonly string[]).includes(document.documentType)) return true
-  if (document.tags.some((tag) => (match.tags as readonly string[]).includes(tag))) return true
+  if (document.documentType !== null || document.tags.length > 0) {
+    return (
+      (document.documentType !== null && (match.types as readonly string[]).includes(document.documentType)) ||
+      document.tags.some((tag) => (match.tags as readonly string[]).includes(tag))
+    )
+  }
   const words = nameWords(document.fileName)
-  return match.names.some((name) => words.includes(name))
+  return match.names.some((name) => words.includes(` ${name}`))
 }
 
 export function unreadableSourcesOf(

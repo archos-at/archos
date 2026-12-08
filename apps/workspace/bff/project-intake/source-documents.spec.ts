@@ -63,6 +63,18 @@ describe('a document that could not be read', () => {
     expect(documentHolds('section', outcome('Grundriss_EG.pdf'))).toBe(false)
   })
 
+  it('goes by the name only for a file its reading said nothing about', () => {
+    expect(documentHolds('section', outcome('Lageplan_Schnitt.pdf', { documentType: 'site_plan', pagesNotRead: 2 }))).toBe(false)
+    expect(documentHolds('siteLayout', outcome('Lageplan_Schnitt.pdf', { documentType: 'site_plan', pagesNotRead: 2 }))).toBe(true)
+    expect(documentHolds('section', outcome('Schnitt_A.pdf', { tags: ['Grundriss'] }))).toBe(false)
+  })
+
+  it('matches a name at the start of a word, so a compound still counts and a word inside another does not', () => {
+    expect(documentHolds('floorLayout', outcome('Grundrissplan_OG.pdf', { status: 'failed' }))).toBe(true)
+    expect(documentHolds('section', outcome('Lageplan_Ausschnitt.pdf', { status: 'failed' }))).toBe(false)
+    expect(documentHolds('section', outcome('road-intersection.pdf', { status: 'failed' }))).toBe(false)
+  })
+
   it('names the failed files first, then those read in part, at most three', () => {
     const documents = [
       outcome('Schnitt_B.pdf', { pagesNotRead: 2 }),
