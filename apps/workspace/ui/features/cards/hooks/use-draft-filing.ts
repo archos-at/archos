@@ -152,7 +152,7 @@ export function useDraftFiling({
     let cancelled = false
     void fetchConversationDraft(conversationId, path).then(
       (draft) => {
-        if (!cancelled && draft.filedAtVersion) setLiveFiledVersion(draft.filedAtVersion)
+        if (!cancelled && draft.filedAtVersion != null) setLiveFiledVersion(draft.filedAtVersion)
       },
       () => undefined,
     )
