@@ -196,7 +196,9 @@ and provenance. Per document, under a lock on its id:
 2. A document that moved to another scope loses its row in the old one.
 3. `searchable` writes the row (`written`). `kept`, `held` and `failed` remove it
    (`removed`), as does a `searchable` document whose passages are not in the
-   collection. `queued`, `reading` and `waiting` write nothing (`unsettled`).
+   collection. `forgotten`, pushed once a document is no longer declared, removes
+   the row and its recorded pushes. `queued`, `reading` and `waiting` write
+   nothing (`unsettled`).
 4. The push is recorded, whatever the outcome.
 
 The answer counts the outcomes. A document that could not be written makes the

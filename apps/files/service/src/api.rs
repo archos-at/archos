@@ -155,6 +155,7 @@ pub enum State {
     Failed {
         reason: Failure,
     },
+    Forgotten,
 }
 
 impl From<domain::Document> for Document {
@@ -185,6 +186,21 @@ impl From<domain::Document> for Document {
             reading: row.reading.0,
         };
         Self { id: row.id, revision: row.revision, declared, state, searchable_passages, changed: row.changed }
+    }
+}
+
+impl From<domain::Forgotten> for Document {
+    fn from(row: domain::Forgotten) -> Self {
+        let declared = Declared {
+            file: row.file,
+            scope: row.scope.as_str().to_owned(),
+            name: row.name,
+            folder: row.folder,
+            wanted: row.wanted,
+            round: row.round,
+            reading: row.reading.0,
+        };
+        Self { id: row.id, revision: row.revision, declared, state: State::Forgotten, searchable_passages: 0, changed: row.changed }
     }
 }
 
@@ -296,7 +312,6 @@ pub enum RefusalCode {
     TooLarge,
     UploadBrokeOff,
     Unavailable,
-    NotBuilt,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]

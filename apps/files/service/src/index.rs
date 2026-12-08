@@ -1,14 +1,17 @@
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::embedding::Secret;
 use crate::passage::Passage;
+use crate::references::references;
+use crate::understanding::Learned;
+use crate::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
 use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::{
-    CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePointsBuilder, Distance, DocumentBuilder,
-    FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector, PayloadSchemaType, PointStruct,
-    ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder,
-    TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
+    CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
+    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadSchemaType, PointStruct,
+    SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType,
+    TurboQuantBitSize, TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use regex::Regex;
@@ -43,7 +46,7 @@ const PAYLOAD_M: u64 = 16;
 const WRITE_CONSISTENCY: u32 = 1;
 const AGENT: &str = "agent";
 const MAIL: &str = "mail";
-const MIRRORED_BY_PYTHON: [&str; 4] = ["tags", "superseded", "document_type", "references"];
+const MOST_TAGS: usize = 5;
 const VERSION_KEY: &str = "knowledge:collection-version:";
 const RAISE_VERSION: &str = "local value = redis.call('INCR', KEYS[1])
 local floor = tonumber(ARGV[1])
@@ -246,6 +249,10 @@ pub struct Facts {
     pub project: Option<Project>,
     pub written_by_agent: Option<AgentAuthorship>,
     pub filed_mail: bool,
+    pub tags: Option<Vec<String>>,
+    pub topics: Option<Vec<String>>,
+    pub type_tag: Option<String>,
+    pub superseded: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -258,6 +265,7 @@ pub struct Entry<'a> {
     pub size: i64,
     pub sha256: &'a Digest,
     pub facts: &'a Facts,
+    pub learned: Option<&'a Learned>,
 }
 
 #[derive(Debug, Clone)]
@@ -336,8 +344,9 @@ impl Index {
         };
         let collection = Collection::of(entry.scope.as_str());
         let bm25 = self.opened(collection, dense_size as u64).await?;
-        let mut shared = self.mirrored_by_python(collection, entry).await?;
-        shared.extend(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
+        let mut shared = written(document_fields(entry, OffsetDateTime::now_utc().unix_timestamp()));
+        let own_type = entry.learned.and_then(|learned| learned.document.as_ref()).and_then(|understood| said_as(&understood.facts.document_type));
+        shared.insert("references".to_owned(), json!(references(passages.iter().map(|passage| passage.text.as_str()), own_type.as_deref())));
         let document = entry.id.0.to_string();
         let version = hex::encode(&entry.sha256.0);
         let mut written = Vec::with_capacity(passages.len());
@@ -363,12 +372,18 @@ impl Index {
         let alias = Collection::of(entry.scope.as_str()).alias();
         let mut fields = document_fields(entry, 0);
         fields.remove("indexed_at");
-        let placed =
-            SetPayloadPointsBuilder::new(alias, Payload::try_from(Value::Object(fields))?).points_selector(of_document(entry.scope, entry.id)).wait(true);
+        let cleared: Vec<String> = fields.iter().filter(|(_, value)| value.is_null()).map(|(key, _)| key.clone()).collect();
+        let placed = SetPayloadPointsBuilder::new(alias, Payload::try_from(Value::Object(written(fields)))?)
+            .points_selector(of_document(entry.scope, entry.id))
+            .wait(true);
         match self.qdrant.set_payload(placed).await {
             Err(QdrantError::ResponseError { status }) if status.code() == Code::NotFound => return Ok(()),
             placed => placed?,
         };
+        if !cleared.is_empty() {
+            let emptied = DeletePayloadPointsBuilder::new(alias, cleared).points_selector(of_document(entry.scope, entry.id)).wait(true);
+            self.qdrant.delete_payload(emptied).await?;
+        }
         self.raise_version(entry.scope.as_str()).await;
         Ok(())
     }
@@ -458,16 +473,6 @@ impl Index {
         embed_fingerprint(&self.servers.embed_model, &self.servers.embed_base_url)
     }
 
-    async fn mirrored_by_python(&self, collection: Collection, entry: Entry<'_>) -> Result<Map<String, Value>, IndexError> {
-        let one = ScrollPointsBuilder::new(collection.alias())
-            .filter(of_document(entry.scope, entry.id))
-            .limit(1)
-            .with_payload(PayloadIncludeSelector { fields: MIRRORED_BY_PYTHON.map(str::to_owned).to_vec() })
-            .with_vectors(false);
-        let found = self.qdrant.scroll(one).await?.result.into_iter().next();
-        Ok(found.map(|point| point.payload.into_iter().map(|(key, value)| (key, Value::from(value))).collect()).unwrap_or_default())
-    }
-
     async fn raise_version(&self, scope: &str) {
         let floor = self.version_floors.lock().map(|floors| floors.get(scope).copied().unwrap_or(0) + 1).unwrap_or(1);
         let raised: Result<i64, redis::RedisError> = async {
@@ -524,8 +529,37 @@ fn stored_doc_class(class: &str) -> &str {
     DOC_CLASSES_STORED_UNDER_OLD_NAMES.iter().find(|(current, _)| *current == class).map_or(class, |(_, stored)| stored)
 }
 
+fn said_as<T: Serialize>(value: &T) -> Option<String> {
+    match serde_json::to_value(value) {
+        Ok(Value::String(said)) => Some(said),
+        _ => None,
+    }
+}
+
+fn is_type_tag(tag: &str) -> bool {
+    serde_json::from_value::<TypeTag>(json!(tag)).is_ok()
+}
+
+fn tags(facts: &Facts, learned: Option<&Learned>) -> Option<Vec<String>> {
+    let understood = learned.and_then(|learned| learned.document.as_ref()).map(|understood| &understood.facts);
+    let read = understood.map(|facts| {
+        let mut tags: Vec<String> = said_as(&facts.tag).into_iter().chain(facts.disciplines.iter().filter_map(said_as)).collect();
+        tags.truncate(MOST_TAGS);
+        tags
+    });
+    let tags = facts.tags.clone().or(read);
+    let Some(chosen) = facts.type_tag.as_deref().filter(|chosen| is_type_tag(chosen)) else { return tags };
+    let others = tags.unwrap_or_default().into_iter().filter(|tag| !is_type_tag(tag) && tag != chosen);
+    Some(std::iter::once(chosen.to_owned()).chain(others).take(MOST_TAGS).collect())
+}
+
+fn written(fields: Map<String, Value>) -> Map<String, Value> {
+    fields.into_iter().filter(|(_, value)| !value.is_null()).collect()
+}
+
 fn document_fields(entry: Entry<'_>, now: i64) -> Map<String, Value> {
     let (scope, facts) = (entry.scope.as_str(), entry.facts);
+    let understood = entry.learned.and_then(|learned| learned.document.as_ref()).map(|understood| &understood.facts);
     let doc_class = facts.doc_class.as_deref().map(stored_doc_class);
     let hidden_until_released = Collection::of(scope) == Collection::Corpus && facts.country.is_none();
     let authorship = facts.written_by_agent.as_ref();
@@ -553,9 +587,13 @@ fn document_fields(entry: Entry<'_>, now: i64) -> Map<String, Value> {
         "approved_at": authorship.and_then(|agent| said(&agent.approved_at)),
         "producer": authorship.and_then(|agent| said(&agent.producer)),
         "source_format": facts.filed_mail.then_some(MAIL),
+        "tags": tags(facts, entry.learned),
+        "topics": facts.topics.clone().or_else(|| understood.map(|understood| understood.topics.clone())),
+        "document_type": understood.and_then(|understood| said_as(&understood.document_type)),
+        "superseded": facts.superseded,
     });
     match fields {
-        Value::Object(fields) => fields.into_iter().filter(|(_, value)| !value.is_null()).collect(),
+        Value::Object(fields) => fields,
         _ => Map::new(),
     }
 }

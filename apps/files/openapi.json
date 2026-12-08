@@ -1373,6 +1373,37 @@
             ],
             "default": null
           },
+          "superseded": {
+            "type": "boolean",
+            "default": false
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "topics": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "type_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
           "written_by_agent": {
             "oneOf": [
               {
@@ -2128,8 +2159,7 @@
           "over_limit",
           "too_large",
           "upload_broke_off",
-          "unavailable",
-          "not_built"
+          "unavailable"
         ]
       },
       "Refused": {
@@ -2515,6 +2545,20 @@
                 "type": "string",
                 "enum": [
                   "failed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "forgotten"
                 ]
               }
             }

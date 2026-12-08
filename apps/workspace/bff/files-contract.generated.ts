@@ -23,7 +23,7 @@ export type FilesProjectStatus = z.infer<typeof filesProjectStatusSchema>
 export const filesProjectSchema = z.object({"facts": filesProjectFactsSchema.optional(), "status": filesProjectStatusSchema})
 export type FilesProject = z.infer<typeof filesProjectSchema>
 
-export const filesFactsSchema = z.object({"ai_processing_attested": z.boolean().nullable().optional(), "country": filesCountrySchema.nullable().optional(), "doc_class": z.string().nullable().optional(), "edition": z.string().nullable().optional(), "filed_mail": z.boolean().optional(), "licence": filesLicenceSchema.nullable().optional(), "project": filesProjectSchema.nullable().optional(), "quote_limit": z.number().int().nullable().optional(), "released": z.boolean().nullable().optional(), "written_by_agent": filesAgentAuthorshipSchema.nullable().optional()})
+export const filesFactsSchema = z.object({"ai_processing_attested": z.boolean().nullable().optional(), "country": filesCountrySchema.nullable().optional(), "doc_class": z.string().nullable().optional(), "edition": z.string().nullable().optional(), "filed_mail": z.boolean().optional(), "licence": filesLicenceSchema.nullable().optional(), "project": filesProjectSchema.nullable().optional(), "quote_limit": z.number().int().nullable().optional(), "released": z.boolean().nullable().optional(), "superseded": z.boolean().optional(), "tags": z.array(z.string()).nullable().optional(), "topics": z.array(z.string()).nullable().optional(), "type_tag": z.string().nullable().optional(), "written_by_agent": filesAgentAuthorshipSchema.nullable().optional()})
 export type FilesFacts = z.infer<typeof filesFactsSchema>
 
 export const filesPrioritySchema = z.enum(["normal", "bulk"])
@@ -140,7 +140,7 @@ export type FilesVerdict = z.infer<typeof filesVerdictSchema>
 export const filesWaitingSchema = z.enum(["store_unreachable", "index_unreachable", "provider_busy", "provider_refused_payment", "converter_unreachable"])
 export type FilesWaiting = z.infer<typeof filesWaitingSchema>
 
-export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"reason": filesFailureSchema, "state": z.literal("failed")})])
+export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"reason": filesFailureSchema, "state": z.literal("failed")}), z.object({"state": z.literal("forgotten")})])
 export type FilesState = z.infer<typeof filesStateSchema>
 
 export const filesDocumentSchema = filesDeclaredSchema.and(filesStateSchema).and(z.object({"changed": z.string(), "id": filesDocumentIdSchema, "revision": z.number().int(), "searchable_passages": z.number().int()}))
@@ -221,7 +221,7 @@ export type FilesPageText = z.infer<typeof filesPageTextSchema>
 export const filesPagesSchema = z.object({"pages": z.array(filesPageTextSchema)})
 export type FilesPages = z.infer<typeof filesPagesSchema>
 
-export const filesRefusalCodeSchema = z.enum(["not_allowed", "bad_request", "no_such_file", "no_such_document", "no_such_form", "already_stored", "id_in_use", "over_limit", "too_large", "upload_broke_off", "unavailable", "not_built"])
+export const filesRefusalCodeSchema = z.enum(["not_allowed", "bad_request", "no_such_file", "no_such_document", "no_such_form", "already_stored", "id_in_use", "over_limit", "too_large", "upload_broke_off", "unavailable"])
 export type FilesRefusalCode = z.infer<typeof filesRefusalCodeSchema>
 
 export const filesRefusedSchema = z.object({"error": filesRefusalCodeSchema, "file": filesFileSchema.nullable().optional(), "limit": z.number().int().nullable().optional(), "message": z.string(), "used": z.number().int().nullable().optional()})

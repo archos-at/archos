@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::process::{Child, Command};
+use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
 
 mod stand_in;
@@ -36,6 +37,7 @@ const DENSE_SIZE: usize = 3072;
 const LOOK: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(30);
 const A_CONVERSION_TAKES: Duration = Duration::from_millis(400);
+static ONE_INDEX_AT_A_TIME: Turn<()> = Turn::const_new(());
 const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const PAGES: [(&str, usize); 3] = [
     ("1 Baubeschreibung\nDas Gebaeude hat drei Geschosse und einen Keller.", 0),
@@ -446,6 +448,7 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
 
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key_only_in_memory() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
     let world = World::open().await?;
     let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
     forget_collections(&qdrant).await?;
@@ -527,6 +530,37 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     assert!(!written.contains(OFFICE_KEY), "the office's key is in no log, table, object, index entry, booking or told change");
     assert!(world.outside.keys_asked.load(Ordering::SeqCst) >= 2, "the key is pulled when a read starts");
 
+    forget_collections(&qdrant).await?;
+    world.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_forms() -> Fallible<()> {
+    let _turn = ONE_INDEX_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let qdrant = Qdrant::from_url(&setting("FILES_INDEX_QDRANT_URL")?).skip_compatibility_check().build()?;
+    forget_collections(&qdrant).await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let kinds = [
+        ("Bericht.docx", DOCX, b"PK\x03\x04 a word file".to_vec(), "Bericht Seite zwei"),
+        ("Lageplan.dxf", "application/dxf", b"0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n".to_vec(), "Lageplan"),
+    ];
+    for (name, media, bytes, said) in kinds {
+        let (file, document) = (Uuid::new_v4(), Uuid::new_v4());
+        world.upload(ORG, file, media, bytes).await?;
+        let declared = json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } } });
+        world.ask(Method::PUT, &format!("/v1/documents/{document}")).json(&declared).send().await?.error_for_status()?;
+        let found = world.settled(ORG, document, "searchable").await?;
+        let passages = found.get("passages").and_then(Value::as_u64).unwrap_or(0);
+        assert!(passages > 0, "{name}: {found}");
+        let shown = Filter::must([Condition::matches("document_id", document.to_string())]);
+        let points = qdrant.scroll(ScrollPointsBuilder::new(Collection::Office.alias()).filter(shown).limit(100).with_payload(true)).await?;
+        assert_eq!(points.result.len() as u64, passages, "{name}");
+        let texts: Vec<String> = points.result.iter().filter_map(|point| point.payload.get("text").and_then(|text| text.as_str()).cloned()).collect();
+        assert!(texts.iter().any(|text| text.contains(said)), "{name} is found by what its PDF form says: {texts:?}");
+    }
+    assert_eq!(world.outside.converted.load(Ordering::SeqCst), 1, "the Word file went through the Office converter");
+    assert!(world.outside.drawings.load(Ordering::SeqCst) >= 1, "the DXF went through the drawing converter");
     forget_collections(&qdrant).await?;
     world.close().await
 }

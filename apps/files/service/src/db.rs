@@ -1,4 +1,4 @@
-use crate::domain::{Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Home, HomeUsage, Org, Outcome, PageText};
+use crate::domain::{Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Forgotten, Home, HomeUsage, Org, Outcome, PageText};
 use crate::spend::{Spending, Spent};
 use crate::understanding::PageRead;
 use sqlx::postgres::PgPoolOptions;
@@ -253,9 +253,14 @@ impl Db {
         if stored.is_none() {
             return Ok(Declared::NoSuchFile);
         }
+        let earlier: Option<i64> = sqlx::query_scalar("DELETE FROM files.forgotten WHERE id = $1 AND org = $2 RETURNING revision")
+            .bind(new.id)
+            .bind(&new.org)
+            .fetch_optional(&mut *change)
+            .await?;
         sqlx::query(
-            "INSERT INTO files.document AS d (id, org, file, scope, name, folder, wanted, round, reading, bulk)
-             SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+            "INSERT INTO files.document AS d (id, org, file, scope, name, folder, wanted, round, reading, bulk, revision)
+             SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
              WHERE EXISTS (SELECT FROM files.file WHERE id = $3 AND org = $2 AND NOT gone)
              ON CONFLICT (id) DO UPDATE SET file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
@@ -275,6 +280,7 @@ impl Db {
         .bind(new.round)
         .bind(Json(&new.reading))
         .bind(new.reading.priority == crate::api::Priority::Bulk)
+        .bind(earlier.map_or(1, |revision| revision + 1))
         .execute(&mut *change)
         .await?;
         change.commit().await?;
@@ -447,8 +453,21 @@ impl Db {
     }
 
     async fn drop_or_release(&self, document: &Document) -> Result<bool, DbError> {
-        let dropped =
-            sqlx::query("DELETE FROM files.document WHERE id = $1 AND claim = $2 AND gone").bind(document.id).bind(document.claim).execute(&self.pool).await?;
+        let dropped = sqlx::query(
+            "WITH dropped AS (
+                 DELETE FROM files.document WHERE id = $1 AND claim = $2 AND gone
+                 RETURNING id, org, file, scope, name, folder, wanted, round, reading, revision
+             )
+             INSERT INTO files.forgotten (id, org, file, scope, name, folder, wanted, round, reading, revision)
+             SELECT id, org, file, scope, name, folder, wanted, round, reading, revision + 1 FROM dropped
+             ON CONFLICT (id) DO UPDATE SET org = EXCLUDED.org, file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
+                 folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
+                 revision = EXCLUDED.revision, changed = now()",
+        )
+        .bind(document.id)
+        .bind(document.claim)
+        .execute(&self.pool)
+        .await?;
         if dropped.rows_affected() > 0 {
             return Ok(true);
         }
@@ -465,6 +484,26 @@ impl Db {
             "FROM files.document d JOIN files.file f ON f.id = d.file WHERE d.told < d.revision AND NOT d.gone ORDER BY d.changed LIMIT $1"
         ));
         Ok(untold.bind(most).fetch_all(&self.pool).await?)
+    }
+
+    pub async fn forgotten(&self, most: i64) -> Result<Vec<Forgotten>, DbError> {
+        let forgotten = sqlx::query_as::<_, Forgotten>(
+            "SELECT id, file, scope, name, folder, wanted, round, reading, revision, changed FROM files.forgotten ORDER BY changed LIMIT $1",
+        );
+        Ok(forgotten.bind(most).fetch_all(&self.pool).await?)
+    }
+
+    pub async fn told_forgotten(&self, told: &[(DocumentId, i64)]) -> Result<(), DbError> {
+        let (ids, revisions): (Vec<DocumentId>, Vec<i64>) = told.iter().copied().unzip();
+        sqlx::query(
+            "DELETE FROM files.forgotten f USING unnest($1::uuid[], $2::bigint[]) AS t (id, revision)
+             WHERE f.id = t.id AND f.revision <= t.revision",
+        )
+        .bind(ids)
+        .bind(revisions)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn told(&self, told: &[(DocumentId, i64)]) -> Result<(), DbError> {

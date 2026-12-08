@@ -116,7 +116,17 @@ struct Filed {
 
 impl Filed {
     fn entry<'a>(&'a self, facts: &'a Facts) -> Entry<'a> {
-        Entry { id: self.id, org: &self.org, scope: &self.scope, name: &self.name, folder: &self.folder, size: 4711, sha256: &self.sha256, facts }
+        Entry {
+            id: self.id,
+            org: &self.org,
+            scope: &self.scope,
+            name: &self.name,
+            folder: &self.folder,
+            size: 4711,
+            sha256: &self.sha256,
+            facts,
+            learned: None,
+        }
     }
 }
 
@@ -344,9 +354,9 @@ async fn index_replace_keeps_unchanged_passages_and_removes_older_ones() -> Fall
     world.write(&file, &Facts::default(), &first).await?;
     world.write(&untouched, &Facts::default(), &first).await?;
     let before = world.written(&file).await?;
-    let mirrored = Filter::must([Condition::matches("document_id", file.id.0.to_string())]);
-    let facts_of_the_python_mirror = qdrant_client::Payload::try_from(json!({ "tags": ["brandschutz"], "superseded": true, "topics": ["flure"] }))?;
-    world.qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Office.alias(), facts_of_the_python_mirror).points_selector(mirrored).wait(true)).await?;
+    let elsewhere = Filter::must([Condition::matches("document_id", file.id.0.to_string())]);
+    let written_by_another = qdrant_client::Payload::try_from(json!({ "tags": ["brandschutz"], "superseded": true, "topics": ["flure"] }))?;
+    world.qdrant.set_payload(SetPayloadPointsBuilder::new(Collection::Office.alias(), written_by_another).points_selector(elsewhere).wait(true)).await?;
 
     let mut second = first.clone();
     second.truncate(2);
@@ -360,8 +370,8 @@ async fn index_replace_keeps_unchanged_passages_and_removes_older_ones() -> Fall
     assert_ne!(at(&after, 1)?.id, at(&before, 1)?.id);
     assert_eq!(read(&at(&after, 1)?.payload, "text"), &json!("Der zweite Rettungsweg fuehrt ueber ein Fenster."));
     for point in &after {
-        assert_eq!((read(&point.payload, "tags"), read(&point.payload, "superseded")), (&json!(["brandschutz"]), &json!(true)));
-        assert_eq!(point.payload.get("topics"), None);
+        assert_eq!(read(&point.payload, "superseded"), &json!(false), "only the declaration says whether a document is superseded");
+        assert_eq!((point.payload.get("tags"), point.payload.get("topics")), (None, None), "nothing another writer set survives a read");
     }
     assert_eq!(world.written(&untouched).await?.len(), first.len());
     assert!(world.version(file.scope.as_str()).await? > version);
@@ -417,6 +427,34 @@ async fn index_marks_law_and_licence_as_the_readers_filter_them() -> Fallible<()
         assert_eq!(&payload[field], value, "{field}");
     }
     assert_eq!(payload.get("producer"), None);
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_a_declaration_alone_rewrites_what_a_person_decided() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = a_file(&scope("proj_"), "Baubeschreibung.pdf", "")?;
+    let passages = passages_of(&["Nach OENORM B 1800, siehe Plan A-101 und lt. Brandschutzkonzept."])?;
+    let decided: Facts = serde_json::from_value(json!({
+        "licence": "licensed", "tags": ["Brandschutz", "Schnitt"], "type_tag": "Grundriss", "topics": ["Fluchtweg"], "superseded": true,
+    }))?;
+    world.write(&file, &decided, &passages).await?;
+    let payload = at(&world.written(&file).await?, 0)?.payload.clone();
+    let expected = json!({
+        "references": ["norm:önorm b 1800", "plan:a-101", "document:fire_safety_concept"], "tags": ["Grundriss", "Brandschutz"],
+        "topics": ["Fluchtweg"], "superseded": true, "licence_class": "licensed",
+    });
+    for (field, value) in expected.as_object().into_iter().flatten() {
+        assert_eq!(read(&payload, field), value, "{field}");
+    }
+
+    world.index.place(file.entry(&Facts::default())).await?;
+    let placed = at(&world.written(&file).await?, 0)?.payload.clone();
+    assert_eq!(read(&placed, "superseded"), &json!(false));
+    for cleared in ["tags", "topics", "licence_class"] {
+        assert_eq!(placed.get(cleared), None, "a declaration that no longer says {cleared} clears it");
+    }
+    assert_eq!(read(&placed, "references"), &expected["references"], "a declaration leaves what was read");
     Ok(())
 }
 
