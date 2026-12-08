@@ -258,7 +258,13 @@ async fn file(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>)
         (status = "default", body = Refused),
     )
 )]
-async fn bytes(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>, Query(wanted): Query<InForm>, headers: HeaderMap) -> Result<Response, Refusal> {
+async fn bytes(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path(id): Path<Uuid>,
+    Query(wanted): Query<InForm>,
+    headers: HeaderMap,
+) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
     let (key, media) = form_of(&app, &file, wanted.form).await?;
     let size = if key == file.key { file.size as u64 } else { app.store.size(&key).await?.ok_or(FormError::NoSuchForm)? };
@@ -318,7 +324,12 @@ async fn pages(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/pages/{number}/picture", params(("id" = Uuid, Path), ("number" = i32, Path), PictureWanted), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
-async fn picture(State(app): State<Arc<App>>, caller: Caller, Path((id, number)): Path<(Uuid, i32)>, Query(wanted): Query<PictureWanted>) -> Result<Response, Refusal> {
+async fn picture(
+    State(app): State<Arc<App>>,
+    caller: Caller,
+    Path((id, number)): Path<(Uuid, i32)>,
+    Query(wanted): Query<PictureWanted>,
+) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
     let number = u32::try_from(number).ok().filter(|number| *number > 0).ok_or(PictureError::NoSuchPage(0))?;
     let drawn = picture::page(&app.forms, &app.db, &app.store, Original::from(&file), number, wanted.long_side).await?;
@@ -359,7 +370,8 @@ async fn zip(State(app): State<Arc<App>>, caller: Caller, Json(wanted): Json<Zip
         let parts_fit = path.split('/').all(|part| !part.is_empty() && part != "." && part != "..");
         path.len() <= LONGEST_PATH && parts_fit && !path.contains('\\') && !path.chars().any(char::is_control)
     };
-    if wanted.entries.is_empty() || wanted.entries.len() > PACKED_AT_ONCE || !wanted.entries.iter().all(|entry| fits(&entry.path) && paths.insert(&entry.path)) {
+    if wanted.entries.is_empty() || wanted.entries.len() > PACKED_AT_ONCE || !wanted.entries.iter().all(|entry| fits(&entry.path) && paths.insert(&entry.path))
+    {
         return Err(Refusal::BadEntries);
     }
     let ids: Vec<FileId> = wanted.entries.iter().map(|entry| entry.file).collect::<HashSet<_>>().into_iter().collect();

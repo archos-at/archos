@@ -189,7 +189,8 @@ impl Booker {
         }
         let mut first_refusal = None;
         for ((org, document), spent) in reads {
-            let batch = Batch { organization_id: org, job_id: document.to_string(), activity: ACTIVITY, events: spent.iter().map(|one| Event::from(*one)).collect() };
+            let batch =
+                Batch { organization_id: org, job_id: document.to_string(), activity: ACTIVITY, events: spent.iter().map(|one| Event::from(*one)).collect() };
             let answer = http.post(self.route.clone()).header(TOKEN, &self.token).timeout(ANSWER_WITHIN).json(&batch).send().await;
             match answer.and_then(|answer| if never_taken(answer.status()) { Ok(answer) } else { answer.error_for_status() }) {
                 Ok(answer) => {

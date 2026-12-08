@@ -179,7 +179,10 @@ async fn credential(State(outside): State<Outside>, headers: HeaderMap, query: a
     }
     let base = headers.get("host").and_then(|host| host.to_str().ok()).map(|host| format!("http://{host}/office/v1")).unwrap_or_default();
     if query.0.as_deref() == Some(&format!("organizationId={OWN_KEY_ORG}")) {
-        return (Answered::OK, Json(json!({ "credential": { "id": "cred_1", "provider": "custom", "baseUrl": base, "apiKey": OFFICE_KEY, "keyFingerprint": "abcd" } })));
+        return (
+            Answered::OK,
+            Json(json!({ "credential": { "id": "cred_1", "provider": "custom", "baseUrl": base, "apiKey": OFFICE_KEY, "keyFingerprint": "abcd" } })),
+        );
     }
     (Answered::OK, Json(json!({ "credential": null })))
 }
@@ -404,9 +407,14 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     let loose = world.ask(Method::POST, "/v1/pdf?name=Entwurf.docx").header("content-type", DOCX).body(b"PK\x03\x04 a draft".to_vec()).send().await?;
     assert_eq!(loose.status(), StatusCode::OK);
     assert_eq!(loose.bytes().await?, Bytes::from(converted()));
-    assert_eq!((world.outside.converted.load(Ordering::SeqCst), world.objects().await?.len()), (2, objects_before), "loose bytes are converted, nothing is kept");
+    assert_eq!(
+        (world.outside.converted.load(Ordering::SeqCst), world.objects().await?.len()),
+        (2, objects_before),
+        "loose bytes are converted, nothing is kept"
+    );
 
-    let wanted = json!({ "entries": [{ "file": pdf, "path": "Pläne/EG.pdf" }, { "file": docx, "path": "Text/Bericht.docx" }, { "file": pdf, "path": "Kopie/EG.pdf" }] });
+    let wanted =
+        json!({ "entries": [{ "file": pdf, "path": "Pläne/EG.pdf" }, { "file": docx, "path": "Text/Bericht.docx" }, { "file": pdf, "path": "Kopie/EG.pdf" }] });
     let packed = world.ask(Method::POST, "/v1/zip").json(&wanted).send().await?.error_for_status()?;
     assert_eq!(packed.headers().get("content-type").and_then(|value| value.to_str().ok()), Some("application/zip"));
     let mut archive = zip::ZipArchive::new(Cursor::new(packed.bytes().await?.to_vec()))?;
@@ -426,7 +434,9 @@ async fn flow_delivery_hands_out_ranges_links_pdf_forms_pictures_and_zips() -> F
     assert_eq!(held, expected, "a ZIP holds the named files under the named paths");
     let foreign = Uuid::new_v4();
     world.upload(OTHER_ORG, foreign, "application/pdf", bytes.clone()).await?;
-    let (status, error) = world.refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "a.pdf" }, { "file": foreign, "path": "b.pdf" }] }))).await?;
+    let (status, error) = world
+        .refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "a.pdf" }, { "file": foreign, "path": "b.pdf" }] })))
+        .await?;
     assert_eq!((status, error.as_str()), (StatusCode::NOT_FOUND, "no_such_file"), "a ZIP holds only files of the calling organisation");
     let (status, error) = world.refusal(world.ask(Method::POST, "/v1/zip").json(&json!({ "entries": [{ "file": pdf, "path": "../a.pdf" }] }))).await?;
     assert_eq!((status, error.as_str()), (StatusCode::BAD_REQUEST, "bad_request"));
@@ -472,7 +482,9 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
         assert_eq!((first.get("jobId"), first.get("activity")), (Some(&json!(document.to_string())), Some(&json!("ingest"))));
         assert_eq!(first.pointer("/event/isByok"), Some(&json!(false)));
     }
-    world.until("nothing is left to book", async || Ok(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM files.spent").fetch_one(&world.database).await? == 0)).await?;
+    world
+        .until("nothing is left to book", async || Ok(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM files.spent").fetch_one(&world.database).await? == 0))
+        .await?;
 
     let before = world.outside.asked().len();
     let (own_file, own_document) = (Uuid::new_v4(), Uuid::new_v4());
@@ -494,7 +506,10 @@ async fn flow_delivery_a_read_books_each_model_call_once_and_uses_the_office_key
     }
 
     let mut written = std::fs::read_to_string(&world.log)?;
-    for table in sqlx::query_scalar::<_, String>("SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'files'").fetch_all(&world.database).await? {
+    for table in sqlx::query_scalar::<_, String>("SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'files'")
+        .fetch_all(&world.database)
+        .await?
+    {
         let rows: Option<String> =
             sqlx::query_scalar(AssertSqlSafe(format!("SELECT string_agg(t::text, ' ') FROM files.\"{table}\" t"))).fetch_one(&world.database).await?;
         written.push_str(&rows.unwrap_or_default());

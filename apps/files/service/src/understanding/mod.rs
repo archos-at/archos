@@ -20,7 +20,8 @@ use tokio::sync::Semaphore;
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 use utoipa::ToSchema;
 
-pub(crate) static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
+pub(crate) static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> =
+    LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
