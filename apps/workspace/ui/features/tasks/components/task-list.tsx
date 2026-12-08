@@ -24,6 +24,7 @@ import {
   type TaskRunView,
 } from '../lib/task-view'
 import { TaskCard } from './task-card'
+import { TaskRunRow } from './task-run-row'
 
 export interface TaskListProps {
   projectId: string
@@ -34,6 +35,7 @@ export interface TaskListProps {
   onFilterChange: (filter: TaskFilter) => void
   onSelectTask: (task: TaskRunView) => void
   onRetry?: () => void
+  embedded?: boolean
 }
 
 export function TaskList({
@@ -45,9 +47,11 @@ export function TaskList({
   onFilterChange,
   onSelectTask,
   onRetry,
+  embedded = false,
 }: TaskListProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const counts = filterCounts(tasks)
+  const column = embedded ? '' : SECTION_READING_COLUMN
   const visible = tasks.filter((task) => matchesFilter(task, filter))
   const groups = groupByRecency(visible)
   const swapRef = useRef<HTMLDivElement>(null)
@@ -58,7 +62,7 @@ export function TaskList({
 
   if (loading) {
     return (
-      <div className={cn(SECTION_READING_COLUMN, 'py-4 md:py-6')} data-testid="task-list-loading">
+      <div className={cn(column, embedded ? '' : 'py-4 md:py-6')} data-testid="task-list-loading">
         <div className="flex flex-col gap-3" aria-hidden="true">
           {[0, 1, 2, 3].map((row) => (
             <div key={row} className="bg-muted/50 rounded-lg border p-3">
@@ -74,7 +78,7 @@ export function TaskList({
 
   if (failed) {
     return (
-      <div className={cn(SECTION_READING_COLUMN, 'py-4 md:py-6')}>
+      <div className={cn(column, embedded ? '' : 'py-4 md:py-6')}>
         <EmptyState
           icon={CircleDashed}
           tone="destructive"
@@ -93,7 +97,7 @@ export function TaskList({
   }
 
   return (
-    <div className={cn(SECTION_READING_COLUMN, 'pb-4 pt-3 md:py-6')} data-testid="task-list">
+    <div className={cn(column, embedded ? '' : 'pb-4 pt-3 md:py-6')} data-testid="task-list">
       {/* Counts on the chips, not only in the list: the number is the point of
           `unreviewed`, and a filter a reader has to click to discover is empty
           costs them a click to learn nothing. A zero count still renders — an
@@ -118,10 +122,12 @@ export function TaskList({
             className="shrink-0"
           >
             {t(`filters.${option}`)}
-            <CountPill
-              tone={option === 'unreviewed' && counts.unreviewed > 0 ? 'attention' : 'muted'}
-              count={counts[option]}
-            />
+            {(!embedded || counts[option] > 0) && (
+              <CountPill
+                tone={option === 'unreviewed' && counts.unreviewed > 0 ? 'attention' : 'muted'}
+                count={counts[option]}
+              />
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -158,6 +164,13 @@ export function TaskList({
                   <SectionLabel as="h2" className="mb-2">
                     {t(`buckets.${group.bucket}`)}
                   </SectionLabel>
+                  {embedded ? (
+                    <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="task-rows">
+                      {group.tasks.map((task) => (
+                        <TaskRunRow key={task.id} task={task} onSelect={onSelectTask} />
+                      ))}
+                    </ul>
+                  ) : (
                   <div className="flex flex-col gap-3">
                     {group.tasks.map((task) => (
                       <motion.div
@@ -171,6 +184,7 @@ export function TaskList({
                       </motion.div>
                     ))}
                   </div>
+                  )}
                 </motion.section>
               ))}
             </div>

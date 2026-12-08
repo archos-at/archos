@@ -76,6 +76,8 @@ export const tasks = {
     neverRun: 'not run yet',
     rerun: 'Run again: {name}',
     recentRuns: 'Recent runs',
+    allRuns: 'All runs',
+    allRunsHint: 'Every run, requests from the chat too',
     pick: 'Choose a task to see its basis and its runs.',
   },
   pane: {

@@ -171,6 +171,12 @@ async function settle(): Promise<void> {
   })
 }
 
+async function openAllRuns(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('task-board-runs'))
+  })
+}
+
 function renderPanel(props: Partial<React.ComponentProps<typeof TasksPanel>> = {}) {
   const utils = render(
     <TasksPanel projectId="proj-1" canManageJobs {...props} />
@@ -182,6 +188,7 @@ describe('loading the lists', () => {
   test('a quiet poll that fails keeps the lists the reader already has', async () => {
     renderPanel()
     await settle()
+    await openAllRuns()
     failNext = true
     failJobsNext = true
     await act(async () => {
@@ -198,16 +205,39 @@ describe('loading the lists', () => {
     failNext = true
     renderPanel()
     await settle()
+    await openAllRuns()
     expect(screen.getByText('The task list could not be loaded')).toBeInTheDocument()
   })
 })
 
 describe('the views', () => {
-  test('the list is the default view', async () => {
+  test('the list is the default view, with the first pinned task open beside it and no feed', async () => {
+    jobs = [
+      jobFixture({ id: 'job-1', name: 'Wochenbericht' }),
+      jobFixture({ id: 'job-2', name: 'Raumliste abgleichen', pinnedAt: new Date().toISOString() }),
+    ]
+    renderPanel()
+    await settle()
+    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
+    expect(within(screen.getByTestId('task-pane')).getByText('Raumliste abgleichen')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-list')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('schedule-timetable')).not.toBeInTheDocument()
+  })
+
+  test('every run, chat requests included, is one entry of the list away, as quiet rows', async () => {
+    renderPanel()
+    await settle()
+    await openAllRuns()
+    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-card')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('task-row')).toHaveLength(1)
+  })
+
+  test('without any task the runs are shown at once', async () => {
+    jobs = []
     renderPanel()
     await settle()
     expect(screen.getByTestId('task-list')).toBeInTheDocument()
-    expect(screen.queryByTestId('schedule-timetable')).not.toBeInTheDocument()
   })
 
   test('the toggle switches to the timetable and writes `?view=`', async () => {
@@ -237,11 +267,12 @@ describe('the run drawer and its deep link', () => {
     expect(within(detail).getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
   })
 
-  test('opening a card puts it on the URL, so the view is shareable', async () => {
+  test('opening a run puts it on the URL, so the view is shareable', async () => {
     renderPanel()
     await settle()
+    await openAllRuns()
     await act(async () => {
-      fireEvent.click(screen.getByTestId('task-card'))
+      fireEvent.click(screen.getByTestId('task-row'))
     })
     expect(new URL(window.location.href).searchParams.get('task')).toBe('task-1')
   })
@@ -341,7 +372,7 @@ describe('creating a task', () => {
     await user.click(screen.getByTestId('tasks-new'))
     await user.click(screen.getByTestId('wizard-cancelled'))
     expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
-    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board-split')).toBeInTheDocument()
   })
 })
 

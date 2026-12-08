@@ -3,18 +3,19 @@
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ChevronRight, RotateCcw } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { AlertTriangle, ChevronRight, RotateCcw, XCircle } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { formatAbsoluteTime, formatDate, formatShortDay, localCalendarDay } from '@/lib/format'
-import { RUN_STATUS_VARIANT } from '@/lib/tasks/run-display'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 import type { TaskRunView } from '@/lib/tasks/task-wire'
+import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { listJobRuns } from '@/adapters/api/jobs-client'
 import { taskThreadHref } from '../lib/task-view'
 import { groundingChange, latestVersionDate, newerSinceRun, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
@@ -80,7 +81,7 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
   if (runs.length === 0) return <p className="text-meta text-muted-foreground">{t('runs.empty')}</p>
 
   return (
-    <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
+    <ul className="@container/runs bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="run-ledger">
       {runs.map((run, index) => (
         <RunRow
           key={run.id}
@@ -120,22 +121,56 @@ function RunRow({
   const pinnedDay = grounding?.pinnedFrom ? formatShortDay(localCalendarDay(new Date(grounding.pinnedFrom.runAt)), locale) : null
 
   return (
-    <li className="border-hairline group border-b last:border-b-0" data-testid="run-ledger-row">
-      <div className="flex min-h-10 items-center gap-x-4 px-3 pt-2 text-sm">
+    <li
+      className={cn('border-hairline group border-b last:border-b-0', open && 'bg-desk')}
+      data-testid="run-ledger-row"
+      data-status={run.status}
+    >
+      <div className="flex h-14 items-center gap-4 px-3 text-sm">
         {link ? (
-          <Link href={link} className="w-32 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
+          <Link href={link} className="w-28 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
             <time dateTime={run.createdAt}>{when}</time>
           </Link>
         ) : (
-          <time dateTime={run.createdAt} className="w-32 shrink-0 tabular-nums">
+          <time dateTime={run.createdAt} className="w-28 shrink-0 tabular-nums">
             {when}
           </time>
         )}
-        <span className="text-meta text-muted-foreground min-w-0 flex-1 truncate">{run.requesterName ?? ''}</span>
-        <Badge variant={RUN_STATUS_VARIANT[run.status]} className="shrink-0">
-          {t(`status.${run.status}`)}
-        </Badge>
-        <span className="text-meta text-muted-foreground w-32 shrink-0 truncate" data-testid="run-ledger-change">
+        <span className="text-meta text-muted-foreground hidden @2xl/runs:block w-24 shrink-0 truncate">
+          {run.requesterName ?? ''}
+        </span>
+        <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-2" data-testid="run-ledger-basis">
+          {grounding && grounding.documents.length > 0 ? (
+            <button
+              type="button"
+              className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
+              aria-expanded={open}
+              aria-label={t('runs.filesLabel', { when })}
+              onClick={() => setOpen((value) => !value)}
+              data-testid="run-ledger-files-toggle"
+            >
+              <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+              <span className="truncate" title={basisLine(t, grounding, locale)}>{basisLine(t, grounding, locale)}</span>
+            </button>
+          ) : (
+            <span className="truncate">{basisLine(t, grounding, locale)}</span>
+          )}
+          {pinnedDay && (
+            <span
+              className="bg-desk text-meta text-muted-foreground inline-flex h-5 shrink-0 items-center rounded-full px-2"
+              title={t('runs.pinnedTitle', { date: pinnedDay })}
+              data-testid="run-ledger-pinned"
+            >
+              {t('runs.pinned', { date: pinnedDay })}
+            </span>
+          )}
+        </span>
+        <RunVerdict status={run.status} />
+        <span
+          className="text-meta text-muted-foreground hidden @lg/runs:block w-44 shrink-0 truncate"
+          title={changeLine(t, change, run.grounding ?? null)}
+          data-testid="run-ledger-change"
+        >
           {changeLine(t, change, run.grounding ?? null)}
         </span>
         <span className="flex w-28 shrink-0 items-center justify-end">
@@ -144,7 +179,10 @@ function RunRow({
               type="button"
               size="sm"
               variant="secondary"
-              className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+              className={cn(
+                'focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
+                open ? 'opacity-100' : 'opacity-0',
+              )}
               aria-label={t('runs.repeatLabel', { when })}
               onClick={() => onRepeat(run)}
               data-testid="run-ledger-repeat"
@@ -155,30 +193,8 @@ function RunRow({
           )}
         </span>
       </div>
-      <div className="text-meta text-muted-foreground flex min-w-0 items-center gap-2 px-3 pb-2" data-testid="run-ledger-basis">
-        {grounding && grounding.documents.length > 0 ? (
-          <button
-            type="button"
-            className="hover:text-foreground inline-flex min-w-0 items-center gap-1 text-left"
-            aria-expanded={open}
-            aria-label={t('runs.filesLabel', { when })}
-            onClick={() => setOpen((value) => !value)}
-            data-testid="run-ledger-files-toggle"
-          >
-            <ChevronRight className={`size-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden />
-            <span className="truncate">{basisLine(t, grounding, locale)}</span>
-          </button>
-        ) : (
-          <span className="truncate">{basisLine(t, grounding, locale)}</span>
-        )}
-        {pinnedDay && (
-          <Badge variant="outline" className="shrink-0" title={t('runs.pinnedTitle', { date: pinnedDay })} data-testid="run-ledger-pinned">
-            {t('runs.pinned', { date: pinnedDay })}
-          </Badge>
-        )}
-      </div>
       {open && grounding && (
-        <ul className="text-meta text-muted-foreground flex flex-col gap-1 px-3 pb-3 pl-8" data-testid="run-ledger-files">
+        <ul className="text-meta text-muted-foreground -mt-2 flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @2xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
           {grounding.documents.map((doc) => {
             const moved = newer.find((entry) => entry.documentId === doc.documentId)
             return (
@@ -197,6 +213,34 @@ function RunRow({
         </ul>
       )}
     </li>
+  )
+}
+
+function RunVerdict({ status }: { status: TaskRunStatus }): JSX.Element | null {
+  const t = useTranslations(tasksCopy)
+  if (status === 'succeeded') return null
+  const word = t(`status.${status}`)
+  if (status === 'failed' || status === 'error') {
+    return (
+      <span className="text-meta text-error inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
+        <XCircle className="size-3.5" aria-hidden />
+        {word}
+      </span>
+    )
+  }
+  if (status === 'skipped') {
+    return (
+      <span className="text-meta text-warning inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
+        <AlertTriangle className="size-3.5" aria-hidden />
+        {word}
+      </span>
+    )
+  }
+  return (
+    <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="run-ledger-verdict">
+      {isActiveTaskRunStatus(status) && <Spinner size="sm" aria-hidden />}
+      {word}
+    </span>
   )
 }
 

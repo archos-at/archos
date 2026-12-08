@@ -32,6 +32,7 @@ import { ScheduleTimetable } from '@/features/jobs/components/schedule-timetable
 import { ScheduleWizard } from '@/features/jobs/components/schedule-wizard'
 import { TaskDetail } from './task-detail'
 import { TaskList } from './task-list'
+import { orderTasks } from '../lib/task-order'
 import { type TaskFilter, type TaskRunView } from '../lib/task-view'
 import { type TasksView } from '../lib/tasks-view'
 
@@ -135,6 +136,7 @@ export function TasksPanel({
   const [selectedSchedule, setSelectedSchedule] = useState<string | null>(() =>
     readTaskSelectionFromUrl() ? null : readScheduleSelectionFromUrl(),
   )
+  const [showRuns, setShowRuns] = useState(false)
 
   const firstLoadRef = useRef(true)
   const inFlightRef = useRef(false)
@@ -289,6 +291,12 @@ export function TasksPanel({
   const openScheduleDetail = useCallback((job: Job) => {
     setSelectedSchedule(job.id)
     setSelectedTask(null)
+    setShowRuns(false)
+  }, [])
+
+  const openAllRuns = useCallback(() => {
+    setShowRuns(true)
+    setSelectedSchedule(null)
   }, [])
 
   const closeScheduleDetail = useCallback(() => {
@@ -422,6 +430,39 @@ export function TasksPanel({
 
   const isList = mode === 'list'
   const isTimetableView = view === 'timetable'
+  const boardTask = useMemo(() => {
+    if (resolvedSchedule) return resolvedSchedule
+    if (showRuns || selectedSchedule !== null) return null
+    const { pinned, rest } = orderTasks(jobs)
+    return pinned[0] ?? rest[0] ?? null
+  }, [resolvedSchedule, showRuns, selectedSchedule, jobs])
+  const showFeed = showRuns || (!loading && jobs.length === 0)
+
+  const viewToggle = (
+    <ToggleGroup
+      type="single"
+      value={view}
+      onValueChange={(value) => {
+        if (value === 'list' || value === 'timetable') selectView(value)
+      }}
+      segmented
+      size="sm"
+      aria-label={t('view.label')}
+      data-testid="tasks-view-toggle"
+    >
+      <ToggleGroupItem value="list" aria-label={t('view.list')} title={t('view.list')} data-testid="tasks-view-list">
+        <ListChecks className="size-4" aria-hidden />
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        value="timetable"
+        aria-label={t('view.timetable')}
+        title={t('view.timetable')}
+        data-testid="tasks-view-timetable"
+      >
+        <CalendarRange className="size-4" aria-hidden />
+      </ToggleGroupItem>
+    </ToggleGroup>
+  )
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="tasks-panel">
@@ -472,33 +513,9 @@ export function TasksPanel({
 
       {isList ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {/* Liste and Zeitplan read the same tasks: the toggle is a preference
-              that rides `?view=`, never a destination. */}
-          <div className={cn(SECTION_READING_COLUMN, 'pt-4')}>
-            <ToggleGroup
-              type="single"
-              value={view}
-              onValueChange={(value) => {
-                if (value === 'list' || value === 'timetable') selectView(value)
-              }}
-              segmented
-              size="sm"
-              aria-label={t('view.label')}
-              data-testid="tasks-view-toggle"
-            >
-              <ToggleGroupItem value="list" data-testid="tasks-view-list">
-                <ListChecks className="size-4" aria-hidden />
-                {t('view.list')}
-              </ToggleGroupItem>
-              <ToggleGroupItem value="timetable" data-testid="tasks-view-timetable">
-                <CalendarRange className="size-4" aria-hidden />
-                {t('view.timetable')}
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-
           {isTimetableView ? (
             <div className="usage-viz listing-container p-4 md:px-8 md:py-6">
+              <div className="mb-4 flex justify-end">{viewToggle}</div>
               <ScheduleTimetable
                 schedules={jobs}
                 loading={loading}
@@ -517,36 +534,25 @@ export function TasksPanel({
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-col md:flex-row" data-testid="task-board-split">
+            <div className="flex min-h-0 flex-col md:min-h-full md:flex-row" data-testid="task-board-split">
               <aside className="bg-desk shrink-0 md:w-[26rem] md:self-stretch">
                 <TaskBoardColumn
                   tasks={jobs}
                   lastRunOf={lastRunOf}
                   loading={loading}
-                  selectedId={selectedSchedule}
+                  selectedId={boardTask?.id ?? null}
                   canManage={canManageJobs}
                   onSelect={openScheduleDetail}
                   onRerun={(job) => void rerunFromList(job)}
+                  tools={viewToggle}
+                  runsSelected={showRuns}
+                  onSelectRuns={openAllRuns}
                 />
               </aside>
-              <div className="min-w-0 flex-1 px-4 py-6 md:px-8">
-                {resolvedSchedule ? (
-                  <TaskPane
-                    key={resolvedSchedule.id}
-                    projectId={projectId}
-                    task={resolvedSchedule}
-                    lastRun={lastRunOf(resolvedSchedule.id)}
-                    canManage={canManageJobs}
-                    onChanged={handleJobChanged}
-                    onDeleted={handleJobDeleted}
-                    onEdit={openEdit}
-                    onRan={() => void load(true)}
-                  />
-                ) : (
+              <div className="min-w-0 flex-1 px-4 pb-6 pt-6 md:px-8">
+                {showFeed ? (
                   <>
-                    <SectionLabel as="h2" className="mb-2">
-                      {t('board.recentRuns')}
-                    </SectionLabel>
+                    <h2 className="text-name mb-4 flex h-8 items-center">{t('board.allRuns')}</h2>
                     <TaskList
                       projectId={projectId}
                       tasks={tasks}
@@ -555,6 +561,7 @@ export function TasksPanel({
                       filter={filter}
                       onFilterChange={setFilter}
                       onSelectTask={openTaskDetail}
+                      embedded
                       onRetry={() => {
                         firstLoadRef.current = true
                         setLoading(true)
@@ -562,7 +569,19 @@ export function TasksPanel({
                       }}
                     />
                   </>
-                )}
+                ) : boardTask ? (
+                  <TaskPane
+                    key={boardTask.id}
+                    projectId={projectId}
+                    task={boardTask}
+                    lastRun={lastRunOf(boardTask.id)}
+                    canManage={canManageJobs}
+                    onChanged={handleJobChanged}
+                    onDeleted={handleJobDeleted}
+                    onEdit={openEdit}
+                    onRan={() => void load(true)}
+                  />
+                ) : null}
               </div>
             </div>
           )}
