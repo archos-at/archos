@@ -94,6 +94,16 @@ describe('projectLawFor', () => {
     expect(law.uses).toContainEqual({ workId: 'work:bo-wien', editionId: 'edition:bo-wien-2024', role: 'binding', qualifier: null, designation: 'BO für Wien', editionLabel: 'LGBl. 2024/1', applicability: null, sourceUrl: null })
   })
 
+  it('says the day the law is read on: the filing day it was filed, otherwise today', async () => {
+    loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
+    const today = await projectLawFor('org_at', 'project_wien')
+    expect(today.referenceDate).toEqual({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), basis: 'today' })
+    const placed = { country: { value: 'at' }, federal_state: { value: 'vienna' } }
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { ...placed, 'filed_on@p1': { value: '2024-11-14' } }, assumptions: {}, goals: {}, unknowns: [] } })
+    expect((await projectLawFor('org_at', 'project_wien')).referenceDate).toEqual({ date: '2024-11-14', basis: 'filed_on' })
+    expect(projectLawSchema.parse(today)).toEqual(today)
+  })
+
   it('names binding law uncurated and guidance as information where nobody curated the records (open coverage), as the turn reads them', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('open'), truncated: false })
     const law = await projectLawFor('org_at', 'project_wien')

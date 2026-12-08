@@ -857,6 +857,27 @@ describe('applyIntakeDecisions', () => {
     expect(recordDecisionScore).not.toHaveBeenCalled()
   })
 
+  it('takes back a day a person gave, and marks it unknown when they no longer know it', async () => {
+    const fact = { value: '2024-11-14', confidence: 'confirmed' as const, source: 'user_confirmed' as const, updatedAt: NOW }
+    useProfile({ ...emptyProfile(), facts: { 'filed_on@p1': fact, 'decided_on@p1': { ...fact, value: 'pending' } } })
+
+    await applyIntakeDecisions(SESSION, PROJECT, [
+      { key: 'decided_on@p1', action: 'clear' },
+      { key: 'filed_on@p1', action: 'clear' },
+      { key: 'filed_on@p1', action: 'unknown' },
+    ])
+
+    expect(op('/facts/decided_on@p1')).toEqual({ op: 'remove', path: '/facts/decided_on@p1' })
+    expect(op('/facts/filed_on@p1')).toEqual({ op: 'remove', path: '/facts/filed_on@p1' })
+    expect(op('/unknowns')).toEqual({ op: 'replace', path: '/unknowns', value: ['filed_on@p1'] })
+  })
+
+  it('refuses a filing day that is not a calendar day', async () => {
+    useProfile(emptyProfile())
+    const { results } = await applyIntakeDecisions(SESSION, PROJECT, [{ key: 'filed_on@p1', action: 'answer', value: '14.11.2024' }])
+    expect(results[0]).toMatchObject({ key: 'filed_on@p1', ok: false, reason: expect.stringMatching(/calendar day/) })
+  })
+
   it('reports a decision that cannot apply and still applies the others', async () => {
     const { results } = await applyIntakeDecisions(SESSION, PROJECT, [
       { key: 'building_type@bldg1', action: 'confirm' },

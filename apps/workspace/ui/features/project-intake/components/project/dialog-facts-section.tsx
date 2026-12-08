@@ -19,6 +19,7 @@ import type { ProjectBasics } from '@/lib/projects/participants-client'
 import { createSameAddressClient, type SameAddressClient } from '@/lib/projects/same-address-client'
 import type { ProjectRecordView } from '@/lib/projects/project-record-types'
 import { ADDRESS_KEY, FEDERAL_STATE_KEY, COUNTRY_KEY, DESCRIPTION_KEY, dialogFacts } from './dialog-facts'
+import { ProcedureRows } from './procedure-rows'
 import { FactRow, StepCard } from './step-card'
 
 export interface DialogFactsSectionProps {
@@ -29,6 +30,7 @@ export interface DialogFactsSectionProps {
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
+  onRecordChanged?: () => void
 }
 
 export function factDecisions(
@@ -62,7 +64,16 @@ function sameAddressExcept(projectId: string): SameAddressClient {
   }
 }
 
-export function DialogFactsSection({ view, projectId, project, peopleRecord, canDecide, busy, onDecide }: DialogFactsSectionProps): JSX.Element {
+export function DialogFactsSection({
+  view,
+  projectId,
+  project,
+  peopleRecord,
+  canDecide,
+  busy,
+  onDecide,
+  onRecordChanged = () => undefined,
+}: DialogFactsSectionProps): JSX.Element {
   const t = useTranslations(intakeProjectStepCopy)
   const facts = dialogFacts(view)
   const [editing, setEditing] = useState(false)
@@ -105,6 +116,16 @@ export function DialogFactsSection({ view, projectId, project, peopleRecord, can
         <FactRow label={t('facts.status')} data-testid="project-step-status">
           {status}
         </FactRow>
+        <ProcedureRows
+          view={view}
+          projectId={projectId}
+          project={project}
+          peopleRecord={peopleRecord}
+          canDecide={canDecide}
+          busy={busy}
+          onDecide={onDecide}
+          onRecordChanged={onRecordChanged}
+        />
         <FactRow label={t('facts.description')} data-testid="project-step-description">
           {facts.description ?? <span className="text-muted-foreground">{t('facts.descriptionMissing')}</span>}
         </FactRow>
