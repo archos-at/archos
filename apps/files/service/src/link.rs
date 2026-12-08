@@ -1,4 +1,4 @@
-use crate::embedding::Secret;
+use crate::provider::Secret;
 use crate::store::Bucket;
 use hmac::{Hmac, KeyInit, Mac};
 use reqwest::Url;

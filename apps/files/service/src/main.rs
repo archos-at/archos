@@ -1,5 +1,6 @@
 use service::config::Config;
 use service::db::Db;
+use service::allowance::Allowances;
 use service::embedding::Embedder;
 use service::form::{Converters, Forms};
 use service::http::{App, router};
@@ -7,13 +8,13 @@ use service::index::Index;
 use service::key::OfficeKeys;
 use service::link::Signer;
 use service::observe::Tracer;
+use service::provider::Provider;
 use service::runner::{self, Runner};
 use service::spend::Booker;
 use service::store::Store;
 use service::tell::Teller;
-use service::understanding::model::Asker;
 use service::understanding::{Limits, Understander};
-use service::work::Hands;
+use service::work::{Hands, Office};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
@@ -30,19 +31,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = Store::s3(&config.bucket)?;
     let forms = Forms::new(Converters { office: config.office_converter, drawing: config.drawing_converter, token: config.token.clone() })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
-    let (credentials, usage) = (internal("api/internal/llm-credential")?, internal("api/internal/usage")?);
+    let (credentials, usage, allowance) =
+        (internal("api/internal/llm-credential")?, internal("api/internal/usage")?, internal("api/internal/ingest-allowance")?);
     if usage.is_none() {
-        warn!("FRONTEND_INTERNAL_URL is not set: model calls are not booked and every read uses the platform's key");
+        warn!("FRONTEND_INTERNAL_URL is not set: model calls are not booked, no allowance is checked and every read uses the platform's key");
     }
+    let office = match (credentials, allowance) {
+        (Some(keys), Some(allowances)) => {
+            Some(Office { keys: OfficeKeys::new(keys, config.token.clone())?, allowances: Allowances::new(allowances, config.token.clone())? })
+        }
+        _ => None,
+    };
+    let provider = Provider::new(config.calls_at_once)?;
+    let (tracer, tracing) = config.tracing.map(Tracer::start).transpose()?.unzip();
     let hands = Hands {
         db: db.clone(),
         store: store.clone(),
-        embedder: Embedder::new(config.embedding)?,
+        embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander { asker: Asker::new()?, models: config.models, limits: Limits::default() },
-        tracer: config.tracing.map(Tracer::new).transpose()?,
+        understander: Understander { asker: provider, models: config.models, limits: Limits::default() },
+        tracer,
         forms: forms.clone(),
-        office: credentials.map(|route| OfficeKeys::new(route, config.token.clone())).transpose()?,
+        office,
     };
     let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let (stopping, stop) = watch::channel(false);
@@ -69,6 +79,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     stopping.send(true)?;
     for task in running {
         task.await?;
+    }
+    if let Some(tracing) = tracing {
+        tracing.await?;
     }
     Ok(())
 }

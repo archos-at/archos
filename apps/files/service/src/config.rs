@@ -1,6 +1,7 @@
-use crate::embedding::{DEFAULT_BASE_URL, DEFAULT_MODEL, Provider, Secret};
+use crate::embedding::{DEFAULT_MODEL, Embedding};
 use crate::index::Servers;
 use crate::observe::Sink;
+use crate::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
 use crate::store::Bucket;
 use crate::understanding::model::Models;
 use reqwest::Url;
@@ -23,8 +24,9 @@ pub struct Config {
     pub max_bytes: u64,
     pub lease: Duration,
     pub index: Servers,
-    pub embedding: Provider,
+    pub embedding: Embedding,
     pub models: Models,
+    pub calls_at_once: AtOnce,
     pub tracing: Option<Sink>,
     pub changes_to: Option<Url>,
     pub public_endpoint: Url,
@@ -102,13 +104,11 @@ impl Config {
             office_shards: 1,
             replication: 1,
         };
-        let mut embedding = Provider::openrouter(embed_key);
-        embedding.base_url.clone_from(&index.embed_base_url);
-        embedding.model.clone_from(&index.embed_model);
+        let mut embedding = Embedding::at(&index.embed_base_url, &index.embed_model, embed_key);
         if let Some(preferred) = setting("OPENROUTER_PREFERRED_PROVIDERS") {
-            embedding.preferred_providers = preferred.split(',').map(|slug| slug.trim().to_owned()).filter(|slug| !slug.is_empty()).collect();
-            for model in [&mut models.decision, &mut models.transcription, &mut models.vision, &mut models.text] {
-                model.preferred_providers.clone_from(&embedding.preferred_providers);
+            let preferred: Vec<String> = preferred.split(',').map(|slug| slug.trim().to_owned()).filter(|slug| !slug.is_empty()).collect();
+            for model in [&mut embedding.endpoint, &mut models.decision, &mut models.transcription, &mut models.vision, &mut models.text] {
+                model.preferred_providers.clone_from(&preferred);
             }
         }
         let parsed = |name: &str, fallback: String| setting(name).unwrap_or(fallback);
@@ -125,6 +125,11 @@ impl Config {
         let at_once = parsed("FILES_AT_ONCE", DEFAULT_AT_ONCE.to_string());
         let max_bytes = parsed("FILES_MAX_BYTES", DEFAULT_MAX_BYTES.to_string());
         let lease = parsed("FILES_LEASE_SECONDS", DEFAULT_LEASE_SECONDS.to_string());
+        let mut calls = |name: &str, fallback: usize| {
+            let said = setting(name).unwrap_or_else(|| fallback.to_string());
+            said.parse().ok().filter(|calls| *calls > 0).ok_or_else(|| wrong.push(format!("{name} is not a positive number: {said}")))
+        };
+        let calls_at_once = (calls("FILES_MODEL_CALLS_AT_ONCE", DEFAULT_CALLS_AT_ONCE), calls("FILES_MODEL_CALLS_PER_KEY", DEFAULT_CALLS_PER_KEY));
         let listen = listen.parse().map_err(|_| wrong.push(format!("FILES_LISTEN is not an address: {listen}")));
         let at_once = at_once.parse().map_err(|_| wrong.push(format!("FILES_AT_ONCE is not a number: {at_once}")));
         let max_bytes = max_bytes.parse().map_err(|_| wrong.push(format!("FILES_MAX_BYTES is not a number: {max_bytes}")));
@@ -132,6 +137,7 @@ impl Config {
             lease.parse().ok().filter(|seconds| *seconds > 0).ok_or_else(|| wrong.push(format!("FILES_LEASE_SECONDS is not a positive number: {lease}")));
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
+        let (Ok(all), Ok(per_key)) = calls_at_once else { return Err(ConfigError(wrong)) };
         match (listen, at_once, max_bytes, lease, office_shards, replication, public_endpoint) {
             (Ok(listen), Ok(at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Some(public_endpoint)) if wrong.is_empty() => Ok(Self {
                 listen,
@@ -144,6 +150,7 @@ impl Config {
                 index: Servers { office_shards, replication, ..index },
                 embedding,
                 models,
+                calls_at_once: AtOnce { all, per_key },
                 tracing,
                 changes_to,
                 public_endpoint,

@@ -1,4 +1,5 @@
-use crate::understanding::model::{Ask, Asked, Asker, Endpoint, Part, Step};
+use crate::provider::{Endpoint, Provider, Step};
+use crate::understanding::model::{Ask, Asked, Part};
 use crate::understanding::title_block::{Frame, TitleBlock};
 use reader::{Block, Page};
 use schemars::JsonSchema;
@@ -155,7 +156,7 @@ fn lettering_within(page: &Page, frame: Frame) -> Vec<String> {
     lines.filter(|line| !line.trim().is_empty()).take(MOST_ANNOTATIONS).collect()
 }
 
-pub async fn describe(asker: &Asker, endpoint: &Endpoint, page: &Page, lettered: bool, picture: Vec<u8>) -> Asked<Depiction> {
+pub async fn describe(asker: &Provider, endpoint: &Endpoint, page: &Page, lettered: bool, picture: Vec<u8>) -> Asked<Depiction> {
     let note = if lettered { LETTERED } else { UNLETTERED };
     let ask = Ask {
         step: Step::Describe,

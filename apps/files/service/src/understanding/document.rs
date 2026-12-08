@@ -1,4 +1,5 @@
-use crate::understanding::model::{Ask, Asked, Asker, Endpoint, Part, Step};
+use crate::provider::{Endpoint, Provider, Step};
+use crate::understanding::model::{Ask, Asked, Part};
 use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -406,7 +407,7 @@ impl DocumentFacts {
     }
 }
 
-pub async fn understand(asker: &Asker, endpoint: &Endpoint, file_name: &str, pages: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
+pub async fn understand(asker: &Provider, endpoint: &Endpoint, file_name: &str, pages: &[PageWords], known_topics: &[String]) -> Asked<Understood> {
     let parts = vec![Part::Text(digest(file_name, pages, known_topics, DIGEST_CHARS))];
     let ask = Ask { step: Step::Understand, endpoint, instructions: INSTRUCTIONS, parts, max_tokens: MOST_TOKENS };
     asker.answer::<DocumentFacts>(ask, "document_facts").await.then(|answer| Ok(checked(answer, pages)))
@@ -463,7 +464,7 @@ pub fn paged(pages: &[PageWords], limit: usize) -> String {
     format!("## Document\n{}", start_of(&text, limit))
 }
 
-pub async fn permit(asker: &Asker, endpoint: &Endpoint, pages: &[PageWords]) -> Asked<Option<PermitRecord>> {
+pub async fn permit(asker: &Provider, endpoint: &Endpoint, pages: &[PageWords]) -> Asked<Option<PermitRecord>> {
     let ask = Ask {
         step: Step::Permit,
         endpoint,

@@ -1,0 +1,508 @@
+use crate::spend::Paid;
+use crate::{allowance, observe, spend};
+use reqwest::header::RETRY_AFTER;
+use reqwest::{Client, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+use time::OffsetDateTime;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tracing::info;
+
+pub const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api/v1";
+pub const DEFAULT_PREFERRED_PROVIDERS: [&str; 6] =
+    ["azure/eu", "google-vertex/europe", "google-vertex/eu", "amazon-bedrock/eu-west-1", "mistral/eu", "azure/swedencentral"];
+pub const DEFAULT_CALLS_AT_ONCE: usize = 64;
+pub const DEFAULT_CALLS_PER_KEY: usize = 32;
+const OPENROUTER_HOST: &str = "openrouter.ai";
+const PLACED: [(&str, &str, &str); 2] = [("openrouter.ai", "openrouter", "US"), ("eu.openrouter.ai", "openrouter", "EU")];
+const UNPLACED: &str = "unknown";
+const IMAGE_CONSENT_HEADER: &str = "TypeSafe-Danger-Zone-Images";
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const TRIES: u32 = 3;
+const FIRST_PAUSE: Duration = Duration::from_secs(1);
+const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+const SHOWN_REFUSAL_CHARS: usize = 300;
+const MOST_KEYS_REMEMBERED: usize = 512;
+
+#[derive(Clone)]
+pub struct Secret(pub String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.write_str("Secret(hidden)")
+    }
+}
+
+impl Secret {
+    pub fn hidden_in(&self, text: &str) -> String {
+        let hidden = if self.0.is_empty() { text.to_owned() } else { text.replace(&self.0, "[key]") };
+        hidden.chars().take(SHOWN_REFUSAL_CHARS).collect()
+    }
+
+    fn lane(&self) -> [u8; 32] {
+        Sha256::digest(self.0.as_bytes()).into()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Routing {
+    ZeroRetention,
+    ZeroRetentionPinned,
+    Unrestricted,
+}
+
+#[derive(Debug, Clone)]
+pub struct Endpoint {
+    pub url: String,
+    pub model: String,
+    pub key: Secret,
+    pub routing: Routing,
+    pub own_key: bool,
+    pub preferred_providers: Vec<String>,
+    pub timeout: Duration,
+}
+
+impl Endpoint {
+    pub fn routed(&self, body: &mut Value) -> bool {
+        let Some(fields) = body.as_object_mut().filter(|_| on_openrouter(&self.url)) else { return false };
+        let preferred = &self.preferred_providers;
+        let provider = match self.routing {
+            Routing::Unrestricted => return true,
+            Routing::ZeroRetention => json!({ "zdr": true, "data_collection": "deny", "order": preferred, "allow_fallbacks": true }),
+            Routing::ZeroRetentionPinned => json!({ "zdr": true, "data_collection": "deny", "only": preferred, "allow_fallbacks": false }),
+        };
+        fields.insert("provider".to_owned(), provider);
+        true
+    }
+}
+
+fn host_of(url: &str) -> String {
+    Url::parse(url).ok().and_then(|url| url.host_str().map(str::to_lowercase)).unwrap_or_default()
+}
+
+pub fn on_openrouter(url: &str) -> bool {
+    let host = host_of(url);
+    host == OPENROUTER_HOST || host.ends_with(&format!(".{OPENROUTER_HOST}"))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placement {
+    pub subprocessor: String,
+    pub processing_location: String,
+    pub compliant: bool,
+}
+
+pub fn placed(url: &str) -> Placement {
+    let host = host_of(url);
+    let known = PLACED.iter().find(|(placed, _, _)| *placed == host);
+    let (subprocessor, processing_location) = known.map_or((UNPLACED, UNPLACED), |(_, subprocessor, location)| (*subprocessor, *location));
+    Placement { subprocessor: subprocessor.to_owned(), processing_location: processing_location.to_owned(), compliant: known.is_some() }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Step {
+    Look,
+    Transcribe,
+    Describe,
+    Understand,
+    Permit,
+    Relate,
+    Embed,
+}
+
+impl Step {
+    pub fn role(self) -> &'static str {
+        match self {
+            Self::Look => "look",
+            Self::Transcribe => "transcribe",
+            Self::Describe => "describe",
+            Self::Understand => "understand",
+            Self::Permit => "permit",
+            Self::Relate => "relate",
+            Self::Embed => "embed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Call {
+    pub step: Step,
+    pub requested_model: String,
+    pub model: String,
+    pub generation: Option<String>,
+    pub input_tokens: u64,
+    pub cached_tokens: u64,
+    pub output_tokens: u64,
+    pub cost_usd: Option<f64>,
+    pub own_key: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Observation {
+    pub step: Step,
+    pub requested_model: String,
+    pub placed: Placement,
+    pub input: String,
+    pub output: String,
+    pub call: Option<Call>,
+    pub error: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub asked: OffsetDateTime,
+    pub millis: u64,
+}
+
+impl Observation {
+    pub fn without_text(mut self) -> Self {
+        self.input = fingerprint(self.input.as_bytes(), "text");
+        self.output = fingerprint(self.output.as_bytes(), "text");
+        self
+    }
+}
+
+pub fn fingerprint(bytes: &[u8], what: &str) -> String {
+    let digest = hex::encode(Sha256::digest(bytes));
+    format!("[{what}, {} bytes, sha256:{}]", bytes.len(), digest.chars().take(8).collect::<String>())
+}
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum Unusable {
+    #[error("it was cut off at the output limit, twice")]
+    CutOff,
+    #[error("the provider's content filter withheld it")]
+    Filtered,
+    #[error("it is empty")]
+    Empty,
+    #[error("it is not of the asked shape: {0}")]
+    NotTheShape(String),
+}
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum AskError {
+    #[error("the model provider is busy or limits the rate: {0}")]
+    Busy(String),
+    #[error("the model provider refuses for payment reasons: {0}")]
+    RefusedPayment(String),
+    #[error("the model provider rejected the request for good ({status}): {message}")]
+    Rejected { status: u16, message: String },
+    #[error("the model provider could not be reached or gave no usable reply: {0}")]
+    Unreachable(String),
+    #[error("the office's allowance for reading is spent")]
+    AllowanceSpent,
+    #[error("the model answered, and the answer cannot be used: {0}")]
+    Unusable(Unusable),
+}
+
+impl AskError {
+    pub fn worth_asking_again_later(&self) -> bool {
+        matches!(self, Self::Busy(_) | Self::RefusedPayment(_) | Self::Unreachable(_) | Self::AllowanceSpent)
+    }
+
+    fn worth_asking_again_now(&self) -> bool {
+        matches!(self, Self::Busy(_) | Self::Unreachable(_))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AtOnce {
+    pub all: usize,
+    pub per_key: usize,
+}
+
+impl Default for AtOnce {
+    fn default() -> Self {
+        Self { all: DEFAULT_CALLS_AT_ONCE, per_key: DEFAULT_CALLS_PER_KEY }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Gate {
+    all: Arc<Semaphore>,
+    per_key: usize,
+    keys: Arc<Mutex<HashMap<[u8; 32], Arc<Semaphore>>>>,
+}
+
+#[derive(Debug)]
+pub struct Turn {
+    _on_the_key: Option<OwnedSemaphorePermit>,
+    _among_all: Option<OwnedSemaphorePermit>,
+}
+
+impl Gate {
+    pub fn new(at_once: AtOnce) -> Self {
+        Self { all: Arc::new(Semaphore::new(at_once.all.max(1))), per_key: at_once.per_key.max(1), keys: Arc::default() }
+    }
+
+    pub async fn enter(&self, key: &Secret) -> Turn {
+        let on_the_key = Arc::clone(&self.lane(key)).acquire_owned().await.ok();
+        let among_all = Arc::clone(&self.all).acquire_owned().await.ok();
+        Turn { _on_the_key: on_the_key, _among_all: among_all }
+    }
+
+    fn lane(&self, key: &Secret) -> Arc<Semaphore> {
+        let mut keys = self.keys.lock().unwrap_or_else(PoisonError::into_inner);
+        if keys.len() >= MOST_KEYS_REMEMBERED {
+            keys.retain(|_, lane| Arc::strong_count(lane) > 1);
+        }
+        Arc::clone(keys.entry(key.lane()).or_insert_with(|| Arc::new(Semaphore::new(self.per_key))))
+    }
+}
+
+#[derive(Debug)]
+struct Refused {
+    error: AskError,
+    wait: Option<Duration>,
+}
+
+impl Refused {
+    fn now(error: AskError) -> Self {
+        Self { error, wait: None }
+    }
+}
+
+fn refusal(status: u16, message: String) -> AskError {
+    match status {
+        402 => AskError::RefusedPayment(message),
+        408 | 429 | 500..=599 => AskError::Busy(message),
+        _ => AskError::Rejected { status, message },
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Sent<'a> {
+    pub endpoint: &'a Endpoint,
+    pub body: &'a Value,
+    pub shows_images: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Provider {
+    http: Client,
+    gate: Gate,
+    pub first_pause: Duration,
+}
+
+impl Provider {
+    pub fn new(at_once: AtOnce) -> Result<Self, AskError> {
+        let http = Client::builder().connect_timeout(CONNECT_TIMEOUT).build();
+        let http = http.map_err(|error| AskError::Rejected { status: 0, message: format!("no HTTP client could be built: {error}") })?;
+        Ok(Self { http, gate: Gate::new(at_once), first_pause: FIRST_PAUSE })
+    }
+
+    pub async fn send<T>(&self, sent: Sent<'_>, read: impl Fn(Value) -> Result<T, AskError>) -> Result<T, AskError> {
+        let _turn = self.gate.enter(&sent.endpoint.key).await;
+        if allowance::spent().await {
+            return Err(AskError::AllowanceSpent);
+        }
+        let mut pause = self.first_pause;
+        for attempt in 1..=TRIES {
+            let answered = self.send_once(sent).await.and_then(|reply| read(reply).map_err(Refused::now));
+            match answered {
+                Err(Refused { error, wait }) if attempt < TRIES && error.worth_asking_again_now() => {
+                    tokio::time::sleep(wait.unwrap_or(pause).min(LONGEST_PAUSE)).await;
+                    pause *= 2;
+                }
+                Err(refused) => return Err(refused.error),
+                Ok(answer) => return Ok(answer),
+            }
+        }
+        Err(AskError::Unreachable("no attempt was made".to_owned()))
+    }
+
+    async fn send_once(&self, sent: Sent<'_>) -> Result<Value, Refused> {
+        let Sent { endpoint, body, shows_images } = sent;
+        let mut request = self.http.post(&endpoint.url).timeout(endpoint.timeout).bearer_auth(&endpoint.key.0).json(body);
+        if shows_images {
+            request = request.header(IMAGE_CONSENT_HEADER, "true");
+        }
+        let unreachable = |error: reqwest::Error| Refused::now(AskError::Unreachable(endpoint.key.hidden_in(&error.without_url().to_string())));
+        let response = request.send().await.map_err(unreachable)?;
+        let status = response.status().as_u16();
+        let wait = response.headers().get(RETRY_AFTER).and_then(|value| value.to_str().ok()?.parse().ok()).map(Duration::from_secs_f64);
+        let text = response.text().await.map_err(unreachable)?;
+        let reply: Value = match serde_json::from_str(&text) {
+            Ok(reply) => reply,
+            Err(_) if status >= 400 => return Err(Refused { error: refusal(status, endpoint.key.hidden_in(&text)), wait }),
+            Err(error) => return Err(Refused::now(AskError::Unreachable(format!("the reply is not JSON: {error}")))),
+        };
+        if let Some(problem) = reply.get("error").filter(|problem| !problem.is_null()) {
+            let code = problem.get("code").and_then(Value::as_u64).and_then(|code| u16::try_from(code).ok()).filter(|code| *code >= 400);
+            let said = problem.get("message").and_then(Value::as_str).map_or_else(|| problem.to_string(), str::to_owned);
+            let message =
+                problem.pointer("/metadata/raw").map_or(said.clone(), |raw| format!("{said}: {}", raw.as_str().map_or_else(|| raw.to_string(), str::to_owned)));
+            return Err(Refused { error: refusal(code.unwrap_or(status), endpoint.key.hidden_in(&message)), wait });
+        }
+        if status >= 400 {
+            return Err(Refused { error: refusal(status, endpoint.key.hidden_in(&text)), wait });
+        }
+        Ok(reply)
+    }
+}
+
+#[derive(Debug)]
+pub struct Watch {
+    step: Step,
+    requested_model: String,
+    placed: Placement,
+    input: String,
+    asked: OffsetDateTime,
+    started: Instant,
+}
+
+impl Watch {
+    pub fn start(step: Step, endpoint: &Endpoint, input: String) -> Self {
+        Self {
+            step,
+            requested_model: endpoint.model.clone(),
+            placed: placed(&endpoint.url),
+            input,
+            asked: OffsetDateTime::now_utc(),
+            started: Instant::now(),
+        }
+    }
+
+    pub fn seen(self, output: String, call: Option<Call>, error: Option<String>) -> Observation {
+        let millis = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let observation =
+            Observation { step: self.step, requested_model: self.requested_model, placed: self.placed, input: self.input, output, call, error, asked: self.asked, millis };
+        noted(&observation);
+        observation
+    }
+}
+
+fn noted(observation: &Observation) {
+    let call = observation.call.as_ref();
+    if let Some(call) = call {
+        spend::note(Paid {
+            role: call.step.role(),
+            requested: &call.requested_model,
+            model: &call.model,
+            generation: call.generation.as_deref(),
+            input_tokens: call.input_tokens,
+            cached_tokens: call.cached_tokens,
+            output_tokens: call.output_tokens,
+            cost_usd: call.cost_usd,
+            own_key: call.own_key,
+        });
+    }
+    observe::note(observation);
+    info!(
+        step = ?observation.step,
+        model = call.map_or(observation.requested_model.as_str(), |call| call.model.as_str()),
+        generation = call.and_then(|call| call.generation.as_deref()),
+        input_tokens = call.map_or(0, |call| call.input_tokens),
+        output_tokens = call.map_or(0, |call| call.output_tokens),
+        cost_usd = call.and_then(|call| call.cost_usd),
+        processed_in = observation.placed.processing_location,
+        millis = observation.millis,
+        error = observation.error.as_deref(),
+        "model request"
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::future::Future;
+    use std::path::Path;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    fn endpoint(url: &str, routing: Routing) -> Endpoint {
+        Endpoint {
+            url: url.to_owned(),
+            model: "m".to_owned(),
+            key: Secret("sk-office-secret".to_owned()),
+            routing,
+            own_key: false,
+            preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
+            timeout: Duration::from_secs(1),
+        }
+    }
+
+    fn waits<T>(entering: impl Future<Output = T>) -> bool {
+        pin!(entering).poll(&mut Context::from_waker(Waker::noop())).is_pending()
+    }
+
+    #[test]
+    fn a_key_is_never_shown_and_never_quoted() {
+        let key = Secret("sk-office-secret".to_owned());
+        assert_eq!(format!("{key:?} {:?}", endpoint(DEFAULT_BASE_URL, Routing::ZeroRetention)).matches("sk-office-secret").count(), 0);
+        let said = key.hidden_in("Incorrect API key provided: sk-office-secret. You can find your key at ...");
+        assert_eq!(said, "Incorrect API key provided: [key]. You can find your key at ...");
+        assert_eq!(Secret(String::new()).hidden_in("no key"), "no key");
+    }
+
+    #[test]
+    fn requests_to_openrouter_carry_the_data_rule_of_their_kind() {
+        let routed = |url: &str, routing: Routing| {
+            let mut body = json!({ "model": "m" });
+            endpoint(url, routing).routed(&mut body);
+            body
+        };
+        let open = routed(DEFAULT_BASE_URL, Routing::ZeroRetention);
+        assert_eq!(open.get("provider"), Some(&json!({ "zdr": true, "data_collection": "deny", "order": DEFAULT_PREFERRED_PROVIDERS, "allow_fallbacks": true })));
+        let pinned = routed(DEFAULT_BASE_URL, Routing::ZeroRetentionPinned);
+        assert_eq!(pinned.pointer("/provider/only"), Some(&json!(DEFAULT_PREFERRED_PROVIDERS)));
+        assert_eq!(pinned.pointer("/provider/allow_fallbacks"), Some(&json!(false)));
+        assert_eq!(routed(DEFAULT_BASE_URL, Routing::Unrestricted).get("provider"), None);
+        assert_eq!(routed("http://127.0.0.1:9/v1", Routing::ZeroRetention).get("provider"), None);
+        assert_eq!(routed("https://notopenrouter.ai/api/v1", Routing::ZeroRetention).get("provider"), None);
+        assert!(on_openrouter("https://eu.openrouter.ai/api/v1") && !on_openrouter("https://gateway.example/v1"));
+    }
+
+    #[test]
+    fn outcomes_follow_the_status() {
+        assert!(matches!(refusal(429, String::new()), AskError::Busy(_)));
+        assert!(matches!(refusal(503, String::new()), AskError::Busy(_)));
+        assert!(matches!(refusal(402, String::new()), AskError::RefusedPayment(_)));
+        assert!(matches!(refusal(400, String::new()), AskError::Rejected { status: 400, .. }));
+        assert!(matches!(refusal(404, String::new()), AskError::Rejected { status: 404, .. }));
+        assert!(refusal(402, String::new()).worth_asking_again_later() && AskError::AllowanceSpent.worth_asking_again_later());
+        assert!(!refusal(400, String::new()).worth_asking_again_later());
+        assert!(!AskError::Unusable(Unusable::Empty).worth_asking_again_later());
+        assert!(!refusal(402, String::new()).worth_asking_again_now() && !AskError::AllowanceSpent.worth_asking_again_now());
+    }
+
+    #[test]
+    fn calls_wait_for_a_turn_on_their_key_and_among_all() {
+        let gate = Gate::new(AtOnce { all: 3, per_key: 2 });
+        let (platform, office) = (Secret("sk-platform".to_owned()), Secret("sk-office".to_owned()));
+        let enters = |key: &Secret| pin!(gate.enter(key)).poll(&mut Context::from_waker(Waker::noop()));
+        let (Poll::Ready(first), Poll::Ready(second)) = (enters(&platform), enters(&platform)) else { return assert!(waits(gate.enter(&platform)), "two fit") };
+        assert!(waits(gate.enter(&platform)), "a third call on the key waits");
+        let Poll::Ready(other) = enters(&office) else { return assert!(!waits(gate.enter(&office)), "another key has its own turns") };
+        assert!(waits(gate.enter(&office)), "a fourth call waits for all the others");
+        drop(first);
+        assert!(!waits(gate.enter(&office)) && !waits(gate.enter(&platform)), "a finished call frees its turn");
+        drop((second, other));
+    }
+
+    #[test]
+    fn a_host_is_placed_where_the_data_flow_register_places_it() -> Result<(), Box<dyn std::error::Error>> {
+        let register = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../configs/subprocessors");
+        let mut registered = BTreeSet::new();
+        for file in std::fs::read_dir(register)? {
+            let text = std::fs::read_to_string(file?.path())?;
+            let lines: Vec<&str> = text.lines().map(str::trim).collect();
+            let id = lines.iter().find_map(|line| line.strip_prefix("id: ")).unwrap_or_default();
+            for pair in lines.windows(2) {
+                let (Some(host), Some(locations)) = (pair.first().and_then(|line| line.strip_prefix("- host: ")), pair.get(1)) else { continue };
+                let Some(locations) = locations.strip_prefix("processing_location: [").and_then(|rest| rest.strip_suffix(']')) else { continue };
+                registered.insert((host.to_owned(), id.to_owned(), locations.replace(' ', "")));
+            }
+        }
+        let known: BTreeSet<_> = PLACED.iter().map(|(host, id, location)| ((*host).to_owned(), (*id).to_owned(), (*location).to_owned())).collect();
+        assert_eq!(known, registered, "PLACED names every endpoint of configs/subprocessors, and nothing else");
+        let europe = placed("https://eu.openrouter.ai/api/v1/chat/completions");
+        assert_eq!((europe.subprocessor.as_str(), europe.processing_location.as_str(), europe.compliant), ("openrouter", "EU", true));
+        assert_eq!(placed("https://gateway.example/v1"), Placement { subprocessor: "unknown".to_owned(), processing_location: "unknown".to_owned(), compliant: false });
+        Ok(())
+    }
+}

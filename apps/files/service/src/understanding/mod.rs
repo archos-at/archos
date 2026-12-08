@@ -10,7 +10,8 @@ use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
 use futures::{StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
-use model::{AskError, Asked, Asker, Call, Models, Observation};
+use crate::provider::{AskError, Call, Observation, Provider};
+use model::{Asked, Models};
 use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -105,11 +106,11 @@ impl Understanding {
         let failed = |reason: NotRead| count(&|page| page.not_read == Some(reason));
         Coverage {
             pages: count(&|_| true),
-            text: count(&|page| reading(page) == Reading::None),
+            text: count(&|page| page.look.is_some_and(|look| look.reading == Reading::None)),
             transcribed: count(&|page| page.transcript.is_some()),
             drawings: count(&|page| reading(page) == Reading::Describe),
             drawings_read: count(&|page| page.depiction.is_some()),
-            not_read: count(&|page| page.not_read.is_some()),
+            not_read: count(&|page| page.not_read.is_some() || page.look.is_none()),
             render_cap: failed(NotRead::RenderCap),
             vision_failed: failed(NotRead::VisionFailed) + failed(NotRead::Undrawable),
             transcription_failed: failed(NotRead::TranscriptionFailed),
@@ -166,7 +167,7 @@ pub fn calls(observed: &[Observation]) -> impl Iterator<Item = &Call> {
 
 #[derive(Debug, Clone)]
 pub struct Understander {
-    pub asker: Asker,
+    pub asker: Provider,
     pub models: Models,
     pub limits: Limits,
 }
@@ -214,6 +215,11 @@ impl Understander {
             read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
         let own = |number: u32| read.iter().find(|page| page.number == number);
 
+        if !self.models.decides {
+            for page in pages.iter_mut().filter(|page| page.look.is_none() && page.not_read.is_none()) {
+                page.look = own(page.page).map(look::routed_by_rule);
+            }
+        }
         let unlooked: Vec<u32> =
             pages.iter().filter(|page| self.models.decides && page.look.is_none() && page.not_read.is_none()).map(|page| page.page).collect();
         let looks = self.each(&pictures, &run.stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
@@ -352,5 +358,22 @@ impl PageRead {
             scale: printed.scale,
             title_block: self.title_block_frame,
         })
+    }
+}
+
+#[cfg(test)]
+mod understand_coverage {
+    use super::*;
+
+    fn page(number: u32, look: Option<Reading>) -> PageRead {
+        let look = look.map(|reading| PageLook { kind: None, view: None, storey: None, needs_looking: 0.0, settled_by: look::SettledBy::Rule, reading });
+        PageRead { page: number, look, title_block: TitleBlock::default(), title_block_frame: None, transcript: None, depiction: None, not_read: None }
+    }
+
+    #[test]
+    fn a_page_nobody_looked_at_counts_as_not_read_and_not_as_text() {
+        let understanding = Understanding { pages: vec![page(1, Some(Reading::None)), page(2, None)], document: None, permit: None };
+        let coverage = understanding.coverage();
+        assert_eq!((coverage.pages, coverage.text, coverage.not_read), (2, 1, 1));
     }
 }

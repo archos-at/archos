@@ -12,12 +12,14 @@ use qdrant_client::qdrant::{Condition, Filter, RetrievedPoint, ScrollPointsBuild
 use reader::Pdf;
 use serde_json::{Value, json};
 use service::domain::{Digest, DocumentId, Org, Scope};
-use service::embedding::{EmbedError, Embedder, Provider, Secret};
+use service::embedding::{DEFAULT_MODEL, Embedder, Embedding};
 use service::index::{Collection, Country, Entry, Facts, Index, IndexError, Servers, passage_id};
 use service::passage::{Label, Passage, Source, cut_named};
+use service::provider::{AskError, AtOnce, Provider, Secret};
 use sha2::{Digest as _, Sha256};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
@@ -63,6 +65,7 @@ async fn stand_in_embeddings(State(stand_in): State<StandIn>, headers: HeaderMap
     match model {
         "stand-in/unpaid" => return refused(StatusCode::PAYMENT_REQUIRED, "Insufficient credits"),
         "stand-in/unknown" => return refused(StatusCode::BAD_REQUEST, "stand-in/unknown is not a valid model ID"),
+        "stand-in/quotes-the-key" => return refused(StatusCode::UNAUTHORIZED, &format!("Incorrect API key provided: {STAND_IN_KEY}.")),
         "stand-in/unpaid-inside-200" => {
             return (StatusCode::OK, HeaderMap::new(), Json(json!({ "error": { "message": "Insufficient credits", "code": 402 } })));
         }
@@ -88,8 +91,13 @@ async fn stand_in_provider(model: &str) -> Fallible<(Embedder, StandIn, String)>
     let base_url = format!("http://{}/api/v1", listener.local_addr()?);
     let routes = Router::new().route("/api/v1/embeddings", post(stand_in_embeddings)).with_state(stand_in.clone());
     tokio::spawn(async move { axum::serve(listener, routes).await });
-    let provider = Provider { base_url: base_url.clone(), model: model.to_owned(), ..Provider::openrouter(STAND_IN_KEY.to_owned()) };
-    Ok((Embedder::new(provider)?, stand_in, base_url))
+    Ok((embedder(Embedding::at(&base_url, model, STAND_IN_KEY.to_owned()))?, stand_in, base_url))
+}
+
+fn embedder(embedding: Embedding) -> Fallible<Embedder> {
+    let mut provider = Provider::new(AtOnce::default())?;
+    provider.first_pause = Duration::from_millis(1);
+    Ok(Embedder::new(provider, embedding))
 }
 
 fn servers() -> Fallible<Servers> {
@@ -97,8 +105,8 @@ fn servers() -> Fallible<Servers> {
         qdrant_url: setting("FILES_INDEX_QDRANT_URL")?,
         qdrant_key: None,
         redis_url: Secret(setting("FILES_INDEX_REDIS_URL")?),
-        embed_base_url: service::embedding::DEFAULT_BASE_URL.to_owned(),
-        embed_model: service::embedding::DEFAULT_MODEL.to_owned(),
+        embed_base_url: service::provider::DEFAULT_BASE_URL.to_owned(),
+        embed_model: DEFAULT_MODEL.to_owned(),
         office_shards: 1,
         replication: 1,
     })
@@ -276,27 +284,36 @@ async fn index_embedding_returns_vectors_in_order_with_what_they_cost() -> Falli
 }
 
 #[tokio::test]
+async fn index_embedding_quotes_a_refusal_without_the_key_it_repeats() -> Fallible<()> {
+    let (leaky, _, _) = stand_in_provider("stand-in/quotes-the-key").await?;
+    let refused = leaky.embed(&["Seite eins.".to_owned()]).await;
+    let quoted = matches!(&refused, Err(AskError::Rejected { status: 401, message }) if message.contains("[key]") && !message.contains(STAND_IN_KEY));
+    assert!(quoted, "{refused:?}");
+    Ok(())
+}
+
+#[tokio::test]
 async fn index_embedding_tells_the_outcomes_apart() -> Fallible<()> {
     let text = ["Seite eins.".to_owned()];
     let (busy, asked, _) = stand_in_provider("stand-in/busy").await?;
-    assert!(matches!(busy.embed(&text).await, Err(EmbedError::Busy(message)) if message.contains("Rate limit")));
+    assert!(matches!(busy.embed(&text).await, Err(AskError::Busy(message)) if message.contains("Rate limit")));
     assert_eq!(asked.calls.load(Ordering::SeqCst), 3);
     let (busy_once, asked, _) = stand_in_provider("stand-in/busy-once").await?;
     assert_eq!(busy_once.embed(&text).await?.vectors, [stand_in_vector("Seite eins.")]);
     assert_eq!(asked.calls.load(Ordering::SeqCst), 2);
     let (unpaid, asked, _) = stand_in_provider("stand-in/unpaid").await?;
-    assert!(matches!(unpaid.embed(&text).await, Err(EmbedError::RefusedPayment(message)) if message.contains("Insufficient credits")));
+    assert!(matches!(unpaid.embed(&text).await, Err(AskError::RefusedPayment(message)) if message.contains("Insufficient credits")));
     assert_eq!(asked.calls.load(Ordering::SeqCst), 1);
     let (unpaid_inside, _, _) = stand_in_provider("stand-in/unpaid-inside-200").await?;
-    assert!(matches!(unpaid_inside.embed(&text).await, Err(EmbedError::RefusedPayment(_))));
+    assert!(matches!(unpaid_inside.embed(&text).await, Err(AskError::RefusedPayment(_))));
     let (unknown, asked, address) = stand_in_provider("stand-in/unknown").await?;
-    assert!(matches!(unknown.embed(&text).await, Err(EmbedError::Rejected { status: 400, message }) if message.contains("not a valid model")));
+    assert!(matches!(unknown.embed(&text).await, Err(AskError::Rejected { status: 400, message }) if message.contains("not a valid model")));
     assert_eq!(asked.calls.load(Ordering::SeqCst), 1);
-    let wrong_key = Embedder::new(Provider { base_url: address, ..Provider::openrouter("another-key".to_owned()) })?;
-    assert!(matches!(wrong_key.embed(&text).await, Err(EmbedError::Rejected { status: 401, .. })));
+    let wrong_key = embedder(Embedding::at(&address, DEFAULT_MODEL, "another-key".to_owned()))?;
+    assert!(matches!(wrong_key.embed(&text).await, Err(AskError::Rejected { status: 401, .. })));
     let closed = TcpListener::bind("127.0.0.1:0").await?.local_addr()?;
-    let nobody = Embedder::new(Provider { base_url: format!("http://{closed}/api/v1"), ..Provider::openrouter(STAND_IN_KEY.to_owned()) })?;
-    assert!(matches!(nobody.embed(&text).await, Err(EmbedError::Unreachable(_))));
+    let nobody = embedder(Embedding::at(&format!("http://{closed}/api/v1"), DEFAULT_MODEL, STAND_IN_KEY.to_owned()))?;
+    assert!(matches!(nobody.embed(&text).await, Err(AskError::Unreachable(_))));
     Ok(())
 }
 

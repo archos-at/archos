@@ -1,4 +1,5 @@
-use crate::understanding::model::{Asked, Asker, Decided, Endpoint, Part, Step, choice, yes_or_no};
+use crate::provider::{Endpoint, Provider, Step};
+use crate::understanding::model::{Asked, Decided, Part, choice, yes_or_no};
 use crate::understanding::title_block::storey_named;
 use reader::{Block, Page};
 use schemars::JsonSchema;
@@ -151,6 +152,25 @@ pub fn settled_by_rule(page: &Page) -> Option<PageLook> {
     })
 }
 
+pub fn routed_by_rule(page: &Page) -> PageLook {
+    let text = OwnText::of(page);
+    let linework = page.ink.segments >= LINEWORK_SEGMENTS;
+    let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
+    let reading = match (linework, nothing_of_its_own) {
+        (true, _) => Reading::Describe,
+        (false, true) => Reading::Transcribe,
+        (false, false) => Reading::None,
+    };
+    PageLook {
+        kind: linework.then_some(PageKind::Drawing),
+        view: None,
+        storey: None,
+        needs_looking: if linework { 1.0 } else { 0.0 },
+        settled_by: SettledBy::Rule,
+        reading,
+    }
+}
+
 pub fn questions() -> Value {
     json!({
         "kind": choice("What kind of page of an architect's project document is this image?", &[
@@ -204,7 +224,7 @@ pub fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
     PageLook { kind, view, storey, needs_looking, settled_by: SettledBy::Model, reading }
 }
 
-pub async fn look(asker: &Asker, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
+pub async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
     let asked = asker.decide(Step::Look, endpoint, &[Part::Jpeg(picture)], &questions()).await;
     Asked { outcome: asked.outcome.map(|decided| judged(&decided, page, page_text)), observed: asked.observed }
 }
@@ -236,6 +256,18 @@ mod understand_look {
         assert_eq!(settled_by_rule(&page(&prose(), Ink { glyphs: 400, pictures: 1, ..Ink::default() })), None);
         assert_eq!(settled_by_rule(&page(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() })), None);
         assert_eq!(settled_by_rule(&page(&"Trllr Knstrktn Brndschtz Wndbkldng ".repeat(8), Ink { glyphs: 400, ..Ink::default() })), None);
+    }
+
+    #[test]
+    fn without_a_decision_a_picture_is_transcribed_linework_described_and_text_beside_a_picture_kept() {
+        let routed = |text: &str, ink: Ink| routed_by_rule(&page(text, ink)).reading;
+        assert_eq!(routed("", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }), Reading::Describe);
+        assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, pictures: 1, ..Ink::default() }), Reading::Describe);
+        assert_eq!(routed(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed(&prose(), Ink { glyphs: 400, pictures: 1, ..Ink::default() }), Reading::None);
+        let sheet = routed_by_rule(&page("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }));
+        assert_eq!((sheet.kind, sheet.settled_by), (Some(PageKind::Drawing), SettledBy::Rule));
     }
 
     #[test]

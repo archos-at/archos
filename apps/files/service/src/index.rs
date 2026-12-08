@@ -1,5 +1,5 @@
 use crate::domain::{Digest, DocumentId, Org, Scope};
-use crate::embedding::Secret;
+use crate::provider::Secret;
 use crate::passage::Passage;
 use caseless::default_case_fold_str;
 use qdrant_client::qdrant::payload_index_params::IndexParams;

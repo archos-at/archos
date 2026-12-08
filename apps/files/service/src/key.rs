@@ -1,20 +1,23 @@
 use crate::domain::Org;
-use crate::embedding::Secret;
+use crate::provider::{Endpoint, Secret, on_openrouter};
 use crate::understanding::Understander;
-use crate::understanding::model::{Endpoint, Models};
+use crate::understanding::model::Models;
 use reqwest::{Client, Url};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tracing::{info, warn};
+use tracing::info;
 
 const TOKEN: &str = "x-internal-token";
 const HELD: Duration = Duration::from_secs(60);
 const NONE_HELD: Duration = Duration::from_secs(30);
 const ANSWER_WITHIN: Duration = Duration::from_secs(3);
 const MOST_HELD: usize = 512;
-const OPENROUTER_HOST: &str = "openrouter.ai";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the office's own model key could not be fetched: {0}")]
+pub struct Unfetched(&'static str);
 
 #[derive(Debug, Clone)]
 pub struct OfficeKey {
@@ -49,35 +52,27 @@ impl OfficeKeys {
         Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, held: Arc::default() })
     }
 
-    pub async fn of(&self, org: &Org) -> Option<OfficeKey> {
+    pub async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
         let now = Instant::now();
         if let Some((key, until)) = self.held.lock().unwrap_or_else(PoisonError::into_inner).get(org)
             && *until > now
         {
-            return key.clone();
+            return Ok(key.clone());
         }
-        let (key, held) = match self.pulled(org).await {
-            Ok(Some(key)) => {
-                info!(organisation = org.as_str(), "the office's own model key is used");
-                (Some(key), HELD)
-            }
-            Ok(None) => (None, NONE_HELD),
-            Err(why) => {
-                warn!(organisation = org.as_str(), why, "the office's own model key could not be fetched, and the platform's key is used");
-                (None, NONE_HELD)
-            }
-        };
+        let key = self.pulled(org).await.map_err(Unfetched)?;
+        if key.is_some() {
+            info!(organisation = org.as_str(), "the office's own model key is used");
+        }
         let mut all = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         if all.len() >= MOST_HELD {
             all.retain(|_, (_, until)| *until > now);
         }
-        all.insert(org.clone(), (key.clone(), now + held));
-        key
+        all.insert(org.clone(), (key.clone(), now + if key.is_some() { HELD } else { NONE_HELD }));
+        Ok(key)
     }
 
-    pub async fn understander(&self, org: &Org, platform: &Understander) -> Option<Understander> {
-        let key = self.of(org).await?;
-        Some(Understander { models: applied(&platform.models, &key), ..platform.clone() })
+    pub async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
+        Ok(self.of(org).await?.map(|key| Understander { models: applied(&platform.models, &key), ..platform.clone() }))
     }
 
     async fn pulled(&self, org: &Org) -> Result<Option<OfficeKey>, &'static str> {
@@ -117,11 +112,6 @@ fn own(endpoint: &mut Endpoint, office: &OfficeKey) {
     endpoint.own_key = true;
 }
 
-fn on_openrouter(url: &str) -> bool {
-    let host = Url::parse(url).ok().and_then(|url| url.host_str().map(str::to_owned)).unwrap_or_default();
-    host == OPENROUTER_HOST || host.ends_with(&format!(".{OPENROUTER_HOST}"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,6 +142,30 @@ mod tests {
         assert_eq!(uses(&models.text), ("https://openrouter.ai/api/v1/chat/completions", "sk-office", true));
         assert_eq!(uses(&models.decision), ("https://openrouter.ai/api/alpha/decisions", "sk-office", true));
         assert!(models.decides);
+    }
+
+    #[tokio::test]
+    async fn a_fetch_that_fails_is_an_error_and_only_an_answer_is_remembered() -> Result<(), Box<dyn std::error::Error>> {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let answers = Arc::clone(&asked);
+        let route = axum::routing::get(move || {
+            let nth = answers.lock().map_or(0, |mut asked| {
+                asked.push(());
+                asked.len()
+            });
+            let credential = serde_json::json!({ "credential": { "baseUrl": "https://gateway.example/v1", "apiKey": "sk-office" } });
+            std::future::ready(if nth == 1 { Err(axum::http::StatusCode::SERVICE_UNAVAILABLE) } else { Ok(axum::Json(credential)) })
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/key", route)).await });
+        let keys = OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, "token".to_owned())?;
+        let org = Org::parse("org_1")?;
+        let asks = || asked.lock().map_or(0, |asked| asked.len());
+        assert_eq!(keys.of(&org).await.map(|key| key.is_some()), Err(Unfetched("the web app refused")));
+        assert_eq!((keys.of(&org).await.map(|key| key.is_some()), asks()), (Ok(true), 2), "the failure was not remembered as 'no key'");
+        assert_eq!((keys.of(&org).await.map(|key| key.is_some()), asks()), (Ok(true), 2), "an answer is remembered");
+        Ok(())
     }
 
     #[test]

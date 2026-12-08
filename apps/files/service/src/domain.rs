@@ -77,6 +77,8 @@ pub enum Waiting {
     ProviderBusy,
     ProviderRefusedPayment,
     ConverterUnreachable,
+    KeyUnreachable,
+    AllowanceSpent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, ToSchema)]
