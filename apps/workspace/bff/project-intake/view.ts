@@ -210,6 +210,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     ...(input.applicableLaw ? { applicableLaw: input.applicableLaw } : {}),
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
+    ...(row.setupStep ? { setupStep: row.setupStep } : {}),
     readingProgress: readingProgressOf(input),
   }
 }

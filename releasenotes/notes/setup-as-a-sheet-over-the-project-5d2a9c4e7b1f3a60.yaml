@@ -1,0 +1,12 @@
+---
+# area: projects
+# date: 2026-12-08
+improvements:
+  - >
+    The project setup now opens over the project instead of in place of it.
+    Close it whenever you like: the chat and the documents stay usable, and
+    Piloti keeps reading in the background.
+  - >
+    The setup remembers the step you were on, for everyone in the project and
+    on every device. While it is unfinished, the sidebar shows how far it has
+    come and the chat's start screen offers to continue where you left off.

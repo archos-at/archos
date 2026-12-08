@@ -58,7 +58,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | Spatial result keys (`warum`, `abhilfe`, `lage`, `trennend`, `gemeinsam`, `oeffnungen` …) | `why`, `remedy`, `position`, `separating`, `shared`, `openings` … (`ifc-spatial`, `ifc-spatial-py`) | |
 | Befund, Befundmatrix | `finding`, `findingsMatrix` | |
 | Postfach (what needs a person's attention) | `inbox` (`lib/inbox/`, the `inbox-*` operations in `catalog/collaboration.ts`) | the mail import (`lib/mail-import/`), which is not a mail inbox |
-| Projekterfassung | `project-intake` (`lib/project-intake/`, the page `/app/projects/[id]/setup`, ADR-0111) | `inbox` |
+| Projekterfassung | `project-intake` (`lib/project-intake/`, the setup sheet opened by `?setup=<step>` over a project page, ADR-0111) | `inbox` |
 | Verlauf | `conversation` for a chat; an annotation's replies are its `thread` (`lib/annotations/`). `POST /api/documents/[id]/thread` is the exception: it answers a chat `conversationId` (ADR-0106) | bare `thread` for a chat |
 | erfüllt, nicht erfüllt, offen, nicht anwendbar | `met`, `notMet`, `open`, `notApplicable` | |
 | Laufblock | `RunBlock`; states `running`, `waiting`, `done`, `cancelled`, `interrupted` | |

@@ -4,7 +4,7 @@ export const intakeShell: typeof en.intakeShell = {
   head: {
     eyebrow: 'Einrichtung',
     later: 'Später fortsetzen',
-    laterAria: 'Die Einrichtung verlassen und zur Projektübersicht gehen. {productName} liest weiter, die Einrichtung wartet dort.',
+    laterAria: 'Die Einrichtung schließen. {productName} liest weiter, die Einrichtung wartet in der Seitenleiste.',
     stepMenu: 'Schritt {current} von {total}: {step}. Anderen Schritt wählen',
   },
   steps: {
@@ -27,6 +27,20 @@ export const intakeShell: typeof en.intakeShell = {
     open: '{count} offen',
     values: '{count, plural, one {# Wert} other {# Werte}}',
     done: 'abgeschlossen',
+  },
+  sheet: {
+    title: 'Einrichtung von {project}',
+  },
+  entry: {
+    label: 'Einrichtung',
+    position: '{current} von {total}',
+    aria: 'Einrichtung fortsetzen, Schritt {current} von {total}: {step}',
+  },
+  resume: {
+    paused: 'Einrichtung pausiert bei {step}',
+    questions: '{count, plural, one {# Rückfrage offen} other {# Rückfragen offen}}',
+    documents: '{read} von {total} Dokumenten gelesen',
+    continue: 'Fortsetzen',
   },
   overview: {
     reading: '{productName} liest noch',

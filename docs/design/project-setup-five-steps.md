@@ -32,8 +32,23 @@ and the internal sync of 19.10. said the same things.
 ## The ticket's flow, and how it maps
 
 The ticket promises five steps, three of them with the person, with the chat
-usable from the first minute. The setup page (`/app/projects/[id]/setup`) is a
-stepper with these five steps. The create dialog is step 1's entry and stays
+usable from the first minute. The setup is a stepper with these five steps,
+opened as a sheet over the project (KAN-82): `?setup=<step>` on any project
+page opens it there, with the page dimmed behind it, and closing it leaves the
+project as it was, the chat and the documents usable and the reading running.
+`/app/projects/[id]/setup` (and its old `?step=`) only redirects to the chat
+with the sheet open. The sheet is `components/setup-sheet.tsx`, mounted by the
+project layout on the design system's `PageSheet`. The step shown is kept per
+project in `project_intakes.setup_step` (migration 0308, `PUT
+/api/projects/[id]/intake/step`, written by whoever may decide), so reopening
+the setup lands on it on any device; `?setup=resume` opens there, and with no
+step kept yet the setup picks one from its state (`defaultSetupStep`). While
+the setup is unfinished, two entry points reopen it: a compact „Einrichtung ·
+N von 5" with a thin bar in the project sidebar, and a card above the chat's
+composer on its start screen („Einrichtung pausiert bei Rückfragen · 3
+Rückfragen offen", the documents read while some are unread). Both read one
+store the sheet publishes into (`lib/setup-sheet.ts`), and both go once the
+setup is finished. The create dialog is step 1's entry and stays
 under a minute. Every step stays reachable, and nothing in one blocks the next.
 
 | # | Step (`SetupStepId`) | Ticket | What the person does | What exists, what is built |
@@ -51,7 +66,7 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
   step's state.
 - **One screen, one primary action, always in the same place.** The frame
   (`setup-frame.tsx`) owns a slim bar on top (Einrichtung and the project, the
-  five steps inline, „Später fortsetzen"; on a phone: back, „Schritt N von 5"
+  five steps inline, „Später fortsetzen", which closes the sheet; on a phone: back, „Schritt N von 5"
   with a menu of the steps, and the step's own progress) and one footer
   (the step count on the left, the primary action on the right; full width
   under a thumb). A step names its action, a quiet second way on, a note and
@@ -71,7 +86,7 @@ under a minute. Every step stays reachable, and nothing in one blocks the next.
   table gets `secure_table`. Each model call or check is observable in
   Langfuse.
 - Each step ships with specs, and with a state in the `/dev/project-setup`
-  preview (`?step=<id>&state=<fixture>`). Fixtures live in
+  preview (`?setup=<id>&state=<fixture>`). Fixtures live in
   `src/app/dev/_fixtures/project-intake.ts`.
 - Never call a file a plan (`CONTEXT.md`, „Fassung").
 

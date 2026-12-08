@@ -38,6 +38,7 @@ import {
   findProjectIntakeByJobId,
   requestIntakeRerun,
   setIntakeReadingFiles,
+  setIntakeSetupStep,
 } from './repository'
 import { mintIntakeJobId, submitIntakeRun, type IntakeTrigger } from './run'
 import { enqueueIntakeRead } from './trigger'
@@ -60,6 +61,8 @@ import {
   type Need,
   type RecordRefusalReason,
   type RecordValue,
+  type SetupStep,
+  type SetupStepResponse,
   type StartIntakeRequest,
 } from './types'
 import { buildIntakeView, intakeCounts } from './view'
@@ -402,6 +405,17 @@ export async function completeIntake(session: AuthorizedSession, projectId: stri
     })
   }
   return view
+}
+
+export async function saveSetupStep(
+  session: AuthorizedSession,
+  projectId: string,
+  step: SetupStep
+): Promise<SetupStepResponse> {
+  await requireProfileWriter(session, projectId)
+  const saved = await setIntakeSetupStep(session.organizationId, projectId, step)
+  if (!saved) throw new NotFoundError('This project has no intake.')
+  return { step }
 }
 
 async function requireCurrentReading(session: AuthorizedSession, projectId: string, jobId: string): Promise<ProjectIntakeRow> {

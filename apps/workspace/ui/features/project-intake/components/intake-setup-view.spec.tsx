@@ -212,13 +212,32 @@ describe('IntakeSetupView', () => {
 
   describe('the step in the address', () => {
     it('opens the step the address names, whatever the default', () => {
-      at('?step=project')
+      at('?setup=project')
       setup(INTAKE_READY)
       expect(shown()).toBe('project')
     })
 
+    it('resumes on the step the project was left on when the address names none', () => {
+      at('?setup=resume')
+      setup({ ...INTAKE_READY, setupStep: 'filing' })
+      expect(shown()).toBe('filing')
+    })
+
+    it('reports each step it shows, so the sheet can keep it, and closes through the caller', async () => {
+      const onStepShown = vi.fn()
+      const onLeave = vi.fn()
+      setup(INTAKE_READY, { onStepShown, onLeave })
+      expect(onStepShown).toHaveBeenLastCalledWith('questions')
+
+      await userEvent.click(stepButton(/^5\. Profile/))
+      expect(onStepShown).toHaveBeenLastCalledWith('profile')
+
+      await userEvent.click(screen.getAllByRole('button', { name: /^Close the setup/ })[0])
+      expect(onLeave).toHaveBeenCalledTimes(1)
+    })
+
     it('ignores a step it does not know', () => {
-      at('?step=documents')
+      at('?setup=documents')
       setup(INTAKE_READY)
       expect(shown()).toBe('questions')
     })
@@ -231,7 +250,7 @@ describe('IntakeSetupView', () => {
 
       expect(shown()).toBe('filing')
       const params = new URLSearchParams(window.location.search)
-      expect(params.get('step')).toBe('filing')
+      expect(params.get('setup')).toBe('filing')
       expect(params.get('from')).toBe('inbox')
       expect(params.get('drop')).toBeNull()
       expect(pushState).toHaveBeenCalledTimes(1)
@@ -281,7 +300,7 @@ describe('IntakeSetupView', () => {
     })
 
     it('gives each step its way on, and none on the last', async () => {
-      at('?step=project')
+      at('?setup=project')
       setup(INTAKE_READY)
       for (const step of ['filing', 'reading', 'questions', 'profile']) {
         await userEvent.click(screen.getByRole('button', { name: 'stub next' }))
@@ -291,11 +310,11 @@ describe('IntakeSetupView', () => {
     })
 
     it('lets a step send the person to another', async () => {
-      at('?step=profile')
+      at('?setup=profile')
       setup(INTAKE_READY)
       await userEvent.click(screen.getByRole('button', { name: 'stub to questions' }))
       expect(shown()).toBe('questions')
-      expect(new URLSearchParams(window.location.search).get('step')).toBe('questions')
+      expect(new URLSearchParams(window.location.search).get('setup')).toBe('questions')
     })
   })
 
@@ -318,7 +337,7 @@ describe('IntakeSetupView', () => {
 
   describe('the bar and the footer', () => {
     it('marks a step before the shown one done only when it asks nothing more', () => {
-      at('?step=profile')
+      at('?setup=profile')
       setup(INTAKE_READY)
       expect(stepButton(/^2\. Filing/).querySelector('svg')).not.toBeNull()
       expect(stepButton(/^4\. Questions/)).toHaveTextContent('4')
@@ -337,7 +356,7 @@ describe('IntakeSetupView', () => {
   describe('notices above the step', () => {
     it('says the reading failed, on every step, and offers another', async () => {
       for (const step of ['project', 'profile']) {
-        at(`?step=${step}`)
+        at(`?setup=${step}`)
         const { unmount } = setup(INTAKE_FAILED)
         const alert = screen.getByTestId('intake-failed')
         expect(alert).toHaveTextContent(`${PRODUCT_NAME} could not finish reading`)
@@ -380,7 +399,7 @@ describe('IntakeSetupView', () => {
     const dataTransfer = (file: File) => ({ dataTransfer: { types: ['Files'], files: [file], items: [] } })
 
     it.each(['project', 'reading', 'questions', 'profile'])('files a document dropped anywhere on the %s step', async (step) => {
-      at(`?step=${step}`)
+      at(`?setup=${step}`)
       setup(INTAKE_READY)
       const file = new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })
 
@@ -390,7 +409,7 @@ describe('IntakeSetupView', () => {
     })
 
     it('leaves a drop on the Ablage to its tree, which chooses before anything is uploaded', () => {
-      at('?step=filing')
+      at('?setup=filing')
       setup(INTAKE_READY)
       fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })))
       expect(onFiles).not.toHaveBeenCalled()

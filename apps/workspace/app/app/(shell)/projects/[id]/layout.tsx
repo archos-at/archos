@@ -15,6 +15,8 @@ import { lifecycleViewOf } from '@/lib/projects/project-status'
 import { holdsManageEvenWhenClosed } from '@/lib/projects/settings-access'
 import { isInboundMailEnabled, isMailImportEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
+import { findProjectIntake } from '@/lib/project-intake/repository'
+import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
 
 interface ProjectLayoutProps {
   children: React.ReactNode
@@ -54,13 +56,20 @@ export default async function ProjectLayout({
     const { id } = await params
     const access = await requireProjectAccess(session, id, 'project:view')
 
-    const [current, rootAccess, inboundMail] = await Promise.all([
+    const [current, rootAccess, inboundMail, setupOpen] = await Promise.all([
       findProjectInOrg(id, session.organizationId),
       projectRootAccess(session, id).catch((error: unknown): 'read' => {
         console.error('[projects] could not ask the root access for the project drop:', error)
         return 'read'
       }),
       isInboundMailEnabled(session) ? requireMailReviewer(session, id).then(() => true, () => false) : Promise.resolve(false),
+      findProjectIntake(session.organizationId, id).then(
+        (intake) => intake !== null && intake.status !== 'completed',
+        (error: unknown) => {
+          console.error('[projects] could not ask whether the project setup is open:', error)
+          return false
+        }
+      ),
     ])
     if (!current) notFound()
     const canChangeStatus =
@@ -104,6 +113,14 @@ export default async function ProjectLayout({
               <ProjectSectionFrame projectId={id} projectName={current.name} inboundMail={inboundMail}>
                 {children}
               </ProjectSectionFrame>
+              {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
+              <ProjectSetupSheet
+                projectId={id}
+                projectName={current.name}
+                collectionName={current.collectionName}
+                projectClosed={current.status === 'closed'}
+                setupOpen={setupOpen}
+              />
             </ProjectFileDrop>
           </FilePreviewBridge>
         </CurrentProjectProvider>

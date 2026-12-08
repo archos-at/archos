@@ -14,9 +14,10 @@ import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
-import { useIntake } from '../hooks/use-intake'
+import { useIntake, type UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
+import type { SetupStepId } from './steps/types'
 
 export interface IntakeSetupProps {
   projectId: string
@@ -29,11 +30,11 @@ export interface IntakeSetupProps {
 }
 
 export function IntakeSetup({ initial, ...rest }: IntakeSetupProps): JSX.Element {
-  if (initial === null) return <NoIntake projectId={rest.projectId} />
+  if (initial === null) return <NoIntakeSetup projectId={rest.projectId} />
   return <ConnectedSetup initial={initial} {...rest} />
 }
 
-function NoIntake({ projectId }: { projectId: string }): JSX.Element {
+export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8" data-testid="intake-none">
@@ -61,6 +62,39 @@ function ConnectedSetup({
   client,
 }: Omit<IntakeSetupProps, 'initial'> & { initial: IntakeView }): JSX.Element {
   const intake = useIntake({ projectId, initial, client })
+  return (
+    <IntakeSetupSession
+      intake={intake}
+      projectId={projectId}
+      projectName={projectName}
+      collectionName={collectionName}
+      projectClosed={projectClosed}
+      dropKey={dropKey}
+    />
+  )
+}
+
+export interface IntakeSetupSessionProps {
+  intake: UseIntake
+  projectId: string
+  projectName?: string
+  collectionName: string
+  projectClosed: boolean
+  dropKey?: string | null
+  onStepShown?: (step: SetupStepId) => void
+  onLeave?: () => void
+}
+
+export function IntakeSetupSession({
+  intake,
+  projectId,
+  projectName,
+  collectionName,
+  projectClosed,
+  dropKey = null,
+  onStepShown,
+  onLeave,
+}: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
   const { send, shelfUpload, upload } = useIntakeUpload({
     projectId,
@@ -98,6 +132,8 @@ function ConnectedSetup({
       onComplete={intake.complete}
       onRetry={() => void intake.refresh()}
       filing={{ entries: filing.byFolder, onSettled: filing.reload }}
+      onStepShown={onStepShown}
+      onLeave={onLeave}
     >
       {files.length > 0 && (
         <UploadTray
