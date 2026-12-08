@@ -12,6 +12,41 @@ const LEGACY_PLANNED_WORK_TO_MEASURE: Record<string, string> = {
   demolition: 'partial_demolition',
 }
 
+const LEGACY_EXISTING: ReadonlyArray<{ question: string; key: string; numeric: boolean }> = [
+  { question: 'CB1', key: 'existing_year_built', numeric: true },
+  { question: 'CB3', key: 'heritage_protection', numeric: false },
+  { question: 'CB5', key: 'structural_intervention', numeric: false },
+  { question: 'CB6', key: 'major_renovation', numeric: false },
+]
+
+export const LEGACY_EXISTING_DERIVED_QUESTIONS: readonly string[] = ['C2', 'CB4']
+
+export function withLegacyExistingOnBuilding(
+  profile: ProjectProfile,
+  buildingId: string
+): { profile: ProjectProfile; keys: string[] } {
+  const facts = { ...profile.facts }
+  const assumptions = { ...profile.assumptions }
+  let unknowns = [...profile.unknowns]
+  const keys: string[] = []
+  for (const { key } of LEGACY_EXISTING) {
+    const stored = key in facts || key in assumptions || unknowns.includes(key)
+    if (!stored) continue
+    const target = `${key}@${buildingId}`
+    const answered = target in facts || target in assumptions || unknowns.includes(target)
+    if (!answered) {
+      if (key in facts) facts[target] = facts[key]
+      if (key in assumptions) assumptions[target] = assumptions[key]
+      if (unknowns.includes(key)) unknowns.push(target)
+    }
+    delete facts[key]
+    delete assumptions[key]
+    unknowns = unknowns.filter((unknown) => unknown !== key)
+    keys.push(key, target)
+  }
+  return { profile: { ...profile, facts, assumptions, unknowns }, keys }
+}
+
 function legacyBoolean(profile: ProjectProfile, key: string): boolean | undefined {
   const value = profile.facts[key]?.value
   return typeof value === 'boolean' ? value : undefined
@@ -24,14 +59,8 @@ export function applyLegacyAnswerBridges(
 ): void {
   if (buildings.length === 1) {
     const buildingId = buildings[0].id
-    const legacyExisting: Array<{ question: string; key: string; numeric: boolean }> = [
-      { question: 'CB1', key: 'existing_year_built', numeric: true },
-      { question: 'CB3', key: 'heritage_protection', numeric: false },
-      { question: 'CB5', key: 'structural_intervention', numeric: false },
-      { question: 'CB6', key: 'major_renovation', numeric: false },
-    ]
     let bridgedAny = false
-    for (const { question, key, numeric } of legacyExisting) {
+    for (const { question, key, numeric } of LEGACY_EXISTING) {
       const answerKey = answerKeyFor(question, buildingId)
       if (answers[answerKey] !== undefined || answers[modeKeyFor(answerKey)] !== undefined) continue
       if (numeric) {

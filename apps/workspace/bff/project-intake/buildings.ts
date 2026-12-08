@@ -1,10 +1,16 @@
 import {
   BUILDING_ID_IN_KEY,
   BUILDING_ID_PREFIX,
+  answerKeyFor,
   buildingNumber,
   type BuildingInstance,
 } from '@/lib/project-profile/intake-building-keys'
-import { answersFromProfile } from '@/lib/project-profile/intake-profile'
+import { flattenIntakeQuestions } from '@/lib/project-profile/intake-conditions'
+import {
+  LEGACY_EXISTING_DERIVED_QUESTIONS,
+  withLegacyExistingOnBuilding,
+} from '@/lib/project-profile/intake-legacy-answers'
+import { answersFromProfile, resolveWriteTarget } from '@/lib/project-profile/intake-profile'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import type { ProjectProfile } from '@/lib/project-profile/types'
 import { confirmedFact } from './profile-edits'
@@ -67,20 +73,51 @@ function withNamesKept(
   return { profile: { ...profile, facts }, keys: unnamed.map((building) => buildingNameKey(building.id)) }
 }
 
+function withLegacyExistingKept(
+  profile: ProjectProfile,
+  definition: ProjectIntakeDefinition,
+  buildingId: string,
+  now: string
+): { profile: ProjectProfile; keys: string[] } {
+  const { answers } = answersFromProfile(profile, definition)
+  const moved = withLegacyExistingOnBuilding(profile, buildingId)
+  const facts = { ...moved.profile.facts }
+  const written: string[] = []
+  const derived = flattenIntakeQuestions(definition).filter((question) =>
+    LEGACY_EXISTING_DERIVED_QUESTIONS.includes(question.id)
+  )
+  for (const question of derived) {
+    const target = resolveWriteTarget(question.writesTo)
+    const value = answers[answerKeyFor(question.id, buildingId)]
+    if (!target || value === undefined) continue
+    const key = `${target.key}@${buildingId}`
+    if (key in facts) continue
+    facts[key] = confirmedFact(Array.isArray(value) ? [...value] : value, [], now)
+    written.push(key)
+  }
+  const unknowns = moved.profile.unknowns.filter((key) => !written.includes(key))
+  return { profile: { ...moved.profile, facts, unknowns }, keys: [...moved.keys, ...written] }
+}
+
 function add(
   profile: ProjectProfile,
+  definition: ProjectIntakeDefinition,
   buildings: readonly BuildingInstance[],
   name: string | undefined,
   context: BuildingContext
 ): BuildingPlan {
   if (buildings.length >= MAX_INTAKE_BUILDINGS) return { ok: false, refusal: BUILDING_REFUSALS.tooManyBuildings }
-  const kept = withNamesKept(profile, buildings, context.now)
+  const named = withNamesKept(profile, buildings, context.now)
+  const kept =
+    buildings.length === 1
+      ? withLegacyExistingKept(named.profile, definition, buildings[0].id, context.now)
+      : { profile: named.profile, keys: [] }
   const buildingId = nextBuildingId(buildings, context.dismissed)
   return {
     ok: true,
     profile: withName(kept.profile, buildingId, name ?? freeName(buildings), context),
     buildingId,
-    changedKeys: [...kept.keys, buildingNameKey(buildingId)],
+    changedKeys: [...named.keys, ...kept.keys, buildingNameKey(buildingId)],
   }
 }
 
@@ -105,7 +142,7 @@ export function planBuildingOperation(
   context: BuildingContext
 ): BuildingPlan {
   const buildings = buildingsOf(profile, definition)
-  if (operation.action === 'add') return add(profile, buildings, operation.name, context)
+  if (operation.action === 'add') return add(profile, definition, buildings, operation.name, context)
   const { buildingId } = operation
   if (!buildings.some((building) => building.id === buildingId)) {
     return { ok: false, refusal: BUILDING_REFUSALS.unknownBuilding }
