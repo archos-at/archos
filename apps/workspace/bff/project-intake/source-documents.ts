@@ -58,9 +58,11 @@ const nameWords = (fileName: string): string =>
 
 export function documentHolds(kind: SourceDocumentKind, document: ReadingOutcome): boolean {
   const match = SOURCE_DOCUMENT_MATCHES[kind]
-  if (document.documentType !== null || document.tags.length > 0) {
+  const type = document.documentType === 'other' ? null : document.documentType
+  const typedKind = match.types.length + match.tags.length > 0
+  if (typedKind && (type !== null || document.tags.length > 0)) {
     return (
-      (document.documentType !== null && (match.types as readonly string[]).includes(document.documentType)) ||
+      (type !== null && (match.types as readonly string[]).includes(type)) ||
       document.tags.some((tag) => (match.tags as readonly string[]).includes(tag))
     )
   }

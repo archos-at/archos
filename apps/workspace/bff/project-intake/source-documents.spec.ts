@@ -69,6 +69,14 @@ describe('a document that could not be read', () => {
     expect(documentHolds('section', outcome('Schnitt_A.pdf', { tags: ['Grundriss'] }))).toBe(false)
   })
 
+  it('goes by the name for a kind no reading type names, and for a reading typed only as other', () => {
+    const extract = outcome('Grundbuchauszug.pdf', { documentType: 'other', pagesNotRead: 1 })
+    expect(documentHolds('landRegister', extract)).toBe(true)
+    expect(documentHolds('landRegister', { ...extract, documentType: 'expert_report', tags: ['Gutachten'] })).toBe(true)
+    expect(documentHolds('section', outcome('Schnitt_A.pdf', { documentType: 'other' }))).toBe(true)
+    expect(unreadableSourcesOf(['landRegister'], [extract])).toEqual([{ fileName: 'Grundbuchauszug.pdf', reason: 'partial' }])
+  })
+
   it('matches a name at the start of a word, so a compound still counts and a word inside another does not', () => {
     expect(documentHolds('floorLayout', outcome('Grundrissplan_OG.pdf', { status: 'failed' }))).toBe(true)
     expect(documentHolds('section', outcome('Lageplan_Ausschnitt.pdf', { status: 'failed' }))).toBe(false)
