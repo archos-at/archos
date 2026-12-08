@@ -1110,6 +1110,16 @@
               "id": {
                 "$ref": "#/components/schemas/DocumentId"
               },
+              "progress": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Progress"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "revision": {
                 "type": "integer",
                 "format": "int64"
@@ -1425,7 +1435,8 @@
           "unsupported",
           "bytes_missing",
           "refused",
-          "crashed"
+          "crashed",
+          "gave_up"
         ]
       },
       "File": {
@@ -1986,6 +1997,29 @@
           "bulk"
         ]
       },
+      "Progress": {
+        "type": "object",
+        "required": [
+          "drawings",
+          "drawings_read",
+          "summary_pending"
+        ],
+        "properties": {
+          "drawings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "drawings_read": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "summary_pending": {
+            "type": "boolean"
+          }
+        }
+      },
       "Project": {
         "type": "object",
         "required": [
@@ -2535,9 +2569,13 @@
             "type": "object",
             "required": [
               "reason",
+              "read_again",
               "state"
             ],
             "properties": {
+              "read_again": {
+                "type": "boolean"
+              },
               "reason": {
                 "$ref": "#/components/schemas/Failure"
               },
@@ -2733,7 +2771,10 @@
           "index_unreachable",
           "provider_busy",
           "provider_refused_payment",
-          "converter_unreachable"
+          "converter_unreachable",
+          "database_unreachable",
+          "key_unreachable",
+          "allowance_spent"
         ]
       },
       "Wanted": {

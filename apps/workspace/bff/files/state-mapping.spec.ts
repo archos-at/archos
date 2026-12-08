@@ -4,10 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Document } from '@/lib/db/schema/documents'
 import type { FilesDocument } from '@/lib/files-contract.generated'
-import { CURRENT_INGEST_READER_VERSION } from '@/lib/documents/retry-policy'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { FILE_ID, filesDocument, held, searchable } from './files-document.fixtures'
-import { changeOf, failureMessageOf } from './state-mapping'
+import { changeOf } from './state-mapping'
 
 const JUDGED = `sha256:${'cd'.repeat(32)}`
 const SCREENED: FilesDocument['reading'] = {
@@ -63,7 +62,7 @@ describe('changeOf', () => {
     expect(change).not.toHaveProperty('screeningOutcome')
   })
 
-  it.each([{ state: 'queued' }, { state: 'reading' }, searchable({ screened: 'clean' }), { state: 'failed', reason: 'crashed' }] as const)(
+  it.each([{ state: 'queued' }, { state: 'reading' }, searchable({ screened: 'clean' }), { state: 'failed', reason: 'crashed', read_again: true }] as const)(
     'leaves a quarantined row where it is when the service says $state: a release or a re-screen moves it first',
     (state) => {
       const quarantined = declared({ status: 'quarantined', screeningOutcome: 'quarantined' })
@@ -88,7 +87,7 @@ describe('changeOf', () => {
     expect(change).toMatchObject({
       status: 'quarantined',
       screeningOutcome: 'quarantined',
-      failure: { category: 'quarantined', retryable: false, readerVersion: CURRENT_INGEST_READER_VERSION },
+      failure: { category: 'quarantined', retryable: false },
       judged: { judgedHash: JUDGED, passed: false },
       quarantine: {
         checked: 'full',
@@ -99,20 +98,22 @@ describe('changeOf', () => {
   })
 
   it.each([
-    ['encrypted', 'deterministic', false],
-    ['unsupported', 'deterministic', false],
-    ['bytes_missing', 'transient', true],
-    ['refused', 'configuration', true],
-    ['crashed', 'transient', true],
-    ['gave_up', 'transient', true],
-  ] as const)('fails a document the service could not read (%s) with the facts a retry decides on', (reason, category, retryable) => {
-    const change = changeOf(declared(), filesDocument('doc-1', { state: 'failed', reason }))
+    ['encrypted', 'deterministic'],
+    ['unsupported', 'deterministic'],
+    ['bytes_missing', 'transient'],
+    ['refused', 'configuration'],
+    ['crashed', 'transient'],
+    ['gave_up', 'transient'],
+  ] as const)('fails a document the service could not read (%s) with the reason it sent', (reason, category) => {
+    const change = changeOf(declared(), filesDocument('doc-1', { state: 'failed', reason, read_again: false }))
 
-    expect(change).toMatchObject({
-      status: 'failed',
-      errorMessage: failureMessageOf(reason),
-      failure: { category, retryable, readerVersion: CURRENT_INGEST_READER_VERSION },
-    })
+    expect(change).toMatchObject({ status: 'failed', errorMessage: reason, failure: { category } })
+  })
+
+  it.each([true, false])('lets the service decide whether a failed document may be read again (%s)', (readAgain) => {
+    const change = changeOf(declared(), filesDocument('doc-1', { state: 'failed', reason: 'unreadable', read_again: readAgain }))
+
+    expect(change?.failure.retryable).toBe(readAgain)
   })
 
   it('shows a queued or waiting document as pending, and one being read as processing', () => {

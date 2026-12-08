@@ -626,9 +626,9 @@ erDiagram
 | `project_id` | `uuid` | FK → `projects.id` | |
 | `created_by` | `text` | (WorkOS `user_...`) | Owner |
 | `filename` | `text` | | |
-| `storage_key` | `text` | | `org/<orgId>/project/<projectId>/doc/<documentId>/<filename>` |
+| `file_id` | `uuid` | | The file service's id of the stored bytes; the web app holds no object-store key |
 | `collection_name` | `text` | | Server‑assigned collection (a payload field in Qdrant, ADR-0116) |
-| `status` | `text` | | `pending` / `embedded` / `failed` |
+| `status` | `text` | | `uploaded` / `pending` / `processing` / `completed` / `failed` / `quarantined` / `stored` / `cancelled` (`DOCUMENT_STATUSES`, the column's CHECK) |
 | `created_at` | `timestamptz` | | |
 
 #### `user_preferences` — *optional*

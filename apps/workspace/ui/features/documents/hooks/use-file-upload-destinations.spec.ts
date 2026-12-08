@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
 
-const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
+const { mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(() => {
   const state = {
     trackedFiles: [] as unknown[],
     isUploading: false,
@@ -39,29 +39,16 @@ const { mockClient, mockDocumentsStoreState, mockOrchestratorFns } = vi.hoisted(
   })
 
   return {
-    mockClient: {
-      getCollection: vi.fn(),
-      createCollection: vi.fn(),
-      deleteFiles: vi.fn(),
-      listFiles: vi.fn(),
-    },
     mockDocumentsStoreState: state,
     mockOrchestratorFns: {
-      setAuthToken: vi.fn(),
       subscribe: vi.fn(() => vi.fn()),
       handleSessionChange: vi.fn(),
       loadFilesForSession: vi.fn(),
-      enqueueJobs: vi.fn(),
       watchDocuments: vi.fn(),
       pollSessionDocuments: vi.fn(),
-      stopPolling: vi.fn(),
     },
   }
 })
-
-vi.mock('@/adapters/api', () => ({
-  createDocumentsClient: () => mockClient,
-}))
 
 vi.mock('@/adapters/auth', () => ({
   useAuth: () => ({ idToken: 'test-token' }),
@@ -148,7 +135,6 @@ describe('useFileUpload — durable document uploads', () => {
     vi.clearAllMocks()
     uuidState.count = 0
     mockDocumentsStoreState.trackedFiles = []
-    mockClient.getCollection.mockResolvedValue({ name: 'proj-collection' })
     xhr = installFakeXhr()
   })
 
@@ -157,9 +143,8 @@ describe('useFileUpload — durable document uploads', () => {
     vi.clearAllMocks()
   })
 
-  test('creates the project collection when it does not exist yet', async () => {
-    mockClient.getCollection.mockResolvedValue(null)
-    mockClient.createCollection.mockResolvedValue({ name: 'proj-collection' })
+  test('an upload to a project sends its bytes to the upload route and asks the retired collections API nothing', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { result } = renderUpload()
 
     let pending!: Promise<unknown>
@@ -173,11 +158,10 @@ describe('useFileUpload — durable document uploads', () => {
       await pending
     })
 
-    expect(mockClient.getCollection).toHaveBeenCalledWith('proj-collection')
-    expect(mockClient.createCollection).toHaveBeenCalledWith(
-      'proj-collection',
-      'Documents for session proj-collection'
-    )
+    expect(xhr.requests).toHaveLength(1)
+    expect(xhr.requests.some((request) => request.url.includes('/api/v1/'))).toBe(false)
+    expect(fetchSpy.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/api/v1/'))).toEqual([])
+    fetchSpy.mockRestore()
   })
 
   test('deletes a project document through the first-party route, by document id', async () => {
@@ -194,7 +178,6 @@ describe('useFileUpload — durable document uploads', () => {
     vi.unstubAllGlobals()
 
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1', { method: 'DELETE' })
-    expect(mockClient.deleteFiles).not.toHaveBeenCalled()
   })
 
   test('the Archiv posts to its own endpoint and never names a project', async () => {

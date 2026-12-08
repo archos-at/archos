@@ -5,6 +5,8 @@ import { applyFilesStates } from '@/lib/files/changes'
 import { filesStatesOf } from '@/lib/files/states'
 import { isSearchable, metadataOfLearned } from '@/lib/files/learned'
 import type { FilesDocument } from '@/lib/files-contract.generated'
+import { IN_FLIGHT_DOCUMENT_STATUSES } from './document-status'
+import { inFlightOf } from './in-flight'
 import type { DocumentMetadata } from './reconcile-status/reading-metadata'
 
 export type { DocumentMetadata } from './reconcile-status/reading-metadata'
@@ -17,7 +19,6 @@ const MIRRORED = [
   'quarantine',
   'ingestFailureCategory',
   'ingestRetryable',
-  'ingestReaderVersion',
   'metadata',
   'updatedAt',
 ] as const satisfies ReadonlyArray<keyof Document>
@@ -63,11 +64,12 @@ export async function reconcileDocumentStatuses<T extends ReconcilableDocument>(
     reconciled = await reconcileWithFiles(organizationId, rows.map((row) => row.id), settledBy)
   } catch (error) {
     console.warn('[files] the file service could not be asked about the state of documents:', error)
-    return rows.map((row) => ({ ...row, queueAhead: null }))
+    return rows.map((row) => ({ ...row, inFlight: null }))
   }
   return rows.map((row) => {
     const told = reconciled.told.get(row.id)
     const meta = told && isSearchable(told) ? metadataOfLearned(told) : {}
-    return { ...mirrored(row, reconciled.updated.get(row.id)), ...meta, queueAhead: null }
+    const now = mirrored(row, reconciled.updated.get(row.id))
+    return { ...now, ...meta, inFlight: told && IN_FLIGHT_DOCUMENT_STATUSES.has(now.status) ? inFlightOf(told) : null }
   })
 }

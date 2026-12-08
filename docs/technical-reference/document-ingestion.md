@@ -53,9 +53,8 @@ The user selects files via the `FileUploadZone` (drag-and-drop or click-to-brows
 1. Validates files against configured limits (`FILE_UPLOAD_ACCEPTED_TYPES`, `FILE_UPLOAD_MAX_SIZE_MB`, `FILE_UPLOAD_MAX_FILE_COUNT`)
 2. Checks for duplicate filenames in the current session
 3. Creates `TrackedFile` entries in the Zustand store (status: `uploading`)
-4. Ensures the target collection exists via `ensureCollectionExists()`
-5. Extracts `projectId` from the collection name (`proj_{projectId}` → `{projectId}`)
-6. POSTs each file as `multipart/form-data` to `/api/documents/upload` with `projectId` + `file`
+4. POSTs each file as `multipart/form-data` to `/api/documents/upload` with `projectId` + `file`, and takes the row's status from the answer (`trackedStatusOfRow`): a file read before, failed at once or held shows that at once
+5. Follows every file still being read (`watchDocuments`): the listing's `inFlight` tells the tray row whether the file service has it `queued`, is `reading` it (and whether search already finds it, `findable`), or is `waiting` for a service with the reason and the time it tries again; the row settles when the row does. A chat session's upload is followed by polling the session's documents instead
 
 ---
 
@@ -76,7 +75,7 @@ Body: { projectId: string, file: File }
 5. **Write the row** — `admitDocument` inserts the `documents` row with `status: 'uploaded'`, storing `documentId`, `organizationId`, `projectId`, `createdBy`, `filename`, `fileId`, `collectionName`, `fileSize`, `contentType`, `contentHash`; a replacement points the existing row at the new file (`replaceDocumentFile`). What the upload dialog chose (document type, `revisionOf`, mail thread facts) is kept on the row as `metadata.filingChoice`. Bytes first, row second: when the row cannot be written the file is forgotten
 6. **Record the version** — `recordUploadedVersionOrForget` writes the published version naming the same file id; a document deleted in between answers `409` `deleted_during_upload` and its file is forgotten
 7. **Declare the document** — `declareDocuments(organizationId, [documentId])` (`bff/files/declaration.ts`) tells the file service the document exists and what it holds; the service decides what is read and reports each stage back. The upload route starts no ingest job itself
-8. **Return response** — `{ documentId, status: 'uploaded', filename }`, with `unchanged` or `skipped` and `existingDocumentId` when the upload left an existing document alone
+8. **Return response** — `{ documentId, status, filename }`, where `status` is the row's status after the declaration (`answeredStatusOf`: `pending` once the service took it, `completed` for bytes it had read, `failed` or `quarantined` when it said so at once, `uploaded` when the declaration did not go through), with `unchanged` or `skipped` and `existingDocumentId` when the upload left an existing document alone
 
 ### Office files
 
@@ -127,9 +126,9 @@ state (Step 5).
 ### When a declaration fails
 
 The bytes are stored and the row is written before the declaration, so a failed
-declaration loses nothing. The upload still answers `uploaded`; the error is
-logged (`leftToTheSweep`), and the sweep of unsettled documents declares the
-document (below). A document the agent filed stays `stored` and is declared by
+declaration loses nothing. The upload answers `uploaded` for that row; the
+error is logged (`leftToTheSweep`), and the sweep of unsettled documents
+declares the document (below). A document the agent filed stays `stored` and is declared by
 its next declaration.
 
 ### The sweep of unsettled documents
@@ -277,7 +276,7 @@ the file again can come out differently:
 
 | Reason | Category | Read again |
 |---|---|---|
-| `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed or the reader is newer |
+| `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed (the service answers `read_again: false`) |
 | `bytes_missing`, `crashed`, `gave_up` | `transient` | yes |
 | `refused` (the model provider refused) | `configuration` | yes |
 | held by the screening | `quarantined` | no: a reviewer decides (ADR-0086) |
@@ -285,9 +284,12 @@ the file again can come out differently:
 A refused „Erneut lesen“ answers 409 with `code: INGEST_WOULD_FAIL_AGAIN`. The
 bulk „Alle erneut lesen“ and the organization rescan select with the same rule in
 SQL (`retryAllowedSql`, held to `canRetryRow` by
-`retry-policy.integration.spec.ts`). Raise `CURRENT_INGEST_READER_VERSION` when
-a reader change could read bytes that failed before; that re-opens every
-`deterministic` failure.
+`retry-policy.integration.spec.ts`). Whether reading the same bytes again can
+help is the file service's word (`read_again` on a `failed` state, from
+`Failure::read_again` in `apps/files/service/src/domain.rs`); the web app stores
+it as `ingest_retryable` and keeps no reader version of its own. The row keeps
+the reason code itself (`unreadable`, `crashed`, …) as `error_message`, and the
+UI says it in a sentence (`ingestFailureSentence`).
 
 ---
 
@@ -405,6 +407,6 @@ chosen for a question: [Collection Scoping](collection-scoping.md).
 - Reads the document through its reader (`getAccessibleDocument`)
 - Asks the file service for a signed link to the document's file (`files.link`),
   as the original or, with `format=pdf`, as its PDF form; the link lives
-  `SEAWEED_PRESIGNED_URL_TTL_SECONDS` (default 600)
+  `DOCUMENT_LINK_TTL_SECONDS` (default 600)
 - Records the access in the download log
 - Returns `{ downloadUrl, filename, contentType, fileSize }`

@@ -17,7 +17,7 @@ describe('FilePreviewPane', () => {
       const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/documents/doc-1/quarantine') return Response.json(access)
         if (url === '/api/documents/doc-1/quarantine/release' && init?.method === 'POST') {
-          return Response.json({ id: 'doc-1', status: 'uploaded', jobId: 'job-1' })
+          return Response.json({ id: 'doc-1', status: 'uploaded' })
         }
         if (url === '/api/documents/doc-1/quarantine/request-release' && init?.method === 'POST') {
           return Response.json({ id: 'doc-1', notified: 2 })

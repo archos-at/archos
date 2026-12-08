@@ -18,7 +18,6 @@ import { getAccessibleDocument } from './access'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { INGEST_NOT_ELIGIBLE, INGEST_RUNNING, INGEST_WOULD_FAIL_AGAIN } from './reingest-codes'
 import { reingestDocument } from './reingest'
-import { CURRENT_INGEST_READER_VERSION } from './retry-policy'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AuthorizedSession
 
@@ -73,7 +72,6 @@ describe('reingestDocument', () => {
         status: 'failed',
         ingestFailureCategory: 'deterministic',
         ingestRetryable: false,
-        ingestReaderVersion: CURRENT_INGEST_READER_VERSION,
       }),
     )
 

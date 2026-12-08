@@ -29,14 +29,11 @@ vi.mock('@/shared/context', () => ({
 }))
 vi.mock('../orchestrator', () => ({
   UploadOrchestrator: {
-    setAuthToken: vi.fn(),
     subscribe: vi.fn(() => vi.fn()),
     handleSessionChange: vi.fn(),
     loadFilesForSession: vi.fn(),
-    enqueueJobs: vi.fn(),
     watchDocuments: vi.fn(),
     pollSessionDocuments: vi.fn(),
-    stopPolling: vi.fn(),
   },
 }))
 vi.mock('./use-upload-orchestrator', () => ({ useUploadOrchestrator: vi.fn() }))
@@ -53,7 +50,7 @@ vi.mock('@/lib/http/xhr-upload', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/http/xhr-upload')>()),
   xhrUpload: vi.fn(async ({ url, body }: { url: string; body: FormData }) => {
     if (url === '/api/documents/upload') posted.bodies.push(body)
-    return JSON.stringify({ documentId: `doc-${posted.bodies.length}`, jobId: null, status: 'pending' })
+    return JSON.stringify({ documentId: `doc-${posted.bodies.length}`, status: 'pending' })
   }),
 }))
 

@@ -69,7 +69,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
             status={
               <>
                 {!isCitable(file) && (
-                  <DocumentStatusBadge status={file.status} queueAhead={file.queueAhead} className="shrink-0" />
+                  <DocumentStatusBadge status={file.status} inFlight={file.inFlight} className="shrink-0" />
                 )}
                 <DocumentVersionStateBadge
                   versionState={mailThread ? null : file.versionState}
@@ -175,7 +175,7 @@ export function FilePreviewChrome({ controller }: { controller: FilePreviewContr
                 {!isCitable(file) && (
                   <DocumentStatusBadge
                     status={file.status}
-                    queueAhead={file.queueAhead}
+                    inFlight={file.inFlight}
                     className="shrink-0"
                   />
                 )}

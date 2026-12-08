@@ -31,7 +31,7 @@ const OPTIMIZABLE_IMAGE_CONTENT_TYPES = [
 
 const PDF = 'application/pdf'
 
-const downloadLinkSeconds = (): number => Number(process.env.SEAWEED_PRESIGNED_URL_TTL_SECONDS || 600)
+const downloadLinkSeconds = (): number => Number(process.env.DOCUMENT_LINK_TTL_SECONDS || 600)
 
 const PREVIEW_LINK_SECONDS = 3600
 
@@ -212,13 +212,7 @@ export async function getDocumentThumbnail(
   const doc = await getAccessibleDocument(session, documentId)
   if (!hasPassedScreening(doc)) return { url: null }
 
-  const url = buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb')
-  if (!url) return { url: null }
-
-  const thumbnail = await thumbnailOf(doc)
-  if (!thumbnail) return { url: null }
-  await thumbnail.body?.cancel().catch(() => undefined)
-  return { url }
+  return { url: buildDocumentImageUrl(session.organizationId, session.userId, documentId, 'thumb') }
 }
 
 export async function streamDocumentImage(

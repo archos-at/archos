@@ -266,8 +266,9 @@ describe('uploadOfficeShelfDocument', () => {
     expect(assertUploadTypeAllowed).not.toHaveBeenCalled()
   })
 
-  it('stores the bytes in the home of the office, writes the row, declares the document and audits', async () => {
+  it('stores the bytes in the home of the office, writes the row, declares the document, audits, and answers the row as declared', async () => {
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id: string) => makeDocument({ id, projectId: null, scope: 'office_shelf', status: 'pending' }))
 
     const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })
 
@@ -287,7 +288,7 @@ describe('uploadOfficeShelfDocument', () => {
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'office_shelf.document.uploaded', organizationId: 'org-1' }),
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'plan.pdf' })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'plan.pdf' })
   })
 
   describe('into a folder', () => {
@@ -325,7 +326,7 @@ describe('uploadOfficeShelfDocument', () => {
 
     it('files the same name in a different folder as a document of its own, and leaves the other where it is', async () => {
       vi.mocked(findFolderPathInOfficeShelf).mockResolvedValueOnce('Pläne')
-      const atRoot = makeLiveDocumentMatch({ id: 'archiv-doc-1', folderId: null, status: 'ready' })
+      const atRoot = makeLiveDocumentMatch({ id: 'archiv-doc-1', folderId: null, status: 'completed' })
       vi.mocked(findLiveDocumentByFilename).mockImplementation(async (_org, place) => (place.folderId === null ? atRoot : null))
 
       const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace', folderId: 'folder-2' })
@@ -432,7 +433,7 @@ describe('deleteOfficeShelfDocument', () => {
       fileSize: 500,
       contentHash: null,
       folderId: null,
-      status: 'ready',
+      status: 'completed',
     }))
 
     vi.mocked(canManageOfficeShelf).mockReturnValue(true)
@@ -452,7 +453,7 @@ describe('deleteOfficeShelfDocument', () => {
         fileSize: 500,
         contentHash: null,
         folderId: null,
-        status: 'ready',
+        status: 'completed',
       }))
       .mockResolvedValueOnce(null)
     vi.mocked(replaceDocumentFile).mockRejectedValueOnce(new ReplacedDocumentGoneError('archiv-deleted'))
@@ -604,7 +605,7 @@ describe('the Ordner, once the office keeps its own standards (office-standards 
       fileSize: 8,
       contentHash: null,
       folderId: 'folder-fire',
-      status: 'ready',
+      status: 'completed',
     })
 
     afterEach(() => {

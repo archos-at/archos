@@ -1,6 +1,7 @@
 import 'server-only'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
-import { parseReadingCoverage } from '../documents/dossier'
+import { parseDossier, parseReadingCoverage } from '../documents/dossier'
+import { parseRevisionFacts } from '../documents/revision-facts'
 import { storePermitRecord } from '../permits/service'
 import { storePermitRecordRequestSchema } from '../permits/types'
 import { storePageMap } from '../sheets/service'
@@ -30,13 +31,26 @@ export function metadataOfLearned(document: Searchable): DocumentMetadata {
   if (topics.length > 0) meta.topics = topics
   if (declared.tags) meta.tags = declared.tags
   else if (facts) meta.tags = [facts.tag]
+  const dossier = parseDossier(facts)
+  if (dossier) meta.dossier = dossier
+  const revisionFacts = parseRevisionFacts(learned?.sheet)
+  if (revisionFacts) meta.revisionFacts = revisionFacts
   const coverage = learned ? coverageOf(learned) : null
   if (coverage) meta.coverage = coverage
+  const contentTypes = learned ? contentTypesOf(learned) : []
+  if (contentTypes.length > 0) meta.contentTypes = contentTypes
   return meta
 }
 
 export function supersededOf(document: FilesDocument): boolean {
   return document.reading.facts?.superseded ?? false
+}
+
+function contentTypesOf({ coverage }: FilesLearned): string[] {
+  return [
+    ...(coverage.text + coverage.transcribed > 0 ? ['text'] : []),
+    ...(coverage.drawings_read > 0 ? ['drawing'] : []),
+  ]
 }
 
 function coverageOf(learned: FilesLearned): DocumentMetadata['coverage'] | null {

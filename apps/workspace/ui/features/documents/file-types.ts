@@ -3,6 +3,7 @@ import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
 import type { DocumentReference, Dossier, ReadingCoverage } from '@/lib/documents/dossier'
+import type { InFlight } from '@/lib/documents/in-flight'
 import type { RevisionFacts } from '@/lib/documents/revision-facts'
 import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 import type {
@@ -52,7 +53,7 @@ export interface FileItem {
   docReferences?: DocumentReference[] | null
   coverage?: ReadingCoverage | null
   revision?: RevisionLinks | null
-  queueAhead?: number | null
+  inFlight?: InFlight | null
   assignees?: readonly FileAssignee[]
   authoredBy?: DocumentAuthor
   versionState?: DocumentVersionState | null

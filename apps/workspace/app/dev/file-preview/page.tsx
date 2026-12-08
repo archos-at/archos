@@ -9,6 +9,7 @@ import {
   FIXTURE,
   GENERATED_FIXTURE,
   SEARCH_HIT_FIXTURE,
+  FINDABLE_FIXTURE,
   isOfficeVariant,
   isPdfVariant,
   officeFixture,
@@ -71,11 +72,13 @@ export default function FilePreviewDevPage({
           ? DRAWING_FIXTURE
           : variant === 'search-hit'
             ? SEARCH_HIT_FIXTURE
-            : variant === 'mail-thread'
-              ? MAIL_THREAD_FILE
-              : variant === 'mail-attachment'
-                ? MAIL_ATTACHMENT_FILE
-                : null
+            : variant === 'findable'
+              ? FINDABLE_FIXTURE
+              : variant === 'mail-thread'
+                ? MAIL_THREAD_FILE
+                : variant === 'mail-attachment'
+                  ? MAIL_ATTACHMENT_FILE
+                  : null
 
   return (
     <FilePreviewDialog

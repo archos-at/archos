@@ -71,6 +71,7 @@ vi.mock('./repository', () => ({
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { findDocumentInOrg, findLiveDocumentByFilename, insertDocument, replaceDocumentFile } from '@/lib/documents/repository'
+import { makeDocument } from '@/test-utils/db-fixtures'
 import { ConflictError, UpstreamError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { FilesRefusal } from '@/lib/files/client'
@@ -116,6 +117,9 @@ const upload = (name?: string) => uploadSessionDocument(session, { conversationI
 const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
 const forgotten = (): string[] => files.forgetFile.mock.calls.map(([, fileId]) => fileId as string)
 
+const sessionRow = (id: string, status: string) =>
+  makeDocument({ id, projectId: null, scope: 'session', conversationId: CONVERSATION_ID, status })
+
 beforeEach(() => {
   vi.clearAllMocks()
   files.upload.mockImplementation(async (_org: string, id: string) => ({
@@ -128,6 +132,7 @@ beforeEach(() => {
   }))
   files.forgetFile.mockResolvedValue(undefined)
   vi.mocked(findLiveDocumentByFilename).mockResolvedValue(null)
+  vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'completed'))
   vi.mocked(insertDocument).mockResolvedValue(undefined)
   vi.mocked(replaceDocumentFile).mockResolvedValue(undefined)
   vi.mocked(forgetDocumentOrKeepRow).mockResolvedValue(undefined)
@@ -158,7 +163,9 @@ describe('uploadSessionDocument, a genuinely new file', () => {
     expect(replaceDocumentFile).not.toHaveBeenCalled()
   })
 
-  it('records the first version with the same file, declares the document, and answers it as uploaded with no job', async () => {
+  it('records the first version with the same file, declares the document, and answers the state the declaration left its row in', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'pending'))
+
     const result = await upload('neu.pdf')
 
     expect(vi.mocked(insertPublishedVersion).mock.calls[0][0]).toMatchObject({ documentId: result.documentId, fileId: storedIds()[0], contentHash: HASH })
@@ -166,12 +173,13 @@ describe('uploadSessionDocument, a genuinely new file', () => {
     expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
-    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
   })
 
   it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
     const refused = new Error('the file service did not answer')
     vi.mocked(declareDocuments).mockRejectedValueOnce(refused)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'uploaded'))
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const result = await upload('neu.pdf')

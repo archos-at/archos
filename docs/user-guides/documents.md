@@ -121,7 +121,7 @@ Files render as cards in a responsive grid. Each card shows:
 - a **content-aware skeleton thumbnail** — the sketch is picked from the document's ingestion tags (or, absent tags, filename heuristics / content type): floor plan (Grundriss), section/elevation (Schnitt/Ansicht), site plan (Lageplan), official notice (Bescheid), photo, or a generic document
 - the file name and, when ingestion generated one, a one-line **AI description**
 - a tinted **extension chip** (PDF, DOCX, …), the file size and a relative upload time
-- an **ingestion status badge** only while the document is not yet citable (Processing / Failed / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
+- an **ingestion status badge** only while the document is not yet citable (Wartet / Wird gelesen / Durchsuchbar / Fehlgeschlagen / held back) — failed cards show the failure reason inline. A citable document carries no badge on its card; the list view's status column names every state, „Zitierbar“ included
 - what is **still open on its pages**, when anything is: a small chip under the size and date that says how many Anmerkungen are open (from every Fassung), how many of those are yours, and how many of ARCHOS's proposals nobody has decided on yet, „2 offen · 1 für Sie · 12 Vorschläge“. A proposal is not counted as open until someone takes it over, as in Offene Punkte and the Protokoll. Pointing at it shows the whole sentence, „2 offene Anmerkungen, 1 für Sie und 12 Vorschläge von ARCHOS“. Pressing it opens the document in the Prüfansicht. The list view shows the same beside the name
 
 The last tile of the grid is a dashed **upload card** listing the actually accepted file types and the size limit; drag-and-drop anywhere on the workspace also works. A file dropped on another project page, such as Settings or Members, opens Files and is uploaded there; the chat, the research page and the intake keep their own drop targets.
@@ -464,14 +464,16 @@ window. The replacement rule is enforced on the server and does not depend on it
 
 When you select files, the UI shows each file's status in real time:
 
-1. **uploading** — File is being uploaded to the server (POST to `/api/documents/upload`)
-2. **ingesting** — File has been received and sent to the ingestion pipeline
-3. **completed** — Ingestion finished successfully; the document is searchable
-4. **failed** — Ingestion encountered an error (hover the row for details)
+1. **Wird gesendet** (sending) — the bytes go to the server (POST to `/api/documents/upload`)
+2. **Wartet** (waiting) — the file service has the file in its queue; or it waits for a service it needs, and the line under the row says which and when it tries again („Lesedienst ausgelastet · Neuer Versuch um 09:15“)
+3. **Wird gelesen** (reading) — the file service reads it
+4. **Durchsuchbar** (searchable) — its text is in the index and search finds it, while the drawings are still being read; the line under the row says so and **Öffnen** opens it. The row keeps following it until the reading settles
+5. **Zitierbar** (citable) — reading finished; ARCHOS can quote it
+6. **Fehlgeschlagen** (failed) — the reading failed; the row says why in a sentence („Diese Datei ist mit einem Passwort geschützt …“), and offers to read it again only when that can help
 
-After upload, the `UploadOrchestrator` follows each row by its document id (`/api/documents/{id}/status`) until it settles: at once when the shelf's live channel says a read settled, and once a minute otherwise.
+The upload answers the document's real state at once: a file ARCHOS had read before is citable straight away, and one the service refused or the screening held shows that instead of a reading that never comes. After that the `UploadOrchestrator` follows each row by its document id (`/api/documents/{id}/status`) until it settles: at once when the shelf's live channel says a read settled, and once a minute otherwise.
 
-On **page refresh**, the orchestrator resumes polling from persisted job state in localStorage, so in-progress uploads are not lost.
+On **page refresh**, the tray of a chat session resumes from the session's documents; on a shelf, the listing shows each document's state.
 
 A batch in which **everything succeeded** retires its panel a few seconds after it settles — success gets confirmed and then out of the way. A batch containing anything failed or canceled never retires on its own, because those rows carry an action. The countdown **holds** while the pointer is over the panel or keyboard focus is inside it, and starts again when you leave: an unattended panel gets out of the way, one being read does not.
 
@@ -760,14 +762,13 @@ How it works underneath, from upload to answer:
 
 ## Viewing and Downloading Documents
 
-The **Document List** component (`document-list.tsx`) renders all tracked files for the current session, showing:
+The list view (`file-list-view.tsx`) shows each document with:
 
 - **Filename** (truncated if long)
 - **File size** (formatted as B/KB/MB)
-- **Content type**
-- **Status badge** (color-coded: yellow for pending/uploaded, green for success/ingested, red for failed)
-- **Error message** (if ingestion failed)
-- **Download button** — fetches a presigned S3 URL from `/api/documents/{id}/download` and triggers a browser download
+- **Status badge** (`DocumentStatusBadge`: the document's state in words — Zitierbar, Wartet, Wird gelesen, Durchsuchbar, Fehlgeschlagen, Zurückgehalten, Abgelegt — with a glyph that tells them apart)
+- **Error message** (if reading failed), as a sentence
+- **Download** — asks `/api/documents/{id}/download` for a link the file service signs, and the browser downloads it
 
 ### Word, Excel and PowerPoint files
 

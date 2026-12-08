@@ -692,26 +692,7 @@ services:
       # with `--profile malware-scan` and set MALWARE_SCAN_URL=tcp://clamav:3310
       # in deploy/.env. `fake://` is accepted only with APP_ENV=development.
       - MALWARE_SCAN_URL=${MALWARE_SCAN_URL:-}
-      - SEAWEED_ENDPOINT=http://seaweedfs:8333
-      # Browser-reachable endpoint used ONLY to sign presigned URLs handed to the
-      # browser (PDF preview/download). Must be a host the browser can resolve --
-      # the internal `seaweedfs` hostname above is not. Defaults to the published
-      # localhost port for local dev; set to your public SeaweedFS/S3 URL in prod.
-      - SEAWEED_PUBLIC_ENDPOINT=${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
-      - SEAWEED_ACCESS_KEY=${SEAWEED_ACCESS_KEY:-seaweedadmin}
-      - SEAWEED_SECRET_KEY=${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_BUCKET=grid-documents
-      # Per-organization buckets (ADR-0043). Off here: compose is the
-      # single-node development stack, and the bucket a document lives in is
-      # recorded on its row, so this can be flipped later without a migration.
-      - SEAWEED_PER_ORG_BUCKETS=${SEAWEED_PER_ORG_BUCKETS:-false}
-      - SEAWEED_TENANT_BUCKET_PREFIX=${SEAWEED_TENANT_BUCKET_PREFIX:-grid-org-}
-      # Bucket LIFECYCLE credential — its own identity, scoped `Admin:grid-org-*`
-      # and nothing else, because SeaweedFS cannot grant CreateBucket without
-      # also granting DeleteBucket.
-      - SEAWEED_TENANT_ADMIN_ACCESS_KEY=${SEAWEED_TENANT_ADMIN_ACCESS_KEY:-grid-tenant-admin}
-      - SEAWEED_TENANT_ADMIN_SECRET_KEY=${SEAWEED_TENANT_ADMIN_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
-      - SEAWEED_PRESIGNED_URL_TTL_SECONDS=600
+      - DOCUMENT_LINK_TTL_SECONDS=600
       - PROJECT_PURGE_GRACE_DAYS=${PROJECT_PURGE_GRACE_DAYS:-7}
       - FOLDER_PURGE_GRACE_DAYS=${FOLDER_PURGE_GRACE_DAYS:-14}
       # OpenRouter model catalog for the org model-config picker/validation.

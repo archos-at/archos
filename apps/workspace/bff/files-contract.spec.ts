@@ -23,6 +23,7 @@ describe('the file service contract', () => {
       'held',
       'waiting',
       'failed',
+      'failed',
       'waiting',
       'failed',
       'forgotten',

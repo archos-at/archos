@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FilesRefusal, files } from './client'
+import { FILES_PATIENCE_MS, FilesRefusal, files } from './client'
 
 const ORGANIZATION = 'org_one'
 const FILE = '00000000-0000-0000-0000-000000000065'
@@ -64,6 +64,37 @@ describe('the file service client', () => {
 
     expect((refusal as FilesRefusal).status).toBe(502)
     expect((refusal as FilesRefusal).refused.error).toBe('unavailable')
+  })
+
+  it('gives up on a service that does not answer, as unavailable', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+      )
+    )
+
+    const asked = files.states(ORGANIZATION, ['doc-1']).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(FILES_PATIENCE_MS.states)
+    const refusal = await asked
+    vi.useRealTimers()
+
+    expect(refusal).toBeInstanceOf(FilesRefusal)
+    expect((refusal as FilesRefusal).status).toBe(504)
+    expect((refusal as FilesRefusal).refused.error).toBe('unavailable')
+  })
+
+  it('stops waiting for the bytes once they begin to arrive', async () => {
+    vi.useFakeTimers()
+    const fetched = answering(200, {})
+
+    await files.bytes(ORGANIZATION, FILE)
+    await vi.advanceTimersByTimeAsync(FILES_PATIENCE_MS.bytes * 2)
+    vi.useRealTimers()
+
+    expect(fetched.mock.calls[0][1].signal?.aborted).toBe(false)
   })
 
   it('asks for a range of the PDF form', async () => {

@@ -104,7 +104,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     docReferences: reconciled.docReferences,
     coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),
     revision,
-    queueAhead: reconciled.queueAhead ?? null,
+    inFlight: reconciled.inFlight ?? null,
     authoredBy: reconciled.authoredBy,
     openVersion: openVersion ? { id: openVersion.id, state: openVersion.state } : null,
     versionCount: versionSummary?.versionCount ?? null,

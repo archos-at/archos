@@ -99,7 +99,7 @@ describe('getDocumentDownload', () => {
   })
 
   it('keeps the link alive for as long as the setting says', async () => {
-    vi.stubEnv('SEAWEED_PRESIGNED_URL_TTL_SECONDS', '90')
+    vi.stubEnv('DOCUMENT_LINK_TTL_SECONDS', '90')
 
     await getDocumentDownload(session, 'doc-1')
 
@@ -325,41 +325,18 @@ describe('getDocumentTextPreview', () => {
 })
 
 describe('getDocumentThumbnail', () => {
-  it('answers the signed image URL once the file service has a thumbnail, and reads none of it', async () => {
-    let cancelled = false
-    vi.mocked(files.thumbnail).mockResolvedValue(
-      new Response(new ReadableStream<Uint8Array>({ cancel: () => void (cancelled = true) }), { headers: { 'content-length': '48211' } })
-    )
-
+  it('answers the signed image URL without asking the file service, which the image route asks once', async () => {
     const { url } = await getDocumentThumbnail(session, 'doc-1')
 
     expect(url).toBe(buildDocumentImageUrl('org-1', 'user-1', 'doc-1', 'thumb'))
-    expect(files.thumbnail).toHaveBeenCalledWith('org-1', FILE)
-    expect(cancelled).toBe(true)
+    expect(files.thumbnail).not.toHaveBeenCalled()
   })
 
-  it('answers none while the document has not passed screening, and does not ask the service', async () => {
+  it('answers none while the document has not passed screening', async () => {
     holds(stored({ status: 'processing', screeningOutcome: null, createdBy: 'user-1' }))
 
     await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({ url: null })
     expect(files.thumbnail).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['the file has no thumbnail', () => refusal('thumbnail', 404, 'no_such_form')],
-    ['the service holds no such file', () => refusal('thumbnail', 404, 'no_such_file')],
-    ['the service cannot be reached', () => refusal('thumbnail', 503, 'unavailable')],
-  ])('answers none when %s', async (_name, refused) => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    vi.mocked(files.thumbnail).mockRejectedValue(refused())
-
-    await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({ url: null })
-  })
-
-  it('answers none for an empty thumbnail', async () => {
-    vi.mocked(files.thumbnail).mockResolvedValue(new Response(null, { headers: { 'content-length': '0' } }))
-
-    await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({ url: null })
   })
 
   it('answers none when image URLs cannot be signed', async () => {
@@ -367,7 +344,6 @@ describe('getDocumentThumbnail', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
 
     await expect(getDocumentThumbnail(session, 'doc-1')).resolves.toEqual({ url: null })
-    expect(files.thumbnail).not.toHaveBeenCalled()
   })
 })
 

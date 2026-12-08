@@ -50,7 +50,10 @@ export type FilesDeclared = z.infer<typeof filesDeclaredSchema>
 export const filesDocumentIdSchema = z.string()
 export type FilesDocumentId = z.infer<typeof filesDocumentIdSchema>
 
-export const filesFailureSchema = z.enum(["encrypted", "unreadable", "unsupported", "bytes_missing", "refused", "crashed"])
+export const filesProgressSchema = z.object({"drawings": z.number().int(), "drawings_read": z.number().int(), "summary_pending": z.boolean()})
+export type FilesProgress = z.infer<typeof filesProgressSchema>
+
+export const filesFailureSchema = z.enum(["encrypted", "unreadable", "unsupported", "bytes_missing", "refused", "crashed", "gave_up"])
 export type FilesFailure = z.infer<typeof filesFailureSchema>
 
 export const filesCoverageSchema = z.object({"drawings": z.number().int(), "drawings_read": z.number().int(), "not_read": z.number().int(), "pages": z.number().int(), "render_cap": z.number().int(), "text": z.number().int(), "transcribed": z.number().int(), "transcription_cap": z.number().int(), "transcription_failed": z.number().int(), "vision_failed": z.number().int()})
@@ -137,13 +140,13 @@ export type FilesReason = z.infer<typeof filesReasonSchema>
 export const filesVerdictSchema = z.object({"after_transcription": z.boolean(), "checked": filesCheckedSchema, "omitted": z.number().int(), "reasons": z.array(filesReasonSchema), "sha256": z.string()})
 export type FilesVerdict = z.infer<typeof filesVerdictSchema>
 
-export const filesWaitingSchema = z.enum(["store_unreachable", "index_unreachable", "provider_busy", "provider_refused_payment", "converter_unreachable"])
+export const filesWaitingSchema = z.enum(["store_unreachable", "index_unreachable", "provider_busy", "provider_refused_payment", "converter_unreachable", "database_unreachable", "key_unreachable", "allowance_spent"])
 export type FilesWaiting = z.infer<typeof filesWaitingSchema>
 
-export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"reason": filesFailureSchema, "state": z.literal("failed")}), z.object({"state": z.literal("forgotten")})])
+export const filesStateSchema = z.union([z.object({"state": z.literal("queued")}), z.object({"state": z.literal("reading")}), z.object({"learned": filesLearnedSchema.nullable().optional(), "pages": z.number().int(), "passages": z.number().int(), "screened": filesScreenedSchema, "state": z.literal("searchable")}), z.object({"state": z.literal("kept")}), z.object({"state": z.literal("held"), "verdict": filesVerdictSchema}), z.object({"reason": filesWaitingSchema, "retry_at": z.string(), "state": z.literal("waiting")}), z.object({"read_again": z.boolean(), "reason": filesFailureSchema, "state": z.literal("failed")}), z.object({"state": z.literal("forgotten")})])
 export type FilesState = z.infer<typeof filesStateSchema>
 
-export const filesDocumentSchema = filesDeclaredSchema.and(filesStateSchema).and(z.object({"changed": z.string(), "id": filesDocumentIdSchema, "revision": z.number().int(), "searchable_passages": z.number().int()}))
+export const filesDocumentSchema = filesDeclaredSchema.and(filesStateSchema).and(z.object({"changed": z.string(), "id": filesDocumentIdSchema, "progress": filesProgressSchema.nullable().optional(), "revision": z.number().int(), "searchable_passages": z.number().int()}))
 export type FilesDocument = z.infer<typeof filesDocumentSchema>
 
 export const filesChangedSchema = z.object({"documents": z.array(filesDocumentSchema)})

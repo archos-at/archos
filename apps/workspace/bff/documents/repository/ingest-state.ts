@@ -7,6 +7,7 @@ import { publishShelfChanged } from '../shelf-live'
 import { documentVisibleTo, internalRead } from '../visibility'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
+import type { ReadingFailure } from '../reading-failure'
 import { statusAccepts } from './mutations'
 
 const BACKGROUND_JOB = sql`${documents.metadata} ->> 'bffJobId'`
@@ -88,14 +89,14 @@ export interface BackgroundWork {
 export async function markDocumentIngestFailed(
   documentId: string,
   organizationId: string,
-  errorMessage: string,
+  reason: ReadingFailure,
   from?: BackgroundWork,
 ): Promise<boolean> {
   const db = getDb()
   const [row] = await withTenant({ organizationId }, () =>
     db
       .update(documents)
-      .set({ status: 'failed', errorMessage, ingestFailureCategory: null, ingestRetryable: null, updatedAt: new Date() })
+      .set({ status: 'failed', errorMessage: reason, ingestFailureCategory: null, ingestRetryable: null, updatedAt: new Date() })
       .where(
         and(
           eq(documents.id, documentId),

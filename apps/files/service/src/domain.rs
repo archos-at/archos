@@ -97,6 +97,15 @@ pub enum Failure {
     GaveUp,
 }
 
+impl Failure {
+    pub fn read_again(self) -> bool {
+        match self {
+            Self::Encrypted | Self::Unreadable | Self::Unsupported => false,
+            Self::BytesMissing | Self::Refused | Self::Crashed | Self::GaveUp => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
 pub struct File {
     pub id: FileId,

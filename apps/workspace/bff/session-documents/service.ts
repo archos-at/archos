@@ -14,6 +14,7 @@ import type { DocumentStatus } from '@/lib/documents/document-status'
 import { admitUpload } from '@/lib/documents/upload-admission'
 import { declareDocuments } from '@/lib/files/declaration'
 import { leftToTheSweep } from '@/lib/documents/stale-pending'
+import { answeredStatusOf } from '@/lib/documents/upload-answer'
 import { admitDocument, forgetFile, storeFile } from '@/lib/storage/admission'
 import { documentNameKey } from '@/lib/documents/name-match'
 import { reconcileDocumentStatuses, type DocumentMetadata } from '@/lib/documents/reconcile-status'
@@ -190,7 +191,7 @@ export async function uploadSessionDocument(
     request,
   )
 
-  return { documentId, status: 'uploaded', filename, collectionName }
+  return { documentId, status: await answeredStatusOf(session, documentId), filename, collectionName }
 }
 
 export async function deleteSessionDocument(

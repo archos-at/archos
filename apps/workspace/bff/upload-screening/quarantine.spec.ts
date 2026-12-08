@@ -14,7 +14,6 @@ import {
   AUDITED_REASONS_CUT_MARK,
   AUDITED_REASONS_MAX_CHARS,
 } from './quarantine'
-import { classifyIngestFailure } from '@/features/documents/lib/ingest-failure'
 
 const t = translatorFor(filesCopy, 'de')
 
@@ -96,10 +95,6 @@ describe('the legacy message', () => {
     expect(parseQuarantine('quarantined:{"reasons":"none"}')).toBeNull()
     expect(parseQuarantine('quarantined:{"reasons":[{"count":1}]}')).toBeNull() // a reason with no kind is damage, not a new rule
     expect(parseQuarantine(null)).toBeNull()
-  })
-
-  it('is classified as a quarantine, not as an unknown failure', () => {
-    expect(classifyIngestFailure(stored)?.kind).toBe('quarantined')
   })
 })
 

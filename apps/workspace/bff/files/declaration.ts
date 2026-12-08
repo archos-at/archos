@@ -32,10 +32,8 @@ import type {
 } from '../files-contract.generated'
 import { applyFilesStates } from './changes'
 import { files, FilesRefusal } from './client'
-import { DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY, declaredRoundOf, failureMessageOf, metadataOf } from './state-mapping'
-
-export const INGEST_DISPATCH_FAILED_MESSAGE = 'Ingestion could not be started'
-export const INGEST_ALLOWANCE_SPENT_MESSAGE = 'The ingestion allowance of this month is used up'
+import type { ReadingFailure } from '../documents/reading-failure'
+import { DECLARED_AT_KEY, DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY, declaredRoundOf, metadataOf } from './state-mapping'
 
 export interface Declaring {
   readAgain?: boolean
@@ -142,8 +140,8 @@ async function startExtraction(organizationId: string, row: DeclarableDocument):
   })
 }
 
-async function failAll(organizationId: string, planned: readonly Planned[], message: string): Promise<void> {
-  await Promise.all(planned.map(({ row }) => markDocumentIngestFailed(row.document.id, organizationId, message)))
+async function failAll(organizationId: string, planned: readonly Planned[], reason: ReadingFailure): Promise<void> {
+  await Promise.all(planned.map(({ row }) => markDocumentIngestFailed(row.document.id, organizationId, reason)))
 }
 
 async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promise<FilesDocument[]> {
@@ -158,7 +156,7 @@ async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promis
       answered.push(await files.declare(organizationId, one.id, one))
     } catch (error) {
       if (!(error instanceof FilesRefusal) || error.refused.error !== 'no_such_file') throw error
-      await markDocumentIngestFailed(one.id, organizationId, failureMessageOf('bytes_missing'))
+      await markDocumentIngestFailed(one.id, organizationId, 'bytes_missing')
     }
   }
   return answered
@@ -182,7 +180,7 @@ export async function declareDocuments(
 
   const reading = planned.filter((plan) => readsOnDeclaring(plan, declaring))
   if (reading.length > 0 && (await ingestAllowanceSpent(organizationId))) {
-    await failAll(organizationId, reading, INGEST_ALLOWANCE_SPENT_MESSAGE)
+    await failAll(organizationId, reading, 'allowance_spent')
     planned = planned.filter((plan) => !reading.includes(plan))
   }
   if (planned.length === 0) return []
@@ -191,7 +189,7 @@ export async function declareDocuments(
   try {
     screening = await Promise.all(planned.map(({ row }) => filesScreeningFor(organizationId, row.document)))
   } catch (error) {
-    await failAll(organizationId, reading, INGEST_DISPATCH_FAILED_MESSAGE)
+    await failAll(organizationId, reading, 'dispatch_failed')
     throw error
   }
 
@@ -213,13 +211,22 @@ export async function declareDocuments(
     }))
   )
 
+  const declaredAt = new Date().toISOString()
   const attempts = await stampDeclarations(
     organizationId,
-    planned.map((plan) => ({
-      documentId: plan.row.document.id,
-      metadata: { [DECLARED_FILE_KEY]: plan.file, [DECLARED_ROUND_KEY]: plan.round, [DECLARED_HASH_KEY]: plan.judgedHash },
-      reads: reading.includes(plan),
-    }))
+    planned.map((plan) => {
+      const reads = reading.includes(plan)
+      return {
+        documentId: plan.row.document.id,
+        metadata: {
+          [DECLARED_FILE_KEY]: plan.file,
+          [DECLARED_ROUND_KEY]: plan.round,
+          [DECLARED_HASH_KEY]: plan.judgedHash,
+          ...(reads ? { [DECLARED_AT_KEY]: declaredAt } : {}),
+        },
+        reads,
+      }
+    })
   )
 
   const answered: FilesDocument[] = []

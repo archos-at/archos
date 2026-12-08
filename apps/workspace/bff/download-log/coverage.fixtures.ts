@@ -23,7 +23,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
-      'the file service’s small JPEG of the first page, not the file. getDocumentThumbnail asks it for a member who may read the document, once the document passed screening, and streamDocumentImage for the signed URL that member was handed. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+      'the file service’s small JPEG of the first page, not the file. streamDocumentImage asks it for the signed URL getDocumentThumbnail handed a member who may read the document, once the document passed screening. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
   },
   'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,
@@ -460,7 +460,6 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
     const ordered: Array<ResolvedCall & { end: number }> = []
     const visit = (node: ts.Node, conditional: boolean): void => {
       if (ts.isIdentifier(node)) fn.identifiers.add(node.text)
-      if (ts.isNewExpression(node) && node.expression.getText() === 'GetObjectCommand') fn.buildsObjectRead = true
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const target = resolve(node.expression, thisPrefix)
         const optional = ts.isCallExpression(node) && node.questionDotToken !== undefined
@@ -470,7 +469,6 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
       }
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText()
-        if (callee === 'getSignedUrl') fn.buildsObjectRead = true
         if (callee === 'recordDocumentAccess') {
           fn.callsRecord = true
           const kind = node.arguments[2]
@@ -490,7 +488,7 @@ export function functionsInSource(source: ts.SourceFile): TopLevelFunction[] {
 }
 
 const ACCESS_CHECK = 'lib/documents/access.ts::getAccessibleDocument'
-const BYTE_STEPS = new Set(['GetObjectCommand', 'getSignedUrl', 'lib/download-log/service.ts::recordDocumentAccess', ...FILE_SERVICE_READS])
+const BYTE_STEPS = new Set(['lib/download-log/service.ts::recordDocumentAccess', ...FILE_SERVICE_READS])
 
 export function accessCheckedFirst(functions: readonly TopLevelFunction[]): Set<string> {
   const keys = new Set<string>()

@@ -17,7 +17,7 @@ const FIXTURE: FileItem = {
   displayName: null,
   fileSize: 148_900_000,
   contentType: 'application/octet-stream',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-08-04T08:30:00Z',
   errorMessage: null,

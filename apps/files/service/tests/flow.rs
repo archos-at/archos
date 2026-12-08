@@ -539,7 +539,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
             json!({ "file": unreadable, "scope": here, "name": "kaputt.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } }),
         )
         .await?;
-    assert_eq!(text_of(&world.settled(broken, "failed").await?, "reason"), "unreadable");
+    let failed = world.settled(broken, "failed").await?;
+    assert_eq!((text_of(&failed, "reason"), failed.get("read_again")), ("unreadable".to_owned(), Some(&json!(false))), "{failed}");
     world
         .declare(
             second,

@@ -81,7 +81,7 @@ function runRow(patch: Partial<DocumentCopyRun> = {}): DocumentCopyRun {
 const source = (id: string, patch: Partial<Document> = {}) =>
   ({
     id,
-    status: 'ready',
+    status: 'completed',
     authoredBy: 'user',
     screeningOutcome: null,
     contentHash: 'h',

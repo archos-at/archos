@@ -550,9 +550,10 @@ mod tests {
             (State::Kept, Screening::Off),
             (State::Held { verdict }, Screening::Policy(policy)),
             (State::Waiting { reason: Waiting::ProviderBusy, retry_at: OffsetDateTime::UNIX_EPOCH }, Screening::Off),
-            (State::Failed { reason: Failure::Encrypted }, Screening::Off),
+            (State::Failed { reason: Failure::Encrypted, read_again: false }, Screening::Off),
+            (State::Failed { reason: Failure::Crashed, read_again: true }, Screening::Off),
             (State::Waiting { reason: Waiting::DatabaseUnreachable, retry_at: OffsetDateTime::UNIX_EPOCH }, Screening::Off),
-            (State::Failed { reason: Failure::GaveUp }, Screening::Off),
+            (State::Failed { reason: Failure::GaveUp, read_again: true }, Screening::Off),
             (State::Forgotten, Screening::Off),
         ];
         let documents = (1u128..).zip(states).map(|(number, (state, screening))| {

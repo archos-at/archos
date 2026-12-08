@@ -42,7 +42,7 @@ const FILE: FileItem = {
   displayName: null,
   fileSize: 12,
   contentType: 'application/x-step',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   errorMessage: null,
@@ -254,7 +254,7 @@ describe('FilePreviewHost', () => {
     })
 
     it('stays quiet about a file that is ready', () => {
-      peekOnChat('ready')
+      peekOnChat('completed')
       render(
         <FilePreviewBridge>
           <div>chat transcript</div>
@@ -267,7 +267,7 @@ describe('FilePreviewHost', () => {
     it('settles a still-indexing file on screen instead of leaving a stale badge', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ id: 'doc-1', status: 'ready' }),
+        json: async () => ({ id: 'doc-1', status: 'completed' }),
       })
       vi.stubGlobal('fetch', fetchMock)
       vi.useFakeTimers()
@@ -284,7 +284,7 @@ describe('FilePreviewHost', () => {
         })
 
         expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/status')
-        expect(useFilePreviewStore.getState().file?.status).toBe('ready')
+        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
@@ -293,7 +293,7 @@ describe('FilePreviewHost', () => {
 
     const statusBody = (overrides: Record<string, unknown>) => ({
       ok: true,
-      json: async () => ({ id: 'doc-1', filename: 'model.ifc', status: 'ready', ...overrides }),
+      json: async () => ({ id: 'doc-1', filename: 'model.ifc', status: 'completed', ...overrides }),
     })
 
     const settle = async (ticks: number): Promise<void> => {
@@ -327,7 +327,7 @@ describe('FilePreviewHost', () => {
         await settle(1)
 
         expect(useFilePreviewStore.getState().file).toMatchObject({
-          status: 'ready',
+          status: 'completed',
           summary: 'Ein Brandschutzkonzept.',
           pageCount: 12,
           chunkCount: 40,
@@ -368,7 +368,7 @@ describe('FilePreviewHost', () => {
         await settle(10)
 
         expect(fetchMock).toHaveBeenCalledTimes(1 + METADATA_GRACE_POLLS)
-        expect(useFilePreviewStore.getState().file?.status).toBe('ready')
+        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()

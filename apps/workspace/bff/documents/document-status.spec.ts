@@ -69,6 +69,12 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
   'bff/documents/reingest.ts: doc.status': 'the row being read back, returned to the caller',
+  'bff/documents/shelf-upload.ts: await answeredStatusOf(session, documentId)':
+    'the row read back after the declaration, answered to the uploader, not a write',
+  'bff/documents/shelf-upload.ts: await answeredStatusOf(session, placed.documentId)':
+    'the row of a skipped or unchanged upload read back, answered to the uploader, not a write',
+  'bff/session-documents/service.ts: await answeredStatusOf(session, documentId)':
+    'the row read back after the declaration, answered to the uploader, not a write',
   'bff/documents/document-details.ts: reconciled.status': 'a reconciled status, returned to the caller',
   'bff/documents/list-projection.ts: row.status': 'a row being serialized, not a write',
   'bff/documents/shelf-listing.ts: row.status': 'a row handed to the retry rule, not a write',
@@ -332,7 +338,7 @@ describe('the declaration answers about values, not about prototypes', () => {
   })
 
   it('reads a status the way the column writes it', () => {
-    expect(documentStatusFacts('READY')).toEqual(DOCUMENT_STATUS_FACTS.ready)
+    expect(documentStatusFacts('COMPLETED')).toEqual(DOCUMENT_STATUS_FACTS.completed)
     expect(documentStatusFacts(null)).toBeNull()
     expect(documentStatusFacts('')).toBeNull()
   })
@@ -379,6 +385,10 @@ describe('the column vocabulary (migration 0135, extended by 0153)', () => {
       .map((token) => token.text)
     expect(listed, `the CHECK in ${latest}`).toBeDefined()
     expect([...(listed ?? [])].sort()).toEqual([...DOCUMENT_STATUSES].sort())
+  })
+
+  it('knows no synonym: the column values and the two a browser gives a file it still sends or follows', () => {
+    expect(Object.keys(DOCUMENT_STATUS_FACTS).sort()).toEqual([...DOCUMENT_STATUSES, 'uploading', 'ingesting'].sort())
   })
 
   it('narrows an outside set to the column, for a SQL filter', () => {
