@@ -260,7 +260,10 @@ A published platform skill has one of two audiences, its `delivery`:
 
 The execute and office skills, `ifc-spatial-reasoning` and `excalidraw-sketch`
 are `always` (migration 0278), and so is `plan-checks` (migration 0291), the six
-ways of checking plans and how a started plan check is worked. The eleven builtins not carried over
+ways of checking plans and how a started plan check is worked. `listen-abgleich`
+(migration 0308) is `always` too: comparing lists or files line by line, or files
+against a chosen guideline, each deviation with its place. The ARCHOS template
+„Dateien abgleichen“ on the automation area's Empfohlen tab attaches it. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
 `inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
 `forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,
