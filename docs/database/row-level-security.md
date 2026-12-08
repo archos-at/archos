@@ -104,7 +104,7 @@ that person to the organization's predicate (ADR-0193):
 | Rows | Who reads them | Migration |
 |---|---|---|
 | „Meine Ablage“: `documents` and `project_folders` with `owner_user_id`, their versions and search rows | the owner | 0263 |
-| a chat without a project (`conversations.project_id IS NULL`) and what hangs on it: `messages`, `conversation_reads`, `conversation_restricted_folders`, `conversation_source_projects`, `message_restricted_use`, `answer_contexts`, `agent_asks`, `answer_feedback`, and its own attachments (`documents`, `upload_batches` of scope `session`) | its creator, a person with a grant on it in `resource_shares` | 0269 |
+| a chat without a project (`conversations.project_id IS NULL`), and since 0308 a private one in a project (`visibility = 'private'`), and what hangs on it: `messages`, `conversation_reads`, `conversation_restricted_folders`, `conversation_source_projects`, `message_restricted_use`, `answer_contexts`, `agent_asks`, `answer_feedback`, and its own attachments (`documents`, `upload_batches` of scope `session`) | its creator, a person with a grant on it in `resource_shares` | 0269, 0308 |
 | `personal_memory` | its person | 0229 |
 
 A context with no person (`app.user_id` empty) reads none of these, unless it
