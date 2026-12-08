@@ -20,8 +20,14 @@ describe('DocumentStatusBadge in flight', () => {
   })
 
   it('says the document is being read while the service reads it', () => {
-    render(<DocumentStatusBadge status="pending" inFlight={{ stage: 'reading' }} />)
+    render(<DocumentStatusBadge status="pending" inFlight={{ stage: 'reading', findable: false }} />)
     expect(screen.getByText('Reading')).toBeInTheDocument()
+  })
+
+  it('says search finds the document already while its drawings are still being read', () => {
+    render(<DocumentStatusBadge status="processing" inFlight={{ stage: 'reading', findable: true }} />)
+    const badge = screen.getByText('Searchable').closest('[data-slot="badge"]')
+    expect(badge).toHaveAttribute('title', 'Searchable · Can be searched and opened; drawings are still being read')
   })
 
   it('keeps the settled word once the document has settled', () => {

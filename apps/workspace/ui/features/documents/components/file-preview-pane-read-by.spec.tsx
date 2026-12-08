@@ -189,6 +189,14 @@ describe('FilePreviewPane', () => {
       expect(screen.queryByText(/automatically detected on upload/i)).toBeNull()
     })
 
+    it('says search finds the document already while its drawings are still being read', () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
+      render(<FilePreviewPane file={{ ...mockFile, status: 'processing', inFlight: { stage: 'reading', findable: true } }} projectId="proj-1" />)
+
+      expect(screen.getByText(/can already find this document by its text; its drawings are still being read/i)).toBeInTheDocument()
+      expect(screen.queryByText(/still reading this document/i)).toBeNull()
+    })
+
     it('shows no indexed heading or caption under a failed document', () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(previewResponse)
       render(<FilePreviewPane file={{ ...mockFile, status: 'failed' }} projectId="proj-1" />)

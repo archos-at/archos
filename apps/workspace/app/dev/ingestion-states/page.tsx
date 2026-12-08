@@ -40,7 +40,13 @@ const STATES: { status: string; note: string; inFlight?: InFlight; errorMessage?
     inFlight: { stage: 'waiting', waitingFor: 'provider_busy', retryAt: '2026-06-14T09:15:00Z' },
     name: 'Bauphysik_Gutachten.pdf',
   },
-  { status: 'processing', note: PRODUCT_NAME + ' is reading it', name: 'Brandschutzkonzept_Wohnbau-Nord.pdf' },
+  { status: 'processing', note: PRODUCT_NAME + ' is reading it', inFlight: { stage: 'reading', findable: false }, name: 'Brandschutzkonzept_Wohnbau-Nord.pdf' },
+  {
+    status: 'processing',
+    note: 'its text is in the index, its drawings are still being read',
+    inFlight: { stage: 'reading', findable: true },
+    name: 'Wohnbau-Nord_Grundriss_EG.pdf',
+  },
   { status: 'cancelled', note: 'someone stopped the read', name: 'Wohnbau-Nord_Schnitt_A-A.pdf' },
   { status: 'completed', note: PRODUCT_NAME + ' can cite it', name: 'Energieausweis.pdf' },
   {
@@ -98,6 +104,14 @@ const TRAY_LIVE: TrackedFile[] = [
     bytesUploaded: 3 * MB,
   }),
   tracked({ id: 'p', fileName: 'Fluchtwegplan_EG-2OG.pdf', fileSize: 1.2 * MB, status: 'ingesting', serverFileId: 'd-p' }),
+  tracked({
+    id: 'f',
+    fileName: 'Wohnbau-Nord_Grundriss_EG.pdf',
+    fileSize: 6.4 * MB,
+    status: 'ingesting',
+    serverFileId: 'd-f',
+    inFlight: { stage: 'reading', findable: true },
+  }),
   tracked({ id: 'r', fileName: 'Energieausweis.pdf', fileSize: 0.9 * MB, status: 'success', serverFileId: 'd-r' }),
   tracked({
     id: 'same',
@@ -243,7 +257,7 @@ export default function IngestionStatesDevPage(): JSX.Element {
         note="Waiting for a slot, sending (the only percentage), reading, citable, unchanged, filed. One loop: the header's."
       >
         <div className="overflow-hidden rounded-lg border">
-          <UploadTray files={TRAY_LIVE} onRetry={noop} onCancel={noop} onCancelAll={noop} onDismiss={noop} />
+          <UploadTray files={TRAY_LIVE} onRetry={noop} onCancel={noop} onCancelAll={noop} onDismiss={noop} onOpenDocument={noop} />
         </div>
       </Stage>
 

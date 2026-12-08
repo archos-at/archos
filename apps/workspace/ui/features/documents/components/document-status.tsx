@@ -14,7 +14,7 @@ import type { Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { InFlight } from '@/lib/documents/in-flight'
 import { cn } from '@/lib/utils'
-import { inFlightLabel, retryAtLine } from '../lib/in-flight-wording'
+import { findableDetail, inFlightLabel, retryAtLine, waitsItsTurn } from '../lib/in-flight-wording'
 import { IngestionGlyph } from './ingestion-atoms'
 
 export function fileTypeIcon(contentType: string | null | undefined, filename?: string): LucideIcon {
@@ -96,19 +96,18 @@ export function DocumentStatusBadge({ status, className, title, inFlight }: Docu
   const state = surfaceStateOf(status)
   const variant = surfaceStateVariant(state)
   const stage = documentStatusFacts(status)?.phase === 'in-flight' ? inFlight : null
-  const waiting = inFlightLabel(stage, t)
-  const label = waiting ?? labelOfState(state, status, t)
-  const retry = retryAtLine(stage, t, locale)
+  const label = inFlightLabel(stage, t) ?? labelOfState(state, status, t)
+  const more = retryAtLine(stage, t, locale) ?? findableDetail(stage, t)
   return (
     <Badge
       variant={variant === 'destructive' ? 'danger' : variant === 'info' ? 'secondary' : variant}
       data-variant={variant}
       className={cn('shrink-0', className)}
-      title={title ?? (retry ? `${label} · ${retry}` : label)}
+      title={title ?? (more ? `${label} · ${more}` : label)}
     >
       {/* Icon + word: the glyph is what tells „Wartet" from „Wird gelesen"
           and „Abgelegt" from „Unbekannt" (each pair one grey). */}
-      <IngestionGlyph mark={waiting ? 'queued' : state} />
+      <IngestionGlyph mark={waitsItsTurn(stage) ? 'queued' : state} />
       {/* The word gives way, the glyph never does. A caller that caps the
           badge (the Files list's status column) gets an ellipsis at the end
           of the word; the badge's own centring clipped „Wartet · Lesedienst

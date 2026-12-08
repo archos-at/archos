@@ -67,14 +67,19 @@ describe('reconcileDocumentStatuses', () => {
     warn.mockRestore()
   })
 
-  it('tells what a document in flight waits for and when the service tries again', async () => {
+  it('tells what a document in flight waits for, when the service tries again, and whether search finds it already', async () => {
     const waiting = filesDocument('doc-waiting', { state: 'waiting', reason: 'provider_busy', retry_at: '2026-12-08T10:15:00Z' })
-    vi.mocked(files.states).mockResolvedValue([waiting, filesDocument('doc-reading', { state: 'reading' })])
+    vi.mocked(files.states).mockResolvedValue([
+      waiting,
+      filesDocument('doc-reading', { state: 'reading' }),
+      { ...filesDocument('doc-findable', { state: 'reading' }), searchable_passages: 14 },
+    ])
 
     const rows = await reconcileDocumentStatuses(
       [
         { id: 'doc-waiting', status: 'processing' },
         { id: 'doc-reading', status: 'processing' },
+        { id: 'doc-findable', status: 'processing' },
       ],
       ORG,
       'read'
@@ -82,7 +87,8 @@ describe('reconcileDocumentStatuses', () => {
 
     expect(rows).toEqual([
       { id: 'doc-waiting', status: 'processing', inFlight: { stage: 'waiting', waitingFor: 'provider_busy', retryAt: '2026-12-08T10:15:00Z' } },
-      { id: 'doc-reading', status: 'processing', inFlight: { stage: 'reading' } },
+      { id: 'doc-reading', status: 'processing', inFlight: { stage: 'reading', findable: false } },
+      { id: 'doc-findable', status: 'processing', inFlight: { stage: 'reading', findable: true } },
     ])
   })
 

@@ -87,10 +87,23 @@ describe('UploadTray', () => {
     })
 
     it('says a file is being read while the service reads it', () => {
-      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading' } })])
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: false } })])
 
       expect(within(screen.getByTestId('upload-row')).getByText('Reading')).toBeDefined()
       expect(screen.queryByTestId('upload-row-waiting')).toBeNull()
+      expect(screen.queryByTestId('upload-row-findable')).toBeNull()
+    })
+
+    it('says a file search finds already, offers to open it, and keeps following it', async () => {
+      const onOpenDocument = vi.fn()
+      renderTray([tracked({ status: 'ingesting', serverFileId: 'doc-1', inFlight: { stage: 'reading', findable: true } })], { onOpenDocument })
+
+      const row = screen.getByTestId('upload-row')
+      expect(row).toHaveAttribute('data-phase', 'processing')
+      expect(within(row).getByText('Searchable')).toBeDefined()
+      expect(within(row).getByTestId('upload-row-findable')).toHaveTextContent('Can be searched and opened; drawings are still being read')
+      await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
+      expect(onOpenDocument).toHaveBeenCalledWith('doc-1')
     })
 
     it('never invents a number for a queued file', () => {

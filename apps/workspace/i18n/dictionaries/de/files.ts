@@ -48,6 +48,7 @@ export const files: typeof en.files = {
     row: {
       queued: 'Wartet',
       uploading: 'Wird gesendet',
+      findable: 'Durchsuchbar',
       processing: 'Wird gelesen',
       ready: 'Zitierbar',
       unchanged: 'Unverändert – bereits vorhanden',
@@ -64,6 +65,7 @@ export const files: typeof en.files = {
       stop: 'Lesen von {name} abbrechen',
       retryAll: 'Fehlgeschlagene wiederholen',
       retryFile: 'Erneut versuchen',
+      open: 'Öffnen',
       dismiss: '{name} ausblenden',
       dismissAll: 'Ausblenden',
     },
@@ -87,6 +89,8 @@ export const files: typeof en.files = {
       converter_unreachable: 'Umwandlung nicht erreichbar',
     },
     retryAt: 'Neuer Versuch um {time}',
+    findable: 'Durchsuchbar',
+    findableDetail: 'Lässt sich schon suchen und öffnen; die Zeichnungen werden noch gelesen',
   },
   toast: {
     ingestionComplete: '„{name}“ ist jetzt in {productName}s Wissen – zitierbar',
@@ -248,6 +252,7 @@ export const files: typeof en.files = {
       title: 'Von {productName} gelesen',
       documentType: 'Dokumenttyp',
       pending: '{productName} liest das Dokument noch – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
+      findable: '{productName} findet das Dokument schon über seinen Text; die Zeichnungen werden noch gelesen – Zusammenfassung und Merkmale erscheinen hier, sobald es fertig ist.',
     },
     contentTypeNames: {
       text: 'Text',

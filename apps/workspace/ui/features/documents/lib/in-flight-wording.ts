@@ -7,9 +7,23 @@ export function inFlightLabel(inFlight: InFlight | null | undefined, t: Translat
       return t('status.queued')
     case 'waiting':
       return t('status.waiting', { reason: t(`status.waitingFor.${inFlight.waitingFor}`) })
+    case 'reading':
+      return inFlight.findable ? t('status.findable') : null
     default:
       return null
   }
+}
+
+export function isFindable(inFlight: InFlight | null | undefined): boolean {
+  return inFlight?.stage === 'reading' && inFlight.findable
+}
+
+export function waitsItsTurn(inFlight: InFlight | null | undefined): boolean {
+  return inFlight?.stage === 'queued' || inFlight?.stage === 'waiting'
+}
+
+export function findableDetail(inFlight: InFlight | null | undefined, t: Translator): string | null {
+  return isFindable(inFlight) ? t('status.findableDetail') : null
 }
 
 export function waitingDetail(inFlight: InFlight | null | undefined, t: Translator, locale: string): string | null {

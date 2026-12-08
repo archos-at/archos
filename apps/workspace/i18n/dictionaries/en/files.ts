@@ -46,6 +46,7 @@ export const files = {
     row: {
       queued: 'Waiting',
       uploading: 'Sending',
+      findable: 'Searchable',
       processing: 'Reading',
       ready: 'Citable',
       unchanged: 'Unchanged – already here',
@@ -62,6 +63,7 @@ export const files = {
       stop: 'Stop reading {name}',
       retryAll: 'Retry failed',
       retryFile: 'Try again',
+      open: 'Open',
       dismiss: 'Dismiss {name}',
       dismissAll: 'Dismiss',
     },
@@ -85,6 +87,8 @@ export const files = {
       converter_unreachable: 'Conversion unreachable',
     },
     retryAt: 'Tries again at {time}',
+    findable: 'Searchable',
+    findableDetail: 'Can be searched and opened; drawings are still being read',
   },
   toast: {
     ingestionComplete: '“{name}” is now in {productName}’s knowledge — citable',
@@ -243,6 +247,7 @@ export const files = {
       title: 'Read by {productName}',
       documentType: 'Document type',
       pending: '{productName} is still reading this document – its summary and properties appear here once it is done.',
+      findable: '{productName} can already find this document by its text; its drawings are still being read – its summary and properties appear here once it is done.',
     },
     contentTypeNames: {
       text: 'Text',
