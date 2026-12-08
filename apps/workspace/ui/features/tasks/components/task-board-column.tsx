@@ -22,7 +22,6 @@ interface TaskBoardColumnProps {
   canManage: boolean
   onSelect: (task: TaskView) => void
   onRerun: (task: TaskView) => void
-  tools: ReactNode
   runsSelected: boolean
   onSelectRuns: () => void
 }
@@ -35,7 +34,6 @@ export function TaskBoardColumn({
   canManage,
   onSelect,
   onRerun,
-  tools,
   runsSelected,
   onSelectRuns,
 }: TaskBoardColumnProps): JSX.Element {
@@ -43,9 +41,8 @@ export function TaskBoardColumn({
   const { pinned, rest } = orderTasks(tasks)
 
   const head = (label: ReactNode) => (
-    <div className="flex h-8 items-center justify-between gap-2 pl-3">
+    <div className="flex h-8 items-center gap-2 pl-3">
       <p className="text-meta text-muted-foreground flex items-center gap-1.5">{label}</p>
-      {tools}
     </div>
   )
 

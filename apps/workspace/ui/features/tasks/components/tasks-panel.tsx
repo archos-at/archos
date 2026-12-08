@@ -412,16 +412,13 @@ export function TasksPanel({
       aria-label={t('view.label')}
       data-testid="tasks-view-toggle"
     >
-      <ToggleGroupItem value="list" aria-label={t('view.list')} title={t('view.list')} data-testid="tasks-view-list">
+      <ToggleGroupItem value="list" data-testid="tasks-view-list">
         <ListChecks className="size-4" aria-hidden />
+        {t('view.list')}
       </ToggleGroupItem>
-      <ToggleGroupItem
-        value="timetable"
-        aria-label={t('view.timetable')}
-        title={t('view.timetable')}
-        data-testid="tasks-view-timetable"
-      >
+      <ToggleGroupItem value="timetable" data-testid="tasks-view-timetable">
         <CalendarRange className="size-4" aria-hidden />
+        {t('view.timetable')}
       </ToggleGroupItem>
     </ToggleGroup>
   )
@@ -432,6 +429,7 @@ export function TasksPanel({
         projectId={projectId}
         basePath={basePath}
         pathname={fromRecommended ? hrefs.recommended : pathname}
+        tools={isList ? viewToggle : null}
       />
       <ProjectSectionActions>
         {isList ? (
@@ -481,7 +479,6 @@ export function TasksPanel({
         <div className="min-h-0 flex-1 overflow-y-auto">
           {isTimetableView ? (
             <div className="usage-viz listing-container p-4 md:px-8 md:py-6">
-              <div className="mb-4 flex justify-end">{viewToggle}</div>
               <ScheduleTimetable
                 schedules={jobs}
                 loading={loading}
@@ -510,7 +507,6 @@ export function TasksPanel({
                   canManage={canManageJobs}
                   onSelect={openScheduleDetail}
                   onRerun={(job) => void rerunFromList(job)}
-                  tools={viewToggle}
                   runsSelected={showRuns}
                   onSelectRuns={openAllRuns}
                 />
