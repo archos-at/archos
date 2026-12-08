@@ -43,6 +43,6 @@ describe('the file service contract', () => {
 
   it('names every route by the operation the service gives it', () => {
     expect(FILES_ROUTES.declare).toEqual({ method: 'PUT', path: '/v1/documents/{id}' })
-    expect(Object.keys(FILES_ROUTES)).toHaveLength(18)
+    expect(Object.keys(FILES_ROUTES)).toHaveLength(19)
   })
 })

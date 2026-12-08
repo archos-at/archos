@@ -33,6 +33,7 @@ export const FILES_PATIENCE_MS = {
   states: 5 * SECOND,
   page: 5 * SECOND,
   pages: 10 * SECOND,
+  page_words: 10 * SECOND,
   usage: 5 * SECOND,
   link: 5 * SECOND,
   declare: 15 * SECOND,

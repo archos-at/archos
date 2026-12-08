@@ -36,7 +36,10 @@ applied = Table(
     Column("file", Text, nullable=True),
     Column("previous_summary", Text, nullable=True),
 )
-ADDED_COLUMNS = ("file", "previous_summary")
+ADDED_COLUMNS = {
+    "file": "ALTER TABLE document_learned_revisions ADD COLUMN file TEXT",
+    "previous_summary": "ALTER TABLE document_learned_revisions ADD COLUMN previous_summary TEXT",
+}
 
 IN_FLIGHT_STATES = ("queued", "reading", "waiting")
 FINDABLE = "findable"
@@ -68,9 +71,9 @@ def microseconds(moment: datetime) -> int:
 def _create(conn) -> None:
     conn.execute(CreateTable(applied, if_not_exists=True))
     present = present_columns(conn, applied.name)
-    for column in ADDED_COLUMNS:
+    for column, statement in ADDED_COLUMNS.items():
         if column not in present:
-            conn.execute(text(f"ALTER TABLE {applied.name} ADD COLUMN {column} TEXT"))
+            conn.execute(text(statement))
 
 
 @contextlib.contextmanager

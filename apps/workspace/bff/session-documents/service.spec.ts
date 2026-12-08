@@ -72,6 +72,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { findDocumentInOrg, findLiveDocumentByFilename, insertDocument, replaceDocumentFile } from '@/lib/documents/repository'
 import { makeDocument } from '@/test-utils/db-fixtures'
+import type { DocumentStatus } from '@/lib/documents/document-status'
 import { ConflictError, UpstreamError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
 import { FilesRefusal } from '@/lib/files/client'
@@ -117,7 +118,7 @@ const upload = (name?: string) => uploadSessionDocument(session, { conversationI
 const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
 const forgotten = (): string[] => files.forgetFile.mock.calls.map(([, fileId]) => fileId as string)
 
-const sessionRow = (id: string, status: string) =>
+const sessionRow = (id: string, status: DocumentStatus) =>
   makeDocument({ id, projectId: null, scope: 'session', conversationId: CONVERSATION_ID, status })
 
 beforeEach(() => {

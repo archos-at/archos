@@ -31,7 +31,7 @@ describe('redispatchPublishedVersion', () => {
   })
 
   it('answers failed when the file service failed the document or was not asked', async () => {
-    vi.mocked(declareDocuments).mockResolvedValueOnce([filesDocument('doc_1', { state: 'failed', reason: 'unreadable' })])
+    vi.mocked(declareDocuments).mockResolvedValueOnce([filesDocument('doc_1', { state: 'failed', reason: 'unreadable', read_again: false })])
     vi.mocked(declareDocuments).mockResolvedValueOnce([])
 
     await expect(redispatchPublishedVersion('org_1', agentDocument, 'normal')).resolves.toEqual({ status: 'failed' })

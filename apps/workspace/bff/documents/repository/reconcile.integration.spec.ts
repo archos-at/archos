@@ -96,7 +96,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
   it('ignores a push that arrives after a newer one', async () => {
     const id = await insertDocument('b.pdf', 'pending')
 
-    await apply(ORG, filesDocument(id, { state: 'failed', reason: 'encrypted' }, { revision: 5 }))
+    await apply(ORG, filesDocument(id, { state: 'failed', reason: 'encrypted', read_again: false }, { revision: 5 }))
     const late = await apply(ORG, filesDocument(id, { state: 'reading' }, { revision: 4 }))
 
     expect(late).toBeNull()
