@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import time
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import image_store
 from knowledge_layer.ingest import pdf_rasters
 from knowledge_layer.ingest import pdf_text
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.ingest import vision_reads
-from knowledge_layer.search import format_results
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import capture_indexed_documents
 
@@ -272,27 +270,3 @@ class TestRunIngestionStoresRasters:
         [chunk] = [d for d in _indexed_documents() if d.metadata.get("content_type") == "image"]
         assert chunk.text.endswith("A photo of the facade.")
         assert "image_key" not in chunk.metadata
-
-
-def _hit(metadata: dict):
-    return SimpleNamespace(
-        file_name="fassade.pdf",
-        page_number=2,
-        content="[IMAGE from page 2]\n\nA photo of the facade.",
-        content_type=SimpleNamespace(value="image"),
-        score=0.8,
-        metadata={"collection": "proj_1", "shelf": "project", **metadata},
-    )
-
-
-def _format(chunks) -> str:
-    return format_results(SimpleNamespace(success=True, chunks=chunks, error_message=None), "q")
-
-
-def test_hit_shows_the_image_line_only_when_a_raster_was_stored():
-    with_key = _format([_hit({"image_key": "org/o1/project/p1/doc/d1/_img/3.jpg", "stored_image_index": 3})])
-    assert "Image: stored (look image_index=3)" in with_key
-    assert with_key.index("Citation: fassade.pdf, p.2") < with_key.index("Image: stored")
-
-    without = _format([_hit({"image_index": 0})])
-    assert "Image:" not in without

@@ -5,12 +5,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import PdfTextPages
 from knowledge_layer.ingest import pdf_rasters
 from knowledge_layer.ingest import pdf_text
 from knowledge_layer.ingest import unreadable_pdf_verdict
-from knowledge_layer.ingest import vision_credentials
 
 from agent.knowledge import ingest_status_store
 from agent.knowledge.schema import FileProgress

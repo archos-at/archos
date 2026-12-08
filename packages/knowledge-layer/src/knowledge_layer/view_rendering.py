@@ -44,10 +44,6 @@ def _render_page(pdf_path: str, page_number: int, max_dim: int) -> tuple[bytes, 
     return _render_pdf_page(pdf_path, page_number, max_dim)
 
 
-def _render_page_from_bytes(pdf_bytes: bytes, page_number: int, max_dim: int) -> tuple[bytes, int, int]:
-    return _render_pdf_page(pdf_bytes, page_number, max_dim)
-
-
 def _normalize_image_to_jpeg(image_bytes: bytes, max_dim: int) -> tuple[bytes, int, int]:
     from PIL import Image
 

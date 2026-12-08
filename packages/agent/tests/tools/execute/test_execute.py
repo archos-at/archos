@@ -8,11 +8,14 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
 from langgraph.store.memory import InMemoryStore
 
 from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
+from agent.common.stored_file import StoredFile
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
@@ -235,12 +238,12 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
 
     def locate(collection, name, headers, document_id=None):
         located.append(document_id)
-        return ("bucket", "key")
+        return StoredFile(ORGANISATION, FILE_ID)
 
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
     monkeypatch.setattr(run, "locate_stored_file", locate)
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: b"%PDF-1.7")
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     _runner(monkeypatch, _ok({}), [])
 
     await run.execute(RUNNER, "export default () => 1", documents=["Entwurf/Plan.pdf"])
@@ -258,9 +261,11 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(run, "resolve_document", resolve)
     monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
     monkeypatch.setattr(
-        run, "locate_stored_file", lambda collection, name, headers, document_id=None: ("bucket", "key")
+        run,
+        "locate_stored_file",
+        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, FILE_ID),
     )
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: b"%PDF-1.7")
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
     reads: set[str] = set()
@@ -287,9 +292,9 @@ def _documents(monkeypatch: pytest.MonkeyPatch, named: dict[str, tuple[str, str,
     monkeypatch.setattr(
         run,
         "locate_stored_file",
-        lambda collection, name, headers, document_id=None: ("bucket", f"{collection}/{name}"),
+        lambda collection, name, headers, document_id=None: StoredFile(ORGANISATION, f"{collection}/{name}"),
     )
-    monkeypatch.setattr(run, "read_stored_file", lambda bucket, key, budget: by_key[key])
+    monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: by_key[stored.file_id])
 
 
 class TestInputPaths:
@@ -577,7 +582,7 @@ class TestLargeInputs:
         from agent.common.stored_file import StoredFileUnavailable
         from agent.tools.execute.workspace_files import MAX_FILE_BYTES
 
-        def too_large(bucket: str, key: str, budget: int) -> bytes:
+        def too_large(stored: StoredFile, budget: int) -> bytes:
             raise StoredFileUnavailable("too_large", size=MAX_FILE_BYTES + 1)
 
         _documents(monkeypatch, {"a": ("proj_a", "Bestand.ifc", b"")})
@@ -594,7 +599,7 @@ class TestLargeInputs:
     async def test_a_file_the_remaining_budget_cannot_take_says_so(self, store, monkeypatch) -> None:
         from agent.common.stored_file import StoredFileUnavailable
 
-        def too_large(bucket: str, key: str, budget: int) -> bytes:
+        def too_large(stored: StoredFile, budget: int) -> bytes:
             raise StoredFileUnavailable("too_large", size=budget + 1024 * 1024)
 
         monkeypatch.setattr(run, "MAX_INPUT_BYTES", 2 * 1024 * 1024)
@@ -673,3 +678,30 @@ class TestTheTrace:
         assert scores[("execute-files-made", "run:1")].value == 1.0
         assert scores[("execute-runs-to-file", "run:1")].value == 1.0
         assert traced["scores"][0][1] == "execute"
+
+
+async def test_a_document_named_for_a_script_is_read_from_the_file_service(store, monkeypatch) -> None:
+    from agent_testing.bff import fake_bff
+    from agent_testing.file_service import stand_in_file_service
+
+    from agent.tools.look.resolve import Resolved
+
+    async def resolve(name: str) -> Resolved:
+        return Resolved(file_name="Raumbuch.xlsx", collection="proj_abc")
+
+    service = stand_in_file_service(monkeypatch)
+    service.hold(data=b"PK raumbuch", media="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    bff = fake_bff(monkeypatch, {"documentId": "doc-1", "fileId": FILE_ID, "versionId": "ver-1"})
+    monkeypatch.setattr(run, "resolve_document", resolve)
+    monkeypatch.setattr(run, "_headers", lambda: {"x": "y"})
+    seen: list[dict] = []
+    _runner(monkeypatch, _ok({}), seen)
+
+    await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.xlsx"])
+
+    assert [call.path for call in bff.calls] == ["/api/internal/document-file"]
+    assert [(asked.route, asked.path) for asked in service.asked] == [
+        ("GET /v1/files/{id}/bytes", f"/v1/files/{FILE_ID}/bytes")
+    ]
+    assert service.asked[0].headers["x-organization-id"] == ORGANISATION
+    assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.xlsx"]

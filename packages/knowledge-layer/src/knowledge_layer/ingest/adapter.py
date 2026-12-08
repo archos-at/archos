@@ -21,6 +21,8 @@ from knowledge_layer.embedding import embed_fingerprint_metadata
 from knowledge_layer.env import env_int
 from knowledge_layer.env import env_switch
 
+from ..vision_credentials import DEFAULT_VLM_BASE_URL
+from ..vision_credentials import DEFAULT_VLM_MODEL
 from . import limits
 from .collection_catalog import CollectionCatalog
 from .document_reading import _generate_document_summary
@@ -30,8 +32,6 @@ from .ingest_run import IngestRun
 from .job_tracking import JobTracking
 from .screening_steps import ContentScreening
 from .thumbnails import Thumbnails
-from .vision_credentials import DEFAULT_VLM_BASE_URL
-from .vision_credentials import DEFAULT_VLM_MODEL
 
 logger = logging.getLogger(__name__)
 

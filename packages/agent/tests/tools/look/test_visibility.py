@@ -5,12 +5,15 @@ from dataclasses import dataclass
 import pytest
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import answering
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
 from agent_testing.look import room  # noqa: F401 - autouse: the canvas route answers
 from agent_testing.look import stored  # noqa: F401 - fixture, used by `pytestmark`
 
 from agent.common import image_view_budget
 from agent.common import turn_status
 from agent.common.focus_file import set_turn_intent
+from agent.common.stored_file import StoredFile
 from agent.common.wire_v2 import LookStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.tools.canvas.register import run_highlight
@@ -97,10 +100,10 @@ class TestALookIsSeen:
     async def test_a_look_records_the_revision_it_read(self, registry, steps, monkeypatch) -> None:
         import knowledge_layer.view_image as view
 
-        async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
-            return view.StorageLocation("key", None, "version-7") if collection == "proj_1" else None
+        async def locate(collection, file_name, organization_id=None, document_id=None):
+            return StoredFile(ORGANISATION, FILE_ID, {"versionId": "version-7"}) if collection == "proj_1" else None
 
-        monkeypatch.setattr(view, "_resolve_storage_location", locate)
+        monkeypatch.setattr(view, "locate", locate)
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
         await run_look(page=1, region=[0.1, 0.1, 0.3, 0.2])

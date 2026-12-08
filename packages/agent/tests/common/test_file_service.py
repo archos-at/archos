@@ -1,0 +1,164 @@
+from __future__ import annotations
+
+import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import TOKEN
+from agent_testing.file_service import StandIn
+from agent_testing.file_service import page
+from agent_testing.file_service import stand_in_file_service
+
+from agent.common import bff_http
+from agent.common import file_service
+from agent.common import stored_file
+from agent.common.stored_file import StoredFile
+from agent.common.stored_file import StoredFileUnavailable
+
+STORED = StoredFile(ORGANISATION, FILE_ID)
+
+
+@pytest.fixture
+def service(monkeypatch: pytest.MonkeyPatch) -> StandIn:
+    return stand_in_file_service(monkeypatch)
+
+
+def test_bytes_are_asked_of_the_service_as_the_office_with_the_internal_token(service: StandIn) -> None:
+    service.hold(data=b"%PDF-1.7 plan")
+
+    assert stored_file.read_stored_file(STORED, 1024) == b"%PDF-1.7 plan"
+
+    (asked,) = service.asked
+    assert asked.route == "GET /v1/files/{id}/bytes"
+    assert asked.path == f"/v1/files/{FILE_ID}/bytes"
+    assert asked.query == {}
+    assert asked.headers["x-internal-token"] == TOKEN
+    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert service.off_contract == []
+
+
+def test_the_pdf_form_of_an_office_file_is_asked_by_name(service: StandIn) -> None:
+    service.hold(data=b"PK docx", media="application/msword", pdf=b"%PDF-1.7 rendition")
+
+    assert stored_file.read_stored_file(STORED, 1024, form="pdf") == b"%PDF-1.7 rendition"
+
+    assert [(asked.route, asked.query) for asked in service.asked] == [("GET /v1/files/{id}/bytes", {"form": "pdf"})]
+
+
+def test_a_file_over_the_limit_is_refused_by_its_stated_length_before_it_is_read(service: StandIn) -> None:
+    service.hold(data=b"x" * 2048)
+
+    with pytest.raises(StoredFileUnavailable) as refused:
+        stored_file.read_stored_file(STORED, 1024)
+
+    assert (refused.value.reason, refused.value.size) == ("too_large", 2048)
+
+
+def test_a_file_that_states_no_length_is_still_bounded(service: StandIn) -> None:
+    service.hold(data=b"x" * 2048, states_no_length=True)
+
+    with pytest.raises(StoredFileUnavailable) as refused:
+        stored_file.read_stored_file(STORED, 1024)
+
+    assert refused.value.reason == "too_large"
+
+
+@pytest.mark.parametrize(
+    ("arrange", "reason"),
+    [
+        (lambda service, monkeypatch: None, "missing"),
+        (lambda service, monkeypatch: setattr(service, "down", True), "read_failed"),
+        (lambda service, monkeypatch: monkeypatch.delenv(file_service.URL_ENV), "no_store"),
+        (lambda service, monkeypatch: monkeypatch.setenv(file_service.URL_ENV, "http://127.0.0.1:9"), "read_failed"),
+        (lambda service, monkeypatch: monkeypatch.setenv(bff_http.INTERNAL_TOKEN_ENV, "wrong"), "read_failed"),
+    ],
+    ids=["no such file", "service down", "no FILES_URL", "nothing listening", "wrong token"],
+)
+def test_every_way_the_service_gives_no_bytes_is_one_reason(
+    service: StandIn, monkeypatch: pytest.MonkeyPatch, arrange, reason: str
+) -> None:
+    arrange(service, monkeypatch)
+
+    with pytest.raises(StoredFileUnavailable) as refused:
+        stored_file.read_stored_file(STORED, 1024)
+
+    assert refused.value.reason == reason
+
+
+def test_page_texts_are_read_in_windows_of_two_hundred_until_the_file_ends(service: StandIn) -> None:
+    service.hold(pages=[page(number, f"Seite {number}") for number in range(1, 451)])
+
+    served = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
+
+    assert [one.number for one in served] == list(range(1, 451))
+    assert [asked.query for asked in service.asked] == [
+        {"from": "1", "limit": "200"},
+        {"from": "201", "limit": "200"},
+        {"from": "401", "limit": "200"},
+    ]
+    assert set(service.routes) == {"GET /v1/files/{id}/pages"}
+
+
+def test_wanted_pages_ask_only_for_the_windows_that_hold_them(service: StandIn) -> None:
+    service.hold(pages=[page(number, f"Seite {number}") for number in range(1, 901)])
+
+    served = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5, wanted={3, 4, 850})
+
+    assert [(one.number, one.text) for one in served] == [(3, "Seite 3"), (4, "Seite 4"), (850, "Seite 850")]
+    assert [asked.query for asked in service.asked] == [{"from": "3", "limit": "2"}, {"from": "850", "limit": "1"}]
+
+
+def test_what_a_model_read_on_a_page_arrives_typed(service: StandIn) -> None:
+    read = {
+        "page": 1,
+        "title_block": {},
+        "transcript": "Abgeschrieben",
+        "depiction": {"words": "Grundriss Erdgeschoss", "regions": []},
+        "look": {"needs_looking": 0.9, "settled_by": "model", "reading": "describe", "kind": "drawing"},
+    }
+    service.hold(pages=[page(1, "", read)])
+
+    (served,) = file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)
+
+    assert served.read is not None
+    assert (served.read.transcript, served.read.depiction.words, served.read.look.kind) == (
+        "Abgeschrieben",
+        "Grundriss Erdgeschoss",
+        "drawing",
+    )
+
+
+def test_a_page_picture_is_asked_at_the_wanted_long_side(service: StandIn) -> None:
+    service.hold(pictures={2: JPEG})
+
+    assert file_service.page_picture(ORGANISATION, FILE_ID, 2, long_side=1600, timeout=5) == JPEG
+
+    (asked,) = service.asked
+    assert asked.route == "GET /v1/files/{id}/pages/{number}/picture"
+    assert (asked.path, asked.query) == (f"/v1/files/{FILE_ID}/pages/2/picture", {"long_side": "1600"})
+
+
+def test_a_page_the_file_does_not_have_is_a_refusal_that_says_so(service: StandIn) -> None:
+    service.hold(pictures={1: JPEG})
+
+    with pytest.raises(file_service.FileServiceRefusedError) as refused:
+        file_service.page_picture(ORGANISATION, FILE_ID, 9, long_side=1600, timeout=5)
+
+    assert refused.value.no_such_file
+    assert refused.value.code == "no_such_file"
+
+
+def test_the_file_as_the_service_describes_it(service: StandIn) -> None:
+    service.hold(data=b"abc", pages=[page(1, "a"), page(2, "b")])
+
+    held = file_service.stored_file(ORGANISATION, FILE_ID, timeout=5)
+
+    assert (held.id, held.media, held.size, held.pages) == (FILE_ID, "application/pdf", 3, 2)
+    assert service.routes == ["GET /v1/files/{id}"]
+
+
+def test_an_answer_of_another_shape_is_named_malformed(service: StandIn) -> None:
+    service.hold(pages=[{"number": 1, "text": "no size"}])
+
+    with pytest.raises(file_service.FileServiceMalformedError):
+        file_service.page_texts(ORGANISATION, FILE_ID, timeout=5)

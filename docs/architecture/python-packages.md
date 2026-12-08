@@ -144,7 +144,7 @@ a pin only with its reason in mind, and change this table with it.
 | `packages/agent` | `langchain-openai>=1.6.6` | below 1.6.6 a streamed Responses call drops the model's encrypted reasoning items, so every tool round thinks from scratch and nothing fails (a0ec99d2) |
 | `packages/agent` | `posthog>=7.59` | 7.59 reads `POSTHOG_RELEASE_ID`, which links an exception to its release |
 | `packages/agent` | `py3langid` | a 4 MB pure-Python wheel with its model inside; lingua's wheel is 160 MB and fast-langdetect downloads its model at run time |
-| `packages/knowledge-layer` | `boto3` direct | `view_image.py` reads image bytes from the object store with it; it arrived only through langchain-aws before |
+| `packages/knowledge-layer` | `boto3` direct | `agent.common.seaweed_s3` downloads the base corpus with it and `agent` gets it through this package; no office document is read with it (those come from the file service); it arrived only through langchain-aws before |
 | `packages/knowledge-layer` | `regex` direct | `match="regex"` runs a person's pattern under a match timeout, which `re` has not; it was only a transitive of tiktoken |
 | `packages/knowledge-layer` | `qdrant-client`, not `llama-index-vector-stores-qdrant` | the llama-index store uses none of the Query API (prefetch, server fusion, `group_by`, server-side BM25) |
 | `packages/ifc-spatial-py` | `ifcopenshell` and `ifctester` exact, equal to `uv.lock` | the agent image installs with `uv pip install -e`, which reads this line and never the lock; a range shipped 0.9.0.post1 untested, on which `select_ray` returns a bare SWIG pointer and `clearHeight` raises AttributeError. `ifctester` declares no bound on IfcOpenShell |

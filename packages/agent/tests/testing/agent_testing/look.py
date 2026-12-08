@@ -6,7 +6,12 @@ import knowledge_layer.view_image as view
 import pypdfium2 as pdfium
 import pytest
 
+from agent.common.stored_file import StoredFile
 from agent_testing.canvas import answering
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 
 
 def _pdf() -> bytes:
@@ -20,16 +25,17 @@ def _pdf() -> bytes:
 @pytest.fixture
 def stored(monkeypatch):
     asked: list[tuple[str, str]] = []
+    service = stand_in_file_service(monkeypatch)
+    service.hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
 
-    async def locate(collection, file_name, organization_id=None, image_index=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None):
         asked.append((collection, file_name))
-        return ("key", None) if collection == "proj_1" else None
+        return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
     monkeypatch.setenv("VLM_API_KEY", "sk-test")
     monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
-    monkeypatch.setattr(view, "_resolve_storage_location", locate)
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setattr(view, "locate", locate)
     monkeypatch.setattr(view, "turn_sees", _sees)
     return asked
 

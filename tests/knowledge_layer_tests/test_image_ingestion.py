@@ -4,6 +4,7 @@ import time
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import _build_image_caption_document
 from knowledge_layer.ingest import _looks_like_image
@@ -11,7 +12,6 @@ from knowledge_layer.ingest import _read_image_as_jpeg
 from knowledge_layer.ingest import _strip_visual_marker
 from knowledge_layer.ingest import limits
 from knowledge_layer.ingest import pdf_rasters
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.ingest import vision_reads
 from knowledge_layer.ingest import visual_analysis
 from knowledge_layer_testing.vector_store import FakeEmbedder

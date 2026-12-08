@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import OFFICE_RENDITION_REQUIRED
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import align_extraction_paths
@@ -14,7 +15,6 @@ from knowledge_layer.ingest import office_extractors
 from knowledge_layer.ingest import pdf_rasters
 from knowledge_layer.ingest import pdf_text
 from knowledge_layer.ingest import requires_rendition
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.ingest import vision_reads
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import capture_indexed_documents

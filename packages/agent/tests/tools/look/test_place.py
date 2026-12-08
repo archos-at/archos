@@ -36,24 +36,16 @@ def capture():
 
 
 def _text(region=(0.1, 0.2, 0.3, 0.4)) -> str:
-    facts = place_facts(RESOLVED, 2, region, None)
+    facts = place_facts(RESOLVED, 2, region)
     head, rows = render_readings_parts(READING, blind=False)
     return render_place(facts, f"Region [x=0.1] of the page.\n\n{head}", rows)
 
 
 class TestThePlace:
     def test_a_project_document_has_a_place_and_the_base_corpus_has_none(self):
-        assert place_facts(RESOLVED, 2, None, None) is not None
-        assert place_facts(SimpleNamespace(file_name="OIB-RL 2.pdf", collection="", target=None), 1, None, None) is None
-        assert (
-            place_facts(SimpleNamespace(file_name="x.pdf", collection="base_corpus", target=None), 1, None, None)
-            is None
-        )
-
-    def test_an_embedded_image_has_no_region_because_its_box_is_not_the_pages(self):
-        facts = place_facts(RESOLVED, 2, (0.1, 0.2, 0.3, 0.4), image_index=0)
-
-        assert facts.box is None
+        assert place_facts(RESOLVED, 2, None) is not None
+        assert place_facts(SimpleNamespace(file_name="OIB-RL 2.pdf", collection="", target=None), 1, None) is None
+        assert place_facts(SimpleNamespace(file_name="x.pdf", collection="base_corpus", target=None), 1, None) is None
 
     def test_the_region_is_written_in_looks_own_frame(self):
         assert "Region: [0.1, 0.2, 0.3, 0.4]" in _text()
@@ -116,7 +108,7 @@ class TestTheWireDrawsAPlaceAndNeverLaw:
 
     def test_a_file_named_like_a_guideline_is_still_a_project_document(self, capture):
         resolved = SimpleNamespace(file_name="OIB-RL 2 Ausgabe 2023.pdf", collection="proj_1", target=None)
-        facts = place_facts(resolved, 1, (0.1, 0.1, 0.2, 0.2), None)
+        facts = place_facts(resolved, 1, (0.1, 0.1, 0.2, 0.2))
         [entry] = extract_sources_from_tool_result(
             "look", render_place(facts, "Region.", "Gelesen: 40 m (dimension, high)")
         )
@@ -125,7 +117,7 @@ class TestTheWireDrawsAPlaceAndNeverLaw:
 
     def test_the_office_shelf_stays_office(self, capture):
         resolved = SimpleNamespace(file_name="Detail.pdf", collection="office_shelf_org1", target=None)
-        facts = place_facts(resolved, 1, None, None)
+        facts = place_facts(resolved, 1, None)
         [entry] = extract_sources_from_tool_result("look", render_place(facts, "Page.", "Gelesen: M 1:5 (label, high)"))
 
         assert source_entry_to_wire(entry)["kind"] == "office"
@@ -188,7 +180,7 @@ class TestWhatTheToolReturns:
             return READING
 
         monkeypatch.setattr("agent.tools.look.reading.read_region", read)
-        facts = place_facts(RESOLVED, 2, (0.1, 0.2, 0.3, 0.4), None)
+        facts = place_facts(RESOLVED, 2, (0.1, 0.2, 0.3, 0.4))
 
         blocks, card, everything = await _blocks_for(self._View(), "Wie breit?", True, [0.1, 0.2, 0.3, 0.4], facts)
 

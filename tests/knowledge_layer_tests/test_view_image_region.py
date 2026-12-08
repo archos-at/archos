@@ -7,7 +7,7 @@ import pypdfium2.raw as pdfium_c
 import pytest
 from knowledge_layer import view_image as view
 from knowledge_layer import view_regions
-from knowledge_layer.ingest import vision_credentials
+from knowledge_layer import vision_credentials
 from knowledge_layer.view_image import ViewLimits
 from knowledge_layer.view_regions import parse_region
 from knowledge_layer.view_regions import region_render_args
@@ -192,7 +192,7 @@ def test_an_uploaded_image_is_cropped_to_the_box():
 @pytest.fixture
 def _viewable(monkeypatch, tmp_path):
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
-    monkeypatch.setattr(vision_credentials, "_get_vlm_api_key", lambda: "sk-test")
+    monkeypatch.setattr(vision_credentials, "vlm_configured", lambda: True)
     path = tmp_path / "Grundriss_EG.pdf"
     path.write_bytes(_pdf(*A4))
     monkeypatch.setattr(view, "_find_pdf", lambda _name: str(path))

@@ -2,6 +2,7 @@ import time
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import _parse_drawing_fields
 from knowledge_layer.ingest import _scrub_watermark_phrases
@@ -10,7 +11,6 @@ from knowledge_layer.ingest import _summary_from_drawing_fields
 from knowledge_layer.ingest import limits
 from knowledge_layer.ingest import page_triage
 from knowledge_layer.ingest import pdf_text
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.ingest import vision_reads
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import record

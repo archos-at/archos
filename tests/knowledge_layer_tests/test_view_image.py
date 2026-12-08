@@ -3,8 +3,13 @@ from __future__ import annotations
 import base64
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import StandIn
+from agent_testing.file_service import jpeg
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer import view_image as view_image_module
-from knowledge_layer.ingest import vision_credentials
+from knowledge_layer import vision_credentials
 from knowledge_layer.view_image import ViewLimits
 from knowledge_layer.view_image import _find_pdf
 from knowledge_layer.view_image import _is_enabled
@@ -12,14 +17,16 @@ from knowledge_layer.view_image import _is_standalone_image
 from knowledge_layer.view_image import view_image
 from knowledge_layer.view_rendering import _normalize_image_to_jpeg
 from knowledge_layer.view_rendering import _render_page
-from knowledge_layer.view_rendering import _render_page_from_bytes
+from knowledge_layer.view_rendering import _render_pdf_page
+
+from agent.common.stored_file import StoredFile
 
 _JPEG_BYTES = b"\xff\xd8\xff\xe0test-jpeg-payload"
 
 
 def _patch_env(monkeypatch, *, enabled: bool = True, vlm_key: str = "sk-test") -> None:
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true" if enabled else "false")
-    monkeypatch.setattr(vision_credentials, "_get_vlm_api_key", lambda: vlm_key)
+    monkeypatch.setattr(vision_credentials, "vlm_configured", lambda: bool(vlm_key))
 
 
 async def _invoke(
@@ -29,7 +36,6 @@ async def _invoke(
     file_name: str = "OIB-3.pdf",
     page_number: int = 3,
     collection: str = "",
-    image_index: int | None = None,
     pdf_path: str | None = None,
     render_result=(_JPEG_BYTES, 100, 50),
     render_raises: Exception | None = None,
@@ -44,17 +50,11 @@ async def _invoke(
             raise render_raises
 
         monkeypatch.setattr(view_image_module, "_render_page", _boom)
-        monkeypatch.setattr(view_image_module, "_render_page_from_bytes", _boom)
     else:
         monkeypatch.setattr(
             view_image_module,
             "_render_page",
             lambda _pdf_path, _page_number, _max_dim: render_result,
-        )
-        monkeypatch.setattr(
-            view_image_module,
-            "_render_page_from_bytes",
-            lambda _pdf_bytes, _page_number, _max_dim: render_result,
         )
 
     monkeypatch.setattr(
@@ -63,7 +63,7 @@ async def _invoke(
         lambda _name: pdf_path,
     )
 
-    return await view_image(file_name, page_number, collection, image_index, limits=ViewLimits())
+    return await view_image(file_name, page_number, collection, limits=ViewLimits())
 
 
 @pytest.mark.asyncio
@@ -208,7 +208,7 @@ def test_normalize_image_to_jpeg_round_trip() -> None:
     assert (width, height) == (2048, 512)
 
 
-def test_render_page_from_bytes_round_trips_jpeg(monkeypatch) -> None:
+def test_a_pdf_page_is_rendered_to_a_jpeg(monkeypatch) -> None:
     import sys
     from types import ModuleType
 
@@ -242,7 +242,7 @@ def test_render_page_from_bytes_round_trips_jpeg(monkeypatch) -> None:
     fake_pdfium.PdfDocument = _FakeDoc
     monkeypatch.setitem(sys.modules, "pypdfium2", fake_pdfium)
 
-    jpeg_bytes, width, height = _render_page_from_bytes(b"fake-pdf-bytes", 1, 2048)
+    jpeg_bytes, width, height = _render_pdf_page(b"fake-pdf-bytes", 1, 2048)
 
     assert (width, height) == (8, 8)
     assert jpeg_bytes.startswith(b"\xff\xd8")
@@ -300,7 +300,7 @@ def test_render_page_makes_every_pdfium_call_under_the_process_lock(monkeypatch)
 
     monkeypatch.setattr(Image.Image, "save", _save)
 
-    _render_page_from_bytes(b"pdf", 1, 2048)
+    _render_pdf_page(b"pdf", 1, 2048)
 
     assert [name for name, _ in calls] == [
         "open",
@@ -316,42 +316,55 @@ def test_render_page_makes_every_pdfium_call_under_the_process_lock(monkeypatch)
     assert dict(calls)["encode"] is False
 
 
-def _patch_seaweed_chain(
-    monkeypatch,
-    *,
-    storage_key: str | None = "org/o1/project/p1/doc/d1/plan.png",
-    storage_bucket: str | None = None,
-    fetched: bytes | None = b"image-bytes",
-    normalized=(_JPEG_BYTES, 100, 50),
-) -> None:
-    async def _resolve(_collection, _file_name, organization_id=None, image_index=None, document_id=None):
-        _patch_seaweed_chain.seen.append({"image_index": image_index})
-        return None if storage_key is None else (storage_key, storage_bucket)
+PICTURE = "GET /v1/files/{id}/pages/{number}/picture"
+BYTES = "GET /v1/files/{id}/bytes"
 
-    _patch_seaweed_chain.seen = []
 
-    monkeypatch.setattr(view_image_module, "_resolve_storage_location", _resolve)
-    monkeypatch.setattr(
-        view_image_module,
-        "_fetch_seaweed_bytes",
-        lambda _key, _bucket=None: fetched,
-    )
-    monkeypatch.setattr(
-        view_image_module,
-        "_normalize_image_to_jpeg",
-        lambda _bytes, _max_dim: normalized,
-    )
+def _png(width: int = 200, height: int = 100) -> bytes:
+    import io
+
+    from PIL import Image
+
+    held = io.BytesIO()
+    Image.new("RGB", (width, height), "white").save(held, format="PNG")
+    return held.getvalue()
+
+
+def _pdf(pages: int = 3) -> bytes:
+    import io
+
+    import pypdfium2 as pdfium
+
+    doc = pdfium.PdfDocument.new()
+    for _ in range(pages):
+        doc.new_page(595, 842)
+    held = io.BytesIO()
+    doc.save(held)
+    return held.getvalue()
+
+
+def _stored(monkeypatch, *, located: bool = True, **held) -> StandIn:
+    service = stand_in_file_service(monkeypatch)
+    if held:
+        service.hold(**held)
+
+    async def locate(_collection, _file_name, organization_id=None, document_id=None):
+        return StoredFile(ORGANISATION, FILE_ID, {"versionId": "ver-1"}) if located else None
+
+    monkeypatch.setattr(view_image_module, "locate", locate)
+    return service
 
 
 @pytest.mark.asyncio
-async def test_standalone_image_returns_image_blocks(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch)
+async def test_an_uploaded_image_is_shown_from_its_own_bytes(monkeypatch, tmp_path) -> None:
+    service = _stored(monkeypatch, data=_png(), media="image/png")
     result = await _invoke(monkeypatch, tmp_path, file_name="plan.png", collection="proj_1")
 
     assert isinstance(result, list)
     assert "Uploaded image 'plan.png'" in result[0]["text"]
-    assert "proj_1" in result[0]["text"]
-    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == _JPEG_BYTES
+    assert "proj_1" in result[0]["text"] and "200x100px" in result[0]["text"]
+    assert [(asked.route, asked.query) for asked in service.asked] == [(BYTES, {})]
+    assert service.off_contract == []
 
 
 @pytest.mark.asyncio
@@ -364,16 +377,17 @@ async def test_standalone_image_requires_collection(monkeypatch, tmp_path) -> No
 
 @pytest.mark.asyncio
 async def test_standalone_image_lookup_failure_returns_text_only(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, storage_key=None)
+    service = _stored(monkeypatch, located=False)
     result = await _invoke(monkeypatch, tmp_path, file_name="plan.png", collection="proj_1")
 
     assert isinstance(result, str)
     assert "Could not locate the stored file" in result
+    assert service.asked == []
 
 
 @pytest.mark.asyncio
 async def test_standalone_image_fetch_failure_returns_text_only(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, fetched=None)
+    _stored(monkeypatch)
     result = await _invoke(monkeypatch, tmp_path, file_name="plan.png", collection="proj_1")
 
     assert isinstance(result, str)
@@ -381,19 +395,49 @@ async def test_standalone_image_fetch_failure_returns_text_only(monkeypatch, tmp
 
 
 @pytest.mark.asyncio
-async def test_project_pdf_rendered_from_seaweed_bytes(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, fetched=b"pdf-bytes")
+async def test_a_whole_page_of_a_project_pdf_is_the_file_services_picture(monkeypatch, tmp_path) -> None:
+    picture = jpeg(100, 50)
+    service = _stored(monkeypatch, data=_pdf(), pictures={3: picture})
     result = await _invoke(monkeypatch, tmp_path, pdf_path=None, collection="proj_1")
 
     assert isinstance(result, list)
-    assert "Rendered page 3" in result[0]["text"]
-    assert "proj_1" in result[0]["text"]
-    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == _JPEG_BYTES
+    assert "Rendered page 3 of 'OIB-3.pdf' from collection 'proj_1' (100x50px)" in result[0]["text"]
+    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == picture
+    (asked,) = service.asked_of(PICTURE)
+    assert (asked.path, asked.query) == (f"/v1/files/{FILE_ID}/pages/3/picture", {"long_side": "2048"})
+    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert [asked.query for asked in service.asked_of(BYTES)] == [{"form": "pdf"}]
+    assert service.off_contract == []
+
+
+@pytest.mark.asyncio
+async def test_a_page_of_an_office_file_is_shown_too(monkeypatch, tmp_path) -> None:
+    service = _stored(
+        monkeypatch, data=b"PK docx", media="application/msword", pdf=_pdf(), pictures={3: jpeg(100, 141)}
+    )
+    result = await _invoke(monkeypatch, tmp_path, file_name="Baubeschreibung.docx", pdf_path=None, collection="proj_1")
+
+    assert isinstance(result, list)
+    assert "Rendered page 3 of 'Baubeschreibung.docx'" in result[0]["text"]
+    assert sorted(service.routes) == [BYTES, PICTURE]
+
+
+@pytest.mark.asyncio
+async def test_a_region_of_an_office_file_is_cut_from_its_pdf_form(monkeypatch, tmp_path) -> None:
+    service = _stored(monkeypatch, data=b"PK docx", media="application/msword", pdf=_pdf())
+    _patch_env(monkeypatch)
+    monkeypatch.setattr(view_image_module, "_find_pdf", lambda _name: None)
+
+    result = await view_image("Baubeschreibung.docx", 2, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
+
+    assert isinstance(result, list)
+    assert "of page 2 of 'Baubeschreibung.docx' from collection 'proj_1'" in result[0]["text"]
+    assert [(asked.route, asked.query) for asked in service.asked] == [(BYTES, {"form": "pdf"})]
 
 
 @pytest.mark.asyncio
 async def test_project_pdf_lookup_failure_returns_text_only(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, storage_key=None)
+    _stored(monkeypatch, located=False)
     result = await _invoke(monkeypatch, tmp_path, pdf_path=None, collection="proj_1")
 
     assert isinstance(result, str)
@@ -401,25 +445,45 @@ async def test_project_pdf_lookup_failure_returns_text_only(monkeypatch, tmp_pat
 
 
 @pytest.mark.asyncio
-async def test_project_pdf_fetch_failure_returns_text_only(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, fetched=None)
+async def test_a_page_the_file_does_not_have_is_said(monkeypatch, tmp_path) -> None:
+    _stored(monkeypatch, data=_pdf(), pictures={1: jpeg()})
     result = await _invoke(monkeypatch, tmp_path, pdf_path=None, collection="proj_1")
 
-    assert isinstance(result, str)
-    assert "Could not fetch the stored bytes" in result
+    assert result == "[look] 'OIB-3.pdf' has no page 3 to show."
 
 
 @pytest.mark.asyncio
-async def test_resolve_storage_key_fail_open(monkeypatch) -> None:
-    from knowledge_layer.view_image import _resolve_storage_location as _resolve_storage_key
+async def test_a_file_service_that_is_down_is_said_and_nothing_is_drawn_here(monkeypatch, tmp_path) -> None:
+    service = _stored(monkeypatch, data=_pdf(), pictures={3: jpeg()})
+    service.down = True
+    result = await _invoke(monkeypatch, tmp_path, pdf_path=None, collection="proj_1")
+
+    assert isinstance(result, str)
+    assert "Could not fetch the picture of page 3" in result
+
+
+@pytest.mark.asyncio
+async def test_a_region_whose_pdf_form_the_service_does_not_give_is_said(monkeypatch, tmp_path) -> None:
+    _stored(monkeypatch, data=b"PK docx", media="application/msword")
+    _patch_env(monkeypatch)
+    monkeypatch.setattr(view_image_module, "_find_pdf", lambda _name: None)
+
+    result = await view_image("Baubeschreibung.docx", 1, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
+
+    assert result == "[look] Could not fetch 'Baubeschreibung.docx' as a PDF from the file service."
+
+
+@pytest.mark.asyncio
+async def test_locating_a_stored_file_is_fail_open(monkeypatch) -> None:
+    from knowledge_layer.view_image import locate
 
     from agent.common import bff_http
 
     monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
-    assert await _resolve_storage_key("proj_1", "plan.png") is None
+    assert await locate("proj_1", "plan.png", "org_2") is None
 
     seen: list[dict] = []
-    answer: dict = {"value": {"storageKey": "org/o1/k.png"}}
+    answer: dict = {"value": {"fileId": FILE_ID}}
 
     def get_json(path, *, timeout, query=None, headers=None):
         assert path == "/api/internal/document-file"
@@ -430,33 +494,32 @@ async def test_resolve_storage_key_fail_open(monkeypatch) -> None:
 
     monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
     monkeypatch.setattr(bff_http, "get_json", get_json)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_turn")
 
-    assert await _resolve_storage_key("proj_1", "plan.png") == ("org/o1/k.png", None)
+    assert await locate("proj_1", "plan.png") == StoredFile("org_turn", FILE_ID, {"fileId": FILE_ID})
     assert seen[-1] == {"collection": "proj_1", "filename": "plan.png"}
 
-    assert await _resolve_storage_key("archiv_org_1", "plan.png") == ("org/o1/k.png", None)
+    assert (await locate("archiv_org_1", "plan.png")).organization_id == "org_1"
     assert seen[-1] == {"collection": "archiv_org_1", "filename": "plan.png", "organizationId": "org_1"}
 
-    assert await _resolve_storage_key("proj_1", "plan.png", organization_id="org_2") == ("org/o1/k.png", None)
+    assert (await locate("proj_1", "plan.png", organization_id="org_2")).organization_id == "org_2"
     assert seen[-1] == {"collection": "proj_1", "filename": "plan.png", "organizationId": "org_2"}
 
     answer["value"] = bff_http.BffRefusedError("404", status=404, body={})
-    assert await _resolve_storage_key("proj_1", "plan.png") is None
+    assert await locate("proj_1", "plan.png") is None
 
-    answer["value"] = {"storageKey": ""}
-    assert await _resolve_storage_key("proj_1", "plan.png") is None
+    answer["value"] = {"fileId": ""}
+    assert await locate("proj_1", "plan.png") is None
 
-    answer["value"] = {"storageKey": "org/o1/k.png", "storageBucket": "grid-org-o1-abcdef123456"}
-    assert await _resolve_storage_key("proj_1", "plan.png") == ("org/o1/k.png", "grid-org-o1-abcdef123456")
-
-    answer["value"] = {"storageKey": "org/o1/k.png", "storageBucket": ""}
-    assert await _resolve_storage_key("proj_1", "plan.png") == ("org/o1/k.png", None)
+    answer["value"] = {"fileId": FILE_ID}
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: None)
+    assert await locate("proj_1", "plan.png") is None
 
 
 @pytest.mark.asyncio
 async def test_the_document_file_fetch_carries_the_turn_decision(monkeypatch) -> None:
     from agent_testing.turn_decision import signed_decision
-    from knowledge_layer.view_image import _resolve_storage_location
+    from knowledge_layer.view_image import locate
 
     from agent.common import bff_http
     from agent.common.turn_decision import bind_turn_decision
@@ -470,7 +533,7 @@ async def test_the_document_file_fetch_carries_the_turn_decision(monkeypatch) ->
         headers = {"Content-Type": "application/json"}
 
         def read(self):
-            return b'{"storageKey": "org/o1/k.png"}'
+            return b'{"fileId": "0198a2f4-7c1e-7d3a-9b55-0c2f4e6a8b10"}'
 
         def __enter__(self):
             return self
@@ -486,94 +549,10 @@ async def test_the_document_file_fetch_carries_the_turn_decision(monkeypatch) ->
     token = bind_turn_decision(decision)
     try:
         monkeypatch.setattr(bff_http._opener, "open", _open)
-        assert await _resolve_storage_location("proj_1", "plan.png") == ("org/o1/k.png", None)
+        assert (await locate("proj_1", "plan.png", "org_2")).file_id == FILE_ID
     finally:
         reset_turn_decision(token)
     assert sent[-1]["x-turn-decision"] == decision.header
-
-
-def test_fetch_seaweed_bytes_fail_open(monkeypatch) -> None:
-    import boto3
-    from knowledge_layer.view_image import _fetch_seaweed_bytes
-
-    for env in ("SEAWEED_ENDPOINT", "SEAWEED_ACCESS_KEY", "SEAWEED_SECRET_KEY", "SEAWEED_BUCKET"):
-        monkeypatch.delenv(env, raising=False)
-    assert _fetch_seaweed_bytes("org/o1/k.png") is None
-
-    class _S3:
-        def get_object(self, *, Bucket, Key):
-            import io
-
-            assert Bucket == "grid-documents"
-            assert Key == "org/o1/k.png"
-            return {"Body": io.BytesIO(b"raw-bytes")}
-
-    monkeypatch.setenv("SEAWEED_ENDPOINT", "http://seaweed:8333")
-    monkeypatch.setenv("SEAWEED_ACCESS_KEY", "ak")
-    monkeypatch.setenv("SEAWEED_SECRET_KEY", "sk")
-    monkeypatch.setattr(boto3, "client", lambda *args, **kwargs: _S3())
-    assert _fetch_seaweed_bytes("org/o1/k.png") == b"raw-bytes"
-
-    def _boom_client(*args, **kwargs):
-        raise RuntimeError("no endpoint")
-
-    monkeypatch.setattr(boto3, "client", _boom_client)
-    assert _fetch_seaweed_bytes("org/o1/k.png") is None
-
-    class _TenantS3:
-        def get_object(self, *, Bucket, Key):
-            import io
-
-            assert Bucket == "grid-org-o1-abcdef123456"
-            assert Key == "org/o1/k.png"
-            return {"Body": io.BytesIO(b"tenant-bytes")}
-
-    monkeypatch.setattr(boto3, "client", lambda *args, **kwargs: _TenantS3())
-    assert _fetch_seaweed_bytes("org/o1/k.png", "grid-org-o1-abcdef123456") == b"tenant-bytes"
-
-
-@pytest.mark.asyncio
-async def test_image_index_fetches_the_stored_raster_by_derived_key(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, storage_key="org/o1/project/p1/doc/d1/_img/3.jpg", fetched=b"raster")
-    result = await _invoke(
-        monkeypatch, tmp_path, file_name="plan.pdf", collection="proj_1", image_index=3, pdf_path="x.pdf"
-    )
-
-    assert _patch_seaweed_chain.seen == [{"image_index": 3}]
-    assert isinstance(result, list)
-    assert "Stored image 3 of 'plan.pdf' (page 3)" in result[0]["text"]
-    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == _JPEG_BYTES
-
-
-@pytest.mark.asyncio
-async def test_image_index_requires_a_collection(monkeypatch, tmp_path) -> None:
-    result = await _invoke(monkeypatch, tmp_path, file_name="plan.pdf", image_index=0)
-
-    assert isinstance(result, str)
-    assert "none of this turn's collections" in result
-
-
-@pytest.mark.asyncio
-async def test_unknown_image_index_points_back_at_the_page_render(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, storage_key=None)
-    result = await _invoke(monkeypatch, tmp_path, file_name="plan.pdf", collection="proj_1", image_index=7)
-
-    assert isinstance(result, str)
-    assert "No stored image 7" in result
-    assert "without image_index" in result
-
-    result = await _invoke(monkeypatch, tmp_path, file_name="plan.pdf", collection="proj_1", image_index=-1)
-    assert isinstance(result, str)
-    assert "Invalid image_index" in result
-
-
-@pytest.mark.asyncio
-async def test_stored_raster_fetch_failure_returns_text_only(monkeypatch, tmp_path) -> None:
-    _patch_seaweed_chain(monkeypatch, storage_key="org/o1/_img/0.jpg", fetched=None)
-    result = await _invoke(monkeypatch, tmp_path, file_name="plan.pdf", collection="proj_1", image_index=0)
-
-    assert isinstance(result, str)
-    assert "Could not fetch stored image 0" in result
 
 
 @pytest.mark.asyncio
