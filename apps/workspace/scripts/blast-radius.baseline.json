@@ -364,6 +364,7 @@
   "bff/pricing/service.ts": 340,
   "bff/product-feedback/repository.ts": 450,
   "bff/product-feedback/types.ts": 464,
+  "bff/project-intake/class-shift.ts": 414,
   "bff/project-intake/derivation-view.ts": 413,
   "bff/project-intake/derivations.ts": 418,
   "bff/project-intake/needs.ts": 417,
