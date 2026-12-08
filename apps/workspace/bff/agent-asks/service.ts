@@ -92,7 +92,10 @@ async function threadFor(
       conversation.createdBy === session.userId &&
       !conversation.deletedAt &&
       (await hasAskedInConversation(session.organizationId, conversation.id, session.userId))
-    if (!conversation || !continues) throw new NotFoundError('No ask of yours started that conversation.')
+    if (!conversation || !continues) throw new NotFoundError(
+        'No ask of yours started that conversation: an ask continues only a conversation an earlier ask started. ' +
+          'Omit conversationId to start one.',
+      )
     if (input.projectId && input.projectId !== conversation.projectId) {
       throw new ConflictError('That conversation belongs to another project. Omit projectId to continue it.', {
         reason: 'piloti-ask-project-mismatch',

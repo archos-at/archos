@@ -67,7 +67,9 @@ export const conversationsOperations = [
     description:
       'Creates an empty private conversation, optionally in a project (projectId from project-list) or about one document, ' +
       'and optionally `temporary` (nothing from it is kept in memory). ' +
-      'You choose the id: `s_` plus a UUID with underscores. Returns it. Share it deliberately afterwards.',
+      'You choose the id: `s_` plus a UUID with underscores. Returns it. Share it deliberately afterwards. ' +
+      'To ask a question, call agent-ask-create without a conversationId instead: it starts its own ' +
+      'conversation and cannot continue one made here.',
     method: 'POST',
     path: '/api/conversations',
     body: createConversationSchema,
