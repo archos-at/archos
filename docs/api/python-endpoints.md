@@ -96,7 +96,7 @@ Both on the `api` role, internal-token only and off the external allowlist. The 
 
 ## Drawing renditions (internal; ADR-0152)
 
-On the `api` role, internal-token only and off the external allowlist. The BFF calls it where it calls Gotenberg for an office file (`apps/workspace/bff/documents/rendition.ts`) and stores the answer as `_render.pdf`; this route keeps nothing and decides no access.
+On the `api` role, internal-token only and off the external allowlist. The file service calls it where it calls Gotenberg for an office file and keeps the answer as the file's `pdf` form; the web app no longer converts anything. This route keeps nothing and decides no access.
 
 | Method | Path | Description | Request | Response | Handler |
 |--------|------|-------------|---------|----------|---------|

@@ -17,10 +17,10 @@ import {
   type FilesForm,
   type FilesLink,
   type FilesLinkWanted,
-  type FilesPacked,
   type FilesPageText,
   type FilesRefused,
   type FilesUsage,
+  type FilesZipWanted,
 } from '../files-contract.generated'
 
 const ORGANIZATION_HEADER = 'x-organization-id'
@@ -163,8 +163,8 @@ export const files = {
     return ask(organizationId, 'pdf', { query: { name }, bytes, signal })
   },
 
-  zip(organizationId: string, entries: FilesPacked[], signal?: AbortSignal): Promise<Response> {
-    return ask(organizationId, 'zip', { json: { entries }, signal })
+  zip(organizationId: string, wanted: FilesZipWanted, signal?: AbortSignal): Promise<Response> {
+    return ask(organizationId, 'zip', { json: wanted, signal })
   },
 
   declare(organizationId: string, id: string, declared: FilesDeclared): Promise<FilesDocument> {

@@ -54,10 +54,12 @@ interface OpaqueWrite {
 }
 
 const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
+  'bff/documents/repository/reconcile.ts: resolution.status':
+    "whatever reconcile-status.ts resolved: 'completed' or 'failed'",
+  'bff/documents/file-answers.ts: from.status': "the HTTP status of the file service's answer, passed on to the browser; not documents.status",
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
   'bff/documents/repository/list.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/zip-archive/service.ts: bffJobQueue.status': "a SELECT of the ZIP job's queue row, not documents.status",
   'bff/documents/sheet-revisions-repository.ts: documentAnnotations.status':
     "a SELECT of a review item's status (document_annotations), not documents.status",
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',

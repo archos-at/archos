@@ -233,7 +233,7 @@ export type FilesStatesWanted = z.infer<typeof filesStatesWantedSchema>
 export const filesUsageSchema = z.object({"bytes": z.number().int(), "homes": z.array(filesHomeUsageSchema)})
 export type FilesUsage = z.infer<typeof filesUsageSchema>
 
-export const filesZipWantedSchema = z.object({"entries": z.array(filesPackedSchema)})
+export const filesZipWantedSchema = z.object({"directories": z.array(z.string()).optional(), "entries": z.array(filesPackedSchema)})
 export type FilesZipWanted = z.infer<typeof filesZipWantedSchema>
 
 export const FILES_ROUTES = {

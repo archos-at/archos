@@ -26,8 +26,7 @@ export function useZipDownload(shelf: Pick<FileShelf, 'source' | 'projectId'>): 
     const run = (target: ZipTarget): void => {
       const id = `zip-download-${crypto.randomUUID()}`
       const notify: ZipToast = {
-        preparing: (files) => void toast.loading(t('zipDownload.preparing', { count: files }), { id }),
-        ready: (filename) => void toast.success(t('zipDownload.ready', { name: filename }), { id }),
+        downloading: (filename, files) => void toast.success(t('zipDownload.downloading', { name: filename, count: files }), { id }),
         refused: (reason) => {
           const message =
             reason === 'too-many-files'
