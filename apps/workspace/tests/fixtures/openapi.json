@@ -1169,24 +1169,11 @@
                         "type": "object",
                         "properties": {
                           "action": {
-                            "const": "confirm"
-                          },
-                          "proposalId": {
                             "type": "string",
-                            "pattern": "^proposal-[0-9a-f-]{8,36}$"
-                          }
-                        },
-                        "required": [
-                          "action",
-                          "proposalId"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "action": {
-                            "const": "dismiss"
+                            "enum": [
+                              "confirm",
+                              "dismiss"
+                            ]
                           },
                           "proposalId": {
                             "type": "string",
