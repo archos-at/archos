@@ -194,10 +194,10 @@ async def _turn_rows(search_config: Any) -> list[FileRow]:
 
 
 def _in_flight(collections: Sequence[str]) -> list[str]:
-    from agent.knowledge import ingest_status_store
+    from agent.knowledge import learned_revisions
 
     try:
-        pending = ingest_status_store.in_flight_files(list(collections))
+        pending = learned_revisions.in_flight_files(list(collections))
     except Exception:  # noqa: BLE001 — a status read never costs the listing
         return []
     return list(dict.fromkeys(name for names in pending.values() for name in names))

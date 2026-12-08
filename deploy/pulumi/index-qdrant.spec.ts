@@ -300,7 +300,7 @@ describe("Qdrant, three peers on the data group", () => {
       ["StatefulSet", "chat"],
       ["Deployment", "api"],
       ["Deployment", "agent-worker"],
-      ["Deployment", "ingest-worker"],
+      ["Deployment", "folder-cards-worker"],
     ];
     for (const [kind, name] of tiers) {
       const env = envOf(find(kind, name).spec.template.spec.containers[0]);
@@ -319,7 +319,7 @@ describe("Qdrant, three peers on the data group", () => {
 
   it("rolls the backend tiers out after Qdrant is up", () => {
     expect(graph.waitsOn(DEPLOYMENT, "api", SERVICE, "qdrant")).toBe(true);
-    expect(graph.waitsOn(DEPLOYMENT, "ingest-worker", SERVICE, "qdrant")).toBe(true);
+    expect(graph.waitsOn(DEPLOYMENT, "folder-cards-worker", SERVICE, "qdrant")).toBe(true);
     expect(graph.waitsOn(DEPLOYMENT, "agent-worker", SERVICE, "qdrant")).toBe(true);
   });
 
@@ -334,7 +334,7 @@ describe("Qdrant, three peers on the data group", () => {
         "chat",
         "api",
         "agent-worker",
-        "ingest-worker",
+        "folder-cards-worker",
         "qdrant-snapshot",
         "qdrant-ops",
       ]),

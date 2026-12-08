@@ -104,18 +104,3 @@ def test_the_retriever_raise_site_chains_the_original_import_error(break_import)
     assert "llama-index-core: installed but broken" in str(exc_info.value)
     assert "uv sync --extra llamaindex" in str(exc_info.value)
     assert exc_info.value.__cause__ is _BROKEN_CORE
-
-
-def test_the_ingestor_raise_site_preflights_the_same_way(break_import) -> None:
-    from knowledge_layer.ingest import LlamaIndexIngestor
-
-    break_import("qdrant_client", _BROKEN_CORE)
-
-    ingestor = LlamaIndexIngestor.__new__(LlamaIndexIngestor)
-    ingestor._initialized = False
-
-    with pytest.raises(RuntimeError) as exc_info:
-        ingestor._ensure_initialized()
-
-    assert "qdrant-client: installed but broken" in str(exc_info.value)
-    assert exc_info.value.__cause__ is _BROKEN_CORE

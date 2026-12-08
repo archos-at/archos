@@ -2,8 +2,8 @@ import io
 import math
 from typing import Any
 
-from knowledge_layer.ingest import detached_pil
-from knowledge_layer.ingest import pdfium_lock
+from knowledge_layer.pdfium_guard import detached_pil
+from knowledge_layer.pdfium_guard import pdfium_lock
 
 from .view_regions import _MIN_REGION_PX
 from .view_regions import Region

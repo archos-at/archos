@@ -52,7 +52,6 @@ relative to `packages/knowledge-layer/src/knowledge_layer/` unless they are abso
 **Domain needs we keep**, whatever store sits underneath:
 - the signed scope envelope (ADR-0047/0084)
 - the audience rules (ADR-0094)
-- the durable fair ingest queue (ADR-0076/0079)
 - OIB hash gating plus `CHUNK_FORMAT_VERSION`
 - the query-embedding cache and warm-up, since embedding costs 280–980 ms and
   the store only 50–230 ms (`docs/audit/turn-latency-measured-2026-09.md`)
@@ -72,7 +71,7 @@ relative to `packages/knowledge-layer/src/knowledge_layer/` unless they are abso
 | 3× over-fetch, then post-filter on `doc_class`, title, folder | `register.py:48, 1132-1173, 2049` | Human-set metadata lives only in Postgres and cannot reach the store |
 | `file_name $in/$nin` lists for folders and superseded Fassungen | `register.py:2100, 2115` | Chunks on Chroma carried no folder or document id. On Qdrant they carry `document_id` and `folder_ancestors`, and a user document is filtered by its id (ADR-0200); a name list is left only for chunks without one |
 | `read_passage` embeds a dummy label query to fetch by filter | `read_passage.py:1036` | No fetch-by-filter path was used |
-| File listing by scanning all metadatas, page size 5000 | `adapter.py` `_get_all_metadatas` | Chroma doubled as the file registry |
+| File listing by scanning all metadatas, page size 5000 | the Chroma-era ingestor, `_get_all_metadatas` | Chroma doubled as the file registry |
 | `_bound_chroma_http` private reach-in | `adapter.py:296` | The chromadb client sets no timeout (2026-10-12 outage) |
 | Single-replica StatefulSet | `deploy/pulumi/src/data/chroma.ts` | Open-source Chroma is single node |
 
@@ -101,7 +100,7 @@ flowchart LR
   subgraph PY["Knowledge layer (Python)"]
     SC[scope compiler<br/>envelope → Filter]
     QP[query pipelines<br/>search · exact · read · cross-project · list]
-    ING[ingest worker]
+    ING[file service]
     RR[rerank · requery · judge]
   end
   subgraph Q["Qdrant cluster (3 nodes)"]
@@ -294,8 +293,8 @@ The ratchet, in descending order of strength:
 
 1. Only `knowledge_layer/vector_store/` imports `qdrant_client`. An import-linter
    contract fails the build for any other importer.
-2. The read API pods hold the **read-only API key**. Only ingest workers hold
-   the write key.
+2. The read API pods hold the **read-only API key**. Only the writer of
+   passages holds the write key.
 3. A property test generates random envelopes over a seeded multi-office
    collection and asserts that no result ever has a foreign `office_id` or an
    uncleared `restriction_id` (gate G3).
@@ -736,10 +735,9 @@ change took Chroma out. What was built:
 
 | Part | Where |
 |---|---|
-| Ingestion writes Qdrant directly: a `SentenceSplitter` per job (the job's chunk size and overlap, no process-wide `Settings`), the ingestor's own embedder over each chunk's EMBED rendering, then `write_chunks`, which enriches every point (office, project, BFF document, folder, project facts, `indexed_at`) and adds the facts the metadata store holds. A failed write fails the file. Point ids stay `point_id(chunk_id)`, the chunker's node ids, so migrated points and fresh ingests agree and citations survive the move | `packages/knowledge-layer/src/knowledge_layer/ingest/ingest_run.py` — `_embedded_records`, `_ingest_job`; `packages/knowledge-layer/src/knowledge_layer/ingest/file_ingest.py` — `_write_chunks`; `vector_store/writes.py` |
-| Re-ingest keeps retire-after-insert: the previous version's chunk ids are read from Qdrant (its `document_id`, plus the chunks of its name's spellings that carry no id, through `store.with_retry`; a request without a document id reads by the spellings alone; a read that still fails fails the file before anything is written) before the write and deleted by id after it; a failed attempt deletes the ids it sent minus those the kept version holds, and a deleted-while-indexing attempt every id it sent. Ids are deterministic (`chunk_identity.chunk_id`), so a retry overwrites, and retirement leaves out the ids the new write holds | `adapter.py` — `_find_previous_versions`, `_retire_previous_version`, `_retire_held_predecessor`, `_discard_partial_version` |
-| Every delete is one store's: `delete_file` reads the ids under every accepted spelling and deletes those, `delete_collection` deletes by scope; nothing is deleted or recorded as deleted when Qdrant refuses. Deletes go in bounded requests | `adapter.py`; `store.delete_chunks` (`DELETE_BATCH`) |
-| Registry reads from Qdrant: a file listing is one payload-limited scroll (no text); a collection's chunks and files are an exact count and a facet; `list_collections` is one facet per physical collection; a text sample is a structural fetch; visual details and `collection_pages.read_pages` scroll by filter. `get_collection` never answers "missing": a collection is a scope, and an empty one has no chunks (ADR-0116) | `adapter.py` — `_indexed_files`, `_collection_info`, `list_collections`; `collection_pages.py` |
+| The file service (`apps/files`) writes the passages of every file it reads into the collection that is the document's scope; the Python backend writes none | `apps/files` |
+| Every delete is one store's: `delete_file` reads the ids under every accepted spelling and deletes those, `delete_collection` deletes by scope; nothing is deleted or recorded as deleted when Qdrant refuses. Deletes go in bounded requests | `catalog/collection_catalog.py`; `store.delete_chunks` (`DELETE_BATCH`) |
+| Registry reads from Qdrant: a file listing is one payload-limited scroll (no text); a collection's chunks and files are an exact count and a facet; `list_collections` is one facet per physical collection; a text sample is a structural fetch; visual details and `collection_pages.read_pages` scroll by filter. `get_collection` never answers "missing": a collection is a scope, and an empty one has no chunks (ADR-0116) | `catalog/collection_catalog.py` — `_collection_info`, `list_collections`; `collection_pages.py` |
 | A collection's `updated_at` (what the reaper of conversation uploads reads) is the newest `indexed_at` on its points, an ordered scroll | `schema.INDEXED_AT_FIELD`, `store.newest` |
 | A fact copy follows the rows a register or unregister changes the meaning of: the rows whose `superseded_by` names the file are copied again, so a Fassung that became current is not hidden by `superseded != true` | `factory.register_summary`, `unregister_summary`; `DocumentMetadataStore.files_linked_to` |
 | Deleted: Chroma's client and collections, `VECTOR_BACKEND`, `qdrant/mirror.py` and `ordered_delete`, the Postgres `chunk_text` mirror, the `$contains` channel and its pricing, `exp(-d)` score recovery, `embed_fingerprint_mismatch` (the identity lives in Qdrant's collection metadata only), the Chroma backfill (`backfill_qdrant.py`, `backfill_chunk_text.py`), and `chromadb` plus `llama-index-vector-stores-chroma` from the dependencies | — |
@@ -796,7 +794,7 @@ index changes went in place.
 | Defect | What changed | Where |
 |---|---|---|
 | The `text` index used the `multilingual` tokenizer, which drops digits: phrase counts for "5.1.1", "43", "§ 3" were 0, "Abs. 2" ignored its number, and `selective_terms` dropped every numeric exact term the Chroma `$contains` channel served | `word` tokenizer (`schema.TEXT_INDEX`), verified on 1.19.2: "5.1.1", "43", "OIB-Richtlinie 2", "Abs. 2" match exactly, and "Größe", "GRÖSSE", "grosse" stay one token. `§` references go through the `paragraph_refs` keyword field (`search.exact_term`), since every tokenizer drops the `§`. `ensure_payload_indexes` logs an ERROR when an existing text index was built otherwise, naming the rebuild path (new `_vN`, copy, alias switch) | `vector_store/schema.py`, `search.py`, `payload.paragraph_refs` |
-| Under `qdrant`, a delete took Chroma first; a Qdrant failure then left deleted, retired or quarantined (ADR-0086) chunks answering every search, and its raise skipped the Chroma-side cleanup | `mirror.ordered_delete`: under `qdrant`, Qdrant first, and a failure deletes nothing anywhere (the caller's retry starts over); under `dual`, Chroma first and the mirror best effort; the metadata row, the lexical mirror and the version bump always run after it. A retried `delete_file` that finds no Chroma chunks deletes Qdrant's by every stored spelling (`tmp…_`, percent-encoded) the adapter's own rule accepts | `adapter.py` (`delete_file`, `_retire_previous_version`, `_retire_held_predecessor`, `_discard_partial_version`, `delete_collection`), `mirror.py` |
+| Under `qdrant`, a delete took Chroma first; a Qdrant failure then left deleted, retired or quarantined (ADR-0086) chunks answering every search, and its raise skipped the Chroma-side cleanup | `mirror.ordered_delete`: under `qdrant`, Qdrant first, and a failure deletes nothing anywhere (the caller's retry starts over); under `dual`, Chroma first and the mirror best effort; the metadata row, the lexical mirror and the version bump always run after it. A retried `delete_file` that finds no Chroma chunks deletes Qdrant's by every stored spelling (`tmp…_`, percent-encoded) the adapter's own rule accepts | the ingestor of that time (`delete_file`, `_retire_previous_version`, `_retire_held_predecessor`, `_discard_partial_version`, `delete_collection`), `mirror.py` |
 | `write_consistency_factor` equalled RF, so one peer down failed writes to most shards | Consistency 1, and transient write failures retried in the store (§9) | `schema.WRITE_CONSISTENCY_FACTOR`, `store.with_retry` |
 | The backfill pruned a file ingested between its two reads, stripped `office_id`/`project_id`/`grid_document_id` from points ingestion wrote, never visited a scope Chroma had dropped, and `--verify` compared counts only | Prune reads Qdrant's ids before Chroma's; the copy is insert-only (Qdrant 1.17 `update_mode`) and merges only the chunk's own fields onto existing points, then merges the facts; scopes are enumerated from Qdrant too (facet on `scope`) and `--prune` deletes those Chroma lacks; `--verify` compares the id sets (whole up to 200k chunks, sampled both ways above) | Then `qdrant/backfill.py`; then the importer (removed once every deployment had run it), which kept every fix but the read order: an export does not change under the importer |
 | A writer dying between `create_collection` and the alias wedged every later writer on the conflict, and the loser of a create race raised | A conflict finishes the collection: indexes added, alias made if missing; two writers finishing it at once agree | `schema._create_or_adopt` |
@@ -804,7 +802,7 @@ index changes went in place.
 | `find_text` scrolled the whole scope (20k chunks: about 79 requests, 29 MB) | Narrowed on the server by the words every match of the pattern must hold as whole tokens; the regex still decides. A pattern without such a word (one word over three characters, which matches inside longer words) reads the whole scope as before | `retrieval.literal_tokens`, `find_text` |
 | `coerce_field("superseded", "false")` was True; a one-file fact refresh loaded every document of the scope; a folder rename sent one request per file; a cleared Dokumentart stayed on the points | String booleans read for what they say; `get_documents(collection, names)` reads only the named rows (`document_ids=` the rows of those ids); payload updates go in batches of 128, keyed by `document_id` for a user document (`set_file_payloads(..., key="document_id")`), a folder move copies only the folder of the moved files; clearing a stored class puts back the chunk's own (`chunk_doc_class`, written at ingest), which is also what a hit's metadata now carries, as on Chroma | `payload.py`, `mirror.refresh_facts`, `store.set_file_payloads`, `DocumentMetadataStore.get_many` |
 | Raw `filters` a model may pass (`clause_path`, `page_end`, `table_index`, `section_part`, `drawing_type`, …) raised under `qdrant` | Every metadata key the chunkers write and a filter can plausibly name is indexed, with its stored type; large fields (`drawing_data`, `description`) stay unindexed and still raise, naming the field | `schema.KEYWORD_FIELDS`, `INTEGER_FIELDS` |
-| `health_check` under `qdrant` ignored Chroma, which is still the write record and serves the registry reads | Healthy only when both answer | `adapter.py` `health_check` |
+| `health_check` under `qdrant` ignored Chroma, which is still the write record and serves the registry reads | Healthy only when both answer | the ingestor's `health_check` |
 | Integration review of the merged branches: the project-facts write (`set_scope_payload`) and the rebuild's copy skipped the store's retry, so one 503 from a restarting peer failed a profile save's mirror, or ended a rebuild with a half-copied `_vN` a person had to drop | Both go through `store.with_retry` like every other write | `store.set_scope_payload`, `rebuild.copy_collection` |
 | A list-valued equality filter (`{"project_facts.uses": ["residential"]}`) was coerced whole into the string `"['wohnen']"` on a keyword field and matched nothing | A list is any of its values, on every field type | `scope._match` |
 | Compose's `qdrant` service had neither the metrics port nor the write quotas of the Pulumi peers | Both set, the quotas from `QDRANT_QUOTA_MEMORY_PERCENT` / `QDRANT_QUOTA_DISK_PERCENT` (90 / 85) | `deploy/compose/docker-compose.yaml` |
@@ -905,8 +903,7 @@ rest stands.
 * **One API key.** The read-only key is configured on the server and not
   used by the backend (ADR-0116, Confirmation), because no tier is read-only
   today. Every backend tier builds the same process-wide client with the one
-  key (`store.make_client`) and reaches a write path: ingestion mirrors every
-  Chroma write (`mirror.mirror_file`, the ingest worker), the API's deletes
+  key (`store.make_client`) and reaches a write path: the API's deletes
   mirror theirs (`delete_file`, `delete_scope`), and a changed tag, topic,
   Dokumentart or Fassung is copied onto points wherever it changes
   (`factory._mirror_facts`, reached from the chat agent's tools as well as the
@@ -916,7 +913,7 @@ rest stands.
   (`retrieval.search`, `search_grouped`, `term_frequencies`, `find_text`,
   `healthy`, `QdrantStore.exists`, `check_identity`) use with the read-only
   key, and a tier with no write path at all, which means moving the facts
-  mirror and the deletes behind the ingest worker. Two keys in one process buy
+  mirror and the deletes behind one writing tier. Two keys in one process buy
   nothing: whoever has the process has both.
 * **Corpus at RF 2, not on every peer.** `create_collection` gives both
   collections `QDRANT_REPLICATION_FACTOR`; §9 wants the corpus on every

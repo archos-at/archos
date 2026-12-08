@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import typing
-from unittest.mock import MagicMock
 
 import pytest
 from fastapi import APIRouter
@@ -9,11 +8,8 @@ from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
-from agent.knowledge.factory import clear_active_ingestor
-from agent.knowledge.factory import set_active_ingestor
 from agent_host.models.knowledge_mark import LicenceClass
 from agent_host.routes import knowledge_mark
-from agent_host.routes.ingest import add_ingest_routes
 from agent_host.routes.internal_auth import _TOKEN_HEADERS
 from agent_host.routes.knowledge_mark import add_knowledge_mark_routes
 
@@ -160,49 +156,6 @@ def test_the_wire_classes_are_the_stores():
     assert typing.get_args(LicenceClass) == LICENCE_CLASSES
 
 
-@pytest.fixture
-def ingest_app(monkeypatch):
-    ingestor = MagicMock()
-    ingestor.backend_name = "test"
-    ingestor.submit_job.return_value = "job_mark_1"
-    set_active_ingestor(ingestor)
-    monkeypatch.setenv("SEAWEED_PUBLIC_ENDPOINT", "http://seaweedfs.test")
-    monkeypatch.setenv("SEAWEED_ENDPOINT", "http://seaweedfs.test")
-    app = FastAPI()
-    router = APIRouter()
-    add_ingest_routes(router)
-    app.include_router(router)
-    yield app, ingestor
-    clear_active_ingestor()
-
-
-async def _ingest(app: FastAPI, **fields) -> int:
-    body = {"file_ref": "http://seaweedfs.test/bucket/rl2.pdf?X-Amz-Signature=abc", "collection": "office_shelf_org_1"}
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        return (await client.post("/v1/ingest", json={**body, **fields})).status_code
-
-
-async def test_the_ingest_job_carries_the_mark_into_its_config(ingest_app):
-    app, ingestor = ingest_app
-
-    mark = {"ai_processing_attested": True, "quote_max_chars": 500}
-    assert await _ingest(app, licence_class="licensed", knowledge_edition_id="ed-2026", **mark) == 202
-
-    config = ingestor.submit_job.call_args.kwargs["config"]
-    assert config["licence_class"] == "licensed"
-    assert config["knowledge_edition_id"] == "ed-2026"
-    assert config["ai_processing_attested"] is True and config["quote_max_chars"] == 500
-
-
-async def test_an_ingest_job_with_no_mark_carries_none(ingest_app):
-    app, ingestor = ingest_app
-
-    assert await _ingest(app) == 202
-
-    config = ingestor.submit_job.call_args.kwargs["config"]
-    assert "licence_class" not in config and "knowledge_edition_id" not in config
-
-
 @pytest.mark.parametrize("collection", ["base_corpus", "oib_knowledge"])
 async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_reingest_keeps_it(
     store, monkeypatch, collection
@@ -220,7 +173,6 @@ async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_r
     assert response.status_code == 200, "a BFF still on the old name during a rollout reaches the corpus row too"
     withdrawn = corpus_store.FileMark(country_id="AT", edition_id="edition:rl2", released=False)
     assert marks["OIB-RL_2.pdf"] == withdrawn
-    assert withdrawn.job_config() == {"country_id": "AT", "knowledge_edition_id": "edition:rl2", "released": False}
 
 
 @pytest.mark.parametrize("missing", ["chunks", "collection"])

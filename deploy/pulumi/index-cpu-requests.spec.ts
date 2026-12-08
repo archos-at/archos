@@ -34,7 +34,6 @@ const EVERYTHING_ON = {
   "grid-oib:codeRunnerEnabled": "true",
   "grid-oib:installMetricsServer": "true",
   "grid-oib:cmsEnabled": "true",
-  "grid-oib:ingestWorkerHeavyEnabled": "true",
   "grid-oib:seaweedfsBackupEnabled": "true",
   "grid-oib:seaweedfsBackupEndpoint": "https://backup.example.test",
   "grid-oib:seaweedfsBackupAccessKey": "backup",

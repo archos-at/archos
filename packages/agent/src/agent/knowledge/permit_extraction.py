@@ -72,13 +72,6 @@ def is_permit_decision(tags: Iterable[str] | None) -> bool:
 _UNDECIDED_TYPE = "Sonstiges"
 
 
-def typed_as_something_else(tags: Iterable[str] | None) -> bool:
-    from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
-
-    given = set(tags or ())
-    return not is_permit_decision(given) and any(tag in given for tag in DOCUMENT_TYPE_TAGS if tag != _UNDECIDED_TYPE)
-
-
 def _blank_to_none(value: Any) -> Any:
     if isinstance(value, str):
         return value.strip() or None

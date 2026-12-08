@@ -14,16 +14,6 @@ PROBE_OFFSET = 7
 
 READERS: tuple[tuple[str, str, str], ...] = (
     (
-        "VLM_FLEET_CONCURRENCY",
-        "from knowledge_layer.ingest import VLM_FLEET_CONCURRENCY as value",
-        "`VLM_FLEET_CONCURRENCY` in `packages/knowledge-layer/src/knowledge_layer/ingest/vision_calls.py`",
-    ),
-    (
-        "INGEST_PAGE_READ_PARALLELISM",
-        "from knowledge_layer.ingest import INGEST_PAGE_READ_PARALLELISM as value",
-        "`INGEST_PAGE_READ_PARALLELISM` in `packages/knowledge-layer/src/knowledge_layer/ingest/page_reads.py`",
-    ),
-    (
         "PROVIDER_LIMIT_CEILING",
         "from agent.common.provider_limiter import limit_ceiling\nvalue = limit_ceiling()",
         "`limit_ceiling()` in `packages/agent/src/agent/common/provider_limiter.py`",

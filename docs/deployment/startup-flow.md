@@ -66,7 +66,6 @@ docker compose up -d --build
          │      • Registers FastAPI extension routes:
          │      │   • /api/v1/collections/* (CRUD)
          │      │   • /api/v1/documents/* (management)
-         │      │   • /api/v1/ingest/* (file ingestion)
          │      └── agent-host API worker starts (async job processing with SSE)
          │
          ├── 6. migrate runs to completion (depends on postgres healthy)
@@ -130,17 +129,17 @@ uploaded: in the platform-admin UI, or from a directory of PDFs with
 ADMIN_TOKEN=... uv run python scripts/upload_oib_corpus.py data/oib --url http://localhost:8000
 ```
 
-Each upload stores the file and queues its ingest job at once; the ingest workers
-(the `ingest-worker` tier, in Compose and on Kubernetes alike) run it. Anything
-that has no job yet (a chunking change, a job that could not be queued) is picked up by the
+Each upload stores the file and declares it to the file service at once, which
+reads it (the `files` service, in Compose and on Kubernetes alike). Anything
+not declared yet (a new corpus round, a file the service could not take) is picked up by the
 `base-corpus` housekeeping route, which the `housekeeping` service calls every ten
 minutes (a CronJob on Kubernetes), and an admin can run a cycle by hand with
 `POST /v1/admin/oib/sync`. A cycle compares each row's `sha256` and
 `chunk_format_version` with what its `ingested_sha256` and recorded version say the
-index was built from, queues one job on the durable ingest queue for each file that
-differs and has no job, and records the hash of every job that reached SUCCESS. A job
-that gave up reads `failed` and is not queued again until the file changes or an
-admin re-indexes it. It ingests nothing itself. See [`oib-sync.md`](../technical-reference/oib-sync.md).
+index was built from, stores and declares each file that differs and is not declared
+at its round, writes what the service learned about a settled one and records its
+hash once it is `searchable`. A file the service gave up on reads `failed` and is not
+declared again until the file changes or an admin re-indexes it. It reads nothing itself. See [`oib-sync.md`](../technical-reference/oib-sync.md).
 
 ## Row-level security roles and migrations (ADR-0041)
 

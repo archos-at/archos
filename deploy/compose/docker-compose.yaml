@@ -6,7 +6,7 @@
 #   chat         - Backend, chat role (PROCESS_ROLE=chat): the chat WebSocket
 #   api          - Backend, api role (PROCESS_ROLE=api): every other HTTP route
 #   agent-worker - Backend, research jobs (PROCESS_ROLE=worker)
-#   ingest-worker - Backend, ingestion (PROCESS_ROLE=ingest-worker)
+#   folder-cards-worker - Backend, the folder cards (PROCESS_ROLE=folder-cards-worker)
 #   qdrant       - The shared vector store the four roles above talk to
 #   frontend     - Next.js UI
 #   postgres     - PostgreSQL for jobs and checkpoints
@@ -51,9 +51,6 @@ services:
       # (ADR-0082). Every other role of the image sets its own.
       PROCESS_ROLE: chat
       APP_ENV: ${APP_ENV:-production}
-      # Compose runs one ingest worker, the standard pool: no file goes to
-      # `ingest-document-heavy`, which only Kubernetes' `ingest-worker-heavy` serves.
-      INGEST_HEAVY_FILE_BYTES: ${INGEST_HEAVY_FILE_BYTES:-0}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Public sources are read, and their PDFs parsed, only by the fetcher below (ADR-0162).
       PUBLIC_SOURCE_FETCHER_URL: ${PUBLIC_SOURCE_FETCHER_URL:-http://public-source-fetcher:8095}
@@ -81,7 +78,7 @@ services:
       # SSE LISTEN/NOTIFY: a notification reaches the one server session that ran
       # LISTEN, which a transaction pooler does not keep for the client.
       LISTEN_DB_URL: ${LISTEN_DB_URL:-${GRID_LISTEN_DB_URL:-${AIQ_LISTEN_DB_URL:-postgresql://agent:aiq_dev@postgres:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
-      # Session advisory locks (leader election, the re-ingest lock, the ghost-job
+      # Session advisory locks (leader election, the corpus sync, the ghost-job
       # reaper). A session owns the lock, so behind the pooler it would be taken
       # on one server connection and "released" on another.
       LOCK_DB_URL: ${LOCK_DB_URL:-${GRID_LOCK_DB_URL:-${AIQ_LOCK_DB_URL:-postgresql://agent:aiq_dev@postgres:5432/jobs}}}  # pragma: allowlist secret (local compose default, same class as POSTGRES_PASSWORD below)
@@ -102,9 +99,7 @@ services:
       # Object storage, for the base corpus alone: a law PDF is the object
       # `base-corpus/<file name>` in the documents bucket (agent.corpus_store).
       SEAWEED_ENDPOINT: ${SEAWEED_ENDPOINT:-http://seaweedfs:8333}
-      # Browser-facing host: the BFF signs presigned URLs against this, so the
-      # ingest endpoint must accept file_refs pointing at it too (SSRF
-      # allowlist in agent_host.routes.ingest).
+      # Browser-facing host: the BFF signs presigned URLs against this.
       SEAWEED_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
       # READ-ONLY, on the documents bucket alone and on no tenant bucket: the
       # corpus download only ever calls get_object. The `grid` credential holds
@@ -114,7 +109,7 @@ services:
       SEAWEED_BUCKET: &documents-bucket ${SEAWEED_BUCKET:-grid-documents}
       # Every role talks to ONE Qdrant over HTTP (the `qdrant` service below,
       # ADR-0115): the chat and api roles read and write the same collections,
-      # and the ingest worker writes what they read. The backend keeps no files:
+      # and the file service writes what they read. The backend keeps no files:
       # the base corpus is in SeaweedFS and a table (ADR-0082), its cache is under
       # /tmp.
       QDRANT_URL: &qdrant-url ${QDRANT_URL:-${GRID_QDRANT_URL:-${AIQ_QDRANT_URL:-http://qdrant:6333}}}
@@ -268,12 +263,11 @@ services:
       start_period: 300s
     restart: unless-stopped
 
-  ingest-worker:
-    # Ingestion (ADR-0076), the mirror of deploy/pulumi/src/app/ingest-worker.ts.
-    # POST /v1/ingest, served by the api role, only puts a job in the durable
-    # queue; this is the one process that claims it, fairly across
-    # organizations, and runs it against the shared Qdrant. With it stopped,
-    # uploads sit pending. No web port.
+  folder-cards-worker:
+    # The folder cards, the mirror of deploy/pulumi/src/app/folder-cards-worker.ts.
+    # The one process that serves the Hatchet workflows `folder-cards-build`,
+    # `folder-cards-sweep` (every minute) and `folder-cards-reconcile` (nightly).
+    # With it stopped no folder gets a card or a fresh one. No web port.
     image: ${BACKEND_IMAGE:-backend:local}
     build:
       context: ../..
@@ -283,16 +277,16 @@ services:
       - ../.env
     environment:
       <<: *backend-environment
-      PROCESS_ROLE: ingest-worker
-      # Ingestion jobs this process runs at once (K8s: ingestWorker.concurrency).
-      INGEST_MAX_WORKERS: ${INGEST_MAX_WORKERS:-${GRID_INGEST_MAX_WORKERS:-${AIQ_INGEST_MAX_WORKERS:-2}}}
-      WORKER_LIVENESS_FILE: /tmp/ingest-worker.alive
+      PROCESS_ROLE: folder-cards-worker
+      # Collections it builds cards for at once (K8s: folderCardsWorkerConcurrency).
+      FOLDER_CARDS_WORKER_SLOTS: ${FOLDER_CARDS_WORKER_SLOTS:-2}
+      WORKER_LIVENESS_FILE: /tmp/folder-cards-worker.alive
     volumes:
       - ../../configs:/app/configs:ro
     networks:
       - app
-    # Time to give back the claims it still holds after its drain budget.
-    stop_grace_period: 660s
+    # Time to give back the runs it still holds after its drain budget.
+    stop_grace_period: 210s
     depends_on:
       seaweedfs:
         condition: service_healthy
@@ -311,7 +305,7 @@ services:
         - "CMD"
         - "python"
         - "-c"
-        - "import os,sys,time; f='/tmp/ingest-worker.alive'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 120 else 1)"
+        - "import os,sys,time; f='/tmp/folder-cards-worker.alive'; sys.exit(0 if os.path.exists(f) and time.time()-os.path.getmtime(f) < 120 else 1)"
       interval: 30s
       timeout: 10s
       retries: 3
@@ -360,7 +354,7 @@ services:
       # endpoint `curl qdrant:6336/metrics` reads from inside app.
       QDRANT__SERVICE__METRICS_PORT: "6336"
       # Writes refused with 507 near the memory limit or a full volume, rather
-      # than an OOM kill or a WAL that cannot grow; the ingest queue retries a
+      # than an OOM kill or a WAL that cannot grow; the file service retries a
       # refused write. The Pulumi defaults (`qdrantQuota*Percent`). They seed
       # the quota manager on the first start only; `PUT /quotas` changes them after.
       QDRANT__STORAGE__QUOTAS__ENABLED: "true"

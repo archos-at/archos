@@ -32,8 +32,6 @@ GATED_BY_SOURCE: dict[str, str] = {
     "CorpusTextRequest.url": "a public source's PDF, fetched by the same capture through source_transport (ADR-0165)",
 }
 
-_KNOWN_GATED = {"IngestRequest.file_ref", "IngestRequest.preview_ref"}
-
 
 def _mounted_routes() -> list[APIRoute]:
     router = APIRouter()
@@ -146,13 +144,6 @@ def test_no_route_takes_a_url_as_a_plain_query_path_header_or_body_parameter():
     )
 
     assert plain == [], f"URL-named route parameters typed as a plain str: {plain}"
-
-
-def test_the_walk_reaches_the_gated_fields():
-    fields = _url_fields()
-
-    assert _KNOWN_GATED <= fields.keys()
-    assert all(_is_gated(fields[name]) for name in _KNOWN_GATED)
 
 
 def test_every_exemption_still_names_a_field():

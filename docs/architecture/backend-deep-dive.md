@@ -23,8 +23,6 @@ Docker Compose (`deploy/compose/docker-compose.yaml`):
   in-process fallbacks when it is down or `REDIS_URL` is unset.
 
 The **real** backend front-end plugin is `apps/agent-host` (`_type: agent_host`).
-(The old `packages/agent/src/agent/fastapi_extensions/` duplicate was deleted 2026-07-03,
-commit `2570b1b`; its one live route, `/v1/ingest`, was ported into `agent_host`.)
 
 The working config is `configs/config_oib_openrouter.yml` (OpenRouter DeepSeek +
 OpenRouter embeddings), the only config left in `configs/`.
@@ -549,10 +547,8 @@ fact-sheet renders.
 ## 6. Files, documents & RAG
 
 - **Upload**: `POST /api/documents/upload` streams the file to SeaweedFS **server-side**
-  via `s3Client` (internal endpoint), records a `documents` row, then presigns a
-  GET URL and hands it to backend `/v1/ingest` as `file_ref`. Because the backend
-  consumes that URL from **inside** the Docker network, it correctly uses the
-  **internal** endpoint.
+  via `s3Client` (internal endpoint), records a `documents` row, then declares the
+  document to the file service (`apps/files`), which reads it.
 - **Preview / download**: `/api/documents/{id}/preview` and `/download` presign a
   GET URL for the **browser** to fetch.
 
@@ -624,7 +620,7 @@ Three crossings:
 
 | When | Where | What travels |
 |---|---|---|
-| Upload / re-ingest / re-index | `POST /v1/ingest` body → job config → `set_document_folder_path` | `folder_path` (null at the project root) |
+| A document is read or read again | the file service's push to `POST /v1/documents/learned` → `set_document_folder_path` | the declared `folder` (empty at the project root) |
 | Folder rename / move / delete, a document re-filed or renamed | the BFF declares each affected document to the file service again (`declareDocuments`) | the document's folder path and name, with its scope |
 | Reads | `AvailableDocument.folder_path`, `FileInfo.folder_path` | the path |
 
@@ -808,255 +804,39 @@ for it — verification only ever REMOVES. Pinned by
 their own listing block: those agents route and plan, they never emit
 citations.
 
-**Silent summary-row loss on double LLM failure — fixed 2026-07-16**:
-ingestion (`packages/knowledge-layer/src/knowledge_layer/ingest/enrichment.py`, and the
-fallback in `packages/knowledge-layer/src/knowledge_layer/ingest/document_facts.py`) runs summary generation and tag classification as two concurrent
-calls to the same `summary_llm`; both independently swallow
-exceptions/timeouts and return `None` on failure. Previously the
-deterministic, text-derived fallback summary only kicked in when `not
-summary and tags and text_documents` — i.e. only when tag classification
-succeeded but summarization did not — so when **both** calls failed, no
-`document_metadata` row was ever written even though the file's chunks were embedded
-successfully and the file was already `FileStatus.SUCCESS`. Two fixes landed
-together:
+**Who writes the row.** The file service `apps/files` reads every file and
+pushes what it learned to `POST /v1/documents/learned`
+(`apps/agent-host/src/agent_host/routes/documents_learned.py`), and
+`knowledge_layer.learned.apply` writes the `document_metadata` row from it:
+summary, tags, document class, dossier, coverage, folder and provenance. A
+document that is not `searchable` has no row, and a push no newer than the last
+one applied changes nothing (`document_learned_revisions`). The steps are in
+[`document-ingestion.md`](../technical-reference/document-ingestion.md#step-4-what-the-backend-keeps-of-a-read-document).
 
-1. **Fallback ungated (`7bc5cc7`)**: `register_summary()`'s fallback now
-   fires whenever the LLM summary is missing and `text_documents` exist,
-   independent of tag success, and reads a wider source sample (first + last
-   chunk) so a sparse first chunk can't starve it.
-2. **Reconciliation backfill (`42a4fa3`)**: `reconcile_collection_summaries()`
-   (knowledge-layer factory) runs at the end of every `LlamaIndexIngestor`
-   ingestion job — the Knowledge API, the base-corpus sync (`oib_sync`),
-   and any future caller get it for free. It diffs a collection's indexed,
-   successfully-ingested files (`BaseIngestor.list_files`) against the
-   `document_metadata` table and registers a deterministic fallback summary for any
-   gap, logging a WARNING per backfilled document (a gap still means the
-   primary summary path failed silently — this is a backstop, not a silent
-   fix). Backends may optionally expose `get_document_text_sample()` to give
-   the fallback a real text sample; `LlamaIndexIngestor` does, reading chunk
-   text back out of Qdrant (a structural fetch). The per-job call is **scoped** to the job's own
-   successful files (`file_names=[...]`), so the caller's known-indexed set is
-   diffed directly and the full `list_files` metadata scan — O(collection
-   size) on every single-file upload, painful on the large `base_corpus`
-   corpus — is skipped; the unscoped full-collection diff remains available
-   for manual/out-of-band reconciliation.
+### Reading a file
 
-Together these implement backlog T3-10's cure (reconciliation pass +
-ungating `fallback_summary_from_text` from tag success) and make "ingested ⇒
-visible in `available_documents`" hold for every ingestion path — a document
-that finishes ingestion always gets a `document_metadata` row, either from the
-primary LLM path or, on backfill, from the reconciliation pass. The two
-stores remain architecturally distinct (SQL side-table vs. Qdrant vector
-index), so this is a structural backstop rather than a merge of the two
-sources — see backlog T3-10 for the closed status and rationale.
+The backend reads no file. Text, tables, scans, drawings and images are read by
+the file service, which cuts the passages, embeds them and writes them into the
+collection that is the document's scope; the backend searches them and reads
+visual passages back for the preview pane's „Auf den Seiten“ section
+(`get_document_visual_details`,
+`GET /v1/collections/{c}/documents/{f}/visual-details`). Drawing passages carry
+`content_type: "drawing"` (mapped to `ContentType.DRAWING` at retrieval by
+`normalize`), giving them their own citation format `"file, p.N, drawing_type"`
+in the agent context.
 
-### Multimodal & visual/vector-drawing ingestion
-
-`_run_ingestion` (`adapter.py`) extracts content from a PDF in a **two-phase
-pipeline**, then indexes every resulting `Document` chunk and derives the
-document summary:
-
-**Phase 1 — extraction (no VLM):**
-
-1. **Text** — `_extract_text_from_pdf` (pdfplumber), per page. Licence/watermark
-   boilerplate lines (e.g. `VECTORWORKS EDUCATIONAL VERSION`) are removed by
-   `_strip_watermark_lines` **before** indexing and before the visual-page
-   heuristic, so a drawing that is pure linework plus a stamped watermark does
-   not read as "has text". Each line's font size and weight are kept
-   (`line_styles`): a tenant PDF is chunked on its own headings
-   (`section_chunking`), an OIB Richtlinie on its Punkte (`clause_chunking`);
-   the table of chunk locators is in
-   [`document-ingestion.md`](../technical-reference/document-ingestion.md#_run_ingestionjob_id-file_paths-collection_name-config).
-2. **Tables** — `_extract_tables_from_pdf` (pdfplumber), gated on
-   `extract_tables`; each table is indexed as row groups that repeat its header.
-3. **Embedded raster images** — `_extract_images_from_pdf` (pypdfium2 image
-   XObjects), gated on `extract_images`/`extract_charts` (both on by default).
-   Returns raw image bytes — **no VLM call yet**. Pages rendered whole in step 4
-   are skipped, so each page is analysed once, and at most
-   `MAX_IMAGES_PER_DOCUMENT` (64, largest first) go to the VLM; the rest are
-   counted on the file's job status as `images_over_cap`. A single raster over
-   `MAX_IMAGE_PIXELS` (256 MP) is refused from its metadata before it is
-   decoded — pypdfium2 cannot downscale an embedded image on decode, so a
-   20000x20000 px raster would be a ~1.6 GiB transient allocation — and counted
-   as `images_over_pixel_budget`, with its page, index and pixel size logged. Identical rasters (a logo re-embedded on every
-   page, a reused plan) are content-hash deduped (SHA-256 of the re-encoded
-   JPEG) so each unique image is captioned and indexed exactly once.
-4. **Rendered visual/vector pages** — `processing.render_visual_pages_no_vlm`,
-   gated on `RENDER_VISUAL_PAGES` (default on) **and** a resolvable VLM key.
-   This is the track that captures **vector CAD/architectural drawings** (plans,
-   sections, elevations, perspectives): they are thousands of vector *path*
-   objects with almost no text and **no embedded raster image**, so tracks 1
-   and 3 both miss them entirely. The whole page is composited into one bitmap
-   (`page.render`, scaled so the long edge ≈ `PAGE_RENDER_MAX_DIM` px,
-   default 2048) — **no VLM call yet**. A page is routed here only when the
-   page triage (`page_triage.classify_page`) calls it a drawing: its
-   watermark-stripped text is below `VISUAL_PAGE_MIN_TEXT_CHARS` (200)
-   **and** it has ≥ `VISUAL_PAGE_MIN_PATHS` (300) vector paths — so ordinary
-   text PDFs (the bulk OIB corpus) skip rendering at near-zero cost — and at
-   most `MAX_RENDERED_PAGES` (20) pages are rendered per document, the rest
-   counted as `drawing_pages_over_cap`. Scanned pages (text-low, a raster over
-   half the page) and garbled text layers (`(cid:n)`, mojibake) are not
-   drawings: before track 1 builds its Documents they are rendered and
-   transcribed by the same vision endpoint (`transcription.route_pdf_pages`,
-   capped by `MAX_OCR_PAGES`), and the transcription is indexed as the
-   page's text. See [`visual-ingestion.md`](visual-ingestion.md#scans-and-garbled-text-layers). The
-   renderer receives track 1's already watermark-stripped page texts
-   (`page_texts=…`), so the PDF's text layer is read once per library and the
-   "watermark-stripped" threshold actually holds (it previously measured the
-   raw pdfium text, letting a stamped watermark make a drawing look textful).
-
-**Phase 2 — concurrent VLM enrichment:**
-
-All image bytes (from track 3) and rendered page bitmaps (from track 4) are
-passed to `processing.enrich_vlm_batch`, which runs every VLM caption call on
-the file's page-read pool (`page_reads`, `INGEST_PAGE_READ_PARALLELISM`, default
-16, shared with the scan transcriptions and streamed without batch barriers), with
-**content-hash caching** via the shared Dragonfly/Redis store (ADR-0020). The
-cache key is `vlm:caption:{model}:{prompt_type}:{sha256(image_bytes)}` with a
-30-day TTL — the model is part of the identity, so a model switch (deployment-
-wide or per-org `ingest_vlm` override) never serves stale captions and two orgs
-on different models never share output. Re-ingesting a changed PDF only
-re-captions its new/modified pages. **Failure placeholders are never cached** —
-a failed analysis (`processing.is_failed_caption`) is returned to the caller but
-not stored, so the re-ingest that recovers the file actually reaches the VLM
-again instead of replaying a transient provider error for the 30-day TTL. Both VLM call sites construct their OpenAI
-client with an explicit timeout (`VLM_TIMEOUT_SECONDS`, default 180s) and a
-single retry — previously SDK defaults (≈600s × 2 retries) let one hung
-provider park an ingest worker for ~20 minutes. A response clipped at
-`max_tokens` (`finish_reason == "length"`) is retried **once** with a doubled
-budget (a clipped drawing reply is truncated mid-JSON, forfeiting the whole
-structured analysis to the fallback parser); a still-truncated response is
-stored with a warning rather than silently treated as complete. That truncation retry runs with SDK retries disabled and swallows its
-own failures, returning the truncated first caption: it is a quality improvement
-on a response that already succeeded, so it must neither double the per-caption
-latency ceiling (~9 minutes worst case, vs ~6 for a request that simply hangs)
-nor turn a partial success into a dropped chunk. Items whose VLM analysis fails — an exception **or** the fail-open
-placeholder caption the call sites return on error (`"[Image|Drawing -
-analysis failed…]"`, detected by `processing.is_failed_caption`) — are
-**skipped and never indexed**: a placeholder used to be embedded as a real,
-content-free chunk that polluted retrieval.
-
-- **Embedded raster images** → `_analyze_image_with_vlm` with the generic English
-  caption prompt (classifies chart vs. image, describes content, instructs the
-  model to **exclude** licence/watermark/tool-stamp text). Returned captions are
-  also run through `_scrub_watermark_phrases` as a belt-and-braces substring
-  filter. **Standalone uploaded PNG/JPG/WebP images** go through
-  `_build_image_documents`, which tries the v2 drawing analysis FIRST — a plan
-  exported as an image gets the same per-segment structured chunks as the same
-  sheet inside a PDF — and falls back to the generic caption
-  (`_build_image_caption_document`) for photos/charts or an unparseable
-  analysis. Both routes share the content-hash cache, and — since the analysis
-  is the file's only content — the file **fails** on a failure placeholder
-  instead of indexing a content-free chunk (retryable via re-ingest).
-- **Rendered visual/vector pages** → `_analyze_drawing_page_with_vlm` with the
-  drawing-analysis German prompt (schema v2, `drawing_analysis` module): the
-  VLM first collects exhaustively, then emits ONE JSON object — one **segment
-  per drawing on the sheet** (a sheet with Grundriss + Schnitt + Detail yields
-  three), each with its **own scale**, split categories (rooms, circulation,
-  structure, envelope, services, building physics), assemblies as ordered
-  layers, existing-vs-new per element, quantities as
-  object+property+value+unit, relation triples, and provenance + confidence.
-  Parsed by `drawing_analysis.parse_drawing_analysis`; a reply that is not
-  valid v2 JSON falls back to the v1 `KEY: value` parser
-  (`_parse_drawing_fields`), so a weaker model degrades instead of failing.
-  The requirement doc for this pipeline's shape:
-  [`visual-ingestion.md`](visual-ingestion.md).
-
-Each segment becomes its **own chunk**: the rendered structured German text
-(`drawing_analysis.render_segment_text`) is the chunk body, so it is
-**embedded and retrievable/citable by `knowledge_search`** — a query about
-"Wärmepumpe" or "Stützenraster" hits the segment that shows it, at that
-segment's scale. The full structured analysis rides on the chunk as
-`drawing_data` (JSON string, embed-excluded), so re-chunking or the detail
-view never needs the VLM again. The same descriptions
-are browsable by the user, under the summary: `get_document_visual_details`
-reads the visual chunks back from Qdrant — each item now carrying `segment`
-and the parsed `structured` payload — and the file-preview pane's
-**„Auf den Seiten"** section loads them with any document that has visual
-content (`page-readings.tsx`; `GET /api/documents/{id}/visual-details`
-→ `GET /v1/collections/{c}/documents/{f}/visual-details`). Drawing chunks carry
-`content_type: "drawing"` in metadata (mapped to `ContentType.DRAWING` at
-retrieval by `normalize`), giving them their own citation format
-`"file, p.N, drawing_type"` in the agent context.
-
-**Summary sourcing (why the summary no longer describes the watermark).** The
-document summary + tag LLM calls are started **after** visual extraction. For a
-text-sparse drawing PDF the near-empty page text is replaced by the aggregated
-rendered-page descriptions as the summary/tag input, and if the summary LLM
-fails, `_summary_from_drawing_fields` synthesises a deterministic, watermark-free
-summary from the parsed drawing fields. The result: an image-only architectural
-PDF is summarised as e.g. *"Perspektivischer Schnitt durch einen
-fünfgeschossigen Bildungsbau …"* instead of *"VectorWorks Educational Version is
-a version of VectorWorks software …"*. The shared summary prompt
-(`document_classification.summarize_document_text`) is also domain-aware and
-explicitly instructed to ignore watermark/software boilerplate. For a
-**standalone image** (or any file where LLM summarisation is off/failed) the
-summary falls back to the VLM caption verbatim; that caption is
-watermark-scrubbed via `_scrub_watermark_phrases` first, and if scrubbing empties
-it the summary stays `None` rather than becoming an empty string — so a
-Bebauungsplan JPG is never summarised by its CAD licence stamp.
-
-**Tags are a decision, not a generation** (ADR-0064, use 4). Picking 1–2 of
-twelve document types and 0–3 of six OIB disciplines is asked of the decision
-model (`document_classification.decide_document_tags`: one choice over the
-types, one noul per discipline, the same text the summary reads, bounded at
-5 s) and the generative tag prompt on `summary_llm` runs only when no decision
-did (no key, ZDR, a BYOK key elsewhere, the endpoint down). A decision cannot
-answer outside the vocabulary, so the parse failures the prompt path filters
-are gone on that path. The org id rides the job config into the call, so the
-org's BYOK and ZDR policy hold in the detached ingestion thread.
-
-**Org BYOK + runtime model override for the VLM.** The vision model used across
-all VLM call sites (Phase 2 enrichment) is resolved the SAME way the chat agent's
-models resolve theirs. `/v1/ingest` forwards `x-grid-organization-id` (the BFF's
-`dispatchIngest` sets it) into the job config; because `_run_ingestion` runs in a
-detached thread pool with no request context, the org id must be captured at the
-request boundary and carried in the config. From it the ingestor resolves, per
-job: `resolve_vlm_credential(org_id)` (org BYOK key + base URL, else the
-deployment env chain) and `_resolve_vlm_model_override(org_id)` (the org's
-`ingest_vlm` model override, `AgentGroup.INGEST_VLM`). The resolved
-`(model, base_url, api_key)` is threaded into `processing.enrich_vlm_batch`.
-Org-agnostic base-corpus sync
-(`oib_sync`) carries no org id and gets the deployment default, unchanged. Org
-admins select the model in the model-config picker (`ingest_vlm` group, gated to
-vision-capable models); see `docs/architecture/org-model-configuration.md`.
-
-**Embedding throughput.** Chunks are embedded by `NVIDIAEmbedding` in batches of
-`EMBED_BATCH_SIZE` (default 64) per HTTP call instead of the llama-index
-default of 10 — a 500-chunk document went from ~50 serialized embedding
-round-trips on the ingest worker to ~8. The knob applies to both the ingestor
-and the retriever's embedding client. (Embedding calls remain synchronous on
-the worker thread; the standalone ingest-worker tier, not in-process
-parallelism, is the scaling answer — see the scope note below.)
-
-> Scope note: this lives in the **LlamaIndex** ingestor, the knowledge layer's
-> only backend (ADR-0072). Embeddings BYOK is still a follow-up (needs an
-> embeddings-capable BYOK endpoint).
+The backend declares two kinds of document to the service itself, the base
+corpus (`oib_sync`) and a law text fetched in a conversation
+(`agent/knowledge/session_texts.py`), both through
+`agent/common/file_documents.py`.
 
 ### Document thumbnails
 
 The file-explorer card grid shows a 200px-wide JPEG thumbnail when available,
 falling back to the content-aware SVG sketch (`DocumentKindThumbnail`).
 
-**Generation flow:**
-1. The BFF upload route (`dispatchIngest` in `service.ts`) derives a thumbnail
-   SeaweedFS key from the original file's key (replaces the filename with
-   `_thumb.jpg`) and generates a presigned **PUT** URL for it.
-2. The PUT URL is passed to the backend's `/v1/ingest` as
-   `thumbnail_upload_url`.
-3. The ingest job draws the thumbnail once the file's upload screen has
-   passed, never before (ADR-0086): page 0 of a PDF after its text screen, or
-   an image itself once it passes on its name, via `pypdfium2`/PIL → 400px
-   JPEG. A quarantined file gets none. For a Word or presentation file,
-   `.xls` or `.ods`, the PDF is the rendition from `extraction_ref`
-   (ADR-0071), so the thumbnail comes from the same file the job extracts.
-4. The route draws nothing. An office original the job cannot rasterise
-   (in practice `.xlsx`/`.xlsm`: `preview_ref` present and `extraction_ref`
-   absent) gets its rendition as a second deferred download
-   (`preview_paths`), which the job fetches and renders only after the
-   workbook's extracted text passed the screen, then deletes.
-5. Either way the JPEG is PUT to SeaweedFS via the presigned URL. The full
-   contract is in [`python-endpoints.md`](../api/python-endpoints.md).
+The file service draws a file's thumbnail and keeps it once made
+(`GET /v1/files/{id}/thumbnail`); the backend draws none.
 
 **Serving:**
 - `GET /api/documents/{id}/thumbnail` → `getDocumentThumbnail()` presigns a
@@ -1401,7 +1181,7 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
 
 All five changes are covered by tests under `tests/knowledge_layer_tests/`
 (`test_agent_filters.py`, `test_hybrid.py`, `test_rerank.py`,
-`test_view_image.py`, `test_image_store.py`),
+`test_view_image.py`),
 `packages/agent/tests/common/test_image_view_budget.py`, and in the BFF
 `src/app/api/internal/document-file/route.spec.ts`,
 `src/app/api/internal/document-image-upload-url/route.spec.ts`,
@@ -2062,10 +1842,7 @@ full specs in `org-model-configuration.md` (ADR-0014) and
   `get_model_overrides_from_context()` falls back to a just-in-time org-side
   resolution against the BFF's internal `GET /api/internal/model-overrides`
   — see `docs/architecture/org-model-configuration.md`'s submission-paths
-  table. The **ingestion VLM** (`ingest_vlm` group) rides the same machinery
-  from a detached thread: `/v1/ingest` captures the org id into the job config
-  and the ingestor resolves the override (and BYOK credential) by org id — see
-  §6 "Multimodal & visual/vector-drawing ingestion".
+  table.
 - **Retrieval settings** (2026-07-31): the fleet-wide retrieval counts —
   `knowledge_search` `top_k`/`max_chunks_per_document`, `surface_documents`
   `chunk_top_k`/`max_files`, web/advanced-web `max_results`, `ris_search`

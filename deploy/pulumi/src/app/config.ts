@@ -15,7 +15,6 @@ import { codeRunnerEnv } from "./code-runner";
 import { filesUrlEnv } from "./files-address";
 import { openrouterKeyEnv, openrouterSecretValues } from "./model-keys";
 import type { ModelWorkload } from "../config/app-services";
-import { heavyFileBytesEnv } from "../config/workers";
 
 export const BFF_SERVICE_NAME = "grid-ui";
 type EnvVar = k8s.types.input.core.v1.EnvVar;
@@ -174,17 +173,12 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     ...langfuseApiEnv(cfg),
     { name: "MAX_ACTIVE_JOBS_PER_ORG", value: String(cfg.backend.maxActiveJobsPerOrg) },
     { name: "MAX_QUEUED_JOBS_PER_ORG", value: String(cfg.backend.maxQueuedJobsPerOrg) },
-    { name: "INGEST_MAX_WORKERS", value: String(cfg.backend.ingestMaxWorkers) },
-    { name: "INGEST_MAX_PER_ORG", value: String(cfg.ingestWorker.maxPerOrg) },
-    { name: "INGEST_HEAVY_FILE_BYTES", value: String(heavyFileBytesEnv(cfg.ingestWorker)) },
     ...openrouterKeyEnv(workload, SECRET_NAME),
     sref("TAVILY_API_KEY"),
     { name: "EMBED_MODEL", value: cfg.llm.embedModel },
     { name: "EMBED_BASE_URL", value: cfg.llm.embedBaseUrl },
     { name: "VLM_MODEL", value: cfg.llm.vlmModel },
     { name: "VLM_BASE_URL", value: cfg.llm.vlmBaseUrl },
-    { name: "VLM_FLEET_CONCURRENCY", value: String(cfg.providerLimits.vlmFleetConcurrency) },
-    { name: "INGEST_PAGE_READ_PARALLELISM", value: String(cfg.providerLimits.pageReadParallelism) },
     { name: "PROVIDER_LIMIT_CEILING", value: String(cfg.providerLimits.limitCeiling) },
     { name: "PROVIDER_MODEL_LIMIT_CEILING", value: String(cfg.providerLimits.modelLimitCeiling) },
     { name: "SEAWEED_ENDPOINT", value: w.seaweedInternalEndpoint },
@@ -239,16 +233,15 @@ export function workerEnv(w: AppWiring): EnvVar[] {
   ];
 }
 
-const INGEST_WITHHELD_ENV = new Set(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
+const SCORE_KEYS_ENV = new Set(["LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"]);
 
-export function ingestWorkerEnv(w: AppWiring, livenessFile: string): EnvVar[] {
+export function folderCardsWorkerEnv(w: AppWiring, livenessFile: string): EnvVar[] {
   return [
-    ...backendEnv(w, "grid-ingest-worker", "ingest").filter(
-      (e) => !(typeof e.name === "string" && (e.name === "INGEST_MAX_WORKERS" || INGEST_WITHHELD_ENV.has(e.name))),
+    ...backendEnv(w, "grid-folder-cards-worker", "ingest").filter(
+      (e) => !(typeof e.name === "string" && SCORE_KEYS_ENV.has(e.name)),
     ),
-    { name: "PROCESS_ROLE", value: "ingest-worker" },
-    { name: "INGEST_MAX_WORKERS", value: String(w.cfg.ingestWorker.concurrency) },
-    { name: "MAX_IMAGE_PIXELS", value: String(w.cfg.ingestWorker.maxImagePixels) },
+    { name: "PROCESS_ROLE", value: "folder-cards-worker" },
+    { name: "FOLDER_CARDS_WORKER_SLOTS", value: String(w.cfg.folderCardsWorker.concurrency) },
     { name: "WORKER_LIVENESS_FILE", value: livenessFile },
   ];
 }

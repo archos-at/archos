@@ -84,7 +84,7 @@ def _reconcile_one_collection(
     dry_run: bool,
 ) -> list[str]:
     from agent.knowledge import factory as knowledge_factory
-    from agent.knowledge.ingest_status_store import in_flight_files
+    from agent.knowledge.learned_revisions import in_flight_files
 
     summaries = knowledge_factory.get_available_documents(collection)
     if not summaries:

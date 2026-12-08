@@ -19,7 +19,6 @@
   "docs/architecture/grid-app-database.md": 1,
   "docs/architecture/hobble-register-2026-09.md": 3,
   "docs/architecture/inbound-mail.md": 24,
-  "docs/architecture/ingestion-pipeline.md": 4,
   "docs/architecture/mail-import.md": 13,
   "docs/architecture/memory-reflection-audit.md": 2,
   "docs/architecture/multitenancy-and-auth-spec.md": 1,

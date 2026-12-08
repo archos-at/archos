@@ -206,7 +206,7 @@ joins the task's list.
 **The base-corpus tests run on SQLite by default, and the Postgres paths need
 `TEST_CORPUS_DB`.** `tests/test_corpus_store.py`, `test_oib_sync.py`,
 `test_oib_status.py` and `apps/agent-host/tests/test_oib_documents_routes.py`
-keep the corpus table, the ingest queue and the ingest status store in a throwaway SQLite file and the object store in memory.
+keep the corpus table in a throwaway SQLite file, the object store in memory and the file service as a stand-in.
 The Postgres upsert, the conditional update that records an ingested hash and the
 advisory locks behind `keyed_lock` (SQLite has none) are only exercised when you
 point `TEST_CORPUS_DB` at a scratch database, for example

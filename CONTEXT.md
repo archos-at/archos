@@ -199,7 +199,7 @@ hold many sheets, and the same drawing number at a higher index in another file
 is its later revision, offered for a person to confirm.
 _From_: the drawing register of a drawing set.
 _Code_: `sheet` (`project-sheet-list`, `apps/workspace/bff/sheets/`); the page
-map is `document_page_map` and `knowledge_layer/ingest/page_map.py`.
+map is `document_page_map`.
 
 **Approval** (Freigabe):
 The office approving one Fassung, and only that. Its status (*Freigabestatus*)

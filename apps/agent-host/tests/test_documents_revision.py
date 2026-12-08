@@ -350,7 +350,7 @@ class TestRefusing:
         await _put(app, UNLINK)
 
         files = [_file(OLDER), _file(NEWER), _file("Anderes.pdf")]
-        _merge_summaries(files, store.get_all(COLLECTION), held_names=lambda: set())
+        _merge_summaries(files, store.get_all(COLLECTION))
         assert files[1].revision_suggestion is None
         assert _docs(store)[NEWER].revision_suggestion["dismissed_of"] == ["Anderes.pdf", OLDER]
 

@@ -24,6 +24,10 @@ export function loadFiles(cfg: pulumi.Config, images: ImagesConfig): FilesConfig
   };
 }
 
+export function filesLearnedPushes(files: FilesConfig): number {
+  return files.enabled ? files.replicas + 1 : 0;
+}
+
 export function filesPgConnections(files: FilesConfig): number {
   return files.enabled ? (files.replicas + 1) * (files.atOnce + FILES_SPARE_CONNECTIONS) : 0;
 }

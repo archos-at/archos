@@ -4,9 +4,8 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.ingest import LlamaIndexIngestor
-from knowledge_layer.ingest import _PreviousVersion
-from knowledge_layer.ingest import collection_catalog
+from knowledge_layer.catalog import KnowledgeCatalog
+from knowledge_layer.catalog import collection_catalog
 from knowledge_layer.vector_store import store as store_module
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import record
@@ -41,7 +40,7 @@ def env(tmp_path, monkeypatch, qdrant_store):
     monkeypatch.setattr(collection_catalog, "bump_collection_version", bumped.append)
     monkeypatch.setattr(store_module, "_sleep", lambda seconds: None)
 
-    ingestor = LlamaIndexIngestor({"generate_summary": False, "summary_llm": MagicMock()})
+    ingestor = KnowledgeCatalog({"generate_summary": False, "summary_llm": MagicMock()})
     ingestor._embed_model = FakeEmbedder()
     ingestor._initialized = True
     yield {"ingestor": ingestor, "bumped": bumped, "outage": QdrantOutage(monkeypatch)}
@@ -132,66 +131,6 @@ def test_delete_file_with_no_chunks_still_clears_its_row(env):
     register_summary(SCOPE, "ghost.pdf", "Nur eine Zeile")
     assert env["ingestor"].delete_file("ghost.pdf", SCOPE) is False  # nothing of the file was in the store
     assert "ghost.pdf" not in _summary_rows()
-
-
-@pytest.mark.parametrize("operation", ["retire", "quarantine"])
-def test_retiring_a_version_is_all_or_nothing(env, operation):
-    old = _seed("statik.pdf", stored_as="tmpab12cd34_statik.pdf")
-    new = _seed("statik.pdf", 2)
-    previous = _PreviousVersion(chunk_ids=old, stored_names=["tmpab12cd34_statik.pdf"])
-    retire = getattr(
-        env["ingestor"], "_retire_previous_version" if operation == "retire" else "_retire_held_predecessor"
-    )
-    env["outage"].down = True
-
-    retire(SCOPE, "statik.pdf", previous)
-
-    assert _ids() == set(old) | set(new)
-    assert env["bumped"] == []
-
-    env["outage"].down = False
-    retire(SCOPE, "statik.pdf", previous)
-    assert _ids() == set(new), "the version under the same name is not the one retired"
-    assert env["bumped"] == [SCOPE]
-    if operation == "retire":
-        assert "tmpab12cd34_statik.pdf" not in _summary_rows()
-    else:  # a quarantine drops no metadata row (ADR-0086)
-        assert "tmpab12cd34_statik.pdf" in _summary_rows()
-    assert "statik.pdf" in _summary_rows()
-
-
-def test_the_previous_version_is_found_under_every_spelling(env):
-    old = _seed("statik.pdf", stored_as="tmpab12cd34_statik.pdf")
-    plain = _seed("statik.pdf", 2)
-    _seed("andere.pdf")
-
-    found = env["ingestor"]._find_previous_versions(SCOPE, ["statik.pdf"])
-
-    assert list(found) == ["statik.pdf"]
-    assert sorted(found["statik.pdf"].chunk_ids) == sorted(old + plain)
-    assert sorted(found["statik.pdf"].stored_names) == ["statik.pdf", "tmpab12cd34_statik.pdf"]
-    assert _ids() >= set(old) | set(plain), "the find only reads"
-
-
-def test_discarding_a_partial_attempt_takes_exactly_its_chunks(env):
-    kept = _seed("statik.pdf")
-    partial = _seed("statik.pdf", 2)
-    env["outage"].down = True
-
-    env["ingestor"]._discard_partial_version(SCOPE, "statik.pdf", partial)
-    assert _ids() == set(kept) | set(partial)
-
-    env["outage"].down = False
-    env["ingestor"]._discard_partial_version(SCOPE, "statik.pdf", partial + ["never-written"])
-    assert _ids() == set(kept)
-    assert env["bumped"] == [SCOPE]
-
-
-def test_discarding_with_nothing_attempted_deletes_nothing(env):
-    kept = _seed("statik.pdf")
-    env["ingestor"]._discard_partial_version(SCOPE, "statik.pdf", None)
-    env["ingestor"]._discard_partial_version(SCOPE, "statik.pdf", [])
-    assert _ids() == set(kept) and env["bumped"] == []
 
 
 def test_delete_collection_keeps_everything_when_qdrant_fails(env):

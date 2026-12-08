@@ -5,7 +5,6 @@ from .documents import add_document_routes
 from .feedback_digest import add_feedback_digest_routes
 from .generate_conversation_title import add_generate_conversation_title_routes
 from .generate_summary import add_generate_summary_routes
-from .ingest import add_ingest_routes
 from .jobs import register_job_routes
 from .lesson_distill import add_lesson_distill_routes
 from .maintenance import add_maintenance_routes
@@ -22,7 +21,6 @@ __all__ = [
     "add_generate_conversation_title_routes",
     "add_cleanup_proposal_routes",
     "add_generate_summary_routes",
-    "add_ingest_routes",
     "add_lesson_distill_routes",
     "add_note_embedding_routes",
     "register_job_routes",

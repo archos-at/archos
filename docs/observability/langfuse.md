@@ -290,9 +290,8 @@ instead, with the same input, output, usage and cost, and with the environment,
 release and deployment tags every `direct_trace` span carries: under the
 request's surface root when a route opened one (`direct_trace.observed_surface`:
 `revision-compare`, `revision-recheck`, `site-photo-check`, `drawing-tape`,
-one root per request, started only when its first decision runs), under the
-file's `ingest-file` span on the ingest worker, or else as its own root trace
-`decision`. A surface root carries `organization_id` and `project_id`, and the
+one root per request, started only when its first decision runs), or else as its
+own root trace `decision`. A surface root carries `organization_id` and `project_id`, and the
 `org:` tag, only with `TRACE_IDENTITY_ATTRIBUTES=true`. The slots:
 `reference_hits`, `passages`, `rerank`,
 `document_tags`, `doc_class`, `feedback_causes`, `experience_verify`, and
@@ -310,26 +309,19 @@ stamps as the generation's tokens and cost. A
 call that did not run is `{"decided": 0, "skipped": <reason>}`. A `decide_many`
 batch is one generation, its usage summed.
 
-### An ingest, from its trigger to its files
+### A background run, from its trigger to its steps
 
-One trace per ingest run (ADR-0150). The API tier's trigger opens
-`ingest-trigger` (ids only: job, document, organisation, whether it runs on
-the high-memory pool) and puts its `traceparent` in the run's Hatchet metadata.
-On the worker, the Hatchet SDK's own instrumentor (`observability/orchestrator_tracing.py`,
+On a worker, the Hatchet SDK's own instrumentor (`observability/orchestrator_tracing.py`,
 on `direct_trace`'s provider, never Hatchet's collector) opens
-`hatchet.start_step_run` under it, so the queue wait is the gap between the
-two, and every file's `ingest-file` span, with the vision and transcription
-generations under it, continues the same trace (`direct_trace.continued_from`).
+`hatchet.start_step_run`, and a run whose trigger put a `traceparent` in its
+Hatchet metadata continues that trace (`direct_trace.continued_from`, as the
+folder cards build does).
 The instrumentor's `hatchet.payload` and `hatchet.additional_metadata`
 attributes are excluded on every span: what is left is ids, names, the retry
 count and the priority, and a step's error is the stand-in `task_failures`
 built (a class and a category). `test_orchestrator_tracing.py` plants a file name,
 a URL and a sentence in a run's input and metadata and fails if any span
 carries one.
-
-A file the office marked licensed (the job config's `licence_class`) traces its
-generations as metadata only: model, usage, cost, and for input and output their
-length and sha256 (`ingest.measures.file_trace`, `licensed_text.licensed_ingest`).
 
 ### A file read by the file service
 

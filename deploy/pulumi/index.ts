@@ -37,7 +37,7 @@ import { installPublicSourceFetcher } from "./src/app/public-source-fetcher";
 import { installClamAV } from "./src/app/clamav";
 import { installWorkers, syncBaseCorpusAfterRollout } from "./src/app/workers";
 import { installAgentWorker } from "./src/app/agent-worker";
-import { installIngestWorker, installIngestWorkerHeavy } from "./src/app/ingest-worker";
+import { installFolderCardsWorker } from "./src/app/folder-cards-worker";
 import { installHatchetQueueAuth } from "./src/app/hatchet-queue-auth";
 import { installBffJobs } from "./src/app/bff-jobs";
 import { installBackgroundWorkPostgres } from "./src/data/background-work-pg";
@@ -268,17 +268,7 @@ const agentWorker = installAgentWorker(wiring, cfg, secrets, [
   ...afterBackfills,
 ]);
 
-const ingestWorker = installIngestWorker(wiring, cfg, secrets, [
-  postgres.initJob,
-  postgres.pooler,
-  dragonfly.service,
-  seaweed.bucketInitJob,
-  qdrant.service,
-  ...queueScalerDeps,
-  ...afterBackfills,
-]);
-
-const ingestWorkerHeavy = installIngestWorkerHeavy(wiring, cfg, secrets, [
+const folderCardsWorker = installFolderCardsWorker(wiring, cfg, secrets, [
   postgres.initJob,
   postgres.pooler,
   dragonfly.service,
@@ -304,7 +294,7 @@ if (cfg.auth.knowledgeCarry) {
     publicSourceFetcher.service,
     frontend.deployment,
     bffJobs.deployment,
-    ingestWorker.deployment,
+    folderCardsWorker.deployment,
   ]);
 }
 
@@ -317,8 +307,7 @@ installBackfills(wiring, cfg, secrets, "after-switch", [
   web.deployment,
   publicSourceFetcher.deployment,
   agentWorker.deployment,
-  ingestWorker.deployment,
-  ...(ingestWorkerHeavy ? [ingestWorkerHeavy.deployment] : []),
+  folderCardsWorker.deployment,
   bffJobs.deployment,
 ]);
 
@@ -445,6 +434,6 @@ export const deployedImages = {
   "browser-renderer": cfg.browserRenderer.image,
   files: cfg.files.image,
 };
-export const ingestWorkerDeployment = ingestWorker.deployment.metadata.name;
+export const folderCardsWorkerDeployment = folderCardsWorker.deployment.metadata.name;
 export const bffJobsDeployment = bffJobs.deployment.metadata.name;
 export const agentWorkerDeployment = agentWorker.deployment.metadata.name;

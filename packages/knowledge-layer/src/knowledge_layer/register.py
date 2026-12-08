@@ -329,7 +329,7 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
 
 
 def _setup_backend(config: KnowledgeRetrievalConfig, summary_llm_obj=None) -> tuple[str, dict]:
-    from knowledge_layer.ingest import LlamaIndexIngestor  # noqa: F401
+    from knowledge_layer.catalog import KnowledgeCatalog  # noqa: F401
     from knowledge_layer.search import LlamaIndexRetriever  # noqa: F401
 
     backend_config: dict = {

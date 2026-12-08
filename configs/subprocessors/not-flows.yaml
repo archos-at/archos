@@ -92,7 +92,6 @@ env:
   CMS_REVALIDATE_TOKEN: a token between our own website and CMS
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
-  COVERAGE_KEY: a constant's name, not a variable
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
   DST_ACCESS_KEY: the storage migration script's target, our own object store
   DST_ENDPOINT: the storage migration script's target, our own object store
@@ -148,7 +147,6 @@ env:
   SECRET_ACCESS_KEY: CNPG's key for our own object store
   SESSION_KEY: agentgateway's session key, in the cluster
   SITE_URL: our own website's address
-  STAGE_SECONDS_KEY: a constant's name, not a variable
   TRACE_CLIENT_ID_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
@@ -277,6 +275,7 @@ packages:
     - 'py:lxml'
     - 'py:mail-parser-reply'
     - 'py:matplotlib'
+    - 'py:openpyxl'
     - 'py:pillow'
     - 'py:py3langid'
     - 'py:pydantic'

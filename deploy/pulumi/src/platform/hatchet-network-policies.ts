@@ -12,8 +12,7 @@ export const HATCHET_CALLERS = [
   CHAT_TIER,
   API_TIER,
   "agent-worker",
-  "ingest-worker",
-  "ingest-worker-heavy",
+  "folder-cards-worker",
   "frontend",
   "bff-jobs",
 ] as const;

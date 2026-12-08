@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from knowledge_layer import catalog as adapter_module
 from knowledge_layer import embedding as embedding_module
-from knowledge_layer.ingest import adapter as adapter_module
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import bm25_text
 from knowledge_layer.vector_store import ChunkRecord

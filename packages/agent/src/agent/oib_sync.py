@@ -2,31 +2,32 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
 from enum import StrEnum
-from typing import Any
 
 from agent import corpus_store
+from agent.common import file_documents
 from agent.common.source_kinds import BASE_CORPUS_COLLECTION
-from agent.knowledge import ingest_run_hold
-from agent.knowledge import ingest_status_store
 from agent.knowledge.factory import get_ingestor
-from agent.knowledge.factory import unregister_summary
 from agent.knowledge.leader_lock import keyed_lock
-from agent.knowledge.schema import FileStatus
-from agent.knowledge.schema import JobState
 
 logger = logging.getLogger(__name__)
-
-EnqueueIngestJob = Callable[[Any], bool]
 
 COLLECTION_NAME = BASE_CORPUS_COLLECTION
 
 SYNC_LOCK_KEY = "oib-sync"
 
-CHUNK_FORMAT_VERSION = 5
+PLATFORM_ORGANIZATION = "platform"
+HOME = BASE_CORPUS_COLLECTION
+MEDIA = "application/pdf"
+
+CORPUS_ROUND = 5
+ROUNDS_PER_CORPUS_ROUND = 100_000
+
+_IDS = uuid.UUID("6f1f3c52-5d0e-4d7b-9a55-0c1e7d0b6a11")
 
 
 @dataclass(frozen=True)
@@ -39,17 +40,21 @@ class SyncResult:
 
 class JobProgress(StrEnum):
     NONE = "none"
-    """No job for these bytes and this pipeline version: one may be queued."""
-
     WAITING = "waiting"
-    """Queued, or running its first moments: a worker has it or will."""
-
     RUNNING = "running"
     DONE = "done"
-    """Finished and indexed; the cycle has yet to record it."""
-
     FAILED = "failed"
-    """Ran and gave up (or lost every claim): not queued again until the bytes change or an admin asks."""
+
+
+_PROGRESS_OF_STATE: dict[str, JobProgress] = {
+    "queued": JobProgress.WAITING,
+    "waiting": JobProgress.WAITING,
+    "reading": JobProgress.RUNNING,
+    "searchable": JobProgress.DONE,
+    "kept": JobProgress.FAILED,
+    "held": JobProgress.FAILED,
+    "failed": JobProgress.FAILED,
+}
 
 
 @dataclass(frozen=True)
@@ -59,35 +64,32 @@ class Settled:
     recorded: int
 
 
-def job_id_for(row: corpus_store.FileRow) -> str:
-    digest = hashlib.sha256(f"{row.file_name}\0{row.sha256}\0{CHUNK_FORMAT_VERSION}".encode()).hexdigest()
-    return f"oib-{digest[:32]}"
+def document_id(name: str) -> str:
+    return str(uuid.uuid5(_IDS, f"document\0{name}"))
+
+
+def file_id(row: corpus_store.FileRow) -> str:
+    return str(uuid.uuid5(_IDS, f"file\0{row.file_name}\0{row.sha256}"))
+
+
+def round_of(row: corpus_store.FileRow) -> int:
+    return CORPUS_ROUND * ROUNDS_PER_CORPUS_ROUND + row.mark_generation
+
+
+def row_key(name: str) -> str | None:
+    from agent.knowledge.factory import get_documents
+
+    keyed = document_id(name)
+    return keyed if get_documents(COLLECTION_NAME, [], document_ids=[keyed]) else None
 
 
 def _file_lock(name: str):
     return keyed_lock(f"oib-file:{name}")
 
 
-def _ensure_collection(ingestor) -> None:
-    if ingestor.get_collection(COLLECTION_NAME) is not None:
-        logger.info("Collection %s already exists", COLLECTION_NAME)
-        return
-
+def _collection_is_empty(catalog) -> bool:
     try:
-        ingestor.create_collection(
-            COLLECTION_NAME,
-            description="Persistent OIB Richtlinien knowledge base.",
-        )
-        logger.info("Created collection %s", COLLECTION_NAME)
-    except Exception as e:
-        if ingestor.get_collection(COLLECTION_NAME) is None:
-            raise
-        logger.info("Collection %s already exists (create raised: %s)", COLLECTION_NAME, e)
-
-
-def _collection_is_empty(ingestor) -> bool:
-    try:
-        info = ingestor.get_collection(COLLECTION_NAME)
+        info = catalog.get_collection(COLLECTION_NAME)
     except Exception as exc:
         logger.debug("Could not probe collection %s: %s", COLLECTION_NAME, exc)
         return False
@@ -96,31 +98,49 @@ def _collection_is_empty(ingestor) -> bool:
     return getattr(info, "chunk_count", None) == 0 or getattr(info, "file_count", None) == 0
 
 
-def _get_oib_ingestor():
-    from knowledge_layer.ingest import LlamaIndexIngestor  # noqa: F401
+def corpus_catalog():
+    from knowledge_layer.catalog import KnowledgeCatalog  # noqa: F401
 
     return get_ingestor("llamaindex")
 
 
-def _indexed_names(ingestor) -> set[str]:
-    if ingestor.get_collection(COLLECTION_NAME) is None:
+def _indexed_names(catalog) -> set[str]:
+    if catalog.get_collection(COLLECTION_NAME) is None:
         return set()
-    return {info.file_name for info in ingestor.list_files(COLLECTION_NAME)}
+    return {info.file_name for info in catalog.list_files(COLLECTION_NAME)}
+
+
+def _declared(row: corpus_store.FileRow) -> file_documents.Document | None:
+    declared = file_documents.document(PLATFORM_ORGANIZATION, document_id(row.file_name))
+    if declared is None or declared.file != file_id(row) or declared.round != round_of(row):
+        return None
+    return declared
 
 
 def progress_of(row: corpus_store.FileRow) -> JobProgress:
-    job_id = job_id_for(row)
-    if row.failed_job_id == job_id:
-        return JobProgress.FAILED
-    status = ingest_status_store.get(job_id)
-    if status is None:
+    declared = _declared(row)
+    return JobProgress.NONE if declared is None else _PROGRESS_OF_STATE[declared.state]
+
+
+def _apply_learned(document: file_documents.Document) -> None:
+    from knowledge_layer.learned import apply
+
+    apply(document)
+
+
+def _settled_state(row: corpus_store.FileRow) -> JobProgress:
+    declared = _declared(row)
+    if declared is None:
         return JobProgress.NONE
-    if status.status == JobState.PENDING:
+    state = _PROGRESS_OF_STATE[declared.state]
+    if state not in (JobProgress.DONE, JobProgress.FAILED):
+        return state
+    try:
+        _apply_learned(declared)
+    except Exception:  # noqa: BLE001 - the next cycle writes it; the file stays unrecorded until then
+        logger.warning("What the file service learned about %s could not be written", row.file_name, exc_info=True)
         return JobProgress.WAITING
-    if status.status == JobState.PROCESSING:
-        return JobProgress.RUNNING
-    done = status.status == JobState.COMPLETED and any(f.status == FileStatus.SUCCESS for f in status.file_details)
-    return JobProgress.DONE if done else JobProgress.FAILED
+    return state
 
 
 def settle(rows: dict[str, corpus_store.FileRow]) -> Settled:
@@ -129,103 +149,96 @@ def settle(rows: dict[str, corpus_store.FileRow]) -> Settled:
     recorded = 0
     for name, row in rows.items():
         settled[name] = row
-        if not row.needs_ingestion(CHUNK_FORMAT_VERSION):
+        if not row.needs_ingestion(CORPUS_ROUND):
             continue
-        state = progress_of(row)
-        if state == JobProgress.DONE and not row.job_carries_the_mark():
-            _drop_job(row)
-            state = JobProgress.NONE
-        elif state == JobProgress.DONE:
-            if corpus_store.mark_ingested(name, row.sha256, CHUNK_FORMAT_VERSION):
-                settled[name] = replace(
-                    row, ingested_sha256=row.sha256, chunk_format_version=CHUNK_FORMAT_VERSION, failed_job_id=None
-                )
+        state = _settled_state(row)
+        if state == JobProgress.DONE:
+            if corpus_store.mark_ingested(name, row.sha256, CORPUS_ROUND):
+                settled[name] = replace(row, ingested_sha256=row.sha256, chunk_format_version=CORPUS_ROUND)
                 recorded += 1
                 continue
-            state = JobProgress.WAITING  # the bytes changed or a mark landed under it; the next cycle looks again
-        elif state == JobProgress.FAILED and row.failed_job_id != job_id_for(row):
-            corpus_store.mark_failed(name, row.sha256, job_id_for(row))
-            settled[name] = replace(row, failed_job_id=job_id_for(row))
+            state = JobProgress.WAITING
         progress[name] = state
     return Settled(settled, progress, recorded)
 
 
-def _drop_job(row: corpus_store.FileRow) -> None:
-    job_id = job_id_for(row)
-    run_id = ingest_run_hold.run_id_of(job_id)
-    ingest_status_store.delete(job_id)
-    if run_id is not None:
-        _cancel_run(job_id, run_id)
-
-
-def _cancel_run(job_id: str, run_id: str) -> None:
-    from agent.knowledge import ingest_workflow
-
+def settle_what_is_known(rows: dict[str, corpus_store.FileRow]) -> Settled:
     try:
-        ingest_workflow.cancel_run(run_id)
-    except Exception as error:  # noqa: BLE001 - the status is gone; a run that still starts finds no row to resume
-        logger.warning("Could not cancel the run of corpus job %s: %s", job_id, type(error).__name__)
+        return settle(rows)
+    except file_documents.FileDocumentsError as error:
+        logger.warning("The file service did not say how far the corpus is read: %s", error)
+        return Settled(rows, {}, 0)
 
 
-def _request_locked(name: str, doc_class: str | None, enqueue: EnqueueIngestJob) -> bool:
+def _doc_class(name: str, explicit: str | None) -> str:
+    from agent.common.norm_registry import guess_doc_class
+    from agent.knowledge.factory import get_document_doc_class
+
+    stored = get_document_doc_class(COLLECTION_NAME, name, document_id=document_id(name))
+    return explicit or stored or get_document_doc_class(COLLECTION_NAME, name) or guess_doc_class(name)
+
+
+def _declaration(row: corpus_store.FileRow, doc_class: str | None) -> file_documents.Declared:
+    mark = corpus_store.begin_job(row.file_name) or corpus_store.FileMark()
+    facts = file_documents.Facts(
+        doc_class=_doc_class(row.file_name, doc_class),
+        country=mark.country_id,
+        edition=mark.edition_id,
+        released=mark.released,
+    )
+    return file_documents.Declared(
+        file=file_id(row),
+        scope=COLLECTION_NAME,
+        name=row.file_name,
+        wanted="searchable",
+        round=round_of(row),
+        reading=file_documents.Reading(priority="bulk", facts=facts, screening={"check": "off"}),
+    )
+
+
+def _request_locked(name: str, doc_class: str | None) -> bool:
     row = corpus_store.get_file(name)
     if row is None:
         raise LookupError(f"{name} is no longer in the base corpus")
-    if not row.needs_ingestion(CHUNK_FORMAT_VERSION) or progress_of(row) != JobProgress.NONE:
+    if not row.needs_ingestion(CORPUS_ROUND) or progress_of(row) != JobProgress.NONE:
         return False
-
-    ingestor = _get_oib_ingestor()
-    _ensure_collection(ingestor)
-    config: dict = {"cleanup_files": True, "original_filenames": [name], "priority": "bulk"}
-    if doc_class:
-        config["doc_class"] = doc_class
-    mark = corpus_store.begin_job(name)
-    if mark is not None:
-        config.update(mark.job_config())
-    prepared = ingestor.prepare_job(
-        [corpus_store.CorpusObjectDownload(row.storage_key, row.sha256)],
-        COLLECTION_NAME,
-        config,
-        job_id=job_id_for(row),
-    )
-    try:
-        queued = enqueue(prepared)
-    except Exception:
-        ingest_status_store.delete(prepared.job_id)
-        raise
-    if queued:
-        logger.info("Queued the ingestion of %s as job %s", name, prepared.job_id)
-    return queued
+    local = corpus_store.ensure_local(name)
+    if local is None:
+        raise LookupError(f"{name} is no longer in the base corpus")
+    file_documents.store_file(PLATFORM_ORGANIZATION, file_id(row), HOME, local.read_bytes(), media=MEDIA)
+    file_documents.declare(PLATFORM_ORGANIZATION, document_id(name), _declaration(row, doc_class))
+    logger.info("Declared %s to the file service as document %s", name, document_id(name))
+    return True
 
 
-def request_ingestion(name: str, doc_class: str | None = None, *, enqueue: EnqueueIngestJob) -> bool:
+def request_ingestion(name: str, doc_class: str | None = None) -> bool:
     with _file_lock(name):
-        return _request_locked(name, doc_class, enqueue)
+        return _request_locked(name, doc_class)
 
 
-def store_and_request(name: str, data: bytes, doc_class: str | None = None, *, enqueue: EnqueueIngestJob) -> bool:
+def store_and_request(name: str, data: bytes, doc_class: str | None = None) -> bool:
     with _file_lock(name):
         held = corpus_store.get_file(name)
         if held is None:
             corpus_store.put(name, data)
         elif held.sha256 != hashlib.sha256(data).hexdigest():
             raise corpus_store.CorpusFileImmutable(name)
-        return _request_locked(name, doc_class, enqueue)
+        return _request_locked(name, doc_class)
 
 
 def remove_document(name: str) -> bool:
     if not corpus_store.is_valid_name(name):
         return False
     with _file_lock(name):
-        ingestor = _get_oib_ingestor()
+        catalog = corpus_catalog()
         row = corpus_store.get_file(name)
-        if row is None and name not in _indexed_names(ingestor):
+        if row is None and name not in _indexed_names(catalog):
             return False
 
+        file_documents.forget_document(PLATFORM_ORGANIZATION, document_id(name))
         if row is not None:
-            _drop_job(row)
-        ingestor.delete_file(name, COLLECTION_NAME)
-        unregister_summary(COLLECTION_NAME, name)
+            file_documents.forget_file(PLATFORM_ORGANIZATION, file_id(row))
+        catalog.delete_document(document_id(name), name, COLLECTION_NAME, permanent=True)
         corpus_store.remove(name)
     logger.info("Removed OIB document %s", name)
     return True
@@ -238,26 +251,23 @@ def mark_for_reingest(name: str, mark: corpus_store.FileMark | None = None) -> b
         row = corpus_store.get_file(name)
         if row is None:
             return False
-        in_flight = progress_of(row) in (JobProgress.WAITING, JobProgress.RUNNING)
-        if not in_flight:
-            _drop_job(row)
-        if mark is not None and not (in_flight and corpus_store.get_mark(name) == mark):
+        if mark is not None and corpus_store.get_mark(name) != mark:
             corpus_store.set_mark(name, mark)
+        elif progress_of(row) not in (JobProgress.WAITING, JobProgress.RUNNING):
+            corpus_store.read_again(name)
         corpus_store.forget_ingested(name)
     return True
 
 
 def _forget_everything_if_the_index_was_reset(rows: dict[str, corpus_store.FileRow]) -> dict[str, corpus_store.FileRow]:
-    if not any(row.ingested_sha256 for row in rows.values()) or not _collection_is_empty(_get_oib_ingestor()):
+    if not any(row.ingested_sha256 for row in rows.values()) or not _collection_is_empty(corpus_catalog()):
         return rows
     logger.warning(
         "OIB sync: the table lists ingested files but collection %s is empty/missing "
         "(vector store reset or repointed) — forcing a full re-ingest",
         COLLECTION_NAME,
     )
-    for row in rows.values():
-        if progress_of(row) not in (JobProgress.WAITING, JobProgress.RUNNING):
-            _drop_job(row)
+    corpus_store.read_again()
     corpus_store.forget_ingested()
     return corpus_store.list_files()
 
@@ -286,7 +296,7 @@ def backfill_legacy_marks(mark_chunks: MarkCorpusChunks | None) -> int:
     return len(names)
 
 
-def sync(*, enqueue: EnqueueIngestJob, mark_chunks: MarkCorpusChunks | None = None) -> SyncResult:
+def sync(*, mark_chunks: MarkCorpusChunks | None = None) -> SyncResult:
     with keyed_lock(SYNC_LOCK_KEY):
         backfill_legacy_marks(mark_chunks)
         rows = _forget_everything_if_the_index_was_reset(corpus_store.list_files())
@@ -295,7 +305,7 @@ def sync(*, enqueue: EnqueueIngestJob, mark_chunks: MarkCorpusChunks | None = No
         enqueued = 0
         for name in sorted(n for n, state in settled.progress.items() if state == JobProgress.NONE):
             try:
-                enqueued += request_ingestion(name, enqueue=enqueue)
+                enqueued += request_ingestion(name)
             except LookupError:
                 logger.info("%s left the corpus before its job was queued", name)
         result = SyncResult(

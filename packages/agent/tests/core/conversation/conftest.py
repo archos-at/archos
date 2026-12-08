@@ -12,7 +12,7 @@ from agent.core.conversation_register import chat_deepresearcher_agent
 from agent.core.deep.harness import ANSWER_LIFTS
 from agent.core.models import ConversationState
 from agent.core.models import ResearchAgentState
-from agent.knowledge import ingest_status_store
+from agent.knowledge import learned_revisions
 from agent.project_context import RequestContext
 from agent.turn import context as context_mod
 from agent.turn import inventory as inventory_mod
@@ -76,7 +76,7 @@ def workflow_harness(monkeypatch):
 
     monkeypatch.setattr(register_mod, "_build_agent", scripted_agent)
     monkeypatch.setattr(inventory_mod, "get_available_documents_async", no_documents)
-    monkeypatch.setattr(ingest_status_store, "in_flight_files", lambda _names: {})
+    monkeypatch.setattr(learned_revisions, "in_flight_files", lambda _names: {})
     monkeypatch.setattr(context_mod, "resolve_platform_lessons", lambda _cid: LessonsResolution(digest=None, arm="off"))
     monkeypatch.setattr(
         register_mod, "schedule_post_answer_stages", lambda facts, llms: seen["scheduled"].append(facts) or []
