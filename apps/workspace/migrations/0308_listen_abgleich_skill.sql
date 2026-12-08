@@ -5,13 +5,12 @@
 -- has it without switching it on. Generated through `bff/skills/folder.ts` as
 -- 0278 was (platform holder, country check included); applying it again
 -- rewrites the row.
-
--- listen-abgleich: 2 files, revision d3c93a1f56704eda373fd1d2003eae2fc452303db51a1a66529de5760afe5595
+-- listen-abgleich: 2 files, revision 9aa9eb9d7fb8a4e01d6ef700d0a15137a4e64dd597a52c8ef3e60eff95b30f7c
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'listen-abgleich',
   $s_570d4545$Comparing two or more lists or plans line by line, or checking files against a chosen guideline? Every deviation with its place.$s_570d4545$,
-  $s_c73eeaa8$# Compare lists line by line
+  $s_0166d12e$# Compare lists line by line
 
 An office hands over two versions of a room list, a plan list and the title
 blocks, or plans and a guideline, and wants to know where they disagree. The
@@ -26,7 +25,9 @@ When the run names a basis (a block headed `GRUNDLAGE`), it is the whole basis:
 - Read only the files and guidelines it lists, in the versions it names. Do
   not search the project for more, and do not fill a gap from another file.
 - Begin the answer with the basis: each file with its version or date, each
-  guideline, or "no guideline".
+  guideline, or "no guideline". When the block says the run reads earlier
+  versions on purpose, that sentence comes first, said as a fact, not as a
+  problem.
 - If a listed file cannot be read, say so at the top and compare what is left.
   Never replace it with a similar file.
 
@@ -69,6 +70,11 @@ A table, one deviation per line, in the order of the first file:
 |---|---|---|---|---|
 | 0.12 Lager | Fläche | 14,20 m² (p. 3, line 12) | 14,02 m² (Sheet1, row 18) | −0,18 m² |
 
+Write the Key and Column cells the same way in every run: the key exactly as
+the file spells it (no added words), the column under the header the file
+gives it. A repeated task compares its runs by Key and Column, so a finding
+spelled differently next time counts as fixed and new at once.
+
 Then, each as its own short list with places:
 
 - **Only in one file**: rows that have no partner. Never pair them with a
@@ -89,9 +95,9 @@ you cannot find there is not cited, and the finding says that the provision
 was not found. A requirement the files cannot show (a value that is not drawn
 or not listed) is "not shown in the files", never a pass or a fail.
 
-More on matching and reading traps: [matching traps](references/matching.md).$s_c73eeaa8$,
+More on matching and reading traps: [matching traps](references/matching.md).$s_0166d12e$,
   $s_df1028a1${"agents":"researcher","title":"Comparing lists"}$s_df1028a1$::jsonb,
-  true, 'always', 'd3c93a1f56704eda373fd1d2003eae2fc452303db51a1a66529de5760afe5595', 'migration'
+  true, 'always', '9aa9eb9d7fb8a4e01d6ef700d0a15137a4e64dd597a52c8ef3e60eff95b30f7c', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -109,7 +115,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_18a49d4e$---
+  ('SKILL.md', convert_to($f_3727f19d$---
 name: listen-abgleich
 description: Comparing two or more lists or plans line by line, or checking files against a chosen guideline? Every deviation with its place.
 metadata:
@@ -132,7 +138,9 @@ When the run names a basis (a block headed `GRUNDLAGE`), it is the whole basis:
 - Read only the files and guidelines it lists, in the versions it names. Do
   not search the project for more, and do not fill a gap from another file.
 - Begin the answer with the basis: each file with its version or date, each
-  guideline, or "no guideline".
+  guideline, or "no guideline". When the block says the run reads earlier
+  versions on purpose, that sentence comes first, said as a fact, not as a
+  problem.
 - If a listed file cannot be read, say so at the top and compare what is left.
   Never replace it with a similar file.
 
@@ -175,6 +183,11 @@ A table, one deviation per line, in the order of the first file:
 |---|---|---|---|---|
 | 0.12 Lager | Fläche | 14,20 m² (p. 3, line 12) | 14,02 m² (Sheet1, row 18) | −0,18 m² |
 
+Write the Key and Column cells the same way in every run: the key exactly as
+the file spells it (no added words), the column under the header the file
+gives it. A repeated task compares its runs by Key and Column, so a finding
+spelled differently next time counts as fixed and new at once.
+
 Then, each as its own short list with places:
 
 - **Only in one file**: rows that have no partner. Never pair them with a
@@ -196,7 +209,7 @@ was not found. A requirement the files cannot show (a value that is not drawn
 or not listed) is "not shown in the files", never a pass or a fail.
 
 More on matching and reading traps: [matching traps](references/matching.md).
-$f_18a49d4e$, 'UTF8'), 3903, '18a49d4e9886ca28c70f9c5d7f1d1450bd4d0cdff12e7bf53a37be56ff754600', true),
+$f_3727f19d$, 'UTF8'), 4322, '3727f19dd3e0afc36e0c305ecec133144fbf8bd2cc76c6c3e261c7b65e1b1c23', true),
   ('references/matching.md', convert_to($f_bc23ab3a$# Matching traps
 
 - **Renumbered rows.** When most keys of one list are shifted by one (0.11 is
@@ -240,7 +253,7 @@ BEGIN
     WHERE "name" = 'listen-abgleich'
       AND "published"
       AND "delivery" = 'always'
-      AND "revision" = 'd3c93a1f56704eda373fd1d2003eae2fc452303db51a1a66529de5760afe5595'
+      AND "revision" = '9aa9eb9d7fb8a4e01d6ef700d0a15137a4e64dd597a52c8ef3e60eff95b30f7c'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 2
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
