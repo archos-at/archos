@@ -554,6 +554,7 @@ export function useInputAreaController({
   return {
     canCollaborate,
     canMention,
+    chatHasProject,
     t,
     tChat,
     locale,
