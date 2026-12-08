@@ -6,11 +6,11 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../documents/repository/reconcile', () => ({ applyFilesState: vi.fn() }))
 vi.mock('../documents/announce-settled', () => ({ announceSettledIngests: vi.fn(), announceSettledShelves: vi.fn() }))
 vi.mock('../upload-batches/settle', () => ({ onDocumentsSettled: vi.fn() }))
-vi.mock('./reading-settled', () => ({ queueReadingSettled: vi.fn().mockResolvedValue(true) }))
+vi.mock('./reading-settled-queue', () => ({ queueReadingSettled: vi.fn().mockResolvedValue(true) }))
 
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { applyFilesState } from '../documents/repository/reconcile'
-import { queueReadingSettled } from './reading-settled'
+import { queueReadingSettled } from './reading-settled-queue'
 import { applyEachFilesState, applyFilesStates } from './changes'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 

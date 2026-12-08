@@ -34,7 +34,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
   let applyFilesState: typeof import('./reconcile').applyFilesState
   let rememberReading: typeof import('./reconcile').rememberReading
   let changeOf: typeof import('@/lib/files/state-mapping').changeOf
-  let readingSettled: typeof import('@/lib/files/reading-settled')
+  let readingSettled: typeof import('@/lib/files/reading-settled-queue')
 
   const inTenant = <T>(organizationId: string, run: () => Promise<T>): Promise<T> =>
     withTenant({ organizationId, userId: USER }, run)
@@ -81,7 +81,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
     applyFilesState = (await import('./reconcile')).applyFilesState
     rememberReading = (await import('./reconcile')).rememberReading
     changeOf = (await import('@/lib/files/state-mapping')).changeOf
-    readingSettled = await import('@/lib/files/reading-settled')
+    readingSettled = await import('@/lib/files/reading-settled-queue')
   })
 
   afterAll(async () => {

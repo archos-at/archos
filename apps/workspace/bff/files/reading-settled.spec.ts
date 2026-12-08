@@ -22,7 +22,8 @@ import { projectReadings } from '../search/facets-projector'
 import { files } from './client'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
 import { storePageMapOf, storePermitRecordOf } from './learned'
-import { queueReadingSettled, readingSettledJobId, runReadingSettled } from './reading-settled'
+import { runReadingSettled } from './reading-settled'
+import { queueReadingSettled, readingSettledJobId } from './reading-settled-queue'
 
 describe('reading_settled', () => {
   beforeEach(() => vi.clearAllMocks())

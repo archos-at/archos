@@ -8,7 +8,7 @@ import { applyFilesState } from '../documents/repository/reconcile'
 import { onDocumentsSettled } from '../upload-batches/settle'
 import type { FilesDocument } from '../files-contract.generated'
 import { isSearchable, metadataOfLearned } from './learned'
-import { queueReadingSettled } from './reading-settled'
+import { queueReadingSettled } from './reading-settled-queue'
 import { READING_KEY, changeOf, type FilesStateChange } from './state-mapping'
 
 export interface AppliedFilesDocument {
