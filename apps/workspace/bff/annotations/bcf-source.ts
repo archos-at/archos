@@ -4,7 +4,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { isBcfFilename } from '@/lib/bim/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { storedFileOf } from '@/lib/documents/stored-copy'
+import { readBlob } from '@/lib/files/blobs'
 
 export interface BcfUpload {
   name: string
@@ -35,6 +35,7 @@ export async function bcfBytesOf(
     throw refused('The upload screening holds this file back. Bring it onto the model once it is released.', 'held')
   }
   if ((file.fileSize ?? 0) > maxBytes) throw new PayloadTooLargeError(maxBytes)
-  const stored = await storedFileOf(file, file.filename)
-  return { name: file.filename, bytes: new Uint8Array(await stored.arrayBuffer()) }
+  const bytes = await readBlob(session.organizationId, file.fileId)
+  if (!bytes) throw refused('The BCF file is no longer stored.', 'gone')
+  return { name: file.filename, bytes }
 }

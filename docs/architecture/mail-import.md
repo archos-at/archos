@@ -22,11 +22,12 @@ and its 2026-10 amendment.
 ## The flow
 
 ```text
-browser                     BFF (frontend)                     object store         backend (api)            BFF (bff-jobs)
+browser                     BFF (frontend)                     file service         backend (api)            BFF (bff-jobs)
   │ POST mail-imports  ──────▶ flag, write access, quota,
-  │                            CreateMultipartUpload ─────────▶ staged upload
-  │ PUT parts/1..n (32 MiB) ─▶ exact size? UploadPart ─────────▶ parts
-  │ POST complete ───────────▶ ListParts, Complete ────────────▶ one object
+  │                            the import's row
+  │ PUT parts/1..n (32 MiB) ─▶ exact size? upload ─────────────▶ one file per part,
+  │                            its id on the row at its number
+  │ POST complete ───────────▶ every part held?
   │                            enqueue mail_import ────────────────────────────────────────────────────▶ slice:
   │                                                                               ◀── POST messages ─── page from cursor
   │                                                            ◀── range GETs ─── libpff walks
@@ -54,8 +55,22 @@ browser                     BFF (frontend)                     object store     
   that broke off is resumed by choosing the same file again (`GET …/[importId]`
   lists the held parts); a file whose modification time changed since is
   refused, because its parts would not fit the ones already sent.
-- **Reading.** `agent_host.mail_archive` opens the staged object through
-  `RangeFile`, a file object over presigned range GETs with a 64 MiB block cache.
+- **Staging.** Each part is a file of the file service (`apps/files`) in the
+  project's home, under a new id written at the part's number into
+  `mail_imports.part_file_ids` (`recordMailImportPart`; a part sent again
+  replaces its file, and the one it replaces is forgotten). The archive is
+  never joined: byte `o` of the archive is byte `o mod 32 MiB` of part
+  `⌊o / 32 MiB⌋`. It stays in parts for two reasons. A request body above the
+  app's body limit is cut short without an error
+  ([`gotchas.md`](../contributing/gotchas.md), `proxyClientMaxBodySize`), so
+  the browser cannot send an archive as one body; and the service refuses a
+  file above `FILES_MAX_BYTES` (1 GiB by default), where an archive may be
+  25 GB.
+- **Reading.** The BFF names the archive to the reader as
+  `{ organization_id, parts, part_size, size }` (`archive-client.ts`): the part
+  files in order, the size of a full part and the archive's size, and no URL or
+  key. `agent_host.mail_archive` reads it through `RangeFile`, a file object
+  over range GETs with a 64 MiB block cache.
   Items are numbered depth-first over the mail tree, so a position is a cursor.
   The folder tree and each folder's message count are read once when the
   archive opens (`Archive._folders`, `total` in `mail_archive/reader.py`), so
@@ -290,7 +305,9 @@ far past what a proposal may carry.
 | `failed` | Not an archive; quota full; the person lost write access (to the project, or to the `E-Mail-Import` or archive folder) or left; the import's folder went to the Papierkorb; passing failures through every backoff with no mail filed; a job that kept vanishing | Inbox: stopped (its type would mail it after 30 min unread, once the inbox has a sender, `lib/inbox/delivery.ts`; none does today); the dialog words the reason (`error_code`) |
 | `cancelled` | The person (or an org project administrator) cancelled; a send unfinished after 48 h | The dialog |
 
-Each ending seals the upload batch and deletes the staged archive. What was
+Each ending seals the upload batch and forgets the archive's part files
+(`discardStaging`; `staging_deleted_at` is set only once the service has
+forgotten every one, and the sweep tries again until then). What was
 filed before a failure or a cancel stays, and gets its upload summary.
 
 **A folder of the import deleted mid-import.** Nothing is filed into a folder in
@@ -305,15 +322,9 @@ the import again files the archive whole (` (2)`). A folder deleted *inside*
 the archive's (an Outlook folder, one mail's) is a passing failure: the next
 slice makes the folder again and files the mail into it.
 
-The archive is staged under the project's prefix, so deleting the project
-mid-import erases it with the project, and the purge aborts an upload still open
-there (`purger/storage.js`, `abortMultipartUploads`). The stage is
-`org/<org>/project/<project>/mail-imports/<import id>/archive`, and
-`mail-imports` is a reserved key segment (`RESERVED_DERIVED_SEGMENTS` in
-`lib/s3.ts`): a person's folder of that name is stored as `_mail-imports`, so
-no document ever sits under the stage. The archive is deleted by its exact
-key; the reservation is what would keep a delete by prefix from reaching a
-document.
+The parts are files of the project's home (`project.<id>`), so the project's
+purge forgets them with everything else of the project, an upload still open
+included. Each part is forgotten by its exact id.
 
 ## Switching it on
 

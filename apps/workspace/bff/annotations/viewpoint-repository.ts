@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbTransaction } from '@/lib/db/executor'
 import { annotationViewpoints, type AnnotationViewpointRow, type NewAnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
@@ -44,8 +44,7 @@ export async function findViewpoint(organizationId: string, annotationId: string
 }
 
 export interface StoredSnapshot {
-  bucket: string
-  key: string
+  fileId: string
   contentType: SnapshotType
   bytes: number
 }
@@ -54,12 +53,12 @@ export async function setSnapshotOnce(organizationId: string, viewpointId: strin
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(annotationViewpoints)
-      .set({ bucket: snapshot.bucket, snapshotKey: snapshot.key, snapshotType: snapshot.contentType, snapshotBytes: snapshot.bytes })
+      .set({ snapshotFileId: snapshot.fileId, snapshotType: snapshot.contentType, snapshotBytes: snapshot.bytes })
       .where(
         and(
           eq(annotationViewpoints.organizationId, organizationId),
           eq(annotationViewpoints.id, viewpointId),
-          isNull(annotationViewpoints.snapshotKey)
+          isNull(annotationViewpoints.snapshotFileId)
         )
       )
       .returning({ id: annotationViewpoints.id })
@@ -67,18 +66,18 @@ export async function setSnapshotOnce(organizationId: string, viewpointId: strin
   return rows.length > 0
 }
 
-export async function snapshotObjectsOf(organizationId: string, annotationId: string): Promise<{ bucket: string; key: string }[]> {
+export async function snapshotFilesOf(organizationId: string, annotationId: string): Promise<string[]> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
-      .select({ bucket: annotationViewpoints.bucket, key: annotationViewpoints.snapshotKey })
+      .select({ fileId: annotationViewpoints.snapshotFileId })
       .from(annotationViewpoints)
       .where(
         and(
           eq(annotationViewpoints.organizationId, organizationId),
           eq(annotationViewpoints.annotationId, annotationId),
-          sql`${annotationViewpoints.snapshotKey} IS NOT NULL`
+          isNotNull(annotationViewpoints.snapshotFileId)
         )
       )
   )
-  return rows.flatMap((row) => (row.bucket && row.key ? [{ bucket: row.bucket, key: row.key }] : []))
+  return rows.flatMap((row) => (row.fileId ? [row.fileId] : []))
 }

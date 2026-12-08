@@ -42,7 +42,7 @@ list here. A cleanup shrinks the ratchet's baseline
 | ablegen, verwerfen, wiederherstellen (a held mail's part) | `file`, `dismiss`, `restore` | `accept`, `reject`, `approve` (Freigabe's) |
 | Verlauf folgen | `follow` / `unfollow` (`mail_thread_follows`) | `subscribe` |
 | herauslösen | `detach` (`mail-thread-entry-detach`) | `delete`, `remove` |
-| Original (.eml) | `original` (`original_storage_key`, `_mail-originals/`) | `raw` (the staged `raw.eml` before filing) |
+| Original (.eml) | `original` (`original_file_id`) | `raw` (the staged raw message before filing, `raw_file_id`) |
 | Korrespondenz (Dokumentart) | `correspondence` | `mail` (the format, `source_format: mail`) |
 | Domain bestätigt / nicht bestätigt | `sender_trust` `*_verified` / `*_unverified` (`not_checked` for the archive) | `trusted`, `authenticated sender` |
 | direkt abgelegt (a member's own mail, filed as they sent it) | the sender class `verified_writer`; the decision's `via = 'sender'`; `waitReason` `not_filed` (left waiting) and `paused` (switched off) | `auto_file`, `automatic` (a sender flag: mail sent by a machine) |

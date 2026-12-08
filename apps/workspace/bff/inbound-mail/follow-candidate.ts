@@ -65,7 +65,7 @@ export async function judgeFollow(
 }
 
 async function recipientHeadersOf(mail: InboundMailRow, raw: Uint8Array | null): Promise<Array<'to' | 'cc'>> {
-  const bytes = raw ?? (mail.rawStorageKey ? await readStagedObject(mail.stagingBucket, mail.rawStorageKey) : null)
+  const bytes = raw ?? (mail.rawFileId ? await readStagedObject(mail.organizationId, mail.rawFileId) : null)
   const fields = bytes ? rawHeaderFields(bytes) : null
   if (!fields) return []
   return (['to', 'cc'] as const).filter((name) => fields.some((field) => field.name === name))

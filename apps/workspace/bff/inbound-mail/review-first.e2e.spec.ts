@@ -16,7 +16,7 @@
  * repository and the real sender's filing and filing jobs:
  *
  * 1. A member WITHOUT write rights, signed for real: it waits (`office_member`),
- *    zero documents, no object outside its own `_inbound-mail/<mail>/`, no job
+ *    zero documents, no file outside its own project’s home, no job
  *    that files.
  * 2. The filing job, run before anyone decided, files nothing.
  * 3. Once a person decides to file its attachment, exactly that file becomes a
@@ -51,26 +51,30 @@ const store = vi.hoisted(() => ({
 
 vi.mock('./staging', () => ({
   RAW_MESSAGE_CONTENT_TYPE: 'message/rfc822',
-  readStagedObject: vi.fn(async (_bucket: string, key: string) => {
-    const bytes = store.objects.get(key)
-    if (!bytes) throw new Error(`no object ${key}`)
+  readStagedObject: vi.fn(async (_organizationId: string, fileId: string) => {
+    const bytes = store.objects.get(fileId)
+    if (!bytes) throw new Error(`no file ${fileId}`)
     return bytes
   }),
-  readStagedObjectIfHeld: vi.fn(async (_bucket: string, key: string) => store.objects.get(key) ?? null),
-  putStagedObject: vi.fn(async (_bucket: string, key: string, body: Uint8Array) => {
-    store.writes.push(key)
-    store.objects.set(key, body)
-  }),
-  eraseStagedObjects: vi.fn(async (_bucket: string, keys: readonly string[]) => {
-    for (const key of keys) {
-      store.erased.push(key)
-      store.objects.delete(key)
+  readStagedObjectIfHeld: vi.fn(
+    async (_organizationId: string, fileId: string) => store.objects.get(fileId) ?? null
+  ),
+  putStagedObject: vi.fn(
+    async (
+      staged: { organizationId: string; projectId: string; fileId: string },
+      body: Uint8Array
+    ) => {
+      store.writes.push(`${staged.organizationId}/${staged.projectId}`)
+      store.objects.set(staged.fileId, body)
+    }
+  ),
+  eraseStagedObjects: vi.fn(async (_organizationId: string, fileIds: readonly string[]) => {
+    for (const fileId of fileIds) {
+      store.erased.push(fileId)
+      store.objects.delete(fileId)
     }
     return []
   }),
-  stagedObjectUrlForBackend: vi.fn(
-    async (_bucket: string, key: string) => `http://store.test/${key}`
-  ),
 }))
 vi.mock('@/lib/malware-scan/client', () => ({
   scanForMalware: vi.fn(async () => ({
@@ -280,11 +284,11 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
   async function stage(raw: string): Promise<string> {
     const id = crypto.randomUUID()
     delivery += 1
-    const rawKey = `org/${ORG}/project/${projectId}/_inbound-mail/${id}/raw.eml`
-    store.objects.set(rawKey, hostile.bytes(raw))
+    const rawFile = crypto.randomUUID()
+    store.objects.set(rawFile, hostile.bytes(raw))
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, staging_bucket, raw_storage_key, expires_at)
-      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, 'org-test-bucket', ${rawKey}, now() + interval '30 days')`)
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, envelope_from, raw_size_bytes, raw_file_id, expires_at)
+      VALUES (${id}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'received', ${String(delivery).padStart(64, 'e')}, ${MEMBER_EMAIL}, ${raw.length}, ${rawFile}::uuid, now() + interval '30 days')`)
     return id
   }
 
@@ -330,9 +334,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(0)
     expect(store.writes.length).toBeGreaterThan(0)
     expect(
-      store.writes.every((key) =>
-        key.startsWith(`org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/`)
-      )
+      store.writes.every((home) => home === `${ORG}/${projectId}`)
     ).toBe(true)
     expect(await jobKinds()).not.toContain('inbound_mail_file')
     expect(await jobKinds()).not.toContain('inbound_mail_follow')
@@ -426,13 +428,13 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     expect(await documentCount()).toBe(1)
     expect(
       await rows(
-        sql`SELECT kind, state, storage_key IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
+        sql`SELECT kind, state, file_id IS NULL AS erased FROM inbound_mail_parts WHERE mail_id = ${mailId}::uuid ORDER BY position`
       )
     ).toEqual([
       { kind: 'message', state: 'dismissed', erased: true },
       { kind: 'attachment', state: 'filed', erased: true },
     ])
-    expect(store.erased).toContain(file.storageKey)
+    expect(store.erased).toContain(file.fileId)
     const filedPart = (await inTenant(() => repository.findMailParts([mailId]))).find((part) => part.kind === 'attachment')
     expect(filedPart?.documentVersionId).toEqual(expect.any(String))
     const versionId = filedPart?.documentVersionId as string
@@ -456,7 +458,7 @@ describe.skipIf(!url)('review first: nothing is filed without a person’s decis
     vi.mocked(uploadDocument).mockClear()
     store.memberWrites = true
     const { readMail } = await import('./read-client')
-    const read = await readMail('unused')
+    const read = await readMail({ organizationId: ORG, fileId: 'unused' })
     vi.mocked(readMail).mockResolvedValueOnce({ ...read, unreadable: true, unreadableReasons: ['failed'] })
     const direct = await stage(await memberMail('S-102_A.pdf', { 'Message-ID': '<m4@buero-muster.at>' }))
     const before = await documentCount()

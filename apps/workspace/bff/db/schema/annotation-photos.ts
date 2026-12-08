@@ -22,11 +22,10 @@ export const annotationPhotos = pgTable(
     addedBy: text('added_by').notNull(),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     attachedAt: timestamp('attached_at', { withTimezone: true }),
-    bucket: text('bucket').notNull(),
-    storageKey: text('storage_key').notNull(),
+    fileId: uuid('file_id').notNull(),
     contentType: text('content_type').$type<AnnotationPhotoType>().notNull(),
     bytes: integer('bytes').notNull(),
-    thumbnailKey: text('thumbnail_key'),
+    thumbnailFileId: uuid('thumbnail_file_id'),
     thumbnailContentType: text('thumbnail_content_type').$type<AnnotationPhotoType>(),
     thumbnailBytes: integer('thumbnail_bytes'),
     scan: text('scan').$type<PhotoScan>().notNull(),
@@ -57,7 +56,7 @@ export const annotationPhotos = pgTable(
     ),
     thumbnailComplete: check(
       'annotation_photos_thumbnail_complete',
-      sql`(${table.thumbnailKey} IS NULL) = (${table.thumbnailContentType} IS NULL) AND (${table.thumbnailKey} IS NULL) = (${table.thumbnailBytes} IS NULL)`
+      sql`(${table.thumbnailFileId} IS NULL) = (${table.thumbnailContentType} IS NULL) AND (${table.thumbnailFileId} IS NULL) = (${table.thumbnailBytes} IS NULL)`
     ),
     thumbnailTypeKnown: check(
       'annotation_photos_thumbnail_type_known',

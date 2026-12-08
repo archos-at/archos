@@ -23,39 +23,76 @@ function heldBy(run: BimModelRun, organizationId: string, event: 'complete' | 'f
   )
 }
 
+export interface BimModelFiles {
+  indexFileId: string | null
+  sourceFileId: string | null
+  digestFileId: string | null
+}
+
+const NO_FILES: BimModelFiles = { indexFileId: null, sourceFileId: null, digestFileId: null }
+
+const fileIdsOf = (rows: readonly BimModelFiles[]): string[] =>
+  rows.flatMap((row) => [row.indexFileId, row.sourceFileId, row.digestFileId]).filter((id): id is string => id !== null)
+
+const FILE_COLUMNS = {
+  indexFileId: bimModels.indexFileId,
+  sourceFileId: bimModels.sourceFileId,
+  digestFileId: bimModels.digestFileId,
+}
+
+/** A new run takes the model's row and the files of the run before it off the row; the caller forgets those. */
 export async function startBimModel(input: {
   organizationId: string
   projectId: string | null
   documentId: string
-}): Promise<BimModelRun> {
+}): Promise<BimModelRun & { replacedFiles: string[] }> {
   const db = getDb()
   const runId = randomUUID()
-  const rows = await withTenant({ organizationId: input.organizationId }, () =>
-    db
-      .insert(bimModels)
-      .values({
-        organizationId: input.organizationId,
-        projectId: input.projectId,
-        documentId: input.documentId,
-        status: 'extracting',
-        runId,
-      })
-      .onConflictDoUpdate({
-        target: bimModels.documentId,
-        set: {
+  return withTenant({ organizationId: input.organizationId }, () =>
+    db.transaction(async (tx) => {
+      const before = await tx
+        .select(FILE_COLUMNS)
+        .from(bimModels)
+        .where(and(eq(bimModels.documentId, input.documentId), eq(bimModels.organizationId, input.organizationId)))
+        .for('update')
+      const rows = await tx
+        .insert(bimModels)
+        .values({
+          organizationId: input.organizationId,
+          projectId: input.projectId,
+          documentId: input.documentId,
           status: 'extracting',
           runId,
-          errorMessage: null,
-          summary: null,
-          schemaVersion: null,
-          elementCount: 0,
-          extractedAt: null,
-          updatedAt: new Date(),
-        },
-      })
-      .returning({ id: bimModels.id })
+        })
+        .onConflictDoUpdate({
+          target: bimModels.documentId,
+          set: {
+            status: 'extracting',
+            runId,
+            errorMessage: null,
+            summary: null,
+            schemaVersion: null,
+            elementCount: 0,
+            extractedAt: null,
+            updatedAt: new Date(),
+            ...NO_FILES,
+          },
+        })
+        .returning({ id: bimModels.id })
+      return { modelId: rows[0].id, runId, replacedFiles: fileIdsOf(before) }
+    })
   )
-  return { modelId: rows[0].id, runId }
+}
+
+export async function modelSourceFile(organizationId: string, modelId: string): Promise<string | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ sourceFileId: bimModels.sourceFileId })
+      .from(bimModels)
+      .where(and(eq(bimModels.id, modelId), eq(bimModels.organizationId, organizationId)))
+      .limit(1)
+  )
+  return rows[0]?.sourceFileId ?? null
 }
 
 export async function failBimModel(run: BimModelRun, organizationId: string, errorMessage: string): Promise<boolean> {
@@ -76,8 +113,7 @@ export async function completeBimModel(input: {
   summary: BimModelSummary
   elements: readonly BimElement[]
   bounds?: ReadonlyMap<number, ElementBounds> | null
-  indexStorageKey: string | null
-  indexStorageBucket: string | null
+  files: BimModelFiles
 }): Promise<boolean> {
   const db = getDb()
   const { modelId } = input.run
@@ -93,8 +129,7 @@ export async function completeBimModel(input: {
           ruleInputs: buildStoredRuleInputs(input.elements, input.summary.truncatedAt !== null),
           searchKeysIndexed: true,
           boundsRead: input.bounds != null,
-          indexStorageKey: input.indexStorageKey,
-          indexStorageBucket: input.indexStorageBucket,
+          ...input.files,
           errorMessage: null,
           extractedAt: new Date(),
           updatedAt: new Date(),

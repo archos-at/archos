@@ -106,6 +106,7 @@ import {
   heldMail,
   MAIL_ID,
   PERSON,
+  READ_FILE_ID,
   PROJECT_ID,
   textPart,
   THREAD_ID,
@@ -223,7 +224,7 @@ const filed = (part: InboundMailPartRow) => ({
   ...part,
   state: 'filed' as const,
   decisionId: part.decisionId,
-  storageKey: null,
+  fileId: null,
   filename: null,
   documentId: 'doc-1',
   claimExpiresAt: null,
@@ -232,8 +233,8 @@ const filed = (part: InboundMailPartRow) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(readStagedObjectIfHeld).mockImplementation(async (_bucket, key) =>
-    key.endsWith('read.json') ? new TextEncoder().encode(READ) : BYTES
+  vi.mocked(readStagedObjectIfHeld).mockImplementation(async (_organization, fileId) =>
+    fileId === READ_FILE_ID ? new TextEncoder().encode(READ) : BYTES
   )
   vi.mocked(uploadDocument).mockResolvedValue({
     documentId: 'doc-1',
@@ -283,13 +284,13 @@ describe('an attachment', () => {
       documentId: 'doc-1',
       versionId: 'doc-1-v',
     })
-    expect(eraseStagedObjects).toHaveBeenCalledWith(heldMail().stagingBucket, [
-      attachment().storageKey,
+    expect(eraseStagedObjects).toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
     ])
     expect(vi.mocked(markAttachmentFiled).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(eraseStagedObjects).mock.invocationCallOrder[0]!
     )
-    expect(forgetFiledBytes).toHaveBeenCalledWith(attachment().id, attachment().storageKey)
+    expect(forgetFiledBytes).toHaveBeenCalledWith(attachment().id, attachment().fileId)
     expect(openQuietBatch).toHaveBeenCalledOnce()
     expect(sealQuietBatch).toHaveBeenCalledWith(session, 'batch-attachments')
   })
@@ -297,15 +298,15 @@ describe('an attachment', () => {
   it('keeps its bytes, deferred, under a legal hold', async () => {
     vi.mocked(projectIsHeld).mockResolvedValueOnce(true)
     await run()
-    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().stagingBucket, [
-      attachment().storageKey,
+    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
     ])
     expect(markAttachmentFiled).toHaveBeenCalledWith(attachment().id, 'decision-1', expect.anything())
     expect(forgetFiledBytes).not.toHaveBeenCalled()
   })
 
-  it('keeps the key it could not erase, for the sweep to erase', async () => {
-    vi.mocked(eraseStagedObjects).mockResolvedValueOnce([attachment().storageKey!])
+  it('keeps the file it could not erase, for the sweep to erase', async () => {
+    vi.mocked(eraseStagedObjects).mockResolvedValueOnce([attachment().fileId!])
     await run()
     expect(markAttachmentFiled).toHaveBeenCalled()
     expect(forgetFiledBytes).not.toHaveBeenCalled()
@@ -321,8 +322,8 @@ describe('an attachment', () => {
       warn.mockRestore()
     }
     expect(uploadDocument).toHaveBeenCalled()
-    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().stagingBucket, [
-      attachment().storageKey,
+    expect(eraseStagedObjects).not.toHaveBeenCalledWith(heldMail().organizationId, [
+      attachment().fileId,
     ])
     expect(forgetFiledBytes).not.toHaveBeenCalled()
   })
@@ -544,7 +545,7 @@ describe('the text', () => {
     ])
     expect(finishOriginalMove).toHaveBeenCalledWith(expect.objectContaining({ id: MAIL_ID }), {
       id: 'entry-1',
-      originalStorageKey: null,
+      originalFileId: null,
     })
   })
 
@@ -710,7 +711,7 @@ describe('the text', () => {
     vi.mocked(findFilingWork).mockResolvedValue([
       {
         ...work([message], [[message, messageDecision]]),
-        mail: heldMail({ readStorageKey: null }),
+        mail: heldMail({ readFileId: null }),
       },
     ])
     await runInboundMailFiling(session, payload)
@@ -720,13 +721,13 @@ describe('the text', () => {
 })
 
 describe('settling', () => {
-  it('scrubs a mail every part of which is filed, erasing its staged objects by key, and settles its notice', async () => {
+  it('scrubs a mail every part of which is filed, erasing its staged files, and settles its notice', async () => {
     const done = work([filed(text()), filed(attachment())])
-    done.mail = heldMail({ rawStorageKey: null })
+    done.mail = heldMail({ rawFileId: null })
     vi.mocked(findFilingWork).mockResolvedValue([done])
     await runInboundMailFiling(session, payload)
-    expect(eraseStagedObjects).toHaveBeenCalledWith(done.mail.stagingBucket, [
-      done.mail.readStorageKey,
+    expect(eraseStagedObjects).toHaveBeenCalledWith(done.mail.organizationId, [
+      done.mail.readFileId,
     ])
     expect(settleFiledMail).toHaveBeenCalledWith(done.mail, false)
     expect(settleProjectNotices).toHaveBeenCalledWith(session.organizationId, PROJECT_ID)

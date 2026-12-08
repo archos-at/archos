@@ -18,6 +18,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { fileIdOf } from './__fixtures__/file-ids'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 
@@ -55,7 +56,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
     return Array.from(rows)[0] as T
   }
 
-  const keyOf = (mailId: string, name = 'raw.eml') => `org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/${name}`
+  const fileOf = (mailId: string, name = 'raw.eml') => fileIdOf(`${projectId}/mail/${mailId}/${name}`)
 
   async function reception(mailId: string, bytes = 1000): Promise<void> {
     await inTenant(() =>
@@ -66,8 +67,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         addressId,
         envelopeFrom: 'sender@example.org',
         rawSizeBytes: bytes,
-        stagingBucket: 'org-test-bucket',
-        rawStorageKey: keyOf(mailId),
+        rawFileId: fileOf(mailId),
         receivedAt: new Date(),
         expiresAt: new Date(Date.now() + 30 * 86_400_000),
       }),
@@ -184,7 +184,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
 
     const fields = (mailId: string) =>
       ({
-        readStorageKey: keyOf(mailId, 'read.json'),
+        readFileId: fileOf(mailId, 'read.json'),
         messageId: `m-${mailId}@example.org`,
         inReplyTo: [],
         referenceIds: [],
@@ -240,7 +240,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         kind: 'attachment' as const,
         filename: 'S-101.pdf',
         contentType: 'application/pdf',
-        storageKey: keyOf(mailId, '1'),
+        fileId: fileOf(mailId, '1'),
         scanStatus: 'clean' as const,
         scanEngine: 'ClamAV 1.5.4/28157',
         scannedAt: new Date(),
@@ -294,14 +294,14 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
       expect(await inTenant(() => repo.findMailForReceive(erased))).toMatchObject({
         status: 'dropped',
         droppedReason: 'auto_reply',
-        rawStorageKey: null,
+        rawFileId: null,
         envelopeFrom: null,
       })
 
       const deferred = await received()
       await inTenant(() => repo.dropMail(deferred, { reason: 'delivery_report', erasureDeferred: true }))
       const row = await inTenant(() => repo.findMailForReceive(deferred))
-      expect(row).toMatchObject({ status: 'dropped', rawStorageKey: keyOf(deferred) })
+      expect(row).toMatchObject({ status: 'dropped', rawFileId: fileOf(deferred) })
       expect(row?.erasureDeferredAt).not.toBeNull()
     })
   })
@@ -498,7 +498,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
         repo.holdMail(
           mailId,
           {
-            readStorageKey: keyOf(mailId, 'read.json'),
+            readFileId: fileOf(mailId, 'read.json'),
             messageId: `<m-${mailId}@example.org>`,
             inReplyTo: [],
             referenceIds: [],
@@ -534,7 +534,7 @@ describe.skipIf(!url)('the E-Mail-Eingang’s receive SQL against Postgres', () 
               kind: 'attachment',
               filename: 'S-101.pdf',
               contentType: 'application/pdf',
-              storageKey: keyOf(mailId, '1'),
+              fileId: fileOf(mailId, '1'),
               scanStatus: 'clean',
               scanEngine: 'ClamAV 1.5.4/28157',
               scannedAt: new Date(),

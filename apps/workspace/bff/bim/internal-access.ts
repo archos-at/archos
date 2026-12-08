@@ -1,7 +1,3 @@
-import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
-import { s3Client } from '@/lib/s3'
-import { resolveDocumentBucket } from '@/lib/storage/bucket'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
@@ -145,40 +141,12 @@ export async function resolveInternalModel(
 }
 
 export interface InternalModelSource {
-  url: string
-  expiresInSeconds: number
-  bytes: number | null
-  etag: string | null
+  fileId: string
 }
 
-const presignTtlSeconds = (): number => Number(process.env.SEAWEED_PRESIGNED_URL_TTL_SECONDS || 600)
-
-export async function getInternalModelSource(
-  model: BimModelHeader,
-  organizationId: string
-): Promise<InternalModelSource> {
+/** The file a spatial question reads the model from: the upload itself, which the reader fetches from the file service. */
+export async function getInternalModelSource(model: BimModelHeader, organizationId: string): Promise<InternalModelSource> {
   const document = await findDocumentInOrg(model.documentId, organizationId, SCREENED_ONLY)
-  if (!document?.storageKey) throw new NotFoundError('Model file not available')
-
-  const bucket = resolveDocumentBucket(document.storageBucket)
-  const expiresIn = presignTtlSeconds()
-
-  let bytes: number | null = null
-  let etag: string | null = null
-  try {
-    const head = await s3Client.send(
-      new HeadObjectCommand({ Bucket: bucket, Key: document.storageKey })
-    )
-    bytes = typeof head.ContentLength === 'number' ? head.ContentLength : null
-    etag = head.ETag ? head.ETag.replace(/"/g, '') : null
-  } catch {
-    // Left null.
-  }
-
-  const url = await getSignedUrl(
-    s3Client,
-    new GetObjectCommand({ Bucket: bucket, Key: document.storageKey }),
-    { expiresIn }
-  )
-  return { url, expiresInSeconds: expiresIn, bytes, etag }
+  if (!document) throw new NotFoundError('Model file not available')
+  return { fileId: document.fileId }
 }

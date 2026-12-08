@@ -497,7 +497,7 @@ The e-mail exactly as it arrived, kept as evidence beside its section: never a
 document, never indexed, never read by a model, scanned for malware on every
 download.
 _Avoid_: Rohdaten, Quelltext.
-_Code_: `original` (`_mail-originals/`, the operations `*-original-get`).
+_Code_: `original` (`original_file_id`, the operations `*-original-get`).
 
 **Mail import** (E-Mail-Import):
 A person's own Outlook archive (.pst/.ost) filed into a project as that person
