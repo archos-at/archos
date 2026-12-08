@@ -1,10 +1,8 @@
-import { FOUND_IN } from '@/lib/project-profile/intake-options'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { DossierDocumentType } from '@/lib/documents/dossier'
 import type { DocumentTypeTag } from '@/lib/documents/tag-vocabulary'
 import {
   MAX_UNREADABLE_SOURCES,
-  SOURCE_DOCUMENT_KINDS,
   type Need,
   type SourceDocumentKind,
   type UnreadableReason,
@@ -17,7 +15,7 @@ interface SourceDocumentMatch {
   names: readonly string[]
 }
 
-const SOURCE_DOCUMENT_MATCHES: { [K in keyof typeof FOUND_IN]: SourceDocumentMatch } = {
+const SOURCE_DOCUMENT_MATCHES: Record<SourceDocumentKind, SourceDocumentMatch> = {
   titleBlock: { types: ['submission_drawing'], tags: [], names: ['einreichplan', 'plankopf'] },
   siteLayout: { types: ['site_plan'], tags: [], names: ['lageplan', 'site plan', 'siteplan'] },
   submissionSiteLayout: { types: ['site_plan'], tags: [], names: ['lageplan', 'site plan', 'siteplan'] },
@@ -36,14 +34,6 @@ const SOURCE_DOCUMENT_MATCHES: { [K in keyof typeof FOUND_IN]: SourceDocumentMat
   contaminatedSites: { types: [], tags: [], names: ['altlast', 'verdachtsflach'] },
   noise: { types: [], tags: [], names: ['larmgutachten', 'laermgutachten', 'schallschutz', 'noise'] },
   heritageList: { types: [], tags: [], names: ['denkmal'] },
-}
-
-const KIND_OF_FOUND_IN: ReadonlyMap<string, SourceDocumentKind> = new Map(
-  SOURCE_DOCUMENT_KINDS.map((kind) => [FOUND_IN[kind], kind])
-)
-
-export function sourceDocumentKinds(foundIn: readonly string[]): SourceDocumentKind[] {
-  return [...new Set(foundIn.flatMap((label) => KIND_OF_FOUND_IN.get(label) ?? []))]
 }
 
 export interface ReadingOutcome {

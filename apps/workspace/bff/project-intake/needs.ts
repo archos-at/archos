@@ -1,6 +1,7 @@
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
+import { foundInKinds } from '@/lib/project-profile/intake-options'
 import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
@@ -10,7 +11,6 @@ import type {
   ProjectProfile,
 } from '@/lib/project-profile/types'
 import { deriveBuildingClass } from './derivations'
-import { sourceDocumentKinds } from './source-documents'
 import { buildingClassificationOf, classificationInputs, setupScopeOf, type BuildingClassification } from './setup-scope'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
@@ -292,7 +292,7 @@ function toNeed(
     ...(question.unit ? { unit: question.unit } : {}),
     ...(question.why ? { why: question.why } : {}),
     foundIn: question.foundIn ?? [],
-    sourceDocuments: sourceDocumentKinds(question.foundIn ?? []),
+    sourceDocuments: foundInKinds(question.foundIn ?? []),
     decisive: decisive && state !== 'confirmed',
     state,
   }

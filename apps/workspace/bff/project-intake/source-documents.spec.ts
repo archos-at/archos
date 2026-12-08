@@ -2,10 +2,9 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { FOUND_IN } from '@/lib/project-profile/intake-options'
+import { FOUND_IN, foundInKinds } from '@/lib/project-profile/intake-options'
 import {
   documentHolds,
-  sourceDocumentKinds,
   unreadableReason,
   unreadableSourcesOf,
   withUnreadableSources,
@@ -40,7 +39,7 @@ describe('the document a value is usually found in', () => {
   })
 
   it('turns the definition’s foundIn into kinds, in order, and skips a document it does not know', () => {
-    expect(sourceDocumentKinds([FOUND_IN.section, FOUND_IN.elevation, 'Notizzettel', FOUND_IN.section])).toEqual([
+    expect(foundInKinds([FOUND_IN.section, FOUND_IN.elevation, 'Notizzettel', FOUND_IN.section])).toEqual([
       'section',
       'elevation',
     ])

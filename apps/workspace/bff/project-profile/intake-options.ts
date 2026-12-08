@@ -35,3 +35,13 @@ export const FOUND_IN = {
   noise: 'Lärmgutachten',
   heritageList: 'Denkmalliste (Bundesdenkmalamt)',
 } as const
+
+export type FoundInKind = keyof typeof FOUND_IN
+
+const KIND_OF_FOUND_IN: ReadonlyMap<string, FoundInKind> = new Map(
+  (Object.keys(FOUND_IN) as FoundInKind[]).map((kind) => [FOUND_IN[kind], kind])
+)
+
+export function foundInKinds(foundIn: readonly string[]): FoundInKind[] {
+  return [...new Set(foundIn.flatMap((label) => KIND_OF_FOUND_IN.get(label) ?? []))]
+}
