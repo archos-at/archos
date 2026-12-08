@@ -101,13 +101,40 @@ interface BarProps {
   summaries: readonly SetupStepSummary[]
   progress?: StepProgress
   onGoTo: (step: SetupStepId) => void
+  onLeave?: () => void
 }
 
 function overviewHref(projectId: string): string {
   return `/app/projects/${encodeURIComponent(projectId)}/settings`
 }
 
-export function SetupBar({ projectId, projectName, step, summaries, progress, onGoTo }: BarProps): JSX.Element {
+function LeaveControl({
+  projectId,
+  onLeave,
+  className,
+  children,
+}: {
+  projectId: string
+  onLeave?: () => void
+  className: string
+  children: ReactNode
+}): JSX.Element {
+  const tShell = useTranslations(intakeShellCopy)
+  if (onLeave) {
+    return (
+      <button type="button" onClick={onLeave} aria-label={tShell('head.laterAria')} className={className} data-attr="intake-later">
+        {children}
+      </button>
+    )
+  }
+  return (
+    <Link href={overviewHref(projectId)} aria-label={tShell('head.laterAria')} className={className}>
+      {children}
+    </Link>
+  )
+}
+
+export function SetupBar({ projectId, projectName, step, summaries, progress, onGoTo, onLeave }: BarProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const index = SETUP_STEP_IDS.indexOf(step)
   const total = SETUP_STEP_IDS.length
@@ -119,24 +146,20 @@ export function SetupBar({ projectId, projectName, step, summaries, progress, on
           {projectName && <p className="truncate text-[15px] font-medium">{projectName}</p>}
         </div>
         <StepRail step={step} summaries={summaries} onGoTo={onGoTo} />
-        <Link
-          href={overviewHref(projectId)}
-          aria-label={tShell('head.laterAria')}
+        <LeaveControl
+          projectId={projectId}
+          onLeave={onLeave}
           className="text-muted-foreground hover:text-foreground shrink-0 whitespace-nowrap text-[13px] underline-offset-4 hover:underline"
         >
           {tShell('head.later')}
-        </Link>
+        </LeaveControl>
       </div>
 
       <div className="px-4 pb-3 pt-3 md:hidden">
         <div className="flex items-center justify-between">
-          <Link
-            href={overviewHref(projectId)}
-            aria-label={tShell('head.laterAria')}
-            className="-ml-2 flex size-11 items-center justify-center"
-          >
+          <LeaveControl projectId={projectId} onLeave={onLeave} className="-ml-2 flex size-11 items-center justify-center">
             <ChevronLeft className="size-5" aria-hidden />
-          </Link>
+          </LeaveControl>
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex touch-target flex-col items-center justify-center rounded-md px-2"

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
-import type { IntakeDecision, IntakeView } from '@/lib/project-intake/types'
+import { SETUP_STEPS, type IntakeDecision, type IntakeView, type SetupStep } from '@/lib/project-intake/types'
 
-export const SETUP_STEP_IDS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
-export type SetupStepId = (typeof SETUP_STEP_IDS)[number]
+export const SETUP_STEP_IDS = SETUP_STEPS
+export type SetupStepId = SetupStep
 
 export function isSetupStepId(value: unknown): value is SetupStepId {
   return typeof value === 'string' && (SETUP_STEP_IDS as readonly string[]).includes(value)

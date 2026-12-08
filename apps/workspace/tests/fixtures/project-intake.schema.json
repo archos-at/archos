@@ -3528,6 +3528,16 @@
         "setupPublished": {
           "type": "boolean"
         },
+        "setupStep": {
+          "type": "string",
+          "enum": [
+            "project",
+            "filing",
+            "reading",
+            "questions",
+            "profile"
+          ]
+        },
         "readingProgress": {
           "type": "object",
           "properties": {

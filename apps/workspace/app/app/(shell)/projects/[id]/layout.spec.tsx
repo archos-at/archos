@@ -30,6 +30,8 @@ vi.mock('@/features/documents/components/file-preview-host', () => ({ FilePrevie
 vi.mock('@/features/documents/components/project-file-drop', () => ({ ProjectFileDrop: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/projects/lib/current-project', () => ({ CurrentProjectProvider: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/projects/components/project-status-banner', () => ({ ProjectStatusBanner: () => null }))
+vi.mock('@/lib/project-intake/repository', () => ({ findProjectIntake: vi.fn(async () => null) }))
+vi.mock('@/features/project-intake/components/setup-sheet', () => ({ ProjectSetupSheet: () => null }))
 
 import ProjectLayout from './layout'
 
