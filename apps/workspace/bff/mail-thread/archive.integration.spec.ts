@@ -465,8 +465,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
         filename: 'Postfach.pst',
         sizeBytes: 10,
         status: 'importing',
-        stagingBucket: 'b',
-        stagingKey: `k/${STAMP}/archive`,
       }),
     )
     if (!row) throw new Error('no import')

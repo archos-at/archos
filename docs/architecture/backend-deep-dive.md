@@ -1572,19 +1572,26 @@ produces chunks that match nothing and bury everything. It is parsed instead,
 in the BFF's Node process, with `@ifc-lite/parser`.
 
 ```
-Upload .ifc → SeaweedFS  →  extractIfcModel()  ─┬─→ bim_models + bim_elements   (structured index)
-   (documents row,           lib/bim/extract     ├─→ _bim/index.json            (full index, object storage)
-    status=processing)                           └─→ _bim/<name>.ifc (markdown) ─→ /v1/ingest → RAG
+Upload .ifc → file service →  extractIfcModel()  ─┬─→ bim_models + bim_elements   (structured index)
+   (documents row,             lib/bim/extract     ├─→ index_file_id   (full index, JSON)
+    status=processing)                             ├─→ digest_file_id  (the digest, Markdown)
+                                                   └─→ source_file_id  (the model, gzipped)
 ```
 
-The digest object keeps the ORIGINAL filename as its last path segment and
-carries `Content-Type: text/markdown`, so the backend reads it as text while
-`file_name` still resolves to the real `documents` row — citations open the
-model and deleting the document removes its chunks.
+The three are files of the file service (`apps/files`), stored in the home of
+the uploaded model and named on the `bim_models` row (migration 0309). The
+digest is `text/markdown`, and it is the file the model's document is declared
+on (`declareDocuments`), so the document is read from the digest while it
+stays the model's own row: citations open the model and deleting the document
+removes what was read from it. A new extraction takes the previous run's three
+ids off the row and forgets them; a run that fails or is superseded forgets its
+own.
 
-A fourth derived object, `_bim/source.ifc.gz`, is the VIEWER's input: the same
-model, gzipped, because the browser triangulates it and a presigned URL is
-never cached. It holds the **unwrapped** model — a `.ifczip` is opened once, on
+The source file is the VIEWER's input: the same model, gzipped
+(`application/gzip`), handed to the browser as a link of the file service. The
+service sends no `Content-Encoding`, so the viewer unpacks it
+(`unwrapModelSource`). A model with no stored source is linked to its upload.
+It holds the **unwrapped** model — a `.ifczip` is opened once, on
 the way in (`lib/bim/ifc-archive.ts`), and everything downstream sees STEP.
 That module also enforces the extraction ceiling on the archive's DECLARED
 uncompressed size, read from the zip directory before a byte is inflated: the

@@ -12,7 +12,7 @@ ALTER TABLE "mail_imports" ALTER COLUMN "staging_key" SET NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "mail_imports" ALTER COLUMN "staging_bucket" SET NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "mail_imports" DROP COLUMN IF EXISTS "file_id";
+ALTER TABLE "mail_imports" DROP COLUMN IF EXISTS "part_file_ids";
 --> statement-breakpoint
 ALTER TABLE "mail_thread_entries" DROP CONSTRAINT IF EXISTS "mail_thread_entries_original_together";
 --> statement-breakpoint

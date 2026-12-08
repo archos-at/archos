@@ -1,7 +1,7 @@
 -- The bytes that are not documents name a file of the file service (apps/files)
 -- too: annotation photos and their small copies, the snapshot of a view, product
 -- feedback images, a held mail's raw message, its read and its staged
--- attachments, a filed message's original, a mail archive being imported, and a
+-- attachments, a filed message's original, the parts of a mail archive being imported, and a
 -- building model's index, its source and its text digest. After this the web
 -- app holds no object store credentials.
 --
@@ -114,7 +114,10 @@ ALTER TABLE "mail_thread_entries" ADD CONSTRAINT "mail_thread_entries_original_t
      AND ("original_sha256" IS NULL) = ("original_bytes" IS NULL)
      AND ("original_sha256" IS NULL) = ("original_scan_status" IS NULL));
 --> statement-breakpoint
-ALTER TABLE "mail_imports" ADD COLUMN IF NOT EXISTS "file_id" uuid;
+-- An archive is kept as the parts it was sent in, one file each: a request body
+-- above the app's body limit is cut short, and the service refuses a file above
+-- FILES_MAX_BYTES, so an archive of 25 GB is never one body or one file.
+ALTER TABLE "mail_imports" ADD COLUMN IF NOT EXISTS "part_file_ids" uuid[] NOT NULL DEFAULT '{}';
 --> statement-breakpoint
 ALTER TABLE "mail_imports" ALTER COLUMN "staging_bucket" DROP NOT NULL;
 --> statement-breakpoint

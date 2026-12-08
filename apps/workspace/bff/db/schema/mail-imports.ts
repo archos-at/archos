@@ -56,7 +56,11 @@ export const mailImports = pgTable(
     filename: text('filename').notNull(),
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     status: text('status').$type<MailImportStatus>().notNull().default('uploading'),
-    fileId: uuid('file_id').notNull(),
+    partFileIds: uuid('part_file_ids')
+      .array()
+      .$type<(string | null)[]>()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     stagingDeletedAt: timestamp('staging_deleted_at', { withTimezone: true }),
     rootFolderId: uuid('root_folder_id'),
     totalItems: integer('total_items'),

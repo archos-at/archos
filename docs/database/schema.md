@@ -1355,7 +1355,13 @@ key points at); one running follow per person and thread
 (`uniq_mail_thread_follows_active`, where `ended_at IS NULL`); expiry index for
 sweep 12.
 
-### mail_imports: the archive's Verlauf counts
+### mail_imports: the archive's parts and its Verlauf counts
+
+`part_file_ids uuid[]` (migration 0309, default `'{}'`) names the file of the
+file service that holds each part of the archive, at the part's number; a part
+not yet sent is NULL or past the end. `staging_bucket`, `staging_key` and
+`upload_id` are of before the switch, nullable and no longer written.
+
 
 The Outlook archive import ([`mail-import.md`](../architecture/mail-import.md))
 renders into the same Verläufe. 0196 adds three counters to `mail_imports`,
@@ -2505,7 +2511,10 @@ models have none), the extraction `status`
 row waits for or last heard from (migration 0222: `start` writes a fresh one and
 `complete` and `fail` match on it, so a run a newer one superseded changes
 nothing), the declared `schema_version`, an
-`index_storage_key` pointing at the full JSON index in object storage, and a
+`index_file_id`, `digest_file_id` and `source_file_id` (migration 0309): the
+full JSON index, the Markdown digest the model's document is read from and the
+gzipped source, each a file of the file service, NULL while a run has not
+landed, and a
 `summary` jsonb holding the spatial tree, storeys, type counts, totals and the
 validation findings.
 

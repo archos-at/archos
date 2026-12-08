@@ -61,8 +61,9 @@ export type ArchiveAttachment = z.infer<typeof attachmentSchema>
 export type ArchivePage = z.infer<typeof pageSchema>
 
 export interface ArchiveRef {
-  key: string
-  url: string
+  organizationId: string
+  parts: string[]
+  partSize: number
   size: number
 }
 
@@ -88,13 +89,17 @@ export class AttachmentTooLargeError extends Error {
 }
 
 export async function readArchivePage(archive: ArchiveRef, start: number, limit: number): Promise<ArchivePage> {
-  const response = await post('/v1/mail-archive/messages', { archive, start, limit })
+  const response = await post('/v1/mail-archive/messages', { archive: onWire(archive), start, limit })
   return pageSchema.parse(await response.json())
 }
 
 export async function readArchiveAttachment(archive: ArchiveRef, position: number, index: number): Promise<Uint8Array> {
-  const response = await post('/v1/mail-archive/attachment', { archive, position, index })
+  const response = await post('/v1/mail-archive/attachment', { archive: onWire(archive), position, index })
   return new Uint8Array(await response.arrayBuffer())
+}
+
+function onWire(archive: ArchiveRef) {
+  return { organization_id: archive.organizationId, parts: archive.parts, part_size: archive.partSize, size: archive.size }
 }
 
 async function post(path: string, body: unknown): Promise<Response> {

@@ -126,7 +126,7 @@ async function context(
   return filingContext({
     session,
     mailImport: { ...mailImport, ...overrides },
-    archive: { key: 'k', url: 'u', size: 10 },
+    archive: { organizationId: 'org_1', parts: ['part-1'], partSize: 10, size: 10 },
     archiveFolderId: 'folder_archive',
     request: new Request('http://bff-jobs.internal'),
     deadline,
