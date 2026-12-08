@@ -1157,6 +1157,30 @@ class TestTheSourceClientDrawsTheSameDistinction:
         assert result["reason"] == "no_models"
 
 
+class TestTheModelIsOpenedForTheOfficeThatAsks:
+    def test_the_model_the_frontend_named_is_opened_as_the_turns_office(self, monkeypatch):
+        from agent.tools.bim import measure_register
+
+        asked: dict[str, object] = {}
+        opened: list[tuple[str, dict]] = []
+
+        def resolve(**named):
+            asked.update(named)
+            return MODEL_SOURCE
+
+        monkeypatch.setattr(measure_register, "resolve_model_source", resolve)
+        monkeypatch.setattr(
+            measure_register, "open_model", lambda office, source: opened.append((office, source)) or "h"
+        )
+        monkeypatch.setattr(measure_register, "call_spatial_tool", lambda handle, name, args: {"handle": handle})
+
+        source, payload, handle = measure_register._run("org-1", "proj-1", "Haus-A", "briefing", {})
+
+        assert asked == {"organization_id": "org-1", "project_id": "proj-1", "model_name": "Haus-A"}
+        assert opened == [("org-1", MODEL_SOURCE)]
+        assert (source, payload, handle) == (MODEL_SOURCE, {"handle": "h"}, "h")
+
+
 class TestTheSourceIdentityDecidesWhatIsReused:
     @staticmethod
     def _identity(sha256: str, file_id: str = FILE_ID) -> str:
