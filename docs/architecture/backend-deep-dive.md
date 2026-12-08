@@ -1368,43 +1368,30 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    (`tools/look/`, ADR-0128; renderer `knowledge_layer/view_image.py`, gated on
    `VIEW_IMAGES_ENABLED`, default on, plus a resolvable VLM key) hands a
    knowledge image to the VLM **as an image block during a research turn** —
-   not just at ingestion. Three source shapes: **PDF pages** are re-rendered on
-   demand with pypdfium2 (long edge `PAGE_RENDER_MAX_DIM`, default 2048) —
-   base-corpus PDFs from this replica's cache of the corpus, which
-   `corpus_store.ensure_local` fills from SeaweedFS on demand (the
-   `oib_corpus_files` table says what a base-corpus file is), project/Archiv
-   PDFs from SeaweedFS bytes; **standalone image uploads** (PNG/JPG
-   project/Archiv documents) are fetched from SeaweedFS and re-encoded to JPEG
-   directly; and **stored embedded rasters** — the images
-   `_extract_images_from_pdf` cuts out of a PDF are no longer discarded after
-   captioning. For a document the BFF dispatched (one with a `document_id` in
-   the ingest body), `ingest/image_store.py` asks the BFF for one presigned
-   PUT per raster (`POST /api/internal/document-image-upload-url`; the backend
-   holds a read-only object-store credential, so it writes the way the
-   thumbnail is written) and stores it as `<doc dir>/_img/<index>.jpg`, at most
-   `MAX_STORED_IMAGES_PER_DOCUMENT` (64, `apps/workspace/bff/s3.ts`, enforced
-   by the presign route; the backend stops at the first refusal). The caption
-   chunk records `image_key` and `stored_image_index`; `_format_results` shows
-   an `Image: stored (look image_index=N)` line only for such a
-   chunk, and the tool's `image_index` argument fetches that raster through
-   `GET /api/internal/document-file?imageIndex=N` — the BFF derives the key
-   from the document's own row, so the backend never names an object key. Fail
-   open at every step: a presign or upload failure keeps the caption and stops
-   storing for that file; an unknown index points the model back at the page
-   render. The `_img/` prefix is swept with the document by
-   `deleteDerivedObjects` (`lib/documents/object-cleanup.ts`). One turn may
+   not just at ingestion. Three source shapes: **a page of an office's
+   document**, an Office file's included, is the picture the file service
+   (`apps/files`) draws (`GET /v1/files/{id}/pages/{number}/picture`, long
+   edge `PAGE_RENDER_MAX_DIM`, default 2048), and a `region` of it is cut here
+   with pypdfium2 from the file's PDF form (`GET /v1/files/{id}/bytes?form=pdf`),
+   which is also where the page's printed text comes from; **a standalone
+   image upload** (PNG/JPG) is its own bytes (`GET /v1/files/{id}/bytes`),
+   re-encoded to JPEG; **a base-corpus PDF** is rendered with pypdfium2 from
+   this replica's cache of the corpus, which `corpus_store.ensure_local` fills
+   from SeaweedFS on demand (the `oib_corpus_files` table says what a
+   base-corpus file is). One turn may
    call the tool at most `MAX_IMAGE_VIEWS_PER_TURN` times (6,
    `common/image_view_budget.py`, a per-turn ContextVar bound beside the card
    registry in `core/conversation_register.py`); past that it answers with a
-   text block. Because the SeaweedFS `storage_key` lives only in the frontend's
-   `documents` table, the tool resolves the document (by its `documentId` when the
-   turn's row carries one, else by `(collection, filename)`, which answers `409`
-   for a name two documents hold, ADR-0200) through a token-guarded BFF route
-   `GET /api/internal/document-file`
-   (`lib/documents/{service,repository}.ts`, ADR-0017 layering) and fetches the
-   bytes itself via boto3 (S3, path-style, read-only `get_object`) — which is
-   why the aiq-agent tier now carries the `SEAWEED_*` credential set
-   (deliberate override of the previous presign-only separation; ADR-0039).
+   text block. The tool asks the BFF which file a document is (by its
+   `documentId` when the turn's row carries one, else by `(collection,
+   filename)`, which answers `409` for a name two documents hold, ADR-0200)
+   through the token-guarded route `GET /api/internal/document-file`
+   (`lib/documents/{service,repository}.ts`, ADR-0017 layering), which answers
+   a `fileId` and never an object key, and reads that file from the file
+   service as the turn's organisation (`common/file_service.py`,
+   `common/stored_file.py`: `x-internal-token`, `x-organization-id`). The
+   aiq-agent tier reads no office document from the object store; its
+   `SEAWEED_*` set is for the base corpus alone.
    The `collection` argument is the model's, so the tool refuses one outside
    the turn's scope, or a restricted folder's the turn may not draw on, before
    any lookup; it echoes the turn's signed envelope, and the route answers only

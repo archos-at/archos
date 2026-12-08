@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import COVERAGE_KEY
 from knowledge_layer.ingest import STAGE_SECONDS_KEY
 from knowledge_layer.ingest import LlamaIndexIngestor
@@ -12,7 +13,6 @@ from knowledge_layer.ingest import limits
 from knowledge_layer.ingest import pdf_rasters
 from knowledge_layer.ingest import pdf_tables
 from knowledge_layer.ingest import pdf_text
-from knowledge_layer.ingest import vision_credentials
 from knowledge_layer.ingest import vision_reads
 from knowledge_layer_testing.vector_store import FakeEmbedder
 from knowledge_layer_testing.vector_store import capture_indexed_documents

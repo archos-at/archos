@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import knowledge_layer.view_image as view
 import pytest
 from agent_testing import look
 from agent_testing.canvas import DOCUMENT
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.sheet_fixtures import A1_LANDSCAPE
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
@@ -43,7 +44,7 @@ room = look.room
 
 @pytest.fixture(autouse=True)
 def stored(monkeypatch, _stored):
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: PDF)
+    stand_in_file_service(monkeypatch).hold(data=PDF, pictures={1: JPEG, 2: JPEG})
     set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
 

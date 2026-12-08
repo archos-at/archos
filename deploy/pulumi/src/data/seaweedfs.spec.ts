@@ -514,10 +514,10 @@ describe("s3 identities", () => {
     }
   });
 
-  it("keeps the agent tier off the Postgres backup bucket", async () => {
+  it("keeps the agent tier off the Postgres backup bucket and off every tenant bucket", async () => {
     const cfg = await render({});
     const backendRead = cfg.identities.find((i) => i.name === "grid-backend-read")!;
-    expect(backendRead.actions).toEqual(["Read:grid-documents", "Read:grid-org-*"]);
+    expect(backendRead.actions).toEqual(["Read:grid-documents"]);
     expect(backendRead.actions.join(" ")).not.toContain("grid-pg-backups");
   });
 

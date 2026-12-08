@@ -64,10 +64,10 @@ async def _is_base_corpus(name: str) -> bool:
 
 
 async def _probe(file_name: str, document_id: str | None = None) -> str:
-    from knowledge_layer.view_image import _resolve_storage_location
+    from knowledge_layer.view_image import locate
 
     for collection in probe_collections():
-        if await _resolve_storage_location(collection, file_name, document_id=document_id) is not None:
+        if await locate(collection, file_name, document_id=document_id) is not None:
             return collection
     return ""
 

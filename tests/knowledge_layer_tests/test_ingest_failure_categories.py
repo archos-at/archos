@@ -1,10 +1,10 @@
 import time
 
 import pytest
+from knowledge_layer import vision_credentials
 from knowledge_layer.ingest import INGEST_READER_VERSION
 from knowledge_layer.ingest import LlamaIndexIngestor
 from knowledge_layer.ingest import pdf_text
-from knowledge_layer.ingest import vision_credentials
 
 from agent.common.credential_resolution import ResolvedCredential
 from agent.knowledge.ingest_status_store import interrupted

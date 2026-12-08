@@ -3,11 +3,11 @@ import hashlib
 import logging
 from typing import Any
 
-from . import vision_credentials
+from .. import vision_credentials
+from ..vision_credentials import DEFAULT_VLM_BASE_URL
+from ..vision_credentials import DEFAULT_VLM_MODEL
 from .vision_calls import _vlm_chat_create
 from .vision_calls import _vlm_client
-from .vision_credentials import DEFAULT_VLM_BASE_URL
-from .vision_credentials import DEFAULT_VLM_MODEL
 
 logger = logging.getLogger(__name__)
 

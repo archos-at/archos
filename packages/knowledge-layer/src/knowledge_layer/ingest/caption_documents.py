@@ -2,11 +2,11 @@ import logging
 import re
 from typing import Any
 
+from ..vision_credentials import DEFAULT_VLM_BASE_URL
+from ..vision_credentials import DEFAULT_VLM_MODEL
 from . import limits
 from . import vision_reads
 from .pdf_text import _WATERMARK_PHRASES
-from .vision_credentials import DEFAULT_VLM_BASE_URL
-from .vision_credentials import DEFAULT_VLM_MODEL
 
 logger = logging.getLogger(__name__)
 

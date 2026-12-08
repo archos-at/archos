@@ -10,9 +10,9 @@ from typing import Any
 from agent.knowledge.schema import FileStatus
 from agent.knowledge.schema import JobState
 
+from .. import vision_credentials
 from . import collection_catalog
 from . import limits
-from . import vision_credentials
 from .document_reading import _future_result
 from .job_tracking import _ClaimLost
 
