@@ -8,8 +8,7 @@ vi.mock('../documents/repository/lookup', () => ({ findDocumentInOrg: vi.fn() })
 vi.mock('../documents/revision-service', () => ({ linkChosenRevision: vi.fn().mockResolvedValue(false) }))
 vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
 vi.mock('../jobs-queue/enqueue', () => ({ enqueueJobIfAbsent: vi.fn().mockResolvedValue(true) }))
-vi.mock('./learned', async (actual) => ({
-  ...(await actual<typeof import('./learned')>()),
+vi.mock('./learned-records', () => ({
   storePageMapOf: vi.fn().mockResolvedValue(undefined),
   storePermitRecordOf: vi.fn().mockResolvedValue(undefined),
 }))
@@ -21,7 +20,7 @@ import { enqueueJobIfAbsent } from '../jobs-queue/enqueue'
 import { projectReadings } from '../search/facets-projector'
 import { files } from './client'
 import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
-import { storePageMapOf, storePermitRecordOf } from './learned'
+import { storePageMapOf, storePermitRecordOf } from './learned-records'
 import { runReadingSettled } from './reading-settled'
 import { queueReadingSettled, readingSettledJobId } from './reading-settled-queue'
 

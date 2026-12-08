@@ -5,7 +5,8 @@ import { internalRead } from '../documents/visibility'
 import type { ReadingSettledPayload } from '../jobs-queue/types'
 import { projectReadings } from '../search/facets-projector'
 import { files } from './client'
-import { isSearchable, metadataOfLearned, storePageMapOf, storePermitRecordOf, supersededOf } from './learned'
+import { isSearchable, metadataOfLearned, supersededOf } from './learned'
+import { storePageMapOf, storePermitRecordOf } from './learned-records'
 
 export async function runReadingSettled(organizationId: string, payload: ReadingSettledPayload): Promise<void> {
   const [told] = await files.states(organizationId, [payload.documentId])

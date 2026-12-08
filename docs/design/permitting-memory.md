@@ -32,7 +32,7 @@ ingest (per document, adapter.py loop)
   (summary LLM, strict json schema, PLATFORM_FIXED)
         │ PermitRecord | None
         ▼
-  storePermitRecord, from the file service's push  (bff/files/learned.ts)
+  storePermitRecord, from the reading_settled job the push queues  (bff/files/learned-records.ts)
         │ BFF: resolve document + project from documentId+collection,
         │      restricted folders from the collection, embed requirements,
         ▼      replace the document's record
@@ -96,7 +96,7 @@ projects. A person never edits them; re-extraction replaces them.
 
 Since 2026-12-08 the file service reads a permit, and its push
 (`POST /api/internal/files/changed`) carries it as `learned.permit` on a searchable
-document. `storePermitRecordOf` (`apps/workspace/bff/files/learned.ts`) turns it
+document. `storePermitRecordOf` (`apps/workspace/bff/files/learned-records.ts`), run by the `reading_settled` job the push queues, turns it
 into the request below and calls `storePermitRecord` in the document's organization;
 the route `POST /api/internal/permit-records` is gone. A push with no permit erases
 the stored record only when the reading typed the document as another kind (a type

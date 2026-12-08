@@ -1522,7 +1522,7 @@ Repository: `lib/conversations/restricted-use-repository.ts`; proven in
 Permitting memory (`docs/design/permitting-memory.md`): what a Bescheid or
 Nachforderung demanded, read once at ingest by the platform summary model and
 written only by `storePermitRecord` (since 2026-12-08 from the file service's push,
-`storePermitRecordOf` in `apps/workspace/bff/files/learned.ts`), replaced per
+`storePermitRecordOf` in `apps/workspace/bff/files/learned-records.ts`, run by the `reading_settled` job), replaced per
 document. Both tables are secured on `organization_id` and cascade with their
 document and project. Columns are listed in the design doc; the ones that
 carry access:
