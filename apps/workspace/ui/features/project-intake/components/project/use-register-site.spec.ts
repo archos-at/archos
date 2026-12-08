@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
 import type { RegisterSite } from '@/lib/site-resolution/wire'
@@ -26,6 +26,10 @@ describe('useRegisterSite', () => {
     const lookup = client(site('at-bev:7', '2025-10-01'))
     const { result } = renderHook(() => useRegisterSite(lookup, stored))
     await waitFor(() => expect(lookup.resolve).toHaveBeenCalled())
+    await act(async () => {
+      await lookup.resolve.mock.results[0]?.value
+      await new Promise((settle) => setTimeout(settle, 0))
+    })
     expect(result.current).toBeNull()
   })
 
@@ -33,6 +37,10 @@ describe('useRegisterSite', () => {
     const lookup = client(site('at-bev:42', '2026-04-01'))
     const { result } = renderHook(() => useRegisterSite(lookup, stored))
     await waitFor(() => expect(lookup.resolve).toHaveBeenCalled())
+    await act(async () => {
+      await lookup.resolve.mock.results[0]?.value
+      await new Promise((settle) => setTimeout(settle, 0))
+    })
     expect(result.current).toBeNull()
   })
 })
