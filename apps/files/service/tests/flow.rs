@@ -466,6 +466,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let read_back = world.ask(Method::GET, &format!("/v1/files/{file}/bytes")).send().await?.bytes().await?;
     assert_eq!(read_back.as_ref(), bytes.as_slice());
 
+    let into_corpus = world.ask(Method::PUT, &format!("/v1/documents/{}", Uuid::new_v4())).json(&as_document("base_corpus", "Fremd.pdf", "", "searchable", 0));
+    assert_eq!(world.answer(into_corpus).await?.0, StatusCode::BAD_REQUEST, "an office declares nothing into the shared corpus");
     let unchanged = world.declare(first, declared).await?;
     assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
     assert!(number_of(&asked, "revision") < number_of(&found, "revision"));

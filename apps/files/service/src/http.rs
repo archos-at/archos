@@ -5,6 +5,7 @@ use crate::api::{
 use crate::db::{Db, DbError};
 use crate::domain::{self, Admission, Admitted, BadName, Declaration, DocumentId, File, FileId, Home, Org, PageText, Scope};
 use crate::form::{FormError, Forms, Original};
+use crate::index::Collection;
 use crate::link::{LONGEST_SECONDS, Served, Signer};
 use crate::picture::{self, PictureError};
 use crate::store::{Bucket, Kept, Store, StoreError};
@@ -34,6 +35,7 @@ pub const TOKEN: &str = "x-internal-token";
 const ORGANISATION: &str = "x-organization-id";
 const UNKNOWN_MEDIA: &str = "application/octet-stream";
 const LONGEST_NAME: usize = 255;
+const PLATFORM: &str = "platform";
 const MOST_AT_ONCE: usize = 1000;
 const PAGES_AT_ONCE: i32 = 200;
 const PDF: &str = "application/pdf";
@@ -103,6 +105,8 @@ pub enum Refusal {
     BadName(#[from] BadName),
     #[error("the document name must be 1 to 255 characters without control characters")]
     BadDocumentName,
+    #[error("only the platform declares into the shared corpus; an office's scope starts with one of its prefixes")]
+    CorpusScope,
     #[error("at most {MOST_AT_ONCE} documents fit in one request")]
     TooMany,
     #[error(transparent)]
@@ -148,6 +152,7 @@ impl IntoResponse for Refusal {
             Self::NoOrganisation
             | Self::BadName(_)
             | Self::BadDocumentName
+            | Self::CorpusScope
             | Self::TooMany
             | Self::BadLifetime
             | Self::BadEntries
@@ -504,11 +509,15 @@ async fn declared(app: &App, org: &Org, id: DocumentId, wanted: Declared) -> Res
         }
         Screening::Off => {}
     }
+    let scope = Scope::parse(&wanted.scope)?;
+    if Collection::of(scope.as_str()) == Collection::Corpus && org.as_str() != PLATFORM {
+        return Err(Refusal::CorpusScope);
+    }
     let declaration = Declaration {
         id,
         org: org.clone(),
         file: wanted.file,
-        scope: Scope::parse(&wanted.scope)?,
+        scope,
         name: wanted.name,
         folder: wanted.folder,
         wanted: wanted.wanted,

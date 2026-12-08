@@ -108,6 +108,10 @@ For each document the web app sends (`FilesDeclaredAs`):
 | `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
 | `reading.screening` | The organization's upload screening policy, or `off` |
 
+The service refuses (`400`) a scope without an office prefix (`proj_`,
+`office_shelf_`, `archiv_`, `personal_`, `s_`) from any organization but
+`platform`: such a scope lands in the shared corpus every office reads.
+
 A document whose status is `quarantined` is not declared: only a reviewer's
 release or a re-screen moves it, and both set it to `uploaded` first.
 
@@ -427,6 +431,8 @@ chosen for a question: [Collection Scoping](collection-scoping.md).
 - Reads the document through its reader (`getAccessibleDocument`)
 - Asks the file service for a signed link to the document's file (`files.link`),
   as the original or, with `format=pdf`, as its PDF form; the link lives
-  `DOCUMENT_LINK_TTL_SECONDS` (default 600)
+  `DOCUMENT_LINK_TTL_SECONDS` (default 600). The service serves a link inline
+  only for a PDF or a picture (the web app's preview list); anything else, HTML
+  included, is handed out as an attachment
 - Records the access in the download log
 - Returns `{ downloadUrl, filename, contentType, fileSize }`

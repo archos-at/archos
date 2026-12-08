@@ -10,6 +10,8 @@ pub const LONGEST_SECONDS: u32 = 604_800;
 const LONGEST_NAME: usize = 255;
 const NAMELESS: &str = "download";
 const ALGORITHM: &str = "AWS4-HMAC-SHA256";
+const SHOWN_INLINE: [&str; 9] =
+    ["application/pdf", "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/svg+xml", "image/bmp", "image/tiff"];
 
 #[derive(Debug, Clone)]
 pub struct Signer {
@@ -47,7 +49,10 @@ impl Signer {
 
     pub fn link(&self, served: Served<'_>, now: OffsetDateTime) -> String {
         let path = format!("{}/{}/{}", self.base, percent(&self.bucket, ""), percent(served.key, "/"));
-        let answered = [("response-content-disposition", disposition(served.inline, served.name)), ("response-content-type", served.media.to_owned())];
+        let answered = [
+            ("response-content-disposition", disposition(served.inline && shown_inline(served.media), served.name)),
+            ("response-content-type", served.media.to_owned()),
+        ];
         format!("{}://{}{path}?{}", self.scheme, self.host, self.signed(&self.host, &path, &answered, served.seconds, now))
     }
 
@@ -88,6 +93,11 @@ pub fn percent(text: &str, kept: &str) -> String {
         }
     }
     out
+}
+
+fn shown_inline(media: &str) -> bool {
+    let plain = media.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    SHOWN_INLINE.contains(&plain.as_str())
 }
 
 pub fn disposition(inline: bool, name: &str) -> String {
@@ -137,6 +147,15 @@ mod tests {
         let named = "&response-content-disposition=inline%3B%20filename%3D%22Grundri_%20EG.pdf%22%3B%20filename%2A%3DUTF-8%27%27Grundri%25C3%259F%2520EG.pdf";
         assert!(link.contains(named), "{link}");
         assert!(link.contains("&response-content-type=application%2Fpdf&X-Amz-Signature="), "{link}");
+    }
+
+    #[test]
+    fn a_link_shows_inline_only_what_the_web_app_previews_and_hands_out_the_rest() {
+        let served = |media| Served { key: "org_1/file/page", name: "page.html", inline: true, media, seconds: 600 };
+        let link = signer("key", "secret").link(served("text/html; charset=utf-8"), at(1_796_725_805));
+        assert!(link.contains("&response-content-disposition=attachment%3B"), "{link}");
+        let link = signer("key", "secret").link(served("Image/PNG"), at(1_796_725_805));
+        assert!(link.contains("&response-content-disposition=inline%3B"), "{link}");
     }
 
     #[test]
