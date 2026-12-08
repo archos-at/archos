@@ -57,6 +57,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
     'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
+  'lib/documents/folder-subtree-repository.ts#listDocumentIdsUnderPaths':
+    'Which documents lie under a renamed or removed folder, held ones too, so the file service files each under its new path. Ids only, to the service, never to a person.',
   'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
   'lib/storage/repository.ts#countDocumentsByScope': 'How many documents an organization keeps on each shelf, beside the bytes the file service counts. Numbers only.',
 

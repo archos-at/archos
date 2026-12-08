@@ -625,21 +625,19 @@ Three crossings:
 | When | Where | What travels |
 |---|---|---|
 | Upload / re-ingest / re-index | `POST /v1/ingest` body → job config → `set_document_folder_path` | `folder_path` (null at the project root) |
-| Folder rename / move / delete | `PATCH /v1/collections/{c}/folder-paths` | `{ from_path, to_path }` — one prefix rewrite for the whole subtree |
+| Folder rename / move / delete, a document re-filed or renamed | the BFF declares each affected document to the file service again (`declareDocuments`) | the document's folder path and name, with its scope |
 | Reads | `AvailableDocument.folder_path`, `FileInfo.folder_path` | the path |
 
-`mirrorFolderPathRewrite` (`folder-service.ts`) makes the second call after the
-folder transaction commits, best-effort, following the display-title mirror's
-precedent: the BFF's rows are the durable truth, a backend that is down must not
-fail a rename, and the bounded consequence is that the agent keeps the old path
-until the next rewrite or re-ingest. One call rather than one per document — a
-per-document PATCH would make a rename O(subtree) independently-failing requests,
-i.e. a half-renamed folder. A delete is the same primitive: re-filing
-`Brandschutz/Alt`'s contents at `Brandschutz` is the prefix rewrite
-`Brandschutz/Alt` → `Brandschutz`. The match boundary is `/` on both sides, so
-`Brandschutz` never carries `Brandschutzkonzepte`, and LIKE metacharacters are
-escaped (`escapeLikePattern` / `_escape_like`) so `100 % Plans` cannot match half
-the project.
+`declareUnderFolders` (`bff/documents/declare-changed.ts`) makes the second
+crossing after the folder transaction commits, best-effort: the BFF's rows are
+the durable truth, a file service that is down must not fail a rename, and the
+bounded consequence is that search keeps the old path until the nightly pass
+declares every document again. It pages the documents under the new path, 500
+to a call, and the service moves what it already read: nothing is read again.
+A delete is the same primitive: the documents re-filed into the parent and
+those under each child folder's new path are declared again. The match
+boundary is `/`, so `Brandschutz` never carries `Brandschutzkonzepte`, and LIKE
+metacharacters in a folder name are escaped.
 
 **Surfacing.** `render_inventory_block` prints `(Ordner: Pfad/Unterpfad)` on each
 filed file and explains the convention only when some file in the turn actually
