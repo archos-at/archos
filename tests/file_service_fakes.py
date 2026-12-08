@@ -7,11 +7,12 @@ from datetime import datetime
 
 from agent import corpus_store
 from agent import oib_sync
-from agent.common import file_documents
-from agent.common.file_documents import Declared
-from agent.common.file_documents import Document
-from agent.common.file_documents import FileDocumentsError
-from agent.common.file_documents import FileDocumentsUnreachableError
+from agent.common import file_service
+from agent.common.file_service import FileServiceRefusedError
+from agent.common.file_service import FileServiceUnreachableError
+from agent.common.files_contract import NO_SUCH_FILE
+from agent.common.files_contract import Declared
+from agent.common.files_contract import Document
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,7 @@ class FakeFileService:
 
     def _answer(self) -> None:
         if self.down:
-            raise FileDocumentsUnreachableError("the file service gave no answer (ConnectError)")
+            raise FileServiceUnreachableError("the file service gave no answer (ConnectError)")
 
     def store_file(self, organization_id: str, file_id: str, home: str, content: bytes, *, media: str) -> None:
         self._answer()
@@ -52,11 +53,9 @@ class FakeFileService:
     def declare(self, organization_id: str, document_id: str, declared: Declared) -> Document:
         self._answer()
         if declared.file not in self.files:
-            raise FileDocumentsError(
-                "the file service refused the call (404)", status=404, code=file_documents.NO_SUCH_FILE
-            )
+            raise FileServiceRefusedError("the file service refused the call (404)", status=404, code=NO_SUCH_FILE)
         if declared.name in self.refused_names:
-            raise FileDocumentsError("the file service refused the call (422)", status=422, code="refused")
+            raise FileServiceRefusedError("the file service refused the call (422)", status=422, code="refused")
         before = self.documents.get(document_id)
         document = Document(
             **declared.model_dump(),
@@ -104,6 +103,6 @@ class FakeFileService:
 def install(monkeypatch) -> FakeFileService:
     service = FakeFileService()
     for call in ("store_file", "declare", "document", "forget_document", "forget_file"):
-        monkeypatch.setattr(file_documents, call, getattr(service, call))
+        monkeypatch.setattr(file_service, call, getattr(service, call))
     monkeypatch.setattr(oib_sync, "_apply_learned", service.apply_learned)
     return service

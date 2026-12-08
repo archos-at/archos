@@ -9,6 +9,7 @@ from functools import partial
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.files_contract import PageWords
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.common.image_view_budget import get_image_view_budget
@@ -25,12 +26,11 @@ from agent.common.stored_file import read_stored_file
 from agent.knowledge.restricted_use import note_collections_read
 
 from .sheet.crop_text import CropText
-from .sheet.crop_text import look_text
+from .sheet.crop_text import printed_text
 from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
-from .view_rendering import _render_pdf_region
 
 logger = logging.getLogger(__name__)
 
@@ -206,12 +206,11 @@ async def _off_loop(timeout: float, fn, *args):  # noqa: ANN001, ANN202 - a thin
     return await asyncio.wait_for(asyncio.to_thread(fn, *args), timeout=timeout)
 
 
-async def _read(stored: StoredFile, timeout: float, what: str, form: file_service.Form = "original") -> bytes | None:
+async def _read(stored: StoredFile, timeout: float, what: str) -> bytes | None:
     try:
-        read = partial(read_stored_file, stored, MAX_STORED_BYTES, form=form, timeout=timeout)
-        return await _off_loop(timeout, read)
+        return await _off_loop(timeout, partial(read_stored_file, stored, MAX_STORED_BYTES, timeout=timeout))
     except Exception as e:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: the file service gave no %s form of %s: %s", form, what, e)
+        logger.warning("look: the file service gave no bytes of %s: %s", what, e)
         return None
 
 
@@ -244,29 +243,9 @@ def _page_text(file_name: str, page_number: int, origin: str, width: int, height
     )
 
 
-async def _region_view(
-    pdf: bytes,
-    page_number: int,
-    region: Region,
-    limits: ViewLimits,
-    file_name: str,
-    origin: str,
-    tool: str,
-) -> View | str:
-    try:
-        jpeg_bytes, width, height, widened = await _off_loop(
-            limits.timeout, _render_pdf_region, pdf, page_number, region, limits.max_dim
-        )
-    except Exception as e:  # noqa: BLE001 - fail-open contract
-        logger.warning("look: render failed for %s page %d: %s", file_name, page_number, e)
-        return f"[{tool}] Could not render page {page_number} of '{file_name}': {e}"
-    note_region_viewed()
-    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
-    printed = await look_text(pdf, page_number, region, limits.timeout)
-    return View(text, jpeg_bytes, width, height, region, printed=printed)
-
-
-async def _page_picture(stored: StoredFile, page_number: int, limits: ViewLimits) -> tuple[bytes, int, int]:
+async def _page_picture(
+    stored: StoredFile, page_number: int, limits: ViewLimits, region: Region | None = None
+) -> tuple[bytes, int, int]:
     picture = partial(
         file_service.page_picture,
         stored.organization_id,
@@ -274,36 +253,29 @@ async def _page_picture(stored: StoredFile, page_number: int, limits: ViewLimits
         page_number,
         long_side=limits.max_dim,
         timeout=limits.timeout,
+        region=region,
     )
     jpeg = await _off_loop(limits.timeout, picture)
     width, height = page_size(jpeg)
     return jpeg, width, height
 
 
-async def _printed(stored: StoredFile, page_number: int, limits: ViewLimits, file_name: str) -> CropText | None:
-    pdf = await _read(stored, limits.timeout, file_name, "pdf")
-    return await look_text(pdf, page_number, None, limits.timeout) if pdf is not None else None
-
-
-async def _whole_page(
-    stored: StoredFile, page_number: int, limits: ViewLimits, file_name: str, origin: str, tool: str
-) -> View | str:
-    pictured, printed = await asyncio.gather(
-        _page_picture(stored, page_number, limits),
-        _printed(stored, page_number, limits, file_name),
-        return_exceptions=True,
+async def _page_words(
+    stored: StoredFile, page_number: int, limits: ViewLimits, region: Region | None
+) -> PageWords | None:
+    words = partial(
+        file_service.page_words,
+        stored.organization_id,
+        stored.file_id,
+        page_number,
+        timeout=limits.timeout,
+        region=region,
     )
-    if isinstance(pictured, BaseException):
-        logger.warning("look: no picture of %s page %d: %s", file_name, page_number, pictured)
-        if isinstance(pictured, file_service.FileServiceRefusedError) and pictured.no_such_file:
-            return f"[{tool}] '{file_name}' has no page {page_number} to show."
-        return (
-            f"[{tool}] Could not fetch the picture of page {page_number} of '{file_name}' from the file "
-            "service; try again shortly."
-        )
-    jpeg, width, height = pictured
-    text = _page_text(file_name, page_number, origin, width, height)
-    return View(text, jpeg, width, height, printed=printed if isinstance(printed, CropText) else None)
+    try:
+        return await _off_loop(limits.timeout, words)
+    except Exception as e:  # noqa: BLE001 - a look still shows its image when the text layer cannot be read
+        logger.warning("look: no printed text of page %d: %s", page_number, e)
+        return None
 
 
 async def _uploaded_image(
@@ -342,12 +314,28 @@ async def _page(
     origin: str,
     tool: str,
 ) -> View | str:
+    pictured, read = await asyncio.gather(
+        _page_picture(stored, page_number, limits, region),
+        _page_words(stored, page_number, limits, region),
+        return_exceptions=True,
+    )
+    if isinstance(pictured, BaseException):
+        logger.warning("look: no picture of %s page %d: %s", file_name, page_number, pictured)
+        if isinstance(pictured, file_service.FileServiceRefusedError) and pictured.no_such_file:
+            return f"[{tool}] '{file_name}' has no page {page_number} to show."
+        return (
+            f"[{tool}] Could not fetch the picture of page {page_number} of '{file_name}' from the file "
+            "service; try again shortly."
+        )
+    jpeg, width, height = pictured
+    words = read if isinstance(read, PageWords) else None
+    printed = printed_text(words, boxed=region is not None) if words is not None else None
     if region is None:
-        return await _whole_page(stored, page_number, limits, file_name, origin, tool)
-    pdf = await _read(stored, limits.timeout, file_name, "pdf")
-    if pdf is None:
-        return f"[{tool}] Could not fetch '{file_name}' as a PDF from the file service."
-    return await _region_view(pdf, page_number, region, limits, file_name, origin, tool)
+        return View(_page_text(file_name, page_number, origin, width, height), jpeg, width, height, printed=printed)
+    note_region_viewed()
+    widened = words is not None and words.widened
+    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
+    return View(text, jpeg, width, height, region, printed=printed)
 
 
 async def _stored_page(

@@ -14,7 +14,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 const DRAWING: f32 = 2.0;
 
-pub use geometry::Rect;
+pub use geometry::{Rect, SMALLEST_PART};
 pub use pdf::{Linework, Stroke};
 pub use render::Raster;
 
@@ -71,6 +71,25 @@ pub struct Line {
 pub struct Table {
     pub bounds: Rect,
     pub rows: Vec<Vec<Option<String>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Word {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub turn: i16,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Words {
+    pub width: f32,
+    pub height: f32,
+    pub unit: f32,
+    pub printed: u32,
+    pub widened: bool,
+    pub words: Vec<Word>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize)]
@@ -181,6 +200,26 @@ impl Pdf {
         guarded(number, || render::render(page, long_side))?.ok_or(PageError::TooLarge(number))
     }
 
+    pub fn render_part(&self, number: u32, shares: Rect, long_side: u32) -> Result<Raster, PageError> {
+        let page = self.source(number)?;
+        guarded(number, || render::render_part(page, shares, long_side))?.ok_or(PageError::TooLarge(number))
+    }
+
+    pub fn words(&self, number: u32, shares: Option<Rect>) -> Result<Words, PageError> {
+        let page = self.source(number)?;
+        guarded(number, || {
+            let seen = pdf::contents(page, &InterpreterCache::new());
+            let part = shares.map(|shares| shares.on_page(seen.width, seen.height));
+            let figures = text::figures(seen.glyphs);
+            let printed = u32::try_from(figures.len()).unwrap_or(u32::MAX);
+            let placed = figures.into_iter().map(|figure| (figure.bounds.centre(), figure));
+            let shown = placed.filter(|((x, y), _)| part.is_none_or(|part| part.holds(*x, *y)));
+            let words = shown.map(|((x, y), figure)| Word { text: figure.text, x, y, size: figure.size, turn: figure.turn }).collect();
+            let widened = shares.is_some_and(|shares| shares.widened_on(seen.width, seen.height));
+            Words { width: seen.width, height: seen.height, unit: user_unit(page), printed, widened, words }
+        })
+    }
+
     fn read<'a>(&'a self, number: u32, cache: &InterpreterCache<'a>) -> Result<Page, PageError> {
         let page = self.source(number)?;
         guarded(number, || {
@@ -196,6 +235,10 @@ impl Pdf {
         let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1));
         index.and_then(|index| self.parsed.pages().get(index)).ok_or(PageError::OutOfRange(number))
     }
+}
+
+fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {
+    page.raw().get::<f32>(b"UserUnit".as_slice()).filter(|unit| unit.is_finite() && *unit > 0.0).unwrap_or(1.0)
 }
 
 fn guarded<T>(page: u32, work: impl FnOnce() -> T) -> Result<T, PageError> {

@@ -394,7 +394,8 @@ read ([deletion pipeline](../architecture/deletion-pipeline.md)).
 
 A question is answered from the index the file service writes. The backend
 reads an office's documents through the service as well (`FILES_URL`): the bytes
-of a file and its PDF form, its page text, a page's picture. How collections are
+of a file, its page text (one window of pages, with the file's page count), a
+page's picture or the picture of a part of it, and a page's positioned words. How collections are
 chosen for a question: [Collection Scoping](collection-scoping.md).
 
 ---

@@ -4,10 +4,10 @@ import logging
 from enum import StrEnum
 from typing import Any
 
-from agent.common.file_documents import UNREAD_STATES
-from agent.common.file_documents import Coverage
-from agent.common.file_documents import Document
-from agent.common.file_documents import DocumentFacts
+from agent.common.files_contract import UNREAD_STATES
+from agent.common.files_contract import Coverage
+from agent.common.files_contract import Document
+from agent.common.files_contract import DocumentFacts
 from agent.knowledge import learned_revisions
 from agent.knowledge.leader_lock import keyed_lock
 

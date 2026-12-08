@@ -1,5 +1,9 @@
 use serde::Serialize;
 
+pub const SMALLEST_PART: f32 = 24.0;
+const SHARE_SLACK: f32 = 1e-6;
+const GROWN_BY: f32 = 1e-3;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Rect {
     pub x0: f32,
@@ -39,9 +43,36 @@ impl Rect {
         x >= self.x0 && x < self.x1 && y >= self.y0 && y < self.y1
     }
 
+    pub fn shares(x: f32, y: f32, width: f32, height: f32) -> Option<Self> {
+        let within = |start: f32, size: f32| (0.0..=1.0).contains(&start) && size > 0.0 && start + size <= 1.0 + SHARE_SLACK;
+        (within(x, width) && within(y, height)).then(|| Self { x0: x, y0: y, x1: (x + width).min(1.0), y1: (y + height).min(1.0) })
+    }
+
+    pub fn on_page(self, width: f32, height: f32) -> Self {
+        let (x0, x1) = grown(self.x0 * width, self.x1 * width, width);
+        let (y0, y1) = grown(self.y0 * height, self.y1 * height, height);
+        Self { x0, y0, x1, y1 }
+    }
+
+    pub fn widened_on(self, width: f32, height: f32) -> bool {
+        let shown = self.on_page(width, height);
+        shown.width() > self.width() * width + GROWN_BY || shown.height() > self.height() * height + GROWN_BY
+    }
+
     pub fn clipped_to(self, frame: Self) -> Self {
         Self { x0: self.x0.max(frame.x0), y0: self.y0.max(frame.y0), x1: self.x1.min(frame.x1), y1: self.y1.min(frame.y1) }
     }
+}
+
+fn grown(start: f32, end: f32, whole: f32) -> (f32, f32) {
+    if whole <= SMALLEST_PART {
+        return (0.0, whole);
+    }
+    if end - start >= SMALLEST_PART {
+        return (start, end);
+    }
+    let from = ((start + end - SMALLEST_PART) / 2.0).clamp(0.0, whole - SMALLEST_PART);
+    (from, from + SMALLEST_PART)
 }
 
 #[derive(Debug, Clone, Copy)]

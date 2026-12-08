@@ -513,7 +513,7 @@ file and holds the queue: a document is declared with a `reading.priority`, and
 the service decides what it reads next and how many model calls it makes at
 once. The Python backend declares two kinds of document, the base corpus as
 `bulk` and a law text fetched in a conversation as `normal`
-(`agent/common/file_documents.py`), and runs no reading work of its own.
+(`agent/common/file_service.py`), and runs no reading work of its own.
 
 What is left on Hatchet beside research is the folder cards
 ([`hatchet.md`](../deployment/hatchet.md)): the `folder-cards-worker` tier

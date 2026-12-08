@@ -74,9 +74,9 @@ Departures, each with its reason:
 7. **A restricted path resolves only once its collection may be named** (`may_name`): a
    search hit that returned it was admitted at its round's end, which is how a path "from a
    search hit" is told from a guess. Before that the answer is the miss's, word for word.
-8. **Page text is the file service's** (`GET /v1/files/{id}`, then
-   `GET /v1/files/{id}/pages`, in windows of 200 and only over the pages asked for,
-   `stored_pages.py`): the page's text layer or the model's transcript of a scan, then
+8. **Page text is the file service's** (`GET /v1/files/{id}/pages`, whose answer counts the
+   file's pages, in windows of 200 and only over the pages asked for, `stored_pages.py`; a
+   read without `pages` that shows the opening page asks for the first 20 pages once): the page's text layer or the model's transcript of a scan, then
    what a model said a drawing shows. The BFF says which file a document is. The chunk
    rebuild is read only where no file is stored for the name (the base corpus); a file
    service that does not answer is said as an outage, never served from the chunks.

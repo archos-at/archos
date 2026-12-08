@@ -8,6 +8,7 @@ from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import jpeg
 from agent_testing.file_service import stand_in_file_service
+from agent_testing.file_service import words
 from knowledge_layer import view_image as view_image_module
 from knowledge_layer import vision_credentials
 from knowledge_layer.view_image import ViewLimits
@@ -53,7 +54,7 @@ async def test_a_whole_page_of_a_base_corpus_pdf_is_the_file_services_picture_of
     monkeypatch,
 ) -> None:
     picture = jpeg(100, 50)
-    service = _corpus(monkeypatch, data=_pdf(), pictures={3: picture})
+    service = _corpus(monkeypatch, data=_pdf(), pictures={3: picture}, words={3: words()})
 
     result = await _invoke(monkeypatch, corpus_file=CORPUS_FILE)
 
@@ -68,13 +69,13 @@ async def test_a_whole_page_of_a_base_corpus_pdf_is_the_file_services_picture_of
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{CORPUS_FILE.file_id}/pages/3/picture", {"long_side": "2048"})
     assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
-    assert [asked.query for asked in service.asked_of(BYTES)] == [{"form": "pdf"}]
+    assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
 
 @pytest.mark.asyncio
-async def test_a_region_of_a_base_corpus_pdf_is_cut_from_the_file_services_pdf(monkeypatch) -> None:
-    service = _corpus(monkeypatch, data=_pdf())
+async def test_a_region_of_a_base_corpus_pdf_is_the_file_services_picture_of_that_part(monkeypatch) -> None:
+    service = _corpus(monkeypatch, data=_pdf(), pictures={2: jpeg(100, 100)}, words={2: words()})
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: CORPUS_FILE)
 
@@ -82,8 +83,11 @@ async def test_a_region_of_a_base_corpus_pdf_is_cut_from_the_file_services_pdf(m
 
     assert isinstance(result, list)
     assert "of page 2 of 'OIB-3.pdf' (" in result[0]["text"]
-    assert [(asked.route, asked.query) for asked in service.asked] == [(BYTES, {"form": "pdf"})]
-    assert service.asked[0].headers["x-organization-id"] == "platform"
+    assert sorted((asked.route, asked.query) for asked in service.asked) == [
+        (PICTURE, {**BOX, "long_side": "2048"}),
+        (WORDS, BOX),
+    ]
+    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
 
 
 @pytest.mark.asyncio
@@ -186,6 +190,8 @@ def test_normalize_image_to_jpeg_round_trip() -> None:
 
 PICTURE = "GET /v1/files/{id}/pages/{number}/picture"
 BYTES = "GET /v1/files/{id}/bytes"
+WORDS = "GET /v1/files/{id}/pages/{number}/words"
+BOX = {"x": "0.1", "y": "0.1", "width": "0.4", "height": "0.4"}
 
 
 def _png(width: int = 200, height: int = 100) -> bytes:
@@ -265,7 +271,7 @@ async def test_standalone_image_fetch_failure_returns_text_only(monkeypatch) -> 
 @pytest.mark.asyncio
 async def test_a_whole_page_of_a_project_pdf_is_the_file_services_picture(monkeypatch) -> None:
     picture = jpeg(100, 50)
-    service = _stored(monkeypatch, data=_pdf(), pictures={3: picture})
+    service = _stored(monkeypatch, data=_pdf(), pictures={3: picture}, words={3: words()})
     result = await _invoke(monkeypatch, collection="proj_1")
 
     assert isinstance(result, list)
@@ -274,25 +280,27 @@ async def test_a_whole_page_of_a_project_pdf_is_the_file_services_picture(monkey
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{FILE_ID}/pages/3/picture", {"long_side": "2048"})
     assert asked.headers["x-organization-id"] == ORGANISATION
-    assert [asked.query for asked in service.asked_of(BYTES)] == [{"form": "pdf"}]
+    assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
 
 @pytest.mark.asyncio
 async def test_a_page_of_an_office_file_is_shown_too(monkeypatch) -> None:
     service = _stored(
-        monkeypatch, data=b"PK docx", media="application/msword", pdf=_pdf(), pictures={3: jpeg(100, 141)}
+        monkeypatch, data=b"PK docx", media="application/msword", pictures={3: jpeg(100, 141)}, words={3: words()}
     )
     result = await _invoke(monkeypatch, file_name="Baubeschreibung.docx", collection="proj_1")
 
     assert isinstance(result, list)
     assert "Rendered page 3 of 'Baubeschreibung.docx'" in result[0]["text"]
-    assert sorted(service.routes) == [BYTES, PICTURE]
+    assert sorted(service.routes) == [PICTURE, WORDS]
 
 
 @pytest.mark.asyncio
-async def test_a_region_of_an_office_file_is_cut_from_its_pdf_form(monkeypatch) -> None:
-    service = _stored(monkeypatch, data=b"PK docx", media="application/msword", pdf=_pdf())
+async def test_a_region_of_an_office_file_is_the_file_services_picture_of_that_part(monkeypatch) -> None:
+    service = _stored(
+        monkeypatch, data=b"PK docx", media="application/msword", pictures={2: jpeg(100, 100)}, words={2: words()}
+    )
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: None)
 
@@ -300,7 +308,10 @@ async def test_a_region_of_an_office_file_is_cut_from_its_pdf_form(monkeypatch) 
 
     assert isinstance(result, list)
     assert "of page 2 of 'Baubeschreibung.docx' from collection 'proj_1'" in result[0]["text"]
-    assert [(asked.route, asked.query) for asked in service.asked] == [(BYTES, {"form": "pdf"})]
+    assert sorted((asked.route, asked.query) for asked in service.asked) == [
+        (PICTURE, {**BOX, "long_side": "2048"}),
+        (WORDS, BOX),
+    ]
 
 
 @pytest.mark.asyncio
@@ -331,14 +342,14 @@ async def test_a_file_service_that_is_down_is_said_and_nothing_is_drawn_here(mon
 
 
 @pytest.mark.asyncio
-async def test_a_region_whose_pdf_form_the_service_does_not_give_is_said(monkeypatch) -> None:
+async def test_a_region_of_a_file_the_service_cannot_draw_is_said(monkeypatch) -> None:
     _stored(monkeypatch, data=b"PK docx", media="application/msword")
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: None)
 
     result = await view_image("Baubeschreibung.docx", 1, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
 
-    assert result == "[look] Could not fetch 'Baubeschreibung.docx' as a PDF from the file service."
+    assert result == "[look] 'Baubeschreibung.docx' has no page 1 to show."
 
 
 @pytest.mark.asyncio
@@ -480,7 +491,7 @@ async def test_look_shows_a_released_base_corpus_page_from_the_file_service_alon
     install(monkeypatch, tmp_path)
     picture = jpeg(100, 141)
     service = stand_in_file_service(monkeypatch)
-    row = hold(service, "OIB-3.pdf", _pdf(), pictures={2: picture})
+    row = hold(service, "OIB-3.pdf", _pdf(), pictures={2: picture}, words={2: words()})
     corpus_store.set_mark("OIB-3.pdf", corpus_store.FileMark(country_id="XA"))
     _patch_env(monkeypatch)
 
@@ -490,7 +501,7 @@ async def test_look_shows_a_released_base_corpus_page_from_the_file_service_alon
     assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == picture
     assert {asked.path.split("/")[3] for asked in service.asked} == {row.file_id}
     assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
-    assert sorted(service.routes) == [BYTES, PICTURE] and service.off_contract == []
+    assert sorted(service.routes) == [PICTURE, WORDS] and service.off_contract == []
 
 
 @pytest.mark.parametrize(

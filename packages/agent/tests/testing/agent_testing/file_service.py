@@ -73,6 +73,8 @@ class Asked:
     path: str
     query: dict[str, str]
     headers: dict[str, str]
+    sent: int = 0
+    connection: int = 0
 
 
 @dataclass
@@ -82,6 +84,7 @@ class Held:
     pages: list[dict[str, Any]] | None = None
     pdf: bytes | None = None
     pictures: dict[int, bytes] = field(default_factory=dict)
+    words: dict[int, dict[str, Any]] = field(default_factory=dict)
     states_no_length: bool = False
     stated_size: int | None = None
     organisation: str | None = None
@@ -91,6 +94,23 @@ class Held:
 
 def page(number: int, text: str, read: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"number": number, "width": 595.0, "height": 842.0, "text": text, "read": read}
+
+
+def word(text: str, x: float, y: float, *, size: float = 10.0, turn: int = 0) -> dict[str, Any]:
+    return {"text": text, "x": x, "y": y, "size": size, "turn": turn}
+
+
+def words(
+    *placed: dict[str, Any], width: float = 2384.0, height: float = 1684.0, unit: float = 1.0, widened: bool = False
+) -> dict[str, Any]:
+    return {
+        "width": width,
+        "height": height,
+        "unit": unit,
+        "printed": len(placed),
+        "widened": widened,
+        "words": list(placed),
+    }
 
 
 @dataclass
@@ -115,6 +135,14 @@ class StandIn:
     @property
     def reads(self) -> int:
         return len(self.asked_of("GET /v1/files/{id}/bytes"))
+
+    @property
+    def sent(self) -> int:
+        return sum(asked.sent for asked in self.asked)
+
+    @property
+    def connections(self) -> int:
+        return len({asked.connection for asked in self.asked})
 
 
 @dataclass(frozen=True)
@@ -178,15 +206,34 @@ def _answer(stand_in: StandIn, route: Route, path: str, query: dict[str, str], h
     if route.template == "/v1/files/{id}/pages":
         start, limit = int(query.get("from", "1")), int(query.get("limit", str(file_service.PAGES_AT_ONCE)))
         served = [one for one in held.pages or () if one["number"] >= start][:limit]
-        return Answer(200, "application/json", json.dumps({"pages": served}).encode("utf-8"))
+        count = None if held.pages is None else len(held.pages)
+        return Answer(200, "application/json", json.dumps({"count": count, "pages": served}).encode("utf-8"))
     if route.template == "/v1/files/{id}/pages/{number}/picture":
         picture = held.pictures.get(int(parts[5]))
-        return Answer(200, "image/jpeg", picture) if picture is not None else _refused(404, "no_such_file")
+        return Answer(200, "image/jpeg", picture) if picture is not None else _refused(404, "no_such_form")
+    if route.template == "/v1/files/{id}/pages/{number}/words":
+        read = held.words.get(int(parts[5]))
+        if read is None:
+            return _refused(404, "no_such_form")
+        return Answer(200, "application/json", json.dumps(_within(read, query)).encode("utf-8"))
     raise AssertionError(f"the stand-in serves no {route.template}; add it before a test asks for it")
+
+
+def _within(read: dict[str, Any], query: dict[str, str]) -> dict[str, Any]:
+    if "x" not in query:
+        return read
+    x, y, width, height = (float(query[name]) for name in ("x", "y", "width", "height"))
+    inside = [
+        one
+        for one in read["words"]
+        if x <= one["x"] / read["width"] <= x + width and y <= one["y"] / read["height"] <= y + height
+    ]
+    return {**read, "words": inside}
 
 
 class _Handler(BaseHTTPRequestHandler):
     stand_in: StandIn
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - the base class's name
         return
@@ -207,15 +254,16 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             answer = _answer(stand_in, route, split.path, query, headers)
         if route is not None:
-            stand_in.asked.append(Asked(route.name, split.path, query, headers))
+            connection = self.client_address[1]
+            stand_in.asked.append(Asked(route.name, split.path, query, headers, len(answer.body), connection))
         self.send_response(answer.status)
         self.send_header("Content-Type", answer.media)
         for name, value in answer.headers.items():
             self.send_header(name, value)
-        if answer.length is True:
-            self.send_header("Connection", "close")
-        else:
+        if answer.length is not True:
             self.send_header("Content-Length", str(answer.length or len(answer.body)))
+        if answer.length is True or (answer.length or len(answer.body)) != len(answer.body):
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(answer.body)
 

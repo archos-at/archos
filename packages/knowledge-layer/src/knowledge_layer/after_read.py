@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from agent.common import decisions
-from agent.common.file_documents import Document
+from agent.common.files_contract import Document
 from agent.knowledge.document_revisions import RevisionDocument
 from agent.knowledge.document_revisions import RevisionVerdict
 from agent.knowledge.document_revisions import judge_revision
@@ -211,7 +211,6 @@ def as_png(picture: bytes | None) -> bytes | None:
 
 
 def stored_thumbnails(organization_id: str) -> Thumbnails:
-    from agent.common import file_documents
     from agent.common import file_service
 
     def one(file: str | None) -> bytes | None:
@@ -227,7 +226,7 @@ def stored_thumbnails(organization_id: str) -> Thumbnails:
         return as_png(picture)
 
     def file_of(row: Any) -> str | None:
-        declared = file_documents.document(organization_id, row.document_id)
+        declared = file_service.document(organization_id, row.document_id)
         return declared.file if declared is not None else None
 
     def load(rows: Sequence[Any]) -> list[bytes | None]:

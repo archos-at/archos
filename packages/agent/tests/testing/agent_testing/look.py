@@ -12,6 +12,7 @@ from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import JPEG
 from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import stand_in_file_service
+from agent_testing.file_service import words
 
 
 def _pdf() -> bytes:
@@ -26,7 +27,7 @@ def _pdf() -> bytes:
 def stored(monkeypatch):
     asked: list[tuple[str, str]] = []
     service = stand_in_file_service(monkeypatch)
-    service.hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
+    service.hold(data=_pdf(), pictures={1: JPEG, 2: JPEG}, words={1: words(), 2: words()})
 
     async def locate(collection, file_name, organization_id=None, document_id=None):
         asked.append((collection, file_name))

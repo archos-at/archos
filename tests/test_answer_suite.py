@@ -636,7 +636,7 @@ def _corpus_the_file_service_reads(monkeypatch, tmp_path, *, state: str):
         service.settle(state)
         return document
 
-    monkeypatch.setattr("agent.common.file_documents.declare", declare_and_read)
+    monkeypatch.setattr("agent.common.file_service.declare", declare_and_read)
     service.keep("a.pdf", b"%PDF-1.4 a")
     return service, lambda: corpus_store.get_file("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 

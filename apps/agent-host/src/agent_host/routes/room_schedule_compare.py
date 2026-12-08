@@ -21,14 +21,14 @@ MAX_PLANS = 8
 MAX_PAGE = 2000
 
 
-class StoredFile(BaseModel):
+class NamedDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     document_id: UUID = Field(..., description="The document id; names it in every place of the answer.")
     file_name: str = Field(..., min_length=1, max_length=512)
 
 
-class PlanSource(StoredFile):
+class PlanSource(NamedDocument):
     pages: list[int] | None = Field(None, max_length=200, description="1-based pages to read; all pages when left out.")
 
 
@@ -36,10 +36,10 @@ class RoomScheduleCompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     plans: list[PlanSource] = Field(..., min_length=1, max_length=MAX_PLANS)
-    schedule: StoredFile
+    schedule: NamedDocument
 
 
-async def _load(collection: str, stored: StoredFile, organization_id: str | None) -> bytes | None:
+async def _load(collection: str, stored: NamedDocument, organization_id: str | None) -> bytes | None:
     from knowledge_layer.page_image import PageImageUnavailable
     from knowledge_layer.page_image import load_stored_bytes
 

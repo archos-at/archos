@@ -246,7 +246,9 @@ class TestLoadInventory:
             order.append("in_flight")
             return {}
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight, read_findable=_nothing_findable)
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight, read_findable=_nothing_findable
+        )
 
         assert [d.file_name for d in inventory.available_documents] == ["a.pdf"]
         assert inventory.in_flight_documents is None
@@ -425,7 +427,9 @@ class TestTheFamiliesLeaveTheGather:
             return [_Doc("oib-rl_2_ausgabe_mai_2023.pdf"), _Doc("oib-rl_2.1_ausgabe_mai_2023.pdf")]
 
         set_norm_families(())
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_norm_families() == ()  # the var the read set did not survive the gather...
         assert [(f.key, f.members) for f in inventory.norm_families] == [("2", ("2", "2.1"))]  # ...the field did
@@ -441,7 +445,9 @@ class TestTheFamiliesLeaveTheGather:
             return [_Doc(f"plan_{i}.pdf") for i in range(10)]
 
         set_inventory_drops({})
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_inventory_drops() == {}  # the var the read set did not survive the gather...
         assert inventory.inventory_drops == {Shelf.SESSION: 7}  # ...the field did
@@ -456,7 +462,9 @@ class TestTheToolsSeeEveryRow:
         async def fetch_one(_collection):
             return [_Doc(f"plan_{index}.pdf") for index in range(5)]
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable
+        )
 
         assert len(inventory.available_documents) == 2
         assert sorted(d.file_name for d in inventory.all_documents) == [f"plan_{index}.pdf" for index in range(5)]

@@ -25,16 +25,16 @@ ORGANISATION = "org_stand_in"
 @pytest.fixture()
 def engine(monkeypatch):
     pytest.importorskip("ifc_spatial.tools", reason="the spatial engine is not installed")
-    from agent.common.file_service import StoredFile
+    from agent.common.files_contract import File
     from agent.knowledge import ifc_spatial_client
 
     missing = [str(p) for p in MODELS.values() if not p.is_file()]
     if missing:
         pytest.skip(f"fixtures are not in this checkout: {missing}")
 
-    def described(_organization_id: str, result: dict[str, Any]) -> StoredFile:
+    def described(_organization_id: str, result: dict[str, Any]) -> File:
         key = result["source"]["fileId"]
-        return StoredFile(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
+        return File(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
 
     monkeypatch.setattr(ifc_spatial_client, "model_file", described)
     ifc_spatial_client.reset_cache_for_tests()
@@ -171,7 +171,7 @@ def test_the_second_question_about_one_building_does_not_queue_behind_another_pa
 
 _OPEN_A_LOOP_THEN_A_BUILDING = """
 import sys
-from agent.common.file_service import StoredFile
+from agent.common.files_contract import File
 from agent.knowledge import ifc_spatial_client as engine
 from agent.knowledge.bim_query import BimQueryUnavailableError
 
@@ -180,7 +180,7 @@ def source(key):
 
 def described(organization_id, result):
     key = result["source"]["fileId"]
-    return StoredFile(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
+    return File(id=key, home="project_p1", media="application/x-step", size=1, sha256=key)
 
 engine.model_file = described
 engine._engine()

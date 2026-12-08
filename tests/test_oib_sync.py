@@ -9,8 +9,8 @@ import pytest
 
 from agent import corpus_store
 from agent import oib_sync
-from agent.common.file_documents import FileDocumentsError
-from agent.common.file_documents import FileDocumentsUnreachableError
+from agent.common.file_service import FileServiceError
+from agent.common.file_service import FileServiceUnreachableError
 from tests.corpus_fakes import install
 from tests.file_service_fakes import FakeFileService
 from tests.file_service_fakes import install as install_file_service
@@ -238,7 +238,7 @@ class TestSync:
     def test_a_cycle_stores_no_bytes(self, catalog, service, monkeypatch):
         service.keep("a.pdf", b"a")
         stored: list[str] = []
-        monkeypatch.setattr("agent.common.file_documents.store_file", lambda *a, **k: stored.append(a[1]))
+        monkeypatch.setattr("agent.common.file_service.store_file", lambda *a, **k: stored.append(a[1]))
 
         assert oib_sync.sync().enqueued == 1
         assert stored == []
@@ -251,7 +251,7 @@ class TestSync:
         service.keep("a.pdf", b"a")
         service.down = True
 
-        with pytest.raises(FileDocumentsUnreachableError):
+        with pytest.raises(FileServiceUnreachableError):
             oib_sync.sync()
         service.down = False
 
@@ -295,7 +295,7 @@ class TestUpload:
     def test_a_file_service_that_is_down_lists_nothing_and_declares_nothing(self, catalog, service):
         service.down = True
 
-        with pytest.raises(FileDocumentsUnreachableError):
+        with pytest.raises(FileServiceUnreachableError):
             oib_sync.store_and_request("a.pdf", b"a")
         service.down = False
 
@@ -305,7 +305,7 @@ class TestUpload:
 
     def test_a_declaration_the_file_service_refuses_leaves_the_file_listed_for_the_next_cycle(self, catalog, service):
         service.refused_names = {"a.pdf"}
-        with pytest.raises(FileDocumentsError):
+        with pytest.raises(FileServiceError):
             oib_sync.store_and_request("a.pdf", b"a")
         service.refused_names = set()
 
@@ -383,7 +383,7 @@ class TestRemoveDocument:
         service.keep("custom.pdf", b"custom")
         service.down = True
 
-        with pytest.raises(FileDocumentsUnreachableError):
+        with pytest.raises(FileServiceUnreachableError):
             oib_sync.remove_document("custom.pdf")
 
         assert corpus_store.get_file("custom.pdf") is not None

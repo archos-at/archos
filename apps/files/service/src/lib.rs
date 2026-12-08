@@ -23,5 +23,6 @@ pub mod spend;
 pub mod store;
 pub mod tell;
 pub mod understanding;
+pub mod words;
 pub mod work;
 pub mod zip;

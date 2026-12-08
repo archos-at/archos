@@ -9,6 +9,7 @@ from typing import Any
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.files_contract import File
 from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
 
@@ -118,7 +119,7 @@ def resolve_model_source(
     return parsed
 
 
-def model_file(organization_id: str, result: dict[str, Any]) -> file_service.StoredFile:
+def model_file(organization_id: str, result: dict[str, Any]) -> File:
     file_id = (result.get("source") or {}).get("fileId")
     if not isinstance(file_id, str) or not file_id:
         raise BimQueryUnavailableError("the model source named no file")
@@ -129,11 +130,11 @@ def model_file(organization_id: str, result: dict[str, Any]) -> file_service.Sto
         raise BimQueryUnavailableError("the model file could not be found") from exc
 
 
-def source_identity(stored: file_service.StoredFile) -> str:
+def source_identity(stored: File) -> str:
     return f"sha256:{stored.sha256}"
 
 
-def _download(organization_id: str, stored: file_service.StoredFile) -> bytes:
+def _download(organization_id: str, stored: File) -> bytes:
     if stored.size > MAX_MODEL_BYTES:
         raise ModelTooLargeError(stored.size, MAX_MODEL_BYTES)
     try:

@@ -828,7 +828,7 @@ in the agent context.
 The backend declares two kinds of document to the service itself, the base
 corpus (`oib_sync`) and a law text fetched in a conversation
 (`agent/knowledge/session_texts.py`), both through
-`agent/common/file_documents.py`.
+`agent/common/file_service.py`.
 
 ### Document thumbnails
 
@@ -1150,9 +1150,11 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    not just at ingestion. Three source shapes: **a page of an office's
    document**, an Office file's included, is the picture the file service
    (`apps/files`) draws (`GET /v1/files/{id}/pages/{number}/picture`, long
-   edge `PAGE_RENDER_MAX_DIM`, default 2048), and a `region` of it is cut here
-   with pypdfium2 from the file's PDF form (`GET /v1/files/{id}/bytes?form=pdf`),
-   which is also where the page's printed text comes from; **a standalone
+   edge `PAGE_RENDER_MAX_DIM`, default 2048), a `region` of it is the picture
+   of that part (the same route with `x`, `y`, `width`, `height` as shares of
+   the page), and the printed text beside either is the page's positioned
+   words the service reads (`GET /v1/files/{id}/pages/{number}/words`, the
+   same part); no look downloads the file; **a standalone
    image upload** (PNG/JPG) is its own bytes (`GET /v1/files/{id}/bytes`),
    re-encoded to JPEG; **a base-corpus PDF** is read the same way, as the
    organisation `platform` (the `oib_corpus_files` table says what a

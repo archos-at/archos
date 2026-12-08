@@ -11,7 +11,7 @@ from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import TOKEN
 from agent_testing.file_service import stand_in_file_service
 
-from agent.common.file_service import StoredFile
+from agent.common.files_contract import File
 from agent.knowledge.bim_query import BimQueryRejectedError
 from agent.knowledge.bim_query import BimQueryUnavailableError
 from agent.knowledge.ifc_spatial_client import ModelTooLargeError
@@ -35,7 +35,7 @@ from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
 from agent.tools.bim.measurement_evidence import result_carries_measurement
 
 MODEL_SOURCE = {"resolved": True, "model": {"modelId": "m1"}, "source": {"fileId": FILE_ID}}
-STORED_MODEL = StoredFile(id=FILE_ID, home="project_p1", media="application/x-step", size=64, sha256="ab" * 32)
+STORED_MODEL = File(id=FILE_ID, home="project_p1", media="application/x-step", size=64, sha256="ab" * 32)
 
 
 def build(**overrides):
@@ -1186,9 +1186,7 @@ class TestTheSourceIdentityDecidesWhatIsReused:
     def _identity(sha256: str, file_id: str = FILE_ID) -> str:
         from agent.knowledge.ifc_spatial_client import source_identity
 
-        return source_identity(
-            StoredFile(id=file_id, home="project_p1", media="application/x-step", size=64, sha256=sha256)
-        )
+        return source_identity(File(id=file_id, home="project_p1", media="application/x-step", size=64, sha256=sha256))
 
     def test_it_is_the_sha256_the_service_gives_for_the_file(self):
         assert self._identity("ab" * 32) == f"sha256:{'ab' * 32}"
