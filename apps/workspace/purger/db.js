@@ -3,7 +3,7 @@
  * Queue access for the purger (ADR-0011).
  *
  * CommonJS because the purger runs as `node purger/index.js` with no build step
- * — see the note in `./storage.js`. Checked all the same: `// @ts-check` plus
+ * — see the note in `./types.d.ts`. Checked all the same: `// @ts-check` plus
  * the shapes in `./types.d.ts` put this file under the same compiler as the
  * rest of the repo, with nothing different at runtime.
  */

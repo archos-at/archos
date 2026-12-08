@@ -652,9 +652,9 @@ every guest row to `scan = 'clean'`.
 
 **Where the bytes go.** The document's bucket, under
 `org/<org>/annotation-photos/<document>/`. Removing one's own photo, deleting
-the annotation or the reply, and erasing the document discard them
-(`deleteAnnotationPhotoObjects` in `apps/workspace/bff/documents/object-cleanup.ts`
-for the last).
+the annotation or the reply discard them. Erasing the document does not sweep
+this prefix any more: the photos go with the project's home once they are
+files of the file service.
 
 **The UI.** `ui/features/documents/components/review/photos/`: `PhotoButton`
 (the image button in a composer's toolbar), `DraftPhotos` (the unsent photos
@@ -1907,8 +1907,7 @@ the file type, the dimensions and the size itself (`admitSnapshot`). Reading a
 view: `GET …/viewpoint` (`?id=`, `?all=1`) and `GET …/viewpoint/snapshot`; a
 picture asked for by `?id=` is cached as immutable, the newest one is not. The
 bytes live under `org/<org>/annotation-viewpoints/<document>/`, one object per
-attempt, and are discarded with the mark and swept when the document is erased
-(`object-cleanup.ts`).
+attempt, and are discarded with the mark.
 
 **One door for every caller.** A person's viewer captures the camera, the
 section and the picture. An agent sees no screen, so it names the elements it

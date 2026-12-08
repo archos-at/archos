@@ -125,9 +125,11 @@ vi.mock('./reconcile-status', async (importOriginal) => ({
 
 vi.mock('@/lib/upload-batches/settle', () => ({ onDocumentsSettled: vi.fn().mockResolvedValue(undefined) }))
 
-vi.mock('@/lib/documents/object-cleanup', () => ({
-  eraseDocumentObjectsOrKeepRow: vi.fn().mockResolvedValue(undefined),
+vi.mock('@/lib/documents/forget', () => ({
+  forgetDocumentOrKeepRow: vi.fn().mockResolvedValue(undefined),
+  forgetLearnedFacts: vi.fn().mockResolvedValue(true),
 }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 
 vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
@@ -143,7 +145,8 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { countDrawingPages } from '@/lib/sheets/service'
 import { onDocumentsSettled } from '@/lib/upload-batches/settle'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
-import { eraseDocumentObjectsOrKeepRow } from '@/lib/documents/object-cleanup'
+import { forgetDocumentOrKeepRow, forgetLearnedFacts } from '@/lib/documents/forget'
+import { declareDocuments } from '@/lib/files/declaration'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -1554,7 +1557,7 @@ describe('deleteDocument', () => {
     expect(isCoveredByActiveHold).toHaveBeenCalledWith('org-1', 'document', 'doc-1')
     expect(mockFetch).not.toHaveBeenCalled()
     expect(s3Client.send).not.toHaveBeenCalled()
-    expect(eraseDocumentObjectsOrKeepRow).not.toHaveBeenCalled()
+    expect(forgetDocumentOrKeepRow).not.toHaveBeenCalled()
     expect(deleteShelfDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
@@ -1569,10 +1572,9 @@ describe('deleteDocument', () => {
     expect(isCoveredByActiveHold).not.toHaveBeenCalled()
   })
 
-  it('purges chunks, deletes the object + row, and audits', async () => {
+  it('forgets the document in the file service, deletes the row, and audits', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockResolvedValue({ ok: true })
 
     await deleteDocument(session, 'doc-1', new Request('http://x'))
 
@@ -1580,25 +1582,23 @@ describe('deleteDocument', () => {
       'project:documents:write',
       'project:edit',
     ])
-    const purgeCall = mockFetch.mock.calls.find(
-      ([url, init]) =>
-        String(url).endsWith('/documents') && (init as RequestInit)?.method === 'DELETE'
-    )
-    expect(purgeCall?.[0]).toBe('http://backend:8000/v1/collections/proj_abc/documents')
+    expect(forgetDocumentOrKeepRow).toHaveBeenCalledWith('doc-1', 'org-1')
     expect(deleteShelfDocumentRow).toHaveBeenCalledWith('doc-1', 'org-1', { kind: 'project', projectId: 'proj-1' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'document.deleted', organizationId: 'org-1' })
+      expect.objectContaining({
+        action: 'document.deleted',
+        organizationId: 'org-1',
+        filedIn: { projectId: projectDoc.projectId, folderId: projectDoc.folderId },
+      })
     )
   })
 
-  it('erases every stored object (each version, _thumb, _img/, _bim/) before the row', async () => {
+  it('forgets the document before its row goes', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockResolvedValue({ ok: true })
     const order: string[] = []
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockImplementationOnce(async () => {
-      order.push('objects')
-      return { versionsLeft: 0 }
+    vi.mocked(forgetDocumentOrKeepRow).mockImplementationOnce(async () => {
+      order.push('forget')
     })
     vi.mocked(deleteShelfDocumentRow).mockImplementationOnce(async () => {
       order.push('row')
@@ -1606,15 +1606,13 @@ describe('deleteDocument', () => {
 
     await deleteDocument(session, 'doc-1', new Request('http://x'))
 
-    expect(eraseDocumentObjectsOrKeepRow).toHaveBeenCalledWith(projectDoc, 'org-1')
-    expect(order).toEqual(['objects', 'row'])
+    expect(order).toEqual(['forget', 'row'])
   })
 
-  it('keeps the row, and audits nothing, when the objects could not be erased', async () => {
+  it('keeps the row, and audits nothing, when the file service did not confirm', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockResolvedValue({ ok: true })
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
+    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
 
     await expect(deleteDocument(session, 'doc-1', new Request('http://x'))).rejects.toBeInstanceOf(
       UpstreamError
@@ -1623,71 +1621,33 @@ describe('deleteDocument', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('still deletes the row + audits when the best-effort chunk purge fails', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockRejectedValue(new Error('backend down'))
-
-    await deleteDocument(session, 'doc-1', new Request('http://x'))
-
-    expect(deleteShelfDocumentRow).toHaveBeenCalledWith('doc-1', 'org-1', { kind: 'project', projectId: 'proj-1' })
-    expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'document.deleted' })
-    )
-  })
-
-  it('purges the chunks again once the row is gone', async () => {
+  it('drops what the agent backend learned only once the row is gone, and deletes whether or not it answers', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
     const order: string[] = []
-    mockFetch.mockImplementation(async (url: unknown, init?: RequestInit) => {
-      if (String(url).endsWith('/documents') && init?.method === 'DELETE') order.push('purge')
-      return { ok: true }
-    })
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockImplementationOnce(async () => {
-      order.push('objects')
-      return { versionsLeft: 0 }
-    })
     vi.mocked(deleteShelfDocumentRow).mockImplementationOnce(async () => {
       order.push('row')
     })
+    vi.mocked(forgetLearnedFacts).mockImplementationOnce(async () => {
+      order.push('facts')
+      return false
+    })
 
     await deleteDocument(session, 'doc-1', new Request('http://x'))
 
-    expect(order).toEqual(['purge', 'objects', 'row', 'purge'])
+    expect(forgetLearnedFacts).toHaveBeenCalledWith(projectDoc)
+    expect(order).toEqual(['row', 'facts'])
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.deleted' }))
   })
 
-  it('audits and answers normally when only the purge after the row fails', async () => {
+  it('keeps what the agent backend learned of a document whose row it kept', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockResolvedValueOnce({ ok: true }).mockRejectedValueOnce(new Error('backend down'))
+    vi.mocked(forgetDocumentOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
 
-    await deleteDocument(session, 'doc-1', new Request('http://x'))
+    await expect(deleteDocument(session, 'doc-1', new Request('http://x'))).rejects.toBeInstanceOf(UpstreamError)
 
-    expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'document.deleted',
-        filedIn: { projectId: projectDoc.projectId, folderId: projectDoc.folderId },
-        metadata: expect.objectContaining({ chunksPurged: true }),
-      })
-    )
-  })
-
-  it('does not purge after a row it kept', async () => {
-    vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    mockFetch.mockClear()
-    mockFetch.mockResolvedValue({ ok: true })
-    vi.mocked(eraseDocumentObjectsOrKeepRow).mockRejectedValueOnce(new UpstreamError('nope'))
-
-    await expect(deleteDocument(session, 'doc-1', new Request('http://x'))).rejects.toBeInstanceOf(
-      UpstreamError
-    )
-    const purges = mockFetch.mock.calls.filter(
-      ([url, init]) =>
-        String(url).endsWith('/documents') && (init as RequestInit)?.method === 'DELETE'
-    )
-    expect(purges).toHaveLength(1)
+    expect(forgetLearnedFacts).not.toHaveBeenCalled()
   })
 })
 
@@ -1700,22 +1660,16 @@ describe('renameDocument', () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
   })
 
-  it('stores the trimmed name and mirrors it to the backend metadata row', async () => {
+  it('stores the trimmed name and declares the document again', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
+    mockFetch.mockClear()
 
     const result = await renameDocument(session, 'doc-1', '  Einreichplan.pdf  ', request())
 
     expect(result).toEqual({ id: 'doc-1', filename: 'plan.pdf', displayName: 'Einreichplan.pdf' })
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', 'Einreichplan.pdf', expect.any(String))
-
-    const [url, init] = mockFetch.mock.calls.at(-1) ?? []
-    expect(String(url)).toBe(
-      'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/display-title'
-    )
-    expect((init as RequestInit)?.method).toBe('PATCH')
-    expect(JSON.parse(String((init as RequestInit)?.body))).toEqual({
-      display_title: 'Einreichplan.pdf',
-    })
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 
   it('never touches the file name — the join key to the object and the chunks', async () => {
@@ -1748,12 +1702,10 @@ describe('renameDocument', () => {
     await renameDocument(session, 'doc-1', null, request())
 
     expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith('org-1', expect.anything(), 'doc-1', null, expect.any(String))
-    expect(JSON.parse(String((mockFetch.mock.calls.at(-1) ?? [])[1]?.body))).toEqual({
-      display_title: null,
-    })
+    expect(declareDocuments).toHaveBeenCalledWith('org-1', ['doc-1'])
   })
 
-  it('refuses a name another document in the same folder holds (409 name_conflict), and tells the backend nothing', async () => {
+  it('refuses a name another document in the same folder holds (409 name_conflict), and declares nothing', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue({ ...projectDoc, folderId: 'folder-plans' })
     vi.mocked(setDocumentDisplayNameInFolder).mockResolvedValueOnce(
       makeLiveDocumentMatch({ id: 'doc-other', filename: 'Einreichplan.pdf', folderId: 'folder-plans' }),
@@ -1778,7 +1730,7 @@ describe('renameDocument', () => {
       'einreichplan.PDF',
       'einreichplan.PDF',
     ])
-    expect(mockFetch).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
@@ -1834,9 +1786,10 @@ describe('renameDocument', () => {
     expect(setDocumentDisplayNameInFolder).not.toHaveBeenCalled()
   })
 
-  it('keeps the rename when the backend mirror fails — the row is the durable one', async () => {
+  it('keeps the rename when the file service was not told: the row is the durable one', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValue(projectDoc)
-    mockFetch.mockRejectedValue(new Error('backend down'))
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('files: 503'))
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined)
 
     const result = await renameDocument(session, 'doc-1', 'Einreichplan.pdf', request())
 
@@ -1976,47 +1929,6 @@ describe('the authorship gate on the (collection, filename) join', () => {
     mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
   })
 
-  describe('deleteDocument', () => {
-    it("does not purge chunks for a machine-authored row — they are somebody else's", async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(agentDoc)
-
-      await deleteDocument(session, 'doc-agent', new Request('http://x'))
-
-      expect(documentCalls()).toHaveLength(0)
-      expect(deleteShelfDocumentRow).toHaveBeenCalledWith('doc-agent', 'org-1', { kind: 'project', projectId: 'proj-1' })
-      expect(recordAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'document.deleted' })
-      )
-    })
-
-    it('still purges chunks for the human document that owns the same filename', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-
-      await deleteDocument(session, 'doc-1', new Request('http://x'))
-
-      const [url, init] = documentCalls()[0] ?? []
-      expect(String(url)).toBe('http://backend:8000/v1/collections/proj_abc/documents')
-      expect((init as RequestInit)?.method).toBe('DELETE')
-      expect(JSON.parse(String((init as RequestInit)?.body))).toEqual({
-        file_ids: [collidingName],
-        documents: [{ id: 'doc-1', file_name: collidingName }],
-        permanent: true,
-      })
-    })
-
-    it('purges permanently, both times: a deleted document keeps no Fassung link for a later upload of its name', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-
-      await deleteDocument(session, 'doc-1', new Request('http://x'))
-
-      const deletes = documentCalls().filter(([, init]) => (init as RequestInit)?.method === 'DELETE')
-      expect(deletes).toHaveLength(2)
-      for (const [, init] of deletes) {
-        expect(JSON.parse(String((init as RequestInit)?.body))).toMatchObject({ permanent: true })
-      }
-    })
-  })
-
   describe('getDocumentVisualDetails', () => {
     beforeEach(() => {
       vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
@@ -2066,13 +1978,15 @@ describe('the authorship gate on the (collection, filename) join', () => {
   })
 
   describe('updateDocumentTags', () => {
-    it('404s a machine-authored row instead of retagging the colliding document', async () => {
+    it('retags a machine-authored row by its own id, never the document that shares its filename', async () => {
       vi.mocked(findDocumentInOrg).mockResolvedValue(agentDoc)
+      mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ tags: ['Gutachten'] }) })
 
-      await expect(updateDocumentTags(session, 'doc-agent', ['Gutachten'])).rejects.toBeInstanceOf(
-        NotFoundError
-      )
-      expect(documentCalls()).toHaveLength(0)
+      await updateDocumentTags(session, 'doc-agent', ['Gutachten'])
+
+      expect(documentCalls().map(([url]) => String(url))).toEqual([
+        'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-agent/tags',
+      ])
     })
 
     it('still retags the human document with the same filename', async () => {
@@ -2154,33 +2068,6 @@ describe('the authorship gate on the (collection, filename) join', () => {
         BadRequestError
       )
       expect(documentCalls()).toHaveLength(0)
-    })
-  })
-
-  describe('renameDocument', () => {
-    it('renames a machine-authored row without retitling the colliding document', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(agentDoc)
-
-      await renameDocument(session, 'doc-agent', 'Projektbericht.pdf', new Request('http://x'))
-
-      expect(setDocumentDisplayNameInFolder).toHaveBeenCalledWith(
-        'org-1',
-        expect.anything(),
-        'doc-agent',
-        'Projektbericht.pdf',
-        'Projektbericht.pdf'
-      )
-      expect(documentCalls()).toHaveLength(0)
-    })
-
-    it('still mirrors the rename for the human document with the same filename', async () => {
-      vi.mocked(findDocumentInOrg).mockResolvedValue(humanDoc)
-
-      await renameDocument(session, 'doc-1', 'Einreichplan.pdf', new Request('http://x'))
-
-      expect(String(documentCalls()[0]?.[0])).toBe(
-        'http://backend:8000/v1/collections/proj_abc/documents/by-id/doc-1/display-title'
-      )
     })
   })
 

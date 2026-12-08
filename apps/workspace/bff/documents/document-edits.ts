@@ -12,7 +12,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentShelf } from './shelf'
 import { publishShelfChanged } from './shelf-live'
-import { collectionFileRef, collectionFileUrl, purgeIngestedChunks } from './collection-file-ref'
 import {
   deleteShelfDocumentRow,
   findFreeDocumentName,
@@ -24,9 +23,14 @@ import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
 import { findDocumentForSession, getAccessibleDocument } from './access'
-import { eraseDocumentObjectsOrKeepRow } from './object-cleanup'
+import { forgetDocumentOrKeepRow, forgetLearnedFacts } from './forget'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { refreshSearchRows } from '@/lib/search/refresh-rows'
-import { BACKEND_FETCH_TIMEOUT_MS } from './ingest-dispatch'
+
+const BACKEND_FETCH_TIMEOUT_MS = 10_000
+
+const tagsUrl = (doc: Pick<Document, 'id' | 'collectionName'>): string =>
+  `${getBackendUrl()}/v1/collections/${encodeURIComponent(doc.collectionName)}/documents/by-id/${encodeURIComponent(doc.id)}/tags`
 
 export async function updateDocumentTags(
   session: AuthorizedSession,
@@ -46,12 +50,9 @@ export async function updateDocumentTags(
     throw new BadRequestError(`Topics must be at most ${MAX_TOPICS} keywords of 1 to ${MAX_TOPIC_LENGTH} characters`)
   }
 
-  const ref = collectionFileRef(doc)
-  if (!ref) throw new NotFoundError()
-
   let res: Response
   try {
-    res = await fetch(collectionFileUrl(getBackendUrl(), ref, '/tags'), {
+    res = await fetch(tagsUrl(doc), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(topics === undefined ? { tags } : { tags, topics }),
@@ -102,19 +103,7 @@ export async function renameDocument(
   if (holder) await refuseNameTaken(session, doc, place, holder, shownName)
   publishShelfChanged(session.organizationId, documentShelf(doc))
 
-  const mirrorRef = collectionFileRef(doc)
-  if (mirrorRef) {
-    try {
-      await fetch(collectionFileUrl(getBackendUrl(), mirrorRef, '/display-title'), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ display_title: displayName }),
-        signal: AbortSignal.timeout(BACKEND_FETCH_TIMEOUT_MS),
-      })
-    } catch {
-      // next rename or the next re-ingestion.
-    }
-  }
+  await declareOrLeaveToReconcile(session.organizationId, [documentId], 'rename')
 
   if (doc.scope === 'personal') {
     await recordAuditEvent({
@@ -163,16 +152,11 @@ async function refuseNameTaken(
   throw new RenameConflictError(nameConflictWith(holder, name, doc.folderId, suggestedName))
 }
 
-export async function eraseShelfDocument(doc: Document, organizationId: string): Promise<boolean | null> {
+export async function eraseShelfDocument(doc: Document, organizationId: string): Promise<void> {
   const shelf = documentShelf(doc)
   if (!shelf) throw new NotFoundError()
-  const purgeRef = collectionFileRef(doc)
-  const chunksPurged = purgeRef
-    ? // Permanent: the document is gone, and its Fassung links with it (ADR-0099).
-      await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-    : null
 
-  await eraseDocumentObjectsOrKeepRow(doc, organizationId)
+  await forgetDocumentOrKeepRow(doc.id, organizationId)
 
   await Promise.all([
     purgeResourceCollaboration('document', doc.id).catch(() => undefined),
@@ -184,9 +168,7 @@ export async function eraseShelfDocument(doc: Document, organizationId: string):
   await deleteShelfDocumentRow(doc.id, organizationId, shelf)
   publishShelfChanged(organizationId, shelf)
 
-  if (purgeRef) await purgeIngestedChunks(getBackendUrl(), purgeRef, BACKEND_FETCH_TIMEOUT_MS, { permanent: true })
-
-  return chunksPurged
+  await forgetLearnedFacts(doc)
 }
 
 export async function deleteDocument(
@@ -210,7 +192,7 @@ export async function deleteDocument(
   await requireFolderWrite(session, doc.projectId, [doc.folderId])
   await assertNoActiveHold(session.organizationId, 'document', documentId)
 
-  const chunksPurged = await eraseShelfDocument(doc, session.organizationId)
+  await eraseShelfDocument(doc, session.organizationId)
 
   await recordAuditEvent({
     organizationId: session.organizationId,
@@ -222,7 +204,6 @@ export async function deleteDocument(
       projectId: doc.projectId,
       filename: doc.filename.slice(0, 200),
       collectionName: doc.collectionName,
-      chunksPurged,
     },
     request,
   })

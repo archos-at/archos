@@ -1391,8 +1391,8 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    from the document's own row, so the backend never names an object key. Fail
    open at every step: a presign or upload failure keeps the caption and stops
    storing for that file; an unknown index points the model back at the page
-   render. The `_img/` prefix is swept with the document by
-   `deleteDerivedObjects` (`lib/documents/object-cleanup.ts`). One turn may
+   render. The pictures go with the document's file when the file
+   service forgets it (`lib/documents/forget.ts`). One turn may
    call the tool at most `MAX_IMAGE_VIEWS_PER_TURN` times (6,
    `common/image_view_budget.py`, a per-turn ContextVar bound beside the card
    registry in `core/conversation_register.py`); past that it answers with a
@@ -1421,7 +1421,7 @@ All five changes are covered by tests under `tests/knowledge_layer_tests/`
 `src/app/api/internal/document-file/route.spec.ts`,
 `src/app/api/internal/document-image-upload-url/route.spec.ts`,
 `src/lib/documents/image-derivatives.spec.ts` and
-`src/lib/documents/object-cleanup.spec.ts`.
+`src/lib/documents/forget.spec.ts`.
 Design rationale and rejected alternatives (native reranker API, embedding
 re-index, regex term extraction, presign-based reads): **ADR-0039**.
 

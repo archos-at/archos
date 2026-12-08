@@ -306,8 +306,8 @@ the archive's (an Outlook folder, one mail's) is a passing failure: the next
 slice makes the folder again and files the mail into it.
 
 The archive is staged under the project's prefix, so deleting the project
-mid-import erases it with the project, and the purge aborts an upload still open
-there (`purger/storage.js`, `abortMultipartUploads`). The stage is
+mid-import erases it with the project once the stage is a file in the
+project's home, which the purge forgets (`purger/files.js`). The stage is
 `org/<org>/project/<project>/mail-imports/<import id>/archive`, and
 `mail-imports` is a reserved key segment (`RESERVED_DERIVED_SEGMENTS` in
 `lib/s3.ts`): a person's folder of that name is stored as `_mail-imports`, so

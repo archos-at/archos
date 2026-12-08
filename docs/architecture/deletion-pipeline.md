@@ -90,7 +90,7 @@ Grace periods are config values; the architecture is identical at 0. All grace p
 
 ### Purger service
 
-New docker-compose service `purger`: **same image as the frontend, different command** (`node purger/index.js`). *(Revised from the original `agent_host`-image idea during implementation planning: `app` Postgres is owned by the frontend — single-writer rule — so the purger is plain-JS in `apps/workspace/purger/`, and the Python backend instead exposes one internal maintenance endpoint for its stores.)* No new codebase, no inbound ports. It holds all credentials (`app` DB, jobs DB, checkpoints DB, SeaweedFS, the vector store's API, WorkOS API key) — acceptable as a privileged internal service. "Spawn on demand" was rejected: it requires docker-socket access from an app container (root-equivalent, fails enterprise security review). A sleeping poll loop costs ~zero.
+New docker-compose service `purger`: **same image as the frontend, different command** (`node purger/index.js`). *(Revised from the original `agent_host`-image idea during implementation planning: `app` Postgres is owned by the frontend — single-writer rule — so the purger is plain-JS in `apps/workspace/purger/`, and the Python backend instead exposes one internal maintenance endpoint for its stores.)* No new codebase, no inbound ports. It holds all credentials (`app` DB, jobs DB, checkpoints DB, the internal token of the file service, the vector store's API, WorkOS API key) — acceptable as a privileged internal service. "Spawn on demand" was rejected: it requires docker-socket access from an app container (root-equivalent, fails enterprise security review). A sleeping poll loop costs ~zero.
 
 Loop, every 60s:
 
@@ -126,36 +126,19 @@ The purger is plain JavaScript with no build step and cannot import the declarat
 
 ### Purge step lists
 
-**Document** (`documents` row still present; pointers from row):
-1. Delete SeaweedFS object at `storage_key`
-2. Delete the file's vector chunks (existing backend `DELETE /v1/collections/{collection}/documents`)
-3. Delete `document_metadata` row (`jobs`) for (collection, filename)
-4. Delete `documents` row
+**Document** (`documents` row still present; `eraseShelfDocument` in `bff/documents/document-edits.ts`):
+1. Forget the document in the file service (`forgetDocumentOrKeepRow`, `bff/documents/forget.ts`): `files.forgetDocument`, which takes its passages out of search, then `files.forgetFile` for every file id only this document's rows name (its current file and each version's). The service erases the bytes and everything it derived from them (rendition, pictures, page text).
+2. If the service did not confirm any of these, stop: the row stays, the request answers 502 and a repeat finishes the job (forgetting twice is a no-op).
+3. Delete the collaboration rows and assignments, then the `documents` row.
+4. Ask the agent backend to drop what it learned from the document (`forgetLearnedFacts`: `DELETE /v1/collections/{collection}/documents`, `permanent: true`), so its `document_metadata` row and its Fassung links go too (ADR-0099). The file service tells nobody about a forgotten document, so this call is the only thing that removes them. Best effort: a failure is logged and the delete has still happened.
 
 A re-upload under the same name into the same folder (a new version of the
-same document) is not a deletion and takes none of these steps. The ingestor retires the previous version's chunks, by the ids it
-collected before reading the file, only after the new version has indexed, and
-keeps the `document_metadata` row with the Dokumentart, title and folder a
-person set on it. A re-upload that fails to index leaves the previous version in
-place and takes back out any of its own chunks that were already inserted; one
-the upload screen quarantines takes the previous version's chunks out at once,
-since the quarantine holds the whole document until a reviewer acts (ADR-0086); two
-re-uploads of one name at once are serialised, so the later one is what stays
-([document ingestion](../technical-reference/document-ingestion.md#a-re-upload-replaces-the-previous-version-once-it-has-indexed)).
+same document) is not a deletion and takes none of these steps
+([document ingestion](../technical-reference/document-ingestion.md)).
 
-A delete does not wait for an ingest of the same document. Step 2 removes the
-chunks that are there, and an ingest still running (a re-upload on another
-replica, or a dispatch that left after the upload recorded its version) inserts
-the rest afterwards. The ingestor asks `GET /api/internal/document-exists` once
-the file is indexed, and on `exists: false` takes back out exactly what it
-inserted, retires nothing and writes no `document_metadata` row. It discards on
-that definite answer only; an unreachable BFF leaves the chunks in. Because the
-row is deleted last, an ingest that asks between step 2 and step 4 still finds
-it and keeps what it inserted after step 2, so every immediate delete (project,
-Archiv, a chat attachment, and a whole chat's attachments in step 4 of the
-conversation delete below) purges the chunks once more after the row (logged,
-never surfaced; the orphaned-vector sweep is the net)
-([a document deleted while it indexed](../technical-reference/document-ingestion.md#a-document-deleted-while-it-indexed-takes-its-chunks-back-out)).
+A delete does not wait for a read of the same document. The file service owns
+the read: a document forgotten while it is being read is not indexed, and
+nothing has to be purged a second time.
 
 **Folder** (the Papierkorb, migration 0115, ADR-0088; the Bürobibliothek's since migration 0264, ADR-0195). A folder of a project, of the Bürobibliothek or, since migration 0283, of a person's own shelf (ADR-0193); a Thema of Normen & Richtlinien (a folder under „Grundlagen des Büros“) has no bin, and its delete re-files what it holds into the parent and removes the row in the request (ADR-0078). **One bin, three shelves**: every function of the bin takes a `DocumentShelf`, and what differs is one policy per shelf (`binPolicyOf`, `bff/projects/bin-shelf.ts`): who deletes, restores and purges, how a subtree is checked, how a document's holder folder is made, which collection a restored document goes back into, the audit actions. The rest of this section is the project's; the Bürobibliothek's differences follow it. Deleting a project folder takes its subfolders and their documents with it, as one bin entry: `moveFolderToBin` (`lib/projects/folder-bin.ts`) needs write on the folder and on every folder below it (a subtree holding a folder the person may not read, or may only read, is refused with one generic 403, `folder-contents-protected`, that names nothing), takes the project's bin lock, marks every folder of the subtree `deleted_at` with `bin_root_id` = the deleted folder, and inserts the queue row (`purge_after` = now + `FOLDER_PURGE_GRACE_DAYS`, default 14, at most 23) in one transaction. The documents keep their `folder_id`: a deleted folder hides itself and what is filed in it from every listing, document read and the agent's internal routes, for everyone, admins included (`folder-access-rule.ts`, the restricted-folder enforcement). In the same request each document's chunks are purged from the vector store (`purgeIngestedChunks`); when the backend does not confirm one, the bin entry is undone (its documents are read again, as on a restore) and the request answers 502, so a folder is never in the bin while its content is searchable. A request can die half way (a rollout drains a frontend in 30 s), so the transaction that bins the folder also queues a `purge_binned_chunks` job on the `bff-jobs` pool (ADR-0079), held back `BIN_PURGE_TAKEOVER_MS` (2 minutes) by `not_before`. A request that confirmed every purge records `payload.chunksPurgedAt` on the queue row and withdraws the job. When it did not get that far, the job takes over as the system, whoever deleted: it pages through the entry's documents purging their chunks, records `chunksPurgedAt` at the end, retries a refused purge with the queue's backoff, and on its last attempt undoes the delete as the request would have. It ends without touching anything once the entry is restored, claimed for a purge, or already says `chunksPurgedAt` (`lib/projects/folder-bin-jobs.ts`). An interrupted delete is therefore searchable for minutes, not for the 14 days until the purge. An ingest still running asks `document-exists`, which answers `false` for a document in a deleted folder, and takes its chunks back out. Placement never moves a document in the bin. Migration 0115's triggers refuse an insert or a move of a document or folder into a deleted folder (SQLSTATE `GFD01`, answered 404) under the same lock, so nothing lands in a folder between its check and its deletion.
 
@@ -171,7 +154,7 @@ Purge steps (`purger/purge-folder.js` → `POST /api/internal/folders/[id]/purge
 1. Re-check the legal hold (409 `legal_hold` defers the row, like a held project). It is asked once more right before step 4, the first storage erase.
 2. Find the answers that drew on the folder's documents (stored cited and read sources, by document id or collection and file name), record the folder on their conversations (`conversation_restricted_folders`), mark them `metadata.sourceDeleted`, and mark the reports the agent filed from them.
 3. When the organization's setting is „Mit dem Ordner entfernen": the derived-content removal (below), its ids merged into the row's payload (`payload.derivedRemoval`).
-4. Erase each document by the document delete's own steps (`eraseShelfDocument`: chunks, every version's objects, renditions, thumbnails and extracted images, grants and assignments, the row, the chunks once more).
+4. Erase each document by the document delete's own steps (`eraseShelfDocument`: forget the document and its files in the file service, grants and assignments, the row, then what the agent backend learned).
 5. Mark the entry's folders `purged_at`, last: they stay as permanent tombstones with their access list (ADR-0088): `access_mode` and `everyone_reads` on the row, and a folder with its own list keeps its WorkOS `folder` resource and the folder roles on it (ADR-0097).
 6. The purger erases the Langfuse traces of the conversations step 3 touched and merges the counts into the payload.
 
@@ -195,7 +178,7 @@ step after the hold check is safe to repeat:
 1. `owner` on the conversation (or the creator of one already marked deleting, so a failed erase can be retried).
 2. `assertNoActiveHold`, before anything is marked or erased.
 3. Mark the conversation `deleted_at`, which hides it and makes the session upload refuse new bytes, and in the same transaction insert a `deletion_queue` row (`entity_type = 'conversation'`, `purge_after` = now + 10 minutes, `CONVERSATION_ERASURE_RETRY_DELAY_MS`). The active-row index keeps one pending row per chat, so a repeated delete leaves the queued retry and its attempts alone.
-4. `purgeSessionDocuments` (`lib/session-documents/cleanup.ts`): for each attachment row, its chunks, its objects, then the row, then its chunks once more (logged only). A row whose erase failed is kept, and so is the conversation.
+4. `purgeSessionDocuments` (`lib/session-documents/cleanup.ts`): `files.forgetHome` for the chat's home (`chat.<conversation id>`), which forgets every file kept for the chat and every document declared on them, then the attachment rows. When the service does not confirm, every row is kept, and so is the conversation.
 5. `deleteSessionCollection`: the chat's whole `s_` collection through the backend's `DELETE /v1/collections/{name}`. This covers chunks no row names, such as attachments uploaded before session files were rows. A collection that does not exist (404), or a deployment with no knowledge layer (503), counts as erased. Any other failure keeps the conversation.
 6. Delete the votes cast on the chat (`answer_feedback`, which has no foreign key: found by the conversation id they carry or by the message id of an answer the chat holds, so before the messages cascade away) and the `conversations` row (`messages` and the remaining document rows cascade) in one transaction, so a refused row keeps its votes; then the record of restricted folders and source projects, then the collaboration rows; close the queue row (`pending` or `failed` → `purged`, never a row the purger has claimed); then the agent's drafts.
 
@@ -342,13 +325,12 @@ It used to send a collection delete through the v1 proxy alongside it, and when
 the row went first that request was refused and the collection was left behind.
 
 **Project**:
-1. Gather pointers: `collectionName`, SeaweedFS prefix `org/{orgId}/project/{projectId}/`, all conversation ids for the project, and every other distinct `documents.collection_name` of the project — the restricted folders' collections, `<collectionName>_r<12 hex>` (ADR-0087), which hold chunks the project's own collection does not
+1. Gather pointers: `collectionName`, all conversation ids for the project, the chats that hold attachments, and every other distinct `documents.collection_name` of the project — the restricted folders' collections, `<collectionName>_r<12 hex>` (ADR-0087), which hold chunks the project's own collection does not
 2. Delete the project's vector collection (existing `DELETE /v1/collections/{name}`; also clears its `document_metadata` rows), then each chat's `s_` collection and each restricted folder's collection, one backend call each with the legal hold re-checked before each; a failure aborts the purge before any row is deleted
 2b. Delete the Langfuse traces of every gathered conversation id, one chat at a time with the hold re-checked before each; a failure aborts the purge before any row is deleted. A logged no-op without Langfuse configured
 3. Delete `jobs` rows (`job_info`, `job_access`, `job_events`) for jobs referencing that collection
 4. Delete LangGraph checkpoints for all gathered conversation ids
-5. Delete all SeaweedFS objects under the prefix (paginated `ListObjectsV2` + batched `DeleteObjects` — first S3 delete code in the repo)
-   The buckets to sweep are asked of the rows, never derived (ADR-0043): `documents.storage_bucket` UNION `mail_imports.staging_bucket` for the project, plus the shared bucket, read before step 7 deletes the rows (`purger/purge-project.js`). A new table that stages objects for a project must join that UNION and get an assertion in `purge-project.spec.mjs`, or a project whose only rows are in that table never has its bucket swept. Stage under `org/<org>/project/<project>/…` and record the bucket on the row.
+5. Forget the project's home in the file service (`DELETE /v1/homes/project.<project id>`, `purger/files.js`), then the home of each chat that holds an attachment (`chat.<conversation id>`), with the legal hold re-checked before each. A home is every file kept for the project or the chat, whatever table names it, and every document declared on them; the service erases the bytes, what it derived from them and the passages. The purger lists no bucket and no prefix: whatever is stored for a project must be stored in its home (`homeOf`, `bff/files/home.ts`) to go with it. Anything but a confirmation aborts the purge before any row is deleted.
 6. Delete WorkOS FGA resource (`deleteResourceByExternalId`, `cascadeDelete: true`)
 7. Delete `conversations` rows explicitly, then the `projects` row (cascades `documents`, `project_folders`, project-scoped `project_memory`; org-scoped memory untouched)
 

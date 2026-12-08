@@ -55,6 +55,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf':
+    'Which files only the document being deleted names, held or not, so the file service forgets exactly those. File ids only, to the service, never to a person.',
   'lib/storage/repository.ts#countDocumentsByOrganization': 'How many documents each organization keeps, for the platform view and the hourly alert. A number per organization.',
   'lib/storage/repository.ts#countDocumentsByScope': 'How many documents an organization keeps on each shelf, beside the bytes the file service counts. Numbers only.',
 
@@ -128,6 +130,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The fork, the status read and the filing paths, each after reading the document (or writing it a moment ago).',
   'lib/documents/version-repository/lookup.ts#listDocumentVersionSummaries|documentVersions':
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
+  'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
+    'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersionObjects|documentVersions':
     "Erasing a document's objects, after the delete authorized the document.",
   'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
