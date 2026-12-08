@@ -90,6 +90,7 @@ env:
   S3_ENDPOINT: SeaweedFS in the cluster
   SEAWEED_ENDPOINT: SeaweedFS in the cluster
   FILES_S3_ENDPOINT: SeaweedFS in the cluster, for the file service
+  FILES_S3_PUBLIC_ENDPOINT: the browser's address of our own SeaweedFS, which the file service signs links for
   FILES_S3_ACCESS_KEY: the file service's identity on SeaweedFS
   FILES_S3_SECRET_KEY: the file service's key on SeaweedFS
   SEAWEED_PUBLIC_ENDPOINT: the browser's address of our own SeaweedFS (presigned downloads)

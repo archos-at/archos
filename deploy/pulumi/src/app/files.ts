@@ -8,7 +8,7 @@ import { commonLabels } from "../platform/namespaces";
 import { type RolloutProfile, gracefulShutdown, secretChecksumAnnotations, surgeRollout } from "../platform/rollout";
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { hardenedContainerSecurityContext } from "../platform/security";
-import { type AppSecrets, type AppWiring, SECRET_NAME, backendQdrantEnv, langfuseApiEnv, sref, srefAs } from "./config";
+import { type AppSecrets, type AppWiring, BACKEND_URL, SECRET_NAME, backendQdrantEnv, langfuseApiEnv, sref, srefAs } from "./config";
 import { openrouterKeyEnv } from "./model-keys";
 import { posthogDeploymentEnv } from "./posthog-env";
 import { API_TIER, CHAT_TIER } from "./tier-names";
@@ -48,6 +48,10 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     { name: "FILES_S3_BUCKET", value: cfg.seaweedfs.bucket },
     { name: "FILES_S3_ACCESS_KEY", value: cfg.seaweedfs.accessKey },
     srefAs("FILES_S3_SECRET_KEY", "SEAWEED_SECRET_KEY"),
+    { name: "FILES_S3_PUBLIC_ENDPOINT", value: w.seaweedPublicEndpoint },
+    { name: "FRONTEND_INTERNAL_URL", value: `http://frontend:${PORT.frontend}` },
+    { name: "BACKEND_URL", value: BACKEND_URL },
+    ...(w.gotenbergUrl ? [{ name: "GOTENBERG_URL", value: w.gotenbergUrl }] : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
     ...backendQdrantEnv(w),

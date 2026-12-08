@@ -2167,9 +2167,9 @@ emitted somewhere it can read; see §10.
   tightening it is the one item that needs a live-cluster validation pass first.
   The exception is `gotenberg` (`gotenberg-frontend-only`): it parses untrusted
   office files that can link external URLs, needs no network of its own, and so
-  gets ingress from the frontend and the `bff-jobs` pool alone (the pool is the
-  same BFF running the background conversions) and no egress at all, DNS
-  included.
+  gets ingress from the frontend, the `bff-jobs` pool (the same BFF running the
+  background conversions) and, where `filesEnabled`, the file service alone,
+  and no egress at all, DNS included.
   With `networkPolicies` off that policy is gone; Gotenberg's
   `--libreoffice-deny-private-ips` and `--libreoffice-deny-public-ips` flags
   still refuse every URL LibreOffice would fetch.

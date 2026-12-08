@@ -1090,6 +1090,10 @@ services:
       FILES_S3_BUCKET: *documents-bucket
       FILES_S3_ACCESS_KEY: ${SEAWEED_ACCESS_KEY:-seaweedadmin}
       FILES_S3_SECRET_KEY: ${SEAWEED_SECRET_KEY:?set it in deploy/.env — see the SeaweedFS section of deploy/.env.example}
+      FILES_S3_PUBLIC_ENDPOINT: ${SEAWEED_PUBLIC_ENDPOINT:-http://localhost:8333}
+      FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
+      BACKEND_URL: ${BACKEND_URL:-http://api:8000}
+      GOTENBERG_URL: ${GOTENBERG_URL-http://gotenberg:3000}
       QDRANT_URL: *qdrant-url
       QDRANT_GRPC_URL: http://qdrant:6334
       QDRANT_API_KEY: *qdrant-api-key
