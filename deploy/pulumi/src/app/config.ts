@@ -12,6 +12,7 @@ import { posthogDeploymentEnv, posthogEnv } from "./posthog-env";
 import { hatchetEnv } from "./hatchet-env";
 import { publicSourceFetcherEnv } from "./public-source-fetcher";
 import { codeRunnerEnv } from "./code-runner";
+import { filesUrlEnv } from "./files-address";
 import { openrouterKeyEnv, openrouterSecretValues } from "./model-keys";
 import type { ModelWorkload } from "../config/app-services";
 import { heavyFileBytesEnv } from "../config/workers";
@@ -212,12 +213,18 @@ export function backendQdrantEnv(w: AppWiring): EnvVar[] {
 const CHAT_ONLY_ENV = new Set(["CHAT_DRAIN_SECONDS", "CHAT_AFFINITY", "CONVERSATION_BUS"]);
 
 export function chatEnv(w: AppWiring): EnvVar[] {
-  return [...backendEnv(w), ...codeRunnerEnv(w.codeRunnerUrl), { name: "PROCESS_ROLE", value: "chat" }];
+  return [
+    ...backendEnv(w),
+    ...codeRunnerEnv(w.codeRunnerUrl),
+    ...filesUrlEnv(w.cfg),
+    { name: "PROCESS_ROLE", value: "chat" },
+  ];
 }
 
 export function apiEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "backend-api").filter((e) => !(typeof e.name === "string" && CHAT_ONLY_ENV.has(e.name))),
+    ...filesUrlEnv(w.cfg),
     { name: "PROCESS_ROLE", value: "api" },
   ];
 }
@@ -226,6 +233,7 @@ export function workerEnv(w: AppWiring): EnvVar[] {
   return [
     ...backendEnv(w, "grid-agent-worker", "research"),
     ...codeRunnerEnv(w.codeRunnerUrl),
+    ...filesUrlEnv(w.cfg),
     { name: "PROCESS_ROLE", value: "worker" },
     { name: "RESEARCH_WORKERS", value: String(w.cfg.agentWorker.concurrency) },
   ];

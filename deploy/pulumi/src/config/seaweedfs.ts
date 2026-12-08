@@ -180,7 +180,7 @@ export function loadSeaweedfs(cfg: pulumi.Config): SeaweedfsConfig {
           `grid-oib:seaweedfsTenantBucketPrefix "${seaweedTenantPrefix}" is a prefix of the platform ` +
             `bucket "${bucket}". Tenant grants are wildcard-scoped (\`Read:${seaweedTenantPrefix}*\`) and ` +
             "match by string prefix, so this would hand that bucket to every identity holding a " +
-            "tenant scope — including the read-only agent credential.",
+            "tenant scope.",
         );
       }
     }

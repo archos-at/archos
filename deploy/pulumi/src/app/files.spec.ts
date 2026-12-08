@@ -39,6 +39,7 @@ type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name
 
 describe("files", () => {
   let env: EnvVar[] = [];
+  let callerEnv: Record<string, EnvVar[]> = {};
   let secretName = "";
 
   beforeAll(async () => {
@@ -50,7 +51,7 @@ describe("files", () => {
     const { loadConfig } = await import("../config");
     const { installFiles } = await import("./files");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { SECRET_NAME } = await import("./config");
+    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, ingestWorkerEnv } = await import("./config");
     secretName = SECRET_NAME;
     const cfg = loadConfig();
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -67,6 +68,14 @@ describe("files", () => {
     };
     const secret = new k8s.core.v1.Secret("app", { metadata: { name: SECRET_NAME } }, { provider });
     const files = installFiles(wiring, cfg, { secret, checksum: pulumi.output("abc") }, []);
+    const off = { ...wiring, cfg: { ...cfg, files: { ...cfg.files, enabled: false } } };
+    callerEnv = {
+      chat: chatEnv(wiring) as EnvVar[],
+      api: apiEnv(wiring) as EnvVar[],
+      worker: workerEnv(wiring) as EnvVar[],
+      ingest: ingestWorkerEnv(wiring, "/tmp/alive") as EnvVar[],
+      chatOff: chatEnv(off) as EnvVar[],
+    };
     installNetworkPolicies(cfg, provider, "grid");
     await new Promise((done) => files.service.id.apply(done));
     await new Promise((done) => files.pdb.id.apply(done));
@@ -219,6 +228,17 @@ describe("files", () => {
     const intra = await resolve(find(NETPOL, "allow-same-namespace").inputs.spec);
     expect(intra.podSelector.matchExpressions[0].values).toContain("files");
     expect(RESOURCES.filter((r) => r.type === ROUTE)).toEqual([]);
+  });
+
+  it("hands its address to every Python process that answers, and to none where it is off", async () => {
+    const address = (tier: string) => callerEnv[tier].find((e) => e.name === "FILES_URL")?.value;
+    const svc = await resolve(find(SERVICE, "files").inputs.spec);
+
+    for (const tier of ["chat", "api", "worker"]) {
+      expect(address(tier), tier).toBe(`http://files:${svc.ports[0].port}`);
+    }
+    expect(address("ingest")).toBeUndefined();
+    expect(address("chatOff")).toBeUndefined();
   });
 
   it("may reach the vector store, which admits named callers only", async () => {

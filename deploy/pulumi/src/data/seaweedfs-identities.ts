@@ -52,12 +52,9 @@ export function s3IdentityCatalog({
     },
     {
       name: "grid-backend-read",
-      actions: [
-        ...platformBuckets
-          .filter((bucket) => bucket === documentsBucket)
-          .map((bucket) => `Read:${bucket}`),
-        ...tenantScope("Read"),
-      ],
+      actions: platformBuckets
+        .filter((bucket) => bucket === documentsBucket)
+        .map((bucket) => `Read:${bucket}`),
     },
   ];
 

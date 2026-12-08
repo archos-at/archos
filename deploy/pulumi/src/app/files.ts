@@ -11,13 +11,13 @@ import { hardenedContainerSecurityContext } from "../platform/security";
 import { type AppSecrets, type AppWiring, SECRET_NAME, backendQdrantEnv, langfuseApiEnv, sref, srefAs } from "./config";
 import { openrouterKeyEnv } from "./model-keys";
 import { posthogDeploymentEnv } from "./posthog-env";
+import { FILES_ADDRESS, filesUrl } from "./files-address";
 import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
 
 export const FILES = {
-  name: "files",
-  port: 8700,
+  ...FILES_ADDRESS,
   uid: 65532,
   callers: ["frontend", "bff-jobs", CHAT_TIER, API_TIER, "agent-worker"] as const,
   leaseSeconds: 30,
@@ -33,10 +33,6 @@ export const FILES_ROLLOUT: RolloutProfile = {
   terminationGracePeriodSeconds: FILES.leaseSeconds + 30,
   endpointDrainSeconds: 5,
 };
-
-export function filesUrl(): string {
-  return `http://${FILES.name}:${FILES.port}`;
-}
 
 export function filesEnv(w: AppWiring): EnvVar[] {
   const { cfg } = w;
