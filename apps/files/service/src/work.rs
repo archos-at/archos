@@ -162,9 +162,11 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     let mut first = None;
     if asks && !document.shows_this_file() {
         let passages = cut(document, Arc::clone(&read), &[]).await?;
-        let vectors = indexed(document, hands, &passages, None).await?;
-        hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
-        first = Some((passages, vectors));
+        if !passages.is_empty() {
+            let vectors = indexed(document, hands, &passages, None).await?;
+            hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
+            first = Some((passages, vectors));
+        }
     }
 
     let mut earlier = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;

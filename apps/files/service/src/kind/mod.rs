@@ -45,6 +45,8 @@ const FORM_MEDIA: [&str; 11] = [
     "application/vnd.oasis.opendocument.spreadsheet",
     "image/vnd.dxf",
 ];
+const IMAGE_ENDINGS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const IMAGE_MEDIA: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
 const ZIP: &[u8] = b"PK\x03\x04";
 const OLE: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
 
@@ -71,15 +73,20 @@ pub fn of(media: &str, name: &str, bytes: &[u8]) -> Option<Kind> {
         return Some(Kind::Image);
     }
     let packed = bytes.starts_with(ZIP);
-    if packed && named(&SHEET_ENDINGS, &SHEET_MEDIA) {
+    if named(&SHEET_ENDINGS, &SHEET_MEDIA) {
         return Some(Kind::Sheet);
     }
-    if packed && named(&SLIDE_ENDINGS, &SLIDE_MEDIA) {
-        return Some(Kind::Form { notes: true });
+    if named(&SLIDE_ENDINGS, &SLIDE_MEDIA) {
+        return Some(Kind::Form { notes: packed });
     }
-    let drawing = ending == "dxf" || media == "image/vnd.dxf";
-    if named(&FORM_ENDINGS, &FORM_MEDIA) && (packed || bytes.starts_with(OLE) || bytes.starts_with(b"{\\rtf") || drawing) {
+    if named(&FORM_ENDINGS, &FORM_MEDIA) {
         return Some(Kind::Form { notes: false });
+    }
+    if named(&["pdf"], &["application/pdf"]) {
+        return Some(Kind::Pdf);
+    }
+    if named(&IMAGE_ENDINGS, &IMAGE_MEDIA) {
+        return Some(Kind::Image);
     }
     (!packed && !bytes.starts_with(OLE) && named(&TEXT_ENDINGS, &TEXT_MEDIA)).then_some(Kind::Text)
 }
@@ -158,9 +165,16 @@ mod tests {
         assert_eq!(of("", "Alt.xls", OLE), Some(Kind::Form { notes: false }));
         assert_eq!(of("", "Lageplan.dxf", b"  0\nSECTION\n"), Some(Kind::Form { notes: false }));
         assert_eq!(of("", "Brief.rtf", b"{\\rtf1"), Some(Kind::Form { notes: false }));
-        assert_eq!(of("", "Bericht.docx", b"plain words"), None);
-        assert_eq!(of("", "Bericht.odt", b"plain words"), None);
-        assert_eq!(of(XLSX, "Kosten.xlsx", b"plain words"), None);
+        assert_eq!(of("", "Vortrag.ppt", OLE), Some(Kind::Form { notes: false }));
+    }
+
+    #[test]
+    fn a_file_named_as_a_kind_is_read_as_that_kind_even_when_its_bytes_are_broken() {
+        assert_eq!(of("", "Bericht.docx", b"plain words"), Some(Kind::Form { notes: false }));
+        assert_eq!(of(XLSX, "Kosten", b"plain words"), Some(Kind::Sheet));
+        assert_eq!(of("application/pdf", "kaputt", b"not a pdf at all"), Some(Kind::Pdf));
+        assert_eq!(of("image/webp", "Foto", b"not a picture"), Some(Kind::Image));
+        assert_eq!(of("", "Foto.JPG", b"not a picture"), Some(Kind::Image));
     }
 
     #[test]
