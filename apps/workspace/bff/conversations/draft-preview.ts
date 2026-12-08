@@ -64,10 +64,13 @@ export async function readDraftFacts(
   }
 }
 
+const filedAtSchema = { filed_at_version: z.number().int().nonnegative().optional() }
+
 const textDraftSchema = z.object({
   path: z.string(),
   content: z.string(),
   version: z.number().int().nonnegative(),
+  ...filedAtSchema,
 })
 
 const binaryDraftSchema = z.object({
@@ -75,11 +78,20 @@ const binaryDraftSchema = z.object({
   encoding: z.literal('base64'),
   bytes: z.number().int().nonnegative(),
   version: z.number().int().nonnegative(),
+  ...filedAtSchema,
 })
 
+interface DraftPreviewFacts {
+  path: string
+  version: number
+  bytes: number
+  mediaType: string
+  filedAtVersion: number | null
+}
+
 export type ConversationDraftPreview =
-  | { path: string; encoding: 'utf-8'; content: string; version: number; bytes: number; mediaType: string }
-  | { path: string; encoding: 'base64'; version: number; bytes: number; mediaType: string; content?: string }
+  | (DraftPreviewFacts & { encoding: 'utf-8'; content: string })
+  | (DraftPreviewFacts & { encoding: 'base64'; content?: string })
 
 export async function readConversationDraft(
   session: AuthorizedSession,
@@ -92,9 +104,16 @@ export async function readConversationDraft(
 
   const binary = binaryDraftSchema.safeParse(body)
   if (binary.success) {
-    const { path: shownPath, bytes, version } = binary.data
+    const { path: shownPath, bytes, version, filed_at_version: filedAt } = binary.data
     const type = draftFileType(shownPath)
-    const shown = { path: shownPath, encoding: 'base64' as const, bytes, version, mediaType: type.contentType }
+    const shown = {
+      path: shownPath,
+      encoding: 'base64' as const,
+      bytes,
+      version,
+      mediaType: type.contentType,
+      filedAtVersion: filedAt ?? null,
+    }
     if (type.preview !== 'html') return shown
     const draft = await readConversationDraftBytes(session, conversationId, path)
     return { ...shown, content: decodeTextBytes(draft.bytes).text }
@@ -108,5 +127,6 @@ export async function readConversationDraft(
     version: text.data.version,
     bytes: Buffer.byteLength(text.data.content, 'utf8'),
     mediaType: draftFileType(text.data.path).contentType,
+    filedAtVersion: text.data.filed_at_version ?? null,
   }
 }

@@ -10,6 +10,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { useCardDecision } from './use-card-decision'
 import { DraftFileError, fileConversationDraft, type DraftDestination } from '../lib/document-draft-filing'
+import { fetchConversationDraft } from '../lib/document-draft-preview'
 
 export type DraftFileOutcome = 'filed' | 'conflict' | 'failed'
 
@@ -118,6 +119,7 @@ export function useDraftFiling({
   const [error, setError] = useState<string | null>(null)
   const [isFiling, setIsFiling] = useState(false)
   const [filedDoc, setFiledDoc] = useState<FiledDoc | null>(null)
+  const [liveFiledVersion, setLiveFiledVersion] = useState<number | null>(null)
   const [projectChange, setProjectChange] = useState<ProjectChange | null>(null)
   const destination = useRef<DraftDestination | undefined>(undefined)
   const [restoreFailed, setRestoreFailed] = useState(false)
@@ -128,7 +130,11 @@ export function useDraftFiling({
 
   const filed = Boolean(documentId && versionId && versionState)
   const shownDocumentId = filedDoc?.documentId ?? documentId ?? null
-  const filedAtVersion = filedDoc?.draftVersion ?? filedDraftVersion ?? null
+  const filedAtVersion = filedDoc?.draftVersion ?? liveFiledVersion ?? filedDraftVersion ?? null
+  const storedCardChanged =
+    filed && version !== undefined && filedDraftVersion !== null && filedDraftVersion !== undefined
+      ? version > filedDraftVersion
+      : false
   const shownFiled = filed || filedDoc !== null
   const personal = !projectId
   const href = !shownDocumentId
@@ -140,6 +146,20 @@ export function useDraftFiling({
   const filedKnown = shownFiled || filedDecision
   const changedSinceFiling =
     shownFiled && version !== undefined && filedAtVersion !== null && version > filedAtVersion
+
+  useEffect(() => {
+    if (!storedCardChanged || filedDoc !== null || !conversationId) return
+    let cancelled = false
+    void fetchConversationDraft(conversationId, path).then(
+      (draft) => {
+        if (!cancelled && draft.filedAtVersion) setLiveFiledVersion(draft.filedAtVersion)
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [storedCardChanged, filedDoc, conversationId, path])
 
   const failureMessage = (fileError: unknown): string => {
     if (isAlreadySubmitted(fileError)) return t('cards.documentDraft.fileSubmitted')
