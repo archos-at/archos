@@ -25,10 +25,7 @@ vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
   findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
 }))
-vi.mock('./document-dispatch', () => ({
-  dispatchDocument: vi.fn(),
-  AgentAuthoredDocumentNotIndexableError: class AgentAuthoredDocumentNotIndexableError extends Error {},
-}))
+vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
@@ -38,20 +35,19 @@ vi.mock('./reviewers', () => ({
   resolveReviewers: vi.fn(),
 }))
 vi.mock('./version-content', () => ({
-  BACKEND_PURGE_TIMEOUT_MS: 10_000,
   readVersionTextForTask: vi.fn().mockResolvedValue('# Aktenvermerk'),
   renderVersionBytes: vi.fn(),
   versionBytesReadableBy: vi.fn(),
   writeVersionContent: vi.fn(),
 }))
-vi.mock('@/lib/storage/discard', () => ({ discardObject: vi.fn() }))
+vi.mock('../files/client', () => ({ files: { forgetFile: vi.fn() } }))
 vi.mock('./revision-notify', () => ({ announceNewRevision: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
 
 import { getAccessibleDocument } from './access'
 import { findDocumentInOrg } from './repository'
-import { discardObject } from '@/lib/storage/discard'
-import { dispatchDocument } from './document-dispatch'
+import { files } from '../files/client'
+import { declareDocuments } from '../files/declaration'
 import { announceNewRevision } from './revision-notify'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -229,16 +225,10 @@ describe('createDocumentVersion — a person files a draft the agent made', () =
     expect(insertDocumentVersion).not.toHaveBeenCalled()
   })
 
-  it('is indexed at once, and its provenance names the filer as the person who signed it off', async () => {
+  it('is declared for reading at once', async () => {
     await file()
 
-    expect(dispatchDocument).toHaveBeenCalledWith(
-      expect.objectContaining({
-        documentId: 'doc_1',
-        versionId: 'ver_filed',
-        provenance: expect.objectContaining({ authored_by: 'agent', approved_by: 'Maria Huber', producer: 'agent_file' }),
-      }),
-    )
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], { readAgain: true })
   })
 
   it('publishes a Fassung filed again the same way, as the filer’s and with no approval nobody gave', async () => {
@@ -254,7 +244,7 @@ describe('createDocumentVersion — a person files a draft the agent made', () =
     const stamp = vi.mocked(promoteVersionToPublished).mock.calls[0][4]
     expect(stamp).toMatchObject({ state: 'published', origin: 'filing', publishedBy: 'user_approver' })
     expect(stamp).not.toHaveProperty('approvedBy')
-    expect(dispatchDocument).toHaveBeenCalledWith(expect.objectContaining({ versionId: 'ver_2' }))
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], { readAgain: true })
     expect(emitInboxItems).not.toHaveBeenCalled()
   })
 
@@ -298,7 +288,7 @@ describe('forkDraftVersion', () => {
     await expect(forkDraftVersion(session, 'doc_1')).rejects.toBe(other)
   })
 
-  it('shares the published version’s key until the content is replaced', async () => {
+  it('shares the published version’s file until the content is replaced', async () => {
     vi.mocked(findPublishedVersion).mockResolvedValue(version({ state: 'published' }))
     vi.mocked(insertDocumentVersion).mockImplementation(async (values) =>
       version({ ...(values as Partial<DocumentVersion>), id: 'ver_fork' }),
@@ -309,7 +299,7 @@ describe('forkDraftVersion', () => {
     expect(insertDocumentVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         state: 'draft',
-        storageKey: 'org/org_1/project/proj_1/doc/doc_1/v2/plan.md',
+        fileId: '0b7c6f0e-1d2a-4c5b-8e9f-0a1b2c3d4e5f',
       }),
     )
   })
@@ -317,8 +307,7 @@ describe('forkDraftVersion', () => {
 
 describe('recordUploadedVersionOrDiscard', () => {
   const stored = {
-    storageKey: 'org/org_1/project/proj_1/doc/doc_1/v2/abcdef012345/plan.pdf',
-    storageBucket: null,
+    fileId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a',
     contentType: 'application/pdf',
     fileSize: 1234,
     contentHash: 'sha256:new',
@@ -330,9 +319,9 @@ describe('recordUploadedVersionOrDiscard', () => {
     await expect(recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)).rejects.toBeInstanceOf(
       DocumentDeletedError,
     )
-    expect(discardObject).toHaveBeenCalledWith(expect.any(String), stored.storageKey)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', stored.fileId)
     expect(insertPublishedVersion).not.toHaveBeenCalled()
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
@@ -344,7 +333,7 @@ describe('recordUploadedVersionOrDiscard', () => {
       status: 409,
       details: { reason: 'deleted_during_upload' },
     })
-    expect(discardObject).toHaveBeenCalledWith(expect.any(String), stored.storageKey)
+    expect(files.forgetFile).toHaveBeenCalledWith('org_1', stored.fileId)
   })
 
   it('records the chat an agent filed it from on the version, and nothing for a person’s own upload', async () => {
@@ -367,7 +356,7 @@ describe('recordUploadedVersionOrDiscard', () => {
     vi.mocked(insertPublishedVersion).mockRejectedValueOnce(boom)
 
     await expect(recordUploadedVersionOrDiscard(session, 'doc_1', undefined, stored)).rejects.toBe(boom)
-    expect(discardObject).not.toHaveBeenCalled()
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
   it('leaves the lenient form returning null for the shelf that reads no answer', async () => {
@@ -375,6 +364,6 @@ describe('recordUploadedVersionOrDiscard', () => {
     vi.mocked(insertPublishedVersion).mockRejectedValueOnce(new DocumentDeletedError('doc_1'))
 
     await expect(recordUploadedVersion(session, 'doc_1', undefined, stored)).resolves.toBeNull()
-    expect(discardObject).not.toHaveBeenCalled()
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 })

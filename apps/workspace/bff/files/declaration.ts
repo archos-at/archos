@@ -1,7 +1,159 @@
-import type { FilesDocument } from '../files-contract.generated'
+import 'server-only'
+import { isBcfFilename, isIfcFilename } from '../bim/types'
+import { heldAmong, copyMarkForIngest } from '../base-knowledge/text-guard'
+import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
+import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
+import { withTenant } from '../db/tenant-context'
+import { FILING_CHOICE_METADATA_KEY } from '../documents/filing-choice-key'
+import { resolveDocumentFolderPath } from '../documents/folder-path'
+import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
+import {
+  listDeclarableDocuments,
+  markDocumentIngestFailed,
+  stampDeclarations,
+  type DeclarableDocument,
+} from '../documents/repository/ingest-state'
+import { agentProvenance } from '../documents/version-ingest'
+import { findPublishedVersion } from '../documents/version-repository'
+import { enqueueJob } from '../jobs-queue/enqueue'
+import { findOpenJobId } from '../jobs-queue/repository'
+import { filesScreeningFor } from '../upload-screening/service'
+import type {
+  FilesDeclaredAs,
+  FilesDocument,
+  FilesFacts,
+  FilesPriority,
+  FilesProject,
+  FilesScreening,
+  FilesWanted,
+} from '../files-contract.generated'
+import { applyFilesStates } from './changes'
+import { files, FilesRefusal } from './client'
+import { DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_KEY, declaredRoundOf, failureMessageOf, metadataOf } from './state-mapping'
+
+export const INGEST_DISPATCH_FAILED_MESSAGE = 'Ingestion could not be started'
+export const INGEST_ALLOWANCE_SPENT_MESSAGE = 'The ingestion allowance of this month is used up'
 
 export interface Declaring {
   readAgain?: boolean
+  priority?: FilesPriority
+}
+
+const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'cancelled', 'stored'])
+const DECLARED_AT_ONCE = 200
+
+interface Planned {
+  row: DeclarableDocument
+  wanted: FilesWanted
+  file: string
+  judgedHash: string | null
+  round: number
+}
+
+function mayBeIndexed(row: DeclarableDocument): boolean {
+  return row.document.authoredBy === 'user' || row.publishedFileId !== null
+}
+
+function wantedOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring): FilesWanted {
+  const { document } = row
+  const kept =
+    document.lifecycle === 'archived' ||
+    row.inTheBin ||
+    isBcfFilename(document.filename) ||
+    !mayBeIndexed(row) ||
+    textHeld ||
+    (document.status === 'cancelled' && !declaring.readAgain)
+  return kept ? 'kept' : 'searchable'
+}
+
+function planOf(row: DeclarableDocument, textHeld: boolean, declaring: Declaring): Planned | 'extract' | null {
+  const { document } = row
+  if (document.status === 'quarantined') return null
+  const wanted = wantedOf(row, textHeld, declaring)
+  const ifc = isIfcFilename(document.filename)
+  const extract = ifc && wanted === 'searchable' && (declaring.readAgain || document.status === 'uploaded' || row.digestFileId === null)
+  if (extract) return 'extract'
+  const agentFile = document.authoredBy === 'user' ? null : row.publishedFileId
+  const file = (ifc ? row.digestFileId : null) ?? agentFile ?? document.fileId
+  const judgedHash = agentFile ? row.publishedContentHash : document.contentHash
+  const round = declaredRoundOf(document) + (declaring.readAgain && wanted === 'searchable' ? 1 : 0)
+  return { row, wanted, file, judgedHash, round }
+}
+
+function readsOnDeclaring(planned: Planned, declaring: Declaring): boolean {
+  return planned.wanted === 'searchable' && (declaring.readAgain === true || READ_ON_DECLARING.has(planned.row.document.status))
+}
+
+function filedMail(metadata: Record<string, unknown>): boolean {
+  const choice = metadata[FILING_CHOICE_METADATA_KEY]
+  return Boolean(choice && typeof choice === 'object' && ('mailThread' in choice || 'mailOrigin' in choice))
+}
+
+async function factsOf(organizationId: string, planned: Planned, projects: Map<string, Promise<FilesProject | null>>): Promise<FilesFacts> {
+  const { document } = planned.row
+  const facts: FilesFacts = { filed_mail: filedMail(metadataOf(document)) }
+  if (document.scope === 'office_shelf') {
+    const mark = await copyMarkForIngest(organizationId, document.id).catch(() => null)
+    if (mark) {
+      facts.licence = mark.licenceClass
+      facts.quote_limit = mark.quoteMaxChars
+      facts.ai_processing_attested = mark.aiProcessingAttested
+      facts.edition = mark.editionId
+    }
+  }
+  if (document.projectId) {
+    const projectId = document.projectId
+    if (!projects.has(projectId)) projects.set(projectId, projectFactsForIngest(projectId, organizationId))
+    facts.project = (await projects.get(projectId)) ?? null
+  }
+  if (document.authoredBy !== 'user' && planned.row.publishedFileId) {
+    const version = await findPublishedVersion(document.id, organizationId)
+    if (version) {
+      facts.written_by_agent = await agentProvenance(organizationId, document, version)
+    }
+  }
+  return facts
+}
+
+async function startExtraction(organizationId: string, row: DeclarableDocument): Promise<void> {
+  const { document } = row
+  await markDocumentProcessing(document.id, organizationId)
+  await withTenant({ organizationId }, async () => {
+    const matching = { documentId: document.id, fileId: document.fileId }
+    const open = await findOpenJobId({ kind: 'bim_extract', organizationId, matching })
+    const jobId =
+      open ??
+      (
+        await enqueueJob({
+          kind: 'bim_extract',
+          organizationId,
+          payload: { projectId: document.projectId, documentId: document.id, filename: document.filename, fileId: document.fileId },
+        })
+      ).jobId
+    await setDocumentBackgroundJob(document.id, organizationId, jobId)
+  })
+}
+
+async function failAll(organizationId: string, planned: readonly Planned[], message: string): Promise<void> {
+  await Promise.all(planned.map(({ row }) => markDocumentIngestFailed(row.document.id, organizationId, message)))
+}
+
+async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promise<FilesDocument[]> {
+  try {
+    return await files.declareMany(organizationId, declared)
+  } catch (error) {
+    if (!(error instanceof FilesRefusal) || declared.length === 1) throw error
+  }
+  const answered: FilesDocument[] = []
+  for (const one of declared) {
+    try {
+      answered.push(await files.declare(organizationId, one.id, one))
+    } catch (error) {
+      if (!(error instanceof FilesRefusal) || error.refused.error !== 'no_such_file') throw error
+      await markDocumentIngestFailed(one.id, organizationId, failureMessageOf('bytes_missing'))
+    }
+  }
+  return answered
 }
 
 export async function declareDocuments(
@@ -9,5 +161,62 @@ export async function declareDocuments(
   documentIds: readonly string[],
   declaring: Declaring = {}
 ): Promise<FilesDocument[]> {
-  throw new Error(`declaring ${documentIds.length} documents of ${organizationId} is not built yet (${JSON.stringify(declaring)})`)
+  const rows = await listDeclarableDocuments(organizationId, [...new Set(documentIds)])
+  const shelved = rows.filter((row) => row.document.scope === 'office_shelf').map((row) => row.document.id)
+  const textHeld = await heldAmong(organizationId, shelved)
+
+  let planned: Planned[] = []
+  for (const row of rows) {
+    const plan = planOf(row, textHeld.has(row.document.id), declaring)
+    if (plan === 'extract') await startExtraction(organizationId, row)
+    else if (plan) planned.push(plan)
+  }
+
+  const reading = planned.filter((plan) => readsOnDeclaring(plan, declaring))
+  if (reading.length > 0 && (await ingestAllowanceSpent(organizationId))) {
+    await failAll(organizationId, reading, INGEST_ALLOWANCE_SPENT_MESSAGE)
+    planned = planned.filter((plan) => !reading.includes(plan))
+  }
+  if (planned.length === 0) return []
+
+  let screening: FilesScreening[]
+  try {
+    screening = await Promise.all(planned.map(({ row }) => filesScreeningFor(organizationId, row.document)))
+  } catch (error) {
+    await failAll(organizationId, reading, INGEST_DISPATCH_FAILED_MESSAGE)
+    throw error
+  }
+
+  const projects = new Map<string, Promise<FilesProject | null>>()
+  const declared: FilesDeclaredAs[] = await Promise.all(
+    planned.map(async (plan, index) => ({
+      id: plan.row.document.id,
+      file: plan.file,
+      scope: plan.row.document.collectionName,
+      name: plan.row.document.filename,
+      folder: (await resolveDocumentFolderPath(plan.row.document, organizationId)) ?? '',
+      wanted: plan.wanted,
+      round: plan.round,
+      reading: {
+        priority: declaring.priority ?? 'normal',
+        facts: await factsOf(organizationId, plan, projects),
+        screening: screening[index],
+      },
+    }))
+  )
+
+  await stampDeclarations(
+    organizationId,
+    planned.map((plan) => ({
+      documentId: plan.row.document.id,
+      metadata: { [DECLARED_FILE_KEY]: plan.file, [DECLARED_ROUND_KEY]: plan.round, [DECLARED_HASH_KEY]: plan.judgedHash },
+    }))
+  )
+
+  const answered: FilesDocument[] = []
+  for (let start = 0; start < declared.length; start += DECLARED_AT_ONCE) {
+    answered.push(...(await sent(organizationId, declared.slice(start, start + DECLARED_AT_ONCE))))
+  }
+  await applyFilesStates(organizationId, answered, 'read')
+  return answered
 }

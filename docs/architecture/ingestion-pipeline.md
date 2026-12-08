@@ -5,6 +5,20 @@ code does it on 2026-10-27. Every box below names the function that owns it, so 
 diagram that goes stale is a diff away from being caught. Where this pipeline goes
 next is [`docs/roadmap/ingestion-north-star.md`](../roadmap/ingestion-north-star.md).
 
+**Since 2026-12-08 the web app hands reading to the file service (`apps/files`).** The
+BFF's side is three calls, and the rest of this page describes the Python reader it
+replaces. `declareDocuments` (`apps/workspace/bff/files/declaration.ts`) tells the
+service what each document is: the file, its collection, name and folder, whether it
+is wanted `searchable` or only `kept`, the round (raised to read it again), the facts
+and the screening. The service pushes every state it reaches to
+`POST /api/internal/files/changed` (`hearFilesChanges`, `apps/workspace/bff/files/listener.ts`),
+which writes a state only when its revision is newer than the row's
+(`applyFilesState`), maps it onto `documents.status` (`changeOf`,
+`apps/workspace/bff/files/state-mapping.ts`), runs the settle effects and forwards the
+push to the agent host. A read of the document list asks `files.states` for the rows
+in flight and applies the answers through the same code (`reconcileWithFiles`,
+`apps/workspace/bff/documents/reconcile-status.ts`).
+
 Older, deeper material is still right and is linked rather than repeated:
 [`technical-reference/document-ingestion.md`](../technical-reference/document-ingestion.md)
 (the step-by-step reference, with the history of each fix),
@@ -13,7 +27,7 @@ ADR-0076 (the claim queue, superseded), ADR-0117 (the page pipeline, proposed,
 not built), ADR-0150 (Hatchet, which now runs the job: section 7).
 
 Short forms: **A** is `packages/knowledge-layer/src/knowledge_layer/ingest/adapter.py` as it stood before it was split (its `A:N` line references are from then; the job is now run by `packages/knowledge-layer/src/knowledge_layer/ingest/ingest_run.py`, each file by `packages/knowledge-layer/src/knowledge_layer/ingest/file_ingest.py`, a PDF's reads by `packages/knowledge-layer/src/knowledge_layer/ingest/pdf_ingest.py`), **S** is
-`apps/workspace/bff/documents/service.ts` as it stood before it was split (its `S:N` line references are from then; `dispatchDocument` is now in `document-dispatch.ts`, `dispatchIngest` in `ingest-dispatch.ts`), **D** is
+`apps/workspace/bff/documents/service.ts` as it stood before it was split (its `S:N` line references are from then; both functions were replaced by `declareDocuments` on 2026-12-08), **D** is
 `apps/agent-host/src/agent_host/jobs/ingest_dispatch.py`.
 
 ## 1. The whole thing on one page
@@ -341,8 +355,8 @@ What is measured in production today:
     and the value then starts there. On 2026-11-02, 59 PDFs read in 18 s each
     (p50 of their `ingest-file` traces) reported about 21,600 s, because no read
     reconciled them until a chat turn six hours later.
-  - `settled_by` says which path noticed: `push` (the worker's
-    `POST /api/internal/ingest/settled` when the job ended), `read` (a listing,
+  - `settled_by` says which path noticed: `push` (the file service's
+    `POST /api/internal/files/changed`), `read` (a listing,
     a detail or another read that reconciles in passing), `sweep` (the upload and
     placement sweeps). With the push working, `duration_ms − processing_ms` is
     the queue wait; a large gap on `read` or `sweep` rows is a push that did not
@@ -456,8 +470,7 @@ re-dispatched to Hatchet.
 ```mermaid
 flowchart LR
   IN[/v1/ingest/] --> H[Hatchet engine<br/>background-work-pg] --> HW[ingest-document task] --> PL[the per-file pipeline]
-  PL --> ST[POST /api/internal/ingest/settled]
-  ST --> RC[reconcile, then document_ingest_finished]
+  PL --> ST[the job's terminal status]
 ```
 
 How Hatchet holds it:
@@ -477,11 +490,10 @@ How Hatchet holds it:
   (hatchet-dev/hatchet#4237), so a constant-key cap must sit on the task that makes
   every vision call.
 
-A job that reaches a terminal status calls
-`POST /api/internal/ingest/settled` with its job id. The BFF runs its reconcile for
-those documents at once, which emits `document_ingest_finished` with `settled_by:
-push`. The call is best effort: when it fails, the next read or the sweep settles the
-document as before (`settled_by: read` or `sweep`).
+Since 2026-12-08 the web app learns a document's state from the file service's push,
+`POST /api/internal/files/changed`, which emits `document_ingest_finished` with
+`settled_by: push`; the service sends it again until it is answered, and a read or the
+sweep that asks `files.states` settles a document as well (`settled_by: read` or `sweep`).
 
 ## 8. The code, by question
 
@@ -493,4 +505,4 @@ document as before (`settled_by: read` or `sweep`).
 | Who decides the order of jobs? | The `ingest-document` task's concurrency strategy and run priority, ADR-0150; for rows left in `ingest_job_queue` until the cutover drains it, `agent.knowledge.ingest_queue.claim_next` (ADR-0076) |
 | Where is the Hatchet client? | `agent.common.orchestrator_client.client`, ADR-0150; runbook `docs/deployment/hatchet.md` |
 | Where is the vision prompt? | `visual_prompt.build_prompt` over `visual_domains` |
-| What runs after a document settles? | `apps/workspace/bff/upload-batches/settle.ts` (`onDocumentsSettled`) |
+| What runs after a document settles? | `apps/workspace/bff/files/changes.ts` (`applyFilesStates`), which calls `apps/workspace/bff/upload-batches/settle.ts` (`onDocumentsSettled`) |

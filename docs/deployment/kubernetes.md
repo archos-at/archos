@@ -1667,9 +1667,9 @@ lost on restart, and then a claim queue of our own (ADR-0076). Now:
   another office's single upload starts. Inside one office run priority puts
   `interactive` (the default) before `bulk`. Retries with backoff are per run,
   each attempt's error is recorded on it, and the input carries ids, the
-  priority and the encrypted payload, never document text. When a job ends the
-  worker pushes `POST /api/internal/ingest/settled`, so the document's status
-  does not wait for someone to read it. The claim queue it replaced,
+  priority and the encrypted payload, never document text. Since 2026-12-08 the web app hears a
+  document's state from the file service's push (`POST /api/internal/files/changed`),
+  not from this worker. The claim queue it replaced,
   `ingest_job_queue`, stays, unread, until a migration drops it.
 - **A dedicated `ingest-worker` tier** (same image, `PROCESS_ROLE=ingest-worker`,
   no port, no PVC) runs them, and it is the only process that does: the `chat`
@@ -1778,15 +1778,15 @@ the organisation.
   `background-work-pg` as its read-only `keda_scaler` (§6.3d) and reads no
   tenant table.
 
-**Four more kinds run here as the system** (ADR-0079), because the person's
+**Three more kinds run here as the system** (ADR-0079), because the person's
 permission was checked when the work was requested. `placement_reingest` walks
-a project a slice at a time; the other three are one step each:
+a project a slice at a time; the other two are one step each (`office_rendition` was
+removed on 2026-12-08: the file service reads office files itself):
 
 | Kind | Replaces | Priority | The row it keeps true |
 |---|---|---|---|
 | `placement_reingest` | the re-ingest of every document a folder restriction moved, inside the request that drew it and the placement sweep (ADR-0087) | `bulk`, and every dispatch it makes `bulk` | `documents.status`: `processing` with `metadata.placementReingest` until a slice takes the row, then the ingest's own status. One job waits per project; the request and the sweep reuse it |
-| `bim_extract` | the detached IFC parse in the upload's pod | `interactive` for an upload, `bulk` inside a reindex | `documents.status` (`processing`, then `pending` or `failed`) and the `bim_models` row. A restart no longer strands the model at `extracting` |
-| `office_rendition` | the detached conversion behind a per-process queue | same | `documents.status`, as above |
+| `bim_extract` | the detached IFC parse in the upload's pod | `interactive` | `documents.status` (`processing`, then the state of the declared digest, or `failed`) and the `bim_models` row. A restart no longer strands the model at `extracting` |
 | `file_research_report` | rendering the PDF inside the research outcome callback and the report GET | `interactive` | `task_runs.filing_status`: `queued`, then `filed`, `refused` or `failed` |
 
 - **A row names its job.** A document at `processing` remembers

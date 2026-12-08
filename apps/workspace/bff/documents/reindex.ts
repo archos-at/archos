@@ -4,8 +4,6 @@ import { ForbiddenError } from '@/lib/api/errors'
 import { NotFoundError } from '@/lib/api/errors'
 import { IN_FLIGHT_DOCUMENT_STATUSES } from './document-status'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { resolveDocumentFolderPath } from './folder-path'
-import { collectionFileRef } from './collection-file-ref'
 import { listProjectDocumentPage, type DocumentListRow } from './repository'
 import { documentDisplayName } from './display-name'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -13,7 +11,7 @@ import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { emptyCounts, recordJobFailure, requesterOf, type JobCounts, type JobSliceResult, type ReindexProjectPayload } from '@/lib/jobs-queue/types'
 import { getAccessibleDocument } from './access'
 import { internalRead } from './document-reader'
-import { dispatchDocument } from './document-dispatch'
+import { declareDocuments } from '@/lib/files/declaration'
 
 export interface ReindexProjectResult {
   projectId: string
@@ -68,23 +66,9 @@ async function redispatchForReindex(
   row: DocumentListRow
 ): Promise<'queued' | 'skipped'> {
   const doc = await getAccessibleDocument(session, row.id, 'write')
-  if (!doc.storageKey || IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) || doc.status === 'quarantined') return 'skipped'
-
-  if (!collectionFileRef(doc)) return 'skipped'
-
-  const { status } = await dispatchDocument({
-    organizationId: session.organizationId,
-    projectId: doc.projectId,
-    documentId: doc.id,
-    filename: doc.filename,
-    storageKey: doc.storageKey,
-    storageBucket: doc.storageBucket,
-    collectionName: doc.collectionName,
-    folderPath: await resolveDocumentFolderPath(doc, session.organizationId),
-    priority: 'bulk',
-  })
-  if (status === 'failed') throw new Error('dispatch failed')
-  return 'queued'
+  if (IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status) || doc.status === 'quarantined') return 'skipped'
+  const declared = await declareDocuments(session.organizationId, [doc.id], { readAgain: true, priority: 'bulk' })
+  return declared.length > 0 ? 'queued' : 'skipped'
 }
 
 export async function runReindexSlice(
