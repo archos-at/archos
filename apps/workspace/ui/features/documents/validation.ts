@@ -16,7 +16,7 @@ export type FileValidationErrorCode = 'FILE_TOO_LARGE' | 'INVALID_TYPE' | 'DUPLI
 
 export type BatchValidationErrorCode = 'TOTAL_SIZE_EXCEEDED' | 'MAX_FILES_EXCEEDED'
 
-export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch' | 'duplicate-existing'
+export type FileValidationReason = 'image-vlm-unavailable' | 'duplicate-in-batch'
 
 export type ValidationMessageParams = Record<string, string>
 
@@ -124,6 +124,7 @@ export function validateFileUpload(
   const potentiallyValidFiles: File[] = []
 
   let newFilesTotalSize = 0
+  let replacingCount = 0
   const newFileNames = new Set<string>()
 
   for (const file of files) {
@@ -133,17 +134,6 @@ export function validateFileUpload(
         code: 'DUPLICATE_FILE',
         reason: 'duplicate-in-batch',
         message: `"${file.name}" is included multiple times`,
-        params: { name: file.name },
-      })
-      continue
-    }
-
-    if (!context.durableCorpus && context.existingFileNames.has(file.name)) {
-      fileErrors.push({
-        file,
-        code: 'DUPLICATE_FILE',
-        reason: 'duplicate-existing',
-        message: `"${file.name}" already exists in this session`,
         params: { name: file.name },
       })
       continue
@@ -179,12 +169,13 @@ export function validateFileUpload(
     }
 
     potentiallyValidFiles.push(file)
-    newFilesTotalSize += file.size
     newFileNames.add(file.name)
+    if (!context.durableCorpus && context.existingFileNames.has(file.name)) replacingCount += 1
+    else newFilesTotalSize += file.size
   }
 
   const totalSize = context.existingTotalSize + newFilesTotalSize
-  const totalCount = context.existingFileCount + potentiallyValidFiles.length
+  const totalCount = context.existingFileCount + potentiallyValidFiles.length - replacingCount
 
   const carriesIfc =
     potentiallyValidFiles.some((file) => isIfcFilename(file.name)) ||

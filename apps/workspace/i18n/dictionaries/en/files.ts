@@ -1182,7 +1182,6 @@ export const files = {
       "Your office's list of sensitive data could not be loaded. Nothing was uploaded. Please try again.",
     validation: {
       duplicateInBatch: '“{name}” is in this selection more than once',
-      duplicateExisting: '“{name}” has already been added',
       invalidType: '“{name}” is not a supported file type. Accepted: {accepted}',
       fileTooLarge: '“{name}” is {size} — the limit is {limit}',
       totalSizeExceeded:

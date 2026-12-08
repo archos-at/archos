@@ -3,19 +3,27 @@ import type { useFileUpload } from '@/features/documents'
 import type { ResolvedSubjectIdentity } from '@/features/documents/components/composer-subject-bar'
 import { useChatStore } from '@/features/chat/store'
 
+type SessionFile = ReturnType<typeof useFileUpload>['sessionFiles'][number]
+
+export function newestReadyUpload(sessionFiles: readonly SessionFile[]): SessionFile | null {
+  let newest: SessionFile | null = null
+  for (const file of sessionFiles) {
+    if (file.status !== 'success' && file.status !== 'ingesting') continue
+    if (!newest || (file.uploadedAt ?? '') > (newest.uploadedAt ?? '')) newest = file
+  }
+  return newest
+}
+
 export function useComposerSubject(sessionFiles: ReturnType<typeof useFileUpload>['sessionFiles']) {
   const boundSessionUploadRef = useRef<string | null>(null)
   const setComposerSubject = useChatStore((state) => state.setComposerSubject)
 
   useEffect(() => {
-    const ready = sessionFiles.filter(
-      (file) => file.status === 'success' || file.status === 'ingesting'
-    )
-    if (ready.length === 0) {
+    const latest = newestReadyUpload(sessionFiles)
+    if (!latest) {
       boundSessionUploadRef.current = null
       return
     }
-    const latest = ready[ready.length - 1]
     const id = latest.serverFileId ?? latest.id
     if (boundSessionUploadRef.current === id) return
     const current = useChatStore.getState().composerSubject

@@ -34,7 +34,7 @@ const config: FileUploadConfig = {
 }
 
 describe('summarizeValidation', () => {
-  it('tells the two duplicate cases apart', () => {
+  it('names a file chosen twice in one selection', () => {
     const twice = validateFileUpload(
       [file('Plan.pdf', 10), file('Plan.pdf', 10)],
       context({ durableCorpus: false }),
@@ -42,14 +42,6 @@ describe('summarizeValidation', () => {
       'de'
     )
     expect(summarizeValidation(twice, t)).toContain('mehrfach in dieser Auswahl')
-
-    const already = validateFileUpload(
-      [file('Plan.pdf', 10)],
-      context({ existingFileNames: new Set(['Plan.pdf']), durableCorpus: false }),
-      config,
-      'de'
-    )
-    expect(summarizeValidation(already, t)).toContain('bereits hinzugefügt')
   })
 
   it('names every rejected file with its reason', () => {
