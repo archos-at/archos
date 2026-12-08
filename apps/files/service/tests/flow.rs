@@ -372,12 +372,28 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
 
     let (status, copied) = world.upload(copy, "project:two", &format!("&from={file}"), Vec::new()).await?;
     assert_eq!((status, text_of(&copied, "sha256")), (StatusCode::CREATED, text_of(&stored, "sha256")));
+    let looked_before = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"));
+    let (third, fourth) = (Uuid::new_v4(), Uuid::new_v4());
+    let both = json!({ "documents": [
+        { "id": third, "file": copy, "scope": here, "name": "Abzug.pdf", "wanted": "searchable" },
+        { "id": fourth, "file": copy, "scope": there, "name": "Abzug.pdf", "wanted": "searchable" },
+    ] });
+    let (status, declared_both) = world.answer(world.ask(Method::PUT, "/v1/documents").json(&both)).await?;
+    assert_eq!(status, StatusCode::OK, "{declared_both}");
+    world.settled(third, "searchable").await?;
+    world.settled(fourth, "searchable").await?;
+    let looked_after = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"));
+    assert_eq!(looked_after, (looked_before.0 + 1, looked_before.1 + 1), "two documents declared on one file at once look at each page once");
 
     let unreadable = Uuid::new_v4();
     world.upload(unreadable, "project:two", "", b"not a pdf at all".to_vec()).await?;
     let broken = Uuid::new_v4();
     world.declare(broken, json!({ "file": unreadable, "scope": here, "name": "kaputt.pdf", "wanted": "searchable" })).await?;
     assert_eq!(text_of(&world.settled(broken, "failed").await?, "reason"), "unreadable");
+    world.declare(second, json!({ "file": unreadable, "scope": there, "name": "Kopie.pdf", "wanted": "searchable" })).await?;
+    let no_longer_read = world.settled(second, "failed").await?;
+    let still_shown = (number_of(&no_longer_read, "searchable_passages"), world.points(&there, second).await?);
+    assert_eq!(still_shown, (0, 0), "a failed document is not found by what it showed before: {no_longer_read}");
 
     world
         .until("the listener heard searchable, kept and failed", async || {

@@ -1,5 +1,5 @@
 use crate::db::Db;
-use crate::domain::{Document, Failure, Outcome};
+use crate::domain::{Document, Failure};
 use crate::work::{self, Hands};
 use std::sync::Arc;
 use std::time::Duration;
@@ -76,20 +76,17 @@ pub async fn erase(hands: Hands, mut stop: watch::Receiver<bool>) {
 }
 
 async fn carry_out(document: &Document, hands: &Hands, lease: Duration) {
-    let outcome = if Db::crashed_too_often(document) {
-        Outcome::Failed(Failure::Crashed)
-    } else {
-        let working = work::run(document, hands);
-        tokio::pin!(working);
-        loop {
-            tokio::select! {
-                outcome = &mut working => break outcome,
-                () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
-                    Ok(true) => {}
-                    Ok(false) => return,
-                    Err(error) => error!(document = %document.id.0, %error, "lease could not be extended"),
-                },
-            }
+    let working =
+        async { if Db::crashed_too_often(document) { work::failed(document, hands, Failure::Crashed).await } else { work::run(document, hands).await } };
+    tokio::pin!(working);
+    let outcome = loop {
+        tokio::select! {
+            outcome = &mut working => break outcome,
+            () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(error) => error!(document = %document.id.0, %error, "lease could not be extended"),
+            },
         }
     };
     match hands.db.settle(document, &outcome).await {

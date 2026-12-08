@@ -19,7 +19,7 @@ use title_block::{Frame, TitleBlock};
 use tokio::sync::Semaphore;
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 
-static DRAWING_AT_ONCE: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from)));
+static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -269,9 +269,13 @@ impl Understander {
                 return (number, Stepped::Skipped);
             }
             let pdf = Arc::clone(pdf);
-            let turn = DRAWING_AT_ONCE.acquire().await;
-            let drawn = tokio::task::spawn_blocking(move || pdf.render(number, long_side).ok().and_then(|raster| raster.jpeg(quality).ok())).await;
-            drop(turn);
+            let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await;
+            let drawing = tokio::task::spawn_blocking(move || {
+                let picture = pdf.render(number, long_side).ok().and_then(|raster| raster.jpeg(quality).ok());
+                drop(turn);
+                picture
+            });
+            let drawn = drawing.await;
             let Some(picture) = drawn.ok().flatten() else { return (number, Stepped::Undrawable) };
             let Some(asked) = ask(number, picture).await else { return (number, Stepped::Skipped) };
             if asked.outcome.as_ref().is_err_and(AskError::worth_asking_again_later) {

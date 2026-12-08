@@ -251,15 +251,19 @@ impl Db {
              ), retried_now AS (
                  SELECT 1 FROM files.document WHERE attempts > 1 AND lease_until > now()
              ), waiting AS (
-                 SELECT d.id, d.due, d.attempts, d.bulk,
+                 SELECT d.id, d.file, d.due, d.attempts, d.bulk,
                         coalesce(busy.running, 0) + row_number() OVER (PARTITION BY d.org ORDER BY d.bulk, d.due) AS turn,
                         row_number() OVER (PARTITION BY d.attempts > 0 ORDER BY d.attempts, d.due) AS retry_turn
                  FROM files.document d LEFT JOIN busy USING (org)
                  WHERE d.failed IS NULL AND d.done < d.asked AND d.due <= now()
                    AND (d.lease_until IS NULL OR d.lease_until <= now())
-             ), next AS (
-                 SELECT id FROM waiting
+                   AND NOT EXISTS (SELECT FROM files.document worked WHERE worked.file = d.file AND worked.lease_until > now())
+             ), ready AS (
+                 SELECT id, bulk, turn, due, row_number() OVER (PARTITION BY file ORDER BY bulk, due, id) AS file_turn
+                 FROM waiting
                  WHERE attempts = 0 OR (retry_turn = 1 AND NOT EXISTS (SELECT FROM retried_now))
+             ), next AS (
+                 SELECT id FROM ready WHERE file_turn = 1
                  ORDER BY bulk, turn, due
                  LIMIT $1
              ), mine AS (
@@ -278,9 +282,10 @@ impl Db {
 
     pub async fn showing(&self, document: &Document) -> Result<(), DbError> {
         let marked = sqlx::query(
-            "UPDATE files.document SET shown = $3, shown_file = NULL, shown_round = NULL WHERE id = $1 AND claim = $2 AND shown IS DISTINCT FROM $3",
+            "UPDATE files.document SET shown = $3, shown_file = NULL, shown_round = NULL
+             WHERE id = $1 AND claim = $2 AND (shown IS DISTINCT FROM $3 OR shown_file IS DISTINCT FROM $4)",
         );
-        marked.bind(document.id).bind(document.claim).bind(&document.scope).execute(&self.pool).await?;
+        marked.bind(document.id).bind(document.claim).bind(&document.scope).bind(document.file).execute(&self.pool).await?;
         Ok(())
     }
 
@@ -352,8 +357,9 @@ impl Db {
             .bind(FIRST_DELAY_SECONDS)
             .bind(LONGEST_DELAY_SECONDS),
             Outcome::Failed(failure) => sqlx::query(
-                "UPDATE files.document SET failed = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, waiting = NULL, attempts = 0,
-                     lease_until = NULL, revision = revision + 1, changed = now()
+                "UPDATE files.document SET failed = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
+                     shown_round = NULL, passages = NULL, learned = NULL, waiting = NULL, attempts = 0, lease_until = NULL,
+                     revision = revision + 1, changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)

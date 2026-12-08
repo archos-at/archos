@@ -133,6 +133,26 @@ pub enum Unusable {
     NotTheShape(String),
 }
 
+fn not_the_shape(error: &serde_json::Error) -> Unusable {
+    let said = error.to_string();
+    let mut named = String::new();
+    let mut letters = said.chars();
+    while let Some(letter) = letters.next() {
+        if letter != '"' {
+            named.push(letter);
+            continue;
+        }
+        let mut escaped = false;
+        let quoted = letters.by_ref().take_while(|inner| {
+            let ends = *inner == '"' && !escaped;
+            escaped = *inner == '\\' && !escaped;
+            !ends
+        });
+        named.push_str(&format!("<{} characters>", quoted.count()));
+    }
+    Unusable::NotTheShape(named)
+}
+
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum AskError {
     #[error("the model provider is busy or limits the rate: {0}")]
@@ -299,7 +319,7 @@ impl Asker {
             millis: millis_since(started),
         };
         let outcome = sent.and_then(|reply| {
-            let answer: Decision = serde_json::from_value(reply).map_err(|error| AskError::Unusable(Unusable::NotTheShape(error.to_string())))?;
+            let answer: Decision = serde_json::from_value(reply).map_err(|error| AskError::Unusable(not_the_shape(&error)))?;
             let usage = answer.usage.unwrap_or_default();
             observation.output = Value::Object(answer.answers.clone()).to_string();
             observation.call = Some(Call {
@@ -323,7 +343,7 @@ impl Asker {
         let format = json!({ "type": "json_schema", "json_schema": { "name": shape, "strict": true, "schema": shape_of::<T>() } });
         self.complete(ask, Some(format)).await.then(|text| {
             let first = serde_json::Deserializer::from_str(unfenced(&text)).into_iter::<T>().next();
-            first.ok_or(Unusable::Empty)?.map_err(|error| Unusable::NotTheShape(error.to_string()))
+            first.ok_or(Unusable::Empty)?.map_err(|error| not_the_shape(&error))
         })
     }
 
@@ -348,8 +368,7 @@ impl Asker {
                 asked,
                 millis: millis_since(started),
             };
-            let read =
-                sent.and_then(|reply| serde_json::from_value::<Chat>(reply).map_err(|error| AskError::Unusable(Unusable::NotTheShape(error.to_string()))));
+            let read = sent.and_then(|reply| serde_json::from_value::<Chat>(reply).map_err(|error| AskError::Unusable(not_the_shape(&error))));
             let chat = match read {
                 Ok(chat) => chat,
                 Err(error) => {
@@ -648,6 +667,12 @@ mod understand_model {
         };
         let licensed = licensed.without_text();
         assert!(!licensed.input.contains("Geheim") && licensed.input.starts_with("[text, 13 bytes"), "{}", licensed.input);
+    }
+
+    #[test]
+    fn an_answer_of_the_wrong_shape_is_named_without_the_words_it_holds() {
+        let wrong = serde_json::from_str::<u32>(r#""Die Trennwand \"F90\" zum Treppenraum""#).map_err(|error| not_the_shape(&error));
+        assert_eq!(wrong, Err(Unusable::NotTheShape("invalid type: string <37 characters>, expected u32 at line 1 column 39".to_owned())));
     }
 
     #[test]

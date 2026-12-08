@@ -28,6 +28,24 @@ pub struct Hands {
 }
 
 pub async fn run(document: &Document, hands: &Hands) -> Outcome {
+    match attempted(document, hands).await {
+        Outcome::Failed(failure) => failed(document, hands, failure).await,
+        outcome => outcome,
+    }
+}
+
+pub async fn failed(document: &Document, hands: &Hands, failure: Failure) -> Outcome {
+    let shown_elsewhere = document.shown.as_ref().filter(|shown| **shown != document.scope);
+    for scope in [Some(&document.scope), shown_elsewhere].into_iter().flatten() {
+        if let Err(error) = hands.index.remove(scope, document.id).await {
+            warn!(document = %document.id.0, %error, "a failed document is still shown by the index");
+            return Outcome::Later(Waiting::IndexUnreachable);
+        }
+    }
+    Outcome::Failed(failure)
+}
+
+async fn attempted(document: &Document, hands: &Hands) -> Outcome {
     let stays = document.searchable() && document.shown.as_ref() == Some(&document.scope);
     if let Some(shown) = document.shown.as_ref().filter(|_| !stays)
         && let Err(error) = hands.index.remove(shown, document.id).await
