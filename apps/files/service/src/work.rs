@@ -107,7 +107,14 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
         return Outcome::Kept;
     }
     let index = dependency(Waiting::IndexUnreachable, None);
-    if document.fully_read() && document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening) {
+    let screened_alike = document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening);
+    if screened_alike
+        && !(document.fully_read() && document.shows_this_label())
+        && let Some(outcome) = relabelled(document, hands).await
+    {
+        return outcome;
+    }
+    if document.fully_read() && screened_alike {
         if let Some(waiting) = hands.breakers.first_open([&index]) {
             return Outcome::Later(waiting);
         }
@@ -157,6 +164,32 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
         trace.close(outcome.name());
     }
     outcome
+}
+
+async fn relabelled(document: &Document, hands: &Hands) -> Option<Outcome> {
+    let same_collection = document.shown.as_ref().is_some_and(|shown| Collection::of(shown.as_str()) == Collection::of(document.scope.as_str()));
+    let (Some(learned), Some(screened)) = (document.learned.as_ref().filter(|_| document.read_before() && same_collection), document.screened) else {
+        return None;
+    };
+    let needed = [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable].map(|waiting| dependency(waiting, None));
+    if let Some(waiting) = hands.breakers.first_open(&needed) {
+        return Some(Outcome::Later(waiting));
+    }
+    let relabel = async {
+        let Opened { pages: read, count, .. } = opened(document, hands, None).await?;
+        let kept = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
+        let Some(seen) = read.iter().map(|page| kept.iter().find(|known| known.page == page.number).cloned()).collect::<Option<Vec<_>>>() else {
+            return Ok(None);
+        };
+        let passages = cut(document, Arc::new(read), &seen).await?;
+        indexed(document, hands, &passages, None, Some(&learned.0)).await?;
+        info!(document = %document.id.0, passages = passages.len(), "the file was cut and embedded again under its new name, from its kept page reads");
+        Ok(Some(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(learned.0.clone()) }))
+    };
+    match relabel.await {
+        Ok(outcome) => outcome.map(|outcome| watched(hands, None, outcome)),
+        Err(stopped) => Some(watched(hands, None, stopped)),
+    }
 }
 
 pub async fn probe(hands: &Hands) {

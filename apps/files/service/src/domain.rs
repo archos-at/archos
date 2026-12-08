@@ -160,6 +160,7 @@ pub struct Document {
     pub shown: Option<Scope>,
     pub shown_file: Option<FileId>,
     pub shown_round: Option<i32>,
+    pub shown_label: Option<String>,
     pub pages: Option<i32>,
     pub passages: Option<i32>,
     pub learned: Option<Json<Learned>>,
@@ -212,6 +213,18 @@ impl Document {
 
     pub fn fully_read(&self) -> bool {
         self.shows_these_bytes() && self.learned.is_some()
+    }
+
+    pub fn label(&self) -> String {
+        format!("{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default())
+    }
+
+    pub fn shows_this_label(&self) -> bool {
+        self.shown_label.as_deref() == Some(self.label().as_str())
+    }
+
+    pub fn read_before(&self) -> bool {
+        self.learned.is_some() && self.shown_file == Some(self.file) && self.shown_round == Some(self.round)
     }
 
     pub fn waited_too_long(&self) -> bool {

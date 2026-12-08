@@ -460,8 +460,7 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let (_, plan) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages/4"))).await?;
     assert_eq!(plan.pointer("/read/look/kind"), Some(&json!("drawing")), "{plan}");
     assert!(text_of(&plan, "text").contains("Grundriss des Erdgeschosses"), "{plan}");
-    let embedded_once = world.outside.embedded.load(Ordering::SeqCst);
-    assert_eq!(embedded_once, passages as usize);
+    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), passages as usize);
     let (_, page) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages/2"))).await?;
     assert!(text_of(&page, "text").contains("Aussentreppe"), "{page}");
     let read_back = world.ask(Method::GET, &format!("/v1/files/{file}/bytes")).send().await?.bytes().await?;
@@ -471,11 +470,12 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!(number_of(&unchanged, "revision"), number_of(&found, "revision"), "the same declaration changes nothing");
     assert!(number_of(&asked, "revision") < number_of(&found, "revision"));
 
-    let renamed = "Brandschutz Stand Mai.pdf";
+    let (renamed, asked_before_renaming) = ("Brandschutz Stand Mai.pdf", world.asked());
     world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 0)).await?;
     world.settled(first, "searchable").await?;
     assert_eq!(world.file_names(&here, first).await?, vec![renamed.to_owned(); passages as usize]);
-    assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded_once, "a rename reads and embeds nothing");
+    let embedded_once = world.outside.embedded.load(Ordering::SeqCst);
+    assert_eq!((world.asked(), embedded_once), (asked_before_renaming, 2 * passages as usize), "a rename embeds under the new name and asks no model");
 
     let read_tags = world.payload(&here, first, "tags").await?;
     assert!(read_tags.as_array().is_some_and(|tags| !tags.is_empty()), "what the reading learned tags the passages: {read_tags}");
@@ -508,9 +508,11 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     world.declare(first, as_document(&there, renamed, "Archiv", "searchable", 0)).await?;
     world.settled(first, "searchable").await?;
     assert_eq!((world.points(&here, first).await?, world.points(&there, first).await?), (0, passages as u64));
+    let asked_before_moving = world.asked();
     world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 0)).await?;
     world.settled(first, "searchable").await?;
     assert_eq!((world.points(&here, first).await?, world.points(&there, first).await?), (passages as u64, 0));
+    assert_eq!(world.asked(), asked_before_moving, "a move to another shelf cuts again from the kept page reads and asks no model");
 
     let before_reading_again = world.outside.embedded.load(Ordering::SeqCst);
     world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 1)).await?;

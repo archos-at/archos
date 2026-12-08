@@ -23,7 +23,7 @@ macro_rules! documents {
         concat!(
             $prefix,
             " d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone, d.asked, d.done,
-              d.shown, d.shown_file, d.shown_round, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
+              d.shown, d.shown_file, d.shown_round, d.shown_label, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
               coalesce(d.lease_until > now(), false) AS active, d.waiting, d.waiting_since, d.failed, d.held, d.screened, d.screened_with, d.revision, d.changed,
               f.media, f.size, f.sha256, f.key ",
             $suffix
@@ -462,7 +462,7 @@ impl Db {
         let settled = match outcome {
             Outcome::Searchable { pages, passages, screened, learned } => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = $4, shown_file = $5, shown_round = $6, pages = $7, passages = $8, learned = $9,
-                     screened = $10, screened_with = $11, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
+                     screened = $10, screened_with = $11, shown_label = $12, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL, revision = revision + 1,
                      changed = now()
                  WHERE id = $1 AND claim = $2",
             )
@@ -476,7 +476,8 @@ impl Db {
             .bind(passages)
             .bind(Json(learned))
             .bind(screened)
-            .bind(Json(&document.reading.0.screening)),
+            .bind(Json(&document.reading.0.screening))
+            .bind(document.label()),
             Outcome::Placed => sqlx::query(
                 "UPDATE files.document SET done = $3, attempts = 0, delays = 0, waiting = NULL, waiting_since = NULL, lease_until = NULL,
                      revision = revision + 1, changed = now()
