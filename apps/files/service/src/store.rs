@@ -4,20 +4,45 @@ use futures::{Stream, StreamExt};
 use object_store::aws::AmazonS3Builder;
 use object_store::buffered::BufWriter;
 use object_store::path::Path;
-use object_store::{GetOptions, GetRange, ObjectStore, ObjectStoreExt, RetryConfig};
+use object_store::{ClientOptions, GetOptions, GetRange, ObjectStore, ObjectStoreExt, RetryConfig};
 use sha2::{Digest as _, Sha256};
-use std::ops::Range;
+use std::ops::{Deref, Range};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 const PARTS_IN_FLIGHT: usize = 4;
 const QUICK_RETRIES: usize = 2;
-const GIVE_UP_AFTER: Duration = Duration::from_secs(5);
+const STALLED_AFTER: Duration = Duration::from_secs(30);
+const RESUMED_WITHIN: Duration = Duration::from_secs(30 * 60);
+const ROOM_UNIT: u64 = 1 << 20;
 
 #[derive(Debug, Clone)]
 pub struct Store {
     objects: Arc<dyn ObjectStore>,
+    room: Arc<Semaphore>,
+    units: u32,
+}
+
+#[derive(Debug)]
+pub struct Held {
+    bytes: Bytes,
+    _room: OwnedSemaphorePermit,
+}
+
+impl Deref for Held {
+    type Target = Bytes;
+
+    fn deref(&self) -> &Bytes {
+        &self.bytes
+    }
+}
+
+impl AsRef<[u8]> for Held {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -46,7 +71,7 @@ pub enum StoreError {
 }
 
 impl Store {
-    pub fn s3(bucket: &Bucket) -> Result<Self, StoreError> {
+    pub fn s3(bucket: &Bucket, room: u64) -> Result<Self, StoreError> {
         let objects = AmazonS3Builder::new()
             .with_endpoint(&bucket.endpoint)
             .with_bucket_name(&bucket.name)
@@ -55,9 +80,11 @@ impl Store {
             .with_secret_access_key(&bucket.secret_key)
             .with_allow_http(bucket.endpoint.starts_with("http://"))
             .with_virtual_hosted_style_request(false)
-            .with_retry(RetryConfig { max_retries: QUICK_RETRIES, retry_timeout: GIVE_UP_AFTER, ..RetryConfig::default() })
+            .with_client_options(ClientOptions::new().with_timeout_disabled().with_read_timeout(STALLED_AFTER))
+            .with_retry(RetryConfig { max_retries: QUICK_RETRIES, retry_timeout: RESUMED_WITHIN, ..RetryConfig::default() })
             .build()?;
-        Ok(Self { objects: Arc::new(objects) })
+        let units = u32::try_from(room.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX >> 4).clamp(1, u32::MAX >> 4);
+        Ok(Self { objects: Arc::new(objects), room: Arc::new(Semaphore::new(units as usize)), units })
     }
 
     pub async fn keep<E: std::fmt::Display>(&self, key: &str, mut body: impl Stream<Item = Result<Bytes, E>> + Unpin, limit: u64) -> Result<Kept, StoreError> {
@@ -86,8 +113,11 @@ impl Store {
         Ok(Kept { size: size as i64, sha256: Digest(hash.finalize().to_vec()) })
     }
 
-    pub async fn bytes(&self, key: &str) -> Result<Bytes, StoreError> {
-        Ok(self.objects.get(&Path::from(key)).await?.bytes().await?)
+    pub async fn held(&self, key: &str) -> Result<Held, StoreError> {
+        let size = self.objects.head(&Path::from(key)).await?.size;
+        let units = u32::try_from(size.div_ceil(ROOM_UNIT)).unwrap_or(u32::MAX).clamp(1, self.units);
+        let room = Arc::clone(&self.room).acquire_many_owned(units).await.map_err(|_| StoreError::Upload("the service is stopping".to_owned()))?;
+        Ok(Held { bytes: self.objects.get(&Path::from(key)).await?.bytes().await?, _room: room })
     }
 
     pub async fn stream(&self, key: &str) -> Result<impl Stream<Item = Result<Bytes, object_store::Error>> + Send + 'static, StoreError> {
@@ -107,7 +137,7 @@ impl Store {
         }
     }
 
-    pub async fn put(&self, key: &str, bytes: Vec<u8>) -> Result<(), StoreError> {
+    pub async fn put(&self, key: &str, bytes: Bytes) -> Result<(), StoreError> {
         self.objects.put(&Path::from(key), bytes.into()).await?;
         Ok(())
     }
@@ -121,5 +151,115 @@ impl Store {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(other) => Err(other.into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::extract::State;
+    use axum::http::{HeaderMap, Method, StatusCode, header};
+    use axum::response::Response;
+    use axum::routing::get;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::net::TcpListener;
+
+    type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+    const LONGER_THAN_A_REQUEST_MAY_TAKE: Duration = Duration::from_secs(31);
+    const PIECES: usize = 31;
+    const PIECE: usize = 1024;
+    const MIB: usize = 1 << 20;
+    const FETCHED_SOON: Duration = Duration::from_millis(300);
+
+    #[derive(Clone, Default)]
+    struct Stored {
+        asked: Arc<AtomicUsize>,
+        cut_after: Option<usize>,
+        size: usize,
+    }
+
+    fn whole(size: usize) -> Vec<u8> {
+        (0..size).map(|at| (at % 251) as u8).collect()
+    }
+
+    async fn object(State(stored): State<Stored>, method: Method, headers: HeaderMap) -> Response {
+        let all = whole(stored.size);
+        let base = Response::builder()
+            .header(header::ETAG, "\"stored\"")
+            .header(header::LAST_MODIFIED, "Tue, 01 Dec 2026 00:00:00 GMT")
+            .header(header::CONTENT_LENGTH, all.len());
+        if method == Method::HEAD {
+            return base.body(Body::empty()).unwrap_or_default();
+        }
+        stored.asked.fetch_add(1, Ordering::SeqCst);
+        let ranged = headers.get(header::RANGE).and_then(|range| range.to_str().ok()).and_then(|range| range.strip_prefix("bytes="));
+        if let Some((from, to)) = ranged.and_then(|range| range.split_once('-')) {
+            let (from, to): (usize, usize) = (from.parse().unwrap_or(0), to.parse().unwrap_or(all.len() - 1).min(all.len() - 1));
+            let part = all[from..=to].to_vec();
+            return Response::builder()
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::ETAG, "\"stored\"")
+                .header(header::LAST_MODIFIED, "Tue, 01 Dec 2026 00:00:00 GMT")
+                .header(header::CONTENT_LENGTH, part.len())
+                .header(header::CONTENT_RANGE, format!("bytes {from}-{to}/{}", all.len()))
+                .body(Body::from(part))
+                .unwrap_or_default();
+        }
+        let Some(cut_after) = stored.cut_after else { return base.body(Body::from(all)).unwrap_or_default() };
+        let pause = LONGER_THAN_A_REQUEST_MAY_TAKE / PIECES as u32;
+        let pieces: Vec<Vec<u8>> = all.chunks(PIECE).map(<[u8]>::to_vec).collect();
+        let trickled = futures::stream::iter(pieces.into_iter().enumerate()).then(move |(at, piece)| async move {
+            tokio::time::sleep(pause).await;
+            if at == cut_after { Err(std::io::Error::other("the connection broke")) } else { Ok(Bytes::from(piece)) }
+        });
+        base.body(Body::from_stream(trickled)).unwrap_or_default()
+    }
+
+    async fn a_store(stored: Stored, room: u64) -> Result<Store, Box<dyn std::error::Error>> {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let endpoint = format!("http://{}", listener.local_addr()?);
+        let routes = Router::new().route("/bucket/{*key}", get(object).head(object)).with_state(stored);
+        tokio::spawn(async move { axum::serve(listener, routes).await });
+        let bucket =
+            Bucket { endpoint, name: "bucket".to_owned(), region: "us-east-1".to_owned(), access_key: "key".to_owned(), secret_key: "secret".to_owned() };
+        Ok(Store::s3(&bucket, room)?)
+    }
+
+    #[tokio::test]
+    async fn a_file_that_streams_slowly_is_read_to_its_end_and_resumed_where_it_broke_off() -> Outcome {
+        let stored = Stored { cut_after: Some(PIECES - 2), size: PIECES * PIECE, ..Stored::default() };
+        let store = a_store(stored.clone(), 1 << 30).await?;
+        let read = store.held("plan.pdf").await?;
+        assert_eq!(read.as_ref(), whole(PIECES * PIECE).as_slice());
+        assert_eq!(stored.asked.load(Ordering::SeqCst), 2, "the second request asks only for what is missing");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_file_is_fetched_only_once_there_is_room_to_hold_it() -> Outcome {
+        let stored = Stored { size: 3 * MIB, ..Stored::default() };
+        let store = a_store(stored.clone(), 5 * MIB as u64).await?;
+        let first = store.held("first.pdf").await?;
+        let waiting = tokio::spawn({
+            let store = store.clone();
+            async move { store.held("second.pdf").await.map(|held| held.len()) }
+        });
+        tokio::time::sleep(FETCHED_SOON).await;
+        assert_eq!(stored.asked.load(Ordering::SeqCst), 1, "the second file is not fetched while the first fills the room");
+        drop(first);
+        assert_eq!(waiting.await??, 3 * MIB);
+        assert_eq!(stored.asked.load(Ordering::SeqCst), 2);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_file_larger_than_the_room_is_held_alone() -> Outcome {
+        let stored = Stored { size: 3 * MIB, ..Stored::default() };
+        let store = a_store(stored, MIB as u64).await?;
+        assert_eq!(store.held("large.pdf").await?.len(), 3 * MIB);
+        Ok(())
     }
 }

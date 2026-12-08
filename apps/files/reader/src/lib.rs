@@ -141,8 +141,9 @@ impl std::fmt::Debug for Pdf {
 }
 
 impl Pdf {
-    pub fn open(bytes: Vec<u8>) -> Result<Self, OpenError> {
-        match catch_unwind(|| Parsed::new(bytes)) {
+    pub fn open(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Result<Self, OpenError> {
+        let shared = std::sync::Arc::new(bytes);
+        match catch_unwind(AssertUnwindSafe(|| Parsed::new(shared))) {
             Ok(Ok(parsed)) => Ok(Self { parsed }),
             Ok(Err(LoadPdfError::Decryption(_))) => Err(OpenError::Encrypted),
             Ok(Err(_)) | Err(_) => Err(OpenError::Invalid),

@@ -100,6 +100,7 @@ describe('changeOf', () => {
     ['bytes_missing', 'transient', true],
     ['refused', 'configuration', true],
     ['crashed', 'transient', true],
+    ['gave_up', 'transient', true],
   ] as const)('fails a document the service could not read (%s) with the facts a retry decides on', (reason, category, retryable) => {
     const change = changeOf(declared(), filesDocument('doc-1', { state: 'failed', reason }))
 

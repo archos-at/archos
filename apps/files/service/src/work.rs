@@ -1,8 +1,9 @@
 use crate::api::{Checked, Screened, Screening};
+use crate::breaker::{Breakers, Dependency};
 use crate::db::{Db, DbError};
-use crate::domain::{Document, Failure, Outcome, PageText, Waiting};
+use crate::domain::{Document, Failure, File, Org, Outcome, PageText, Waiting};
 use crate::embedding::{EmbedError, Embedder};
-use crate::form::{Forms, pdf_key};
+use crate::form::{FormError, Forms, Original, pdf_key};
 use crate::index::{Collection, Entry, Index, IndexError, Licence};
 use crate::key::OfficeKeys;
 use crate::kind::{self, Kind};
@@ -11,17 +12,17 @@ use crate::passage::{self, Drawn, Label, Passage, Source};
 use crate::picture::thumbnail_key;
 use crate::screen::{self, Rules};
 use crate::spend;
-use crate::store::{Store, StoreError};
+use crate::store::{Held, Store, StoreError};
 use crate::understanding::document::PageWords;
 use crate::understanding::model::{AskError, Asked, Observation};
 use crate::understanding::{PageRead, PagesRead, Pictures, Understander, Understanding, calls, look, transcribe};
-use bytes::Bytes;
 use reader::{Ink, OpenError, Page, Pdf, Raster};
 use serde_json::Value;
 use sqlx::types::Json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use time::OffsetDateTime;
+use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 const KNOWN_TOPICS: i64 = 200;
@@ -36,6 +37,15 @@ pub struct Hands {
     pub tracer: Option<Tracer>,
     pub forms: Forms,
     pub office: Option<OfficeKeys>,
+    pub breakers: Breakers,
+}
+
+const NEEDED_TO_READ: [Waiting; 5] =
+    [Waiting::StoreUnreachable, Waiting::DatabaseUnreachable, Waiting::IndexUnreachable, Waiting::ProviderBusy, Waiting::ProviderRefusedPayment];
+
+fn dependency(waiting: Waiting, own_key: Option<&Org>) -> Dependency {
+    let paid_by_the_office = matches!(waiting, Waiting::ProviderBusy | Waiting::ProviderRefusedPayment);
+    Dependency { waiting, own_key: own_key.filter(|_| paid_by_the_office).cloned() }
 }
 
 pub async fn run(document: &Document, hands: &Hands) -> Outcome {
@@ -44,11 +54,16 @@ pub async fn run(document: &Document, hands: &Hands) -> Outcome {
         Some(keys) => keys.understander(&document.org, &hands.understander).await,
         None => None,
     };
+    let own_key = own.is_some().then_some(&document.org);
     let keyed = own.map(|understander| Hands { understander, ..hands.clone() });
     let hands = keyed.as_ref().unwrap_or(hands);
     spend::booked(&hands.db, office.is_some(), document, async {
-        match attempted(document, hands).await {
+        match attempted(document, hands, own_key).await {
             outcome @ (Outcome::Failed(_) | Outcome::Held(_)) => withdrawn(document, hands, outcome).await,
+            Outcome::Later(waiting) if document.waited_too_long() => {
+                warn!(document = %document.id.0, waiting = ?waiting, "the document waited longer than any read may, and is given up");
+                withdrawn(document, hands, Outcome::Failed(Failure::GaveUp)).await
+            }
             outcome => outcome,
         }
     })
@@ -70,7 +85,7 @@ async fn withdrawn(document: &Document, hands: &Hands, outcome: Outcome) -> Outc
     outcome
 }
 
-async fn attempted(document: &Document, hands: &Hands) -> Outcome {
+async fn attempted(document: &Document, hands: &Hands, own_key: Option<&Org>) -> Outcome {
     let stays = document.searchable() && document.shown.as_ref() == Some(&document.scope);
     if let Some(shown) = document.shown.as_ref().filter(|_| !stays)
         && let Err(error) = hands.index.remove(shown, document.id).await
@@ -83,15 +98,29 @@ async fn attempted(document: &Document, hands: &Hands) -> Outcome {
     if !document.searchable() {
         return Outcome::Kept;
     }
+    let index = dependency(Waiting::IndexUnreachable, None);
     if document.fully_read() && document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening) {
+        if let Some(waiting) = hands.breakers.first_open([&index]) {
+            return Outcome::Later(waiting);
+        }
         return match hands.index.place(entry(document)).await {
-            Ok(()) => Outcome::Placed,
-            Err(error) => index_trouble(document, &error),
+            Ok(()) => {
+                hands.breakers.answered(&index);
+                Outcome::Placed
+            }
+            Err(error) => watched(hands, own_key, index_trouble(document, &error)),
         };
+    }
+    let needed = NEEDED_TO_READ.map(|waiting| dependency(waiting, own_key));
+    if let Some(waiting) = hands.breakers.first_open(&needed) {
+        return Outcome::Later(waiting);
     }
     let started = OffsetDateTime::now_utc();
     let mut observed = Vec::new();
-    let outcome = read(document, hands, &mut observed).await.unwrap_or_else(|stopped| stopped);
+    let outcome = watched(hands, own_key, read(document, hands, own_key, &mut observed).await.unwrap_or_else(|stopped| stopped));
+    if matches!(outcome, Outcome::Searchable { .. }) {
+        needed.iter().for_each(|answered| hands.breakers.answered(answered));
+    }
     if !observed.is_empty() {
         let cost_usd: f64 = calls(&observed).filter_map(|call| call.cost_usd).sum();
         info!(document = %document.id.0, outcome = outcome.name(), asked = observed.len(), cost_usd, "models were asked about the file");
@@ -109,6 +138,13 @@ async fn attempted(document: &Document, hands: &Hands) -> Outcome {
         if let Err(error) = tracer.tell(reading).await {
             warn!(document = %document.id.0, %error, "the trace of this file read was not stored");
         }
+    }
+    outcome
+}
+
+fn watched(hands: &Hands, own_key: Option<&Org>, outcome: Outcome) -> Outcome {
+    if let Outcome::Later(waiting) = outcome {
+        hands.breakers.tripped(dependency(waiting, own_key));
     }
     outcome
 }
@@ -171,9 +207,9 @@ fn produced(pages: &[PageRead]) -> (Vec<screen::PageText>, Vec<screen::PageText>
     (transcribed.collect(), described.collect())
 }
 
-async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
+async fn read(document: &Document, hands: &Hands, own_key: Option<&Org>, observed: &mut Vec<Observation>) -> Result<Outcome, Outcome> {
     let check = check(document)?;
-    let Opened { pages: read, count, pictures } = opened(document, hands).await?;
+    let Opened { pages: read, count, pictures, bytes: _held } = opened(document, hands, own_key).await?;
     let settled = read.iter().all(|page| look::settled_by_rule(page).is_some());
     if let Check::Rules(rules) = &check {
         let own: Vec<screen::PageText> = read.iter().map(|page| screen::PageText { page: page.number, text: page.text() }).collect();
@@ -186,7 +222,7 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     if asks && !document.shows_this_file() {
         let passages = cut(document, Arc::clone(&read), &[]).await?;
         if !passages.is_empty() {
-            let vectors = indexed(document, hands, &passages, None).await?;
+            let vectors = indexed(document, hands, &passages, None, true).await?.unwrap_or_default();
             hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
             first = Some((passages, vectors));
         }
@@ -194,11 +230,18 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
 
     let mut earlier = hands.db.pages_read(document.file).await.map_err(|error| database_trouble(document, &error))?;
     earlier.iter_mut().for_each(|page| page.not_read = None);
-    let PagesRead { pages, stopped, observed: asked } = hands.understander.pages(pictures, &read, earlier).await;
+    let (told, heard) = mpsc::unbounded_channel();
+    let keeping = tokio::spawn(kept_as_answered(hands.db.clone(), document.file, Arc::clone(&read), heard));
+    let PagesRead { pages, stopped, observed: asked } = hands.understander.pages(pictures, &read, earlier, &told).await;
+    drop(told);
+    let kept_now = keeping.await.unwrap_or_default();
     observed.extend(asked);
     let (transcribed, described) = produced(&pages);
-    if let Check::Rules(rules) = &check {
-        held(document, rules, &transcribed, &described, Checked::Partial, true)?;
+    if let Check::Rules(rules) = &check
+        && let Err(outcome) = held(document, rules, &transcribed, &described, Checked::Partial, true)
+    {
+        hands.db.forget_pages(document.file, &kept_now).await.map_err(|error| database_trouble(document, &error))?;
+        return Err(outcome);
     }
     let screened = match check {
         Check::Unchecked => Screened::Unchecked,
@@ -222,7 +265,7 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
 
     let passages = cut(document, read, &understanding.pages).await?;
     if first.as_ref().is_none_or(|(shown, _)| *shown != passages) {
-        indexed(document, hands, &passages, first).await?;
+        indexed(document, hands, &passages, first, false).await?;
     }
     Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(understanding.learned()) })
 }
@@ -259,7 +302,29 @@ async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Re
 
 type Embedded = Vec<Vec<f32>>;
 
-async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known: Option<(Vec<Passage>, Embedded)>) -> Result<Embedded, Outcome> {
+async fn kept_as_answered(db: Db, file: crate::domain::FileId, read: Arc<Vec<Page>>, mut heard: mpsc::UnboundedReceiver<PageRead>) -> Vec<i32> {
+    let mut kept = Vec::new();
+    while let Some(seen) = heard.recv().await {
+        let Some(page) = read.iter().find(|page| page.number == seen.page) else { continue };
+        let understanding = Understanding { pages: vec![seen], document: None, permit: None };
+        let words = understanding.words(&read);
+        let (Some(seen), Some(words)) = (understanding.pages.first(), words.first()) else { continue };
+        let row = PageText { number: page.number as i32, width: page.width, height: page.height, text: words.text.clone(), read: Some(Json(seen.clone())) };
+        match db.keep_page(file, &row).await {
+            Ok(()) => kept.push(row.number),
+            Err(error) => warn!(file = %file.0, page = row.number, %error, "a page read was not kept as it came, and is kept with the others"),
+        }
+    }
+    kept
+}
+
+async fn indexed(
+    document: &Document,
+    hands: &Hands,
+    passages: &[Passage],
+    known: Option<(Vec<Passage>, Embedded)>,
+    wanted_back: bool,
+) -> Result<Option<Embedded>, Outcome> {
     let facts = &document.reading.0.facts;
     let texts: Vec<String> = passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).collect();
     let (known_passages, known_vectors) = known.unwrap_or_default();
@@ -278,8 +343,9 @@ async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known
     known.extend(new.into_iter().zip(embedded.vectors));
     let vectors: Embedded = texts.iter().filter_map(|text| known.get(text).cloned()).collect();
     hands.db.showing(document).await.map_err(|error| database_trouble(document, &error))?;
-    hands.index.replace(entry(document), passages, vectors.clone()).await.map_err(|error| index_trouble(document, &error))?;
-    Ok(vectors)
+    let kept = wanted_back.then(|| vectors.clone());
+    hands.index.replace(entry(document), passages, vectors).await.map_err(|error| index_trouble(document, &error))?;
+    Ok(kept)
 }
 
 #[derive(Debug)]
@@ -287,10 +353,11 @@ struct Opened {
     pages: Vec<Page>,
     count: usize,
     pictures: Pictures,
+    bytes: Option<Held>,
 }
 
-async fn opened(document: &Document, hands: &Hands) -> Result<Opened, Outcome> {
-    let bytes = hands.store.bytes(&document.key).await.map_err(|error| match error {
+async fn opened(document: &Document, hands: &Hands, own_key: Option<&Org>) -> Result<Opened, Outcome> {
+    let bytes = hands.store.held(&document.key).await.map_err(|error| match error {
         StoreError::Objects(object_store::Error::NotFound { .. }) => Outcome::Failed(Failure::BytesMissing),
         error => {
             warn!(document = %document.id.0, %error, "file bytes could not be fetched");
@@ -298,35 +365,36 @@ async fn opened(document: &Document, hands: &Hands) -> Result<Opened, Outcome> {
         }
     })?;
     let kind = kind::of(&document.media, &document.name, &bytes).ok_or(Outcome::Failed(Failure::Unsupported))?;
-    let form = match kind {
-        Kind::Form { .. } => {
-            let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
-            Some(crate::office::pdf_form(hands, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?)
-        }
-        Kind::Pdf | Kind::Text | Kind::Sheet | Kind::Image => None,
-    };
+    if let Kind::Form { notes } = kind {
+        let noting = tokio::task::spawn_blocking(move || if notes { kind::notes(&bytes) } else { Vec::new() });
+        let notes = noting.await.map_err(|_| Outcome::Failed(Failure::Unreadable))?;
+        let file = hands.db.file(&document.org, document.file).await.map_err(|error| database_trouble(document, &error))?;
+        let form = pdf_form(hands, own_key, &file.ok_or(Outcome::Failed(Failure::BytesMissing))?).await?;
+        let opening = tokio::task::spawn_blocking(move || opened_pdf(form, notes));
+        return opening.await.unwrap_or(Err(Failure::Unreadable)).map_err(Outcome::Failed);
+    }
     let name = document.name.clone();
-    let opening = tokio::task::spawn_blocking(move || opened_as(kind, &name, &bytes, form));
+    let opening = tokio::task::spawn_blocking(move || opened_as(kind, &name, bytes));
     opening.await.unwrap_or(Err(Failure::Unreadable)).map_err(Outcome::Failed)
 }
 
-fn opened_as(kind: Kind, name: &str, bytes: &Bytes, form: Option<Bytes>) -> Result<Opened, Failure> {
-    let unpictured = |pages: Vec<Page>| Opened { count: pages.len(), pages, pictures: Pictures::None };
+fn opened_as(kind: Kind, name: &str, bytes: Held) -> Result<Opened, Failure> {
+    let unpictured = |pages: Vec<Page>, bytes: Held| Opened { count: pages.len(), pages, pictures: Pictures::None, bytes: Some(bytes) };
     match kind {
-        Kind::Pdf => opened_pdf(bytes.to_vec(), Vec::new()),
-        Kind::Form { notes } => opened_pdf(form.ok_or(Failure::Unsupported)?.to_vec(), if notes { kind::notes(bytes) } else { Vec::new() }),
-        Kind::Text => Ok(unpictured(kind::text_pages(name, bytes))),
-        Kind::Sheet => kind::sheet_pages(bytes).map(unpictured).ok_or(Failure::Unreadable),
+        Kind::Pdf => opened_pdf(bytes, Vec::new()),
+        Kind::Form { .. } => Err(Failure::Unsupported),
+        Kind::Text => Ok(unpictured(kind::text_pages(name, &bytes), bytes)),
+        Kind::Sheet => kind::sheet_pages(&bytes).map(|pages| unpictured(pages, bytes)).ok_or(Failure::Unreadable),
         Kind::Image => {
-            let picture = Raster::decode(bytes).map_err(|_| Failure::Unreadable)?;
+            let picture = Raster::decode(&bytes).map_err(|_| Failure::Unreadable)?;
             let ink = Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() };
             let page = Page { number: 1, width: picture.width() as f32, height: picture.height() as f32, blocks: Vec::new(), ink };
-            Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(picture)) })
+            Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(picture)), bytes: Some(bytes) })
         }
     }
 }
 
-fn opened_pdf(bytes: Vec<u8>, notes: Vec<(u32, String)>) -> Result<Opened, Failure> {
+fn opened_pdf(bytes: Held, notes: Vec<(u32, String)>) -> Result<Opened, Failure> {
     let pdf = Pdf::open(bytes).map_err(|error| match error {
         OpenError::Encrypted => Failure::Encrypted,
         OpenError::Invalid => Failure::Unreadable,
@@ -335,7 +403,7 @@ fn opened_pdf(bytes: Vec<u8>, notes: Vec<(u32, String)>) -> Result<Opened, Failu
     let count = pages.len();
     let mut pages: Vec<Page> = pages.into_iter().flatten().collect();
     kind::with_notes(&mut pages, notes);
-    Ok(Opened { pages, count, pictures: Pictures::Pdf(Arc::new(pdf)) })
+    Ok(Opened { pages, count, pictures: Pictures::Pdf(Arc::new(pdf)), bytes: None })
 }
 
 fn kept(count: usize, read: &[Page], understanding: &Understanding, words: &[PageWords]) -> Vec<PageText> {
@@ -369,7 +437,31 @@ fn later(document: &Document, error: &AskError) -> Outcome {
 
 fn database_trouble(document: &Document, error: &DbError) -> Outcome {
     warn!(document = %document.id.0, %error, "what was read could not be kept or fetched");
-    Outcome::Later(Waiting::IndexUnreachable)
+    Outcome::Later(Waiting::DatabaseUnreachable)
+}
+
+async fn pdf_form(hands: &Hands, own_key: Option<&Org>, file: &File) -> Result<Held, Outcome> {
+    let converter = dependency(Waiting::ConverterUnreachable, own_key);
+    if let Some(waiting) = hands.breakers.first_open([&converter]) {
+        return Err(Outcome::Later(waiting));
+    }
+    let form = hands.forms.pdf(&hands.db, &hands.store, Original::from(file)).await.map_err(|error| form_trouble(file, error))?;
+    hands.breakers.answered(&converter);
+    Ok(form)
+}
+
+fn form_trouble(file: &File, error: FormError) -> Outcome {
+    match error {
+        FormError::NoSuchForm => Outcome::Failed(Failure::Unsupported),
+        FormError::Refused => Outcome::Failed(Failure::Unreadable),
+        FormError::NoConverter(setting) => {
+            warn!(file = %file.id.0, setting, "no converter is configured for this kind of file");
+            Outcome::Failed(Failure::Unsupported)
+        }
+        FormError::Unreachable(_) => Outcome::Later(Waiting::ConverterUnreachable),
+        FormError::Store(_) => Outcome::Later(Waiting::StoreUnreachable),
+        FormError::Db(_) => Outcome::Later(Waiting::DatabaseUnreachable),
+    }
 }
 
 fn index_trouble(document: &Document, error: &IndexError) -> Outcome {
@@ -402,4 +494,29 @@ pub async fn erase_forgotten(hands: &Hands, most: i64) -> Result<usize, Box<dyn 
         hands.db.erase(*file).await?;
     }
     Ok(forgotten.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{Digest, FileId, Home};
+    use uuid::Uuid;
+
+    #[test]
+    fn a_database_that_does_not_answer_is_named_as_the_reason_to_wait() -> Result<(), crate::domain::BadName> {
+        let file = File {
+            id: FileId(Uuid::new_v4()),
+            org: Org::parse("org_one")?,
+            home: Home::parse("project:one")?,
+            media: "application/msword".to_owned(),
+            size: 4,
+            sha256: Digest(vec![0; 32]),
+            key: "org_one/plan".to_owned(),
+            pages: None,
+            created: OffsetDateTime::UNIX_EPOCH,
+        };
+        let trouble = form_trouble(&file, FormError::Db(DbError::Query(sqlx::Error::PoolTimedOut)));
+        assert_eq!(trouble, Outcome::Later(Waiting::DatabaseUnreachable));
+        Ok(())
+    }
 }

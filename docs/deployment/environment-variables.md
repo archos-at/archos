@@ -803,7 +803,7 @@ missing, naming every missing one. The deployment (`deploy/pulumi/src/app/files.
 | `BACKEND_URL` | No | unset: a DXF has no PDF form (503 `unavailable`) | The agent host, whose `/v1/renditions/dxf` draws the PDF form of a DXF. |
 | `FILES_LISTEN` | No | `0.0.0.0:8700` | Where it listens; `GET /healthz` answers 204. |
 | `FILES_AT_ONCE` | No | `8`; Pulumi sets `grid-oib:filesAtOnce` | Files one process works on at once. Its Postgres pool is this plus 4. |
-| `FILES_MAX_BYTES` | No | `1073741824` | The largest file it accepts. |
+| `FILES_MAX_BYTES` | No | `1073741824`; Pulumi sets a quarter of the pod's memory (`FILES.maxBytes` in `files.ts`) | The largest file it accepts, and the most file bytes its reads and page pictures hold in memory at once: each fetch waits for room for its file first, and a file at the limit is read alone. |
 | `FILES_LEASE_SECONDS` | No | `30` | How long a claim on a file's work holds without renewal; a stopped pod's work is free again after it. |
 | `QDRANT_GRPC_URL` | Yes | Pulumi: the Qdrant Service's gRPC port; compose: `http://qdrant:6334` | The search index it writes passages to. `QDRANT_API_KEY`, `QDRANT_SHARD_NUMBER` and `QDRANT_REPLICATION_FACTOR` mean what they mean for the backend, which reads the same collections. |
 | `REDIS_URL` | Yes | the stack's cache | Where it raises a scope's version after every change to the index, so the backend stops serving search results it cached for that scope. |

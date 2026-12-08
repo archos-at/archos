@@ -6,6 +6,8 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub const WAITING_AT_MOST: time::Duration = time::Duration::days(1);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, ToSchema)]
 #[sqlx(transparent)]
 #[serde(transparent)]
@@ -68,7 +70,7 @@ pub enum Wanted {
     Kept,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum Waiting {
@@ -77,6 +79,7 @@ pub enum Waiting {
     ProviderBusy,
     ProviderRefusedPayment,
     ConverterUnreachable,
+    DatabaseUnreachable,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, ToSchema)]
@@ -89,6 +92,7 @@ pub enum Failure {
     BytesMissing,
     Refused,
     Crashed,
+    GaveUp,
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
@@ -153,6 +157,7 @@ pub struct Document {
     pub due: OffsetDateTime,
     pub active: bool,
     pub waiting: Option<Waiting>,
+    pub waiting_since: Option<OffsetDateTime>,
     pub failed: Option<Failure>,
     pub held: Option<Json<Verdict>>,
     pub screened: Option<Screened>,
@@ -180,6 +185,10 @@ impl Document {
 
     pub fn fully_read(&self) -> bool {
         self.shows_these_bytes() && self.learned.is_some()
+    }
+
+    pub fn waited_too_long(&self) -> bool {
+        self.waiting_since.is_some_and(|since| OffsetDateTime::now_utc() - since > WAITING_AT_MOST)
     }
 
     pub fn passages_shown(&self) -> i32 {
@@ -216,6 +225,7 @@ pub enum Outcome {
     Later(Waiting),
     Failed(Failure),
     Held(Verdict),
+    Released,
 }
 
 impl Outcome {
@@ -228,6 +238,7 @@ impl Outcome {
             Self::Later(_) => "waiting",
             Self::Failed(_) => "failed",
             Self::Held(_) => "held",
+            Self::Released => "released",
         }
     }
 }

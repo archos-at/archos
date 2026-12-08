@@ -1,6 +1,7 @@
 use crate::db::{Db, DbError};
 use crate::domain::{File, FileId};
-use crate::store::{Store, StoreError};
+use crate::http::TOKEN;
+use crate::store::{Held, Store, StoreError};
 use bytes::Bytes;
 use reqwest::multipart::{Form as Fields, Part};
 use reqwest::{Client, StatusCode, Url};
@@ -10,7 +11,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tracing::warn;
 
-const TOKEN: &str = "x-internal-token";
 const PDF_MAGIC: &[u8] = b"%PDF-";
 const CONVERTED_WITHIN: Duration = Duration::from_secs(120);
 const CONVERTING_AT_ONCE: usize = 2;
@@ -134,9 +134,9 @@ impl Forms {
         Ok(Kind::of(original.media, db.name_of(original.id).await?.as_deref()))
     }
 
-    pub async fn pdf(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<Bytes, FormError> {
+    pub async fn pdf(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<Held, FormError> {
         let key = self.pdf_at(db, store, original).await?;
-        Ok(store.bytes(&key).await?)
+        Ok(store.held(&key).await?)
     }
 
     pub async fn pdf_at(&self, db: &Db, store: &Store, original: Original<'_>) -> Result<String, FormError> {
@@ -195,15 +195,16 @@ impl Forms {
         if made_already(store, key).await? {
             return Ok(());
         }
-        let bytes = store.bytes(original.key).await?;
-        let pdf = match self.converted(kind, bytes).await {
+        let held = store.held(original.key).await?;
+        let pdf = match self.converted(kind, Bytes::clone(&held)).await {
             Err(FormError::Refused) => {
                 self.remember_failure(original.id);
                 return Err(FormError::Refused);
             }
             other => other?,
         };
-        store.put(key, pdf.to_vec()).await?;
+        drop(held);
+        store.put(key, pdf).await?;
         everywhere.commit().await.map_err(DbError::from)?;
         if !db.still_stored(original.id).await? {
             store.discard(key).await?;

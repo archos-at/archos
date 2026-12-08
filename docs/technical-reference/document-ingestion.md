@@ -158,11 +158,16 @@ each with a `revision` that only grows:
 |---|---|
 | `queued` | Declared, waiting for a reader |
 | `reading` | Being read |
-| `waiting` | Stopped for now, with a reason and the time it tries again |
+| `waiting` | Stopped for now, with a reason (`store_unreachable`, `index_unreachable`, `database_unreachable`, `provider_busy`, `provider_refused_payment`, `converter_unreachable`) and the time it tries again. Once one read finds a service down, the others wait for it without fetching their file until a pause ends (15 s, doubling to 15 min while it stays down) |
 | `searchable` | Read and in the index, with page and passage counts, the screening result and what reading learned |
 | `kept` | Stored and deliberately not in the index |
 | `held` | The screening stopped it; the verdict says why |
-| `failed` | Not read, with one of `encrypted`, `unreadable`, `unsupported`, `bytes_missing`, `refused`, `crashed` |
+| `failed` | Not read, with one of `encrypted`, `unreadable`, `unsupported`, `bytes_missing`, `refused`, `crashed`, `gave_up` (it waited more than a day) |
+
+A read stores each page a model answered as the answer comes, so a crash or a
+deploy costs at most the pages still being asked. A pod asked to stop claims
+nothing more and gives back what it is reading without counting an attempt, so
+a deploy never makes a read `crashed`.
 
 ---
 
@@ -256,7 +261,7 @@ the file again can come out differently:
 | Reason | Category | Read again |
 |---|---|---|
 | `encrypted`, `unreadable`, `unsupported` | `deterministic` | only once the bytes changed or the reader is newer |
-| `bytes_missing`, `crashed` | `transient` | yes |
+| `bytes_missing`, `crashed`, `gave_up` | `transient` | yes |
 | `refused` (the model provider refused) | `configuration` | yes |
 | held by the screening | `quarantined` | no: a reviewer decides (ADR-0086) |
 

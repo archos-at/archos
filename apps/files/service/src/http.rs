@@ -29,7 +29,7 @@ use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-const TOKEN: &str = "x-internal-token";
+pub const TOKEN: &str = "x-internal-token";
 const ORGANISATION: &str = "x-organization-id";
 const UNKNOWN_MEDIA: &str = "application/octet-stream";
 const LONGEST_NAME: usize = 255;
@@ -51,6 +51,13 @@ pub struct App {
     pub max_bytes: u64,
     pub forms: Forms,
     pub signer: Signer,
+    pub opened: picture::Opened,
+}
+
+impl App {
+    fn drawing(&self) -> picture::Drawing<'_> {
+        picture::Drawing { forms: &self.forms, db: &self.db, store: &self.store, opened: &self.opened }
+    }
 }
 
 #[derive(Debug, OpenApi)]
@@ -341,14 +348,14 @@ async fn picture(
 ) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
     let number = u32::try_from(number).ok().filter(|number| *number > 0).ok_or(PictureError::NoSuchPage(0))?;
-    let drawn = picture::page(&app.forms, &app.db, &app.store, Original::from(&file), number, wanted.long_side).await?;
+    let drawn = picture::page(app.drawing(), Original::from(&file), number, wanted.long_side).await?;
     Ok(([(CONTENT_TYPE, JPEG)], drawn).into_response())
 }
 
 #[utoipa::path(get, path = "/v1/files/{id}/thumbnail", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<u8>, content_type = "image/jpeg"), (status = "default", body = Refused)))]
 async fn thumbnail(State(app): State<Arc<App>>, caller: Caller, Path(id): Path<Uuid>) -> Result<Response, Refusal> {
     let file = app.db.file(&caller.org, FileId(id)).await?.ok_or(Refusal::NoSuchFile)?;
-    let drawn = picture::thumbnail(&app.forms, &app.db, &app.store, Original::from(&file)).await?;
+    let drawn = picture::thumbnail(app.drawing(), Original::from(&file)).await?;
     Ok(([(CONTENT_TYPE, JPEG)], drawn).into_response())
 }
 
@@ -547,6 +554,8 @@ mod tests {
             (State::Held { verdict }, Screening::Policy(policy)),
             (State::Waiting { reason: Waiting::ProviderBusy, retry_at: OffsetDateTime::UNIX_EPOCH }, Screening::Off),
             (State::Failed { reason: Failure::Encrypted }, Screening::Off),
+            (State::Waiting { reason: Waiting::DatabaseUnreachable, retry_at: OffsetDateTime::UNIX_EPOCH }, Screening::Off),
+            (State::Failed { reason: Failure::GaveUp }, Screening::Off),
         ];
         let documents = (1u128..).zip(states).map(|(number, (state, screening))| Document {
             id: DocumentId(Uuid::from_u128(number)),

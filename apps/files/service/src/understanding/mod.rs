@@ -8,15 +8,17 @@ pub mod transcribe;
 
 use describe::Depiction;
 use document::{PageWords, PermitRecord, Understood};
-use futures::{StreamExt, stream};
+use futures::future::Either;
+use futures::{Stream, StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
 use model::{AskError, Asked, Asker, Call, Models, Observation};
 use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
+use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use title_block::{Frame, TitleBlock};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, mpsc};
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
 use utoipa::ToSchema;
 
@@ -182,52 +184,59 @@ enum Stepped<T> {
 struct Run {
     observed: Vec<Observation>,
     stopped: Option<AskError>,
-    stop: AtomicBool,
 }
 
 impl Run {
-    fn take<T>(&mut self, steps: Vec<(u32, Stepped<T>)>, pages: &mut [PageRead], failed: NotRead, keep: impl Fn(&mut PageRead, T)) {
-        for (number, step) in steps {
-            let Some(page) = pages.iter_mut().find(|page| page.page == number) else { continue };
-            let asked = match step {
-                Stepped::Asked(asked) => asked,
-                Stepped::Undrawable => {
-                    page.not_read = Some(NotRead::Undrawable);
-                    continue;
-                }
-                Stepped::Skipped => continue,
-            };
-            self.observed.extend(asked.observed);
-            match asked.outcome {
-                Ok(answer) => keep(page, answer),
-                Err(error) if error.worth_asking_again_later() => self.stopped = self.stopped.take().or(Some(error)),
-                Err(_) => page.not_read = Some(failed),
+    fn take<T>(&mut self, (number, step): (u32, Stepped<T>), pages: &mut [PageRead], failed: NotRead, keep: impl Fn(&mut PageRead, T)) -> Option<PageRead> {
+        let page = pages.iter_mut().find(|page| page.page == number)?;
+        let asked = match step {
+            Stepped::Asked(asked) => asked,
+            Stepped::Undrawable => {
+                page.not_read = Some(NotRead::Undrawable);
+                return Some(page.clone());
             }
+            Stepped::Skipped => return None,
+        };
+        self.observed.extend(asked.observed);
+        match asked.outcome {
+            Ok(answer) => keep(page, answer),
+            Err(error) if error.worth_asking_again_later() => {
+                self.stopped = self.stopped.take().or(Some(error));
+                return None;
+            }
+            Err(_) => page.not_read = Some(failed),
         }
+        Some(page.clone())
     }
 }
 
 impl Understander {
-    pub async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
+    pub async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>, answered: &mpsc::UnboundedSender<PageRead>) -> PagesRead {
         let mut run = Run::default();
+        let stop = AtomicBool::new(false);
         let mut pages: Vec<PageRead> =
             read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
         let own = |number: u32| read.iter().find(|page| page.number == number);
 
         let unlooked: Vec<u32> =
             pages.iter().filter(|page| self.models.decides && page.look.is_none() && page.not_read.is_none()).map(|page| page.page).collect();
-        let looks = self.each(&pictures, &run.stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
+        let looks = self.each(&pictures, &stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
             let page = own(number)?;
             Some(look::look(&self.asker, &self.models.decision, page, &page.text(), picture).await)
         });
-        let looks = looks.await;
         let described = matches!(pictures, Pictures::Picture(_));
-        run.take(looks, &mut pages, NotRead::VisionFailed, |page, mut seen| {
-            if described && seen.reading == Reading::None {
-                seen.reading = Reading::Describe;
+        let mut looks = pin!(looks);
+        while let Some(step) = looks.next().await {
+            let looked = run.take(step, &mut pages, NotRead::VisionFailed, |page, mut seen| {
+                if described && seen.reading == Reading::None {
+                    seen.reading = Reading::Describe;
+                }
+                page.look = Some(seen);
+            });
+            if let Some(page) = looked {
+                answered.send(page).ok();
             }
-            page.look = Some(seen);
-        });
+        }
         if run.stopped.is_some() {
             return PagesRead { pages, stopped: run.stopped, observed: run.observed };
         }
@@ -252,16 +261,23 @@ impl Understander {
             }
         }
 
-        let transcripts = self.each(&pictures, &run.stop, to_transcribe, READ_LONG_SIDE, READ_JPEG_QUALITY, |_, picture| async move {
+        let transcripts = self.each(&pictures, &stop, to_transcribe, READ_LONG_SIDE, READ_JPEG_QUALITY, |_, picture| async move {
             Some(transcribe::transcribe(&self.asker, &self.models.transcription, picture).await)
         });
-        let descriptions = self.each(&pictures, &run.stop, to_describe, READ_LONG_SIDE, READ_JPEG_QUALITY, |number, picture| async move {
+        let descriptions = self.each(&pictures, &stop, to_describe, READ_LONG_SIDE, READ_JPEG_QUALITY, |number, picture| async move {
             let page = own(number)?;
             Some(describe::describe(&self.asker, &self.models.vision, page, look::OwnText::of(page).usable(), picture).await)
         });
-        let (transcripts, descriptions) = futures::join!(transcripts, descriptions);
-        run.take(transcripts, &mut pages, NotRead::TranscriptionFailed, |page, text| page.transcript = Some(text.unwrap_or_default()));
-        run.take(descriptions, &mut pages, NotRead::VisionFailed, |page, depiction| page.depiction = Some(depiction));
+        let mut read_and_seen = pin!(stream::select(transcripts.map(Either::Left), descriptions.map(Either::Right)));
+        while let Some(step) = read_and_seen.next().await {
+            let done = match step {
+                Either::Left(step) => run.take(step, &mut pages, NotRead::TranscriptionFailed, |page, text| page.transcript = Some(text.unwrap_or_default())),
+                Either::Right(step) => run.take(step, &mut pages, NotRead::VisionFailed, |page, depiction| page.depiction = Some(depiction)),
+            };
+            if let Some(page) = done {
+                answered.send(page).ok();
+            }
+        }
         PagesRead { pages, stopped: run.stopped, observed: run.observed }
     }
 
@@ -277,39 +293,43 @@ impl Understander {
         relate::relate(&self.asker, &self.models.text, new, candidates).await
     }
 
-    async fn each<T, Asking>(
-        &self,
-        pictures: &Pictures,
-        stop: &AtomicBool,
+    fn each<'a, T, Asking>(
+        &'a self,
+        pictures: &'a Pictures,
+        stop: &'a AtomicBool,
         numbers: Vec<u32>,
         long_side: u32,
         quality: u8,
-        ask: impl Fn(u32, Vec<u8>) -> Asking,
-    ) -> Vec<(u32, Stepped<T>)>
+        ask: impl Fn(u32, Vec<u8>) -> Asking + 'a,
+    ) -> impl Stream<Item = (u32, Stepped<T>)> + 'a
     where
-        Asking: Future<Output = Option<Asked<T>>>,
+        Asking: Future<Output = Option<Asked<T>>> + 'a,
+        T: 'a,
     {
-        let ask = &ask;
-        let steps = numbers.into_iter().map(|number| async move {
-            if stop.load(Ordering::Relaxed) {
-                return (number, Stepped::Skipped);
+        let ask = Arc::new(ask);
+        let steps = numbers.into_iter().map(move |number| {
+            let ask = Arc::clone(&ask);
+            async move {
+                if stop.load(Ordering::Relaxed) {
+                    return (number, Stepped::Skipped);
+                }
+                let pictures = pictures.clone();
+                let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await;
+                let drawing = tokio::task::spawn_blocking(move || {
+                    let picture = pictures.draw(number, long_side).and_then(|raster| raster.jpeg(quality).ok());
+                    drop(turn);
+                    picture
+                });
+                let drawn = drawing.await;
+                let Some(picture) = drawn.ok().flatten() else { return (number, Stepped::Undrawable) };
+                let Some(asked) = ask(number, picture).await else { return (number, Stepped::Skipped) };
+                if asked.outcome.as_ref().is_err_and(AskError::worth_asking_again_later) {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                (number, Stepped::Asked(asked))
             }
-            let pictures = pictures.clone();
-            let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await;
-            let drawing = tokio::task::spawn_blocking(move || {
-                let picture = pictures.draw(number, long_side).and_then(|raster| raster.jpeg(quality).ok());
-                drop(turn);
-                picture
-            });
-            let drawn = drawing.await;
-            let Some(picture) = drawn.ok().flatten() else { return (number, Stepped::Undrawable) };
-            let Some(asked) = ask(number, picture).await else { return (number, Stepped::Skipped) };
-            if asked.outcome.as_ref().is_err_and(AskError::worth_asking_again_later) {
-                stop.store(true, Ordering::Relaxed);
-            }
-            (number, Stepped::Asked(asked))
         });
-        stream::iter(steps).buffered(self.limits.at_once.max(1)).collect().await
+        stream::iter(steps).buffer_unordered(self.limits.at_once.max(1))
     }
 }
 

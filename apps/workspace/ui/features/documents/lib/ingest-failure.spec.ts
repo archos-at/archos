@@ -62,6 +62,7 @@ describe('classifyIngestFailure', () => {
     [failureMessageOf('unreadable'), 'empty'],
     [failureMessageOf('bytes_missing'), 'download_failed'],
     [failureMessageOf('crashed'), 'interrupted'],
+    [failureMessageOf('gave_up'), 'timeout'],
   ] as const)('classifies the message the web app writes: %s', (message, kind) => {
     expect(BFF_FAILURE_PHRASES).toHaveProperty([message], kind)
     expect(classifyIngestFailure(message)?.kind).toBe(kind)

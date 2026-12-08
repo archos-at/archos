@@ -16,6 +16,9 @@ import { API_TIER, CHAT_TIER } from "./tier-names";
 
 type EnvVar = k8s.types.input.core.v1.EnvVar;
 
+const MEMORY_GIB = 2;
+const FILE_BYTES_PER_MEMORY = 1 / 4;
+
 export const FILES = {
   ...FILES_ADDRESS,
   uid: 65532,
@@ -23,8 +26,9 @@ export const FILES = {
   leaseSeconds: 30,
   resources: {
     requests: { cpu: "500m", memory: "512Mi" },
-    limits: { cpu: "2", memory: "2Gi" },
+    limits: { cpu: "2", memory: `${MEMORY_GIB}Gi` },
   },
+  maxBytes: MEMORY_GIB * 1024 ** 3 * FILE_BYTES_PER_MEMORY,
 } as const;
 
 export const FILES_ROLLOUT: RolloutProfile = {
@@ -50,6 +54,7 @@ export function filesEnv(w: AppWiring): EnvVar[] {
     ...(w.gotenbergUrl ? [{ name: "GOTENBERG_URL", value: w.gotenbergUrl }] : []),
     { name: "FILES_AT_ONCE", value: String(cfg.files.atOnce) },
     { name: "FILES_LEASE_SECONDS", value: String(FILES.leaseSeconds) },
+    { name: "FILES_MAX_BYTES", value: String(FILES.maxBytes) },
     ...backendQdrantEnv(w),
     { name: "QDRANT_GRPC_URL", value: pulumi.interpolate`http://${QDRANT.name}.${w.namespace}.svc.cluster.local:${PORT.qdrantGrpc}` },
     sref("REDIS_URL"),

@@ -1,0 +1,165 @@
+use service::api::{Reading, Screening};
+use service::db::Db;
+use service::domain::{Admission, Admitted, Declaration, Declared, Digest, Document, DocumentId, FileId, Home, Org, Outcome, Scope, Waiting, Wanted};
+use sqlx::{AssertSqlSafe, PgPool};
+use std::time::Duration;
+use uuid::Uuid;
+
+type Fallible<T> = Result<T, Box<dyn std::error::Error>>;
+
+const LEASE: Duration = Duration::from_secs(30);
+
+fn setting(name: &str) -> Fallible<String> {
+    std::env::var(name).map_err(|_| format!("{name} is not set: task files:stores:up starts the test stores and task files:test:index sets the names").into())
+}
+
+struct World {
+    db: Db,
+    pool: PgPool,
+}
+
+impl World {
+    async fn open() -> Fallible<Self> {
+        let control_url = setting("FILES_FLOW_DATABASE_URL")?;
+        let (server, _) = control_url.rsplit_once('/').ok_or("FILES_FLOW_DATABASE_URL names no database")?;
+        let run = Uuid::new_v4().simple().to_string();
+        let control = PgPool::connect(&control_url).await?;
+        sqlx::query(AssertSqlSafe(format!("CREATE DATABASE db_{run}"))).execute(&control).await?;
+        control.close().await;
+        let url = format!("{server}/db_{run}");
+        Ok(Self { db: Db::connect(&url, 4).await?, pool: PgPool::connect(&url).await? })
+    }
+
+    async fn stored(&self, org: &str) -> Fallible<FileId> {
+        let id = FileId(Uuid::new_v4());
+        let admission = Admission {
+            id,
+            org: Org::parse(org)?,
+            home: Home::parse("project:one")?,
+            media: "application/pdf".to_owned(),
+            size: 4,
+            sha256: Digest(vec![0; 32]),
+            key: format!("{org}/{}", id.0),
+            limit: None,
+        };
+        match self.db.admit(&admission).await? {
+            Admitted::New(_) => Ok(id),
+            other => Err(format!("the file was not admitted: {other:?}").into()),
+        }
+    }
+
+    async fn declared(&self, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
+        let declaration = Declaration {
+            id,
+            org: Org::parse(org)?,
+            file,
+            scope: Scope::parse("proj_one")?,
+            name: name.to_owned(),
+            folder: String::new(),
+            wanted: Wanted::Searchable,
+            round: 0,
+            reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
+        };
+        match self.db.declare(&declaration).await? {
+            Declared::Known(document) => Ok(*document),
+            other => Err(format!("the document was not declared: {other:?}").into()),
+        }
+    }
+
+    async fn claimed(&self, id: DocumentId) -> Fallible<Document> {
+        let claimed = self.db.claim(100, LEASE).await?;
+        Ok(claimed.into_iter().find(|document| document.id == id).ok_or("the document was not claimed")?)
+    }
+
+    async fn seen(&self, org: &str, id: DocumentId) -> Fallible<Document> {
+        Ok(self.db.document(&Org::parse(org)?, id).await?.ok_or("the document is not known")?)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_forgetting_a_file_under_another_office_drops_none_of_its_documents() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+
+    let forgotten = world.db.forget_file(&Org::parse("org_stranger")?, file).await?;
+
+    assert!(!forgotten, "another office's file is not known to the stranger");
+    let kept = world.seen("org_owner", document).await?;
+    assert!(!kept.gone, "the owner's document is still there");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_declaration_made_during_a_read_that_waits_is_worked_on_at_once() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let claimed = world.claimed(document).await?;
+    world.declared("org_owner", document, file, "Plan umbenannt.pdf").await?;
+
+    assert!(world.db.settle(&claimed, &Outcome::Later(Waiting::ProviderBusy)).await?);
+
+    let after: (bool, Option<String>) =
+        sqlx::query_as("SELECT due <= now(), waiting FROM files.document WHERE id = $1").bind(document.0).fetch_one(&world.pool).await?;
+    assert_eq!(after, (true, None), "the new declaration is due now and is not shown as waiting");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_released_read_is_due_again_and_counts_no_attempt() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let claimed = world.claimed(document).await?;
+
+    assert!(world.db.settle(&claimed, &Outcome::Released).await?);
+
+    let after: (Option<bool>, i16, bool, i64) =
+        sqlx::query_as("SELECT lease_until IS NULL, attempts, due <= now(), revision FROM files.document WHERE id = $1")
+            .bind(document.0)
+            .fetch_one(&world.pool)
+            .await?;
+    assert_eq!((after.0, after.1, after.2), (Some(true), 0, true), "no lease is held, no attempt is counted, and the document is due");
+    assert!(after.3 > claimed.revision, "the listener hears that the read was given back");
+    let again = world.claimed(document).await?;
+    assert_eq!(again.attempts, 1, "the next claim is a first attempt");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_remembers_when_it_began_to_wait_until_it_is_read() -> Fallible<()> {
+    let world = World::open().await?;
+    let file = world.stored("org_owner").await?;
+    let document = DocumentId(Uuid::new_v4());
+    world.declared("org_owner", document, file, "Plan.pdf").await?;
+    let since = async || -> Fallible<Option<time::OffsetDateTime>> {
+        Ok(sqlx::query_scalar("SELECT waiting_since FROM files.document WHERE id = $1").bind(document.0).fetch_one(&world.pool).await?)
+    };
+    let due_now = async || -> Fallible<()> {
+        sqlx::query("UPDATE files.document SET due = now() WHERE id = $1").bind(document.0).execute(&world.pool).await?;
+        Ok(())
+    };
+
+    let claimed = world.claimed(document).await?;
+    world.db.settle(&claimed, &Outcome::Later(Waiting::IndexUnreachable)).await?;
+    let first = since().await?.ok_or("the first wait is not remembered")?;
+    due_now().await?;
+    let claimed = world.claimed(document).await?;
+    assert!(!claimed.waited_too_long());
+    world.db.settle(&claimed, &Outcome::Later(Waiting::StoreUnreachable)).await?;
+    assert_eq!(since().await?, Some(first), "a second wait keeps the time the first began");
+
+    sqlx::query("UPDATE files.document SET waiting_since = now() - interval '25 hours', due = now() WHERE id = $1")
+        .bind(document.0)
+        .execute(&world.pool)
+        .await?;
+    let claimed = world.claimed(document).await?;
+    assert!(claimed.waited_too_long(), "more than a day of waiting is too long");
+    world.db.settle(&claimed, &Outcome::Placed).await?;
+    assert_eq!(since().await?, None, "a read that ends forgets the wait");
+    Ok(())
+}

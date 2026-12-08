@@ -1,3 +1,4 @@
+use service::breaker::Breakers;
 use service::config::Config;
 use service::db::Db;
 use service::embedding::Embedder;
@@ -7,6 +8,7 @@ use service::index::Index;
 use service::key::OfficeKeys;
 use service::link::Signer;
 use service::observe::Tracer;
+use service::picture::Opened;
 use service::runner::{self, Runner};
 use service::spend::Booker;
 use service::store::Store;
@@ -27,7 +29,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().init();
     let config = Config::from_env()?;
     let db = Db::connect(&config.database_url, config.at_once as u32 + SPARE_CONNECTIONS).await?;
-    let store = Store::s3(&config.bucket)?;
+    let store = Store::s3(&config.bucket, config.max_bytes)?;
     let forms = Forms::new(Converters { office: config.office_converter, drawing: config.drawing_converter, token: config.token.clone() })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
     let (credentials, usage) = (internal("api/internal/llm-credential")?, internal("api/internal/usage")?);
@@ -43,6 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracer: config.tracing.map(Tracer::new).transpose()?,
         forms: forms.clone(),
         office: credentials.map(|route| OfficeKeys::new(route, config.token.clone())).transpose()?,
+        breakers: Breakers::default(),
     };
     let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let (stopping, stop) = watch::channel(false);
@@ -55,7 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         running.push(tokio::spawn(Teller { db: db.clone(), listener, token: config.token.clone(), news }.run(stop)));
     }
     let signer = Signer::new(&config.bucket, &config.public_endpoint);
-    let app = Arc::new(App { db, store, wake, token: config.token, max_bytes: config.max_bytes, forms, signer });
+    let app = Arc::new(App { db, store, wake, token: config.token, max_bytes: config.max_bytes, forms, signer, opened: Opened::default() });
     let listener = TcpListener::bind(config.listen).await?;
     info!(listen = %config.listen, "file service is up");
     let mut terminate = signal(SignalKind::terminate())?;
@@ -64,9 +67,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ = tokio::signal::ctrl_c() => {}
             _ = terminate.recv() => {}
         }
+        info!("asked to stop: no more work is claimed, and what is being read is given back");
+        stopping.send_replace(true);
     };
     axum::serve(listener, router(app)).with_graceful_shutdown(asked_to_stop).await?;
-    stopping.send(true)?;
     for task in running {
         task.await?;
     }

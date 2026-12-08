@@ -1,5 +1,6 @@
 use crate::db::Db;
-use crate::domain::{Document, Failure};
+use crate::domain::{Document, Failure, Outcome};
+use crate::outbox::Outbox;
 use crate::work::{self, Hands};
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,7 +10,6 @@ use tracing::{error, info};
 const BEATS_PER_LEASE: u32 = 3;
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 const ERASED_AT_ONCE: i64 = 100;
-const AFTER_AN_ERASE_FAILED: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone)]
 pub struct Runner {
@@ -37,9 +37,9 @@ impl Runner {
             }
             for document in claimed {
                 let Ok(slot) = Arc::clone(&free).acquire_owned().await else { return };
-                let (hands, wake, news, lease) = (self.hands.clone(), Arc::clone(&self.wake), Arc::clone(&self.news), self.lease);
+                let (hands, wake, news, lease, stop) = (self.hands.clone(), Arc::clone(&self.wake), Arc::clone(&self.news), self.lease, stop.clone());
                 tokio::spawn(async move {
-                    carry_out(&document, &hands, lease).await;
+                    carry_out(&document, &hands, lease, stop).await;
                     drop(slot);
                     news.notify_one();
                     wake.notify_one();
@@ -58,30 +58,27 @@ impl Runner {
     }
 }
 
-pub async fn erase(hands: Hands, mut stop: watch::Receiver<bool>) {
-    while !*stop.borrow() {
-        let pause = match work::erase_forgotten(&hands, ERASED_AT_ONCE).await {
-            Ok(erased) if erased == ERASED_AT_ONCE as usize => continue,
-            Ok(_) => LOOK_AGAIN,
-            Err(error) => {
-                error!(%error, "forgotten files could not be erased and will be tried again");
-                AFTER_AN_ERASE_FAILED
-            }
-        };
-        tokio::select! {
-            () = tokio::time::sleep(pause) => {}
-            _ = stop.changed() => {}
-        }
-    }
+pub async fn erase(hands: Hands, stop: watch::Receiver<bool>) {
+    let outbox = Outbox { name: "forgotten files", at_once: ERASED_AT_ONCE as usize, news: None };
+    outbox.drain(stop, || work::erase_forgotten(&hands, ERASED_AT_ONCE)).await;
 }
 
-async fn carry_out(document: &Document, hands: &Hands, lease: Duration) {
+async fn carry_out(document: &Document, hands: &Hands, lease: Duration, mut stop: watch::Receiver<bool>) {
     let working =
         async { if Db::crashed_too_often(document) { work::failed(document, hands, Failure::Crashed).await } else { work::run(document, hands).await } };
     tokio::pin!(working);
+    let stopping = async move {
+        while !*stop.borrow_and_update() {
+            if stop.changed().await.is_err() {
+                break;
+            }
+        }
+    };
+    tokio::pin!(stopping);
     let outcome = loop {
         tokio::select! {
             outcome = &mut working => break outcome,
+            () = &mut stopping => break Outcome::Released,
             () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
                 Ok(true) => {}
                 Ok(false) => return,
