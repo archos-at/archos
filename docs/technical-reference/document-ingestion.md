@@ -239,9 +239,14 @@ a move or a rename) stays `completed` while the service works.
 ### When a row settles
 
 `settleApplied` in `changes.ts`: the shelf's live channel is told
-(`shelf.changed`), upload batches are counted down, the ingest event is recorded,
-and for a `completed` row the search facets are projected and the page map and
-permit record the service learned are stored.
+(`shelf.changed`), upload batches are counted down and the ingest event is
+recorded. A `completed` row whose reading is searchable queues a `reading_settled`
+BFF job in the same transaction that moves the row to that revision
+(`bff/files/reading-settled.ts`, one job per document and revision). The job asks
+the service for the current reading and, while the row is still `completed`,
+projects the search facets, stores the page map and the permit record, and links
+the Fassung its uploader chose. A failed store fails the attempt and the job is
+tried again, so a slow service at the moment a read settles loses nothing.
 
 ### Status in the browser
 

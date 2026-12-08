@@ -295,9 +295,13 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     why: "The page-map writer checks the document the ingest just read is a project document of that collection (service token, no person); the sheet index serves its rows only under the reader's own predicate.",
   },
   'lib/documents/model-extraction-job.ts#runBimExtractJob': { makes: ['internal:ingest'], why: 'The model job reads the row whose IFC it extracts (no person).' },
+  'lib/files/reading-settled.ts#runReadingSettled': {
+    makes: ['internal:ingest'],
+    why: 'The reading_settled job reads the row the file service told read, to store its facets, page map and permit record only while it is still completed (no person).',
+  },
   'lib/documents/revision-service.ts#linkChosenRevision': {
     makes: ['internal:ingest'],
-    why: 'After the file service told the newer document read, the push links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
+    why: 'After the file service told the newer document read, the reading_settled job links the Fassung its uploader chose; the older row is checked as passed screening before the link is made (no person).',
   },
   'lib/documents/repository/ingest-state.ts#findIngestAnnouncementFacts': {
     makes: ['internal:ingest'],

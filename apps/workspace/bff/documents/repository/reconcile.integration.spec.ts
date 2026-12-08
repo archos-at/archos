@@ -9,6 +9,8 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/jobs-queue/orchestrator', () => ({ triggerBffJob: vi.fn().mockResolvedValue(undefined) }))
 import type { FilesDocument } from '@/lib/files-contract.generated'
 import { FILE_ID, filesDocument, held, searchable } from '@/lib/files/files-document.fixtures'
 
@@ -31,6 +33,7 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let applyFilesState: typeof import('./reconcile').applyFilesState
   let changeOf: typeof import('@/lib/files/state-mapping').changeOf
+  let readingSettled: typeof import('@/lib/files/reading-settled')
 
   const inTenant = <T>(organizationId: string, run: () => Promise<T>): Promise<T> =>
     withTenant({ organizationId, userId: USER }, run)
@@ -76,9 +79,11 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
     db = (await import('@/lib/db')).getDb()
     applyFilesState = (await import('./reconcile')).applyFilesState
     changeOf = (await import('@/lib/files/state-mapping')).changeOf
+    readingSettled = await import('@/lib/files/reading-settled')
   })
 
   afterAll(async () => {
+    await inTenant(ORG, () => db.execute(sql`DELETE FROM bff_job_queue WHERE lane = ${ORG}`))
     await inTenant(ORG, () => db.execute(sql`DELETE FROM documents WHERE organization_id = ${ORG}`))
   })
 
@@ -127,5 +132,31 @@ describe.skipIf(!url)('applyFilesState against Postgres', () => {
 
     expect(await apply(OTHER_ORG, filesDocument(id, searchable(), { revision: 1 }))).toBeNull()
     expect(await stateOf(id)).toMatchObject({ status: 'pending', files_revision: 0 })
+  })
+
+  async function queuedFor(id: string): Promise<string[]> {
+    const rows = await inTenant(ORG, () =>
+      db.execute<{ job_id: string }>(sql`SELECT job_id::text AS job_id FROM bff_job_queue WHERE kind = 'reading_settled' AND payload->>'documentId' = ${id}`)
+    )
+    return Array.from(rows).map((row) => row.job_id)
+  }
+
+  it('queues what follows a settled reading with the row, once per revision, and not at all when the write fails', async () => {
+    const id = await insertDocument('f.pdf', 'processing')
+    const settle = (document: FilesDocument, then = readingSettled.queueReadingSettled) =>
+      applyFilesState(ORG, document.id, document.revision, (row) => changeOf(row, document), (_after, tx) =>
+        then(ORG, document.id, document.revision, tx)
+      )
+
+    await expect(settle(filesDocument(id, searchable(), { revision: 2 }), async () => {
+      throw new Error('the queue refused')
+    })).rejects.toThrow('the queue refused')
+    expect(await stateOf(id)).toMatchObject({ status: 'processing', files_revision: 0 })
+
+    await settle(filesDocument(id, searchable(), { revision: 3 }))
+    await settle(filesDocument(id, searchable(), { revision: 3 }))
+
+    expect(await stateOf(id)).toMatchObject({ status: 'completed', files_revision: 3 })
+    expect(await queuedFor(id)).toEqual([readingSettled.readingSettledJobId(id, 3)])
   })
 })

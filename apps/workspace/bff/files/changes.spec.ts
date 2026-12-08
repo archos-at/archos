@@ -6,39 +6,26 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../documents/repository/reconcile', () => ({ applyFilesState: vi.fn() }))
 vi.mock('../documents/announce-settled', () => ({ announceSettledIngests: vi.fn(), announceSettledShelves: vi.fn() }))
 vi.mock('../upload-batches/settle', () => ({ onDocumentsSettled: vi.fn() }))
-vi.mock('../search/facets-projector', () => ({ projectReadings: vi.fn().mockResolvedValue(1) }))
-vi.mock('./learned', async (actual) => ({
-  ...(await actual<typeof import('./learned')>()),
-  storePageMapOf: vi.fn().mockResolvedValue(undefined),
-  storePermitRecordOf: vi.fn().mockResolvedValue(undefined),
-}))
+vi.mock('./reading-settled', () => ({ queueReadingSettled: vi.fn().mockResolvedValue(true) }))
 
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { applyFilesState } from '../documents/repository/reconcile'
-import { projectReadings } from '../search/facets-projector'
+import { queueReadingSettled } from './reading-settled'
 import { applyEachFilesState, applyFilesStates } from './changes'
-import { documentFacts, filesDocument, learned, searchable } from './files-document.fixtures'
+import { filesDocument, searchable } from './files-document.fixtures'
 
 describe('applyFilesStates', () => {
-  it('projects what reading learned about a settled document into the search facets', async () => {
-    const facts = { ...documentFacts('Einreichplan', 'Grundriss'), document_type: 'submission_drawing' as const }
-    const told = filesDocument('doc-1', searchable({ learned: { ...learned(facts), sheet: { page: 1, document_number: 'EP-101', revision: 'C' } } }))
-    vi.mocked(applyFilesState).mockResolvedValue({
-      before: makeDocument({ id: 'doc-1', status: 'processing' }),
-      after: makeDocument({ id: 'doc-1', status: 'completed' }),
+  it('queues what follows a settled reading in the transaction that settles the row, and nothing for a document still read', async () => {
+    const tx = { marker: 'tx' }
+    vi.mocked(applyFilesState).mockImplementation(async (_organizationId, documentId, _revision, _decide, andThen) => {
+      const after = makeDocument({ id: documentId, status: documentId === 'doc-1' ? 'completed' : 'processing' })
+      await andThen?.(after, tx as never)
+      return { before: makeDocument({ id: documentId, status: 'processing' }), after }
     })
 
-    await applyFilesStates('org_1', [told], 'push')
+    await applyFilesStates('org_1', [filesDocument('doc-1', searchable(), { revision: 6 }), filesDocument('doc-2', { state: 'reading' })], 'push')
 
-    expect(projectReadings).toHaveBeenCalledWith('org_1', [
-      expect.objectContaining({
-        documentId: 'doc-1',
-        metadata: expect.objectContaining({
-          dossier: expect.objectContaining({ documentType: 'submission_drawing' }),
-          revisionFacts: expect.objectContaining({ documentNumber: 'EP-101', revision: 'C' }),
-        }),
-      }),
-    ])
+    expect(vi.mocked(queueReadingSettled).mock.calls).toEqual([['org_1', 'doc-1', 6, tx]])
   })
 })
 

@@ -41,6 +41,7 @@ export async function applyFilesState(
   documentId: string,
   revision: number,
   decide: (row: Document) => FilesStateChange | null,
+  andThen?: (after: Document, tx: DbTransaction) => Promise<unknown>,
 ): Promise<AppliedFilesState | null> {
   const db = getDb()
   return withTenant({ organizationId }, () =>
@@ -97,6 +98,7 @@ export async function applyFilesState(
           })
           .onConflictDoNothing({ target: [documentQuarantineDecisions.documentId, documentQuarantineDecisions.jobId] })
       }
+      if (andThen) await andThen(after, tx)
       return { before, after }
     }),
   )

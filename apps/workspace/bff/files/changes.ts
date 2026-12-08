@@ -5,11 +5,10 @@ import { announceSettledIngests, announceSettledShelves } from '../documents/ann
 import { IN_FLIGHT_DOCUMENT_STATUSES } from '../documents/document-status'
 import type { DocumentMetadata } from '../documents/reconcile-status/reading-metadata'
 import { applyFilesState } from '../documents/repository/reconcile'
-import { linkChosenRevision } from '../documents/revision-service'
-import { projectReadings } from '../search/facets-projector'
 import { onDocumentsSettled } from '../upload-batches/settle'
 import type { FilesDocument } from '../files-contract.generated'
-import { isSearchable, metadataOfLearned, storePageMapOf, storePermitRecordOf, supersededOf } from './learned'
+import { isSearchable, metadataOfLearned } from './learned'
+import { queueReadingSettled } from './reading-settled'
 import { changeOf } from './state-mapping'
 
 export interface AppliedFilesDocument {
@@ -29,7 +28,15 @@ export async function applyEachFilesState(
   settledBy: SettledBy
 ): Promise<AppliedEach> {
   const outcomes = await Promise.allSettled(
-    told.map((document) => applyFilesState(organizationId, document.id, document.revision, (row) => changeOf(row, document)))
+    told.map((document) =>
+      applyFilesState(
+        organizationId,
+        document.id,
+        document.revision,
+        (row) => changeOf(row, document),
+        (after, tx) => (after.status === 'completed' && isSearchable(document) ? queueReadingSettled(organizationId, document.id, document.revision, tx) : Promise.resolve())
+      )
+    )
   )
   const applied: AppliedFilesDocument[] = []
   const refused: string[] = []
@@ -66,24 +73,4 @@ async function settleApplied(organizationId: string, applied: readonly AppliedFi
   const read = settled.flatMap(({ after, told }) => (after.status === 'completed' && isSearchable(told) ? [told] : []))
   for (const document of read) metaByRow.set(document.id, metadataOfLearned(document))
   await announceSettledIngests(organizationId, settled.map(({ after }) => after), metaByRow, settledBy)
-  if (read.length === 0) return
-  await projectReadings(
-    organizationId,
-    read.map((document) => ({ documentId: document.id, metadata: metaByRow.get(document.id) ?? null, superseded: supersededOf(document) }))
-  ).catch((error: unknown) => console.warn('[search] projecting settled readings failed', error))
-  for (const { after } of settled) {
-    if (after.status === 'completed') void linkChosenRevision(organizationId, after).catch((error: unknown) =>
-      console.warn(`[files] the Fassung chosen at the upload of ${after.id} was not linked`, error)
-    )
-  }
-  await Promise.all(
-    read.flatMap((document) => [
-      storePageMapOf(organizationId, document).catch((error: unknown) =>
-        console.warn(`[files] the page map of ${document.id} was not stored`, error)
-      ),
-      storePermitRecordOf(organizationId, document).catch((error: unknown) =>
-        console.warn(`[files] the permit record of ${document.id} was not stored`, error)
-      ),
-    ])
-  )
 }

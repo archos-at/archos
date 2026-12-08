@@ -35,6 +35,7 @@ export const BFF_JOB_KINDS = [
   'platform_text_deindex',
   'erase_conversations',
   'site_photo_check',
+  'reading_settled',
 ] as const
 export type BffJobKind = (typeof BFF_JOB_KINDS)[number]
 
@@ -283,6 +284,9 @@ export interface JobSliceResult<TPayload> {
   payload: TPayload
   notBefore?: Date
 }
+
+export const readingSettledPayloadSchema = z.object({ documentId: z.string().min(1) })
+export type ReadingSettledPayload = z.infer<typeof readingSettledPayloadSchema>
 
 export const searchFacetsSyncPayloadSchema = z.object({
   shelfKey: z.string().min(1).max(60),
