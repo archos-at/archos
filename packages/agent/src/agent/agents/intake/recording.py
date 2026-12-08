@@ -29,7 +29,7 @@ _OUTCOME_TEXT = {
 _REFUSAL_TEXT = {
     "vocabulary": (
         "refused: not a value this question takes (select: its option tokens exactly; number: a plain number in "
-        "the question's unit; yes/no: true or false)"
+        "the question's unit; yes/no: true or false; a date: the calendar day as YYYY-MM-DD)"
     ),
     "unknown-key": (
         "refused: no question of the intake writes this key, or not with this @bldgN/@bldgN@use suffix, or the "

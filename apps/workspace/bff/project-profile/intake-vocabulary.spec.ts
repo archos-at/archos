@@ -43,6 +43,16 @@ describe('validateProfilePatchVocabulary', () => {
     expect(() => validate('add', '/facts/building_type@bldg1', 'nope')).toThrow(/Bauwerkstyp/)
   })
 
+  it('takes a procedure date as a calendar day, or the word its event has, and nothing else (ADR-0171)', () => {
+    expect(() => validate('add', '/facts/filed_on@p1', '2024-11-14')).not.toThrow()
+    expect(() => validate('add', '/assumptions/filed_on@p1', { value: '2024-02-29' })).not.toThrow()
+    expect(() => validate('add', '/facts/decided_on@p1', 'pending')).not.toThrow()
+    expect(() => validate('add', '/facts/works_started_on@p1', 'not_started')).not.toThrow()
+    expect(() => validate('add', '/facts/filed_on@p1', 'pending')).toThrow(/Eingereicht am/)
+    expect(() => validate('add', '/facts/filed_on@p1', '14.11.2024')).toThrow(/calendar day/)
+    expect(() => validate('add', '/facts/decided_on@p1', '2023-02-30')).toThrow(/Bescheid vom/)
+  })
+
   it('lets unknown keys through — the model may record novel facts', () => {
     expect(() => validate('add', '/facts/some_novel_fact', 'anything')).not.toThrow()
   })

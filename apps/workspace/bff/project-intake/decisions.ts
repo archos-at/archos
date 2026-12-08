@@ -141,6 +141,12 @@ function unknown(profile: ProjectProfile, key: string): Step {
   return { profile: { ...profile, unknowns: [...profile.unknowns, key] }, result: { key, ok: true } }
 }
 
+function clear(profile: ProjectProfile, key: string): Step {
+  const facts = { ...profile.facts }
+  delete facts[key]
+  return { profile: { ...profile, facts, unknowns: profile.unknowns.filter((entry) => entry !== key) }, result: { key, ok: true } }
+}
+
 function step(profile: ProjectProfile, decision: IntakeDecision, userId: string, now: string): Step {
   switch (decision.action) {
     case 'confirm':
@@ -155,6 +161,8 @@ function step(profile: ProjectProfile, decision: IntakeDecision, userId: string,
       return answer(profile, decision.key, decision.value, userId, now)
     case 'unknown':
       return unknown(profile, decision.key)
+    case 'clear':
+      return clear(profile, decision.key)
   }
 }
 

@@ -34,6 +34,7 @@ export function ProjectStep({ view, projectId, busy, canDecide, onDecide, onNext
           canDecide={canDecide}
           busy={busy}
           onDecide={onDecide}
+          onRecordChanged={() => void participants.reload()}
         />
         <ParticipantsSection
           projectId={projectId}
