@@ -308,8 +308,9 @@ constraint in 1.15. Enforcement therefore stays in our code, which matches
 ADR-0055 (one API and one typed client).
 
 **Moving a document across a restriction boundary** becomes one `set_payload`
-on `restriction_id`. The purge-and-re-embed placement job (ADR-0087) and its
-lag window go away.
+on `restriction_id`. The purge-and-re-embed placement job (ADR-0087) is gone:
+the BFF declares the document with its new scope and the file service moves
+what it already read.
 
 ## 6. Query pipelines
 

@@ -238,7 +238,6 @@ the document again. A link only a person makes has to survive that.
 | Folder to the bin (`purgeChunksOf`, `lib/projects/folder-bin.ts`) | Restore from the bin (`restore_folder_bin` job) | nothing |
 | Publish purges the replaced version (`purgeSupersededChunks`, `lib/documents/version-ingest.ts`) | The publish re-reads under the same name | nothing |
 | Delete, Archiv delete, the bin's final purge (`eraseProjectDocument`, `lib/office-shelf/service.ts`) | Nothing | `permanent: true` |
-| Move to another collection (`moveDocument`, `lib/projects/collection-placement.ts`) | Nothing in the old collection: Fassungen share one collection, so its links end there | `permanent: true` |
 
 The flag is one option of the one purge call, `purgeIngestedChunks(…, { permanent: true })`
 (`lib/documents/collection-file-ref.ts`); every caller that omits it asks for the

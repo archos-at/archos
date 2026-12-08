@@ -19,14 +19,8 @@ const STATUS_WRITERS: Record<string, string> = {
     "`uploaded`, a reviewer's release. Not the lifecycle: `heldAtRest()` and the content hash the reviewer saw, because the hold is a verdict column and not a status.",
   'bff/documents/repository/quarantine-and-retry.ts#markForRescreening':
     '`uploaded`, a reviewer asks the gate again. Not the lifecycle: `heldAtRest()` and the content hash, as the release.',
-  'bff/storage/repository.ts#replaceDocumentWithinQuota':
-    '`uploaded`, new bytes. Not the lifecycle: id and organization only; `assertMayReplaceHeld` upstream and the quarantine trigger (migrations 0122, 0225) refuse a held row.',
-  'bff/storage/repository.ts#insertDocumentWithinQuota':
-    'The birth of a row, in the status its caller gives it (`uploaded`, or `stored` for a document the agent wrote). No `WHERE`: there is no earlier state.',
   'bff/projects/folder-bin-repository.ts#markDocumentsRestoring':
     "`processing` with the restore job's id, for a folder back from the Papierkorb. The lifecycle: `statusesAccepting('process')`.",
-  'bff/documents/placement-repository.ts#repointPlacementRow':
-    '`processing`, when a placement needs the file read again. Not the lifecycle: a compare-and-set on the collection name; its caller leaves a quarantined row out before it asks.',
 }
 
 const MAY_WRITE_A_JOB_OUTCOME: Record<string, string> = {
