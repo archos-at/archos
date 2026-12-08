@@ -17,7 +17,6 @@ const MIRRORED = [
   'quarantine',
   'ingestFailureCategory',
   'ingestRetryable',
-  'ingestReaderVersion',
   'metadata',
   'updatedAt',
 ] as const satisfies ReadonlyArray<keyof Document>

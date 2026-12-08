@@ -202,7 +202,7 @@ export const FileCard = memo(function FileCard({
   const hasSize = !thread && typeof file.fileSize === 'number'
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
-  const failureReason = isFailed ? (failureText?.sentence ?? t('ingestFailure.unknown')) : undefined
+  const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
   const showStatus = !!file.status && !isCitableStatus(file.status)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
@@ -348,7 +348,7 @@ export const FileCard = memo(function FileCard({
             ) : isFailed ? (
               <p
                 className="mt-1 line-clamp-1 text-xs leading-normal text-destructive"
-                title={failureText?.raw ?? failureReason}
+                title={failureReason}
                 data-testid="file-card-failure"
               >
                 {failureReason}

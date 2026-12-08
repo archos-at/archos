@@ -248,22 +248,17 @@ describe('FileCard while the document is still being read', () => {
     expect(screen.queryByTestId('file-card-summary-skeleton')).not.toBeInTheDocument()
     const line = screen.getByTestId('file-card-failure')
     expect(line).toHaveTextContent(new RegExp(`${PRODUCT_NAME} (couldn't read|konnte dieses Dokument nicht lesen)`))
-    expect(line).toHaveAttribute('title', 'Verschlüsseltes PDF')
+    expect(line).not.toHaveTextContent('Verschlüsseltes PDF')
   })
 
-  it('says why in words when the failure carries a known backend prefix', () => {
-    const failed: FileItem = {
-      ...unsettled,
-      status: 'failed',
-      errorMessage: 'pdf_pages_unreadable: 7 of 12 pages could not be read',
-    }
+  it('says in words the reason the file service sent', () => {
+    const failed: FileItem = { ...unsettled, status: 'failed', errorMessage: 'encrypted' }
 
     render(<FileCard file={failed} isSelected={false} onSelect={() => {}} locale="de" />)
 
     const line = screen.getByTestId('file-card-failure')
-    expect(line).toHaveTextContent(/^7 (of|von) 12/)
-    expect(line).not.toHaveTextContent('pdf_pages_unreadable')
-    expect(line).toHaveAttribute('title', 'pdf_pages_unreadable: 7 of 12 pages could not be read')
+    expect(line).toHaveTextContent(/(password|Passwort)/)
+    expect(line).not.toHaveTextContent('encrypted')
   })
 
   it('shows the rename, and still reads the format from the file itself', () => {

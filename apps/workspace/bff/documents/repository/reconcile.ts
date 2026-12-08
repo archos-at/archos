@@ -68,7 +68,6 @@ export async function applyFilesState(
           quarantine: change.quarantine,
           ingestFailureCategory: change.failure.category,
           ingestRetryable: change.failure.retryable,
-          ingestReaderVersion: change.failure.readerVersion,
           ...(change.screeningOutcome ? { screeningOutcome: change.screeningOutcome } : {}),
           ...(change.screenedHash !== undefined ? { screenedHash: change.screenedHash } : {}),
           metadata: change.metadata,

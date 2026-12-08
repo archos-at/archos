@@ -4,8 +4,6 @@ import type { BimExtractPayload, JobAttempt } from '@/lib/jobs-queue/types'
 import { internalRead } from './document-reader'
 import { findDocumentInOrg, markDocumentIngestFailed } from './repository'
 
-export const MODEL_EXTRACTION_FAILED_MESSAGE = 'IFC extraction failed'
-
 function backgroundJobOf(metadata: unknown): string | null {
   if (!metadata || typeof metadata !== 'object') return null
   const jobId = (metadata as Record<string, unknown>).bffJobId
@@ -27,11 +25,11 @@ export async function runBimExtractJob(organizationId: string, payload: BimExtra
       fileId: payload.fileId,
     })
     if (outcome.status === 'failed') {
-      await markDocumentIngestFailed(payload.documentId, organizationId, outcome.error ?? MODEL_EXTRACTION_FAILED_MESSAGE, owned)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned)
     }
   } catch (error) {
     if (attempt.last) {
-      await markDocumentIngestFailed(payload.documentId, organizationId, MODEL_EXTRACTION_FAILED_MESSAGE, owned).catch(() => undefined)
+      await markDocumentIngestFailed(payload.documentId, organizationId, 'extraction_failed', owned).catch(() => undefined)
     }
     throw error
   }

@@ -2505,9 +2505,13 @@
             "type": "object",
             "required": [
               "reason",
+              "read_again",
               "state"
             ],
             "properties": {
+              "read_again": {
+                "type": "boolean"
+              },
               "reason": {
                 "$ref": "#/components/schemas/Failure"
               },

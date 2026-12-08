@@ -313,6 +313,40 @@
       },
       "state": "failed",
       "reason": "encrypted",
+      "read_again": false,
+      "searchable_passages": 7,
+      "changed": "1970-01-01T00:00:00Z"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "revision": 5,
+      "file": "00000000-0000-0000-0000-00000000006d",
+      "scope": "proj_one",
+      "name": "plan.pdf",
+      "folder": "plans/ground floor",
+      "wanted": "searchable",
+      "round": 1,
+      "reading": {
+        "priority": "bulk",
+        "facts": {
+          "licence": null,
+          "quote_limit": null,
+          "ai_processing_attested": null,
+          "edition": null,
+          "country": null,
+          "released": null,
+          "doc_class": null,
+          "project": null,
+          "written_by_agent": null,
+          "filed_mail": false
+        },
+        "screening": {
+          "check": "off"
+        }
+      },
+      "state": "failed",
+      "reason": "crashed",
+      "read_again": true,
       "searchable_passages": 7,
       "changed": "1970-01-01T00:00:00Z"
     }

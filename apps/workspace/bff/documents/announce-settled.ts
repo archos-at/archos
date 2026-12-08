@@ -1,5 +1,6 @@
 import 'server-only'
-import { announceIngestsFinished, finishedIngestOf, type FinishedIngest, type SettledBy } from '@/lib/analytics/ingest-events'
+import { announceIngestsFinished, type FinishedIngest, type SettledBy } from '@/lib/analytics/ingest-events'
+import { declaredAtOf } from '@/lib/files/state-mapping'
 import type { Document } from '@/lib/db/schema/documents'
 import { findIngestAnnouncementFacts } from './repository'
 import { documentShelf, shelfKey } from './shelf'
@@ -17,17 +18,17 @@ export async function announceSettledIngests(
   if (announced.length === 0) return
   const facts = await findIngestAnnouncementFacts(organizationId, announced.map((row) => row.id))
   const finished: FinishedIngest[] = announced.map((row) => ({
-    ...finishedIngestOf(
-      row,
-      {
-        status: row.status as FinishedIngest['status'],
-        errorMessage: row.errorMessage,
-        screeningOutcome: row.screeningOutcome ?? undefined,
-        failure: { category: row.ingestFailureCategory, retryable: row.ingestRetryable },
-        quarantine: row.quarantine,
-      },
-      metaByRow.get(row.id)
-    ),
+    documentId: row.id,
+    filename: row.filename,
+    declaredAt: declaredAtOf(row),
+    status: row.status as FinishedIngest['status'],
+    screening: row.screeningOutcome ?? undefined,
+    pageCount: metaByRow.get(row.id)?.pageCount,
+    chunkCount: metaByRow.get(row.id)?.chunkCount,
+    errorMessage: row.errorMessage,
+    failureCategory: row.ingestFailureCategory,
+    retryable: row.ingestRetryable,
+    quarantine: row.quarantine,
     attempt: facts.get(row.id)?.attempt,
     uploadId: facts.get(row.id)?.uploadBatchId,
     fileBytes: facts.get(row.id)?.fileSize,

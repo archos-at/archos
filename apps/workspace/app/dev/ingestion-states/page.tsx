@@ -45,7 +45,7 @@ const STATES: { status: string; note: string; queueAhead?: number; errorMessage?
   {
     status: 'failed',
     note: 'the read broke',
-    errorMessage: 'office_rendition_required: conversion timed out',
+    errorMessage: 'unreadable',
     name: 'Statik_Positionsplan.docx',
   },
   { status: 'stored', note: 'kept, deliberately not read', name: 'Lageplan_Bestand.dwg' },
@@ -137,7 +137,7 @@ const traySettled = (t: FilesTranslator): TrackedFile[] => [
     fileSize: 2.9 * MB,
     status: 'failed',
     serverFileId: 'd-f-read',
-    errorMessage: 'office_rendition_required: conversion timed out',
+    errorMessage: 'unreadable',
   }),
   tracked({
     id: 'f-final',

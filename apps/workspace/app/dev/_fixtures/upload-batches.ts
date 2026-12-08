@@ -101,7 +101,7 @@ export const MIXED_SUMMARY: UploadSummary = {
       outcome: 'failed',
       screening: 'unchecked',
       quarantine: null,
-      errorMessage: 'pdf_pages_unreadable: 3 of 12 pages could not be read',
+      errorMessage: 'unreadable',
       summary: null,
       tags: [],
       pageCount: 12,

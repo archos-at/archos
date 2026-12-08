@@ -46,9 +46,8 @@ import { enqueueJob } from '../jobs-queue/enqueue'
 import { filesScreeningFor } from '../upload-screening/service'
 import { applyFilesStates } from './changes'
 import { FilesRefusal, files } from './client'
-import { declareDocuments, INGEST_ALLOWANCE_SPENT_MESSAGE, INGEST_DISPATCH_FAILED_MESSAGE } from './declaration'
+import { declareDocuments } from './declaration'
 import { FILE_ID, filesDocument } from './files-document.fixtures'
-import { failureMessageOf } from './state-mapping'
 
 const ORG = 'org-1'
 const DIGEST = '00000000-0000-4000-8000-0000000000d1'
@@ -106,7 +105,11 @@ describe('declareDocuments', () => {
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
-      { documentId: 'doc-1', metadata: { filesFile: FILE_ID, filesRound: 0, ingestContentHash: 'sha256:aa' }, reads: true },
+      {
+        documentId: 'doc-1',
+        metadata: { filesFile: FILE_ID, filesRound: 0, ingestContentHash: 'sha256:aa', filesReadDeclaredAt: expect.any(String) },
+        reads: true,
+      },
     ])
     expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
   })
@@ -121,10 +124,16 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['new', 'read', 'archived'])
 
-    expect(vi.mocked(stampDeclarations).mock.calls[0][1].map(({ documentId, reads }) => ({ documentId, reads }))).toEqual([
-      { documentId: 'new', reads: true },
-      { documentId: 'read', reads: false },
-      { documentId: 'archived', reads: false },
+    expect(
+      vi.mocked(stampDeclarations).mock.calls[0][1].map(({ documentId, reads, metadata }) => ({
+        documentId,
+        reads,
+        timed: 'filesReadDeclaredAt' in metadata,
+      }))
+    ).toEqual([
+      { documentId: 'new', reads: true, timed: true },
+      { documentId: 'read', reads: false, timed: false },
+      { documentId: 'archived', reads: false, timed: false },
     ])
     expect(vi.mocked(announceIngestStarted).mock.calls).toEqual([[ORG, { documentId: 'new', filename: 'plan.pdf', attempt: 3, round: 0 }]])
   })
@@ -193,7 +202,7 @@ describe('declareDocuments', () => {
     await expect(declareDocuments(ORG, ['doc-1'])).rejects.toThrow(/settings unreadable/)
 
     expect(files.declareMany).not.toHaveBeenCalled()
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, INGEST_DISPATCH_FAILED_MESSAGE)
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('doc-1', ORG, 'dispatch_failed')
   })
 
   it('fails what would be read once the month’s allowance is spent, and still declares what is only kept', async () => {
@@ -202,7 +211,7 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['new', 'kept'])
 
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, INGEST_ALLOWANCE_SPENT_MESSAGE)
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('new', ORG, 'allowance_spent')
     expect(declared().map((document) => document.id)).toEqual(['kept'])
   })
 
@@ -276,6 +285,6 @@ describe('declareDocuments', () => {
     const answered = await declareDocuments(ORG, ['kept-bytes', 'lost-bytes'])
 
     expect(answered.map((document) => document.id)).toEqual(['kept-bytes'])
-    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, failureMessageOf('bytes_missing'))
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
   })
 })

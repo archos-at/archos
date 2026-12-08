@@ -2,72 +2,36 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import {
-  CURRENT_INGEST_READER_VERSION,
-  canRetry,
-  canRetryRow,
-  contentHashChanged,
-  isNewerReader,
-  parseIngestFailureCategory,
-  type RetryFacts,
-} from './retry-policy'
+import { canRetry, canRetryRow, contentHashChanged, parseIngestFailureCategory, type RetryFacts } from './retry-policy'
 
-const now = { currentReaderVersion: '2026.10.1', contentHashChanged: false }
 const failed = (facts: Omit<RetryFacts, 'status'>): RetryFacts => ({ status: 'failed', ...facts })
 
 describe('canRetry', () => {
   it('says nothing about a row that did not fail', () => {
-    for (const status of ['ready', 'uploaded', 'processing', 'quarantined']) {
-      expect(canRetry({ status, ingestFailureCategory: 'deterministic', ingestRetryable: false }, now)).toBe(true)
+    for (const status of ['completed', 'uploaded', 'processing', 'quarantined']) {
+      expect(canRetry({ status, ingestFailureCategory: 'deterministic', ingestRetryable: false }, false)).toBe(true)
     }
   })
 
-  it('reads a passing failure again', () => {
-    expect(canRetry(failed({ ingestFailureCategory: 'transient', ingestRetryable: true }), now)).toBe(true)
-    expect(canRetry(failed({ ingestFailureCategory: 'configuration', ingestRetryable: true }), now)).toBe(true)
-    expect(canRetry(failed({ ingestFailureCategory: 'unknown', ingestRetryable: true }), now)).toBe(true)
+  it('reads a failure again when the file service said it may', () => {
+    expect(canRetry(failed({ ingestFailureCategory: 'transient', ingestRetryable: true }), false)).toBe(true)
+    expect(canRetry(failed({ ingestFailureCategory: 'deterministic', ingestRetryable: true }), false)).toBe(true)
   })
 
-  it('refuses a failure of the bytes while the bytes and the reader are the same', () => {
-    const row = failed({ ingestFailureCategory: 'deterministic', ingestRetryable: false, ingestReaderVersion: '2026.10.1' })
-    expect(canRetry(row, now)).toBe(false)
-    expect(canRetry({ ...row, status: 'error' }, now)).toBe(false)
+  it('refuses a failure the file service said would fail the same way', () => {
+    expect(canRetry(failed({ ingestFailureCategory: 'deterministic', ingestRetryable: false }), false)).toBe(false)
   })
 
-  it('reads a failure of the bytes again once the bytes changed', () => {
-    const row = failed({ ingestFailureCategory: 'deterministic', ingestReaderVersion: '2026.10.1' })
-    expect(canRetry(row, { ...now, contentHashChanged: true })).toBe(true)
-  })
-
-  it('reads a failure of the bytes again once the reader is newer', () => {
-    const row = failed({ ingestFailureCategory: 'deterministic', ingestReaderVersion: '2026.9.4' })
-    expect(canRetry(row, now)).toBe(true)
+  it('reads such a failure again once the bytes changed', () => {
+    expect(canRetry(failed({ ingestFailureCategory: 'deterministic', ingestRetryable: false }), true)).toBe(true)
   })
 
   it('never re-reads a held file: a reviewer decides', () => {
-    expect(canRetry(failed({ ingestFailureCategory: 'quarantined', ingestRetryable: true }), now)).toBe(false)
+    expect(canRetry(failed({ ingestFailureCategory: 'quarantined', ingestRetryable: true }), true)).toBe(false)
   })
 
-  it('keeps a row from before the category retryable unless its flag says no', () => {
-    expect(canRetry(failed({}), now)).toBe(true)
-    expect(canRetry(failed({ ingestRetryable: false }), now)).toBe(false)
-  })
-
-  it('reads a category this build does not know as none', () => {
-    expect(canRetry(failed({ ingestFailureCategory: 'from-the-future' }), now)).toBe(true)
-  })
-})
-
-describe('isNewerReader', () => {
-  it('compares dotted versions as numbers', () => {
-    expect(isNewerReader('2026.10.1', '2026.9.4')).toBe(true)
-    expect(isNewerReader('2026.10.1', '2026.10.1')).toBe(false)
-    expect(isNewerReader('2026.10.1', '2026.10.2')).toBe(false)
-  })
-
-  it('counts a missing or unparsable failed reader as older', () => {
-    expect(isNewerReader('2026.10.1', null)).toBe(true)
-    expect(isNewerReader('2026.10.1', 'dev')).toBe(true)
+  it('reads a failure of the web app itself again', () => {
+    expect(canRetry(failed({}), false)).toBe(true)
   })
 })
 
@@ -81,12 +45,8 @@ describe('contentHashChanged', () => {
 })
 
 describe('canRetryRow', () => {
-  it('decides against the deployed reader', () => {
-    const row = {
-      status: 'failed',
-      ingestFailureCategory: 'deterministic',
-      ingestReaderVersion: CURRENT_INGEST_READER_VERSION,
-    }
+  it('decides with the bytes the row holds', () => {
+    const row = { status: 'failed', ingestFailureCategory: 'deterministic', ingestRetryable: false }
     expect(canRetryRow(row)).toBe(false)
     expect(canRetryRow({ ...row, contentHash: 'b', metadata: { ingestContentHash: 'a' } })).toBe(true)
   })

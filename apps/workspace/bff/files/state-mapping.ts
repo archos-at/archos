@@ -1,6 +1,6 @@
 import type { Document, DocumentScreeningOutcome } from '../db/schema/documents'
 import type { DocumentStatus } from '../documents/document-status'
-import { CURRENT_INGEST_READER_VERSION, type IngestFailureCategory } from '../documents/retry-policy'
+import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
 import type { FilesDocument, FilesFailure, FilesVerdict } from '../files-contract.generated'
 
@@ -8,12 +8,12 @@ export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
 export const READ_KEY = 'filesRead'
 export const DECLARED_HASH_KEY = 'ingestContentHash'
+export const DECLARED_AT_KEY = 'filesReadDeclaredAt'
 const BACKGROUND_JOB_KEY = 'bffJobId'
 
 export interface FailureFacts {
   category: IngestFailureCategory | null
   retryable: boolean | null
-  readerVersion: string | null
 }
 
 export interface FilesStateChange {
@@ -27,19 +27,15 @@ export interface FilesStateChange {
   metadata: Record<string, unknown>
 }
 
-const NO_FAILURE: FailureFacts = { category: null, retryable: null, readerVersion: null }
+const NO_FAILURE: FailureFacts = { category: null, retryable: null }
 
-const FAILURES: Record<FilesFailure, { message: string; category: IngestFailureCategory; retryable: boolean }> = {
-  encrypted: { message: 'This file is protected by a password and could not be read', category: 'deterministic', retryable: false },
-  unreadable: { message: 'This file could not be read', category: 'deterministic', retryable: false },
-  unsupported: { message: 'Files of this kind cannot be read', category: 'deterministic', retryable: false },
-  bytes_missing: { message: 'The stored file could not be found', category: 'transient', retryable: true },
-  refused: { message: 'The model provider refused to read this file', category: 'configuration', retryable: true },
-  crashed: { message: 'Reading this file stopped unexpectedly', category: 'transient', retryable: true },
-}
-
-export function failureMessageOf(reason: FilesFailure): string {
-  return FAILURES[reason].message
+const CATEGORY_OF: Record<FilesFailure, IngestFailureCategory> = {
+  encrypted: 'deterministic',
+  unreadable: 'deterministic',
+  unsupported: 'deterministic',
+  bytes_missing: 'transient',
+  refused: 'configuration',
+  crashed: 'transient',
 }
 
 export function metadataOf(row: Pick<Document, 'metadata'>): Record<string, unknown> {
@@ -50,6 +46,10 @@ export function metadataOf(row: Pick<Document, 'metadata'>): Record<string, unkn
 function stringAt(metadata: Record<string, unknown>, key: string): string | null {
   const value = metadata[key]
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+export function declaredAtOf(row: Pick<Document, 'metadata'>): string | null {
+  return stringAt(metadataOf(row), DECLARED_AT_KEY)
 }
 
 export function declaredRoundOf(row: Pick<Document, 'metadata'>): number {
@@ -107,21 +107,19 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
         status: 'quarantined',
         errorMessage: null,
         quarantine: storedVerdictOf(pushed.verdict),
-        failure: { category: 'quarantined', retryable: false, readerVersion: CURRENT_INGEST_READER_VERSION },
+        failure: { category: 'quarantined', retryable: false },
         screeningOutcome: 'quarantined',
         judged: { judgedHash, passed: false },
         metadata,
       }
-    case 'failed': {
-      const failure = FAILURES[pushed.reason]
+    case 'failed':
       return {
         status: 'failed',
-        errorMessage: failure.message,
+        errorMessage: pushed.reason,
         quarantine: null,
-        failure: { category: failure.category, retryable: failure.retryable, readerVersion: CURRENT_INGEST_READER_VERSION },
+        failure: { category: CATEGORY_OF[pushed.reason], retryable: pushed.read_again },
         metadata,
       }
-    }
     case 'searchable':
       if (pushed.wanted === 'kept') return { ...settled, status: kept(row) }
       metadata[READ_KEY] = { file: pushed.file, round: pushed.round ?? 0 }

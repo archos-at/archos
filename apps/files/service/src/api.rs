@@ -154,6 +154,7 @@ pub enum State {
     },
     Failed {
         reason: Failure,
+        read_again: bool,
     },
 }
 
@@ -162,7 +163,7 @@ impl From<domain::Document> for Document {
         let settled = row.done >= row.asked;
         let searchable_passages = row.passages_shown();
         let state = match (row.failed, row.held, row.waiting) {
-            (Some(reason), _, _) => State::Failed { reason },
+            (Some(reason), _, _) => State::Failed { reason, read_again: reason.read_again() },
             (None, Some(verdict), _) => State::Held { verdict: verdict.0 },
             (None, None, _) if settled && row.wanted == Wanted::Kept => State::Kept,
             (None, None, _) if settled => State::Searchable {
