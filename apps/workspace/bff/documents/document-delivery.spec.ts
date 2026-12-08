@@ -141,12 +141,6 @@ describe('getDocumentDownload', () => {
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
-  it('is 503 while the service does not offer links yet', async () => {
-    vi.mocked(files.link).mockRejectedValue(refusal('link', 501, 'not_built'))
-    await expect(getDocumentDownload(session, 'doc-1')).rejects.toMatchObject({ status: 503, details: { reason: 'files-unavailable' } })
-    expect(recordDocumentAccess).not.toHaveBeenCalled()
-  })
-
   it('passes on a refusal that is a fault of this side as it is', async () => {
     const fault = refusal('link', 401, 'not_allowed')
     vi.mocked(files.link).mockRejectedValue(fault)

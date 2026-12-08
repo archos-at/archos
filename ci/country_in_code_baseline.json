@@ -1,7 +1,6 @@
 {
   "apps/agent-host/entrypoint.py": 1,
   "apps/agent-host/src/agent_host/corpus_upload.py": 6,
-  "apps/agent-host/src/agent_host/jobs/corpus_payloads.py": 1,
   "apps/agent-host/src/agent_host/mail/calendar.py": 5,
   "apps/agent-host/src/agent_host/models/document_search.py": 1,
   "apps/agent-host/src/agent_host/models/knowledge_mark.py": 3,
@@ -17,7 +16,7 @@
   "apps/agent-host/src/agent_host/routes/knowledge_mark.py": 1,
   "apps/agent-host/src/agent_host/routes/lesson_distill.py": 4,
   "apps/agent-host/src/agent_host/routes/norms.py": 18,
-  "apps/agent-host/src/agent_host/routes/oib.py": 96,
+  "apps/agent-host/src/agent_host/routes/oib.py": 94,
   "apps/agent-host/src/agent_host/routes/public_source_capture.py": 3,
   "apps/agent-host/src/agent_host/routes/ris.py": 26,
   "apps/agent-host/start_web.py": 1,

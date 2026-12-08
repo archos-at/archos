@@ -1,6 +1,6 @@
 import 'server-only'
 import { filesStatesOf } from '@/lib/files/states'
-import { isSearchable, metadataOfLearned } from '@/lib/files/learned'
+import { isSearchable, metadataOfLearned, supersededOf } from '@/lib/files/learned'
 import { documentShelf, shelfKey, type DocumentShelf } from '@/lib/documents/shelf'
 import { projectReadings, type DocumentReading } from './facets-projector'
 import { markShelvesStale, type ProjectionDocument } from './facets-repository'
@@ -15,7 +15,7 @@ export async function projectDocuments(organizationId: string, docs: readonly Pr
   if (docs.length === 0) return 0
   const told = await filesStatesOf(organizationId, docs.map((document) => document.id))
   const readings: DocumentReading[] = told.flatMap((document) =>
-    isSearchable(document) ? [{ documentId: document.id, metadata: metadataOfLearned(document), superseded: false }] : []
+    isSearchable(document) ? [{ documentId: document.id, metadata: metadataOfLearned(document), superseded: supersededOf(document) }] : []
   )
   return projectReadings(organizationId, readings)
 }

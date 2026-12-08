@@ -82,13 +82,10 @@ describe('POST /api/documents/zip/download', () => {
     expect(zip).not.toHaveBeenCalled()
   })
 
-  it('says 503 while the file service packs no archives', async () => {
-    zip.mockRejectedValue(new FilesRefusal('zip', 501, { error: 'not_built', message: 'not built yet' }))
-    const notBuilt = await post(asked({ scope: 'personal', folderId: FOLDER }))
+  it('says 503 while the file service cannot pack the archive', async () => {
     zip.mockRejectedValue(new FilesRefusal('zip', 503, { error: 'unavailable', message: 'down' }))
     const down = await post(asked({ scope: 'personal', folderId: FOLDER }))
 
-    expect(notBuilt.status).toBe(503)
     expect(down.status).toBe(503)
   })
 

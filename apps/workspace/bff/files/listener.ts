@@ -11,7 +11,12 @@ export interface HeardChanges {
   applied: number
 }
 
-function parsedPush(body: string): FilesDocument[] {
+interface Push {
+  told: FilesDocument[]
+  raw: unknown[]
+}
+
+function parsedPush(body: string): Push {
   let raw: unknown
   try {
     raw = JSON.parse(body)
@@ -20,22 +25,29 @@ function parsedPush(body: string): FilesDocument[] {
   }
   const parsed = filesChangedSchema.safeParse(raw)
   if (!parsed.success) throw new BadRequestError('The body is not a Changed push of the file service')
-  return parsed.data.documents
+  return { told: parsed.data.documents, raw: (raw as { documents: unknown[] }).documents }
+}
+
+function byOrganizationOf<T>(items: readonly T[], idOf: (index: number) => string, organizationOf: Map<string, string>): Map<string | null, T[]> {
+  const grouped = new Map<string | null, T[]>()
+  items.forEach((item, index) => {
+    const organizationId = organizationOf.get(idOf(index)) ?? null
+    grouped.set(organizationId, [...(grouped.get(organizationId) ?? []), item])
+  })
+  return grouped
 }
 
 export async function hearFilesChanges(body: string): Promise<HeardChanges> {
-  const told = parsedPush(body)
+  const { told, raw } = parsedPush(body)
   const organizationOf = await organizationsOfDocuments(told.map((document) => document.id))
-  const byOrganization = new Map<string, FilesDocument[]>()
-  for (const document of told) {
-    const organizationId = organizationOf.get(document.id)
-    if (organizationId) byOrganization.set(organizationId, [...(byOrganization.get(organizationId) ?? []), document])
-  }
   let applied = 0
-  for (const [organizationId, documents] of byOrganization) {
+  for (const [organizationId, documents] of byOrganizationOf(told, (index) => told[index].id, organizationOf)) {
+    if (!organizationId) continue
     const done = await withSystemReader(organizationId, 'ingestion', () => applyFilesStates(organizationId, documents, 'push'))
     applied += done.length
   }
-  await forwardLearned(body)
+  for (const [organizationId, documents] of byOrganizationOf(raw, (index) => told[index].id, organizationOf)) {
+    await forwardLearned(JSON.stringify({ documents }), organizationId)
+  }
   return { documents: told.length, applied }
 }

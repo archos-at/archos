@@ -105,8 +105,6 @@ pub enum Refusal {
     NoSuchDocument,
     #[error("this file has no such form")]
     NoSuchForm,
-    #[error("this part of the service is not built yet")]
-    NotBuilt,
     #[error("a link lives 1 to {LONGEST_SECONDS} seconds")]
     BadLifetime,
     #[error("a ZIP holds 1 to {PACKED_AT_ONCE} files, each under its own relative path of at most {LONGEST_PATH} bytes")]
@@ -141,7 +139,6 @@ impl IntoResponse for Refusal {
             | Self::BadEntries
             | Self::Unusable(_)
             | Self::ReleasedOtherBytes => (StatusCode::BAD_REQUEST, RefusalCode::BadRequest),
-            Self::NotBuilt => (StatusCode::NOT_IMPLEMENTED, RefusalCode::NotBuilt),
             Self::NotInRange { .. } => (StatusCode::RANGE_NOT_SATISFIABLE, RefusalCode::BadRequest),
             Self::Form(form) | Self::Picture(PictureError::Form(form)) => match form {
                 FormError::NoSuchForm => (StatusCode::NOT_FOUND, RefusalCode::NoSuchForm),
@@ -547,6 +544,7 @@ mod tests {
             (State::Held { verdict }, Screening::Policy(policy)),
             (State::Waiting { reason: Waiting::ProviderBusy, retry_at: OffsetDateTime::UNIX_EPOCH }, Screening::Off),
             (State::Failed { reason: Failure::Encrypted }, Screening::Off),
+            (State::Forgotten, Screening::Off),
         ];
         let documents = (1u128..).zip(states).map(|(number, (state, screening))| Document {
             id: DocumentId(Uuid::from_u128(number)),

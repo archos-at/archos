@@ -8,7 +8,6 @@ from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import as_rfc3339
 from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
-from knowledge_layer.vector_store import chunk_own_payload
 from knowledge_layer.vector_store import coerce_field
 from knowledge_layer.vector_store import document_facts
 from knowledge_layer.vector_store import schema
@@ -109,8 +108,6 @@ class TestFacts:
         record = ChunkRecord("c1", "Text", [0.1], {"file_name": "a.pdf"})
         enriched = build_payload("proj_a", record, {"document_date": "2026-03-05", "added_at": "2026-04-01"})
 
-        own = chunk_own_payload("proj_a", record)
-        assert not set(schema.DATETIME_FIELDS) & set(own)
         assert not set(schema.DATETIME_FIELDS) & set(chunk_metadata(enriched))
 
 

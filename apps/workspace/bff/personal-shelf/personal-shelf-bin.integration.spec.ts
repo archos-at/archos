@@ -21,7 +21,6 @@ vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(asy
 vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
 vi.mock('@/lib/documents/forget', () => ({
   forgetDocumentOrKeepRow: vi.fn(async () => undefined),
-  forgetLearnedFacts: vi.fn(async () => true),
 }))
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeResourceCollaboration: vi.fn(async () => undefined) }))
 vi.mock('@/lib/assignments/repository', async (importOriginal) => ({

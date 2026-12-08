@@ -14,7 +14,7 @@ use crate::spend;
 use crate::store::{Store, StoreError};
 use crate::understanding::document::PageWords;
 use crate::understanding::model::{AskError, Asked, Observation};
-use crate::understanding::{PageRead, PagesRead, Pictures, Understander, Understanding, calls, look, transcribe};
+use crate::understanding::{Learned, PageRead, PagesRead, Pictures, Understander, Understanding, calls, look, transcribe};
 use bytes::Bytes;
 use reader::{Ink, OpenError, Page, Pdf, Raster};
 use serde_json::Value;
@@ -84,7 +84,7 @@ async fn attempted(document: &Document, hands: &Hands) -> Outcome {
         return Outcome::Kept;
     }
     if document.fully_read() && document.screened_with.as_ref().is_some_and(|with| with.0 == document.reading.0.screening) {
-        return match hands.index.place(entry(document)).await {
+        return match hands.index.place(entry(document, document.learned.as_ref().map(|learned| &learned.0))).await {
             Ok(()) => Outcome::Placed,
             Err(error) => index_trouble(document, &error),
         };
@@ -186,7 +186,7 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     if asks && !document.shows_this_file() {
         let passages = cut(document, Arc::clone(&read), &[]).await?;
         if !passages.is_empty() {
-            let vectors = indexed(document, hands, &passages, None).await?;
+            let vectors = indexed(document, hands, &passages, None, None).await?;
             hands.db.shown_so_far(document, count as i32, passages.len() as i32).await.map_err(|error| database_trouble(document, &error))?;
             first = Some((passages, vectors));
         }
@@ -221,10 +221,9 @@ async fn read(document: &Document, hands: &Hands, observed: &mut Vec<Observation
     }
 
     let passages = cut(document, read, &understanding.pages).await?;
-    if first.as_ref().is_none_or(|(shown, _)| *shown != passages) {
-        indexed(document, hands, &passages, first).await?;
-    }
-    Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(understanding.learned()) })
+    let learned = understanding.learned();
+    indexed(document, hands, &passages, first, Some(&learned)).await?;
+    Ok(Outcome::Searchable { pages: count as i32, passages: passages.len() as i32, screened, learned: Box::new(learned) })
 }
 
 async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Result<Vec<Passage>, Outcome> {
@@ -259,7 +258,13 @@ async fn cut(document: &Document, read: Arc<Vec<Page>>, seen: &[PageRead]) -> Re
 
 type Embedded = Vec<Vec<f32>>;
 
-async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known: Option<(Vec<Passage>, Embedded)>) -> Result<Embedded, Outcome> {
+async fn indexed(
+    document: &Document,
+    hands: &Hands,
+    passages: &[Passage],
+    known: Option<(Vec<Passage>, Embedded)>,
+    learned: Option<&Learned>,
+) -> Result<Embedded, Outcome> {
     let facts = &document.reading.0.facts;
     let texts: Vec<String> = passages.iter().map(|passage| passage.embedded(&document.name, facts.doc_class.as_deref())).collect();
     let (known_passages, known_vectors) = known.unwrap_or_default();
@@ -278,7 +283,7 @@ async fn indexed(document: &Document, hands: &Hands, passages: &[Passage], known
     known.extend(new.into_iter().zip(embedded.vectors));
     let vectors: Embedded = texts.iter().filter_map(|text| known.get(text).cloned()).collect();
     hands.db.showing(document).await.map_err(|error| database_trouble(document, &error))?;
-    hands.index.replace(entry(document), passages, vectors.clone()).await.map_err(|error| index_trouble(document, &error))?;
+    hands.index.replace(entry(document, learned), passages, vectors.clone()).await.map_err(|error| index_trouble(document, &error))?;
     Ok(vectors)
 }
 
@@ -380,7 +385,7 @@ fn index_trouble(document: &Document, error: &IndexError) -> Outcome {
     }
 }
 
-fn entry(document: &Document) -> Entry<'_> {
+fn entry<'a>(document: &'a Document, learned: Option<&'a Learned>) -> Entry<'a> {
     Entry {
         id: document.id,
         org: &document.org,
@@ -390,6 +395,7 @@ fn entry(document: &Document) -> Entry<'_> {
         size: document.size,
         sha256: &document.sha256,
         facts: &document.reading.0.facts,
+        learned,
     }
 }
 

@@ -189,15 +189,14 @@ class TestIngestionState:
 class TestMarkGeneration:
     AT = corpus_store.FileMark(country_id="AT")
 
-    def test_each_mark_is_a_new_generation_and_a_job_records_the_one_it_was_prepared_at(self, corpus):
+    def test_a_mark_is_no_new_generation_because_the_declaration_carries_it_without_a_read(self, corpus):
         list_file("a.pdf", b"alpha")
         assert corpus_store.begin_job("a.pdf") is None
         corpus_store.set_mark("a.pdf", self.AT)
         row = corpus_store.get_file("a.pdf")
-        assert (row.mark_generation, row.job_mark_generation) == (1, 0)
+        assert (row.mark_generation, row.job_mark_generation) == (0, 0)
 
-        assert corpus_store.begin_job("a.pdf") == self.AT
-        assert corpus_store.get_file("a.pdf").job_mark_generation == 1
+        assert corpus_store.mark_ingested("a.pdf", _sha(b"alpha"), FORMAT) is True
 
     def test_reading_again_is_a_new_generation_for_one_file_or_for_all(self, corpus):
         for name in ("a.pdf", "b.pdf"):
@@ -208,14 +207,6 @@ class TestMarkGeneration:
 
         corpus_store.read_again()
         assert [corpus_store.get_file(name).mark_generation for name in ("a.pdf", "b.pdf")] == [2, 1]
-
-    def test_a_job_prepared_before_the_mark_is_not_recorded_as_the_index(self, corpus):
-        list_file("a.pdf", b"alpha")
-        corpus_store.begin_job("a.pdf")
-        corpus_store.set_mark("a.pdf", self.AT)
-
-        assert corpus_store.mark_ingested("a.pdf", _sha(b"alpha"), FORMAT) is False
-        assert corpus_store.get_file("a.pdf").needs_ingestion(FORMAT)
 
     def test_a_file_no_job_was_prepared_for_here_is_not_recorded(self, corpus):
         list_file("a.pdf", b"alpha")

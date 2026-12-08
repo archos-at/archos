@@ -36,7 +36,7 @@ export function forgetDraftRenditions(): void {
   renditions.clear()
 }
 
-const NOT_OFFERED: readonly FilesRefusal['refused']['error'][] = ['unavailable', 'not_built']
+const NOT_OFFERED: readonly FilesRefusal['refused']['error'][] = ['unavailable']
 
 async function officePdf(session: AuthorizedSession, conversationId: string, draft: ConversationDraftBytes) {
   const key = `${session.organizationId}\u0000${conversationId}\u0000${draft.etag}`

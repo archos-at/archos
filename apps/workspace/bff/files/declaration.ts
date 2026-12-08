@@ -6,6 +6,8 @@ import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
 import { withTenant } from '../db/tenant-context'
 import { FILING_CHOICE_METADATA_KEY } from '../documents/filing-choice-key'
+import { storedFilingChoice } from '../documents/filing-choice'
+import { personFactsOf } from '../documents/person-facts'
 import { resolveDocumentFolderPath } from '../documents/folder-path'
 import { markDocumentProcessing, setDocumentBackgroundJob } from '../documents/repository/mutations'
 import {
@@ -92,7 +94,12 @@ function filedMail(metadata: Record<string, unknown>): boolean {
 
 async function factsOf(organizationId: string, planned: Planned, projects: Map<string, Promise<FilesProject | null>>): Promise<FilesFacts> {
   const { document } = planned.row
-  const facts: FilesFacts = { filed_mail: filedMail(metadataOf(document)) }
+  const person = personFactsOf(document)
+  const facts: FilesFacts = { filed_mail: filedMail(metadataOf(document)), superseded: person.supersededBy !== null }
+  if (person.tags) facts.tags = person.tags
+  if (person.topics) facts.topics = person.topics
+  const typeTag = storedFilingChoice(document)?.documentType
+  if (typeTag) facts.type_tag = typeTag
   if (document.scope === 'office_shelf') {
     const mark = await copyMarkForIngest(organizationId, document.id).catch(() => null)
     if (mark) {

@@ -21,7 +21,7 @@ ORGANISATION_HEADER = "x-organization-id"
 STORE_TIMEOUT_SECONDS = 300.0
 CALL_TIMEOUT_SECONDS = 30.0
 
-StateName = Literal["queued", "reading", "searchable", "kept", "held", "waiting", "failed"]
+StateName = Literal["queued", "reading", "searchable", "kept", "held", "waiting", "failed", "forgotten"]
 Wanted = Literal["searchable", "kept"]
 Priority = Literal["normal", "bulk"]
 
@@ -118,6 +118,10 @@ class Facts(BaseModel):
     project: dict[str, Any] | None = None
     written_by_agent: AgentAuthorship | None = None
     filed_mail: bool = False
+    tags: list[str] | None = None
+    topics: list[str] | None = None
+    type_tag: str | None = None
+    superseded: bool = False
 
 
 class Reading(BaseModel):

@@ -811,7 +811,7 @@ pushes what it learned to `POST /v1/documents/learned`
 summary, tags, document class, dossier, coverage, folder and provenance. A
 document that is not `searchable` has no row, and a push no newer than the last
 one applied changes nothing (`document_learned_revisions`). The steps are in
-[`document-ingestion.md`](../technical-reference/document-ingestion.md#step-4-what-the-backend-keeps-of-a-read-document).
+[`document-ingestion.md`](../technical-reference/document-ingestion.md#what-the-backend-keeps-of-a-read-document).
 
 ### Reading a file
 

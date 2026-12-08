@@ -165,9 +165,6 @@ def set_mark(name: str, mark: FileMark) -> None:
             .values(file_name=name, **values)
             .on_conflict_do_update(index_elements=[_marks.c.file_name], set_={**values, "marked_at": func.now()})
         )
-        conn.execute(
-            update(_files).where(_files.c.file_name == name).values(mark_generation=_files.c.mark_generation + 1)
-        )
 
 
 def begin_job(name: str) -> FileMark | None:

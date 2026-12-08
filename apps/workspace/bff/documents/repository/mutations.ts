@@ -12,6 +12,7 @@ import {
   type DocumentNamePlace,
   type LiveDocumentNameHolder,
 } from './lookup-by-ref'
+import { keptPersonFacts } from './person-facts'
 
 export async function insertDocument(values: NewDocument): Promise<void> {
   const db = getDb()
@@ -47,7 +48,7 @@ export async function replaceDocumentFile(organizationId: string, documentId: st
         screeningOutcome: null,
         screenedHash: null,
         uploadBatchId: next.uploadBatchId ?? null,
-        metadata: next.metadata ?? null,
+        metadata: sql`${keptPersonFacts} || ${JSON.stringify(next.metadata ?? {})}::text::jsonb`,
         updatedAt: new Date(),
       })
       .where(

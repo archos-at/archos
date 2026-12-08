@@ -113,13 +113,15 @@ Deployment (`deploy/pulumi/src/app/folder-cards-worker.ts`, the Compose service
 of the same name): the backend image with `PROCESS_ROLE=folder-cards-worker`,
 which starts `agent_host.jobs.folder_cards_worker`. It builds the knowledge layer
 once, for the summary model and the retriever a build needs, and serves three
-workflows (`packages/agent/src/agent/knowledge/folder_cards/workflow.py`):
+workflows (`packages/agent/src/agent/knowledge/folder_cards/workflow.py`) and the
+after-read step of an office document (`packages/knowledge-layer/src/knowledge_layer/after_read.py`):
 
 | Workflow | When | What it does |
 |---|---|---|
 | `folder-cards-sweep` | cron, every minute | asks the dirty set (`folder_card_queue`) which collections hold a folder that went quiet and starts one build for each |
 | `folder-cards-build` | started by the sweep | builds one collection's due folders, children before parents; its failure handler is `give-up` |
 | `folder-cards-reconcile` | cron, 02:23 UTC | marks every folder whose card no longer matches its inputs |
+| `document-after-read` | started by `POST /v1/documents/learned` when an office document is searchable with a file the route has not read | one step, the revision judge for a first file or the change summary for a later one ([revisions](../architecture/revisions.md#after-a-read)); five minutes, two retries; its input is ids only |
 
 What the engine does, and what stayed ours:
 
@@ -151,7 +153,9 @@ What the engine does, and what stayed ours:
 * **Slots.** A worker offers `FOLDER_CARDS_WORKER_SLOTS` slots (2,
   `folderCardsWorkerConcurrency`), the same number of durable slots, which the
   three durable tasks take: a build waits on a model for up to half an hour, and
-  the every-minute sweep runs beside it.
+  the every-minute sweep runs beside it. An after-read step takes a slot for
+  its one model call; KEDA does not count its backlog, and the floor of one
+  replica below is what serves it.
 * **Scaling.** KEDA counts the `folder-cards-build` backlog and asks for one
   replica per `folderCardsWorkerConcurrency` runs, between
   `folderCardsWorkerMinReplicas` and `folderCardsWorkerMaxReplicas` (1 and 2).

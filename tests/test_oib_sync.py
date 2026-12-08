@@ -56,6 +56,7 @@ def service(monkeypatch, tmp_path) -> FakeFileService:
 def catalog(monkeypatch, service) -> FakeCatalog:
     fake = FakeCatalog()
     monkeypatch.setattr(oib_sync, "corpus_catalog", lambda: fake)
+    corpus_store.record_legacy_backfill()
     return fake
 
 
@@ -430,7 +431,7 @@ class TestMarkForReingest:
         assert oib_sync.sync().ingested_recorded == 1
         assert not _row("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
-    def test_a_mark_that_lands_while_a_cycle_settles_is_not_recorded(self, catalog, service):
+    def test_a_mark_that_lands_while_a_cycle_settles_leaves_the_read_recorded(self, catalog, service):
         service.keep("a.pdf", b"a")
         oib_sync.sync()
         service.settle()
@@ -439,8 +440,8 @@ class TestMarkForReingest:
 
         settled = oib_sync.settle(read_before_the_mark)
 
-        assert settled.recorded == 0
-        assert _row("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
+        assert settled.recorded == 1
+        assert not _row("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
     def test_a_reingest_without_a_mark_over_a_file_being_read_keeps_that_reading(self, catalog, service):
         service.keep("a.pdf", b"a")
@@ -492,33 +493,70 @@ def test_a_document_id_is_a_function_of_the_name_alone():
     assert oib_sync.document_id("a.pdf") == oib_sync.document_id("a.pdf")
 
 
-class _PayloadStore:
-    def __init__(self) -> None:
-        self.payloads: list[tuple[str, dict]] = []
-
-    def mark(self, payloads: dict) -> None:
-        self.payloads.append((oib_sync.COLLECTION_NAME, payloads))
-
-
 class TestLegacyCountryBackfill:
-    def test_the_first_cycle_marks_every_unmarked_file_austrian_and_never_runs_again(self, catalog, service):
-        store = _PayloadStore()
+    @pytest.fixture
+    def before_the_country(self, monkeypatch, service):
+        monkeypatch.setattr(oib_sync, "corpus_catalog", FakeCatalog)
+        return service
+
+    def test_the_first_cycle_marks_every_unmarked_file_austrian_declares_it_and_never_runs_again(
+        self, before_the_country
+    ):
+        service = before_the_country
         service.keep("old.pdf", b"alpha")
         corpus_store.set_mark("marked.pdf", corpus_store.FileMark(country_id="DE"))
+        oib_sync.request_ingestion("old.pdf")
 
-        assert oib_sync.backfill_legacy_marks(store.mark) == 1
+        assert oib_sync.backfill_legacy_marks() == 1
         assert corpus_store.get_mark("old.pdf") == corpus_store.FileMark(country_id="AT", released=True)
-        assert store.payloads == [(oib_sync.COLLECTION_NAME, {"old.pdf": {"country_id": "AT", "released": True}})]
+        first, again = service.declarations
+        assert again[2].reading.facts.country == "AT" and again[2].reading.facts.released is True
+        assert again[2].round == first[2].round, "the mark is placed, never read again"
 
         service.keep("new.pdf", b"beta")
-        assert oib_sync.backfill_legacy_marks(store.mark) == 0
+        assert oib_sync.backfill_legacy_marks() == 0
         assert corpus_store.get_mark("new.pdf") is None
 
-    def test_a_store_that_cannot_be_reached_leaves_the_backfill_for_the_next_cycle(self, catalog, service):
-        def down(payloads):
-            raise RuntimeError("qdrant down")
-
+    def test_a_file_not_declared_yet_takes_its_country_with_its_first_declaration(self, before_the_country):
+        service = before_the_country
         service.keep("old.pdf", b"alpha")
-        assert oib_sync.backfill_legacy_marks(down) == 0
-        assert corpus_store.get_mark("old.pdf") is None
-        assert corpus_store.legacy_unmarked() == ["old.pdf"]
+
+        assert oib_sync.backfill_legacy_marks() == 1
+        assert service.declarations == []
+
+        oib_sync.request_ingestion("old.pdf")
+        assert _declared(service, "old.pdf").reading.facts.country == "AT"
+
+    def test_a_declaration_the_service_refuses_leaves_the_mark_for_the_next_one(self, before_the_country, caplog):
+        service = before_the_country
+        service.keep("old.pdf", b"alpha")
+        oib_sync.request_ingestion("old.pdf")
+        service.down = True
+
+        with caplog.at_level(logging.WARNING):
+            assert oib_sync.backfill_legacy_marks() == 1
+
+        assert corpus_store.get_mark("old.pdf") == corpus_store.FileMark(country_id="AT", released=True)
+        assert "reaches the index with its next declaration" in caplog.text
+
+
+class TestDeclareMark:
+    def test_a_mark_reaches_the_declared_document_without_a_new_round(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
+        oib_sync.sync()
+        service.settle()
+        round_before = _declared(service, "a.pdf").round
+        corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="AT", released=False))
+
+        assert oib_sync.declare_mark("a.pdf") is True
+
+        declared = _declared(service, "a.pdf")
+        assert (declared.reading.facts.country, declared.reading.facts.released) == ("AT", False)
+        assert declared.round == round_before
+
+    def test_a_text_not_declared_yet_is_left_for_its_first_declaration(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
+
+        assert oib_sync.declare_mark("a.pdf") is False
+        assert oib_sync.declare_mark("unknown.pdf") is False
+        assert service.declarations == []

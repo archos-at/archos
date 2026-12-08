@@ -7,12 +7,16 @@ vi.mock('@/lib/files/client', () => ({ files: { forgetDocument: vi.fn(), forgetF
 vi.mock('./forget-repository', () => ({ listFileIdsOnlyOf: vi.fn() }))
 vi.mock('@/lib/files/kept-with-document', () => ({ blobsKeptWithDocument: vi.fn() }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+vi.mock('./repository/person-facts', () => ({ releaseSupersededBy: vi.fn() }))
+vi.mock('./declare-changed', () => ({ declareOrLeaveToReconcile: vi.fn() }))
 
 import { UpstreamError } from '@/lib/api/errors'
 import { files } from '@/lib/files/client'
 import { blobsKeptWithDocument } from '@/lib/files/kept-with-document'
+import { declareOrLeaveToReconcile } from './declare-changed'
 import { listFileIdsOnlyOf } from './forget-repository'
-import { forgetDocumentOrKeepRow, forgetLearnedFacts } from './forget'
+import { releaseSupersededBy } from './repository/person-facts'
+import { forgetDocumentOrKeepRow } from './forget'
 
 const steps: string[] = []
 
@@ -31,6 +35,7 @@ beforeEach(() => {
   vi.mocked(files.forgetFile).mockImplementation(async (_org, id) => {
     steps.push(`file ${id}`)
   })
+  vi.mocked(releaseSupersededBy).mockResolvedValue([])
 })
 
 describe('forgetDocumentOrKeepRow', () => {
@@ -98,36 +103,20 @@ describe('forgetDocumentOrKeepRow', () => {
   })
 })
 
-describe('forgetLearnedFacts', () => {
-  const doc = { id: 'doc-1', collectionName: 'proj_abc', filename: 'plan.pdf' }
-  const backend = vi.fn()
+describe('the Fassungen a forgotten document replaced', () => {
+  it('are no longer superseded and are declared again, so the index answers from them', async () => {
+    vi.mocked(releaseSupersededBy).mockResolvedValue(['doc-older'])
 
-  beforeEach(() => {
-    backend.mockReset()
-    vi.stubGlobal('fetch', backend)
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await forgetDocumentOrKeepRow('doc-1', 'org-1')
+
+    expect(releaseSupersededBy).toHaveBeenCalledWith('org-1', 'doc-1')
+    expect(declareOrLeaveToReconcile).toHaveBeenCalledWith('org-1', ['doc-older'], 'released Fassungen')
   })
 
-  it('asks the agent backend to drop what it learned from the document, for good', async () => {
-    backend.mockResolvedValue({ ok: true })
+  it('are left alone while the document is kept', async () => {
+    vi.mocked(files.forgetDocument).mockRejectedValue(new Error('files: 503'))
 
-    expect(await forgetLearnedFacts(doc)).toBe(true)
-
-    const [url, init] = backend.mock.calls[0]
-    expect(url).toBe('http://backend:8000/v1/collections/proj_abc/documents')
-    expect(init.method).toBe('DELETE')
-    expect(JSON.parse(init.body)).toEqual({
-      file_ids: ['plan.pdf'],
-      documents: [{ id: 'doc-1', file_name: 'plan.pdf' }],
-      permanent: true,
-    })
-  })
-
-  it('says the facts were kept when the backend refuses or cannot be reached, and never throws', async () => {
-    backend.mockResolvedValueOnce({ ok: false, status: 503 })
-    expect(await forgetLearnedFacts(doc)).toBe(false)
-
-    backend.mockRejectedValueOnce(new Error('backend down'))
-    expect(await forgetLearnedFacts(doc)).toBe(false)
+    await expect(forgetDocumentOrKeepRow('doc-1', 'org-1')).rejects.toBeInstanceOf(UpstreamError)
+    expect(releaseSupersededBy).not.toHaveBeenCalled()
   })
 })

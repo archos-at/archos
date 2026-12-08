@@ -27,7 +27,7 @@ class Outcome(StrEnum):
 class NotWritten(RuntimeError): ...
 
 
-def apply(document: Document) -> Outcome:
+def apply(document: Document, organization_id: str | None = None) -> Outcome:
     from agent.knowledge.factory import unregister_summary
 
     with keyed_lock(f"learned:{document.id}"):
@@ -36,16 +36,49 @@ def apply(document: Document) -> Outcome:
             return Outcome.STALE
         if before is not None and before.collection != document.scope:
             unregister_summary(before.collection, before.file_name, document_id=document.id)
+        previous = _previous_summary(document, before)
         outcome = _settled(document)
+        read = document.file if outcome is Outcome.WRITTEN else (before.file if before is not None else None)
+        kept = before.previous_summary if before is not None and before.file == read else None
         learned_revisions.record(
-            document.id, document.scope, document.name, document.revision, document.changed, document.state
+            document.id,
+            document.scope,
+            document.name,
+            document.revision,
+            document.changed,
+            document.state,
+            read,
+            previous if previous is not None else kept,
         )
-        return outcome
+    if outcome is Outcome.WRITTEN and not _is_corpus(document.scope):
+        _after_read(document, before, organization_id)
+    return outcome
+
+
+def _previous_summary(document: Document, before: learned_revisions.Applied | None) -> str | None:
+    from agent.knowledge.factory import get_documents
+
+    if document.state != "searchable" or before is None or before.file in (None, document.file):
+        return None
+    rows = get_documents(before.collection, [], document_ids=[document.id])
+    return next((row.summary for row in rows if (row.summary or "").strip()), None)
+
+
+def _after_read(document: Document, before: learned_revisions.Applied | None, organization_id: str | None) -> None:
+    from knowledge_layer.after_read import after_read
+    from knowledge_layer.after_read import start
+
+    step = after_read(document, before, organization_id)
+    if step is not None:
+        start(step)
 
 
 def _settled(document: Document) -> Outcome:
     from agent.knowledge.factory import unregister_summary
 
+    if document.state == "forgotten":
+        unregister_summary(document.scope, document.name, permanent=True, document_id=document.id)
+        return Outcome.REMOVED
     if document.state != "searchable" and document.state not in UNREAD_STATES:
         return Outcome.UNSETTLED
     if document.state == "searchable" and _write(document):
@@ -77,6 +110,7 @@ def _write(document: Document) -> bool:
         adopt_document_id(scope, name, document.id)
     tags = [understood.tag, *understood.disciplines][:MAX_TAGS] if understood is not None else None
     register_summary(scope, name, summary, tags=tags, topics=understood.topics if understood else None, **key)
+    _write_person_facts(document)
     pages = document.pages or (learned.coverage.pages if learned is not None else None)
     if not set_document_page_count(scope, name, pages or None, **key):
         raise NotWritten(f"the row of document {document.id} in {scope} was not written")
@@ -97,6 +131,17 @@ def _write(document: Document) -> bool:
     if corpus:
         _default_display_title(scope, name, document.id)
     return True
+
+
+def _write_person_facts(document: Document) -> None:
+    from agent.knowledge.factory import set_document_tags_by_person
+    from agent.knowledge.factory import set_document_topics_by_person
+
+    person, key = document.reading.facts, {"document_id": document.id}
+    if person.tags is not None:
+        set_document_tags_by_person(document.scope, document.name, person.tags, **key)
+    if person.topics is not None:
+        set_document_topics_by_person(document.scope, document.name, person.topics, **key)
 
 
 def _is_corpus(scope: str) -> bool:

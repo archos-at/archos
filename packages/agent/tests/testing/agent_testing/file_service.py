@@ -182,7 +182,7 @@ def _answer(stand_in: StandIn, route: Route, path: str, query: dict[str, str], h
     if route.template == "/v1/files/{id}/pages/{number}/picture":
         picture = held.pictures.get(int(parts[5]))
         return Answer(200, "image/jpeg", picture) if picture is not None else _refused(404, "no_such_file")
-    return _refused(501, "not_built")
+    raise AssertionError(f"the stand-in serves no {route.template}; add it before a test asks for it")
 
 
 class _Handler(BaseHTTPRequestHandler):

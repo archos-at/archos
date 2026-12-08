@@ -14,11 +14,13 @@ from sqlalchemy import MetaData
 from sqlalchemy import Table
 from sqlalchemy import Text
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.schema import CreateTable
 
 from agent.common.db_utils import ensure_schema
+from agent.common.db_utils import present_columns
 from agent.knowledge.document_metadata_store import DocumentMetadataStore
 
 _METADATA = MetaData()
@@ -31,7 +33,10 @@ applied = Table(
     Column("revision", BigInteger, nullable=False),
     Column("changed_microseconds", BigInteger, nullable=False),
     Column("state", Text, nullable=False),
+    Column("file", Text, nullable=True),
+    Column("previous_summary", Text, nullable=True),
 )
+ADDED_COLUMNS = ("file", "previous_summary")
 
 IN_FLIGHT_STATES = ("queued", "reading", "waiting")
 IN_FLIGHT_SECONDS = 30 * 60
@@ -47,6 +52,8 @@ class Applied:
     revision: int
     changed_microseconds: int
     state: str
+    file: str | None = None
+    previous_summary: str | None = None
 
     def covers(self, revision: int, changed: datetime) -> bool:
         return revision <= self.revision and microseconds(changed) <= self.changed_microseconds
@@ -57,6 +64,14 @@ def microseconds(moment: datetime) -> int:
     return int(aware.timestamp() * 1_000_000)
 
 
+def _create(conn) -> None:
+    conn.execute(CreateTable(applied, if_not_exists=True))
+    present = present_columns(conn, applied.name)
+    for column in ADDED_COLUMNS:
+        if column not in present:
+            conn.execute(text(f"ALTER TABLE {applied.name} ADD COLUMN {column} TEXT"))
+
+
 @contextlib.contextmanager
 def _transaction():
     from agent.knowledge.factory import _get_document_metadata_store
@@ -65,7 +80,7 @@ def _transaction():
     engine = DocumentMetadataStore._get_or_create_sync_engine(url)
     with _INIT_LOCK:
         if url not in _initialized:
-            ensure_schema(engine, applied.name, lambda conn: conn.execute(CreateTable(applied, if_not_exists=True)))
+            ensure_schema(engine, applied.name, _create)
             _initialized.add(url)
     with engine.begin() as conn:
         yield conn
@@ -76,7 +91,15 @@ def last_applied(document_id: str) -> Applied | None:
         row = conn.execute(select(applied).where(applied.c.document_id == document_id)).first()
     if row is None:
         return None
-    return Applied(row.collection, row.file_name, int(row.revision), int(row.changed_microseconds), row.state)
+    return Applied(
+        row.collection,
+        row.file_name,
+        int(row.revision),
+        int(row.changed_microseconds),
+        row.state,
+        row.file,
+        row.previous_summary,
+    )
 
 
 def in_flight_files(collections: Iterable[str]) -> dict[str, list[str]]:
@@ -98,8 +121,19 @@ def in_flight_files(collections: Iterable[str]) -> dict[str, list[str]]:
     return found
 
 
-def record(document_id: str, collection: str, file_name: str, revision: int, changed: datetime, state: str) -> None:
+def record(
+    document_id: str,
+    collection: str,
+    file_name: str,
+    revision: int,
+    changed: datetime,
+    state: str,
+    file: str | None = None,
+    previous_summary: str | None = None,
+) -> None:
     values = {
+        "file": file,
+        "previous_summary": previous_summary,
         "collection": collection,
         "file_name": file_name,
         "revision": revision,

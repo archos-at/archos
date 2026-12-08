@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
 from enum import StrEnum
@@ -244,9 +243,10 @@ def mark_for_reingest(name: str, mark: corpus_store.FileMark | None = None) -> b
         row = corpus_store.get_file(name)
         if row is None:
             return False
-        if mark is not None and corpus_store.get_mark(name) != mark:
+        marked = mark is not None and corpus_store.get_mark(name) != mark
+        if marked:
             corpus_store.set_mark(name, mark)
-        elif progress_of(row) not in (JobProgress.WAITING, JobProgress.RUNNING):
+        if marked or progress_of(row) not in (JobProgress.WAITING, JobProgress.RUNNING):
             corpus_store.read_again(name)
         corpus_store.forget_ingested(name)
     return True
@@ -265,33 +265,38 @@ def _forget_everything_if_the_index_was_reset(rows: dict[str, corpus_store.FileR
     return corpus_store.list_files()
 
 
-MarkCorpusChunks = Callable[[dict[str, dict[str, str | bool]]], None]
-
-
-def backfill_legacy_marks(mark_chunks: MarkCorpusChunks | None) -> int:
-    if mark_chunks is None:
-        return 0
-    names = corpus_store.legacy_unmarked()
-    try:
-        if names:
-            mark_chunks({name: {"country_id": corpus_store.LEGACY_CORPUS_COUNTRY, "released": True} for name in names})
-    except Exception:  # noqa: BLE001 - the next cycle tries again; nothing below has run
-        logger.warning(
-            "The legacy country backfill could not reach the vector store; it runs next cycle", exc_info=True
+def declare_mark(name: str) -> bool:
+    with _file_lock(name):
+        row = corpus_store.get_file(name)
+        declared = (
+            None if row is None else file_documents.document(corpus_store.PLATFORM_ORGANIZATION, document_id(name))
         )
-        return 0
+        if row is None or declared is None or declared.file != row.file_id:
+            return False
+        marked = _declaration(row, None).model_copy(update={"round": declared.round})
+        file_documents.declare(corpus_store.PLATFORM_ORGANIZATION, document_id(name), marked)
+    return True
+
+
+def backfill_legacy_marks() -> int:
+    names = corpus_store.legacy_unmarked()
     mark = corpus_store.FileMark(country_id=corpus_store.LEGACY_CORPUS_COUNTRY, released=True)
     for name in names:
         corpus_store.set_mark(name, mark)
     corpus_store.record_legacy_backfill()
+    for name in names:
+        try:
+            declare_mark(name)
+        except file_documents.FileDocumentsError:
+            logger.warning("The country of %s reaches the index with its next declaration", name, exc_info=True)
     if names:
         logger.info("Marked %d base-corpus file(s) from before the country field as %s", len(names), mark.country_id)
     return len(names)
 
 
-def sync(*, mark_chunks: MarkCorpusChunks | None = None) -> SyncResult:
+def sync() -> SyncResult:
     with keyed_lock(SYNC_LOCK_KEY):
-        backfill_legacy_marks(mark_chunks)
+        backfill_legacy_marks()
         rows = _forget_everything_if_the_index_was_reset(corpus_store.list_files())
         settled = settle(rows)
         failed = sum(1 for state in settled.progress.values() if state == JobProgress.FAILED)

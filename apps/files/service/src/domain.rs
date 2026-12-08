@@ -165,6 +165,20 @@ pub struct Document {
     pub key: String,
 }
 
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Forgotten {
+    pub id: DocumentId,
+    pub file: FileId,
+    pub scope: Scope,
+    pub name: String,
+    pub folder: String,
+    pub wanted: Wanted,
+    pub round: i32,
+    pub reading: Json<Reading>,
+    pub revision: i64,
+    pub changed: OffsetDateTime,
+}
+
 impl Document {
     pub fn searchable(&self) -> bool {
         !self.gone && self.wanted == Wanted::Searchable

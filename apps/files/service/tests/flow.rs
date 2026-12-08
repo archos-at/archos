@@ -333,6 +333,11 @@ impl World {
         Ok(found.result.iter().filter_map(|point| point.payload.get("file_name").and_then(|name| name.as_str()).map(ToOwned::to_owned)).collect())
     }
 
+    async fn payload(&self, scope: &str, document: Uuid, field: &str) -> Fallible<Value> {
+        let found = self.qdrant.scroll(ScrollPointsBuilder::new("piloti_office").filter(Self::of(scope, document)).limit(1).with_payload(true)).await?;
+        Ok(found.result.first().and_then(|point| point.payload.get(field)).map_or(Value::Null, |value| Value::from(value.clone())))
+    }
+
     async fn objects_left(&self) -> Fallible<usize> {
         let listing = self.http.get(format!("{}?list-type=2", self.bucket_at)).send().await?.error_for_status()?.text().await?;
         Ok(listing.matches("<Key>").count())
@@ -437,6 +442,21 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!(world.file_names(&here, first).await?, vec![renamed.to_owned(); passages as usize]);
     assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded_once, "a rename reads and embeds nothing");
 
+    let read_tags = world.payload(&here, first, "tags").await?;
+    assert!(read_tags.as_array().is_some_and(|tags| !tags.is_empty()), "what the reading learned tags the passages: {read_tags}");
+    assert_ne!(world.payload(&here, first, "document_type").await?, Value::Null, "the reading's document type is on the passages");
+    let mut decided = as_document(&here, renamed, "Archiv", "searchable", 0);
+    let reading = decided.pointer_mut("/reading").and_then(Value::as_object_mut).ok_or("a declaration carries a reading")?;
+    reading.insert("facts".to_owned(), json!({ "tags": ["Brandschutz"], "type_tag": "Grundriss", "superseded": true }));
+    let asked_before_deciding = world.asked();
+    world.declare(first, decided).await?;
+    world.until("a person's decision reaches the passages", async || Ok(world.payload(&here, first, "superseded").await? == json!(true))).await?;
+    assert_eq!(world.payload(&here, first, "tags").await?, json!(["Grundriss", "Brandschutz"]), "the chosen type leads a person's tags");
+    assert_eq!((world.asked(), world.outside.embedded.load(Ordering::SeqCst)), (asked_before_deciding, embedded_once), "a decision reads nothing");
+    world.declare(first, as_document(&here, renamed, "Archiv", "searchable", 0)).await?;
+    world.until("an undone decision leaves the passages", async || Ok(world.payload(&here, first, "superseded").await? == json!(false))).await?;
+    assert_eq!(world.payload(&here, first, "tags").await?, read_tags, "without a person's tags the reading's tags are back");
+
     world
         .declare(second, json!({ "file": file, "scope": there, "name": "Kopie.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } }))
         .await?;
@@ -506,6 +526,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!(world.ask(Method::GET, &format!("/v1/files/{file}")).send().await?.status(), StatusCode::NOT_FOUND);
     assert_eq!(world.ask(Method::GET, &format!("/v1/documents/{first}")).send().await?.status(), StatusCode::NOT_FOUND);
     world.until("the forgotten file leaves search", async || Ok(world.points(&here, first).await? + world.points(&there, second).await? == 0)).await?;
+    world.until("the listener heard that the document is forgotten", async || Ok(world.told(first, "forgotten"))).await?;
+    assert_eq!(world.rows(first).await?, 0, "a forgotten document leaves no row once it is told");
     let copy_bytes = world.ask(Method::GET, &format!("/v1/files/{copy}/bytes")).send().await?.bytes().await?;
     assert_eq!(copy_bytes.as_ref(), bytes.as_slice(), "a copy outlives its source");
 

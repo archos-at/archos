@@ -16,17 +16,10 @@ from agent.knowledge.base import BaseIngestor
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import FileInfo
 
-from ..models.delete_requests import DeleteFilesRequest
 from .collections import _require_ingestor
 from .collections import require_collection
-from .document_edits import rewrite_folder_paths_route
 from .document_edits import update_document_display_title_by_id_route
 from .document_edits import update_document_display_title_route
-from .document_edits import update_document_file_name_by_id_route
-from .document_edits import update_document_folder_path_by_id_route
-from .document_edits import update_document_folder_path_route
-from .document_edits import update_document_tags_by_id_route
-from .document_edits import update_document_tags_route
 from .document_revisions import put_revision_route
 
 logger = logging.getLogger(__name__)
@@ -166,50 +159,6 @@ async def get_document_visual_details_by_id_route(
     return await _visual_details(collection_name, http_request, read)
 
 
-async def delete_files(
-    collection_name: str,
-    request: DeleteFilesRequest,
-    ingestor: BaseIngestor = Depends(_require_ingestor),
-) -> dict[str, Any]:
-    await require_collection(ingestor, collection_name)
-
-    if not request.file_ids and not request.documents:
-        return {
-            "message": "No file IDs provided",
-            "successful": [],
-            "failed": [],
-            "total_deleted": 0,
-        }
-
-    try:
-        if request.documents:
-            result = await asyncio.to_thread(
-                ingestor.delete_documents,
-                [(document.id, document.file_name) for document in request.documents],
-                collection_name,
-                permanent=request.permanent,
-                by_id_only=request.by_id_only,
-            )
-        else:
-            result = await asyncio.to_thread(
-                ingestor.delete_files, request.file_ids, collection_name, permanent=request.permanent
-            )
-        total_deleted = result.get("total_deleted", 0)
-        failed = result.get("failed", [])
-
-        if failed:
-            result["message"] = "Some files could not be deleted"
-        elif total_deleted == 0:
-            result["message"] = "No matching files found"
-        else:
-            result["message"] = f"Successfully deleted {total_deleted} file(s)"
-
-        return result
-    except Exception as e:
-        logger.error("Failed to delete files from collection %s: %s", collection_name, type(e).__name__)
-        raise HTTPException(status_code=500, detail="Failed to delete files")
-
-
 def _add_document_by_id_routes(router: APIRouter) -> None:
     by_id = "/v1/collections/{collection_name}/documents/by-id/{document_id}"
     router.get(
@@ -218,21 +167,10 @@ def _add_document_by_id_routes(router: APIRouter) -> None:
         summary="Per-page VLM descriptions of one document's visual chunks, addressed by its id",
     )(get_document_visual_details_by_id_route)
     router.patch(
-        f"{by_id}/tags", tags=["documents"], summary="Replace one document's controlled tags, addressed by its id"
-    )(update_document_tags_by_id_route)
-    router.patch(
         f"{by_id}/display-title",
         tags=["documents"],
         summary="Rename one document (user-facing display title), addressed by its id",
     )(update_document_display_title_by_id_route)
-    router.patch(f"{by_id}/folder-path", tags=["documents"], summary="Re-file one document, addressed by its id")(
-        update_document_folder_path_by_id_route
-    )
-    router.patch(
-        f"{by_id}/file-name",
-        tags=["documents"],
-        summary="Rewrite one document's stored file name (both documents kept in one folder), addressed by its id",
-    )(update_document_file_name_by_id_route)
 
 
 def add_document_routes(router: APIRouter):
@@ -248,11 +186,6 @@ def add_document_routes(router: APIRouter):
         tags=["documents"],
         summary="Per-page VLM descriptions of a document's visual chunks",
     )(get_document_visual_details_route)
-    router.patch(
-        "/v1/collections/{collection_name}/documents/{file_name}/tags",
-        tags=["documents"],
-        summary="Replace a document's controlled tags",
-    )(update_document_tags_route)
     router.put(
         "/v1/collections/{collection_name}/revision",
         tags=["documents"],
@@ -264,18 +197,3 @@ def add_document_routes(router: APIRouter):
         tags=["documents"],
         summary="Rename a document (user-facing display title)",
     )(update_document_display_title_route)
-    router.patch(
-        "/v1/collections/{collection_name}/documents/{file_name}/folder-path",
-        tags=["documents"],
-        summary="Re-file ONE document into another folder",
-    )(update_document_folder_path_route)
-    router.patch(
-        "/v1/collections/{collection_name}/folder-paths",
-        tags=["documents"],
-        summary="Re-file every document under a folder path (rename / move / delete mirror)",
-    )(rewrite_folder_paths_route)
-    router.delete(
-        "/v1/collections/{collection_name}/documents",
-        tags=["documents"],
-        summary="Delete files from a collection",
-    )(delete_files)

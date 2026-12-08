@@ -13,7 +13,7 @@ are design, not behaviour (checked 2026-10-22).
 The platform has no working deletion story. Today:
 
 - `DELETE /api/projects/[id]` exists but no UI calls it, and it leaks: SeaweedFS objects (no S3 delete code exists anywhere in the repo), the project's Chroma collection, `document_metadata` rows, `jobs` rows, and LangGraph checkpoints. `conversations.projectId` is `ON DELETE SET NULL`, so chats become permanent orphans and their checkpoints become unreachable.
-- There is no way to delete a single document (no DB delete endpoint, no SeaweedFS delete). The only existing path (`deleteFiles` → `DELETE /v1/collections/{name}/documents`) removes Chroma chunks only.
+- There is no way to delete a single document (no DB delete endpoint, no SeaweedFS delete). The only existing path removed Chroma chunks only.
 - Session/conversation deletion leaks LangGraph checkpoints.
 - There is no organization offboarding at all.
 
@@ -130,7 +130,7 @@ The purger is plain JavaScript with no build step and cannot import the declarat
 1. Forget the document in the file service (`forgetDocumentOrKeepRow`, `bff/documents/forget.ts`): `files.forgetDocument`, which takes its passages out of search, then `files.forgetFile` for every file id only this document's rows name (its current file and each version's) and for every file kept with the document (`blobsKeptWithDocument`, `bff/files/kept-with-document.ts`): its annotation photos and their thumbnails, its view pictures, and what an IFC model was read into. The service erases the bytes and everything it derived from them (rendition, pictures, page text).
 2. If the service did not confirm any of these, stop: the row stays, the request answers 502 and a repeat finishes the job (forgetting twice is a no-op).
 3. Delete the collaboration rows and assignments, then the `documents` row.
-4. Ask the agent backend to drop what it learned from the document (`forgetLearnedFacts`: `DELETE /v1/collections/{collection}/documents`, `permanent: true`), so its `document_metadata` row and its Fassung links go too (ADR-0099). The file service tells nobody about a forgotten document, so this call is the only thing that removes them. Best effort: a failure is logged and the delete has still happened.
+4. Release the Fassung links that named it: every document it replaced is no longer superseded (`releaseSupersededBy`) and is declared again. The file service pushes the forgotten document as `forgotten`, and the agent backend's learned route removes its `document_metadata` row and its Fassung links for good (ADR-0099); the BFF's listener ignores a forgotten document whose row is already gone.
 
 A re-upload under the same name into the same folder (a new version of the
 same document) is not a deletion and takes none of these steps

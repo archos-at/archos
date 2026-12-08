@@ -269,6 +269,103 @@ a reader change could read bytes that failed before; that re-opens every
 
 ---
 
+## What the backend keeps of a read document
+
+### `POST /v1/documents/learned`
+
+The file service pushes every change of a document to this route as `Changed`
+(`{documents: [Document]}`), and the route writes the `document_metadata` row
+the answer reads: summary, tags, document class, dossier, coverage, page count
+and provenance. Per document, under a lock on its id:
+
+1. A push no newer than the last one applied is `stale` and changes nothing. The
+   last one applied is a row of `document_learned_revisions`
+   (`packages/agent/src/agent/knowledge/learned_revisions.py`): revision, the
+   service's `changed` time, the state, the file last written and the summary
+   the row held before that file.
+2. A document that moved to another scope loses its row in the old one.
+3. `searchable` writes the row (`written`), with the tags and topics a person
+   chose when the declaration carries them. `kept`, `held` and `failed` remove it
+   (`removed`), as does a `searchable` document whose passages are not in the
+   collection. `forgotten`, pushed once a document is no longer declared, removes
+   the row for good with every link to it; the recorded push stays, so a late
+   push of an earlier revision is `stale`. `queued`, `reading` and `waiting`
+   write nothing (`unsettled`).
+4. The push is recorded, whatever the outcome.
+5. A written office document whose file the route has not read before starts
+   its after-read step on Hatchet: the revision judge for a first file, the
+   change summary for a later one
+   ([revisions](../architecture/revisions.md#after-a-read)).
+
+The answer counts the outcomes. A document that could not be written makes the
+whole answer a 503, so the service sends the batch again; a repeat of what was
+written is `stale`.
+
+The base corpus does not wait for a push: `oib_sync.settle` applies what the
+service says of a settled file itself, and marks the file ingested only after
+the row is written.
+
+### Which documents are still being read
+
+`learned_revisions.in_flight_files(collections)` names, per collection, the files
+whose last recorded state is `queued`, `reading` or `waiting` and whose `changed`
+is at most 30 minutes old. The turn's inventory (`agent/turn/inventory.py`), the
+listing tools (`knowledge_layer/browse/tool.py`) and the reconcile pass below
+read it; past the 30 minutes a document the service never settled no longer
+counts.
+
+### Folder cards
+
+The three folder card workflows (`folder-cards-build`, `folder-cards-sweep`,
+`folder-cards-reconcile`) run on a worker of their own, the image role
+`folder-cards-worker` (`apps/agent-host/src/agent_host/jobs/folder_cards_worker.py`),
+because the sweep and the nightly reconcile need a process that is always there
+([`hatchet.md`](../deployment/hatchet.md)).
+
+### Chunking by structure, as a reference
+
+The chunkers that cut a law text by its own structure are no part of reading any
+more. They stay as the reference the retrieval evaluation measures against:
+`evals/oib-retrieval/src/oib_retrieval/chunking/`.
+
+### Configuration
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `embed_model` | `openai/text-embedding-3-large` (via OpenRouter) | Embedding model of the query side; the file service embeds passages with the same one — see "Embedding-model changes" below |
+| `generate_summary` | false | Enable document summarization |
+| `summary_model` | null | LLM reference for summarization |
+
+### Embedding-model changes invalidate stored vectors
+
+Stored vectors are only comparable to query vectors from the same model, so
+changing the embedding model invalidates every stored vector. A Qdrant
+collection records the embedder its vectors came from when it is created, and
+refuses reads and writes from any other with an `embedding mismatch` error (see
+the gotchas register, `docs/contributing/gotchas.md`).
+
+After any embedding-model change:
+
+1. Rebuild the collections empty under the new model (`scripts/qdrant_rebuild.py`
+   and [the runbook](../deployment/qdrant-runbook.md)); a dev stack can drop its
+   Qdrant volume instead.
+2. Have the base corpus (OIB sync) and every project collection read again.
+3. Pin `EMBED_MODEL` explicitly wherever the deployment must survive the
+   next default change (production does this and is unaffected).
+
+### TTL Cleanup
+
+Session-scoped collections (`s_*`) are automatically reaped by a background thread, measured from the newest `indexed_at` on their points. Default TTL is 24 hours (`COLLECTION_TTL_HOURS`), checked every 3600 seconds (`TTL_CLEANUP_INTERVAL_SECONDS`). Base/project collections are never auto-deleted.
+
+### A summary row without passages
+
+`POST /v1/maintenance/reconcile-summaries`
+(`apps/agent-host/src/agent_host/routes/maintenance.py`) forgets a
+`document_metadata` row whose file is neither in the collection nor still being
+read ([deletion pipeline](../architecture/deletion-pipeline.md)).
+
+---
+
 ## Step 6: Search
 
 A question is answered from the index the file service writes. The backend

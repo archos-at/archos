@@ -1,58 +1,45 @@
 from __future__ import annotations
 
-import typing
-
 import pytest
 from fastapi import APIRouter
 from fastapi import FastAPI
 from httpx import ASGITransport
 from httpx import AsyncClient
 
-from agent_host.models.knowledge_mark import LicenceClass
-from agent_host.routes import knowledge_mark
 from agent_host.routes.internal_auth import _TOKEN_HEADERS
 from agent_host.routes.knowledge_mark import add_knowledge_mark_routes
 
 TOKEN = "knowledge-mark-test-token"
-PATH = "/v1/collections/office_shelf_org_1/knowledge-mark"
-BODY = {
-    "file_name": "OIB-RL_2.pdf",
-    "licence_class": "licensed",
-    "ai_processing_attested": True,
-    "quote_max_chars": 400,
-    "edition_id": "ed-2026",
-}
+TEXT = "OIB-RL_2.pdf"
 
 
-class _Store:
-    def __init__(self, chunks: int = 3, exists: bool = True, documents: tuple[str, ...] = ()) -> None:
-        self.chunks, self.present, self.documents = chunks, exists, documents
-        self.written: list[tuple[str, dict]] = []
-        self.keys: list[str] = []
-        self.counted: list[tuple[str, dict]] = []
+class _Corpus:
+    def __init__(self, monkeypatch) -> None:
+        from agent import corpus_store
+        from agent import oib_sync
 
-    def exists(self, scope: str) -> bool:
-        return self.present
+        self.files = {TEXT}
+        self.marks: dict[str, corpus_store.FileMark] = {
+            TEXT: corpus_store.FileMark(country_id="AT", edition_id="edition:rl2")
+        }
+        self.declared: list[str] = []
+        self.refuse = False
+        monkeypatch.setattr(corpus_store, "get_file", lambda name: object() if name in self.files else None)
+        monkeypatch.setattr(corpus_store, "get_mark", self.marks.get)
+        monkeypatch.setattr(corpus_store, "set_mark", self.marks.__setitem__)
+        monkeypatch.setattr(oib_sync, "declare_mark", self.declare)
 
-    def count(self, scope: str, filters: dict) -> int:
-        self.counted.append((scope, filters))
-        return self.chunks
-
-    def facet_counts(self, scope: str, key: str, filters: dict) -> dict[str, int]:
-        assert key == "document_id"
-        return {document_id: self.chunks for document_id in self.documents}
-
-    def set_file_payloads(self, scope: str, payloads: dict, *, key: str = "file_name") -> None:
-        self.written.append((scope, payloads))
-        self.keys.append(key)
+    def declare(self, name: str) -> bool:
+        if self.refuse:
+            raise RuntimeError("the file service is down")
+        self.declared.append(name)
+        return True
 
 
 @pytest.fixture
-def store(monkeypatch):
-    fake = _Store()
-    monkeypatch.setattr(knowledge_mark, "_store", lambda: fake)
+def corpus(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
-    return fake
+    return _Corpus(monkeypatch)
 
 
 def _app() -> FastAPI:
@@ -63,135 +50,62 @@ def _app() -> FastAPI:
     return app
 
 
-async def _put(body: dict, token: str | None = TOKEN, path: str = PATH):
+async def _put(body: dict, token: str | None = TOKEN, collection: str = "base_corpus"):
     headers = {_TOKEN_HEADERS[0]: token} if token is not None else {}
     async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://test") as client:
-        return await client.put(path, json=body, headers=headers)
-
-
-async def test_the_mark_lands_on_every_chunk_of_the_file(store):
-    response = await _put(BODY)
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "collection": "office_shelf_org_1",
-        "file_name": "OIB-RL_2.pdf",
-        "licence_class": "licensed",
-        "edition_id": "ed-2026",
-        "released": None,
-        "chunks": 3,
-    }
-    assert store.counted == [("office_shelf_org_1", {"file_name": "OIB-RL_2.pdf"})]
-    assert store.written == [
-        (
-            "office_shelf_org_1",
-            {
-                "OIB-RL_2.pdf": {
-                    "licence_class": "licensed",
-                    "ai_processing_attested": True,
-                    "quote_max_chars": 400,
-                    "knowledge_edition_id": "ed-2026",
-                }
-            },
-        )
-    ]
-
-
-async def test_a_country_or_a_withdrawal_alone_leaves_the_licence_mark_as_it_is(store):
-    response = await _put({"file_name": "OIB-RL_2.pdf", "country_id": "QA"})
-    withdrawn = await _put({"file_name": "OIB-RL_2.pdf", "released": False})
-
-    assert response.status_code == 200
-    assert withdrawn.status_code == 200 and withdrawn.json()["released"] is False  # the BFF checks the echo
-    assert [written for _, written in store.written] == [
-        {"OIB-RL_2.pdf": {"country_id": "QA"}},
-        {"OIB-RL_2.pdf": {"released": False}},
-    ]
-
-
-async def test_null_clears_the_mark(store):
-    response = await _put({"file_name": "OIB-RL_2.pdf", "licence_class": None, "edition_id": None})
-
-    assert response.status_code == 200
-    fields = ("licence_class", "ai_processing_attested", "quote_max_chars", "knowledge_edition_id")
-    cleared = dict.fromkeys(fields)
-    assert store.written[0][1] == {"OIB-RL_2.pdf": cleared}
-
-
-@pytest.mark.parametrize("token", [None, "wrong"])
-async def test_without_the_internal_token_nothing_is_marked(store, token):
-    response = await _put(BODY, token=token)
-
-    assert response.status_code == 403
-    assert store.written == []
-
-
-async def test_a_file_the_collection_does_not_hold_is_a_404(store):
-    store.chunks = 0
-
-    response = await _put(BODY)
-
-    assert response.status_code == 404
-    assert store.written == []
-
-
-async def test_a_collection_never_written_is_a_404(store):
-    store.present = False
-
-    assert (await _put(BODY)).status_code == 404
-
-
-async def test_a_store_that_refuses_is_a_502(store, monkeypatch):
-    def refuse(*_args, **_kwargs):
-        raise RuntimeError("down")
-
-    monkeypatch.setattr(store, "set_file_payloads", refuse)
-
-    assert (await _put(BODY)).status_code == 502
-
-
-def test_the_wire_classes_are_the_stores():
-    from knowledge_layer.vector_store import LICENCE_CLASSES
-
-    assert typing.get_args(LicenceClass) == LICENCE_CLASSES
+        return await client.put(f"/v1/collections/{collection}/knowledge-mark", json=body, headers=headers)
 
 
 @pytest.mark.parametrize("collection", ["base_corpus", "oib_knowledge"])
-async def test_a_withdrawal_lands_on_the_corpus_row_and_keeps_its_country_so_a_reingest_keeps_it(
-    store, monkeypatch, collection
-):
+async def test_a_withdrawal_lands_on_the_corpus_row_keeps_its_country_and_is_declared_again(corpus, collection):
     from agent import corpus_store
 
-    marks: dict[str, object] = {"OIB-RL_2.pdf": corpus_store.FileMark(country_id="AT", edition_id="edition:rl2")}
-    monkeypatch.setattr(corpus_store, "get_mark", lambda name: marks.get(name))
-    monkeypatch.setattr(corpus_store, "set_mark", lambda name, mark: marks.__setitem__(name, mark))
-
-    response = await _put(
-        {"file_name": "OIB-RL_2.pdf", "released": False}, path=f"/v1/collections/{collection}/knowledge-mark"
-    )
-
-    assert response.status_code == 200, "a BFF still on the old name during a rollout reaches the corpus row too"
-    withdrawn = corpus_store.FileMark(country_id="AT", edition_id="edition:rl2", released=False)
-    assert marks["OIB-RL_2.pdf"] == withdrawn
-
-
-@pytest.mark.parametrize("missing", ["chunks", "collection"])
-async def test_a_withdrawal_reaches_the_corpus_row_of_a_file_that_has_no_chunks_yet(store, monkeypatch, missing):
-    from agent import corpus_store
-    from agent.oib_sync import COLLECTION_NAME
-
-    marks: dict[str, object] = {"a-text.pdf": corpus_store.FileMark(country_id="QA", edition_id="edition:one")}
-    monkeypatch.setattr(corpus_store, "get_mark", lambda name: marks.get(name))
-    monkeypatch.setattr(corpus_store, "set_mark", lambda name, mark: marks.__setitem__(name, mark))
-    store.chunks = 0
-    store.present = missing != "collection"
-
-    response = await _put(
-        {"file_name": "a-text.pdf", "released": False}, path=f"/v1/collections/{COLLECTION_NAME}/knowledge-mark"
-    )
+    response = await _put({"file_name": TEXT, "released": False}, collection=collection)
 
     assert response.status_code == 200
-    assert (response.json()["chunks"], response.json()["released"]) == (0, False)
-    assert store.written == []
-    assert marks["a-text.pdf"] == corpus_store.FileMark(country_id="QA", edition_id="edition:one", released=False)
-    assert not corpus_store.released_to("a-text.pdf", ["QA"])
+    assert response.json() == {
+        "collection": collection,
+        "file_name": TEXT,
+        "edition_id": None,
+        "released": False,
+        "declared": True,
+    }
+    assert corpus.marks[TEXT] == corpus_store.FileMark(country_id="AT", edition_id="edition:rl2", released=False)
+    assert corpus.declared == [TEXT]
+
+
+async def test_null_clears_only_the_field_it_names(corpus):
+    from agent import corpus_store
+
+    response = await _put({"file_name": TEXT, "edition_id": None})
+
+    assert response.status_code == 200
+    assert corpus.marks[TEXT] == corpus_store.FileMark(country_id="AT", edition_id=None, released=None)
+
+
+@pytest.mark.parametrize("token", [None, "wrong"])
+async def test_without_the_internal_token_nothing_is_marked(corpus, token):
+    response = await _put({"file_name": TEXT, "released": False}, token=token)
+
+    assert response.status_code == 403
+    assert corpus.declared == [] and corpus.marks[TEXT].released is None
+
+
+async def test_an_office_collection_is_not_marked_here(corpus):
+    response = await _put({"file_name": TEXT, "released": False}, collection="office_shelf_org_1")
+
+    assert response.status_code == 404
+    assert corpus.declared == []
+
+
+async def test_a_text_the_corpus_does_not_hold_is_a_404(corpus):
+    response = await _put({"file_name": "unknown.pdf", "released": False})
+
+    assert response.status_code == 404 and "unknown.pdf" in response.json()["detail"]
+    assert "unknown.pdf" not in corpus.marks
+
+
+async def test_a_declaration_the_file_service_refuses_is_a_502(corpus):
+    corpus.refuse = True
+
+    assert (await _put({"file_name": TEXT, "released": False})).status_code == 502

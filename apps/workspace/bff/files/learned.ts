@@ -25,11 +25,18 @@ export function metadataOfLearned(document: Searchable): DocumentMetadata {
   const learned = document.learned
   const facts = learned?.document?.facts
   if (facts?.summary) meta.summary = facts.summary
-  if (facts && facts.topics.length > 0) meta.topics = facts.topics
-  if (facts) meta.tags = [facts.tag]
+  const declared = document.reading.facts ?? {}
+  const topics = declared.topics ?? facts?.topics ?? []
+  if (topics.length > 0) meta.topics = topics
+  if (declared.tags) meta.tags = declared.tags
+  else if (facts) meta.tags = [facts.tag]
   const coverage = learned ? coverageOf(learned) : null
   if (coverage) meta.coverage = coverage
   return meta
+}
+
+export function supersededOf(document: FilesDocument): boolean {
+  return document.reading.facts?.superseded ?? false
 }
 
 function coverageOf(learned: FilesLearned): DocumentMetadata['coverage'] | null {

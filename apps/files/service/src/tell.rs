@@ -50,13 +50,17 @@ impl Teller {
 
     async fn tell(&self, http: &Client) -> Result<usize, NotTold> {
         let untold = self.db.untold(AT_ONCE).await?;
-        if untold.is_empty() {
+        let forgotten = self.db.forgotten(AT_ONCE - untold.len() as i64).await?;
+        if untold.is_empty() && forgotten.is_empty() {
             return Ok(0);
         }
         let told: Vec<_> = untold.iter().map(|document| (document.id, document.revision)).collect();
-        let changed = Changed { documents: untold.into_iter().map(Document::from).collect() };
+        let told_forgotten: Vec<_> = forgotten.iter().map(|document| (document.id, document.revision)).collect();
+        let documents = untold.into_iter().map(Document::from).chain(forgotten.into_iter().map(Document::from)).collect();
+        let changed = Changed { documents };
         http.post(self.listener.clone()).header(TOKEN, &self.token).timeout(ANSWER_WITHIN).json(&changed).send().await?.error_for_status()?;
         self.db.told(&told).await?;
-        Ok(told.len())
+        self.db.told_forgotten(&told_forgotten).await?;
+        Ok(told.len() + told_forgotten.len())
     }
 }
