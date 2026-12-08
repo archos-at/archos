@@ -51,7 +51,7 @@ describe("files", () => {
     const { loadConfig } = await import("../config");
     const { installFiles } = await import("./files");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { SECRET_NAME, chatEnv, apiEnv, workerEnv, ingestWorkerEnv } = await import("./config");
+    const { SECRET_NAME, chatEnv, apiEnv, workerEnv } = await import("./config");
     secretName = SECRET_NAME;
     const cfg = loadConfig();
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -74,7 +74,6 @@ describe("files", () => {
       chat: chatEnv(wiring) as EnvVar[],
       api: apiEnv(wiring) as EnvVar[],
       worker: workerEnv(wiring) as EnvVar[],
-      ingest: ingestWorkerEnv(wiring, "/tmp/alive") as EnvVar[],
       chatOff: chatEnv(off) as EnvVar[],
     };
     installNetworkPolicies(cfg, provider, "grid");
@@ -238,7 +237,6 @@ describe("files", () => {
     for (const tier of ["chat", "api", "worker"]) {
       expect(address(tier), tier).toBe(`http://files:${svc.ports[0].port}`);
     }
-    expect(address("ingest")).toBeUndefined();
     expect(address("chatOff")).toBeUndefined();
   });
 
