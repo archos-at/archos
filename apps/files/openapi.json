@@ -2678,6 +2678,12 @@
           "entries"
         ],
         "properties": {
+          "directories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "entries": {
             "type": "array",
             "items": {
