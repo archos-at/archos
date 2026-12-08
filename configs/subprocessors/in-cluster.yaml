@@ -110,6 +110,7 @@ env:
   MALWARE_SCAN_URL: ClamAV in the cluster
   OTEL_EXPORTER_OTLP_ENDPOINT: the OTel collector in the cluster; what it exports is in posthog.yaml
   BACKEND_URL: our own agent tier
+  FILES_URL: our own file service, which stores and reads an office's files
   BACKEND_CHAT_URL: our own agent tier, chat role
   NEXT_PUBLIC_BACKEND_URL: our own agent tier, as the browser reaches it
   FRONTEND_URL: our own BFF

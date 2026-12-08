@@ -1,0 +1,78 @@
+/**
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FilesRefusal, files } from './client'
+
+const ORGANIZATION = 'org_one'
+const FILE = '00000000-0000-0000-0000-000000000065'
+const stored = { id: FILE, home: 'project.one', media: 'application/pdf', size: 3, sha256: 'ab', pages: null, created: '1970-01-01T00:00:00Z' }
+
+function answering(status: number, body: unknown) {
+  const fetched = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }))
+  vi.stubGlobal('fetch', fetched)
+  return fetched
+}
+
+describe('the file service client', () => {
+  beforeEach(() => {
+    vi.stubEnv('FILES_URL', 'http://files.internal:8700/')
+    vi.stubEnv('INTERNAL_API_TOKEN', 'token-one')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('sends an upload to the route the contract names, as the organisation, with the internal token', async () => {
+    const fetched = answering(201, stored)
+
+    const file = await files.upload(ORGANIZATION, FILE, { home: 'project.one', limit: 10, contentType: 'application/pdf', body: 'abc', length: 3 })
+
+    const [url, init] = fetched.mock.calls[0]
+    expect(url).toBe(`http://files.internal:8700/v1/files/${FILE}?home=project.one&limit=10`)
+    expect(init.method).toBe('PUT')
+    expect(init.headers).toMatchObject({
+      'x-internal-token': 'token-one',
+      'x-organization-id': ORGANIZATION,
+      'content-type': 'application/pdf',
+      'content-length': '3',
+    })
+    expect(file).toEqual(stored)
+  })
+
+  it('answers null for a file the service does not hold', async () => {
+    answering(404, { error: 'no_such_file', message: 'no such file' })
+
+    expect(await files.file(ORGANIZATION, FILE)).toBeNull()
+  })
+
+  it('throws the refusal the service gave, with the file that is already stored', async () => {
+    answering(409, { error: 'already_stored', message: 'a file with this id is already stored', file: stored })
+
+    const refusal = await files.copy(ORGANIZATION, FILE, { from: FILE, home: 'project.one' }).catch((error: unknown) => error)
+
+    expect(refusal).toBeInstanceOf(FilesRefusal)
+    expect((refusal as FilesRefusal).refused).toMatchObject({ error: 'already_stored', file: stored })
+  })
+
+  it('reports an answer that is no refusal of the service as unavailable', async () => {
+    answering(502, '<html>bad gateway</html>')
+
+    const refusal = await files.usage(ORGANIZATION).catch((error: unknown) => error)
+
+    expect((refusal as FilesRefusal).status).toBe(502)
+    expect((refusal as FilesRefusal).refused.error).toBe('unavailable')
+  })
+
+  it('asks for a range of the PDF form', async () => {
+    const fetched = answering(206, {})
+
+    await files.bytes(ORGANIZATION, FILE, { form: 'pdf', range: 'bytes=0-9' })
+
+    const [url, init] = fetched.mock.calls[0]
+    expect(url).toBe(`http://files.internal:8700/v1/files/${FILE}/bytes?form=pdf`)
+    expect(init.headers).toMatchObject({ range: 'bytes=0-9' })
+  })
+})
