@@ -1,10 +1,10 @@
-use crate::world::{Proof, Row, Settings, World, index, seconds};
+use crate::world::{Proof, Row, Settings, World, index, lasting, seconds, sized};
 use std::time::{Duration, Instant};
 
 const OFFICE: &str = "office_indexdown";
-const FILES: usize = 114;
+const FULL_FILES: usize = 114;
 const UPLOADS_AT_ONCE: usize = 16;
-const SEARCHABLE_BEFORE_THE_OUTAGE: usize = 10;
+const SEARCHABLE_BEFORE_THE_OUTAGE_FULL: usize = 10;
 const OUTAGE: Duration = Duration::from_secs(20);
 const LIMIT: Duration = Duration::from_secs(900);
 
@@ -17,9 +17,9 @@ async fn an_index_outage_makes_documents_wait_and_fails_none() -> Proof {
     let world = World::open("indexdown").await?;
     let front = world.start("front", Settings { at_once: 0, ..Settings::default() }).await?;
     let desk = world.desk(&front, OFFICE);
-    let expected = desk.send_all(&world.cycle(FILES), UPLOADS_AT_ONCE).await?;
+    let expected = desk.send_all(&world.cycle(sized(FULL_FILES)), UPLOADS_AT_ONCE).await?;
     let _worker = world.start("worker", Settings::default()).await?;
-    world.until("the bulk is under way", LIMIT, |rows| rows.iter().filter(|row| row.settled()).count() >= SEARCHABLE_BEFORE_THE_OUTAGE).await?;
+    world.until("the bulk is under way", LIMIT, |rows| rows.iter().filter(|row| row.settled()).count() >= sized(SEARCHABLE_BEFORE_THE_OUTAGE_FULL)).await?;
 
     index("kill").await?;
     let stopped = Instant::now();
@@ -38,13 +38,13 @@ async fn an_index_outage_makes_documents_wait_and_fails_none() -> Proof {
     );
     world.note("documents_waiting_with_index_unreachable", left(&during).count())?;
 
-    tokio::time::sleep(OUTAGE.saturating_sub(stopped.elapsed())).await;
+    tokio::time::sleep(lasting(OUTAGE).saturating_sub(stopped.elapsed())).await;
     index("start").await?;
     world.note("outage_seconds", seconds(stopped))?;
     while !world.index_answers().await {}
     let back = Instant::now();
     world.note("seconds_the_index_took_to_answer_again", seconds(stopped))?;
-    let settled = world.until_settled(FILES, LIMIT).await?;
+    let settled = world.until_settled(sized(FULL_FILES), LIMIT).await?;
     world.note("seconds_from_the_index_back_until_everything_is_searchable", seconds(back))?;
     assert!(settled.iter().all(|row| row.failed.is_none()), "nothing failed for good");
     let rows = world.all_searchable(&expected).await?;

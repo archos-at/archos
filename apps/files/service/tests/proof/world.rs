@@ -83,16 +83,34 @@ pub struct Sent {
     pub sample: Sample,
 }
 
+const SMALLER_IN_THE_GATE: usize = 8;
+const LIGHT_PAGES: i32 = 20;
+const LIGHT_BYTES: usize = 4 << 20;
+const PATIENCE_IN_THE_GATE: f64 = 0.02;
+
+pub fn full_size() -> bool {
+    std::env::var_os("FILES_PROOF_FULL").is_some()
+}
+
+pub fn sized(full: usize) -> usize {
+    if full_size() { full } else { full.div_ceil(SMALLER_IN_THE_GATE) }
+}
+
+pub fn lasting(full: Duration) -> Duration {
+    if full_size() { full } else { full.mul_f64(PATIENCE_IN_THE_GATE) }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
     pub at_once: usize,
     pub lease: u64,
     pub max_bytes: u64,
+    pub patience: f64,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { at_once: 8, lease: 30, max_bytes: 1 << 30 }
+        Self { at_once: 8, lease: 30, max_bytes: 1 << 30, patience: if full_size() { 1.0 } else { PATIENCE_IN_THE_GATE } }
     }
 }
 
@@ -401,6 +419,7 @@ impl World {
             ("FILES_AT_ONCE", settings.at_once.to_string()),
             ("FILES_LEASE_SECONDS", settings.lease.to_string()),
             ("FILES_MAX_BYTES", settings.max_bytes.to_string()),
+            ("FILES_PATIENCE", settings.patience.to_string()),
             ("QDRANT_GRPC_URL", self.index_url.clone()),
             ("REDIS_URL", self.cache_url.clone()),
             ("EMBED_BASE_URL", self.provider_at.clone()),
@@ -425,7 +444,14 @@ impl World {
     }
 
     pub fn cycle(&self, count: usize) -> Vec<Sent> {
-        self.corpus.iter().cycle().take(count).map(|sample| Sent { file: Uuid::new_v4(), document: Uuid::new_v4(), sample: sample.clone() }).collect()
+        let light = |sample: &&Sample| full_size() || (sample.pages <= LIGHT_PAGES && sample.bytes.len() <= LIGHT_BYTES);
+        let samples: Vec<&Sample> = self.corpus.iter().filter(light).collect();
+        samples.into_iter().cycle().take(count).map(|sample| Sent { file: Uuid::new_v4(), document: Uuid::new_v4(), sample: sample.clone() }).collect()
+    }
+
+    pub fn copies(&self, name: &str, count: usize) -> Fallible<Vec<Sent>> {
+        let sample = self.sample(name)?;
+        Ok((0..count).map(|_| Sent { file: Uuid::new_v4(), document: Uuid::new_v4(), sample: sample.clone() }).collect())
     }
 
     pub async fn documents(&self) -> Fallible<Vec<Row>> {
@@ -450,6 +476,11 @@ impl World {
 
     pub async fn claim_in_flight(&self, document: Uuid) -> Fallible<Option<i64>> {
         Ok(sqlx::query_scalar("SELECT claim FROM files.document WHERE id = $1 AND lease_until > now()").bind(document).fetch_optional(&self.db).await?)
+    }
+
+    pub async fn all_done(&self, documents: &[Uuid]) -> Fallible<bool> {
+        let done = "SELECT count(*) FROM files.document WHERE id = ANY($1) AND done = asked";
+        Ok(sqlx::query_scalar::<_, i64>(done).bind(documents).fetch_one(&self.db).await? == documents.len() as i64)
     }
 
     pub async fn forgotten_in_flight(&self, document: Uuid) -> Fallible<bool> {

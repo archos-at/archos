@@ -31,7 +31,7 @@ const LAST_TRACES_WITHIN: Duration = Duration::from_secs(10);
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().json().init();
     let config = Config::from_env()?;
-    let db = Db::connect(&config.database_url, config.at_once as u32 + SPARE_CONNECTIONS).await?;
+    let db = Db::connect(&config.database_url, config.at_once as u32 + SPARE_CONNECTIONS).await?.patient(config.patience);
     let store = Store::s3(&config.bucket, config.max_bytes)?;
     let forms = Forms::new(Converters { office: config.office_converter, drawing: config.drawing_converter, token: config.token.clone() })?;
     let internal = |route: &str| config.web_app.as_ref().map(|web_app| web_app.join(route)).transpose();
@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => None,
     };
-    let provider = Provider::new(config.calls_at_once)?;
+    let provider = Provider::new(config.calls_at_once)?.patient(config.patience);
     let (tracer, tracing) = config.tracing.map(Tracer::start).transpose()?.unzip();
     let (wake, news) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let hands = Hands {
@@ -54,15 +54,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         store: store.clone(),
         embedder: Embedder::new(provider.clone(), config.embedding),
         index: Index::new(config.index)?,
-        understander: Understander { asker: provider, models: config.models, limits: Limits { at_once: config.pages_at_once, ..Limits::default() } },
+        understander: Understander {
+            asker: provider,
+            models: config.models,
+            limits: Limits { at_once: config.pages_at_once, slow_down: config.patience.waited(Limits::default().slow_down), ..Limits::default() },
+        },
         tracer,
         forms: forms.clone(),
         office,
-        breakers: Breakers::default(),
+        breakers: Breakers::new(config.patience),
         news: Arc::clone(&news),
     };
     let (stopping, stop) = watch::channel(false);
-    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease };
+    let runner = Runner { hands: hands.clone(), wake: Arc::clone(&wake), at_once: config.at_once, lease: config.lease, patience: config.patience };
     let mut running = vec![tokio::spawn(runner.run(stop.clone())), tokio::spawn(runner::erase(hands, stop.clone()))];
     if let Some(route) = usage {
         running.push(tokio::spawn(Booker { db: db.clone(), route, token: config.token.clone() }.run(stop.clone())));

@@ -112,7 +112,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
         }
         return match hands.index.place(entry(document, document.learned.as_ref().map(|learned| &learned.0))).await {
             Ok(()) => {
-                hands.breakers.answered(&index);
+                recovered(hands, [&index]).await;
                 Outcome::Placed
             }
             Err(error) => watched(hands, None, index_trouble(document, &error)),
@@ -146,7 +146,7 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
     let outcome = observe::traced(trace.clone(), Box::pin(read(document, hands, own_key, &mut observed))).await.unwrap_or_else(|stopped| stopped);
     let outcome = watched(hands, own_key, outcome);
     if matches!(outcome, Outcome::Searchable { .. }) {
-        needed.iter().for_each(|answered| hands.breakers.answered(answered));
+        recovered(hands, &needed).await;
     }
     if !observed.is_empty() {
         let cost_usd: f64 = calls(&observed).filter_map(|call| call.cost_usd).sum();
@@ -156,6 +156,28 @@ async fn attempted(document: &Document, hands: &Hands, office: Option<&Office>) 
         trace.close(outcome.name());
     }
     outcome
+}
+
+pub async fn probe(hands: &Hands) {
+    for dependency in hands.breakers.probes_due() {
+        match hands.db.probe(dependency.waiting, dependency.own_key.as_ref()).await {
+            Ok(true) => info!(waiting = ?dependency.waiting, "one waiting document tries whether what it waits for answers again"),
+            Ok(false) => {}
+            Err(error) => warn!(%error, waiting = ?dependency.waiting, "no waiting document could be sent to try again"),
+        }
+    }
+}
+
+async fn recovered<'a>(hands: &Hands, dependencies: impl IntoIterator<Item = &'a Dependency>) {
+    for dependency in dependencies {
+        if !hands.breakers.answered(dependency) {
+            continue;
+        }
+        match hands.db.woken(dependency.waiting, dependency.own_key.as_ref()).await {
+            Ok(woken) => info!(waiting = ?dependency.waiting, woken, "what the documents waited for answers again, and they are read now"),
+            Err(error) => warn!(%error, waiting = ?dependency.waiting, "the documents that waited are read when their own wait ends"),
+        }
+    }
 }
 
 fn watched(hands: &Hands, own_key: Option<&Org>, outcome: Outcome) -> Outcome {
@@ -648,7 +670,7 @@ async fn pdf_form(hands: &Hands, own_key: Option<&Org>, file: &File) -> Result<H
         return Err(Outcome::Later(waiting));
     }
     let form = hands.forms.pdf(&hands.db, &hands.store, Original::from(file)).await.map_err(|error| form_trouble(file, error))?;
-    hands.breakers.answered(&converter);
+    recovered(hands, [&converter]).await;
     Ok(form)
 }
 

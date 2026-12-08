@@ -164,7 +164,7 @@ enum NotBooked {
 impl Booker {
     pub async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
-        let outbox = Outbox { name: "model usage", at_once: AT_ONCE as usize, news: None };
+        let outbox = Outbox { name: "model usage", at_once: AT_ONCE as usize, news: None, patience: self.db.patience() };
         outbox.drain(stop, || self.book(&http)).await;
     }
 

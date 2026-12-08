@@ -1,11 +1,11 @@
-use crate::world::{Fallible, Proof, Settings, World, number_of, text_of};
+use crate::world::{Fallible, Proof, Settings, World, number_of, sized, text_of};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const OFFICE: &str = "office_big";
 const NEIGHBOUR: &str = "office_small";
-const FILES: usize = 304;
+const FULL_FILES: usize = 304;
 const UPLOADS_AT_ONCE: usize = 16;
 const AT_ONCE: usize = 4;
 const LIMIT: Duration = Duration::from_secs(1800);
@@ -13,8 +13,8 @@ const LIMIT: Duration = Duration::from_secs(1800);
 async fn drained_by(world: &World, round: &'static str, instances: usize) -> Fallible<(f64, HashMap<Uuid, i32>)> {
     let front = world.start(&format!("{round}-front"), Settings { at_once: 0, ..Settings::default() }).await?;
     let before = world.documents().await?.len();
-    let mut expected = world.desk(&front, OFFICE).send_all(&world.cycle(FILES), UPLOADS_AT_ONCE).await?;
-    let late = world.desk(&front, NEIGHBOUR).send_all(&world.cycle(5), 1).await?;
+    let mut expected = world.desk(&front, OFFICE).send_all(&world.cycle(sized(FULL_FILES)), UPLOADS_AT_ONCE).await?;
+    let late = world.desk(&front, NEIGHBOUR).send_all(&world.copies("raumprogramm-berlin", 5)?, 1).await?;
     let mut workers = Vec::new();
     let started = Instant::now();
     for instance in 0..instances {
@@ -34,7 +34,8 @@ async fn drained_by(world: &World, round: &'static str, instances: usize) -> Fal
     for small in rows.iter().filter(|row| late.contains_key(&row.id)) {
         let before_it = rows.iter().filter(|row| expected.contains_key(&row.id) && row.changed < small.changed).count();
         world.note(&format!("{round}_big_office_files_searchable_before_a_small_office_file"), before_it)?;
-        assert!(before_it <= FILES / 4, "{} waited behind {before_it} of the big office's {FILES} files", small.name);
+        let fair = late.len() + 2 * AT_ONCE * instances;
+        assert!(before_it <= fair, "{} waited behind {before_it} of the big office's files, more than its turn allows ({fair})", small.name);
     }
     world.until_told(LIMIT).await?;
     expected.extend(late);

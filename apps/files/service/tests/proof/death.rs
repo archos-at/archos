@@ -1,4 +1,4 @@
-use crate::world::{Proof, Row, Settings, World, searchable, seconds};
+use crate::world::{Proof, Row, Settings, World, searchable, seconds, sized};
 use futures::StreamExt;
 use reqwest::StatusCode;
 use std::collections::HashSet;
@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const OFFICE: &str = "office_death";
-const FILES: usize = 556;
+const FULL_FILES: usize = 556;
 const UPLOADS_AT_ONCE: usize = 16;
-const KILL_AFTER_FILES: usize = 150;
+const KILL_AFTER_FULL_FILES: usize = 150;
 const DOWN_FOR: Duration = Duration::from_secs(1);
 const TRY_AGAIN: Duration = Duration::from_millis(100);
 const LIMIT: Duration = Duration::from_secs(1800);
@@ -24,7 +24,7 @@ async fn a_killed_service_loses_no_file_and_finishes_each_once() -> Proof {
     let settings = Settings { lease: 3, ..Settings::default() };
     let mut service = world.start("only", settings).await?;
     let desk = world.desk(&service, OFFICE);
-    let bulk = world.cycle(FILES);
+    let bulk = world.cycle(sized(FULL_FILES));
     let (stored, declared) = (Mutex::new(HashSet::new()), Mutex::new(HashSet::new()));
     let uploading = futures::stream::iter(&bulk).for_each_concurrent(UPLOADS_AT_ONCE, |sent| {
         let (desk, stored, declared) = (&desk, &stored, &declared);
@@ -44,7 +44,7 @@ async fn a_killed_service_loses_no_file_and_finishes_each_once() -> Proof {
         }
     });
     let dying = async {
-        while world.documents().await?.len() < KILL_AFTER_FILES || world.in_flight().await?.is_empty() {}
+        while world.documents().await?.len() < sized(KILL_AFTER_FULL_FILES) || world.in_flight().await?.is_empty() {}
         service.kill().await?;
         let killed = Instant::now();
         let promised_files: Vec<Uuid> = stored.lock().map_err(|_| "an upload panicked")?.iter().copied().collect();
@@ -73,7 +73,7 @@ async fn a_killed_service_loses_no_file_and_finishes_each_once() -> Proof {
     };
     let (orphaned, ()) = tokio::time::timeout(LIMIT, async { tokio::join!(dying, uploading) }).await?;
     let orphaned = orphaned?;
-    world.until_settled(FILES, LIMIT).await?;
+    world.until_settled(sized(FULL_FILES), LIMIT).await?;
     let expected = bulk.iter().map(|sent| (sent.document, sent.sample.pages)).collect();
     let rows = world.all_searchable(&expected).await?;
     world.note("passages_shown_by_the_index", world.index_shows_exactly(&rows).await?)?;

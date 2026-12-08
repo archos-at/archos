@@ -1,3 +1,4 @@
+use crate::patience::Patience;
 use std::fmt::Display;
 use std::future::Future;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ pub struct Outbox {
     pub name: &'static str,
     pub at_once: usize,
     pub news: Option<Arc<Notify>>,
+    pub patience: Patience,
 }
 
 impl Outbox {
@@ -26,10 +28,10 @@ impl Outbox {
         while !*stop.borrow() {
             let pause = match batch().await {
                 Ok(sent) if sent >= self.at_once => continue,
-                Ok(_) => LOOK_AGAIN,
+                Ok(_) => self.patience.waited(LOOK_AGAIN),
                 Err(error) => {
                     warn!(outbox = self.name, %error, "a batch was not sent and will be sent again");
-                    AFTER_A_FAILURE
+                    self.patience.waited(AFTER_A_FAILURE)
                 }
             };
             tokio::select! {
@@ -52,7 +54,7 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&calls);
         let started = tokio::time::Instant::now();
-        let outbox = Outbox { name: "test", at_once: 2, news: None };
+        let outbox = Outbox { name: "test", at_once: 2, news: None, patience: Patience::FULL };
         let draining = tokio::spawn(outbox.drain(stop, move || {
             let answer = match counted.fetch_add(1, Ordering::SeqCst) {
                 0 | 1 => Ok(2),

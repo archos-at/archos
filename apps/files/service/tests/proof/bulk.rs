@@ -1,4 +1,4 @@
-use crate::world::{Proof, Row, Settings, World, seconds, share, sorted};
+use crate::world::{Proof, Row, Settings, World, seconds, share, sized, sorted};
 use std::time::{Duration, Instant};
 
 const OFFICE: &str = "office_big";
@@ -12,12 +12,12 @@ fn waits(rows: &[Row], org: &str) -> Vec<f64> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_day_of_556_files_does_not_make_a_small_office_wait() -> Proof {
+async fn a_big_offices_day_of_uploads_does_not_make_a_small_office_wait() -> Proof {
     let world = World::open("bulk").await?;
     let settings = Settings::default();
     let service = world.start("only", settings).await?;
     let (big, small) = (world.desk(&service, OFFICE), world.desk(&service, NEIGHBOUR));
-    let (bulk, few) = (world.cycle(556), world.cycle(5));
+    let (bulk, few) = (world.cycle(sized(556)), world.cycle(5));
     let started = Instant::now();
     let a_moment_later = async {
         tokio::time::sleep(HEAD_START).await;

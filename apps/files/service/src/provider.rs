@@ -1,3 +1,4 @@
+use crate::patience::Patience;
 use crate::spend::Paid;
 use crate::{allowance, observe, spend};
 use reqwest::header::RETRY_AFTER;
@@ -285,13 +286,19 @@ pub struct Provider {
     http: Client,
     gate: Gate,
     pub first_pause: Duration,
+    pub longest_pause: Duration,
 }
 
 impl Provider {
     pub fn new(at_once: AtOnce) -> Result<Self, AskError> {
         let http = Client::builder().connect_timeout(CONNECT_TIMEOUT).build();
         let http = http.map_err(|error| AskError::Rejected { status: 0, message: format!("no HTTP client could be built: {error}") })?;
-        Ok(Self { http, gate: Gate::new(at_once), first_pause: FIRST_PAUSE })
+        Ok(Self { http, gate: Gate::new(at_once), first_pause: FIRST_PAUSE, longest_pause: LONGEST_PAUSE })
+    }
+
+    #[must_use]
+    pub fn patient(self, patience: Patience) -> Self {
+        Self { first_pause: patience.waited(FIRST_PAUSE), longest_pause: patience.waited(LONGEST_PAUSE), ..self }
     }
 
     pub async fn send<T>(&self, sent: Sent<'_>, read: impl Fn(Value) -> Result<T, AskError>) -> Result<T, AskError> {
@@ -304,7 +311,7 @@ impl Provider {
             let answered = self.send_once(sent).await.and_then(|reply| read(reply).map_err(Refused::now));
             match answered {
                 Err(Refused { error, wait }) if attempt < TRIES && error.worth_asking_again_now() => {
-                    tokio::time::sleep(wait.unwrap_or(pause).min(LONGEST_PAUSE)).await;
+                    tokio::time::sleep(wait.unwrap_or(pause).min(self.longest_pause)).await;
                     pause *= 2;
                 }
                 Err(refused) => return Err(refused.error),

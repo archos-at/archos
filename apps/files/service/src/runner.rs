@@ -1,6 +1,7 @@
 use crate::db::Db;
 use crate::domain::{Document, Failure, Outcome};
 use crate::outbox::Outbox;
+use crate::patience::Patience;
 use crate::work::{self, Hands};
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,12 +18,14 @@ pub struct Runner {
     pub wake: Arc<Notify>,
     pub at_once: usize,
     pub lease: Duration,
+    pub patience: Patience,
 }
 
 impl Runner {
     pub async fn run(self, mut stop: watch::Receiver<bool>) {
         let free = Arc::new(Semaphore::new(self.at_once));
         while !*stop.borrow() {
+            work::probe(&self.hands).await;
             let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease).await {
                 Ok(claimed) => claimed,
                 Err(error) => {
@@ -49,7 +52,7 @@ impl Runner {
             }
             tokio::select! {
                 () = self.wake.notified() => {}
-                () = tokio::time::sleep(LOOK_AGAIN) => {}
+                () = tokio::time::sleep(self.patience.waited(LOOK_AGAIN)) => {}
                 _ = stop.changed() => {}
             }
         }
@@ -58,7 +61,7 @@ impl Runner {
 }
 
 pub async fn erase(hands: Hands, stop: watch::Receiver<bool>) {
-    let outbox = Outbox { name: "forgotten files", at_once: ERASED_AT_ONCE as usize, news: None };
+    let outbox = Outbox { name: "forgotten files", at_once: ERASED_AT_ONCE as usize, news: None, patience: hands.db.patience() };
     outbox.drain(stop, || work::erase_forgotten(&hands, ERASED_AT_ONCE)).await;
 }
 

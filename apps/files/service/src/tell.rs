@@ -29,7 +29,7 @@ enum NotTold {
 impl Teller {
     pub async fn run(self, stop: watch::Receiver<bool>) {
         let http = Client::new();
-        let outbox = Outbox { name: "state changes", at_once: AT_ONCE as usize, news: Some(Arc::clone(&self.news)) };
+        let outbox = Outbox { name: "state changes", at_once: AT_ONCE as usize, news: Some(Arc::clone(&self.news)), patience: self.db.patience() };
         outbox.drain(stop, || self.tell(&http)).await;
     }
 

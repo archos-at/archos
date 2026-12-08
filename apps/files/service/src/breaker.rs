@@ -1,11 +1,12 @@
 use crate::domain::{Org, Waiting};
+use crate::patience::Patience;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::time::Instant;
 
 const FIRST_PAUSE: Duration = Duration::from_secs(15);
-const LONGEST_PAUSE: Duration = Duration::from_secs(900);
+const LONGEST_PAUSE: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Dependency {
@@ -17,23 +18,43 @@ pub struct Dependency {
 struct Open {
     until: Instant,
     pause: Duration,
+    probed: bool,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Breakers {
     open: Arc<Mutex<HashMap<Dependency, Open>>>,
+    patience: Patience,
 }
 
 impl Breakers {
-    pub fn tripped(&self, dependency: Dependency) {
-        let now = Instant::now();
-        let mut open = self.open();
-        let pause = open.get(&dependency).map_or(FIRST_PAUSE, |known| if known.until > now { known.pause } else { (known.pause * 2).min(LONGEST_PAUSE) });
-        open.insert(dependency, Open { until: now + pause, pause });
+    #[must_use]
+    pub fn new(patience: Patience) -> Self {
+        Self { open: Arc::default(), patience }
     }
 
-    pub fn answered(&self, dependency: &Dependency) {
-        self.open().remove(dependency);
+    pub fn tripped(&self, dependency: Dependency) {
+        let now = Instant::now();
+        let (first, longest) = (self.patience.waited(FIRST_PAUSE), self.patience.waited(LONGEST_PAUSE));
+        let mut open = self.open();
+        let pause = open.get(&dependency).map_or(first, |known| if known.until > now { known.pause } else { (known.pause * 2).min(longest) });
+        open.insert(dependency, Open { until: now + pause, pause, probed: false });
+    }
+
+    #[must_use]
+    pub fn answered(&self, dependency: &Dependency) -> bool {
+        self.open().remove(dependency).is_some()
+    }
+
+    pub fn probes_due(&self) -> Vec<Dependency> {
+        let now = Instant::now();
+        let mut open = self.open();
+        let due = open.iter_mut().filter(|(_, known)| known.until <= now && !known.probed);
+        due.map(|(dependency, known)| {
+            known.probed = true;
+            dependency.clone()
+        })
+        .collect()
     }
 
     pub fn first_open<'a>(&self, dependencies: impl IntoIterator<Item = &'a Dependency>) -> Option<Waiting> {
@@ -50,6 +71,29 @@ impl Breakers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn one_probe_is_due_when_a_pause_ends_and_none_again_until_it_trips_anew() {
+        let breakers = Breakers::default();
+        let store = platform(Waiting::StoreUnreachable);
+        breakers.tripped(store.clone());
+        assert!(breakers.probes_due().is_empty(), "no probe while the pause lasts");
+        tokio::time::sleep(FIRST_PAUSE).await;
+        assert_eq!(breakers.probes_due(), vec![store.clone()]);
+        assert!(breakers.probes_due().is_empty(), "one probe per pause");
+        breakers.tripped(store.clone());
+        tokio::time::sleep(FIRST_PAUSE * 2).await;
+        assert_eq!(breakers.probes_due(), vec![store], "a failed probe pauses twice as long, then probes again");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn less_patience_pauses_for_less() {
+        let breakers = Breakers::new(Patience::share(0.01).unwrap_or_default());
+        let index = platform(Waiting::IndexUnreachable);
+        breakers.tripped(index.clone());
+        tokio::time::sleep(FIRST_PAUSE / 100).await;
+        assert_eq!(breakers.first_open([&index]), None);
+    }
 
     fn platform(waiting: Waiting) -> Dependency {
         Dependency { waiting, own_key: None }
@@ -74,7 +118,8 @@ mod tests {
         breakers.tripped(index.clone());
         tokio::time::sleep(FIRST_PAUSE).await;
         assert_eq!(breakers.first_open([&index]), Some(Waiting::IndexUnreachable), "the second pause is twice as long");
-        breakers.answered(&index);
+        assert!(breakers.answered(&index), "it was down, so its documents are woken");
+        assert!(!breakers.answered(&index), "an answer from a dependency that never failed wakes nobody");
         assert_eq!(breakers.first_open([&index]), None);
         for _ in 0..20 {
             breakers.tripped(index.clone());

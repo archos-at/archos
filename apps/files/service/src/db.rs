@@ -1,4 +1,7 @@
-use crate::domain::{Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Forgotten, Home, HomeUsage, Org, Outcome, PageText};
+use crate::domain::{
+    Admission, Admitted, Declaration, Declared, Document, DocumentId, File, FileId, Forgotten, Home, HomeUsage, Org, Outcome, PageText, Waiting,
+};
+use crate::patience::Patience;
 use crate::spend::{Spending, Spent};
 use crate::understanding::{PageRead, Progress};
 use sqlx::postgres::PgPoolOptions;
@@ -32,6 +35,7 @@ const FORGET_DOCUMENTS: &str =
 #[derive(Debug, Clone)]
 pub struct Db {
     pool: PgPool,
+    patience: Patience,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -49,7 +53,44 @@ impl Db {
         migrations.create_schema(SCHEMA);
         migrations.dangerous_set_table_name(MIGRATIONS_APPLIED);
         migrations.run(&pool).await?;
-        Ok(Self { pool })
+        Ok(Self { pool, patience: Patience::FULL })
+    }
+
+    #[must_use]
+    pub fn patient(self, patience: Patience) -> Self {
+        Self { patience, ..self }
+    }
+
+    #[must_use]
+    pub const fn patience(&self) -> Patience {
+        self.patience
+    }
+
+    pub async fn probe(&self, waiting: Waiting, org: Option<&Org>) -> Result<bool, DbError> {
+        let probed = sqlx::query(
+            "UPDATE files.document SET due = now(), changed = now()
+             WHERE id = (SELECT id FROM files.document
+                         WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL
+                           AND due > now() AND (lease_until IS NULL OR lease_until <= now())
+                         ORDER BY due LIMIT 1)",
+        )
+        .bind(waiting)
+        .bind(org)
+        .execute(&self.pool)
+        .await?;
+        Ok(probed.rows_affected() > 0)
+    }
+
+    pub async fn woken(&self, waiting: Waiting, org: Option<&Org>) -> Result<u64, DbError> {
+        let woken = sqlx::query(
+            "UPDATE files.document SET due = now(), delays = 0, changed = now()
+             WHERE waiting = $1 AND ($2::text IS NULL OR org = $2) AND done < asked AND failed IS NULL AND held IS NULL AND due > now()",
+        )
+        .bind(waiting)
+        .bind(org)
+        .execute(&self.pool)
+        .await?;
+        Ok(woken.rows_affected())
     }
 
     pub async fn admit(&self, new: &Admission) -> Result<Admitted, DbError> {
@@ -460,8 +501,8 @@ impl Db {
             .bind(document.id)
             .bind(document.claim)
             .bind(waiting)
-            .bind(FIRST_DELAY_SECONDS)
-            .bind(LONGEST_DELAY_SECONDS)
+            .bind(self.patience.seconds(FIRST_DELAY_SECONDS))
+            .bind(self.patience.seconds(LONGEST_DELAY_SECONDS))
             .bind(document.asked),
             Outcome::Released => sqlx::query(
                 "UPDATE files.document SET lease_until = NULL, attempts = greatest(attempts - 1, 0), due = now(), revision = revision + 1, changed = now()

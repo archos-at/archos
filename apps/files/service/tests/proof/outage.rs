@@ -1,13 +1,13 @@
-use crate::world::{Proof, Row, Settings, World, seconds, storage};
+use crate::world::{Proof, Row, Settings, World, lasting, seconds, sized, storage};
 use reqwest::StatusCode;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const OFFICE: &str = "office_outage";
-const FILES: usize = 285;
+const FULL_FILES: usize = 285;
 const UPLOADS_AT_ONCE: usize = 16;
-const SEARCHABLE_BEFORE_THE_OUTAGE: usize = 20;
+const SEARCHABLE_BEFORE_THE_OUTAGE_FULL: usize = 20;
 const OUTAGE: Duration = Duration::from_secs(20);
 const LIMIT: Duration = Duration::from_secs(900);
 
@@ -20,10 +20,10 @@ async fn a_storage_outage_makes_documents_wait_and_fails_none() -> Proof {
     let world = World::open("outage").await?;
     let front = world.start("front", Settings { at_once: 0, ..Settings::default() }).await?;
     let desk = world.desk(&front, OFFICE);
-    let bulk = world.cycle(FILES);
+    let bulk = world.cycle(sized(FULL_FILES));
     let expected = desk.send_all(&bulk, UPLOADS_AT_ONCE).await?;
     let _worker = world.start("worker", Settings::default()).await?;
-    world.until("the bulk is under way", LIMIT, |rows| rows.iter().filter(|row| row.settled()).count() >= SEARCHABLE_BEFORE_THE_OUTAGE).await?;
+    world.until("the bulk is under way", LIMIT, |rows| rows.iter().filter(|row| row.settled()).count() >= sized(SEARCHABLE_BEFORE_THE_OUTAGE_FULL)).await?;
 
     storage("kill").await?;
     let stopped = Instant::now();
@@ -53,13 +53,13 @@ async fn a_storage_outage_makes_documents_wait_and_fails_none() -> Proof {
     );
     world.note("documents_waiting_with_store_unreachable", left(&during).count())?;
 
-    tokio::time::sleep(OUTAGE.saturating_sub(stopped.elapsed())).await;
+    tokio::time::sleep(lasting(OUTAGE).saturating_sub(stopped.elapsed())).await;
     storage("start").await?;
     world.note("outage_seconds", seconds(stopped))?;
     while !world.storage_answers().await {}
     let back = Instant::now();
     world.note("seconds_storage_took_to_answer_again", seconds(stopped))?;
-    world.until_settled(FILES, LIMIT).await?;
+    world.until_settled(sized(FULL_FILES), LIMIT).await?;
     world.note("seconds_from_storage_back_until_everything_is_searchable", seconds(back))?;
     let rows = world.all_searchable(&expected).await?;
     world.store_holds_exactly_the_files().await?;

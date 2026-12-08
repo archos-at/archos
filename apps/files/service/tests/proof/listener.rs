@@ -1,13 +1,13 @@
-use crate::world::{Desk, Proof, Row, Sent, Settings, Trouble, World, searchable, seconds};
+use crate::world::{Desk, Proof, Row, Sent, Settings, Trouble, World, lasting, searchable, seconds, sized};
 use futures::{StreamExt, TryStreamExt};
 use reqwest::StatusCode;
 use std::time::{Duration, Instant};
 
 const OFFICE: &str = "office_listener";
-const DOCUMENTS: usize = 57;
+const FULL_DOCUMENTS: usize = 57;
 const AT_ONCE: usize = 8;
 const RENAMES_WHILE_HEARD: usize = 3;
-const LONG_ENOUGH_TO_TELL: Duration = Duration::from_secs(7);
+const LONG_ENOUGH_TO_TELL: Duration = Duration::from_secs(15);
 const LIMIT: Duration = Duration::from_secs(600);
 
 fn untold(rows: &[Row]) -> usize {
@@ -35,22 +35,23 @@ async fn until_refused_again(world: &World) -> Proof {
 async fn the_listener_hears_every_last_revision_in_order() -> Proof {
     let world = World::deaf("listener").await?;
     let mut service = world.start("only", Settings::default()).await?;
+    let documents = sized(FULL_DOCUMENTS);
     let desk = world.desk(&service, OFFICE);
-    let sent = world.cycle(DOCUMENTS);
+    let sent = world.cycle(documents);
     desk.send_all(&sent, AT_ONCE).await?;
-    world.until_settled(DOCUMENTS, LIMIT).await?;
-    tokio::time::sleep(LONG_ENOUGH_TO_TELL).await;
+    world.until_settled(documents, LIMIT).await?;
+    tokio::time::sleep(lasting(LONG_ENOUGH_TO_TELL)).await;
     let down = world.documents().await?;
-    assert_eq!((world.outside.heard()?.len(), untold(&down)), (0, DOCUMENTS), "nothing counts as told while the listener is down");
+    assert_eq!((world.outside.heard()?.len(), untold(&down)), (0, documents), "nothing counts as told while the listener is down");
     world.note("documents_settled_while_the_listener_was_down", untold(&down))?;
 
     world.outside.listener(Trouble::Broken);
     world.hear().await?;
     until_refused_again(&world).await?;
     rename(&desk, &sent, "renamed").await?;
-    let refused = world.until_settled(DOCUMENTS, LIMIT).await?;
+    let refused = world.until_settled(documents, LIMIT).await?;
     until_refused_again(&world).await?;
-    assert_eq!((world.outside.heard()?.len(), untold(&refused)), (0, DOCUMENTS), "nothing counts as told while the listener answers 500");
+    assert_eq!((world.outside.heard()?.len(), untold(&refused)), (0, documents), "nothing counts as told while the listener answers 500");
 
     service.kill().await?;
     let killed = world.documents().await?;
@@ -74,7 +75,7 @@ async fn the_listener_hears_every_last_revision_in_order() -> Proof {
     for round in 0..RENAMES_WHILE_HEARD {
         rename(&desk, &sent, &format!("round-{round}")).await?;
     }
-    world.until_settled(DOCUMENTS, LIMIT).await?;
+    world.until_settled(documents, LIMIT).await?;
     let rows = world.until_told(LIMIT).await?;
     world.heard_every_last_revision(&rows)?;
     world.note("documents", rows.len())?;

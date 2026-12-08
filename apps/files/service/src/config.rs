@@ -1,6 +1,7 @@
 use crate::embedding::{DEFAULT_MODEL, Embedding};
 use crate::index::Servers;
 use crate::observe::Sink;
+use crate::patience::Patience;
 use crate::provider::{AtOnce, DEFAULT_BASE_URL, DEFAULT_CALLS_AT_ONCE, DEFAULT_CALLS_PER_KEY, Secret};
 use crate::store::Bucket;
 use crate::understanding::PAGES_AT_ONCE;
@@ -25,6 +26,7 @@ pub struct Config {
     pub pages_at_once: usize,
     pub max_bytes: u64,
     pub lease: Duration,
+    pub patience: Patience,
     pub index: Servers,
     pub embedding: Embedding,
     pub models: Models,
@@ -133,6 +135,12 @@ impl Config {
             .filter(|pages| *pages > 0)
             .ok_or_else(|| wrong.push(format!("FILES_PAGES_AT_ONCE is not a positive number: {pages_at_once}")));
         let lease = parsed("FILES_LEASE_SECONDS", DEFAULT_LEASE_SECONDS.to_string());
+        let patience = parsed("FILES_PATIENCE", "1".to_owned());
+        let patience = patience
+            .parse()
+            .ok()
+            .and_then(Patience::share)
+            .ok_or_else(|| wrong.push(format!("FILES_PATIENCE is not a share above 0 and at most 1: {patience}")));
         let mut calls = |name: &str, fallback: usize| {
             let said = setting(name).unwrap_or_else(|| fallback.to_string());
             said.parse().ok().filter(|calls| *calls > 0).ok_or_else(|| wrong.push(format!("{name} is not a positive number: {said}")))
@@ -146,8 +154,8 @@ impl Config {
         let office_shards = office_shards.parse().map_err(|_| wrong.push(format!("QDRANT_SHARD_NUMBER is not a number: {office_shards}")));
         let replication = replication.parse().map_err(|_| wrong.push(format!("QDRANT_REPLICATION_FACTOR is not a number: {replication}")));
         let (Ok(all), Ok(per_key)) = calls_at_once else { return Err(ConfigError(wrong)) };
-        match (listen, at_once, pages_at_once, max_bytes, lease, office_shards, replication, public_endpoint) {
-            (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(office_shards), Ok(replication), Some(public_endpoint))
+        match (listen, at_once, pages_at_once, max_bytes, lease, patience, office_shards, replication, public_endpoint) {
+            (Ok(listen), Ok(at_once), Ok(pages_at_once), Ok(max_bytes), Ok(lease), Ok(patience), Ok(office_shards), Ok(replication), Some(public_endpoint))
                 if wrong.is_empty() =>
             {
                 Ok(Self {
@@ -159,6 +167,7 @@ impl Config {
                     pages_at_once,
                     max_bytes,
                     lease: Duration::from_secs(lease),
+                    patience,
                     index: Servers { office_shards, replication, ..index },
                     embedding,
                     models,

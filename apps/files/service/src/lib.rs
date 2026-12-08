@@ -14,6 +14,7 @@ pub mod link;
 pub mod observe;
 pub mod outbox;
 pub mod passage;
+pub mod patience;
 pub mod picture;
 pub mod provider;
 pub mod references;

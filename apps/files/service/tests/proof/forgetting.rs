@@ -48,7 +48,17 @@ async fn a_file_forgotten_while_read(world: &World, desk: &Desk, survivors: &mut
             assert_eq!(desk.declare(*document, &searchable(file, scope, sample.name)).await?.0, StatusCode::OK);
         }
         let started = Instant::now();
-        while world.in_flight().await?.iter().filter(|id| documents.contains(id)).count() < documents.len() && started.elapsed() < LIMIT {}
+        let mut read_too_soon = false;
+        while !world.in_flight().await?.iter().any(|id| documents.contains(id)) {
+            read_too_soon = world.all_done(&documents).await?;
+            if read_too_soon {
+                break;
+            }
+            assert!(started.elapsed() < LIMIT, "neither document of the file was ever read");
+        }
+        if read_too_soon {
+            continue;
+        }
         assert_eq!(desk.forget(file).await?, StatusCode::NO_CONTENT);
         let mut caught = 0;
         for document in documents {

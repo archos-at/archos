@@ -1,8 +1,8 @@
-use crate::world::{Proof, Row, Settings, Trouble, World, seconds};
+use crate::world::{Proof, Row, Settings, Trouble, World, seconds, sized};
 use std::time::{Duration, Instant};
 
 const OFFICE: &str = "office_provider";
-const FILES: usize = 57;
+const FULL_FILES: usize = 57;
 const UPLOADS_AT_ONCE: usize = 16;
 const LIMIT: Duration = Duration::from_secs(900);
 
@@ -19,7 +19,7 @@ async fn a_provider_that_is_busy_or_wants_payment_makes_documents_wait_and_fails
     let world = World::open("provider").await?;
     let front = world.start("front", Settings { at_once: 0, ..Settings::default() }).await?;
     let desk = world.desk(&front, OFFICE);
-    let expected = desk.send_all(&world.cycle(FILES), UPLOADS_AT_ONCE).await?;
+    let expected = desk.send_all(&world.cycle(sized(FULL_FILES)), UPLOADS_AT_ONCE).await?;
 
     world.outside.provider(Trouble::Busy);
     let _worker = world.start("worker", Settings::default()).await?;
@@ -50,7 +50,7 @@ async fn a_provider_that_is_busy_or_wants_payment_makes_documents_wait_and_fails
 
     world.outside.provider(Trouble::None);
     let back = Instant::now();
-    let settled = world.until_settled(FILES, LIMIT).await?;
+    let settled = world.until_settled(sized(FULL_FILES), LIMIT).await?;
     world.note("seconds_from_the_provider_back_until_everything_is_searchable", seconds(back))?;
     assert!(settled.iter().all(|row| row.failed.is_none()), "nothing failed for good");
     let rows = world.all_searchable(&expected).await?;
