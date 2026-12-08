@@ -169,3 +169,16 @@ class TestWhatEveryoneSees:
         withhold_restricted_for_thread()
 
         assert current_restricted_use() is None
+
+
+def test_a_look_by_name_also_probes_meine_ablage_where_the_turn_scope_holds_it(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    scope = [
+        SimpleNamespace(collection="s_chat", shelf="session"),
+        SimpleNamespace(collection="personal_org_o__user_u", shelf="personal"),
+        SimpleNamespace(collection="base_corpus", shelf="base"),
+    ]
+    monkeypatch.setattr("agent.knowledge.scoping.get_scoped_collections_from_context", lambda: scope)
+
+    assert canvas_target.probe_collections() == ["s_chat", "personal_org_o__user_u"]

@@ -218,7 +218,7 @@ describe('useFileUpload', () => {
       expect(result.current.validationContext).toEqual({
         existingTotalSize: 3000,
         existingFileCount: 2,
-        existingFileNames: new Set(['file1.pdf', 'file2.pdf']),
+        existingFileSizes: new Map([['file1.pdf', 1000], ['file2.pdf', 2000]]),
         durableCorpus: false,
       })
     })
@@ -235,7 +235,7 @@ describe('useFileUpload', () => {
       expect(result.current.validationContext).toEqual({
         existingTotalSize: 500,
         existingFileCount: 1,
-        existingFileNames: new Set(['Brief.pdf']),
+        existingFileSizes: new Map([['Brief.pdf', 500]]),
         durableCorpus: false,
       })
     })

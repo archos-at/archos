@@ -29,8 +29,8 @@ SCOPE_PARAGRAPH = (
     "message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never "
     "invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office or base; omitted, every shelf is read), or with `path=` as a hit's `Path:` line names a place, a "
-    "folder or one file. "
+    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "`Path:` line names a place, a folder or one file. "
 )
 
 

@@ -49,6 +49,14 @@ describe('openFilePeek', () => {
     useChatStore.setState({ composerSubject: null })
   })
 
+  it('gives the preview the file’s own shelf, so a question on a region of it names where it lies', () => {
+    const shelves = (['session', 'office', 'project'] as const).map((source) => {
+      openFilePeek({ file: FILE, source, projectId: 'p1' })
+      return useFilePreviewStore.getState().context.shelf
+    })
+    expect(shelves).toEqual(['session', 'office_shelf', 'project'])
+  })
+
   it('opens the peek and binds composerSubject to the filename', () => {
     openFilePeek({ file: FILE, source: 'project', projectId: 'p1' })
     const preview = useFilePreviewStore.getState()

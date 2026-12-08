@@ -173,13 +173,16 @@ from .tree import _series_label  # noqa: F401
 from .tree import abstract_lines  # noqa: F401
 from .tree import folder_cards  # noqa: F401
 from .tree import render_tree  # noqa: F401
+from .turn import PERSONAL_SHELF_CLOSED
 from .turn import TurnRows  # noqa: F401
 from .turn import _entry_shelf  # noqa: F401
 from .turn import _readable_rows  # noqa: F401
 from .turn import _scope_entries  # noqa: F401
 from .turn import _session_collection  # noqa: F401
+from .turn import personal_shelf_rows
 from .turn import restrict_rows_to_turn  # noqa: F401
 from .turn import shelf_restricted_message  # noqa: F401
+from .turn import turn_shelves
 
 logger = logging.getLogger(__name__)
 
@@ -216,8 +219,8 @@ declare(
         needs=frozenset(),
         scripts=Scripts.IN_THE_RUN,
         restricted=Restricted(
-            RestrictedKind.LISTS_NOTHING_RESTRICTED,
-            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_never_lists_a_restricted_file_when_the_inventory_failed",
+            RestrictedKind.REPORTS,
+            "tests/knowledge_layer_tests/test_restricted_reads.py::test_list_files_reports_meine_ablage_when_asked_for_it",
         ),
     )
 )
@@ -318,9 +321,9 @@ async def _list_body(
     view = (view or "files").strip().lower()
     if view not in ("files", "tree"):
         return "`view` must be files or tree."
-    turn = restrict_rows_to_turn(await _turn_rows(search_config))
-    if shelf and turn.allowed is not None and shelf not in turn.allowed:
-        return shelf_restricted_message(shelf, turn.allowed)
+    turn = await _shelf_rows(search_config, shelf)
+    if isinstance(turn, str):
+        return turn
     rows = turn.rows
     tree = view == "tree"
     listing = select_files(
@@ -339,6 +342,22 @@ async def _list_body(
     return await _listing_answer(outcome, turn, listing, shelf=shelf, view=view, depth=depth)
 
 
+async def _shelf_rows(search_config: Any, shelf: str | None) -> TurnRows | str:
+    if shelf == "personal":
+        allowed = turn_shelves()
+        if allowed is not None and "personal" not in allowed:
+            return shelf_restricted_message("personal", allowed)
+        listed = await personal_shelf_rows(search_config)
+        if listed is None:
+            return PERSONAL_SHELF_CLOSED
+    else:
+        listed = await _turn_rows(search_config)
+    turn = restrict_rows_to_turn(listed)
+    if shelf and turn.allowed is not None and shelf not in turn.allowed:
+        return shelf_restricted_message(shelf, turn.allowed)
+    return turn
+
+
 async def _revisions_answer(
     search_config: Any,
     outcome: ActionOutcome,
@@ -347,9 +366,9 @@ async def _revisions_answer(
     compare_to: str | None,
     folder: str | None,
 ) -> str:
-    turn = restrict_rows_to_turn(await _turn_rows(search_config))
-    if shelf and turn.allowed is not None and shelf not in turn.allowed:
-        return shelf_restricted_message(shelf, turn.allowed)
+    turn = await _shelf_rows(search_config, shelf)
+    if isinstance(turn, str):
+        return turn
     if compare_to is not None:
         pair, refusal = resolve_compare(
             turn.rows, revisions_of or "", compare_to, shelf=shelf, default_shelves=turn.own_shelves, folder=folder

@@ -64,6 +64,9 @@ VERDICT_DROP_AGENT_AUTHORED = "agent_authored_reference"
 VERDICT_DROP_UNREFERENCED_WITH_AGENT_SOURCE = "unreferenced_with_agent_source"
 
 
+VERDICT_DROP_LOOKUP_FOUND_NOTHING = "lookup_found_nothing"
+
+
 CARD_INVALID_SLOT = "card:invalid"
 
 

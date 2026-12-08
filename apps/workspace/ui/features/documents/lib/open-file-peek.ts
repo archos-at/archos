@@ -38,11 +38,14 @@ export interface OpenFilePeekOptions {
 export function openFilePeek(options: OpenFilePeekOptions): void {
   const bind = options.bindComposerSubject !== false
   ensureCloseClearsSubject()
+  const shelf =
+    options.source === 'office' ? 'office_shelf' : options.source === 'session' ? 'session' : options.source === 'project' ? 'project' : undefined
 
   useFilePreviewStore.getState().open(options.file, options.presentation ?? 'peek', {
     projectId: options.source === 'project' ? (options.projectId ?? undefined) : undefined,
     projectName: options.projectName ?? undefined,
     scope: options.source === 'office' ? 'officeShelf' : 'files',
+    ...(shelf ? { shelf } : {}),
     canManage: false,
     canCollaborate: options.canCollaborate,
   })
@@ -50,8 +53,6 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
   if (!bind) return
 
   boundSubjectId = options.file.id
-  const shelf =
-    options.source === 'office' ? 'office_shelf' : options.source === 'session' ? 'session' : options.source === 'project' ? 'project' : undefined
   useChatStore.getState().setComposerSubject({
     resourceType: 'document',
     resourceId: options.file.id,

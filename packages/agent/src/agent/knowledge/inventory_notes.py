@@ -37,3 +37,23 @@ def focus_paragraph(focus_shelf: Shelf | str | None) -> str | None:
         f"This question asked only about **{SHELF_QUALIFIERS[focused]}**. "
         f"Other shelves ({', '.join(other)}) exist on this request but are not listed."
     )
+
+
+def personal_shelf_drawable() -> bool:
+    from agent.common.turn_decision import current_turn_decision
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
+
+    decision = current_turn_decision()
+    return decision is not None and any(map(is_personal_shelf_collection, decision.restricted_collections))
+
+
+def personal_shelf_paragraph() -> str | None:
+    if not personal_shelf_drawable():
+        return None
+    return (
+        "**Meine Ablage** (personal). "
+        "The user's own files. This chat may draw on them because it is theirs alone and outside any project. "
+        '`list_files(shelf="personal")` lists them and '
+        '`knowledge_search(shelf="personal")` reads them. When the user asks about their own files or '
+        "„meine Ablage“, look there before saying a file does not exist."
+    )

@@ -24,6 +24,7 @@ export interface ComposerAttachProps {
   photos: PhotoIntake
   disabled: boolean
   title: string
+  personal: boolean
   onFiles: (files: File[], source: AttachSource) => void
 }
 
@@ -32,6 +33,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   photos,
   disabled,
   title,
+  personal,
   onFiles,
 }) => {
   const t = useTranslations(researchCopy)
@@ -161,7 +163,7 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <p className="text-muted-foreground px-2.5 py-1.5 text-xs leading-snug">
-              {tCapture('attach.destinationChat')}
+              {tCapture(personal ? 'attach.destinationPersonalChat' : 'attach.destinationChat')}
             </p>
           </DropdownMenuContent>
         </DropdownMenu>
