@@ -1,9 +1,10 @@
-use crate::domain::{self, DocumentId, Failure, FileId, HomeUsage, Waiting, Wanted};
+use crate::domain::{self, DocumentId, Failure, File, FileId, HomeUsage, PageText, Waiting, Wanted};
 use crate::index::Facts;
 use crate::understanding::Learned;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -13,13 +14,37 @@ pub enum Priority {
     Bulk,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Detector {
+    Iban,
+    AtSvnr,
+    CreditCard,
+    DeSvnr,
+    DeTaxId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Policy {
+    pub content_terms: Vec<String>,
+    pub detectors: Vec<Detector>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "check", rename_all = "snake_case")]
+pub enum Screening {
+    Off,
+    Released { sha256: String },
+    Policy(Policy),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Reading {
     #[serde(default)]
     pub priority: Priority,
     #[serde(default)]
-    #[schema(value_type = Object)]
     pub facts: Facts,
+    pub screening: Screening,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -32,7 +57,6 @@ pub struct Declared {
     pub wanted: Wanted,
     #[serde(default)]
     pub round: i32,
-    #[serde(default)]
     pub reading: Reading,
 }
 
@@ -61,6 +85,52 @@ pub struct Document {
     pub changed: OffsetDateTime,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Screened {
+    Clean,
+    Partial,
+    Unchecked,
+    Released,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Found {
+    Term,
+    Iban,
+    AtSvnr,
+    CreditCard,
+    DeSvnr,
+    DeTaxId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Reason {
+    pub kind: Found,
+    pub term: Option<String>,
+    pub count: u32,
+    pub pages: Vec<u32>,
+    pub pages_truncated: bool,
+    pub sample: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Checked {
+    Full,
+    Partial,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Verdict {
+    pub sha256: String,
+    pub reasons: Vec<Reason>,
+    pub checked: Checked,
+    pub omitted: u32,
+    pub after_transcription: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum State {
@@ -69,10 +139,13 @@ pub enum State {
     Searchable {
         pages: i32,
         passages: i32,
-        #[schema(value_type = Option<Object>)]
+        screened: Screened,
         learned: Option<Box<Learned>>,
     },
     Kept,
+    Held {
+        verdict: Verdict,
+    },
     Waiting {
         reason: Waiting,
         #[serde(with = "time::serde::rfc3339")]
@@ -87,12 +160,17 @@ impl From<domain::Document> for Document {
     fn from(row: domain::Document) -> Self {
         let settled = row.done >= row.asked;
         let searchable_passages = row.passages_shown();
+        let screened = match &row.reading.0.screening {
+            Screening::Released { .. } => Screened::Released,
+            Screening::Off | Screening::Policy(_) => Screened::Unchecked,
+        };
         let state = match (row.failed, row.waiting) {
             (Some(reason), _) => State::Failed { reason },
             (None, _) if settled && row.wanted == Wanted::Kept => State::Kept,
             (None, _) if settled => State::Searchable {
                 pages: row.pages.unwrap_or(0),
                 passages: row.passages.unwrap_or(0),
+                screened,
                 learned: row.learned.map(|learned| Box::new(learned.0)),
             },
             (None, _) if row.active => State::Reading,
@@ -126,4 +204,109 @@ pub struct Changed {
 pub struct Usage {
     pub bytes: i64,
     pub homes: Vec<HomeUsage>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Form {
+    #[default]
+    Original,
+    Pdf,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Upload {
+    pub home: String,
+    pub limit: Option<i64>,
+    pub from: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct InForm {
+    #[serde(default)]
+    #[param(inline)]
+    pub form: Form,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PagesWanted {
+    pub from: Option<i32>,
+    pub limit: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct Pages {
+    pub pages: Vec<PageText>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PictureWanted {
+    pub long_side: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct LinkWanted {
+    #[serde(default)]
+    pub form: Form,
+    pub name: String,
+    #[serde(default)]
+    pub inline: bool,
+    pub seconds: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Link {
+    pub url: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires: OffsetDateTime,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PdfWanted {
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct Packed {
+    pub file: FileId,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct ZipWanted {
+    pub entries: Vec<Packed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalCode {
+    NotAllowed,
+    BadRequest,
+    NoSuchFile,
+    NoSuchDocument,
+    NoSuchForm,
+    AlreadyStored,
+    IdInUse,
+    OverLimit,
+    TooLarge,
+    UploadBrokeOff,
+    Unavailable,
+    NotBuilt,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct Refused {
+    pub error: RefusalCode,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<Box<File>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
 }

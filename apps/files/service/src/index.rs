@@ -24,6 +24,7 @@ use time::OffsetDateTime;
 use tokio::sync::OnceCell;
 use tonic::Code;
 use tracing::warn;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 const DENSE: &str = "dense";
@@ -167,7 +168,7 @@ impl Collection {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Licence {
     PublicOpen,
@@ -175,7 +176,7 @@ pub enum Licence {
     Licensed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(try_from = "String", into = "String")]
 pub struct Country(String);
 
@@ -197,7 +198,7 @@ impl From<Country> for String {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectStatus {
     Active,
@@ -205,7 +206,7 @@ pub enum ProjectStatus {
     Closed,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct ProjectFacts {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -216,14 +217,14 @@ pub struct ProjectFacts {
     pub work_type: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Project {
     #[serde(default)]
     pub facts: ProjectFacts,
     pub status: ProjectStatus,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct AgentAuthorship {
     pub approved_by: Option<String>,
@@ -231,10 +232,11 @@ pub struct AgentAuthorship {
     pub producer: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct Facts {
     pub licence: Option<Licence>,
+    #[schema(value_type = Option<u32>, minimum = 1)]
     pub quote_limit: Option<NonZeroU32>,
     pub ai_processing_attested: Option<bool>,
     pub edition: Option<String>,

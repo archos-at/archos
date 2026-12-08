@@ -3,6 +3,7 @@ use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+use utoipa::ToSchema;
 
 pub const DIGEST_CHARS: usize = 16_000;
 pub const PERMIT_CHARS: usize = 24_000;
@@ -70,7 +71,7 @@ static STATES_A_FIGURE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     .ok()
 });
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentType {
     SubmissionDrawing,
@@ -99,7 +100,7 @@ pub enum DocumentType {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub enum TypeTag {
     Bebauungsplan,
     Flächenwidmungsplan,
@@ -118,7 +119,7 @@ pub enum TypeTag {
     Sonstiges,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub enum Discipline {
     Standsicherheit,
     Brandschutz,
@@ -131,7 +132,7 @@ pub enum Discipline {
     Energieeinsparung,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DocumentClass {
     OibGuideline,
@@ -145,7 +146,7 @@ pub enum DocumentClass {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     Client,
@@ -157,7 +158,7 @@ pub enum Role {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DateKind {
     Issued,
@@ -169,7 +170,7 @@ pub enum DateKind {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FactKey {
     BuildingClass,
@@ -191,13 +192,13 @@ pub enum FactKey {
     HeatingDemand,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Party {
     pub role: Role,
     pub name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Dated {
     pub kind: DateKind,
     #[schemars(description = "YYYY-MM-DD")]
@@ -206,14 +207,14 @@ pub struct Dated {
     pub quote: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Place {
     pub address: Option<String>,
     pub municipality: Option<String>,
     pub state: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Fact {
     pub key: FactKey,
     pub value: String,
@@ -223,7 +224,7 @@ pub struct Fact {
     pub quote: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct DocumentFacts {
     pub document_type: DocumentType,
     pub tag: TypeTag,
@@ -238,7 +239,7 @@ pub struct DocumentFacts {
     pub document_class: Option<DocumentClass>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct NotInTheFile {
     pub facts: u32,
     pub dates: u32,
@@ -247,14 +248,14 @@ pub struct NotInTheFile {
     pub facts_found_on_another_page: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Understood {
     pub facts: DocumentFacts,
     pub answered: Counted,
     pub dropped: NotInTheFile,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Counted {
     pub facts: u32,
     pub dates: u32,
@@ -411,7 +412,7 @@ pub async fn understand(asker: &Asker, endpoint: &Endpoint, file_name: &str, pag
     asker.answer::<DocumentFacts>(ask, "document_facts").await.then(|answer| Ok(checked(answer, pages)))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NoticeKind {
     Approval,
@@ -420,7 +421,7 @@ pub enum NoticeKind {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RequirementKind {
     Condition,
@@ -428,7 +429,7 @@ pub enum RequirementKind {
     Note,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Requirement {
     pub kind: RequirementKind,
     pub content: String,
@@ -437,7 +438,7 @@ pub struct Requirement {
     pub page: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct PermitRecord {
     pub kind: NoticeKind,
     pub authority: Option<String>,

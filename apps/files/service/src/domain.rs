@@ -232,7 +232,7 @@ pub struct PageText {
     pub width: f32,
     pub height: f32,
     pub text: String,
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<PageRead>)]
     pub read: Option<Json<PageRead>>,
 }
 

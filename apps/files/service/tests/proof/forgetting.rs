@@ -98,7 +98,7 @@ async fn files_forgotten_while_read_leave_nothing_and_their_copies_survive() -> 
             copied(&desk, sent.file, &sent.sample, &mut survivors).await?;
         }
         let scope = SCOPES.get(at % SCOPES.len()).copied().unwrap_or_default();
-        declared.push(json!({ "id": sent.document, "file": sent.file, "scope": scope, "name": sent.sample.name, "wanted": "searchable" }));
+        declared.push(json!({ "id": sent.document, "file": sent.file, "scope": scope, "name": sent.sample.name, "wanted": "searchable", "reading": { "screening": { "check": "off" } } }));
     }
     let many = desk.ask(Method::PUT, "/v1/documents").json(&json!({ "documents": declared })).send().await?;
     assert_eq!(many.status(), StatusCode::OK, "declaring the home's documents in one request");

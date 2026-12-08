@@ -18,6 +18,7 @@ use std::sync::{Arc, LazyLock};
 use title_block::{Frame, TitleBlock};
 use tokio::sync::Semaphore;
 use transcribe::{READ_JPEG_QUALITY, READ_LONG_SIDE};
+use utoipa::ToSchema;
 
 static DRAWING_AT_ONCE: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(std::thread::available_parallelism().map_or(1, usize::from))));
 
@@ -35,7 +36,7 @@ impl Default for Limits {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum NotRead {
     RenderCap,
@@ -45,7 +46,7 @@ pub enum NotRead {
     Undrawable,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct PageRead {
     pub page: u32,
     pub look: Option<PageLook>,
@@ -56,7 +57,7 @@ pub struct PageRead {
     pub not_read: Option<NotRead>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Coverage {
     pub pages: u32,
     pub text: u32,
@@ -77,7 +78,7 @@ pub struct Understanding {
     pub permit: Option<PermitRecord>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct Learned {
     pub coverage: Coverage,
     pub sheet: Option<SheetFacts>,
@@ -85,7 +86,7 @@ pub struct Learned {
     pub permit: Option<PermitRecord>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct SheetFacts {
     pub page: u32,
     #[serde(flatten)]

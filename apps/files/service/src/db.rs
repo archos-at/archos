@@ -180,6 +180,17 @@ impl Db {
         Ok(page)
     }
 
+    pub async fn pages(&self, id: FileId, from: i32, limit: i32) -> Result<Vec<PageText>, DbError> {
+        let pages =
+            sqlx::query_as::<_, PageText>("SELECT number, width, height, text, read FROM files.page WHERE file = $1 AND number >= $2 ORDER BY number LIMIT $3")
+                .bind(id)
+                .bind(from)
+                .bind(limit)
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(pages)
+    }
+
     pub async fn declare(&self, new: &Declaration) -> Result<Declared, DbError> {
         let mut change = self.pool.begin().await?;
         let stored = sqlx::query("SELECT FROM files.file WHERE id = $1 AND org = $2 AND NOT gone FOR SHARE")

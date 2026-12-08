@@ -4,13 +4,14 @@ use regex::Regex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
+use utoipa::ToSchema;
 
 const SAME_LINE_HEIGHTS: f32 = 0.6;
 const RIGHT_REACH_HEIGHTS: f32 = 14.0;
 const BELOW_REACH_HEIGHTS: f32 = 3.0;
 const LONGEST_VALUE_CHARS: usize = 120;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct TitleBlock {
     #[schemars(description = "Plannummer or Zeichnungsnummer exactly as printed, else null")]
     pub document_number: Option<String>,
@@ -44,7 +45,7 @@ impl TitleBlock {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Frame {
     pub left: f32,
     pub top: f32,

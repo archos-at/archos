@@ -1,0 +1,2691 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "file service",
+    "description": "",
+    "license": {
+      "name": "LicenseRef-Proprietary",
+      "identifier": "LicenseRef-Proprietary"
+    },
+    "version": "1"
+  },
+  "paths": {
+    "/v1/documents": {
+      "put": {
+        "operationId": "declare_many",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclaredMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/states": {
+      "post": {
+        "operationId": "states",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatesWanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/documents/{id}": {
+      "get": {
+        "operationId": "document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "declare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Declared"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "forget_document",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}": {
+      "get": {
+        "operationId": "file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "home",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "forget_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/bytes": {
+      "get": {
+        "operationId": "bytes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "form",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "pdf"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/link": {
+      "post": {
+        "operationId": "link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkWanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/pages": {
+      "get": {
+        "operationId": "pages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pages"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/pages/{number}": {
+      "get": {
+        "operationId": "page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageText"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/pages/{number}/picture": {
+      "get": {
+        "operationId": "picture",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "long_side",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{id}/thumbnail": {
+      "get": {
+        "operationId": "thumbnail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/homes/{home}": {
+      "delete": {
+        "operationId": "forget_home",
+        "parameters": [
+          {
+            "name": "home",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pdf": {
+      "post": {
+        "operationId": "pdf",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "operationId": "usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/zip": {
+      "post": {
+        "operationId": "zip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZipWanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentAuthorship": {
+        "type": "object",
+        "properties": {
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "producer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      },
+      "Changed": {
+        "type": "object",
+        "required": [
+          "documents"
+        ],
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            }
+          }
+        }
+      },
+      "Checked": {
+        "type": "string",
+        "enum": [
+          "full",
+          "partial"
+        ]
+      },
+      "Counted": {
+        "type": "object",
+        "required": [
+          "facts",
+          "dates",
+          "parties"
+        ],
+        "properties": {
+          "dates": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "facts": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "parties": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Country": {
+        "type": "string"
+      },
+      "Coverage": {
+        "type": "object",
+        "required": [
+          "pages",
+          "text",
+          "transcribed",
+          "drawings",
+          "drawings_read",
+          "not_read",
+          "render_cap",
+          "vision_failed",
+          "transcription_failed",
+          "transcription_cap"
+        ],
+        "properties": {
+          "drawings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "drawings_read": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "not_read": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "render_cap": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "text": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "transcribed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "transcription_cap": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "transcription_failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "vision_failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "DateKind": {
+        "type": "string",
+        "enum": [
+          "issued",
+          "plan_date",
+          "received",
+          "valid_until",
+          "meeting",
+          "deadline",
+          "other"
+        ]
+      },
+      "Dated": {
+        "type": "object",
+        "required": [
+          "kind",
+          "date",
+          "quote"
+        ],
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DateKind"
+          },
+          "quote": {
+            "type": "string"
+          }
+        }
+      },
+      "Declared": {
+        "type": "object",
+        "required": [
+          "file",
+          "scope",
+          "name",
+          "wanted",
+          "reading"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileId"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading"
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "wanted": {
+            "$ref": "#/components/schemas/Wanted"
+          }
+        }
+      },
+      "DeclaredAs": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Declared"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/DocumentId"
+              }
+            }
+          }
+        ]
+      },
+      "DeclaredMany": {
+        "type": "object",
+        "required": [
+          "documents"
+        ],
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclaredAs"
+            }
+          }
+        }
+      },
+      "Depiction": {
+        "type": "object",
+        "required": [
+          "words",
+          "regions"
+        ],
+        "properties": {
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            }
+          },
+          "title_block": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TitleBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "type": "string"
+          }
+        }
+      },
+      "Detector": {
+        "type": "string",
+        "enum": [
+          "iban",
+          "at_svnr",
+          "credit_card",
+          "de_svnr",
+          "de_tax_id"
+        ]
+      },
+      "Discipline": {
+        "type": "string",
+        "enum": [
+          "Standsicherheit",
+          "Brandschutz",
+          "Hygiene/Gesundheit/Umweltschutz",
+          "Nutzungssicherheit/Barrierefreiheit",
+          "Schallschutz",
+          "Energieeinsparung/Wärmeschutz"
+        ]
+      },
+      "Document": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Declared"
+          },
+          {
+            "$ref": "#/components/schemas/State"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "revision",
+              "searchable_passages",
+              "changed"
+            ],
+            "properties": {
+              "changed": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "$ref": "#/components/schemas/DocumentId"
+              },
+              "revision": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "searchable_passages": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        ]
+      },
+      "DocumentClass": {
+        "type": "string",
+        "enum": [
+          "oib_guideline",
+          "oib_guide",
+          "oib_explanatory_note",
+          "oib_definitions",
+          "oib_reference",
+          "oib_amendment",
+          "external_standard",
+          "law",
+          "other"
+        ]
+      },
+      "DocumentFacts": {
+        "type": "object",
+        "required": [
+          "document_type",
+          "tag",
+          "disciplines",
+          "topics",
+          "summary",
+          "parties",
+          "dates",
+          "place",
+          "facts"
+        ],
+        "properties": {
+          "dates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dated"
+            }
+          },
+          "disciplines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Discipline"
+            }
+          },
+          "document_class": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            }
+          },
+          "parties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Party"
+            }
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/TypeTag"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DocumentId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "DocumentType": {
+        "type": "string",
+        "enum": [
+          "submission_drawing",
+          "construction_drawing",
+          "site_plan",
+          "zoning_plan",
+          "building_description",
+          "fire_safety_concept",
+          "structural_analysis",
+          "energy_certificate",
+          "building_physics",
+          "soil_report",
+          "expert_report",
+          "permit",
+          "application",
+          "meeting_minutes",
+          "correspondence",
+          "offer",
+          "invoice",
+          "contract",
+          "specification",
+          "schedule",
+          "calculation",
+          "photo",
+          "legal_text",
+          "other"
+        ]
+      },
+      "Fact": {
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "page",
+          "quote"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/FactKey"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "quote": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "FactKey": {
+        "type": "string",
+        "enum": [
+          "building_class",
+          "storeys_above_ground",
+          "storeys_below_ground",
+          "building_height",
+          "gross_floor_area",
+          "usable_floor_area",
+          "plot_area",
+          "floor_area_ratio",
+          "site_coverage_ratio",
+          "units",
+          "parking_spaces",
+          "use",
+          "construction_method",
+          "escape_route_length",
+          "room_height",
+          "energy_class",
+          "heating_demand"
+        ]
+      },
+      "Facts": {
+        "type": "object",
+        "properties": {
+          "ai_processing_attested": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
+          "country": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Country"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "doc_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "edition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "filed_mail": {
+            "type": "boolean",
+            "default": false
+          },
+          "licence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Licence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Project"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "quote_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 1
+          },
+          "released": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
+          "written_by_agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentAuthorship"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        }
+      },
+      "Failure": {
+        "type": "string",
+        "enum": [
+          "encrypted",
+          "unreadable",
+          "unsupported",
+          "bytes_missing",
+          "refused",
+          "crashed"
+        ]
+      },
+      "File": {
+        "type": "object",
+        "required": [
+          "id",
+          "home",
+          "media",
+          "size",
+          "sha256",
+          "created"
+        ],
+        "properties": {
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "home": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/FileId"
+          },
+          "media": {
+            "type": "string"
+          },
+          "pages": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FileId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "Form": {
+        "type": "string",
+        "enum": [
+          "original",
+          "pdf"
+        ]
+      },
+      "Found": {
+        "type": "string",
+        "enum": [
+          "term",
+          "iban",
+          "at_svnr",
+          "credit_card",
+          "de_svnr",
+          "de_tax_id"
+        ]
+      },
+      "Frame": {
+        "type": "object",
+        "required": [
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "properties": {
+          "bottom": {
+            "type": "number",
+            "format": "float"
+          },
+          "left": {
+            "type": "number",
+            "format": "float"
+          },
+          "right": {
+            "type": "number",
+            "format": "float"
+          },
+          "top": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      },
+      "HomeUsage": {
+        "type": "object",
+        "required": [
+          "home",
+          "files",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "home": {
+            "type": "string"
+          }
+        }
+      },
+      "Learned": {
+        "type": "object",
+        "required": [
+          "coverage"
+        ],
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "document": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Understood"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PermitRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sheet": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SheetFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Licence": {
+        "type": "string",
+        "enum": [
+          "public_open",
+          "public_restricted",
+          "licensed"
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "required": [
+          "url",
+          "expires"
+        ],
+        "properties": {
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkWanted": {
+        "type": "object",
+        "required": [
+          "name",
+          "seconds"
+        ],
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/Form"
+          },
+          "inline": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "NotInTheFile": {
+        "type": "object",
+        "required": [
+          "facts",
+          "dates",
+          "parties",
+          "place_fields",
+          "facts_found_on_another_page"
+        ],
+        "properties": {
+          "dates": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "facts": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "facts_found_on_another_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "parties": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "place_fields": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "NotRead": {
+        "type": "string",
+        "enum": [
+          "render_cap",
+          "vision_failed",
+          "transcription_failed",
+          "transcription_cap",
+          "undrawable"
+        ]
+      },
+      "NoticeKind": {
+        "type": "string",
+        "enum": [
+          "approval",
+          "information_request",
+          "refusal",
+          "other"
+        ]
+      },
+      "Packed": {
+        "type": "object",
+        "required": [
+          "file",
+          "path"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileId"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "PageKind": {
+        "type": "string",
+        "enum": [
+          "drawing",
+          "text",
+          "table",
+          "photo",
+          "form"
+        ]
+      },
+      "PageLook": {
+        "type": "object",
+        "required": [
+          "needs_looking",
+          "settled_by",
+          "reading"
+        ],
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs_looking": {
+            "type": "number",
+            "format": "double"
+          },
+          "reading": {
+            "$ref": "#/components/schemas/PageReading"
+          },
+          "settled_by": {
+            "$ref": "#/components/schemas/SettledBy"
+          },
+          "storey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Storey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/View"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PageRead": {
+        "type": "object",
+        "required": [
+          "page",
+          "title_block"
+        ],
+        "properties": {
+          "depiction": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Depiction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "look": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_read": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NotRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title_block": {
+            "$ref": "#/components/schemas/TitleBlock"
+          },
+          "title_block_frame": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Frame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transcript": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PageReading": {
+        "type": "string",
+        "enum": [
+          "none",
+          "transcribe",
+          "describe"
+        ]
+      },
+      "PageText": {
+        "type": "object",
+        "required": [
+          "number",
+          "width",
+          "height",
+          "text"
+        ],
+        "properties": {
+          "height": {
+            "type": "number",
+            "format": "float"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "read": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      },
+      "Pages": {
+        "type": "object",
+        "required": [
+          "pages"
+        ],
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageText"
+            }
+          }
+        }
+      },
+      "Party": {
+        "type": "object",
+        "required": [
+          "role",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "PermitRecord": {
+        "type": "object",
+        "required": [
+          "kind",
+          "requirements"
+        ],
+        "properties": {
+          "authority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issued_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoticeKind"
+          },
+          "municipality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            }
+          }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "municipality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Policy": {
+        "type": "object",
+        "required": [
+          "content_terms",
+          "detectors"
+        ],
+        "properties": {
+          "content_terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Detector"
+            }
+          }
+        }
+      },
+      "Priority": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "bulk"
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/ProjectFacts"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          }
+        }
+      },
+      "ProjectFacts": {
+        "type": "object",
+        "properties": {
+          "building_class": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "default": [],
+            "uniqueItems": true
+          },
+          "construction_method": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "federal_state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "work_type": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          }
+        }
+      },
+      "ProjectStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused",
+          "closed"
+        ]
+      },
+      "Quantity": {
+        "type": "object",
+        "required": [
+          "object",
+          "property",
+          "value",
+          "read_from"
+        ],
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "read_from": {
+            "$ref": "#/components/schemas/ReadFrom"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadFrom": {
+        "type": "string",
+        "enum": [
+          "text",
+          "visual",
+          "inferred"
+        ]
+      },
+      "Reading": {
+        "type": "object",
+        "required": [
+          "screening"
+        ],
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/Facts"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "screening": {
+            "$ref": "#/components/schemas/Screening"
+          }
+        }
+      },
+      "Reason": {
+        "type": "object",
+        "required": [
+          "kind",
+          "count",
+          "pages",
+          "pages_truncated"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Found"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "pages_truncated": {
+            "type": "boolean"
+          },
+          "sample": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "term": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RefusalCode": {
+        "type": "string",
+        "enum": [
+          "not_allowed",
+          "bad_request",
+          "no_such_file",
+          "no_such_document",
+          "no_such_form",
+          "already_stored",
+          "id_in_use",
+          "over_limit",
+          "too_large",
+          "upload_broke_off",
+          "unavailable",
+          "not_built"
+        ]
+      },
+      "Refused": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/RefusalCode"
+          },
+          "file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/File"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "used": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "Region": {
+        "type": "object",
+        "required": [
+          "kind",
+          "box",
+          "quantities",
+          "annotations"
+        ],
+        "properties": {
+          "annotations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "box": {
+            "$ref": "#/components/schemas/Frame"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RegionKind"
+          },
+          "quantities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Quantity"
+            }
+          },
+          "scale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RegionKind": {
+        "type": "string",
+        "enum": [
+          "floor_plan",
+          "section",
+          "elevation",
+          "detail",
+          "site_plan",
+          "perspective",
+          "axonometric",
+          "photo",
+          "diagram",
+          "table",
+          "legend",
+          "map",
+          "other"
+        ]
+      },
+      "Requirement": {
+        "type": "object",
+        "required": [
+          "kind",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RequirementKind"
+          },
+          "legal_basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "RequirementKind": {
+        "type": "string",
+        "enum": [
+          "condition",
+          "information_request",
+          "note"
+        ]
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "client",
+          "architect",
+          "engineer",
+          "authority",
+          "contractor",
+          "author",
+          "other"
+        ]
+      },
+      "Screened": {
+        "type": "string",
+        "enum": [
+          "clean",
+          "partial",
+          "unchecked",
+          "released"
+        ]
+      },
+      "Screening": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "sha256",
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string",
+                "enum": [
+                  "released"
+                ]
+              },
+              "sha256": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Policy"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "check"
+                ],
+                "properties": {
+                  "check": {
+                    "type": "string",
+                    "enum": [
+                      "policy"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "SettledBy": {
+        "type": "string",
+        "enum": [
+          "rule",
+          "model"
+        ]
+      },
+      "SheetFacts": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TitleBlock"
+          },
+          {
+            "type": "object",
+            "required": [
+              "page"
+            ],
+            "properties": {
+              "page": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "State": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "reading"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "pages",
+              "passages",
+              "screened",
+              "state"
+            ],
+            "properties": {
+              "learned": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Learned"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pages": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "passages": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "screened": {
+                "$ref": "#/components/schemas/Screened"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "searchable"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "kept"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "verdict",
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "held"
+                ]
+              },
+              "verdict": {
+                "$ref": "#/components/schemas/Verdict"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "retry_at",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/Waiting"
+              },
+              "retry_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/Failure"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "failed"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "StatesWanted": {
+        "type": "object",
+        "required": [
+          "documents"
+        ],
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentId"
+            }
+          }
+        }
+      },
+      "Storey": {
+        "type": "string",
+        "enum": [
+          "basement",
+          "lower_ground",
+          "ground",
+          "upper_1",
+          "upper_2",
+          "upper_3",
+          "upper_4",
+          "upper_5",
+          "attic"
+        ]
+      },
+      "TitleBlock": {
+        "type": "object",
+        "properties": {
+          "document_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TypeTag": {
+        "type": "string",
+        "enum": [
+          "Bebauungsplan",
+          "Flächenwidmungsplan",
+          "Grundriss",
+          "Schnitt",
+          "Ansicht",
+          "Detail",
+          "Gutachten",
+          "Bescheid",
+          "Norm/Richtlinie",
+          "Vertrag",
+          "correspondence",
+          "Foto",
+          "Sonstiges"
+        ]
+      },
+      "Understood": {
+        "type": "object",
+        "required": [
+          "facts",
+          "answered",
+          "dropped"
+        ],
+        "properties": {
+          "answered": {
+            "$ref": "#/components/schemas/Counted"
+          },
+          "dropped": {
+            "$ref": "#/components/schemas/NotInTheFile"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/DocumentFacts"
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "required": [
+          "bytes",
+          "homes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "homes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeUsage"
+            }
+          }
+        }
+      },
+      "Verdict": {
+        "type": "object",
+        "required": [
+          "sha256",
+          "reasons",
+          "checked",
+          "omitted",
+          "after_transcription"
+        ],
+        "properties": {
+          "after_transcription": {
+            "type": "boolean"
+          },
+          "checked": {
+            "$ref": "#/components/schemas/Checked"
+          },
+          "omitted": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            }
+          },
+          "sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "View": {
+        "type": "string",
+        "enum": [
+          "floor_plan",
+          "section",
+          "elevation",
+          "site_plan",
+          "detail"
+        ]
+      },
+      "Waiting": {
+        "type": "string",
+        "enum": [
+          "store_unreachable",
+          "index_unreachable",
+          "provider_busy",
+          "provider_refused_payment"
+        ]
+      },
+      "Wanted": {
+        "type": "string",
+        "enum": [
+          "searchable",
+          "kept"
+        ]
+      },
+      "ZipWanted": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Packed"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -311,7 +311,7 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let (_, usage) = world.answer(world.ask(Method::GET, "/v1/usage")).await?;
     assert_eq!(number_of(&usage, "bytes"), size, "a refused upload leaves nothing behind: {usage}");
 
-    let as_document = |scope: &str, name: &str, folder: &str, wanted: &str, round: u32| json!({ "file": file, "scope": scope, "name": name, "folder": folder, "wanted": wanted, "round": round });
+    let as_document = |scope: &str, name: &str, folder: &str, wanted: &str, round: u32| json!({ "file": file, "scope": scope, "name": name, "folder": folder, "wanted": wanted, "round": round, "reading": { "screening": { "check": "off" } } });
     let declared = as_document(&here, "Brandschutzkonzept.pdf", "Planung/Brandschutz", "searchable", 0);
     let asked = world.declare(first, declared.clone()).await?;
     let early = world.found_while_read(first).await?;
@@ -348,7 +348,9 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     assert_eq!(world.file_names(&here, first).await?, vec![renamed.to_owned(); passages as usize]);
     assert_eq!(world.outside.embedded.load(Ordering::SeqCst), embedded_once, "a rename reads and embeds nothing");
 
-    world.declare(second, json!({ "file": file, "scope": there, "name": "Kopie.pdf", "wanted": "searchable" })).await?;
+    world
+        .declare(second, json!({ "file": file, "scope": there, "name": "Kopie.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } }))
+        .await?;
     world.settled(second, "searchable").await?;
     assert_eq!(world.points(&there, second).await?, passages as u64);
     let asked_twice = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"), world.outside.answered("document_facts"));
@@ -375,8 +377,8 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let looked_before = (world.outside.decided.load(Ordering::SeqCst), world.outside.answered("depiction"));
     let (third, fourth) = (Uuid::new_v4(), Uuid::new_v4());
     let both = json!({ "documents": [
-        { "id": third, "file": copy, "scope": here, "name": "Abzug.pdf", "wanted": "searchable" },
-        { "id": fourth, "file": copy, "scope": there, "name": "Abzug.pdf", "wanted": "searchable" },
+        { "id": third, "file": copy, "scope": here, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } },
+        { "id": fourth, "file": copy, "scope": there, "name": "Abzug.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } },
     ] });
     let (status, declared_both) = world.answer(world.ask(Method::PUT, "/v1/documents").json(&both)).await?;
     assert_eq!(status, StatusCode::OK, "{declared_both}");
@@ -388,9 +390,19 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     let unreadable = Uuid::new_v4();
     world.upload(unreadable, "project:two", "", b"not a pdf at all".to_vec()).await?;
     let broken = Uuid::new_v4();
-    world.declare(broken, json!({ "file": unreadable, "scope": here, "name": "kaputt.pdf", "wanted": "searchable" })).await?;
+    world
+        .declare(
+            broken,
+            json!({ "file": unreadable, "scope": here, "name": "kaputt.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } }),
+        )
+        .await?;
     assert_eq!(text_of(&world.settled(broken, "failed").await?, "reason"), "unreadable");
-    world.declare(second, json!({ "file": unreadable, "scope": there, "name": "Kopie.pdf", "wanted": "searchable" })).await?;
+    world
+        .declare(
+            second,
+            json!({ "file": unreadable, "scope": there, "name": "Kopie.pdf", "wanted": "searchable", "reading": { "screening": { "check": "off" } } }),
+        )
+        .await?;
     let no_longer_read = world.settled(second, "failed").await?;
     let still_shown = (number_of(&no_longer_read, "searchable_passages"), world.points(&there, second).await?);
     assert_eq!(still_shown, (0, 0), "a failed document is not found by what it showed before: {no_longer_read}");

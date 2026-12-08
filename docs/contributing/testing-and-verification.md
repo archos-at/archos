@@ -282,6 +282,7 @@ when you touch what they cover; the last only exists on a PR.
 |---|---|---|
 | `task files:lint` | cargo | `cargo fmt --check`, then clippy on every target with warnings as errors |
 | `task files:test` | cargo | the reader's tests; the service's unit tests and its `passage*` and `understand*` tests |
+| `task files:contract` | cargo | rewrites what the routes and their types are written into: `apps/files/openapi.json`, the fixture `apps/workspace/tests/fixtures/files-changed.json` and the web app's `bff/files-contract.generated.ts`. The unit tests `http::tests` fail while the first two are stale, a commit hook while the third is |
 | `task files:test:index` | `task files:stores:up` (Docker) | the `flow` test, which takes one file through its whole life in the running binary (stored, its plan page looked at and described, searchable, renamed, hidden, moved, read again, copied, forgotten), then the `index*` tests. Both run against Qdrant, Dragonfly, Postgres and SeaweedFS in production's versions (`apps/files/test-stores.yaml`, ports 57333, 57334, 57379, 57432, 57833), with a stand-in for the embedding and model provider (`service/tests/stand_in`, the answers `understand*` and the proof use too). They read `FILES_INDEX_QDRANT_URL` (the gRPC address), `FILES_INDEX_REDIS_URL`, `FILES_FLOW_DATABASE_URL` and `FILES_FLOW_S3_ENDPOINT` |
 | `task files:test:proof` | Docker, `FILES_PROOF_PDFS` | `apps/files/service/tests/proof.sh`: the failure proof against a Postgres, an object store, a vector store and a cache the script starts and removes, in production's versions on ports of its own. Embeddings and model answers come from a stand-in inside the test, never from a provider. Up to an hour; no CI job runs it |
 
@@ -530,12 +531,13 @@ header spelled one way by every caller and read the other way by the guard,
 which 403'd every scheduled run in a real deployment while both sides' tests
 stayed green.
 
-Two of these exist:
+Three of these exist:
 
 | Fixture | Producer side | Consumer side |
 |---|---|---|
 | `request_context.json` | `request-context.spec.ts` builds the headers | `test_project_context.py` parses them back |
 | `job_fire_headers.json` | `tests/lib/jobs/fire-headers.test.ts` fires a real submit and captures what went out | `test_fire_path_contract.py` asserts each backend-required set is a subset |
+| `files-changed.json` | `apps/files/service/src/http.rs` (`http::tests`) writes a document in every state as the file service serialises it | `bff/files-contract.spec.ts` parses it with the generated schema and must get every key back |
 
 Such a fixture lives in `apps/workspace/tests/fixtures/`, once.
 `apps/workspace/Dockerfile.typecheck`'s build context is scoped to `apps/workspace`

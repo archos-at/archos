@@ -657,7 +657,7 @@ pub async fn index(action: &str) -> Proof {
 }
 
 pub fn searchable(file: Uuid, scope: &str, name: &str) -> Value {
-    json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable" })
+    json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable", "reading": { "screening": { "check": "off" } } })
 }
 
 pub fn text_of(value: &Value, name: &str) -> String {

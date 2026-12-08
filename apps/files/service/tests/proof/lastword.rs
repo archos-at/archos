@@ -39,7 +39,7 @@ async fn caller(desk: &Desk, number: usize, documents: &[(Uuid, Uuid)]) -> Falli
         let scope = SCOPES.get(any(&mut state, SCOPES.len())).copied().unwrap_or_default();
         let folder = FOLDERS.get(any(&mut state, FOLDERS.len())).copied().unwrap_or_default();
         let wanted = if any(&mut state, 4) == 0 { "kept" } else { "searchable" };
-        let declared = json!({ "file": file, "scope": scope, "name": format!("caller-{number}-word-{word}.pdf"), "folder": folder, "wanted": wanted, "round": any(&mut state, 3) });
+        let declared = json!({ "file": file, "scope": scope, "name": format!("caller-{number}-word-{word}.pdf"), "folder": folder, "wanted": wanted, "round": any(&mut state, 3), "reading": { "screening": { "check": "off" } } });
         let asked = Instant::now();
         let (status, answer) = desk.declare(*document, &declared).await?;
         assert_eq!(status, StatusCode::OK, "declaring {document}: {answer}");

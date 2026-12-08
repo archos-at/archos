@@ -4,6 +4,7 @@ use reader::{Block, Page};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use utoipa::ToSchema;
 
 pub const DRAWING_DATA_VERSION: u32 = 6;
 const MOST_TOKENS: u32 = 1500;
@@ -28,7 +29,7 @@ const UNLETTERED: &str = "The page has no text of its own. In annotations give t
 In title_block give what the title block (Plankopf, Schriftfeld) prints, read only from the title block itself, every value null when not printed or not legible; \
 title_block null when the page has none.";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RegionKind {
     FloorPlan,
@@ -46,7 +47,7 @@ pub enum RegionKind {
     Other,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ReadFrom {
     Text,
@@ -54,7 +55,7 @@ pub enum ReadFrom {
     Inferred,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Quantity {
     #[schemars(description = "what the figure is about")]
     pub object: String,
@@ -65,7 +66,7 @@ pub struct Quantity {
     pub read_from: ReadFrom,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Region {
     pub kind: RegionKind,
     pub title: Option<String>,
@@ -76,7 +77,7 @@ pub struct Region {
     pub annotations: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema, ToSchema)]
 pub struct Depiction {
     pub words: String,
     pub regions: Vec<Region>,
