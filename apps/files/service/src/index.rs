@@ -35,7 +35,7 @@ const FINGERPRINT: &str = "embed_fingerprint";
 const EMBED_MODEL: &str = "embed_model";
 const LEGACY_METADATA_PREFIX: &str = "aiq:";
 const FIRST_VERSION: &str = "_v1";
-const TENANT_PREFIXES: [&str; 4] = ["office_shelf_", "archiv_", "proj_", "s_"];
+const TENANT_PREFIXES: [&str; 5] = ["office_shelf_", "archiv_", "proj_", "s_", "personal_"];
 const PASSAGE_NAMESPACE: Uuid = Uuid::from_u128(0x6f3f_1c0e_8a7d_5b8e_9a51_3c1d_2f7e_4b60);
 const WRITE_BATCH: usize = 64;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -674,10 +674,10 @@ mod index_rules {
 
     #[test]
     fn scopes_go_to_the_collection_python_reads() {
-        for office in ["proj_9c", "s_chat", "office_shelf_org_1", "archiv_org_1"] {
+        for office in ["proj_9c", "s_chat", "office_shelf_org_1", "archiv_org_1", "personal_org__user"] {
             assert_eq!(Collection::of(office), Collection::Office, "{office}");
         }
-        for corpus in ["base_corpus", "personal_org__user", "Proj_upper"] {
+        for corpus in ["base_corpus", "Proj_upper"] {
             assert_eq!(Collection::of(corpus), Collection::Corpus, "{corpus}");
         }
     }

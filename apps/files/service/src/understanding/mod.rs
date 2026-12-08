@@ -11,7 +11,7 @@ use document::{PageWords, PermitRecord, Understood};
 use futures::{StreamExt, stream};
 use look::{LOOK_JPEG_QUALITY, LOOK_LONG_SIDE, PageKind, PageLook, Reading, View};
 use model::{AskError, Asked, Asker, Call, Models, Observation};
-use reader::{Page, Pdf};
+use reader::{Page, Pdf, Raster};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -135,6 +135,23 @@ impl Understanding {
     }
 }
 
+#[derive(Debug, Clone)]
+pub enum Pictures {
+    Pdf(Arc<Pdf>),
+    Picture(Arc<Raster>),
+    None,
+}
+
+impl Pictures {
+    fn draw(&self, number: u32, long_side: u32) -> Option<Raster> {
+        match self {
+            Self::Pdf(pdf) => pdf.render(number, long_side).ok(),
+            Self::Picture(picture) => (number == 1).then(|| picture.fitted(long_side)),
+            Self::None => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PagesRead {
     pub pages: Vec<PageRead>,
@@ -190,19 +207,25 @@ impl Run {
 }
 
 impl Understander {
-    pub async fn pages(&self, pdf: Arc<Pdf>, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
+    pub async fn pages(&self, pictures: Pictures, read: &[Page], earlier: Vec<PageRead>) -> PagesRead {
         let mut run = Run::default();
         let mut pages: Vec<PageRead> =
             read.iter().map(|page| earlier.iter().find(|known| known.page == page.number).cloned().unwrap_or_else(|| by_rule(page))).collect();
         let own = |number: u32| read.iter().find(|page| page.number == number);
 
         let unlooked: Vec<u32> = pages.iter().filter(|page| page.look.is_none() && page.not_read.is_none()).map(|page| page.page).collect();
-        let looks = self.each(&pdf, &run.stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
+        let looks = self.each(&pictures, &run.stop, unlooked, self.limits.look_long_side, LOOK_JPEG_QUALITY, |number, picture| async move {
             let page = own(number)?;
             Some(look::look(&self.asker, &self.models.decision, page, &page.text(), picture).await)
         });
         let looks = looks.await;
-        run.take(looks, &mut pages, NotRead::VisionFailed, |page, seen| page.look = Some(seen));
+        let described = matches!(pictures, Pictures::Picture(_));
+        run.take(looks, &mut pages, NotRead::VisionFailed, |page, mut seen| {
+            if described && seen.reading == Reading::None {
+                seen.reading = Reading::Describe;
+            }
+            page.look = Some(seen);
+        });
         if run.stopped.is_some() {
             return PagesRead { pages, stopped: run.stopped, observed: run.observed };
         }
@@ -227,10 +250,10 @@ impl Understander {
             }
         }
 
-        let transcripts = self.each(&pdf, &run.stop, to_transcribe, READ_LONG_SIDE, READ_JPEG_QUALITY, |_, picture| async move {
+        let transcripts = self.each(&pictures, &run.stop, to_transcribe, READ_LONG_SIDE, READ_JPEG_QUALITY, |_, picture| async move {
             Some(transcribe::transcribe(&self.asker, &self.models.transcription, picture).await)
         });
-        let descriptions = self.each(&pdf, &run.stop, to_describe, READ_LONG_SIDE, READ_JPEG_QUALITY, |number, picture| async move {
+        let descriptions = self.each(&pictures, &run.stop, to_describe, READ_LONG_SIDE, READ_JPEG_QUALITY, |number, picture| async move {
             let page = own(number)?;
             Some(describe::describe(&self.asker, &self.models.vision, page, look::OwnText::of(page).usable(), picture).await)
         });
@@ -254,7 +277,7 @@ impl Understander {
 
     async fn each<T, Asking>(
         &self,
-        pdf: &Arc<Pdf>,
+        pictures: &Pictures,
         stop: &AtomicBool,
         numbers: Vec<u32>,
         long_side: u32,
@@ -269,10 +292,10 @@ impl Understander {
             if stop.load(Ordering::Relaxed) {
                 return (number, Stepped::Skipped);
             }
-            let pdf = Arc::clone(pdf);
+            let pictures = pictures.clone();
             let turn = Arc::clone(&DRAWING_AT_ONCE).acquire_owned().await;
             let drawing = tokio::task::spawn_blocking(move || {
-                let picture = pdf.render(number, long_side).ok().and_then(|raster| raster.jpeg(quality).ok());
+                let picture = pictures.draw(number, long_side).and_then(|raster| raster.jpeg(quality).ok());
                 drop(turn);
                 picture
             });

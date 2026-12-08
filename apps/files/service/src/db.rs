@@ -17,7 +17,7 @@ macro_rules! documents {
             $prefix,
             " d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone, d.asked, d.done,
               d.shown, d.shown_file, d.shown_round, d.pages, d.passages, d.learned, d.claim, d.attempts, d.due,
-              coalesce(d.lease_until > now(), false) AS active, d.waiting, d.failed, d.revision, d.changed,
+              coalesce(d.lease_until > now(), false) AS active, d.waiting, d.failed, d.held, d.screened, d.screened_with, d.revision, d.changed,
               f.media, f.size, f.sha256, f.key ",
             $suffix
         )
@@ -25,7 +25,8 @@ macro_rules! documents {
 }
 
 const USED: &str = "SELECT coalesce(sum(size), 0)::bigint FROM files.file WHERE org = $1 AND NOT gone";
-const FORGET_DOCUMENTS: &str = "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, waiting = NULL, due = now(), changed = now()";
+const FORGET_DOCUMENTS: &str =
+    "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, due = now(), changed = now()";
 
 #[derive(Debug, Clone)]
 pub struct Db {
@@ -207,7 +208,7 @@ impl Db {
              WHERE EXISTS (SELECT FROM files.file WHERE id = $3 AND org = $2 AND NOT gone)
              ON CONFLICT (id) DO UPDATE SET file = EXCLUDED.file, scope = EXCLUDED.scope, name = EXCLUDED.name,
                  folder = EXCLUDED.folder, wanted = EXCLUDED.wanted, round = EXCLUDED.round, reading = EXCLUDED.reading,
-                 bulk = EXCLUDED.bulk, gone = false, asked = d.asked + 1, failed = NULL, waiting = NULL, delays = 0,
+                 bulk = EXCLUDED.bulk, gone = false, asked = d.asked + 1, failed = NULL, held = NULL, waiting = NULL, delays = 0,
                  due = now(), revision = d.revision + 1, changed = now()
              WHERE d.org = EXCLUDED.org
                AND (d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone)
@@ -266,7 +267,7 @@ impl Db {
                         coalesce(busy.running, 0) + row_number() OVER (PARTITION BY d.org ORDER BY d.bulk, d.due) AS turn,
                         row_number() OVER (PARTITION BY d.attempts > 0 ORDER BY d.attempts, d.due) AS retry_turn
                  FROM files.document d LEFT JOIN busy USING (org)
-                 WHERE d.failed IS NULL AND d.done < d.asked AND d.due <= now()
+                 WHERE d.failed IS NULL AND d.held IS NULL AND d.done < d.asked AND d.due <= now()
                    AND (d.lease_until IS NULL OR d.lease_until <= now())
                    AND NOT EXISTS (SELECT FROM files.document worked WHERE worked.file = d.file AND worked.lease_until > now())
              ), ready AS (
@@ -326,9 +327,10 @@ impl Db {
 
     pub async fn settle(&self, document: &Document, outcome: &Outcome) -> Result<bool, DbError> {
         let settled = match outcome {
-            Outcome::Searchable { pages, passages, learned } => sqlx::query(
+            Outcome::Searchable { pages, passages, screened, learned } => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = $4, shown_file = $5, shown_round = $6, pages = $7, passages = $8, learned = $9,
-                     attempts = 0, delays = 0, waiting = NULL, lease_until = NULL, revision = revision + 1, changed = now()
+                     screened = $10, screened_with = $11, attempts = 0, delays = 0, waiting = NULL, lease_until = NULL, revision = revision + 1,
+                     changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -339,7 +341,9 @@ impl Db {
             .bind(document.round)
             .bind(pages)
             .bind(passages)
-            .bind(Json(learned)),
+            .bind(Json(learned))
+            .bind(screened)
+            .bind(Json(&document.reading.0.screening)),
             Outcome::Placed => sqlx::query(
                 "UPDATE files.document SET done = $3, attempts = 0, delays = 0, waiting = NULL, lease_until = NULL,
                      revision = revision + 1, changed = now()
@@ -350,7 +354,7 @@ impl Db {
             .bind(document.asked),
             Outcome::Kept => sqlx::query(
                 "UPDATE files.document SET done = $3, shown = NULL, shown_file = NULL, shown_round = NULL, passages = NULL, learned = NULL,
-                     attempts = 0, delays = 0, waiting = NULL, lease_until = NULL, revision = revision + 1, changed = now()
+                     screened = NULL, screened_with = NULL, attempts = 0, delays = 0, waiting = NULL, lease_until = NULL, revision = revision + 1, changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
@@ -369,13 +373,23 @@ impl Db {
             .bind(LONGEST_DELAY_SECONDS),
             Outcome::Failed(failure) => sqlx::query(
                 "UPDATE files.document SET failed = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
-                     shown_round = NULL, passages = NULL, learned = NULL, waiting = NULL, attempts = 0, lease_until = NULL,
-                     revision = revision + 1, changed = now()
+                     shown_round = NULL, passages = NULL, learned = NULL, screened = NULL, screened_with = NULL, waiting = NULL, attempts = 0,
+                     lease_until = NULL, revision = revision + 1, changed = now()
                  WHERE id = $1 AND claim = $2",
             )
             .bind(document.id)
             .bind(document.claim)
             .bind(failure)
+            .bind(document.asked),
+            Outcome::Held(verdict) => sqlx::query(
+                "UPDATE files.document SET held = CASE WHEN gone OR asked <> $4 THEN NULL ELSE $3 END, shown = NULL, shown_file = NULL,
+                     shown_round = NULL, passages = NULL, learned = NULL, screened = NULL, screened_with = NULL, waiting = NULL, attempts = 0,
+                     lease_until = NULL, revision = revision + 1, changed = now()
+                 WHERE id = $1 AND claim = $2",
+            )
+            .bind(document.id)
+            .bind(document.claim)
+            .bind(Json(verdict))
             .bind(document.asked),
         };
         Ok(settled.execute(&self.pool).await?.rows_affected() > 0)

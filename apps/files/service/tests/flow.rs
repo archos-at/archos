@@ -11,12 +11,15 @@ use serde_json::{Value, json};
 use service::index::Collection;
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
+use std::io::{Cursor, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::process::{Child, Command};
+use tokio::sync::Mutex as Turn;
 use uuid::Uuid;
+use zip::write::SimpleFileOptions;
 
 mod stand_in;
 
@@ -29,6 +32,10 @@ const LOOK: Duration = Duration::from_millis(20);
 const PATIENCE: Duration = Duration::from_secs(30);
 const STROKES_OF_A_PLAN: usize = 2000;
 const A_MODEL_THINKS: Duration = Duration::from_millis(200);
+const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+static ONE_AT_A_TIME: Turn<()> = Turn::const_new(());
+
 const PAGES: [(&str, usize); 4] = [
     ("1 Brandschutz\nDie Trennwand zum Treppenraum ist feuerbestaendig auszufuehren.", 0),
     ("2 Rettungswege\nDer zweite Rettungsweg fuehrt ueber die Aussentreppe im Hof.", 0),
@@ -69,6 +76,32 @@ fn pdf_of(pages: &[(&str, usize)]) -> Vec<u8> {
     }
     pdf.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{table_at}\n%%EOF\n", objects.len() + 1));
     pdf.into_bytes()
+}
+
+fn workbook(rows: &[&[&str]]) -> Fallible<Vec<u8>> {
+    let cells = |row: usize, cells: &[&str]| -> String {
+        let columns = ["A", "B", "C", "D"];
+        let written = cells.iter().zip(columns).map(|(value, column)| format!(r#"<c r="{column}{row}" t="inlineStr"><is><t>{value}</t></is></c>"#));
+        format!(r#"<row r="{row}">{}</row>"#, written.collect::<String>())
+    };
+    let sheet: String = rows.iter().zip(1..).map(|(row, at)| cells(at, row)).collect();
+    let parts = [
+        ("[Content_Types].xml", r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#.to_owned()),
+        ("_rels/.rels", r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#.to_owned()),
+        ("xl/workbook.xml", r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Kosten" sheetId="1" r:id="rId1"/></sheets></workbook>"#.to_owned()),
+        ("xl/_rels/workbook.xml.rels", r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#.to_owned()),
+        ("xl/worksheets/sheet1.xml", format!(r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{sheet}</sheetData></worksheet>"#)),
+    ];
+    let mut packed = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, text) in parts {
+        packed.start_file(name, SimpleFileOptions::default())?;
+        packed.write_all(text.as_bytes())?;
+    }
+    Ok(packed.finish()?.into_inner())
+}
+
+fn photo() -> Fallible<Vec<u8>> {
+    Ok(reader::Pdf::open(pdf_of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
 }
 
 #[derive(Clone, Default)]
@@ -129,6 +162,7 @@ struct World {
     base: String,
     bucket_at: String,
     qdrant: Qdrant,
+    database: String,
     outside: Outside,
     _service: Child,
 }
@@ -143,6 +177,7 @@ impl World {
         let control = PgPool::connect(&control_url).await?;
         sqlx::query(AssertSqlSafe(format!("CREATE DATABASE flow_{run}"))).execute(&control).await?;
         let http = Client::new();
+        forget_buckets(&http, &endpoint).await?;
         let bucket = format!("flow-{run}");
         let bucket_at = format!("{endpoint}/{bucket}");
         http.put(&bucket_at).send().await?.error_for_status()?;
@@ -178,7 +213,8 @@ impl World {
         command.env_clear().envs(settings).stdout(log.try_clone()?).stderr(log).kill_on_drop(true);
         let qdrant = Qdrant::from_url(&qdrant_url).skip_compatibility_check().build()?;
         forget_collections(&qdrant).await?;
-        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, outside, _service: command.spawn()? };
+        let database = format!("{server}/flow_{run}");
+        let world = Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, qdrant, database, outside, _service: command.spawn()? };
         let started = Instant::now();
         while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
@@ -199,7 +235,42 @@ impl World {
     }
 
     async fn upload(&self, id: Uuid, home: &str, more: &str, bytes: Vec<u8>) -> Fallible<(StatusCode, Value)> {
-        self.answer(self.ask(Method::PUT, &format!("/v1/files/{id}?home={home}{more}")).header("content-type", "application/pdf").body(bytes)).await
+        self.upload_as(id, home, more, "application/pdf", bytes).await
+    }
+
+    async fn upload_as(&self, id: Uuid, home: &str, more: &str, media: &str, bytes: Vec<u8>) -> Fallible<(StatusCode, Value)> {
+        self.answer(self.ask(Method::PUT, &format!("/v1/files/{id}?home={home}{more}")).header("content-type", media).body(bytes)).await
+    }
+
+    async fn stored(&self, media: &str, bytes: Vec<u8>) -> Fallible<Uuid> {
+        let file = Uuid::new_v4();
+        let (status, stored) = self.upload_as(file, "project:kinds", "", media, bytes).await?;
+        assert_eq!(status, StatusCode::CREATED, "{stored}");
+        Ok(file)
+    }
+
+    async fn refused(&self, id: Uuid, declared: Value) -> Fallible<Value> {
+        let (status, refusal) = self.answer(self.ask(Method::PUT, &format!("/v1/documents/{id}")).json(&declared)).await?;
+        assert_eq!((status, text_of(&refusal, "error").as_str()), (StatusCode::BAD_REQUEST, "bad_request"), "declaring {id}: {refusal}");
+        Ok(refusal)
+    }
+
+    fn asked(&self) -> (usize, usize, usize) {
+        (self.outside.decided.load(Ordering::SeqCst), self.outside.answered("depiction"), self.outside.answered("document_facts"))
+    }
+
+    async fn rows(&self, document: Uuid) -> Fallible<i64> {
+        let database = PgPool::connect(&self.database).await?;
+        let rows = sqlx::query_scalar("SELECT count(*) FROM files.document WHERE id = $1").bind(document).fetch_one(&database).await?;
+        database.close().await;
+        Ok(rows)
+    }
+
+    async fn closed(self) -> Fallible<()> {
+        assert_eq!(self.ask(Method::DELETE, "/v1/homes/project:kinds").send().await?.status(), StatusCode::NO_CONTENT);
+        self.until("the bytes are erased", async || Ok(self.objects_left().await? == 0)).await?;
+        self.http.delete(&self.bucket_at).send().await?.error_for_status()?;
+        forget_collections(&self.qdrant).await
     }
 
     async fn declare(&self, id: Uuid, declared: Value) -> Fallible<Value> {
@@ -283,6 +354,23 @@ async fn forget_collections(qdrant: &Qdrant) -> Fallible<()> {
     Ok(())
 }
 
+fn named<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
+    let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+    xml.split(open.as_str()).skip(1).filter_map(|rest| rest.split_once(close.as_str()).map(|(name, _)| name)).collect()
+}
+
+async fn forget_buckets(http: &Client, endpoint: &str) -> Fallible<()> {
+    let buckets = http.get(endpoint).send().await?.error_for_status()?.text().await?;
+    for bucket in named(&buckets, "Name").into_iter().filter(|bucket| bucket.starts_with("flow-")) {
+        let objects = http.get(format!("{endpoint}/{bucket}?list-type=2")).send().await?.error_for_status()?.text().await?;
+        for key in named(&objects, "Key") {
+            http.delete(format!("{endpoint}/{bucket}/{key}")).send().await?.error_for_status()?;
+        }
+        http.delete(format!("{endpoint}/{bucket}")).send().await?.error_for_status()?;
+    }
+    Ok(())
+}
+
 fn text_of(value: &Value, name: &str) -> String {
     value.get(name).and_then(Value::as_str).unwrap_or_default().to_owned()
 }
@@ -293,6 +381,7 @@ fn number_of(value: &Value, name: &str) -> i64 {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
     let world = World::open().await?;
     let run = Uuid::new_v4().simple().to_string();
     let (here, there) = (format!("proj_{run}_a"), format!("proj_{run}_b"));
@@ -425,4 +514,141 @@ async fn flow_a_file_is_kept_found_moved_hidden_and_forgotten() -> Fallible<()> 
     world.until("the bytes are erased", async || Ok(world.objects_left().await? == 0)).await?;
     world.http.delete(&world.bucket_at).send().await?.error_for_status()?;
     forget_collections(&world.qdrant).await
+}
+
+fn searchable(file: Uuid, scope: &str, name: &str, screening: Value) -> Value {
+    json!({ "file": file, "scope": scope, "name": name, "wanted": "searchable", "reading": { "screening": screening } })
+}
+
+fn policy(terms: &[&str], detectors: &[&str]) -> Value {
+    json!({ "check": "policy", "content_terms": terms, "detectors": detectors })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_every_kind_an_office_stores_becomes_passages() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let thread =
+        "# Re: Brandschutz\n\n**Von:** Planer\n\nDie Brandschutztür im Keller wird als T30 ausgeführt.\n\n| Bauteil | Klasse |\n| --- | --- |\n| Tür | T30 |\n";
+    let kinds = [
+        ("Mail.md", "text/markdown", thread.as_bytes().to_vec(), "Brandschutztür"),
+        ("Notiz.txt", "text/plain", "Statik:\u{c}Die Decke spannt sechs Meter.".as_bytes().to_vec(), "sechs Meter"),
+        ("Räume.csv", "text/csv", "Raum;Fläche\r\nBüro;12,5\r\nFlur;4\r\n".as_bytes().to_vec(), "| Büro | 12,5 |"),
+        ("Kosten.xlsx", XLSX, workbook(&[&["Gewerk", "Betrag"], &["Rohbau", "125000"], &["Dach", "18250"]])?, "| Rohbau | 125000 |"),
+    ];
+    for (name, media, bytes, said) in kinds {
+        let (file, document) = (world.stored(media, bytes).await?, Uuid::new_v4());
+        world.declare(document, searchable(file, &scope, name, json!({ "check": "off" }))).await?;
+        let found = world.settled(document, "searchable").await?;
+        let passages = number_of(&found, "passages");
+        assert!(passages > 0 && number_of(&found, "pages") > 0, "{name}: {found}");
+        assert_eq!(world.points(&scope, document).await?, passages as u64, "{name}");
+        let (_, pages) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages"))).await?;
+        let texts: Vec<String> = pages.get("pages").and_then(Value::as_array).into_iter().flatten().map(|page| text_of(page, "text")).collect();
+        assert!(texts.iter().any(|text| text.contains(said)), "{name}: {texts:?}");
+        let (_, stored) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}"))).await?;
+        assert_eq!(number_of(&stored, "pages"), texts.len() as i64, "{name}: {stored}");
+    }
+    assert_eq!(world.asked(), (0, 0, 4), "text and tables cost no look at a page, only the reading of the document");
+
+    let (file, document) = (world.stored("image/jpeg", photo()?).await?, Uuid::new_v4());
+    world.declare(document, searchable(file, &scope, "Baustelle.jpg", json!({ "check": "off" }))).await?;
+    let found = world.settled(document, "searchable").await?;
+    assert_eq!((number_of(&found, "pages"), world.drawings(&scope, document).await?), (1, 1), "{found}");
+    assert_eq!(world.asked(), (1, 1, 5), "a picture is looked at and described once");
+    let (_, page) = world.answer(world.ask(Method::GET, &format!("/v1/files/{file}/pages/1"))).await?;
+    assert!(text_of(&page, "text").contains("Mensa"), "the words of a picture exist once the model answered: {page}");
+
+    let (unknown, document) = (world.stored("application/octet-stream", b"ISO-10303-21;".to_vec()).await?, Uuid::new_v4());
+    world.declare(document, searchable(unknown, &scope, "Modell.ifc", json!({ "check": "off" }))).await?;
+    assert_eq!(text_of(&world.settled(document, "failed").await?, "reason"), "unsupported");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_screening_holds_before_any_model_is_asked_and_releases_by_the_bytes() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let text = pdf_of(&PAGES[..3]);
+    let sha256 = hex::encode(Sha256::digest(&text));
+    let (letter, plan) = (world.stored("application/pdf", text).await?, world.stored("application/pdf", pdf_of(&PAGES)).await?);
+
+    let shown = Uuid::new_v4();
+    world.declare(shown, searchable(letter, &scope, "Brandschutz.pdf", json!({ "check": "off" }))).await?;
+    let unchecked = world.settled(shown, "searchable").await?;
+    assert_eq!(text_of(&unchecked, "screened"), "unchecked");
+    assert!(world.points(&scope, shown).await? > 0);
+    let before = world.asked();
+    world.declare(shown, searchable(letter, &scope, "Brandschutz.pdf", policy(&["Treppenraum"], &[]))).await?;
+    let held = world.settled(shown, "held").await?;
+    assert_eq!(held.pointer("/verdict/sha256"), Some(&json!(sha256)), "{held}");
+    assert_eq!(held.pointer("/verdict/reasons/0/term"), Some(&json!("Treppenraum")), "{held}");
+    assert_eq!(held.pointer("/verdict/reasons/0/pages"), Some(&json!([1])), "{held}");
+    assert_eq!(held.pointer("/verdict/checked"), Some(&json!("full")), "{held}");
+    assert_eq!((world.points(&scope, shown).await?, number_of(&held, "searchable_passages")), (0, 0), "a held document leaves search where it was shown");
+    assert_eq!(world.asked(), before, "a held document asks no model");
+
+    let unseen = Uuid::new_v4();
+    world.declare(unseen, searchable(plan, &scope, "Plan.pdf", policy(&["Rettungsweg"], &["iban"]))).await?;
+    let held = world.settled(unseen, "held").await?;
+    assert_eq!(held.pointer("/verdict/checked"), Some(&json!("partial")), "the plan page was not checked before a model looked: {held}");
+    assert_eq!(held.pointer("/verdict/after_transcription"), Some(&json!(false)), "{held}");
+    assert_eq!((world.asked(), world.points(&scope, unseen).await?), (before, 0), "nothing of the plan left for a provider, nothing is found");
+    let (_, pages) = world.answer(world.ask(Method::GET, &format!("/v1/files/{plan}/pages"))).await?;
+    assert_eq!(pages.get("pages"), Some(&json!([])), "no text of a held file is kept to be read");
+
+    let described = Uuid::new_v4();
+    world.declare(described, searchable(plan, &scope, "Plan.pdf", policy(&["Mensa"], &[]))).await?;
+    let held = world.settled(described, "held").await?;
+    assert_eq!(held.pointer("/verdict/after_transcription"), Some(&json!(true)), "the description of the plan said it: {held}");
+    assert_eq!(held.pointer("/verdict/reasons/0/pages"), Some(&json!([4])), "{held}");
+    assert_eq!((world.asked().1, world.points(&scope, described).await?), (before.1 + 1, 0), "what the first pass made searchable is withdrawn");
+
+    let clean = Uuid::new_v4();
+    world.declare(clean, searchable(plan, &format!("{scope}_b"), "Plan.pdf", policy(&["Lohnzettel"], &["iban", "at_svnr", "credit_card"]))).await?;
+    assert_eq!(text_of(&world.settled(clean, "searchable").await?, "screened"), "partial", "the description was checked after the model wrote it");
+    let letter_clean = Uuid::new_v4();
+    world.declare(letter_clean, searchable(letter, &format!("{scope}_b"), "Brief.pdf", policy(&["Lohnzettel"], &["iban"]))).await?;
+    assert_eq!(text_of(&world.settled(letter_clean, "searchable").await?, "screened"), "clean");
+
+    world.refused(shown, searchable(letter, &scope, "Brandschutz.pdf", json!({ "check": "released", "sha256": "ab".repeat(32) }))).await?;
+    let long = "x".repeat(81);
+    let many: Vec<String> = (0..201).map(|at| format!("Begriff {at}")).collect();
+    for unusable in [policy(&[long.as_str()], &[]), policy(&["  "], &[]), json!({ "check": "policy", "content_terms": many, "detectors": [] })] {
+        world.refused(shown, searchable(letter, &scope, "Brandschutz.pdf", unusable)).await?;
+    }
+    assert_eq!(text_of(&world.settled(shown, "held").await?, "state"), "held", "a refused declaration changes nothing");
+
+    let before = world.asked();
+    world.declare(shown, searchable(letter, &scope, "Brandschutz.pdf", json!({ "check": "released", "sha256": sha256.to_uppercase() }))).await?;
+    let released = world.settled(shown, "searchable").await?;
+    assert_eq!(text_of(&released, "screened"), "released", "{released}");
+    assert_eq!(world.points(&scope, shown).await?, number_of(&released, "passages") as u64);
+    assert_eq!(world.asked().0, before.0, "a released file is read like any other");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_a_read_shows_nothing_once_its_document_is_kept_or_forgotten() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let scope = format!("proj_{}", Uuid::new_v4().simple());
+    let plan = world.stored("application/pdf", pdf_of(&PAGES)).await?;
+
+    let kept = Uuid::new_v4();
+    world.declare(kept, searchable(plan, &scope, "Plan.pdf", json!({ "check": "off" }))).await?;
+    world.found_while_read(kept).await?;
+    world.declare(kept, json!({ "file": plan, "scope": scope, "name": "Plan.pdf", "wanted": "kept", "reading": { "screening": { "check": "off" } } })).await?;
+    world.settled(kept, "kept").await?;
+    assert_eq!(world.points(&scope, kept).await?, 0, "the passages the running read placed are gone");
+
+    let forgotten = Uuid::new_v4();
+    world.declare(forgotten, searchable(plan, &scope, "Kopie.pdf", json!({ "check": "off" }))).await?;
+    world.found_while_read(forgotten).await?;
+    assert_eq!(world.ask(Method::DELETE, &format!("/v1/documents/{forgotten}")).send().await?.status(), StatusCode::NO_CONTENT);
+    world.until("the forgotten document is dropped", async || Ok(world.rows(forgotten).await? == 0)).await?;
+    assert_eq!(world.points(&scope, forgotten).await?, 0, "the passages the running read placed are gone");
+    world.closed().await
 }

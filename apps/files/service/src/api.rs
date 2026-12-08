@@ -85,7 +85,8 @@ pub struct Document {
     pub changed: OffsetDateTime,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum Screened {
     Clean,
@@ -94,7 +95,7 @@ pub enum Screened {
     Released,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Found {
     Term,
@@ -160,22 +161,19 @@ impl From<domain::Document> for Document {
     fn from(row: domain::Document) -> Self {
         let settled = row.done >= row.asked;
         let searchable_passages = row.passages_shown();
-        let screened = match &row.reading.0.screening {
-            Screening::Released { .. } => Screened::Released,
-            Screening::Off | Screening::Policy(_) => Screened::Unchecked,
-        };
-        let state = match (row.failed, row.waiting) {
-            (Some(reason), _) => State::Failed { reason },
-            (None, _) if settled && row.wanted == Wanted::Kept => State::Kept,
-            (None, _) if settled => State::Searchable {
+        let state = match (row.failed, row.held, row.waiting) {
+            (Some(reason), _, _) => State::Failed { reason },
+            (None, Some(verdict), _) => State::Held { verdict: verdict.0 },
+            (None, None, _) if settled && row.wanted == Wanted::Kept => State::Kept,
+            (None, None, _) if settled => State::Searchable {
                 pages: row.pages.unwrap_or(0),
                 passages: row.passages.unwrap_or(0),
-                screened,
+                screened: row.screened.unwrap_or(Screened::Unchecked),
                 learned: row.learned.map(|learned| Box::new(learned.0)),
             },
-            (None, _) if row.active => State::Reading,
-            (None, Some(reason)) => State::Waiting { reason, retry_at: row.due },
-            (None, None) => State::Queued,
+            (None, None, _) if row.active => State::Reading,
+            (None, None, Some(reason)) => State::Waiting { reason, retry_at: row.due },
+            (None, None, None) => State::Queued,
         };
         let declared = Declared {
             file: row.file,
