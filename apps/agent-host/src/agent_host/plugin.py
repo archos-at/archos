@@ -52,6 +52,7 @@ from .routes.consistency_check import add_consistency_check_routes
 from .routes.dictation import add_dictation_routes
 from .routes.document_search import add_document_search_routes
 from .routes.documents import add_document_routes
+from .routes.documents_learned import add_documents_learned_routes
 from .routes.drafts import add_draft_routes
 from .routes.drawing_renditions import add_drawing_rendition_routes
 from .routes.drawing_snap_targets import add_drawing_snap_targets_routes
@@ -224,6 +225,7 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
     return (
         add_collection_routes,
         add_document_routes,
+        add_documents_learned_routes,
         add_revision_compare_routes,
         add_revision_recheck_routes,
         add_site_photo_check_routes,

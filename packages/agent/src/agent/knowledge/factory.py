@@ -310,6 +310,10 @@ def register_summary(
     )
 
 
+def adopt_document_id(collection: str, filename: str, document_id: str) -> bool:
+    return _get_document_metadata_store().adopt_document_id(collection, filename, document_id)
+
+
 def update_document_tags(
     collection: str, filename: str, tags: list[str] | None, *, document_id: str | None = None
 ) -> bool:

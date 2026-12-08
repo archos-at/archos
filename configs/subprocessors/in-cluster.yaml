@@ -114,6 +114,7 @@ env:
   NEXT_PUBLIC_BACKEND_URL: our own agent tier, as the browser reaches it
   FRONTEND_URL: our own BFF
   FRONTEND_INTERNAL_URL: our own BFF inside the cluster
+  FILES_URL: our own file service inside the cluster
   NEXT_INTERNAL_URL: our own Next.js server behind server.js
   BFF_URL: our own BFF, for the inbound-mail Worker
   SWEEP_URL: our own BFF's sweep route, for the worker CronJob
