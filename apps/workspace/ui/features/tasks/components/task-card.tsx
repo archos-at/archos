@@ -25,10 +25,10 @@ import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { cn } from '@/lib/utils'
 import { isActiveTask, taskResultTarget, type TaskRunView } from '../lib/task-view'
 
-const STATUS_TONE: Record<TaskRunStatus, 'muted' | 'info' | 'success' | 'destructive' | 'warning'> = {
+const STATUS_TONE: Record<TaskRunStatus, 'muted' | 'destructive' | 'warning'> = {
   queued: 'muted',
-  running: 'info',
-  succeeded: 'success',
+  running: 'muted',
+  succeeded: 'muted',
   failed: 'destructive',
   interrupted: 'warning',
   skipped: 'muted',
@@ -37,8 +37,8 @@ const STATUS_TONE: Record<TaskRunStatus, 'muted' | 'info' | 'success' | 'destruc
 
 const STATUS_SWATCH: Record<TaskRunStatus, string> = {
   queued: 'bg-border',
-  running: 'bg-info',
-  succeeded: 'bg-success',
+  running: 'bg-border',
+  succeeded: 'bg-border',
   failed: 'bg-danger',
   interrupted: 'bg-warning',
   skipped: 'bg-border',

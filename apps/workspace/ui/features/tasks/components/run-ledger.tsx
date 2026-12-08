@@ -2,7 +2,6 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
 import { AlertTriangle, ChevronRight, RotateCcw, XCircle } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -11,14 +10,13 @@ import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { formatAbsoluteTime, formatDate, formatShortDay, localCalendarDay } from '@/lib/format'
+import { formatAbsoluteTime, formatShortDay, localCalendarDay } from '@/lib/format'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
 import type { TaskRunView } from '@/lib/tasks/task-wire'
 import type { TaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { listJobRuns } from '@/adapters/api/jobs-client'
-import { taskThreadHref } from '../lib/task-view'
-import { groundingChange, latestVersionDate, newerSinceRun, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
+import { groundingChange, newerSinceRun, versionsAsOf, type GroundingChange, type NewerDocument } from '../lib/grounding-diff'
 
 const RUN_LIMIT = 20
 const ACTIVE_POLL_MS = 10_000
@@ -30,10 +28,11 @@ interface RunLedgerProps {
   current: TaskGroundingView | null
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
+  onOpen: (run: TaskRunView) => void
   onLoaded?: (runs: TaskRunView[]) => void
 }
 
-export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onLoaded }: RunLedgerProps): JSX.Element {
+export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat, onRepeat, onOpen, onLoaded }: RunLedgerProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const [runs, setRuns] = useState<TaskRunView[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -85,12 +84,12 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
       {runs.map((run, index) => (
         <RunRow
           key={run.id}
-          projectId={projectId}
           run={run}
           change={groundingChange(runs[index + 1]?.grounding ?? null, run.grounding ?? null)}
           newer={newerSinceRun(current, run.grounding ?? null)}
           canRepeat={canRepeat && run.grounding != null && !isActiveTaskRunStatus(run.status)}
           onRepeat={onRepeat}
+          onOpen={onOpen}
         />
       ))}
     </ul>
@@ -98,45 +97,50 @@ export function RunLedger({ projectId, taskId, refreshToken, current, canRepeat,
 }
 
 function RunRow({
-  projectId,
   run,
   change,
   newer,
   canRepeat,
   onRepeat,
+  onOpen,
 }: {
-  projectId: string
   run: TaskRunView
   change: GroundingChange
   newer: NewerDocument[]
   canRepeat: boolean
   onRepeat: (run: TaskRunView) => void
+  onOpen: (run: TaskRunView) => void
 }): JSX.Element {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const when = formatAbsoluteTime(run.createdAt, locale)
-  const link = taskThreadHref(projectId, run)
   const [open, setOpen] = useState(false)
   const grounding = run.grounding ?? null
-  const pinnedDay = grounding?.pinnedFrom ? formatShortDay(localCalendarDay(new Date(grounding.pinnedFrom.runAt)), locale) : null
+  const asOfDay = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
+  const pinned = grounding?.pinnedFrom != null
 
   return (
     <li
-      className={cn('border-hairline group border-b last:border-b-0', open && 'bg-desk')}
+      className={cn('border-hairline group hover:bg-hover relative cursor-pointer border-b last:border-b-0', open && 'bg-desk hover:bg-desk')}
       data-testid="run-ledger-row"
       data-status={run.status}
+      data-pinned={pinned || undefined}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button, a')) return
+        onOpen(run)
+      }}
     >
       <div className="flex h-14 items-center gap-4 px-3 text-sm">
-        {link ? (
-          <Link href={link} className="w-28 shrink-0 tabular-nums underline-offset-4 hover:underline" title={t('runs.open')}>
-            <time dateTime={run.createdAt}>{when}</time>
-          </Link>
-        ) : (
-          <time dateTime={run.createdAt} className="w-28 shrink-0 tabular-nums">
-            {when}
-          </time>
-        )}
-        <span className="text-meta text-muted-foreground hidden @2xl/runs:block w-24 shrink-0 truncate">
+        <button
+          type="button"
+          className="w-28 shrink-0 text-left tabular-nums underline-offset-4 hover:underline"
+          title={t('runs.open')}
+          onClick={() => onOpen(run)}
+          data-testid="run-ledger-open"
+        >
+          <time dateTime={run.createdAt}>{when}</time>
+        </button>
+        <span className="text-meta text-muted-foreground hidden @3xl/runs:block w-24 shrink-0 truncate">
           {run.requesterName ?? ''}
         </span>
         <span className="text-meta text-muted-foreground flex min-w-0 flex-1 items-center gap-2" data-testid="run-ledger-basis">
@@ -150,51 +154,49 @@ function RunRow({
               data-testid="run-ledger-files-toggle"
             >
               <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
-              <span className="truncate" title={basisLine(t, grounding, locale)}>{basisLine(t, grounding, locale)}</span>
+              <span className="truncate" title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : undefined}>
+                {basisLine(t, grounding, asOfDay)}
+              </span>
             </button>
           ) : (
-            <span className="truncate">{basisLine(t, grounding, locale)}</span>
-          )}
-          {pinnedDay && (
-            <span
-              className="bg-desk text-meta text-muted-foreground inline-flex h-5 shrink-0 items-center rounded-full px-2"
-              title={t('runs.pinnedTitle', { date: pinnedDay })}
-              data-testid="run-ledger-pinned"
-            >
-              {t('runs.pinned', { date: pinnedDay })}
-            </span>
+            <span className="truncate">{basisLine(t, grounding, asOfDay)}</span>
           )}
         </span>
         <RunVerdict status={run.status} />
         <span
-          className="text-meta text-muted-foreground hidden @lg/runs:block w-44 shrink-0 truncate"
-          title={changeLine(t, change, run.grounding ?? null)}
+          className="text-meta text-muted-foreground hidden @2xl/runs:block w-44 shrink-0 truncate"
+          title={pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
           data-testid="run-ledger-change"
         >
-          {changeLine(t, change, run.grounding ?? null)}
+          {pinned ? t('runs.onOlder') : changeLine(t, change, grounding)}
         </span>
-        <span className="flex w-28 shrink-0 items-center justify-end">
-          {canRepeat && (
+        {canRepeat && (
+          <span
+            className={cn(
+              'bg-sheet absolute right-3 top-3 flex shrink-0 items-center rounded-md pl-2 pointer-coarse:static pointer-coarse:bg-transparent pointer-coarse:pl-0',
+              'group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100',
+              open ? 'opacity-100' : 'pointer-events-none opacity-0',
+            )}
+          >
             <Button
               type="button"
               size="sm"
               variant="secondary"
-              className={cn(
-                'focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
-                open ? 'opacity-100' : 'opacity-0',
-              )}
               aria-label={t('runs.repeatLabel', { when })}
               onClick={() => onRepeat(run)}
               data-testid="run-ledger-repeat"
             >
               <RotateCcw className="size-3.5" aria-hidden />
-              {t('runs.repeat')}
+              <span className="hidden @lg/runs:inline">{t('runs.repeat')}</span>
             </Button>
-          )}
-        </span>
+          </span>
+        )}
       </div>
       {open && grounding && (
-        <ul className="text-meta text-muted-foreground -mt-2 flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @2xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
+        <ul className="text-meta text-muted-foreground -mt-2 flex flex-col gap-1 pb-3 pl-[9.875rem] pr-3 @3xl/runs:pl-[16.875rem]" data-testid="run-ledger-files">
+          <li className="@2xl/runs:hidden" data-testid="run-ledger-change-inline">
+            {pinned ? t('runs.pinnedTitle', { date: asOfDay }) : changeLine(t, change, grounding)}
+          </li>
           {grounding.documents.map((doc) => {
             const moved = newer.find((entry) => entry.documentId === doc.documentId)
             return (
@@ -246,12 +248,11 @@ function RunVerdict({ status }: { status: TaskRunStatus }): JSX.Element | null {
 
 type T = Translator
 
-function basisLine(t: T, grounding: GroundingSnapshot | null, locale: string): string {
+function basisLine(t: T, grounding: GroundingSnapshot | null, asOfDay: string): string {
   if (!grounding) return t('runs.noBasis')
-  const asOf = latestVersionDate(grounding)
-  const files = asOf
-    ? t('runs.basisLine', { count: grounding.documents.length, date: formatDate(asOf, locale) })
-    : t('grounding.documentCount', { count: grounding.documents.length })
+  const files = grounding.documents.length > 0
+    ? t('runs.basisLine', { count: grounding.documents.length, date: asOfDay })
+    : t('grounding.documentCount', { count: 0 })
   const guidelines = grounding.guidelines.length > 0
     ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
     : t('runs.noGuideline')

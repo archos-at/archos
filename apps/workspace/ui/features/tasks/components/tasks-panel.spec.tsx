@@ -16,13 +16,39 @@ vi.mock('@/features/jobs/components/schedule-wizard', () => ({
     onCancel,
     draft,
   }: {
-    onSaved: () => void
+    onSaved: (job: unknown) => void
     onCancel: () => void
     draft?: { name: string; template?: { id: string } } | null
   }) => (
     <div data-testid="schedule-wizard" data-template-id={draft?.template?.id ?? ''}>
       {draft?.name}
-      <button type="button" data-testid="wizard-saved" onClick={onSaved}>
+      <button
+        type="button"
+        data-testid="wizard-saved"
+        onClick={() =>
+          onSaved({
+            id: 'job-saved',
+            projectId: 'proj-1',
+            name: 'Neu angelegt',
+            prompt: 'Vergleiche.',
+            skillName: null,
+            output: 'chat',
+            dataSources: null,
+            grounding: null,
+            pinnedAt: null,
+            templateId: null,
+            enabled: true,
+            scheduleCron: null,
+            scheduleTimezone: 'Europe/Vienna',
+            dueAt: null,
+            nextRunAt: null,
+            lastRunAt: null,
+            createdBy: 'user_anna',
+            createdAt: '2026-12-08T09:00:00.000Z',
+            updatedAt: '2026-12-08T09:00:00.000Z',
+          })
+        }
+      >
         saved
       </button>
       <button type="button" data-testid="wizard-cancelled" onClick={onCancel}>
@@ -344,7 +370,7 @@ describe('the task board and the chosen task', () => {
 })
 
 describe('setting up from a template', () => {
-  test('`?template=` opens the builder filled from that template, and leaves the URL', async () => {
+  test('`?template=` opens the builder filled from that template, which keeps its own URL and leads back to Recommended', async () => {
     window.history.replaceState(null, '', '/?template=archos:compare-files')
     renderPanel()
     await settle()
@@ -352,6 +378,21 @@ describe('setting up from a template', () => {
     const wizard = screen.getByTestId('schedule-wizard')
     expect(wizard).toHaveAttribute('data-template-id', 'archos:compare-files')
     expect(within(wizard).getByText('Dateien abgleichen')).toBeInTheDocument()
+    expect(new URL(window.location.href).searchParams.get('template')).toBe('archos:compare-files')
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBeNull()
+    expect(screen.getByTestId('wizard-leave')).toHaveTextContent('Back to Recommended')
+  })
+
+  test('saving selects the new task and leaves the template URL', async () => {
+    window.history.replaceState(null, '', '/?template=archos:compare-files')
+    renderPanel()
+    await settle()
+    await settle()
+    jobs = [...jobs, jobFixture({ id: 'job-saved', name: 'Neu angelegt', scheduleCron: null })]
+    fireEvent.click(screen.getByTestId('wizard-saved'))
+    await settle()
+    await settle()
+    expect(within(screen.getByTestId('task-pane')).getByRole('heading', { level: 2 })).toHaveTextContent('Neu angelegt')
     expect(new URL(window.location.href).searchParams.get('template')).toBeNull()
   })
 

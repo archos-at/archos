@@ -2,6 +2,7 @@ import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding
 import { ARCHOS_TEMPLATES } from '@/lib/task-templates/catalog'
 import type { TaskTemplateView } from '@/lib/task-templates/wire'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import type { RunLedger, RunView } from '@/lib/runs/run-ledger-types'
 
 export const AUTOMATION_PROJECT_ID = 'p1'
 
@@ -15,23 +16,62 @@ const daysAgo = (days: number, hour = 10, minute = 0): string => {
 
 const doc = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-export const FIXTURE_DOCUMENTS = [
-  { id: doc(1), name: 'Raumliste_Einreichung_V3.xlsx', updatedAt: daysAgo(87) },
-  { id: doc(2), name: 'Raumliste_Ausführung_V4.pdf', updatedAt: daysAgo(10) },
-  { id: doc(3), name: 'Raumliste_Entwurf_V2.xlsx', updatedAt: daysAgo(188) },
-  { id: doc(4), name: 'Raumbuch_TGA_Stand_11.pdf', updatedAt: daysAgo(17) },
-  { id: doc(5), name: 'Flächenaufstellung_Nutzfläche.xlsx', updatedAt: daysAgo(10) },
-  { id: doc(6), name: 'B_GR_EG_Index_E.pdf', updatedAt: daysAgo(0, 8) },
-  { id: doc(7), name: 'B_GR_OG1_Index_D.pdf', updatedAt: daysAgo(0, 8) },
-  { id: doc(8), name: 'B_SN_AA_Index_B.pdf', updatedAt: daysAgo(14) },
-  { id: doc(9), name: 'Brandschutzkonzept_B_v3.pdf', updatedAt: daysAgo(0, 7) },
-  { id: doc(10), name: 'Planliste_Einreichung.xlsx', updatedAt: daysAgo(3) },
+interface FixtureVersion {
+  label: string
+  at: string
+}
+
+interface FixtureDocument {
+  id: string
+  name: string
+  folder: string
+  versions: FixtureVersion[]
+}
+
+const fixtureDoc = (n: number, name: string, folder: string, versions: [string, string][]): FixtureDocument => ({
+  id: doc(n),
+  name,
+  folder,
+  versions: versions.map(([label, at]) => ({ label, at })),
+})
+
+const PROJECT_DOCUMENTS: FixtureDocument[] = [
+  fixtureDoc(1, 'Raumliste_Einreichung.xlsx', 'Einreichung', [['V2', daysAgo(120)], ['V3', daysAgo(87)]]),
+  fixtureDoc(2, 'Raumliste_Ausführung.pdf', 'Ausführungsplanung', [['V3', daysAgo(40)], ['V4', daysAgo(10)]]),
+  fixtureDoc(3, 'Raumliste_Entwurf.xlsx', 'Entwurf', [['V2', daysAgo(188)]]),
+  fixtureDoc(4, 'Raumbuch_TGA.pdf', 'Fachplaner/TGA', [['Stand 11', daysAgo(17)]]),
+  fixtureDoc(5, 'Flächenaufstellung_Nutzfläche.xlsx', 'Einreichung', [['V1', daysAgo(30)], ['V2', daysAgo(10)]]),
+  fixtureDoc(6, 'B_GR_EG.pdf', 'Pläne/Bauteil B', [['Index C', daysAgo(19)], ['Index D', daysAgo(11)], ['Index E', daysAgo(0, 8)]]),
+  fixtureDoc(7, 'B_GR_OG1.pdf', 'Pläne/Bauteil B', [['Index B', daysAgo(19)], ['Index C', daysAgo(8)], ['Index D', daysAgo(0, 8)]]),
+  fixtureDoc(8, 'B_SN_AA.pdf', 'Pläne/Bauteil B', [['Index B', daysAgo(14)]]),
+  fixtureDoc(9, 'Brandschutzkonzept_B.pdf', 'Fachplaner/Brandschutz', [['v2', daysAgo(9)], ['v3', daysAgo(0, 7)]]),
+  fixtureDoc(10, 'Planliste_Einreichung.xlsx', 'Einreichung', [['Stand 3', daysAgo(3)]]),
+  fixtureDoc(11, 'B_GR_EG.pdf', 'Archiv/Vorabzug', [['Index A', daysAgo(60)]]),
 ]
 
-export const FIXTURE_OFFICE_DOCUMENTS = [
-  { id: doc(101), name: 'Büro-Richtlinie Planbezeichnung 2025.pdf', updatedAt: daysAgo(120) },
-  { id: doc(102), name: 'Büro-Standard Raumbuch.docx', updatedAt: daysAgo(300) },
+const OFFICE_DOCUMENTS: FixtureDocument[] = [
+  fixtureDoc(101, 'Büro-Richtlinie Planbezeichnung 2025.pdf', 'Richtlinien', [['2025', daysAgo(120)]]),
+  fixtureDoc(102, 'Büro-Standard Raumbuch.docx', 'Standards', [['3', daysAgo(300)]]),
 ]
+
+const latestVersion = (row: FixtureDocument): FixtureVersion => row.versions[row.versions.length - 1]
+
+const listed = (row: FixtureDocument) => ({
+  id: row.id,
+  name: row.name,
+  folder: row.folder,
+  version: latestVersion(row).label,
+  versionCount: row.versions.length,
+  updatedAt: latestVersion(row).at,
+})
+
+const FIXTURE_SKILLS = [
+  { name: 'listen-abgleich', description: 'Listen und Pläne Zeile für Zeile abgleichen', origin: 'platform' },
+  { name: 'plan-checks', description: 'Pläne prüfen', origin: 'platform' },
+]
+
+export const FIXTURE_DOCUMENTS = PROJECT_DOCUMENTS.map(listed)
+export const FIXTURE_OFFICE_DOCUMENTS = OFFICE_DOCUMENTS.map(listed)
 
 export const FIXTURE_NORMS = [
   { id: 'oib-rl-1-6-2023', short: 'OIB-RL 1–6 (2023)', title: 'OIB-Richtlinien 1 bis 6, Ausgabe 2023' },
@@ -41,48 +81,64 @@ export const FIXTURE_NORMS = [
   { id: 'oenorm-b-1800', short: 'ÖNORM B 1800', title: 'Ermittlung von Flächen und Rauminhalten von Bauwerken' },
 ]
 
-export const FIXTURE_TEMPLATES: TaskTemplateView[] = [
-  ...ARCHOS_TEMPLATES,
-  {
-    id: '7e0f0b2c-0000-4000-8000-000000000001',
-    source: 'office',
-    name: 'Topo-Liste abgleichen',
-    description: null,
-    category: 'compare',
-    skillName: 'listen-abgleich',
-    prompt: '/listen-abgleich Gleiche die Topo-Listen der Grundlage ab: Top, Fläche, Nutzung.',
-    grounding: { minDocuments: 2, guideline: 'none', guidelines: [] },
-    cadence: 'manual',
-    scheduleCron: null,
-    createdByName: 'M. Gerner',
-    createdAt: daysAgo(30),
-  },
-]
+const OFFICE_TOPO_TEMPLATE: TaskTemplateView = {
+  id: '7e0f0b2c-0000-4000-8000-000000000001',
+  source: 'office',
+  name: 'Topo-Liste abgleichen',
+  description: null,
+  category: 'compare',
+  skillName: 'listen-abgleich',
+  prompt: 'Gleiche die Topo-Listen der Grundlage ab: Top, Fläche, Nutzung.',
+  grounding: { minDocuments: 2, guideline: 'none', guidelines: [] },
+  cadence: 'manual',
+  scheduleCron: null,
+  createdByName: 'M. Gerner',
+  createdAt: daysAgo(30),
+}
 
-const groundingView = (
-  ids: number[],
-  guidelines: TaskGroundingView['guidelines'],
-  labels: Record<number, string> = {},
-  base = 'a',
-): TaskGroundingView => ({
-  documents: ids.map((n) => ({
-    documentId: doc(n),
-    name: FIXTURE_DOCUMENTS.find((row) => row.id === doc(n))?.name ?? `Datei ${n}`,
-    current: { versionId: `v-${n}-${labels[n] ?? base}`, versionNumber: 2, versionLabel: labels[n] ?? 'V2', versionAt: daysAgo(0, 8) },
-  })),
+export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...ARCHOS_TEMPLATES, OFFICE_TOPO_TEMPLATE]
+
+const fixtureDocument = (id: string): FixtureDocument | undefined =>
+  [...PROJECT_DOCUMENTS, ...OFFICE_DOCUMENTS].find((row) => row.id === id)
+
+const versionOf = (row: FixtureDocument, asOf: string): { version: FixtureVersion; number: number } => {
+  let number = 0
+  row.versions.forEach((version, index) => {
+    if (version.at <= asOf) number = index
+  })
+  return { version: row.versions[number], number: number + 1 }
+}
+
+const versionFields = (row: FixtureDocument, asOf: string) => {
+  const { version, number } = versionOf(row, asOf)
+  return { versionId: `${row.id}-v${number}`, versionNumber: number, versionLabel: version.label, versionAt: version.at }
+}
+
+export const fixtureCurrentVersion = (documentId: string) => {
+  const row = fixtureDocument(documentId)
+  return row ? versionFields(row, new Date().toISOString()) : null
+}
+
+const groundingView = (ids: number[], guidelines: TaskGroundingView['guidelines']): TaskGroundingView => ({
+  documents: ids.map((n) => {
+    const row = fixtureDocument(doc(n))!
+    return { documentId: row.id, name: row.name, current: versionFields(row, now.toISOString()) }
+  }),
   guidelines,
 })
 
-const snapshot = (ids: number[], version: string, at: string, guidelines: GroundingSnapshot['guidelines']): GroundingSnapshot => ({
-  documents: ids.map((n) => ({
-    documentId: doc(n),
-    name: FIXTURE_DOCUMENTS.find((row) => row.id === doc(n))?.name ?? `Datei ${n}`,
-    versionId: `v-${n}-${version}`,
-    versionNumber: 1,
-    versionLabel: version,
-    versionAt: at,
-  })),
+const snapshot = (
+  ids: number[],
+  asOf: string,
+  guidelines: GroundingSnapshot['guidelines'],
+  pinnedFrom: GroundingSnapshot['pinnedFrom'] = null,
+): GroundingSnapshot => ({
+  documents: ids.map((n) => {
+    const row = fixtureDocument(doc(n))!
+    return { documentId: row.id, name: row.name, ...versionFields(row, pinnedFrom?.runAt ?? asOf) }
+  }),
   guidelines,
+  pinnedFrom,
 })
 
 const OIB2 = { kind: 'norm' as const, id: 'oib-rl-2-2023', label: 'OIB-RL 2 Brandschutz (2023)' }
@@ -111,9 +167,9 @@ export function fixtureTasks(): TaskView[] {
       name: 'Bauteil B gegen OIB-RL 2 und 4',
       prompt: 'Prüfe die Pläne von Bauteil B gegen die gewählten Richtlinien. Nenne jeden Befund mit Fundstelle.',
       skillName: null,
-      grounding: groundingView([6, 7, 8, 9], [OIB2, OIB4], { 6: 'Index E', 7: 'Index D', 9: 'v3' }, 'b'),
+      grounding: groundingView([6, 7, 8, 9], [OIB2, OIB4]),
       pinnedAt: daysAgo(5),
-      lastRunAt: daysAgo(0, 9, 12),
+      lastRunAt: daysAgo(0, 9, 40),
     },
     {
       ...taskBase,
@@ -131,11 +187,11 @@ export function fixtureTasks(): TaskView[] {
       id: 't-plannummern',
       name: 'Plannummern und Indizes',
       prompt:
-        '/listen-abgleich Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
+        'Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
       skillName: 'listen-abgleich',
       templateId: 'archos:compare-files',
       scheduleCron: '0 7 * * 1',
-      grounding: groundingView([10, 6, 7], [], { 6: 'Index E', 7: 'Index D' }, 'old'),
+      grounding: groundingView([10, 6, 7], []),
       pinnedAt: daysAgo(2),
       lastRunAt: daysAgo(1, 7),
     },
@@ -154,9 +210,9 @@ export function fixtureTasks(): TaskView[] {
       ...taskBase,
       id: 't-topo',
       name: 'Topo-Liste abgleichen',
-      prompt: FIXTURE_TEMPLATES[1].prompt,
+      prompt: OFFICE_TOPO_TEMPLATE.prompt,
       skillName: 'listen-abgleich',
-      templateId: FIXTURE_TEMPLATES[1].id,
+      templateId: OFFICE_TOPO_TEMPLATE.id,
       grounding: groundingView([1, 5, 4], []),
       pinnedAt: null,
       lastRunAt: daysAgo(17),
@@ -177,17 +233,103 @@ const runBase = {
   error: null,
 }
 
+const withMessage = (run: TaskRunView): TaskRunView => ({ ...run, runMessageId: `m-${run.id}` })
+
 export function fixtureRuns(): TaskRunView[] {
-  return [
-    { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], 'a', daysAgo(10), []) },
-    { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], 'b', daysAgo(0, 8), [OIB2, OIB4]) },
-    { ...runBase, id: 'r-oib-3', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'J. Wolf', createdAt: daysAgo(7, 14, 40), finishedAt: daysAgo(7, 14, 52), grounding: { ...snapshot([6, 7, 8, 9], 'a', daysAgo(7), [OIB2, OIB4]), pinnedFrom: { runId: 'r-oib-2', runAt: daysAgo(10, 10, 5) } } },
-    { ...runBase, id: 'r-oib-2', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(10, 10, 5), finishedAt: daysAgo(10, 10, 15), grounding: snapshot([6, 7, 8], 'a', daysAgo(10), [OIB2]) },
-    { ...runBase, id: 'r-oib-1', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'failed', requesterName: 'T. Baumeister', createdAt: daysAgo(17, 16, 22), finishedAt: daysAgo(17, 16, 30), error: 'Der Lauf wurde abgebrochen.', grounding: snapshot([6, 7, 8], 'a', daysAgo(17), [OIB2]) },
-    { ...runBase, id: 'r-plan-1', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(1, 7), finishedAt: daysAgo(1, 7, 6), grounding: snapshot([10, 6, 7], 'old', daysAgo(3), []) },
+  const oib3At = daysAgo(7, 14, 40)
+  return ([
+    { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], daysAgo(0, 10, 42), []) },
+    { ...runBase, id: 'r-oib-5', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4 · Fassungen vom 01.12.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 40), finishedAt: daysAgo(0, 9, 48), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 40), [OIB2, OIB4], { runId: 'r-oib-3', runAt: oib3At }) },
+    { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 12), [OIB2, OIB4]) },
+    { ...runBase, id: 'r-oib-3', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'J. Wolf', createdAt: oib3At, finishedAt: daysAgo(7, 14, 52), grounding: snapshot([6, 7, 8, 9], oib3At, [OIB2, OIB4]) },
+    { ...runBase, id: 'r-oib-2', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(10, 10, 5), finishedAt: daysAgo(10, 10, 15), grounding: snapshot([6, 7, 8], daysAgo(10, 10, 5), [OIB2]) },
+    { ...runBase, id: 'r-oib-1', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'failed', requesterName: 'T. Baumeister', createdAt: daysAgo(17, 16, 22), finishedAt: daysAgo(17, 16, 30), error: 'Der Lauf wurde abgebrochen.', grounding: snapshot([6, 7, 8], daysAgo(17, 16, 22), [OIB2]) },
+    { ...runBase, id: 'r-plan-1', taskId: 't-plannummern', title: 'Plannummern und Indizes', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(1, 7), finishedAt: daysAgo(1, 7, 6), grounding: snapshot([10, 6, 7], daysAgo(1, 7), []) },
     { ...runBase, id: 'r-week-1', taskId: 't-wochenbericht', title: 'Wochenbericht Projekt', status: 'succeeded', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(3, 16), finishedAt: daysAgo(3, 16, 4), grounding: null },
-    { ...runBase, id: 'r-topo-1', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'succeeded', requesterName: 'M. Gerner', createdAt: daysAgo(17), finishedAt: daysAgo(17, 10, 3), grounding: snapshot([1, 5, 4], 'a', daysAgo(20), []) },
-  ]
+    { ...runBase, id: 'r-topo-1', taskId: 't-topo', title: 'Topo-Liste abgleichen', status: 'succeeded', requesterName: 'M. Gerner', createdAt: daysAgo(17), finishedAt: daysAgo(17, 10, 3), grounding: snapshot([1, 5, 4], daysAgo(17), []) },
+  ] satisfies TaskRunView[]).map(withMessage)
+}
+
+const FINDINGS: Record<string, string[]> = {
+  't-oib': [
+    'Fluchtweg EG Achse C: 42 m statt höchstens 40 m (OIB-RL 2, 5.1.1)',
+    'Treppenhaus TH2 OG1: Tür T30 statt EI2 30-C (OIB-RL 2, Tab. 2a)',
+    'Rampe Zugang Süd: 8 % statt höchstens 6 % (OIB-RL 4, 2.1.2)',
+  ],
+  't-raumliste': [
+    'Raum 2.14 Büro: Fläche 24,60 m² in V3, 23,90 m² in V4',
+    'Raum 2.15 Besprechung: fehlt in V4',
+    'Raum 3.02 Lager: Nutzung „Lager“ in V3, „Technik“ in V4',
+  ],
+  't-plannummern': [
+    'B_GR_OG1: Planliste nennt Index C, Plankopf Index D',
+    'B_SN_AA: Maßstab 1:100 in der Planliste, 1:50 im Plankopf',
+  ],
+  't-topo': ['Top 4: Nutzfläche 61,2 m² in der Topo-Liste, 59,8 m² in der Flächenaufstellung'],
+}
+
+const LOCI: Record<string, string[]> = {
+  'B_GR_EG.pdf': ['Achse C', 'Raum 0.12'],
+  'B_GR_OG1.pdf': ['TH2'],
+  'B_SN_AA.pdf': ['Plankopf'],
+  'Brandschutzkonzept_B.pdf': ['Kap. 4.2'],
+  'Raumliste_Einreichung.xlsx': ['Zeile 31', 'Zeile 32'],
+  'Raumliste_Ausführung.pdf': ['S. 3'],
+  'Planliste_Einreichung.xlsx': ['Zeile 12', 'Zeile 14'],
+}
+
+export function fixtureRunView(run: TaskRunView): RunView {
+  const at = (minutes: number) => new Date(new Date(run.createdAt).getTime() + minutes * 60_000).toISOString()
+  const docs = (run.grounding?.documents ?? []).map((doc) => ({
+    name: doc.name,
+    ...(doc.versionLabel ? { title: `${doc.name} · ${doc.versionLabel}` } : {}),
+    loci: LOCI[doc.name] ?? [],
+  }))
+  const guidelines = (run.grounding?.guidelines ?? []).map((guideline) => ({ name: guideline.label, loci: [] }))
+  const active = run.status === 'running' || run.status === 'queued'
+  const failed = run.status === 'failed' || run.status === 'error'
+  const ledger: RunLedger = {
+    runId: run.id,
+    status: active ? 'running' : failed ? 'failed' : 'done',
+    phases: active
+      ? [{ phase: 'planning', startedAt: at(0) }]
+      : failed
+        ? [{ phase: 'planning', startedAt: at(0), endedAt: at(1) }, { phase: 'researching', startedAt: at(1) }]
+        : [
+            { phase: 'planning', startedAt: at(0), endedAt: at(1) },
+            { phase: 'researching', startedAt: at(1), endedAt: at(4) },
+            { phase: 'checking', startedAt: at(4), endedAt: at(6) },
+            { phase: 'writing', startedAt: at(6), endedAt: at(7) },
+          ],
+    steps: active
+      ? [{ id: 's1', phase: 'planning', intent: 'Grundlage lesen', startedAt: at(0), docs: [] }]
+      : [
+          { id: 's1', phase: 'planning', intent: 'Grundlage lesen', startedAt: at(0), docs: [...docs, ...guidelines].map((doc) => ({ ...doc, loci: [] })) },
+          ...(failed
+            ? []
+            : [
+                { id: 's2', phase: 'researching' as const, intent: 'Einträge einander zuordnen', startedAt: at(1), docs },
+                {
+                  id: 's3',
+                  phase: 'checking' as const,
+                  intent: 'Abweichungen mit Fundstelle prüfen',
+                  startedAt: at(4),
+                  docs,
+                  findings: run.taskId ? (FINDINGS[run.taskId] ?? []) : [],
+                },
+              ]),
+        ],
+    ...(failed
+      ? { error: { reason: run.error ?? 'Der Lauf wurde abgebrochen.', completedBefore: ['planning' as const] } }
+      : active
+        ? {}
+        : { result: { reportMessageId: `m-${run.id}`, filedAt: at(7) } }),
+    basis: docs,
+    startedAt: at(0),
+    updatedAt: at(active ? 0 : 7),
+    ...(active ? {} : { finishedAt: at(7) }),
+  }
+  return { runId: run.id, taskId: run.taskId, conversationId: null, messageId: run.runMessageId, status: run.status, ledger }
 }
 
 export function installAutomationShim(): void {
@@ -209,7 +351,10 @@ export function installAutomationShim(): void {
     const path = url.pathname
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {}
 
-    if (path === '/api/v1/data_sources') return json({ data_sources: [] })
+    if (path.startsWith('/api/v1/data_sources')) return json({ data_sources: [] })
+    if (path === '/api/user/preferences') return method === 'GET' ? json({ prefs: {} }) : json({ ok: true })
+    if (path === '/api/conversations' && method === 'GET') return json({ conversations: [] })
+    if (path === '/api/skills/invocable') return json({ skills: FIXTURE_SKILLS })
     if (path === '/api/norms') {
       const q = (url.searchParams.get('topic') ?? '').toLowerCase()
       return json({ norms: FIXTURE_NORMS.filter((norm) => !q || `${norm.short} ${norm.title}`.toLowerCase().includes(q)), nextCursor: null })
@@ -220,13 +365,25 @@ export function installAutomationShim(): void {
       return json({
         documents: rows
           .filter((row) => !q || row.name.toLowerCase().includes(q))
-          .map((row) => ({ id: row.id, filename: row.name, displayName: null, updatedAt: row.updatedAt })),
+          .map((row) => ({
+            id: row.id,
+            filename: row.name,
+            displayName: null,
+            originPath: `${row.folder}/${row.name}`,
+            versionCount: row.versionCount,
+            revisionFacts: { revision: row.version },
+            updatedAt: row.updatedAt,
+          })),
       })
     }
     if (!path.startsWith(`/api/projects/${AUTOMATION_PROJECT_ID}/`)) return real(input, init)
     const rest = path.slice(`/api/projects/${AUTOMATION_PROJECT_ID}/`.length).split('/')
 
     if (rest[0] === 'task-templates') return json({ templates })
+    if (rest[0] === 'runs' && rest[1]) {
+      const run = runs.find((row) => row.id === rest[1])
+      return run ? json(fixtureRunView(run)) : json({ error: 'Run not found', code: 'not_found' }, 404)
+    }
     if (rest[0] === 'runs') {
       const taskId = url.searchParams.get('taskId')
       const rows = runs
@@ -244,11 +401,11 @@ export function installAutomationShim(): void {
         id: `t-${Date.now()}`,
         name: String(body.name),
         prompt: String(body.prompt),
-        skillName: null,
+        skillName: typeof body.skillName === 'string' ? body.skillName : null,
         templateId: (body.templateId as string | undefined) ?? null,
         scheduleCron: (body.scheduleCron as string | null) ?? null,
         grounding: grounding
-          ? { documents: grounding.documents.map((d) => ({ ...d, current: { versionId: `v-${d.documentId}`, versionNumber: 1, versionLabel: 'V1', versionAt: new Date().toISOString() } })), guidelines: grounding.guidelines }
+          ? { documents: grounding.documents.map((d) => ({ ...d, current: fixtureCurrentVersion(d.documentId) })), guidelines: grounding.guidelines }
           : null,
         pinnedAt: null,
         lastRunAt: null,
@@ -304,6 +461,7 @@ export function installAutomationShim(): void {
       const run: TaskRunView = {
         ...runBase,
         id: `r-${Date.now()}`,
+        runMessageId: `m-r-${Date.now()}`,
         taskId: task.id,
         title: task.name,
         status: 'running',

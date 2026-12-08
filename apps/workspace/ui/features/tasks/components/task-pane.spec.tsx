@@ -13,6 +13,8 @@ vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
 
 const { TaskPane } = await import('./task-pane')
 
+const openRun = vi.fn()
+
 const DOC_A = '00000000-0000-4000-8000-00000000000a'
 const DOC_B = '00000000-0000-4000-8000-00000000000b'
 
@@ -97,6 +99,7 @@ async function renderPane(runs: TaskRunView[]) {
       onDeleted={() => {}}
       onEdit={() => {}}
       onRan={() => {}}
+      onOpenRun={openRun}
     />,
   )
   await act(async () => {
@@ -107,6 +110,7 @@ async function renderPane(runs: TaskRunView[]) {
 beforeEach(() => {
   listJobRuns.mockReset()
   runJob.mockReset()
+  openRun.mockReset()
 })
 
 describe('a file with a newer version since the last run', () => {
@@ -114,7 +118,8 @@ describe('a file with a newer version since the last run', () => {
     await renderPane([run()])
     expect(screen.getByTestId('task-pane-newer')).toHaveTextContent('1 file has a newer version since the last run')
     const [marked, same] = screen.getAllByTestId('task-pane-basis-file')
-    expect(marked).toHaveTextContent('B_GR_EG· newer: Index E')
+    expect(marked).toHaveTextContent('B_GR_EG· Index D· newer: Index E')
+    expect(same).toHaveTextContent('Raumliste· V3')
     expect(within(same).queryByTestId('task-pane-newer-mark')).toBeNull()
   })
 
@@ -139,9 +144,22 @@ describe('a file with a newer version since the last run', () => {
   })
 })
 
-test('a run on earlier versions carries their date, as a plain label', async () => {
-  await renderPane([run({ id: 'r2', grounding: read({ runId: 'r1', runAt: '2026-12-01T09:00:00.000Z' }) })])
-  const badge = screen.getByTestId('run-ledger-pinned')
-  expect(badge).toHaveTextContent(/Versions of/)
-  expect(badge.className).not.toMatch(/error|destructive|warning/)
+test('a run on earlier versions names one date, the one of the versions it read, and a neutral change', async () => {
+  await renderPane([
+    run({ id: 'r2', createdAt: '2026-12-08T09:00:00.000Z', grounding: read({ runId: 'r1', runAt: '2026-11-28T09:00:00.000Z' }) }),
+  ])
+  const row = screen.getByTestId('run-ledger-row')
+  expect(within(row).getByTestId('run-ledger-basis')).toHaveTextContent(/versions of 28 Nov/)
+  expect(within(row).getByTestId('run-ledger-basis')).not.toHaveTextContent(/08 Dec|8 Dec/)
+  const change = within(row).getByTestId('run-ledger-change')
+  expect(change).toHaveTextContent('on earlier versions')
+  expect(change.className).not.toMatch(/error|destructive|warning/)
+})
+
+test('clicking a run opens it', async () => {
+  await renderPane([run()])
+  fireEvent.click(screen.getByTestId('run-ledger-row'))
+  expect(openRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' }))
+  fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+  expect(openRun).toHaveBeenCalledTimes(1)
 })

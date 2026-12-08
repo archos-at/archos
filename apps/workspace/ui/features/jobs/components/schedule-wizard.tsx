@@ -46,6 +46,7 @@ import { SCHEDULE_STEP, STEP_KEYS, type StepKey, type WizardValues } from '../li
 import { ReviewStep } from './schedule-wizard/review-step'
 import { ScheduleStep } from './schedule-wizard/schedule-step'
 import { WizardNav } from './schedule-wizard/wizard-nav'
+import { skillDisplayName } from '@/lib/skills/display-name'
 
 export { suggestName }
 
@@ -55,7 +56,7 @@ interface ScheduleWizardProps {
   projectId: string
   job: Job | null
   draft?: ScheduleDraft | null
-  onSaved: () => void
+  onSaved: (job: Job) => void
   onCancel: () => void
 }
 
@@ -124,6 +125,26 @@ export function ScheduleWizard({
     },
     [projectId, t],
   )
+
+  const documentDetails = useMemo(
+    () =>
+      Object.fromEntries(
+        (job?.grounding?.documents ?? []).map((doc) => [
+          doc.documentId,
+          { folder: null, version: doc.current?.versionLabel ?? null },
+        ]),
+      ),
+    [job],
+  )
+  const minDocuments = template?.minDocuments ?? 0
+  const missingDocuments = Math.max(0, minDocuments - grounding.documents.length)
+  const missingGuideline = template?.guidelineNeed === 'required' && grounding.guidelines.length === 0
+  const groundingBlocked =
+    missingDocuments > 0
+      ? tTasks('grounding.needsMore', { count: missingDocuments })
+      : missingGuideline
+        ? tTasks('grounding.needsGuideline')
+        : null
 
   const effectiveDueAt = useMemo(() => {
     if (cadence !== 'once' || !dueAtLocal) return null
@@ -197,18 +218,19 @@ export function ScheduleWizard({
           enabled,
         }
         const runNow = runAfterSaveRef.current
+        let saved: Job
         if (job) {
-          await updateJob(projectId, job.id, payload)
+          saved = await updateJob(projectId, job.id, payload)
           capturePosthog('job_updated', analytics)
           if (runNow) await runOnce(job.id)
           toast.success(t('builder.updateSuccess'))
         } else {
-          const created = await createJob(projectId, payload)
-          if (runNow) await runOnce(created.id)
+          saved = await createJob(projectId, payload)
+          if (runNow) await runOnce(saved.id)
           capturePosthog('job_created', analytics)
           toast.success(t('builder.createSuccess'))
         }
-        onSaved()
+        onSaved(saved)
       } catch (err) {
         if (err instanceof JobApiError && (err.status === 400 || err.status === 422)) {
           const message = err.serverMessage ?? t('builder.saveError')
@@ -273,7 +295,7 @@ export function ScheduleWizard({
                 ? tTasks('recommended.sourceArchos')
                 : tTasks('recommended.sourceOffice'),
             skill: template.skillName
-              ? tTasks('recommended.skill', { name: template.skillName })
+              ? tTasks('recommended.skill', { name: skillDisplayName(template.skillName) })
               : tTasks('recommended.noSkill'),
           })}
         </p>
@@ -360,6 +382,7 @@ export function ScheduleWizard({
                 suggestedGuidelines={template?.suggestedGuidelines}
                 minDocuments={template?.minDocuments}
                 guidelineNeed={template?.guidelineNeed}
+                details={documentDetails}
               />
             </div>
 
@@ -474,6 +497,8 @@ export function ScheduleWizard({
             {(values) => (
               <ReviewStep
                 values={values}
+                grounding={grounding}
+                skillName={template?.skillName ?? null}
                 sourceCount={selectedSources.size}
                 cadence={cadence}
                 effectiveCron={effectiveCron}
@@ -503,7 +528,8 @@ export function ScheduleWizard({
           <WizardNav
             step={step}
             stepIndex={stepIndex}
-            blocked={step === 'task' && values.prompt.trim().length === 0}
+            blocked={step === 'task' && (values.prompt.trim().length === 0 || groundingBlocked !== null)}
+            blockedReason={step === 'task' ? groundingBlocked : null}
             isSubmitting={isSubmitting}
             canSubmit={canSubmit}
             onBack={() => (stepIndex === 0 ? onCancel() : goTo(stepIndex - 1))}

@@ -16,6 +16,7 @@ import {
   type TemplateCategory,
 } from '@/lib/task-templates/wire'
 import { AutomationPlaces, automationHrefs } from '@/features/tasks'
+import { skillDisplayName } from '@/lib/skills/display-name'
 
 interface RecommendedPanelProps {
   projectId: string
@@ -58,7 +59,7 @@ export function RecommendedPanel({ projectId, canManageJobs, basePath, pathname 
     <div className="min-h-0 flex-1 overflow-y-auto" data-testid="recommended-panel">
       <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
       <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('recommended.filterLabel')}>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 *:shrink-0 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label={t('recommended.filterLabel')}>
           <FilterChip
             label={t('recommended.all')}
             active={filter === 'all'}
@@ -149,7 +150,7 @@ function TemplateSection({
 
 function TemplateCard({ template, href }: { template: TaskTemplateView; href: string | null }): JSX.Element {
   const t = useTranslations(tasksCopy)
-  const skill = template.skillName ? t('recommended.skill', { name: template.skillName }) : t('recommended.noSkill')
+  const skill = template.skillName ? t('recommended.skill', { name: skillDisplayName(template.skillName) }) : t('recommended.noSkill')
   const basis =
     template.grounding.guideline === 'required'
       ? t('recommended.needsGuideline')

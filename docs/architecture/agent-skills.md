@@ -263,8 +263,8 @@ are `always` (migration 0278), and so is `plan-checks` (migration 0291), the six
 ways of checking plans and how a started plan check is worked. `listen-abgleich`
 (migration 0308) is `always` too: comparing lists or files line by line, or files
 against a chosen guideline, each deviation with its place, its Key and Column
-written the same way in every run so two runs of a task can be compared. The built-in template
-„Dateien abgleichen“ on the automation area's Empfohlen tab attaches it. The eleven builtins not carried over
+written the same way in every run so two runs of a task can be compared. The built-in templates
+„Dateien abgleichen“ and „Gegen Richtlinie prüfen“ on the automation area's Empfohlen tab name it in their prompt, by its name and without a slash. The eleven builtins not carried over
 (`requirement-check`, `submission-check`, `existing-building`,
 `inspection-report-writer`, `data-table-analysis`, `lightweight-calculation`,
 `forecast-analysis`, `prediction-report-writer`, `long-form-report-writer`,

@@ -10,6 +10,9 @@ import { StepHeading } from '@/components/ui/step-form'
 import { Switch } from '@/components/ui/switch'
 import { useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { skillDisplayName } from '@/lib/skills/display-name'
+import type { TaskGrounding } from '@/lib/tasks/grounding'
 import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +21,8 @@ import type { WizardValues } from '../../lib/wizard-state'
 
 export function ReviewStep({
   values,
+  grounding,
+  skillName,
   sourceCount,
   cadence,
   effectiveCron,
@@ -28,6 +33,8 @@ export function ReviewStep({
   locale,
 }: {
   values: WizardValues
+  grounding: TaskGrounding
+  skillName: string | null
   sourceCount: number
   cadence: Cadence
   effectiveCron: string | null
@@ -38,14 +45,19 @@ export function ReviewStep({
   locale: string
 }): JSX.Element {
   const t = useTranslations(jobsCopy)
+  const tTasks = useTranslations(tasksCopy)
   const [promptOpen, setPromptOpen] = useState(false)
   const compiled = values.prompt.trim()
 
   const rhythm = scheduleSummary(t, effectiveCron, timezone, locale, { withTimezone: false })
   const dueAtText = effectiveDueAt ? formatAbsoluteTime(effectiveDueAt.toISOString(), locale) : ''
 
-  const summary =
-    cadence === 'recurring'
+  const hasBasis = grounding.documents.length > 0 || grounding.guidelines.length > 0
+  const summary = hasBasis
+    ? skillName
+      ? t('builder.reviewSentenceBasisSkill', { skill: skillDisplayName(skillName) })
+      : t('builder.reviewSentenceBasis')
+    : cadence === 'recurring'
       ? t('builder.reviewSentence', { cadence: rhythm.toLocaleLowerCase(locale) })
       : cadence === 'once'
         ? t('builder.reviewSentenceOnce', { dueAt: dueAtText })
@@ -69,14 +81,34 @@ export function ReviewStep({
       <dl className="border-border mt-4 divide-y rounded-lg border">
         <ReviewRow label={t('builder.nameLabel')} value={values.name.trim()} />
         <ReviewRow label={t('builder.scheduleSection')} value={whenValue} />
-        <ReviewRow
-          label={t('builder.sourcesSection')}
-          value={
-            sourceCount > 0
-              ? t('builder.sourcesSummary', { count: sourceCount })
-              : t('builder.sourcesAll')
-          }
-        />
+        {grounding.documents.length > 0 && (
+          <ReviewRow
+            label={tTasks('grounding.documents')}
+            value={grounding.documents.map((doc) => doc.name).join(', ')}
+            testId="wizard-review-documents"
+          />
+        )}
+        {hasBasis && (
+          <ReviewRow
+            label={tTasks('grounding.guideline')}
+            value={
+              grounding.guidelines.length > 0
+                ? grounding.guidelines.map((guideline) => guideline.label).join(', ')
+                : tTasks('grounding.noGuideline')
+            }
+            testId="wizard-review-guideline"
+          />
+        )}
+        {!hasBasis && (
+          <ReviewRow
+            label={t('builder.sourcesSection')}
+            value={
+              sourceCount > 0
+                ? t('builder.sourcesSummary', { count: sourceCount })
+                : t('builder.sourcesAll')
+            }
+          />
+        )}
       </dl>
 
       <Collapsible open={promptOpen} onOpenChange={setPromptOpen} className="mt-4">
@@ -132,11 +164,11 @@ export function ReviewStep({
   )
 }
 
-function ReviewRow({ label, value }: { label: string; value: string }): JSX.Element {
+function ReviewRow({ label, value, testId }: { label: string; value: string; testId?: string }): JSX.Element {
   return (
-    <div className="flex items-baseline justify-between gap-4 px-3 py-2.5">
+    <div className="flex items-baseline justify-between gap-4 px-3 py-2.5" data-testid={testId}>
       <dt className="text-muted-foreground shrink-0 text-xs">{label}</dt>
-      <dd className="text-foreground min-w-0 truncate text-sm font-medium">{value}</dd>
+      <dd className="text-foreground min-w-0 text-right text-sm font-medium" title={value}>{value}</dd>
     </div>
   )
 }

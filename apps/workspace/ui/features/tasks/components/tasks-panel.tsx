@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft, CalendarRange, ListChecks, MessageSquare, Plus } from 'lucide-react'
 
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
@@ -24,6 +25,7 @@ import { AutomationPlaces } from './automation-places'
 import { TaskBoardColumn } from './task-board-column'
 import { TaskPane } from './task-pane'
 import { draftFromTemplate } from '../lib/template-draft'
+import { automationHrefs } from '../lib/automation-hrefs'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
 import { seriesColorsFor } from '@/features/jobs/lib/timetable'
 import { ScheduleCard } from '@/features/jobs/components/schedule-card'
@@ -284,6 +286,10 @@ export function TasksPanel({
     setSelectedSchedule(null)
   }, [])
 
+  const openRunDetail = useCallback((run: TaskRunView) => {
+    setSelectedTask(run.id)
+  }, [])
+
   const closeTaskDetail = useCallback(() => {
     setSelectedTask(null)
   }, [])
@@ -304,8 +310,9 @@ export function TasksPanel({
   }, [])
 
   useEffect(() => {
+    if (mode === 'wizard') return
     syncStateToUrl(selectedTask, selectedSchedule, view)
-  }, [selectedTask, selectedSchedule, view])
+  }, [selectedTask, selectedSchedule, view, mode])
 
   const openCreate = useCallback(() => {
     setEditing(null)
@@ -320,11 +327,21 @@ export function TasksPanel({
     setMode('wizard')
   }, [])
 
+  const router = useRouter()
+  const hrefs = automationHrefs(projectId, basePath)
+  const fromRecommended = mode === 'wizard' && wizardDraft?.template != null
+
   const backToList = useCallback(() => {
+    clearTemplateFromUrl()
     setEditing(null)
     setWizardDraft(null)
     setMode('list')
   }, [])
+
+  const leaveWizard = useCallback(() => {
+    if (fromRecommended) router.push(hrefs.recommended)
+    else backToList()
+  }, [fromRecommended, router, hrefs.recommended, backToList])
 
   useEffect(() => {
     const templateId = readTemplateFromUrl()
@@ -339,9 +356,6 @@ export function TasksPanel({
         setMode('wizard')
       })
       .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) clearTemplateFromUrl()
-      })
     return () => {
       cancelled = true
     }
@@ -375,10 +389,17 @@ export function TasksPanel({
     [projectId, t, load],
   )
 
-  const handleSaved = useCallback(() => {
-    void load(true)
-    backToList()
-  }, [load, backToList])
+  const handleSaved = useCallback(
+    (saved: Job) => {
+      setJobs((prev) => (prev.some((job) => job.id === saved.id) ? prev.map((job) => (job.id === saved.id ? saved : job)) : [saved, ...prev]))
+      setShowRuns(false)
+      setSelectedSchedule(saved.id)
+      if (view !== 'list') setView('list')
+      void load(true)
+      backToList()
+    },
+    [load, backToList, view],
+  )
 
   const handleJobChanged = useCallback((next: Job) => {
     setJobs((prev) => prev.map((job) => (job.id === next.id ? next : job)))
@@ -466,7 +487,11 @@ export function TasksPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="tasks-panel">
-      <AutomationPlaces projectId={projectId} basePath={basePath} pathname={pathname} />
+      <AutomationPlaces
+        projectId={projectId}
+        basePath={basePath}
+        pathname={fromRecommended ? hrefs.recommended : pathname}
+      />
       <ProjectSectionActions>
         {isList ? (
           <>
@@ -504,9 +529,9 @@ export function TasksPanel({
             )}
           </>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={backToList}>
+          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={leaveWizard} data-testid="wizard-leave">
             <ArrowLeft className="size-4" aria-hidden />
-            {tJobs('backToList')}
+            {fromRecommended ? t('recommended.back') : tJobs('backToList')}
           </Button>
         )}
       </ProjectSectionActions>
@@ -580,6 +605,7 @@ export function TasksPanel({
                     onDeleted={handleJobDeleted}
                     onEdit={openEdit}
                     onRan={() => void load(true)}
+                    onOpenRun={openRunDetail}
                   />
                 ) : null}
               </div>
@@ -593,7 +619,7 @@ export function TasksPanel({
             job={editing}
             draft={wizardDraft}
             onSaved={handleSaved}
-            onCancel={backToList}
+            onCancel={leaveWizard}
           />
         </div>
       )}

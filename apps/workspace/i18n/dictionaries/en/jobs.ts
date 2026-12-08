@@ -120,7 +120,7 @@ export const jobs = {
     promptLabel: 'The request',
     promptPlaceholder:
       'Check the current project documents for open fire-safety points and list every deviation with its OIB clause.',
-    promptHint: 'This is what fires, word for word, every time.',
+    promptHint: '{productName} gets this request on every run.',
     promptRequired: 'A request is required.',
     promptTooLong: 'The request is too long (max 8000 characters).',
 
@@ -173,6 +173,8 @@ export const jobs = {
     enabledLabel: 'Active',
     enabledHint: 'A paused task never fires and cannot be run by hand.',
 
+    reviewSentenceBasis: 'On every run {productName} reads only the basis below.',
+    reviewSentenceBasisSkill: 'On every run {productName} reads only the basis below and works with {skill}.',
     reviewSentence: '{productName} researches a report {cadence} and files it in the project.',
     reviewSentenceOnce: '{productName} researches a report and files it in the project — once, on {dueAt}.',
     reviewSentenceManual:

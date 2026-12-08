@@ -179,8 +179,8 @@ function TaskBoardRow({
         data-task-id={task.id}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className={cn('text-name truncate', selected && 'font-semibold')}>{task.name}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={cn('text-name min-w-0 break-words', selected && 'font-semibold')}>{task.name}</span>
             {newer > 0 && (
               <span
                 className={cn(

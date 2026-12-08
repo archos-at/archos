@@ -122,7 +122,7 @@ export const jobs: typeof en.jobs = {
     promptLabel: 'Die Aufgabe',
     promptPlaceholder:
       'Prüfe die aktuellen Projektunterlagen auf offene Brandschutzpunkte und nenne jede Abweichung mit der OIB-Fundstelle.',
-    promptHint: 'Das ist es, was jedes Mal wortwörtlich abgefeuert wird.',
+    promptHint: 'Diesen Auftrag bekommt {productName} bei jedem Lauf.',
     promptRequired: 'Beschreiben Sie die Aufgabe.',
     promptTooLong: 'Die Beschreibung der Aufgabe ist zu lang (max. 8000 Zeichen).',
 
@@ -174,6 +174,8 @@ export const jobs: typeof en.jobs = {
     enabledLabel: 'Aktiv',
     enabledHint: 'Eine pausierte Aufgabe feuert nie und lässt sich nicht von Hand starten.',
 
+    reviewSentenceBasis: 'Bei jedem Lauf liest {productName} nur die Grundlage unten.',
+    reviewSentenceBasisSkill: 'Bei jedem Lauf liest {productName} nur die Grundlage unten und arbeitet mit {skill}.',
     reviewSentence: '{productName} recherchiert {cadence} einen Bericht und legt ihn im Projekt ab.',
     reviewSentenceOnce:
       '{productName} recherchiert einen Bericht und legt ihn im Projekt ab — einmal, am {dueAt}.',

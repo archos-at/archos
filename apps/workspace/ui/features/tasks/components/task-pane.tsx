@@ -32,6 +32,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { whenSummary } from '@/features/jobs'
 import { newerSinceRun, versionsAsOf, type NewerDocument } from '../lib/grounding-diff'
 import { RunLedger } from './run-ledger'
+import { skillDisplayName } from '@/lib/skills/display-name'
 
 interface TaskPaneProps {
   projectId: string
@@ -42,6 +43,7 @@ interface TaskPaneProps {
   onDeleted: (taskId: string) => void
   onEdit: (task: TaskView) => void
   onRan: () => void
+  onOpenRun: (run: TaskRunView) => void
 }
 
 export function TaskPane({
@@ -53,6 +55,7 @@ export function TaskPane({
   onDeleted,
   onEdit,
   onRan,
+  onOpenRun,
 }: TaskPaneProps): JSX.Element {
   const t = useTranslations(tasksCopy)
   const tj = useTranslations(jobsCopy)
@@ -134,7 +137,7 @@ export function TaskPane({
   }
 
   const meta = [
-    task.skillName ? t('recommended.skill', { name: task.skillName }) : null,
+    task.skillName ? t('recommended.skill', { name: skillDisplayName(task.skillName) }) : null,
     formatRelativeTime(task.createdAt, locale),
     whenSummary(tj, task, locale),
   ]
@@ -144,8 +147,8 @@ export function TaskPane({
   return (
     <div className="flex flex-col gap-6" data-testid="task-pane">
       <header className="flex flex-wrap items-start gap-2.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="text-page-title min-w-0 break-words">{task.name}</h2>
+        <div className="flex min-w-[min(100%,22rem)] flex-1 flex-col gap-1">
+          <h2 className="text-page-title text-balance min-w-0 break-words">{task.name}</h2>
           <span className="text-meta text-muted-foreground">{meta}</span>
         </div>
         {canManage && (
@@ -208,13 +211,15 @@ export function TaskPane({
               <div className="flex max-w-xl flex-wrap gap-1.5">
                 {task.grounding.documents.map((doc) => {
                   const moved = newer.find((entry) => entry.documentId === doc.documentId)
+                  const read = moved ? moved.readLabel : (doc.current?.versionLabel ?? null)
                   return (
                     <span
                       key={doc.documentId}
-                      className="bg-sheet text-meta inline-flex h-6 items-center gap-1 rounded-full px-2.5 shadow-press"
+                      className="bg-sheet text-meta inline-flex h-6 max-w-full items-center gap-1 rounded-full px-2.5 shadow-press"
                       data-testid="task-pane-basis-file"
                     >
-                      {doc.name}
+                      <span className="truncate">{doc.name}</span>
+                      {read && <span className="text-muted-foreground shrink-0">· {read}</span>}
                       {moved && <NewerMark moved={moved} />}
                     </span>
                   )
@@ -250,6 +255,7 @@ export function TaskPane({
           current={task.grounding}
           canRepeat={canManage && task.enabled}
           onRepeat={repeat}
+          onOpen={onOpenRun}
           onLoaded={onLedgerLoaded}
         />
         <p className="text-meta text-muted-foreground">{t('pane.runsHint')}</p>
@@ -354,7 +360,7 @@ function RerunButton({
 function NewerMark({ moved }: { moved: NewerDocument }): JSX.Element {
   const t = useTranslations(tasksCopy)
   return (
-    <span className="text-muted-foreground" data-testid="task-pane-newer-mark">
+    <span className="text-muted-foreground shrink-0" data-testid="task-pane-newer-mark">
       {moved.versionLabel ? `· ${t('runs.newerMark', { label: moved.versionLabel })}` : `· ${t('runs.newerMarkUnlabelled')}`}
     </span>
   )

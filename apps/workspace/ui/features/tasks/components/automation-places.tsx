@@ -32,7 +32,6 @@ export function AutomationPlaces({ projectId, basePath, pathname }: AutomationPl
         orientation="tabs"
         pathname={pathname}
         words
-        compactOnPhone
         data-testid="automation-places"
       />
     </ProjectSectionTabs>

@@ -18,6 +18,7 @@ import { FilterChip } from '@/features/documents'
 import {
   searchDocuments,
   searchNorms,
+  type DocumentDetail,
   type DocumentShelf,
   type PickableDocument,
 } from '../lib/grounding-sources'
@@ -31,7 +32,11 @@ interface GroundingBlockProps {
   suggestedGuidelines?: readonly GroundingGuideline[]
   minDocuments?: number
   guidelineNeed?: TemplateGuidelineNeed
+  details?: Readonly<Record<string, DocumentDetail>>
 }
+
+const detailLine = (detail: DocumentDetail | undefined): string =>
+  [detail?.folder, detail?.version].filter(Boolean).join(' · ')
 
 const guidelineKey = (guideline: GroundingGuideline): string => `${guideline.kind}:${guideline.id}`
 
@@ -42,8 +47,11 @@ export function GroundingBlock({
   suggestedGuidelines = [],
   minDocuments = 0,
   guidelineNeed = 'optional',
+  details: knownDetails = {},
 }: GroundingBlockProps): JSX.Element {
   const t = useTranslations(tasksCopy)
+  const [picked, setPicked] = useState<Record<string, DocumentDetail>>({})
+  const details = { ...knownDetails, ...picked }
   const chosen = new Set(value.guidelines.map(guidelineKey))
   const offered = useMemo(() => {
     const seen = new Set<string>()
@@ -66,7 +74,6 @@ export function GroundingBlock({
         : [...value.guidelines, guideline],
     })
   }
-  const short = minDocuments > 0 && value.documents.length < minDocuments
 
   return (
     <fieldset className="bg-desk flex flex-col gap-4 rounded-lg p-4" data-testid="grounding-block">
@@ -82,17 +89,26 @@ export function GroundingBlock({
         <span className="text-meta text-foreground font-medium">{t('grounding.documents')}</span>
         <div className="bg-sheet rounded-lg shadow-press">
           {value.documents.length === 0 ? (
-            <p className="text-meta text-muted-foreground px-3 py-2.5">{t('grounding.noDocuments')}</p>
+            <p className="text-meta text-muted-foreground px-3 py-2.5" data-testid="grounding-empty">
+              {minDocuments > 0 ? t('grounding.needsDocuments', { count: minDocuments }) : t('grounding.noDocuments')}
+            </p>
           ) : (
             <ul>
               {value.documents.map((doc) => (
                 <li
                   key={doc.documentId}
-                  className="border-hairline flex h-10 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
+                  className="border-hairline flex h-12 items-center gap-2.5 border-b px-3 text-sm last:border-b-0"
                   data-testid="grounding-document"
                 >
                   <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">{doc.name}</span>
+                    {detailLine(details[doc.documentId]) && (
+                      <span className="text-meta text-muted-foreground truncate" data-testid="grounding-document-detail">
+                        {detailLine(details[doc.documentId])}
+                      </span>
+                    )}
+                  </span>
                   <Button
                     data-testid="grounding-document-remove"
                     type="button"
@@ -112,7 +128,10 @@ export function GroundingBlock({
             <DocumentPicker
               projectId={projectId}
               chosen={value.documents}
-              onApply={(documents) => onChange({ ...value, documents })}
+              onApply={(documents, found) => {
+                setPicked((prev) => ({ ...prev, ...found }))
+                onChange({ ...value, documents })
+              }}
               trigger={
                 <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" data-testid="grounding-add">
                   <Plus className="size-3.5" aria-hidden />
@@ -122,9 +141,6 @@ export function GroundingBlock({
             />
           </div>
         </div>
-        {short && (
-          <p className="text-meta text-muted-foreground">{t('grounding.needsDocuments', { count: minDocuments })}</p>
-        )}
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -185,7 +201,7 @@ function useDebounced<T>(value: T, ms: number): T {
 interface DocumentPickerProps {
   projectId: string
   chosen: readonly GroundingDocument[]
-  onApply: (documents: GroundingDocument[]) => void
+  onApply: (documents: GroundingDocument[], details: Record<string, DocumentDetail>) => void
   trigger: JSX.Element
   single?: boolean
   initialShelf?: DocumentShelf
@@ -208,6 +224,7 @@ function DocumentPicker({
   const [rows, setRows] = useState<PickableDocument[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<Map<string, GroundingDocument>>(new Map())
+  const [found, setFound] = useState<Record<string, DocumentDetail>>({})
 
   useEffect(() => {
     if (open) setPicked(new Map(chosen.map((doc) => [doc.documentId, doc])))
@@ -234,12 +251,18 @@ function DocumentPicker({
       else next.set(doc.id, { documentId: doc.id, name: doc.name })
       return next
     })
+    setFound((prev) => ({ ...prev, [doc.id]: { folder: doc.folder, version: doc.version } }))
   }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="start" className="flex w-[min(25rem,calc(100vw-2rem))] flex-col p-0" data-testid="grounding-picker">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        className="flex w-[min(25rem,calc(100vw-2rem))] flex-col p-0"
+        data-testid="grounding-picker"
+      >
         <div className="flex flex-col gap-2.5 px-4 pb-2.5 pt-3.5">
           <span className="text-name">{single ? t('grounding.guidelinePickerTitle') : t('grounding.pickerTitle')}</span>
           <SearchField value={q} onChange={setQ} placeholder={t('grounding.pickerSearch')} label={t('grounding.pickerSearch')} size="sm" />
@@ -248,7 +271,7 @@ function DocumentPicker({
             <FilterChip label={t('grounding.pickerOffice')} active={shelf === 'office'} onClick={() => setShelf('office')} data-testid="grounding-shelf-office" />
           </div>
         </div>
-        <div className="max-h-72 overflow-y-auto px-1.5">
+        <div className="h-72 overflow-y-auto px-1.5" data-testid="grounding-picker-list">
           {failed ? (
             <p className="text-meta text-muted-foreground px-3 py-3">{t('grounding.pickerError')}</p>
           ) : rows === null ? (
@@ -261,14 +284,16 @@ function DocumentPicker({
                 const on = picked.has(doc.id)
                 return (
                   <li key={doc.id}>
-                    <label className="border-hairline hover:bg-hover flex h-10 cursor-pointer items-center gap-2.5 rounded-sm border-b px-2.5 text-sm last:border-b-0">
+                    <label className="border-hairline hover:bg-hover flex h-12 cursor-pointer items-center gap-2.5 rounded-sm border-b px-2.5 text-sm last:border-b-0">
                       <Checkbox checked={on} onCheckedChange={() => toggle(doc)} aria-label={doc.name} />
-                      <span className="min-w-0 flex-1 truncate">{doc.name}</span>
-                      {doc.updatedAt && (
-                        <span className="text-meta text-muted-foreground shrink-0 tabular-nums">
-                          {formatDate(doc.updatedAt, locale)}
-                        </span>
-                      )}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">{doc.name}</span>
+                        {doc.folder && <span className="text-meta text-muted-foreground truncate">{doc.folder}</span>}
+                      </span>
+                      <span className="text-meta text-muted-foreground flex shrink-0 flex-col items-end tabular-nums">
+                        {doc.version && <span>{doc.version}</span>}
+                        {doc.updatedAt && <span>{formatDate(doc.updatedAt, locale)}</span>}
+                      </span>
                     </label>
                   </li>
                 )
@@ -282,7 +307,7 @@ function DocumentPicker({
             type="button"
             size="sm"
             onClick={() => {
-              onApply([...picked.values()])
+              onApply([...picked.values()], found)
               setOpen(false)
             }}
             data-testid="grounding-apply"
@@ -322,9 +347,13 @@ function NormPicker({ onPick }: { onPick: (guideline: GroundingGuideline) => voi
           {t('grounding.guideline')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-[min(25rem,calc(100vw-2rem))] flex-col gap-2 p-3">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        className="flex w-[min(25rem,calc(100vw-2rem))] flex-col gap-2 p-3"
+      >
         <SearchField value={q} onChange={setQ} placeholder={t('grounding.guideline')} label={t('grounding.guideline')} size="sm" />
-        <ul className="max-h-64 overflow-y-auto">
+        <ul className="h-64 overflow-y-auto">
           {rows === null ? (
             <li className="text-muted-foreground flex items-center px-2 py-2"><Spinner size="sm" aria-hidden /></li>
           ) : rows.length === 0 ? (
