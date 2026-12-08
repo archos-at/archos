@@ -126,3 +126,19 @@ def test_all_runs_what_be_test_and_the_harness_list_cover(verify_plan) -> None:
     fast = backend.split("  be:verify:fast:\n", 1)[1].split("\n\n", 1)[0]
     assert "- task: be:test\n" in fast
     assert "be:test:harness" not in verify_plan.full_plan("x").tasks
+
+
+def test_python_and_ui_runners_in_parallel_share_the_cores(verify_plan) -> None:
+    both = ("be:verify:fast", "workspace:lint", "workspace:test:related")
+    assert verify_plan.worker_env(both, 4, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "2"
+    assert verify_plan.worker_env(both, 1, {})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "1"
+    assert "PYTEST_XDIST_AUTO_NUM_WORKERS" not in verify_plan.worker_env(("be:verify:fast",), 4, {})
+    assert (
+        verify_plan.worker_env(both, 4, {"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})["PYTEST_XDIST_AUTO_NUM_WORKERS"] == "3"
+    )
+
+
+def test_every_runner_it_shares_cores_between_is_a_task_it_plans(verify_plan) -> None:
+    planned = {task for tasks in verify_plan.TIER_TASKS.values() for task in tasks}
+    planned |= {"be:verify:affected", "be:test:harness", "workspace:test", "workspace:test:related"}
+    assert verify_plan.PYTHON_RUNNERS | verify_plan.UI_RUNNERS <= planned
