@@ -403,10 +403,10 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
       INSERT INTO inbound_mail_addresses (organization_id, project_id, token, created_by)
       VALUES (${ORG}, ${projectId}::uuid, ${(STAMP + 'along').replace(/[^a-z2-7]/g, 'a').padEnd(12, 'q').slice(-12)}, ${USER}) RETURNING id`)
     const { id: mailId } = await one<{ id: string }>(sql`
-      INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
+      INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
         raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject, sender_trust, sender_class, sender_reason,
         signer_domain, participants, participant_domains, sent_at, expires_at)
-      VALUES (${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${'d'.repeat(64)}, 100, 'org-test-bucket',
+      VALUES (${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${'d'.repeat(64)}, 100,
         'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber', 'Stellplatznachweis', 'stellplatznachweis', 'external_verified', 'external',
         'dkim_pass', 'ma37.wien.gv.at', '[]'::jsonb, '{ma37.wien.gv.at}', now(), now() + interval '30 days') RETURNING id`)
     const { id: partId } = await one<{ id: string }>(sql`

@@ -1011,12 +1011,16 @@ Nine tables, one job each:
 - **People are WorkOS user ids**: every person column has a CHECK
   `~ '^user_[0-9A-Z]{26}$'`, so no `system:*` actor ever decides, files,
   creates a thread or follows.
-- **Every key is a row's own**, under the project prefix and a reserved
-  segment (`lib/s3.ts` `RESERVED_DERIVED_SEGMENTS` holds `_inbound-mail` and
-  `_mail-originals`): `org/<org>/project/<project>/_inbound-mail/<mailId>/{raw.eml,read.json,<position>}`
-  and `…/_mail-originals/<entryId>.eml`, each held to that exact shape by a
-  CHECK. Erasure is by these keys; the purger reads the buckets from
-  `inbound_mails.staging_bucket` and `mail_thread_entries.original_bucket`.
+- **Every file is a row's own** (migration `0309`): the raw message, the
+  read, each staged attachment and a filed message's original are files of
+  the file service (`apps/files`) in the project's home (`project.<id>`),
+  each under a new UUID named on its row (`raw_file_id`, `read_file_id`,
+  `inbound_mail_parts.file_id`, `mail_thread_entries.original_file_id`).
+  Erasure is by these ids. The key and bucket columns of before the switch
+  (`staging_bucket`, `raw_storage_key`, `read_storage_key`, `storage_key`,
+  `original_bucket`, `original_storage_key`) stay, nullable and no longer
+  written, until the switch's copy job has stored their objects in the
+  service.
 - **Legal hold.** `BEFORE DELETE` triggers on `inbound_mails`,
   `mail_thread_entries` and `mail_thread_entry_attachments`
   (`grid_refuse_held_project_row_delete`) refuse with SQLSTATE `GLH01` when
@@ -1053,8 +1057,8 @@ answers by reading the winner. Index `(project_id, created_at)`.
 | `delivery_key` | `text` | 64 hex; required from `received` on; unique per address (`uniq_inbound_mails_address_delivery`) | A hash of the authored headers, the DKIM signature values and the body (`deliveryKey`, `mime.ts`), so a relay's prepended lines do not make a redelivery new and a stripped signature never shadows the signed copy; an unreadable header block hashes its own mail id, never a duplicate |
 | `envelope_from` | `text` | ≤ 320 | The SMTP MAIL FROM; `''` is a bounce's null sender |
 | `raw_size_bytes` | `bigint` | 0..27262976; required from `received` on | |
-| `staging_bucket` | `text` | NOT NULL | Recorded before the first object is written (ADR-0043) |
-| `raw_storage_key`, `read_storage_key` | `text` | exact shape (`inbound_mails_staging_keys_shape`); the raw key required while `received` | |
+| `raw_file_id`, `read_file_id` | `uuid` | the raw file required while `received` (`inbound_mails_raw_while_received`, which a key of before the switch also satisfies); both NULL once `settled` or `dropped` unless an erasure is deferred or the original's move is pending | The file of the file service holding the raw message, and the one holding its read. Recorded before the first byte is sent |
+| `staging_bucket`, `raw_storage_key`, `read_storage_key` | `text` | nullable since `0309` | Where a mail of before the switch is staged; no longer written |
 | `raw_scan_status` | `text` | `pending`/`clean`/`infected`/`failed`, default `pending` | The whole raw message, scanned before the mail is shown |
 | `raw_scan_engine`, `raw_scan_signature`, `raw_scanned_at`, `raw_scan_attempts` | | the signature only when `infected`; `raw_scanned_at` set exactly when not `pending`; attempts 0..100 | |
 | `message_id`, `in_reply_to text[]` (≤ 5), `reference_ids text[]` (≤ 50), `thread_index_guid`, `base_subject` (≤ 500) | | `inbound_mails_identifiers_bounded` | Thread identity, normalized; kept after the mail settles |
@@ -1133,11 +1137,12 @@ Indexes: `inbound_mails_waiting_idx` (org, project, received_at; waiting),
 |---|---|---|---|
 | `id`, `organization_id`, `project_id` | | | |
 | `mail_id` | `uuid` | FK `(mail_id, project_id, organization_id)` → `inbound_mails` CASCADE | |
-| `position` | `integer` | ≥ 0, unique per mail | An attachment is staged at `<mail>/<position>` |
+| `position` | `integer` | ≥ 0, unique per mail | |
 | `kind` | `text` | `message`/`attachment` | |
 | `filename` | `text` | 1..500 or NULL; only while the bytes are there (`inbound_mail_parts_name_with_bytes`); never on the message | |
 | `content_type`, `size_bytes` (0..27262976), `sha256` (64 hex) | | NOT NULL | The message's `sha256` is its own text's, for `already_filed` |
-| `storage_key` | `text` | exact shape; none on the message; required on an attachment while `waiting`/`filing` (`…_bytes_while_open`); NULL once `filed` unless erasure is deferred | |
+| `file_id` | `uuid` | none on the message; required on an attachment while `waiting`/`filing` (`…_bytes_while_open`, which a key of before the switch also satisfies); NULL once `filed` unless erasure is deferred | The staged attachment, a file of the file service |
+| `storage_key` | `text` | nullable | Where an attachment of before the switch is staged; no longer written |
 | `state` | `text` | `waiting`/`filing`/`filed`/`dismissed`/`expired` | |
 | `scan_status` | `text` | `pending`/`clean`/`infected`/`failed`/`not_applicable`; `not_applicable` exactly for the message (`…_scan_applies`) | The text is covered by the raw message's scan |
 | `scan_engine`, `scan_signature`, `scanned_at`, `scan_attempts` | | signature only when infected; `scanned_at` exactly when scanned; attempts 0..100 | |
@@ -1284,7 +1289,7 @@ Indexes: `uniq_mail_threads_document`, `mail_threads_thread_index_idx`,
 | `filed_by` | `text` | person-shaped | |
 | `filed_via` | `text` | `app`/`agent`/`agent_proposal`/`follow`/`archive_import`; `archive_import` exactly for `archive` | |
 | `filed_at`, `created_at` | | | |
-| `original_bucket`, `original_storage_key`, `original_sha256`, `original_bytes`, `original_scan_status` | | all five set or all NULL; none on `archive`; exact key `_mail-originals/<id>.eml`; 64-hex sha; 0..27262976 bytes; scan `pending`/`clean`/`infected`/`failed` | The original `.eml`: evidence, never a document |
+| `original_file_id`, `original_sha256`, `original_bytes`, `original_scan_status` | | all four set or all NULL (`original_bucket` and `original_storage_key` of before the switch stand in for the file id until the copy job); none on `archive`; 64-hex sha; 0..27262976 bytes; scan `pending`/`clean`/`infected`/`failed` | The original `.eml`: evidence, never a document |
 | `original_scanned_at` | `timestamptz` | only with a decided scan | |
 
 Indexes: `mail_thread_entries_message_id_idx` (project, message_id),

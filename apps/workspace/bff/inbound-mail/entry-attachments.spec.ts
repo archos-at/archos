@@ -33,7 +33,7 @@ describe('what the Verlauf says of an attachment its text was filed before (revi
     vi.mocked(findMailParts).mockResolvedValueOnce([
       textPart({ state: 'filed' }),
       filePart({ id: 'a', position: 1, state: 'dismissed', endedAt: daysAgo(8) }),
-      filePart({ id: 'b', position: 2, state: 'expired', endedAt: daysAgo(1), storageKey: null }),
+      filePart({ id: 'b', position: 2, state: 'expired', endedAt: daysAgo(1), fileId: null }),
     ])
     await decideEndedAttachments(PROJECT_ID, [MAIL_ID], NOW)
     expect(decidePendingAttachment).toHaveBeenCalledWith('entry-1', 1, { disposition: 'not_filed', reason: 'dismissed' })

@@ -216,7 +216,7 @@ async function tellOutcome(run: FilingRun, work: FilingWork): Promise<void> {
 }
 
 async function finishInterruptedMove(run: FilingRun, mail: InboundMailRow): Promise<void> {
-  if (!mail.originalMovePendingAt || !mail.rawStorageKey) return
+  if (!mail.originalMovePendingAt || !mail.rawFileId) return
   const entry = await findEntryOfMail(run.projectId, mail.id)
   if (entry) await finishOriginalMove(mail, entry)
 }
@@ -267,8 +267,8 @@ async function fileAttachment(
     await returnPartToWaiting(part.id, decision.id, failure, scan)
     return null
   }
-  if (!part.storageKey) return fail('unavailable')
-  const bytes = await readStagedObjectIfHeld(mail.stagingBucket, part.storageKey)
+  if (!part.fileId) return fail('unavailable')
+  const bytes = await readStagedObjectIfHeld(mail.organizationId, part.fileId)
   if (!bytes) return fail('unavailable')
   if (!part.scannedAt || Date.now() - new Date(part.scannedAt).getTime() > RESCAN_AFTER_MS) {
     const scan = await scanForStorage(bytes)
@@ -322,9 +322,9 @@ async function fileAttachment(
   }
   if (
     !(await held(run)) &&
-    (await eraseStagedObjects(mail.stagingBucket, [part.storageKey])).length === 0
+    (await eraseStagedObjects(mail.organizationId, [part.fileId])).length === 0
   ) {
-    await forgetFiledBytes(part.id, part.storageKey)
+    await forgetFiledBytes(part.id, part.fileId)
   }
   return { documentId, versionId }
 }
@@ -341,11 +341,11 @@ async function fileText(
   if (!found) return 'done'
   const fresh = ownWork(run, found)
   const { mail } = fresh
-  if (!mail.readStorageKey) {
+  if (!mail.readFileId) {
     await returnPartToWaiting(part.id, decision.id, 'unreadable')
     return 'done'
   }
-  const read = await readStagedObjectIfHeld(mail.stagingBucket, mail.readStorageKey)
+  const read = await readStagedObjectIfHeld(mail.organizationId, mail.readFileId)
   if (!read) {
     await returnPartToWaiting(part.id, decision.id, 'unreadable')
     return 'done'
@@ -396,7 +396,7 @@ async function fileText(
     await returnPartToWaiting(part.id, decision.id, outcome.failure)
     return 'done'
   }
-  await finishOriginalMove(mail, { id: outcome.entryId, originalStorageKey: null })
+  await finishOriginalMove(mail, { id: outcome.entryId, originalFileId: null })
   await extendFiledThreadFollows(run, outcome.threadId)
   if (run.follows(decision)) await followFiledThread(run, outcome.threadId)
   return 'done'
@@ -500,11 +500,11 @@ async function settleIfFiled(run: FilingRun, mailId: string): Promise<void> {
   const [work] = await findFilingWork(run.projectId, [mailId])
   if (!work || work.parts.some((part) => part.state !== 'filed')) return
   const { mail } = work
-  const keys = [mail.readStorageKey, mail.originalMovePendingAt ? null : mail.rawStorageKey].filter(
-    (key): key is string => key !== null
+  const staged = [mail.readFileId, mail.originalMovePendingAt ? null : mail.rawFileId].filter(
+    (id): id is string => id !== null
   )
   const deferred =
-    (await held(run)) || (await eraseStagedObjects(mail.stagingBucket, keys)).length > 0
+    (await held(run)) || (await eraseStagedObjects(mail.organizationId, staged)).length > 0
   if (!(await settleFiledMail(mail, deferred))) return
   await settleProjectNotices(run.session.organizationId, run.projectId)
 }

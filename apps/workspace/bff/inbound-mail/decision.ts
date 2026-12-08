@@ -167,7 +167,7 @@ function planMessage(
   acknowledgedRisk: ReadonlySet<string>,
   context: DecisionContext,
 ): { row: NewInboundMailDecisionRow; writeFolder: string | null } {
-  if (!mail.readStorageKey || part.riskFlags.includes('unreadable')) {
+  if (!mail.readFileId || part.riskFlags.includes('unreadable')) {
     throw refusal('unreadable', 'The text of this mail could not be read; download its original instead', { partId: part.id })
   }
   if (mail.rawScanStatus !== 'clean') {
