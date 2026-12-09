@@ -5,11 +5,11 @@ const MAX_PART_CHARS: usize = 1600;
 
 #[derive(Debug)]
 pub(super) struct Fragment {
-    pub label: String,
-    pub title: String,
-    pub rows: Vec<Vec<String>>,
-    pub page: u32,
-    pub continuation: bool,
+    pub(super) label: String,
+    pub(super) title: String,
+    pub(super) rows: Vec<Vec<String>>,
+    pub(super) page: u32,
+    pub(super) continuation: bool,
 }
 
 #[derive(Debug)]

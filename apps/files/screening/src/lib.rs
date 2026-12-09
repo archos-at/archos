@@ -62,11 +62,11 @@ const KINDS: [Found; 6] = [Found::Iban, Found::AtSvnr, Found::CreditCard, Found:
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Span {
-    pub kind: Found,
-    pub start: usize,
-    pub end: usize,
-    pub term: Option<usize>,
-    pub sample: Option<String>,
+    kind: Found,
+    start: usize,
+    end: usize,
+    term: Option<usize>,
+    sample: Option<String>,
 }
 
 #[derive(Debug)]
@@ -103,17 +103,17 @@ pub struct Rules {
 #[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Finding {
-    pub kind: Found,
-    pub term: Option<String>,
-    pub count: u32,
-    pub sample: Option<String>,
+    kind: Found,
+    term: Option<String>,
+    count: u32,
+    sample: Option<String>,
 }
 
 #[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Masked {
-    pub text: String,
-    pub findings: Vec<Finding>,
+    text: String,
+    findings: Vec<Finding>,
 }
 
 fn spaced(term: &str) -> String {

@@ -76,7 +76,7 @@ fn matches(folded: &Folded, text: &[char], words: &[Vec<char>]) -> Vec<(usize, u
     found
 }
 
-pub fn spans(text: &[char], patterns: &[Vec<Vec<char>>]) -> Vec<Span> {
+pub(crate) fn spans(text: &[char], patterns: &[Vec<Vec<char>>]) -> Vec<Span> {
     let folded = fold_mapped(text);
     let mut spans = Vec::new();
     for (term, words) in patterns.iter().enumerate() {

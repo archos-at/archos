@@ -121,7 +121,7 @@ fn found(patterns: &Patterns, text: &str) -> Vec<(&'static str, String)> {
     hits.into_iter().map(|(_, kind, key)| (kind, key)).collect()
 }
 
-pub fn references<'a>(texts: impl IntoIterator<Item = &'a str>, own_type: Option<&str>) -> Vec<String> {
+pub(crate) fn references<'a>(texts: impl IntoIterator<Item = &'a str>, own_type: Option<&str>) -> Vec<String> {
     let Some(patterns) = PATTERNS.as_ref() else { return Vec::new() };
     let mut seen: Vec<(&'static str, String)> = Vec::new();
     for text in texts {

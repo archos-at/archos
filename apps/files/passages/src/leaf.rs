@@ -13,30 +13,30 @@ static CAPTION: Lazy<Regex> = lazy_regex!(r"^Tabelle\s+(?P<id>[0-9]+[a-z]?)\s*:\
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Line<'a> {
-    pub page: u32,
-    pub text: &'a str,
-    pub size: Option<u32>,
-    pub bold: bool,
+    pub(super) page: u32,
+    pub(super) text: &'a str,
+    pub(super) size: Option<u32>,
+    pub(super) bold: bool,
 }
 
 #[derive(Debug)]
 pub(super) struct LooseTable<'a> {
-    pub page: u32,
-    pub index: u32,
-    pub table: &'a Table,
+    pub(super) page: u32,
+    pub(super) index: u32,
+    pub(super) table: &'a Table,
 }
 
 #[derive(Debug)]
 pub(super) struct Leaf<'a> {
-    pub number: u32,
-    pub text: String,
-    pub lines: Vec<Line<'a>>,
-    pub captioned: Vec<Fragment>,
-    pub loose: Vec<LooseTable<'a>>,
+    pub(super) number: u32,
+    pub(super) text: String,
+    pub(super) lines: Vec<Line<'a>>,
+    pub(super) captioned: Vec<Fragment>,
+    pub(super) loose: Vec<LooseTable<'a>>,
 }
 
 impl Leaf<'_> {
-    pub fn is_written(&self) -> bool {
+    pub(super) fn is_written(&self) -> bool {
         !self.lines.is_empty() || !self.captioned.is_empty()
     }
 }

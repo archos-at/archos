@@ -20,16 +20,16 @@ const NARROW: u64 = 0xFFFF_FFFF;
 const FEW: u64 = 0xFFFF;
 const PIECES_AHEAD: usize = 4;
 
-pub const LARGEST_ENTRY: u64 = NARROW - 1;
+pub(crate) const LARGEST_ENTRY: u64 = NARROW - 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Entry {
-    pub path: String,
-    pub key: String,
+pub(crate) struct Entry {
+    pub(crate) path: String,
+    pub(crate) key: String,
 }
 
 #[derive(Debug, Default)]
-pub struct Zipper {
+pub(crate) struct Zipper {
     written: u64,
     central: BytesMut,
     entries: u64,
@@ -45,7 +45,7 @@ struct Open {
 }
 
 impl Zipper {
-    pub fn begin(&mut self, path: &str) -> Bytes {
+    pub(crate) fn begin(&mut self, path: &str) -> Bytes {
         let mut header = BytesMut::with_capacity(30 + path.len());
         header.put_u32_le(LOCAL);
         header.put_u16_le(PLAIN);
@@ -61,7 +61,7 @@ impl Zipper {
         self.wrote(header.freeze())
     }
 
-    pub fn data(&mut self, piece: Bytes) -> Bytes {
+    pub(crate) fn data(&mut self, piece: Bytes) -> Bytes {
         if let Some(open) = self.open.as_mut() {
             open.crc.update(&piece);
             open.size += piece.len() as u64;
@@ -69,7 +69,7 @@ impl Zipper {
         self.wrote(piece)
     }
 
-    pub fn end(&mut self) -> Bytes {
+    pub(crate) fn end(&mut self) -> Bytes {
         let Some(open) = self.open.take() else { return Bytes::new() };
         let crc = open.crc.finalize();
         let size = open.size.min(NARROW) as u32;
@@ -104,7 +104,7 @@ impl Zipper {
         self.wrote(descriptor.freeze())
     }
 
-    pub fn finish(mut self) -> Bytes {
+    pub(crate) fn finish(mut self) -> Bytes {
         let (at, size) = (self.written, self.central.len() as u64);
         let mut tail = std::mem::take(&mut self.central);
         let wide = self.entries >= FEW || at >= NARROW || size >= NARROW;
@@ -140,7 +140,7 @@ impl Zipper {
     }
 }
 
-pub fn packed(store: Store, directories: Vec<String>, entries: Vec<Entry>) -> impl Stream<Item = Result<Bytes, io::Error>> + Send + 'static {
+pub(crate) fn packed(store: Store, directories: Vec<String>, entries: Vec<Entry>) -> impl Stream<Item = Result<Bytes, io::Error>> + Send + 'static {
     let (mut out, packed) = mpsc::channel::<Result<Bytes, io::Error>>(PIECES_AHEAD);
     tokio::spawn(async move {
         let mut zipper = Zipper::default();
