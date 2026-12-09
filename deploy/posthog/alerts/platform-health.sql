@@ -347,7 +347,7 @@ SELECT
 FROM s WHERE metric = 'files_queue_oldest_seconds'
 UNION ALL
 SELECT
-    concat('File service stopped asking an outside dependency for 15 min (breaker open in half the samples): ', arrayStringConcat(groupArrayIf(attrs['k8s_pod_name'], spans15 AND up15 > 0 AND up15 * 2 >= seen15), ', ')),
+    concat('File service stopped asking an outside dependency for 15 min (breaker open in half the samples): ', arrayStringConcat(arrayDistinct(groupArrayIf(attrs['dependency'], spans15 AND up15 > 0 AND up15 * 2 >= seen15)), ', ')),
     toFloat(countIf(spans15 AND up15 > 0 AND up15 * 2 >= seen15))
 FROM s WHERE metric = 'files_breakers_open'
 )

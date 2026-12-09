@@ -63,9 +63,12 @@ impl Breakers {
         dependencies.into_iter().find(|dependency| open.get(*dependency).is_some_and(|known| known.until > now)).map(|dependency| dependency.waiting)
     }
 
-    pub fn open_now(&self) -> usize {
+    pub fn open_now(&self) -> HashMap<Waiting, usize> {
         let now = Instant::now();
-        self.open().values().filter(|known| known.until > now).count()
+        self.open().iter().filter(|(_, known)| known.until > now).fold(HashMap::new(), |mut open, (dependency, _)| {
+            *open.entry(dependency.waiting).or_default() += 1;
+            open
+        })
     }
 
     fn open(&self) -> MutexGuard<'_, HashMap<Dependency, Open>> {
@@ -142,6 +145,18 @@ mod tests {
         breakers.tripped(own.clone());
         assert_eq!(breakers.first_open([&platform(Waiting::ProviderBusy)]), None);
         assert_eq!(breakers.first_open([&own]), Some(Waiting::ProviderBusy));
+        Ok(())
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_open_breakers_are_counted_by_what_they_wait_for_and_a_closed_one_not_at_all() -> Result<(), crate::domain::BadName> {
+        let breakers = Breakers::default();
+        breakers.tripped(platform(Waiting::ProviderBusy));
+        breakers.tripped(Dependency { waiting: Waiting::ProviderBusy, own_key: Some(Org::parse("org_own")?) });
+        breakers.tripped(platform(Waiting::StoreUnreachable));
+        assert_eq!(breakers.open_now(), HashMap::from([(Waiting::ProviderBusy, 2), (Waiting::StoreUnreachable, 1)]));
+        tokio::time::sleep(FIRST_PAUSE).await;
+        assert!(breakers.open_now().is_empty(), "a breaker whose pause ended is closed until its probe trips it again");
         Ok(())
     }
 }
