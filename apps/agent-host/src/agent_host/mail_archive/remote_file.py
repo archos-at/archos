@@ -18,6 +18,9 @@ FETCH_TIMEOUT_SECONDS = 60.0
 class RemoteFileError(OSError): ...
 
 
+class MissingPartError(RemoteFileError): ...
+
+
 @dataclass(frozen=True)
 class ArchiveParts:
     organization_id: str
@@ -104,12 +107,15 @@ class RangeFile(io.RawIOBase):
                 file_service.file_range(office, part, lo, hi, timeout=FETCH_TIMEOUT_SECONDS)
                 for part, lo, hi in self._archive.pieces(first, last)
             )
+        except file_service.FileServiceRefusedError as error:
+            missing = MissingPartError if error.no_such_file else RemoteFileError
+            raise self._failed(missing(f"range {first}-{last}: {error}")) from error
         except file_service.FileServiceError as error:
-            raise self._failed(f"range {first}-{last}: {error}") from error
+            raise self._failed(RemoteFileError(f"range {first}-{last}: {error}")) from error
 
-    def _failed(self, detail: str) -> RemoteFileError:
-        self.last_error = RemoteFileError(detail)
-        return self.last_error
+    def _failed(self, error: RemoteFileError) -> RemoteFileError:
+        self.last_error = error
+        return error
 
 
 def _block_starts(start: int, end: int) -> range:

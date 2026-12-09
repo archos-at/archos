@@ -10,6 +10,7 @@ from agent_testing.file_service import stand_in_file_service
 
 from agent_host.mail_archive import remote_file
 from agent_host.mail_archive.remote_file import ArchiveParts
+from agent_host.mail_archive.remote_file import MissingPartError
 from agent_host.mail_archive.remote_file import RangeFile
 from agent_host.mail_archive.remote_file import RemoteFileError
 
@@ -150,12 +151,25 @@ def test_the_parts_of_one_office_give_another_office_no_byte(service):
     assert [asked.headers["x-organization-id"] for asked in service.asked] == ["org_other"]
 
 
+def test_a_part_the_service_no_longer_holds_is_missing_not_a_passing_failure(service):
+    archive = stored(service)
+    gone = (archive.parts[0], str(uuid.uuid4()), archive.parts[2])
+    file = RangeFile(ArchiveParts(OFFICE, gone, PART_SIZE, archive.size))
+
+    assert file.read(10) == BLOB[:10]
+    file.seek(PART_SIZE)
+    with pytest.raises(MissingPartError):
+        file.read(10)
+    assert isinstance(file.last_error, MissingPartError)
+
+
 def test_a_service_that_is_down_is_an_error_the_reader_can_see(service):
     file = RangeFile(stored(service))
     service.down = True
 
-    with pytest.raises(RemoteFileError):
+    with pytest.raises(RemoteFileError) as raised:
         file.read(10)
+    assert not isinstance(raised.value, MissingPartError)
     assert isinstance(file.last_error, RemoteFileError)
     file.clear_error()
     assert file.last_error is None

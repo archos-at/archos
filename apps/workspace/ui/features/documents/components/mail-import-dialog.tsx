@@ -210,6 +210,7 @@ export function MailImportDialogView({
             projectId={projectId}
             state={state}
             onResume={(row) => choose(row)}
+            onReimport={() => choose(null)}
             onCancel={setCancelTarget}
             t={t}
             locale={locale}
@@ -245,6 +246,7 @@ function ImportList({
   projectId,
   state,
   onResume,
+  onReimport,
   onCancel,
   t,
   locale,
@@ -252,6 +254,7 @@ function ImportList({
   projectId: string
   state: UseMailImports
   onResume: (row: MailImportView) => void
+  onReimport: () => void
   onCancel: (row: MailImportView) => void
   t: Translate
   locale: string
@@ -273,7 +276,9 @@ function ImportList({
           projectId={projectId}
           row={row}
           sendingThis={state.sending?.importId === row.id}
+          sending={state.sending !== null}
           onResume={() => onResume(row)}
+          onReimport={onReimport}
           onCancel={() => onCancel(row)}
           t={t}
           locale={locale}
@@ -287,7 +292,9 @@ function ImportRow({
   projectId,
   row,
   sendingThis,
+  sending,
   onResume,
+  onReimport,
   onCancel,
   t,
   locale,
@@ -295,12 +302,15 @@ function ImportRow({
   projectId: string
   row: MailImportView
   sendingThis: boolean
+  sending: boolean
   onResume: () => void
+  onReimport: () => void
   onCancel: () => void
   t: Translate
   locale: string
 }): JSX.Element {
   const resumable = row.status === 'uploading' && row.ownedByViewer && !sendingThis
+  const reimportable = row.errorCode === 'archive_missing' && row.ownedByViewer && !sending
   const total = row.totalItems
   return (
     <Item as="li" className="flex-wrap items-start sm:flex-nowrap sm:items-center" data-testid="mail-import-row" data-status={row.status}>
@@ -366,6 +376,17 @@ function ImportRow({
             data-testid="mail-import-resume"
           >
             {t('mailImport.resume')}
+          </Button>
+        )}
+        {reimportable && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onReimport}
+            aria-label={t('mailImport.reimportNamed', { name: row.filename })}
+            data-testid="mail-import-reimport"
+          >
+            {t('mailImport.reimport')}
           </Button>
         )}
         {row.cancellable && (
