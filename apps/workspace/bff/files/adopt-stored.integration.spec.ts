@@ -22,6 +22,7 @@ const service = vi.hoisted(() => ({
   stored: new Map<string, { home: string; contentType: string; bucket: string | null; key: string }>(),
   forgotten: [] as string[],
   declared: [] as string[],
+  declaring: [] as unknown[],
 }))
 
 vi.mock('@/lib/files/client', async (importOriginal) => {
@@ -46,8 +47,9 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
 })
 
 vi.mock('@/lib/documents/declare-changed', () => ({
-  declareOrLeaveToReconcile: vi.fn(async (_organizationId: string, ids: readonly string[]) => {
+  declareOrLeaveToReconcile: vi.fn(async (_organizationId: string, ids: readonly string[], _what: string, declaring: unknown) => {
     service.declared.push(...ids)
+    service.declaring.push(declaring)
     return true
   }),
 }))
@@ -99,6 +101,7 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     service.stored.clear()
     service.forgotten.length = 0
     service.declared.length = 0
+    service.declaring.length = 0
   })
 
   afterAll(async () => {
@@ -131,6 +134,8 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     expect(await one(sql`SELECT file_id::text, storage_key FROM documents WHERE id = ${document}::uuid`)).toEqual({ file_id: fileId, storage_key: null })
     expect(await one(sql`SELECT file_id::text, storage_key FROM document_versions WHERE id = ${version}::uuid`)).toEqual({ file_id: fileId, storage_key: null })
     expect(service.declared).toEqual([document])
+    expect(service.declaring).toEqual([adopting.READ_BY_THE_SERVICE])
+    expect(service.declaring[0]).toMatchObject({ readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true })
     expect(await left()).toEqual([])
   })
 

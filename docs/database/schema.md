@@ -1035,7 +1035,10 @@ Nine tables, one job each:
   and the bytes' facts its CHECKs tie to them; a row whose CHECKs refuse bytes
   (a mail or part that ended since migration 0309) has the moved file forgotten
   and loses its key. The documents it named are declared to the file service at
-  once. The same run moves each base-corpus PDF (`base-corpus/<name>` in the
+  once and read again in bulk, read ones too, since the service holds no pages
+  of a reading from before it (`READ_BY_THE_SERVICE`). When the office's
+  allowance is spent, a document that was read keeps its reading and only an
+  unread one fails `allowance_spent`. The same run moves each base-corpus PDF (`base-corpus/<name>` in the
   shared bucket) under its `file_id_of`. `--check` fails while a key is left.
 - **Legal hold.** `BEFORE DELETE` triggers on `inbound_mails`,
   `mail_thread_entries` and `mail_thread_entry_attachments`

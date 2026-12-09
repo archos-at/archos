@@ -6,9 +6,12 @@ import { withPlatformAccess, withSystemReader } from '@/lib/db/tenant-context'
 import { declareOrLeaveToReconcile } from '@/lib/documents/declare-changed'
 import { FEEDBACK_HOME, projectHome } from './blobs'
 import { FilesRefusal, files } from './client'
+import type { Declaring } from './declaration'
 import { homeOf, type Housed } from './home'
 
 export const ADOPTED_AT_ONCE = 100
+
+export const READ_BY_THE_SERVICE: Declaring = { readAgain: true, priority: 'bulk', spentAllowanceKeepsTheReading: true }
 
 const FILE_IDS = '0d6f2a8e-5b1c-4e7a-9c3d-8f4b2a6e1d57'
 const CHECK_VIOLATION = '23514'
@@ -238,7 +241,7 @@ export async function adoptStoredObjects(batch: number = ADOPTED_AT_ONCE): Promi
   )
   for (const [organizationId, ids] of declared) {
     await withSystemReader(organizationId, 'ingestion-recovery', () =>
-      declareOrLeaveToReconcile(organizationId, [...ids], 'the switch to the file service'),
+      declareOrLeaveToReconcile(organizationId, [...ids], 'the switch to the file service', READ_BY_THE_SERVICE),
     )
   }
   return counts

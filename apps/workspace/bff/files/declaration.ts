@@ -38,6 +38,7 @@ import { DECLARED_AT_KEY, DECLARED_FILE_KEY, DECLARED_HASH_KEY, DECLARED_ROUND_K
 export interface Declaring {
   readAgain?: boolean
   priority?: FilesPriority
+  spentAllowanceKeepsTheReading?: boolean
 }
 
 const READ_ON_DECLARING: ReadonlySet<string> = new Set(['uploaded', 'failed', 'cancelled', 'stored'])
@@ -180,7 +181,8 @@ export async function declareDocuments(
 
   const reading = planned.filter((plan) => readsOnDeclaring(plan, declaring))
   if (reading.length > 0 && (await ingestAllowanceSpent(organizationId))) {
-    await failAll(organizationId, reading, 'allowance_spent')
+    const kept = declaring.spentAllowanceKeepsTheReading ? reading.filter((plan) => plan.row.document.status === 'completed') : []
+    await failAll(organizationId, reading.filter((plan) => !kept.includes(plan)), 'allowance_spent')
     planned = planned.filter((plan) => !reading.includes(plan))
   }
   if (planned.length === 0) return []
