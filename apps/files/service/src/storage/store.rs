@@ -264,10 +264,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_key_reaches_the_object_named_by_its_very_characters() {
+    fn a_key_reaches_the_object_named_by_its_very_characters() -> Result<(), StoreError> {
         let key = "org/org_1/project/p/02 Pläne/doc/d/Grundriss Ä-B.pdf";
-        assert_eq!(at(key).unwrap().as_ref(), key);
+        assert_eq!(at(key)?.as_ref(), key);
         assert!(at("org/../x").is_err());
+        Ok(())
     }
     use axum::Router;
     use axum::body::Body;
