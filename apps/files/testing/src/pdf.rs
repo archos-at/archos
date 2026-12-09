@@ -68,7 +68,7 @@ impl Sheet {
         let mut row = vec![0_u8; row_bytes];
         for y in 0..pixels.1 {
             for (at, byte) in row.iter_mut().enumerate() {
-                *byte = if (y / 40 + at as u32 / 5) % 7 == 0 { 0x00 } else { 0xFF ^ (y as u8 & 0x11) };
+                *byte = if (y / 40 + at as u32 / 5).is_multiple_of(7) { 0x00 } else { 0xFF ^ (y as u8 & 0x11) };
             }
             encoder.write_all(&row)?;
         }
