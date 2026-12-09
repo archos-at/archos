@@ -22,6 +22,23 @@
 # keep it empty by bumping the pin, not by boxing what a newer tag already
 # fixes.
 vulnerabilities:
+  - id: CVE-2026-136270
+    expired_at: 2026-12-23
+    statement: |
+      glibc 2.36-9+deb12u14 (fixed in deb12u15): OUTPUT_CHARSET is passed to
+      iconv unsanitised. The variable is read from the process environment,
+      which is the pod spec we write; the service sets no OUTPUT_CHARSET and
+      calls no gettext. In the file service's base, distroless cc-debian12
+      sha256:9dac0a79…, still its newest digest on 2026-12-09: bump the FROM
+      digest once distroless rebuilds, then delete both entries.
+  - id: CVE-2026-84782
+    expired_at: 2026-12-23
+    statement: |
+      libssl3 3.0.20 (fixed in 3.0.22): information disclosure in a DTLS
+      handshake retransmission. The service links no OpenSSL (its TLS is
+      rustls, Cargo.lock has no openssl-sys), and speaks no DTLS; the library
+      only sits in the distroless base.
+
   # ── OpenTelemetry Collector contrib (ADR-0029) ────────────────────────────
   #
   # Thirteen entries used to sit here: the Go 1.26.5 standard library (eight),
