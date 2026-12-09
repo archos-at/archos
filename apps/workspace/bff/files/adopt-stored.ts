@@ -234,7 +234,9 @@ async function adoptStore(store: ObjectStore, batch: number, declared: Map<strin
 
 async function probed(row: Held): Promise<'there' | 'gone' | 'failed'> {
   try {
-    return (await files.adoptable(row.organization_id, { key: row.key, bucket: row.bucket })) ? 'there' : 'gone'
+    if (await files.adoptable(row.organization_id, { key: row.key, bucket: row.bucket })) return 'there'
+    const adoptedBySibling = await files.file(row.organization_id, fileIdOf(row.organization_id, row.bucket, row.key))
+    return adoptedBySibling ? 'there' : 'gone'
   } catch (error) {
     if (!(error instanceof FilesRefusal)) throw error
     console.error(`[files] the old object of row ${row.id} could not be asked for:`, error.message)

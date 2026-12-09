@@ -43,6 +43,7 @@ vi.mock('@/lib/files/client', async (importOriginal) => {
         return true
       }),
       adoptable: vi.fn(async (_organizationId: string, old: { key: string; bucket: string | null }) => service.held.has(`${old.bucket}/${old.key}`)),
+      file: vi.fn(async (_organizationId: string, id: string) => (service.stored.has(id) ? { id } : null)),
       forgetFile: vi.fn(async (_organizationId: string, id: string) => {
         service.forgotten.push(id)
         service.stored.delete(id)
@@ -200,6 +201,21 @@ describe.skipIf(!url)('moving the bytes rows hold under an old key into files of
     const rows = await run<{ waiting: boolean }>(sql`SELECT storage_key IS NOT NULL AS waiting FROM documents WHERE id = ANY(${`{${documents.join(',')}}`}::uuid[])`)
     expect(rows.every((row) => row.waiting)).toBe(true)
     await adopting.adoptStoredObjects()
+  })
+
+  it('counts an object a row of the same key already moved as there, since the move answers it already stored', async () => {
+    const shared = keyed('shared.pdf')
+    service.stored.set(adopting.fileIdOf(ORG, BUCKET, shared), { home: 'p', contentType: 'application/pdf', bucket: BUCKET, key: shared })
+    const document = await seedDocument(shared)
+    const store = adopting.storeNamed('documents.storage_key')
+    if (!store) throw new Error('the documents store is not named documents.storage_key')
+
+    const probe = await adopting.probeStoredObjects(store, null)
+    const counts = await adopting.adoptStoredObjects()
+
+    expect(probe.gone).toBe(0)
+    expect(counts.find((count) => count.store === 'documents.storage_key')).toMatchObject({ moved: 1, gone: 0 })
+    expect(await one(sql`SELECT file_id IS NOT NULL AS moved FROM documents WHERE id = ${document}::uuid`)).toEqual({ moved: true })
   })
 
   it('erases the object of a mail that ended before the move, because an ended mail holds no bytes', async () => {
