@@ -6,12 +6,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./declaration', () => ({ readAgainPlans: vi.fn(), declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('../documents/repository/ingest-state', () => ({ organizationsOfDocuments: vi.fn(), listDeclarableDocuments: vi.fn() }))
 vi.mock('../budgets/ingest-allowance', () => ({ ingestAllowanceSpent: vi.fn().mockResolvedValue(false) }))
+vi.mock('../documents/repository', () => ({ markForRescreening: vi.fn().mockResolvedValue(true) }))
+vi.mock('../documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 
 import type { Document } from '@/lib/db/schema/documents'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { getTenantContext } from '../db/tenant-context'
+import { markForRescreening } from '../documents/repository'
 import { listDeclarableDocuments, organizationsOfDocuments, type DeclarableDocument } from '../documents/repository/ingest-state'
+import { publishShelfChanged } from '../documents/shelf-live'
 import { declareDocuments, readAgainPlans, type ReadAgainPlan } from './declaration'
 import { readDocumentsAgain } from './read-again'
 
@@ -28,19 +32,21 @@ function plans(byOffice: Record<string, Record<string, ReadAgainPlan>>): void {
   )
 }
 
-function rowsNow(status: Document['status']): void {
-  vi.mocked(listDeclarableDocuments).mockImplementation(async (_organizationId, ids) =>
-    ids.map(
-      (id): DeclarableDocument => ({
-        document: makeDocument({ id, status }),
-        inTheBin: false,
-        publishedFileId: null,
-        publishedContentHash: null,
-        digestFileId: null,
-      })
-    )
-  )
+function rowsOf(ids: readonly string[], facts: Partial<Document>): DeclarableDocument[] {
+  return ids.map((id) => ({
+    document: makeDocument({ id, ...facts }),
+    inTheBin: false,
+    publishedFileId: null,
+    publishedContentHash: null,
+    digestFileId: null,
+  }))
 }
+
+function rowsNow(status: Document['status']): void {
+  vi.mocked(listDeclarableDocuments).mockImplementation(async (_organizationId, ids) => rowsOf(ids, { status }))
+}
+
+const HELD = { status: 'quarantined', contentHash: 'sha256:held' } as const
 
 const failedForGood: ReadAgainPlan = { status: 'failed', way: 'reads' }
 
@@ -76,21 +82,19 @@ describe('readDocumentsAgain', () => {
     ])
   })
 
-  it('skips, and says why, a held document, one being read, one without a file and one the service only keeps', async () => {
-    offices({ held: ONE, reading: ONE, gone: ONE, archived: ONE })
+  it('skips, and says why, one being read, one without a file and one the service only keeps', async () => {
+    offices({ reading: ONE, gone: ONE, archived: ONE })
     plans({
       [ONE]: {
-        held: { status: 'quarantined', way: 'quarantined' },
         reading: { status: 'processing', way: 'reads' },
         gone: { status: 'failed', way: 'no_file' },
         archived: { status: 'completed', way: 'kept' },
       },
     })
 
-    const answers = await readDocumentsAgain(['held', 'reading', 'gone', 'archived'], { apply: true })
+    const answers = await readDocumentsAgain(['reading', 'gone', 'archived'], { apply: true })
 
     expect(answers.map((answer) => [answer.id, answer.outcome, 'reason' in answer ? answer.reason : null])).toEqual([
-      ['held', 'skipped', 'quarantined'],
       ['reading', 'skipped', 'being_read'],
       ['gone', 'skipped', 'no_file'],
       ['archived', 'skipped', 'kept'],
@@ -119,9 +123,41 @@ describe('readDocumentsAgain', () => {
 
     expect(answers).toEqual([
       { id: 'a', outcome: 'would_declare', organizationId: ONE, status: 'failed' },
-      { id: 'held', outcome: 'skipped', organizationId: ONE, status: 'quarantined', reason: 'quarantined' },
+      { id: 'held', outcome: 'would_recheck', organizationId: ONE, status: 'quarantined' },
     ])
     expect(declareDocuments).not.toHaveBeenCalled()
+    expect(markForRescreening).not.toHaveBeenCalled()
+  })
+
+  it('checks a held document again under the screening of today, never releasing it, and reads it once it passes', async () => {
+    offices({ held: ONE, a: ONE })
+    plans({ [ONE]: { held: { status: 'quarantined', way: 'quarantined' }, a: failedForGood } })
+    vi.mocked(listDeclarableDocuments)
+      .mockImplementationOnce(async (_organizationId, ids) => rowsOf(ids, HELD))
+      .mockImplementationOnce(async (_organizationId, ids) => rowsOf(ids, { status: 'pending' }))
+
+    const answers = await readDocumentsAgain(['held', 'a'], { apply: true })
+
+    expect(answers).toEqual([
+      { id: 'held', outcome: 'rechecking', organizationId: ONE, status: 'pending' },
+      { id: 'a', outcome: 'declared', organizationId: ONE, status: 'pending' },
+    ])
+    expect(markForRescreening).toHaveBeenCalledWith('held', ONE, HELD.contentHash)
+    expect(publishShelfChanged).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(declareDocuments).mock.calls).toEqual([[ONE, ['held', 'a'], { readAgain: true, priority: 'bulk' }]])
+  })
+
+  it('reads nothing of a held document that changed under it, and says so', async () => {
+    offices({ held: ONE })
+    plans({ [ONE]: { held: { status: 'quarantined', way: 'quarantined' } } })
+    vi.mocked(listDeclarableDocuments).mockImplementationOnce(async (_organizationId, ids) => rowsOf(ids, HELD))
+    vi.mocked(markForRescreening).mockResolvedValueOnce(false)
+
+    const answers = await readDocumentsAgain(['held'], { apply: true })
+
+    expect(answers).toEqual([{ id: 'held', outcome: 'skipped', organizationId: ONE, status: 'quarantined', reason: 'changed' }])
+    expect(declareDocuments).not.toHaveBeenCalled()
+    expect(publishShelfChanged).not.toHaveBeenCalled()
   })
 
   it('reads nothing in an office whose allowance of the month is spent, and still reads in the others', async () => {
