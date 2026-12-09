@@ -28,6 +28,7 @@ export async function organizationsOfDocuments(documentIds: readonly string[]): 
 export interface DeclarableDocument {
   document: Document
   inTheBin: boolean
+  ownFileId: string | null
   publishedFileId: string | null
   publishedContentHash: string | null
   digestFileId: string | null
@@ -41,6 +42,7 @@ export async function listDeclarableDocuments(organizationId: string, documentId
       .select({
         document: documents,
         inTheBin: IN_THE_BIN,
+        ownFileId: sql<string | null>`${documents.fileId}::text`,
         publishedFileId: sql<string | null>`(SELECT v.file_id::text FROM document_versions v WHERE v.id = documents.published_version_id)`,
         publishedContentHash: sql<string | null>`(SELECT v.content_hash FROM document_versions v WHERE v.id = documents.published_version_id)`,
         digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = documents.id)`,

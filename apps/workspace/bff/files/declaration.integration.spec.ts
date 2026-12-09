@@ -46,7 +46,7 @@ describe('the IFC declaration suite is not silently skipped in CI', () => {
   })
 })
 
-describe.skipIf(!url)('an IFC document leaves processing once its model has a digest', () => {
+describe.skipIf(!url)('a declaration names the file each row holds, or fails the row that holds none', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let tenancy: typeof import('@/lib/db/tenant-context')
   let declareDocuments: typeof import('./declaration').declareDocuments
@@ -116,5 +116,19 @@ describe.skipIf(!url)('an IFC document leaves processing once its model has a di
 
     expect(service.declared.map((one) => one.file)).toEqual([digest])
     expect(await stateOf(documentId)).toEqual({ status: 'pending', job: null, file: digest })
+  })
+
+  it('fails a document whose bytes never reached the file service as bytes_missing on reading it again, and declares nothing for it', async () => {
+    const [{ id }] = await run<{ id: string }>(sql`
+      INSERT INTO documents (organization_id, created_by, filename, file_id, storage_key, collection_name, status, scope, content_type)
+      VALUES (${ORG}, ${USER}, 'Übersicht_Baurecht_Wien.jpg', NULL, NULL, ${`archiv_${ORG}`}, 'completed', 'office_shelf', 'image/jpeg')
+      RETURNING id::text`)
+    const before = service.declared.length
+
+    await tenancy.withSystemReader(ORG, 'ingestion', () => declareDocuments(ORG, [id], { readAgain: true }))
+
+    expect(service.declared.slice(before)).toEqual([])
+    const [row] = await run<{ status: string; error_message: string | null }>(sql`SELECT status, error_message FROM documents WHERE id = ${id}::uuid`)
+    expect(row).toEqual({ status: 'failed', error_message: 'bytes_missing' })
   })
 })
