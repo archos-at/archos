@@ -736,10 +736,6 @@ async fn flow_delivery_a_word_file_and_a_dxf_become_passages_through_their_pdf_f
     world.close().await
 }
 
-fn photo() -> Fallible<Vec<u8>> {
-    Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 320)?.jpeg(80)?)
-}
-
 fn scan() -> Fallible<Vec<u8>> {
     Ok(reader::Pdf::open(pdf::of(&[("Baustelle", 0)]))?.render(1, 1240)?.jpeg(80)?)
 }
