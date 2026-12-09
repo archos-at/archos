@@ -93,6 +93,7 @@
         "http-message-signatures": "1.1.1",
         "http-proxy": "^1.18.1",
         "ioredis": "^6.1.0",
+        "jose": "6.2.13",
         "katex": "^0.19.1",
         "lucide": "1.84.0",
         "lucide-react": "^1.84.0",

@@ -1,4 +1,6 @@
 // @ts-check
+const { filesCallerHeaders } = require('../workers/files-caller-token')
+
 const UNFIT = /[^A-Za-z0-9_.:-]/g
 
 const FORGET_TIMEOUT_MS = 5 * 60_000
@@ -13,17 +15,15 @@ function homeNamed(kind, id) {
 }
 
 /**
- * @param {{ filesUrl: string, filesToken: string, fetchImpl?: typeof fetch }} options
+ * @param {{ filesUrl: string, filesToken: string, fetchImpl?: typeof fetch, env?: NodeJS.ProcessEnv }} options
  * @returns {(organizationId: string, home: string) => Promise<void>}
  */
-function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch }) {
+function createForgetHome({ filesUrl, filesToken, fetchImpl = fetch, env = process.env }) {
   return async function forgetHome(organizationId, home) {
+    const headers = await filesCallerHeaders({ organizationId, actor: 'maintenance', filesUrl, retiringToken: filesToken, env })
     const res = await fetchImpl(`${filesUrl}/v1/homes/${encodeURIComponent(home)}`, {
       method: 'DELETE',
-      headers: {
-        'x-internal-token': filesToken,
-        'x-organization-id': organizationId,
-      },
+      headers,
       signal: AbortSignal.timeout(FORGET_TIMEOUT_MS),
     })
     if (!res.ok) {

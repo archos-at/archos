@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { internalServiceHeaders } from '../internal-auth'
+import { InternalServiceUnavailableError } from '../internal-auth'
+import { FilesDestinationUnsafe, filesCallerHeaders } from '../../workers/files-caller-token'
 import {
   filesChangedSchema,
   filesDocumentSchema,
@@ -27,8 +28,6 @@ import { FilesContractBroken, FilesRefusal } from './refusal'
 import { FILES_ROUTES } from './routes'
 
 export { FilesContractBroken, FilesRefusal }
-
-const ORGANIZATION_HEADER = 'x-organization-id'
 
 const SECOND = 1000
 
@@ -80,12 +79,17 @@ interface Asked {
   signal?: AbortSignal
 }
 
+async function credentials(organizationId: string): Promise<Record<string, string>> {
+  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl(), retiringToken: process.env.FILES_TOKEN }).catch((error: unknown) => {
+    if (error instanceof FilesDestinationUnsafe) throw new InternalServiceUnavailableError('unsafe_destination', error.message)
+    throw error
+  })
+  if (Object.keys(headers).length === 0) throw new InternalServiceUnavailableError('token_missing', 'neither FILES_SIGNING_KEY nor FILES_TOKEN is configured')
+  return headers
+}
+
 async function ask(organizationId: string, route: Route, asked: Asked = {}): Promise<Response> {
-  const headers: Record<string, string> = {
-    ...internalServiceHeaders(filesUrl(), 'FILES_TOKEN'),
-    [ORGANIZATION_HEADER]: organizationId,
-    ...asked.headers,
-  }
+  const headers: Record<string, string> = { ...(await credentials(organizationId)), ...asked.headers }
   let body: BodyInit | undefined
   if (asked.json !== undefined) {
     headers['content-type'] = 'application/json'

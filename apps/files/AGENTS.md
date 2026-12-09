@@ -8,8 +8,8 @@ Stores, reads and indexes an office's files. Rust: `reader` (reads a PDF) and `s
 - A setting added in `service/src/config.rs` gets its line in `filesEnv` (`deploy/pulumi/src/app/files.ts`),
   in the `files` service of `deploy/compose/docker-compose.yaml` and in
   [`environment-variables.md`](../../docs/deployment/environment-variables.md). A missed required one is a pod that never becomes ready.
-- A model endpoint added there also gets its stand-in address in the settings of `service/tests/flow/world.rs`
-  and `service/tests/proof/world.rs`, or both ask the real provider with a made-up key.
+- A model endpoint added there also gets its stand-in address in the settings of `service/tests/flow/world.rs` and `service/tests/proof/world.rs`, or both ask the real provider with a made-up key.
+- A caller's office and actor come from the token the BFF signed (`api/caller.rs`, ADR-0217), never from a header. A new caller gets a token from `mintFilesToken` or the BFF's `GET /api/internal/files/grant`; `x-internal-token` and `x-organization-id` retire after one release.
 - `task files:test` runs the test targets named `passage*` and `understand*`, `task files:test:index` those
   named `flow*` and `index*`. A target under another name runs in no task and no CI job.
 - `flow*` and `index*` share one Qdrant, and the index refuses passages of another embedding. A `flow*`

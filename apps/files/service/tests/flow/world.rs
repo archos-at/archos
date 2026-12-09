@@ -202,6 +202,7 @@ impl World {
             ("INTERNAL_API_TOKEN", TOKEN.to_owned()),
             ("FILES_WEB_TOKEN", WEB.to_owned()),
             ("FILES_AGENT_TOKEN", AGENT.to_owned()),
+            ("FILES_CALLER_KEY", testing::CALLER_KEY.to_owned()),
             ("FILES_S3_ENDPOINT", endpoint.clone()),
             ("FILES_S3_BUCKET", bucket),
             ("FILES_TENANT_BUCKET_PREFIX", tenant_prefix),
