@@ -1015,7 +1015,7 @@ the plan dialog, the one-request folder creation and the new-version prompt
 need no knowledge of archives. Neither shelf's upload route, allow-list or quota
 check changed: the server only ever sees ordinary files.
 
-Three decisions worth keeping:
+Four decisions worth keeping:
 
 - **Refuse, never half-take.** The entry count and the unpacked size are read
   from the central directory before anything is inflated; past either ceiling
@@ -1029,6 +1029,13 @@ Three decisions worth keeping:
   (`withZipAccepted`, `acceptZip`), not through the accept-list the server
   enforces and not in the chat, where an archive is not a document. `.ifczip`
   stays a model: the pattern needs the dot.
+- **A member keeps the name it had on the packer's disk** (`unzipNamed`,
+  `lib/unzip-named.ts`). A name the archive marks as UTF-8 is read as UTF-8; an
+  unmarked one is read as UTF-8 when its bytes are UTF-8 (macOS's Archive
+  Utility, which also writes `ü` decomposed) and otherwise in DOS code page 850
+  (Windows), then composed (NFC). `fflate` alone reads an unmarked name as
+  Latin-1, so „Straße“ from a Mac arrived as „StraÃ\u009fe“, a name with a
+  control character in it, which the file service refuses to read.
 
 ### Moving one file or folder: the folder picker
 

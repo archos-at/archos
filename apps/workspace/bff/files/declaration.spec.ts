@@ -118,6 +118,14 @@ describe('declareDocuments', () => {
     expect(applyFilesStates).toHaveBeenCalledWith(ORG, answered, 'read')
   })
 
+  it('declares a name with a control character in it without that character, which the file service refuses in a name', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ filename: 'Stra\u00c3\u009fe\u0007.pdf' })])
+
+    await declareDocuments(ORG, ['doc-1'])
+
+    expect(declared().map((document) => document.name)).toEqual(['Stra\u00c3e.pdf'])
+  })
+
   it('counts and announces a read the declaration starts, and none for a document only placed or kept', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([
       row({ id: 'new' }),

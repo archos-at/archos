@@ -107,7 +107,7 @@ For each document the web app sends (`FilesDeclaredAs`):
 |---|---|
 | `id` | The document id |
 | `file` | The file to read: the document's file, the published version's file for a document the agent wrote, or the digest of an IFC model |
-| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under |
+| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under. The name goes without control characters (`\p{Cc}`), which the service refuses in a name, so a stored name holding one is still read |
 | `wanted` | `searchable`, or `kept` for a document that must not be in the index: archived, in the bin, a BCF file, an agent's document with no published version, a text held by the office's licence guard, a read a person stopped |
 | `round` | A counter that grows by one when a person asks for the file to be read again |
 | `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
