@@ -15,6 +15,7 @@ use crate::read::attempt::{Hands, Office};
 use crate::read::form::{Converters, Forms};
 use crate::read::picture::Opened;
 use crate::read::queue::Runner;
+use crate::read::recut::Sweep;
 use crate::read::understanding::{Limits, Understander};
 use crate::storage::db::Db;
 use crate::storage::erase;
@@ -108,6 +109,8 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut running = JoinSet::new();
     running.spawn(runner.run(stop.clone()).map(|()| "the loop that claims work"));
+    let sweep = Sweep { hands: hands.clone(), lease: config.lease, patience: config.patience };
+    running.spawn(sweep.run(stop.clone()).map(|()| "the loop that cuts passages of an older cut again"));
     running.spawn(erase::forgotten(db.clone(), store.clone(), stop.clone()).map(|()| "the loop that erases forgotten files"));
     running.spawn(opened.clone().let_idle_files_go(stop.clone()).map(|()| "the loop that closes idle files"));
     running.spawn(meters::sample(db.clone(), breakers, meters.clone(), stop.clone()).map(|()| "the loop that samples the meters"));

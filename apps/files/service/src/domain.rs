@@ -22,6 +22,16 @@ pub(crate) struct FileId(pub Uuid);
 #[serde(transparent)]
 pub(crate) struct DocumentId(pub Uuid);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, sqlx::Type)]
+#[sqlx(transparent)]
+pub(crate) struct Cut(pub(crate) i32);
+
+impl Cut {
+    pub(crate) fn current() -> Self {
+        Self(i32::from(passages::CUT_VERSION))
+    }
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 #[error("{what} must be 1 to 200 letters, digits, '_', '-', '.' or ':'")]
 pub struct BadName {
@@ -200,6 +210,7 @@ pub(crate) struct Document {
     pub(crate) shown_file: Option<FileId>,
     pub(crate) shown_round: Option<i32>,
     pub(crate) shown_label: Option<String>,
+    pub(crate) shown_cut: Option<Cut>,
     pub(crate) pages: Option<i32>,
     pub(crate) passages: Option<i32>,
     pub(crate) learned: Option<Json<Learned>>,
@@ -255,11 +266,11 @@ impl Document {
     }
 
     pub(crate) fn label(&self) -> String {
-        format!("{}\u{1f}{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default(), passages::CUT_VERSION)
+        format!("{}\u{1f}{}", self.name, self.reading.0.facts.doc_class.as_deref().unwrap_or_default())
     }
 
-    pub(crate) fn shows_this_label(&self) -> bool {
-        self.shown_label.as_deref() == Some(self.label().as_str())
+    pub(crate) fn shows_this_cut(&self) -> bool {
+        self.shown_label.as_deref() == Some(self.label().as_str()) && self.shown_cut == Some(Cut::current())
     }
 
     pub(crate) fn read_before(&self) -> bool {

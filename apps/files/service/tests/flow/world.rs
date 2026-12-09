@@ -4,8 +4,8 @@ use axum::routing::post;
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use qdrant_client::Qdrant;
-use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, ScrollPointsBuilder};
+use qdrant_client::qdrant::{Condition, CountPointsBuilder, Filter, NamedVectors, PointStruct, ScrollPointsBuilder, UpsertPointsBuilder};
+use qdrant_client::{Payload, Qdrant};
 use reqwest::{Client, Method, RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use service::Collection;
@@ -353,6 +353,14 @@ impl World {
     pub(crate) async fn points(&self, scope: &str, document: Uuid) -> Fallible<u64> {
         let counted = self.qdrant.count(CountPointsBuilder::new("piloti_office").filter(Self::of(scope, document)).exact(true)).await;
         Ok(counted.ok().and_then(|counted| counted.result).map_or(0, |result| result.count))
+    }
+
+    pub(crate) async fn passage_of_an_older_cut(&self, scope: &str, document: Uuid) -> Fallible<()> {
+        let payload =
+            Payload::try_from(json!({ "scope": scope, "document_id": document.to_string(), "text": "Ein Absatz, wie ihn ein älterer Schnitt schnitt." }))?;
+        let point = PointStruct::new(Uuid::new_v4().to_string(), NamedVectors::default().add_vector("dense", vec![0.5_f32; DENSE_SIZE]), payload);
+        self.qdrant.upsert_points(UpsertPointsBuilder::new("piloti_office", vec![point]).wait(true)).await?;
+        Ok(())
     }
 
     pub(crate) async fn drawings(&self, scope: &str, document: Uuid) -> Fallible<u64> {

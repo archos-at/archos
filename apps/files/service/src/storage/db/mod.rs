@@ -1,5 +1,5 @@
 use crate::config::Patience;
-use crate::domain::{Document, DocumentId};
+use crate::domain::{Cut, Document, DocumentId};
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions, PgRow};
 use sqlx::{AssertSqlSafe, Connection, FromRow, PgPool, Row};
 use std::time::Duration;
@@ -24,11 +24,18 @@ macro_rules! documents {
         concat!(
             $prefix,
             " d.id, d.org, d.file, d.scope, d.name, d.folder, d.wanted, d.round, d.reading, d.gone, d.asked, d.done,
-              d.shown, d.shown_file, d.shown_round, d.shown_label, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
+              d.shown, d.shown_file, d.shown_round, d.shown_label, d.shown_cut, d.pages, d.passages, d.learned, d.progress, d.claim, d.attempts, d.due,
               coalesce(d.lease_until > now(), false) AS active, d.waiting, d.waiting_since, d.failed, d.held, d.screened, d.screened_with, d.revision, d.changed,
               f.media, f.size, f.sha256, f.key ",
             $suffix
         )
+    };
+}
+
+macro_rules! cut_by_an_older_version {
+    () => {
+        "NOT gone AND wanted = 'searchable' AND failed IS NULL AND held IS NULL AND done >= asked AND learned IS NOT NULL AND screened IS NOT NULL
+         AND shown = scope AND shown_file = file AND shown_round = round AND coalesce(shown_cut, 0) < $1"
     };
 }
 
@@ -51,6 +58,8 @@ pub(crate) struct Counted {
     pub(crate) untold_web_app: i64,
     pub(crate) untold_agent_host: i64,
     pub(crate) unbooked: i64,
+    pub(crate) outdated_cut_pending: i64,
+    pub(crate) outdated_cut_skipped: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -99,7 +108,10 @@ mod claims;
 mod documents;
 mod files;
 mod pages;
+mod recut;
 mod spent;
+
+pub(crate) use recut::Recut;
 
 impl Db {
     pub(crate) async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
@@ -135,7 +147,7 @@ impl Db {
     }
 
     pub(crate) async fn counted(&self) -> Result<Counted, DbError> {
-        Ok(sqlx::query_as::<_, Counted>(
+        Ok(sqlx::query_as::<_, Counted>(concat!(
             "SELECT
                count(*) FILTER (WHERE failed IS NULL AND held IS NULL AND waiting IS NULL AND done < asked AND due <= now()
                                   AND (lease_until IS NULL OR lease_until <= now())) AS queued,
@@ -149,9 +161,16 @@ impl Db {
                    AND (lease_until IS NULL OR lease_until <= now()))), 0)::float8 AS oldest_queued_seconds,
                count(*) FILTER (WHERE told < revision) + (SELECT count(*) FROM files.forgotten WHERE told < revision) AS untold_web_app,
                count(*) FILTER (WHERE told_agent < revision) + (SELECT count(*) FROM files.forgotten WHERE told_agent < revision) AS untold_agent_host,
-               (SELECT count(*) FROM files.spent) AS unbooked
-             FROM files.document WHERE NOT gone",
-        )
+               (SELECT count(*) FROM files.spent) AS unbooked,
+               count(*) FILTER (WHERE ",
+            cut_by_an_older_version!(),
+            " AND coalesce(recut_skipped, 0) < $1) AS outdated_cut_pending,
+               count(*) FILTER (WHERE ",
+            cut_by_an_older_version!(),
+            " AND recut_skipped >= $1) AS outdated_cut_skipped
+             FROM files.document WHERE NOT gone"
+        ))
+        .bind(Cut::current())
         .fetch_one(&self.pool)
         .await?)
     }
