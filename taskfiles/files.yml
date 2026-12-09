@@ -113,11 +113,11 @@ tasks:
       - cargo test --locked -p service --test 'flow*' --test 'index*' {{.CLI_ARGS}}
 
   files:test:proof:
-    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker and FILES_PROOF_PDFS, the folder of test PDFs; up to an hour)'
+    desc: 'apps/files: the failure proof against a real Postgres, object store, vector store and cache, which the script starts and removes (NEEDS Docker; up to an hour). It reads the real PDFs from FILES_PROOF_PDFS (<name>/doc.pdf, the names: PAGES in apps/files/service/tests/proof/world.rs), which the repository does not carry, and makes PDFs of the same names and page counts without it'
     deps: [files:toolchain]
     preconditions:
-      - sh: '[ -d "${FILES_PROOF_PDFS:-}" ]'
-        msg: 'Set FILES_PROOF_PDFS to the folder that holds the test PDFs as <name>/doc.pdf (the names: PAGES in apps/files/service/tests/proof/world.rs). The repository does not carry them.'
+      - sh: '[ -z "${FILES_PROOF_PDFS:-}" ] || [ -d "$FILES_PROOF_PDFS" ]'
+        msg: 'FILES_PROOF_PDFS names no folder. Set it to the folder that holds the test PDFs as <name>/doc.pdf, or unset it for the PDFs the proof makes.'
     cmds:
       - '{{.FILES}}/service/tests/proof.sh {{.CLI_ARGS}}'
 

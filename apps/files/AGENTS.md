@@ -15,6 +15,6 @@ Stores, reads and indexes an office's files. Rust: `reader` (reads a PDF) and `s
 - `flow*` and `index*` share one Qdrant, and the index refuses passages of another embedding. A `flow*`
   test that reads embeds with a stand-in, so it deletes both collections at its start and end.
 - A test that asks a model provider is `#[ignore]`. No task and no CI job passes `--ignored`.
-- No CI job runs `task files:test:proof`. Run it before you push a change to how work is claimed, settled or retried.
+- `task files:test:proof` runs every night on `develop` (`files-proof.yml`), never on a pull request. Run it before you push a change to how work is claimed, settled or retried.
 - The toolchain version is in `rust-toolchain.toml` and in the `FROM rust:` line of `Dockerfile`. Move both in one commit.
 - The Dockerfile copies named paths. A new crate, or a file the build reads outside `src` and `service/migrations`, needs its `COPY` line and its entry in `tests/test_image_inputs.py`.

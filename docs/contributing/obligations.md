@@ -51,5 +51,5 @@ IfcOpenShell or Docker, and are still required:
 - `task cms:test:db` when you touch `apps/cms` (CI's **CMS** job, through `cms:verify`);
 - `task pkg:test` when you touch `packages/ifc-spatial-py` (CI's **Standalone packages** job);
 - `task files:test:index` (after `task files:stores:up`) and `task files:test:proof` when you touch `apps/files`.
-  CI's **Files** job runs the first. No CI job runs the proof: it needs the test PDFs, which the repository
-  does not carry ([testing-and-verification.md](testing-and-verification.md#the-file-service-appsfiles)).
+  CI's **Files** job runs the first. The proof runs every night on `develop` (`files-proof.yml`), on PDFs it
+  makes in place of the real ones the repository does not carry ([testing-and-verification.md](testing-and-verification.md#the-file-service-appsfiles)).
