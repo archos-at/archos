@@ -348,4 +348,15 @@ describe('declareDocuments', () => {
     expect(answered.map((document) => document.id)).toEqual(['kept-bytes'])
     expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
   })
+
+  it('fails a lone document whose bytes the service does not have, as it fails one of many', async () => {
+    vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ id: 'lost-bytes' })])
+    const refused = new FilesRefusal('declare', 404, { error: 'no_such_file', message: 'no such file' })
+    vi.mocked(files.declareMany).mockRejectedValueOnce(refused)
+    vi.mocked(files.declare).mockRejectedValueOnce(refused)
+
+    await expect(declareDocuments(ORG, ['lost-bytes'])).resolves.toEqual([])
+
+    expect(markDocumentIngestFailed).toHaveBeenCalledWith('lost-bytes', ORG, 'bytes_missing')
+  })
 })

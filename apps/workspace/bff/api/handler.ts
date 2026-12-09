@@ -25,6 +25,7 @@ import { requestBodyLimitBytes } from '@/shared/config/request-body-limit'
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id'
 import { tagSpanWithBrowserSession } from './trace-session'
 import { databaseUnavailableCode } from '@/lib/db/errors'
+import { FilesRefusal } from '@/lib/files/client'
 import { captureUpstreamError, upstreamContext } from '@/lib/analytics/upstream-error'
 import {
   LEGAL_HOLD_MESSAGE,
@@ -182,6 +183,15 @@ export function errorResponse(error: unknown, request: Request): Response {
     console.error(`[db] database unavailable (${unavailable}) requestId=${requestId}`)
     return errorPayload(
       { error: 'The database is not reachable right now. Try again shortly.', code: 'DATABASE_UNAVAILABLE' },
+      503,
+      requestId,
+      { 'Retry-After': String(DATABASE_RETRY_AFTER_S) },
+    )
+  }
+  if (error instanceof FilesRefusal && error.refused.error === 'unavailable') {
+    console.error(`[files] ${error.route} unavailable (${error.status}): ${error.refused.message} requestId=${requestId}`)
+    return errorPayload(
+      { error: 'The file service could not answer right now. Try again shortly.', code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } },
       503,
       requestId,
       { 'Retry-After': String(DATABASE_RETRY_AFTER_S) },
