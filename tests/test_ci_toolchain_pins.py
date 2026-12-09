@@ -74,9 +74,15 @@ def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
 def test_the_file_service_image_builds_on_the_toolchain_the_service_pins():
     pinned = one(r'^channel = "([0-9.]+)"$', "apps/files/rust-toolchain.toml")
 
-    assert one(r"^FROM rust:([0-9.]+)-slim-bookworm AS builder$", "apps/files/Dockerfile") == pinned, (
-        "move channel in apps/files/rust-toolchain.toml and the rust image in apps/files/Dockerfile together"
-    )
+    assert (
+        one(r"^FROM rust:([0-9.]+)-slim-bookworm@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
+    ), "move channel in apps/files/rust-toolchain.toml and the rust image in apps/files/Dockerfile together"
+
+
+def test_every_base_image_of_the_file_service_is_pinned_by_digest():
+    for line in read("apps/files/Dockerfile").splitlines():
+        if line.startswith("FROM "):
+            assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
 
 
 def test_the_file_service_index_is_tested_against_productions_vector_store_and_cache():

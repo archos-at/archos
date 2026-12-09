@@ -2,8 +2,9 @@ use crate::patience::Patience;
 use crate::spend::Paid;
 use crate::{allowance, observe, spend};
 use backon::{ExponentialBuilder, Retryable};
-use reqwest::header::RETRY_AFTER;
+use reqwest::header::{HeaderValue, InvalidHeaderValue, RETRY_AFTER};
 use reqwest::{Client, Url};
+use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -11,6 +12,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
+use subtle::ConstantTimeEq;
 use time::OffsetDateTime;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tracing::info;
@@ -32,7 +34,7 @@ const SHOWN_REFUSAL_CHARS: usize = 300;
 const MOST_KEYS_REMEMBERED: usize = 512;
 
 #[derive(Clone)]
-pub struct Secret(pub String);
+pub struct Secret(SecretString);
 
 impl fmt::Debug for Secret {
     fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -40,14 +42,51 @@ impl fmt::Debug for Secret {
     }
 }
 
+impl From<String> for Secret {
+    fn from(text: String) -> Self {
+        Self(SecretString::from(text))
+    }
+}
+
+impl From<&str> for Secret {
+    fn from(text: &str) -> Self {
+        Self(SecretString::from(text))
+    }
+}
+
+impl PartialEq for Secret {
+    fn eq(&self, other: &Self) -> bool {
+        self.is(other.exposed().as_bytes())
+    }
+}
+
+impl TryFrom<&Secret> for HeaderValue {
+    type Error = InvalidHeaderValue;
+
+    fn try_from(secret: &Secret) -> Result<Self, InvalidHeaderValue> {
+        let mut value = Self::from_str(secret.exposed())?;
+        value.set_sensitive(true);
+        Ok(value)
+    }
+}
+
 impl Secret {
+    pub fn exposed(&self) -> &str {
+        self.0.expose_secret()
+    }
+
+    pub fn is(&self, shown: &[u8]) -> bool {
+        self.exposed().as_bytes().ct_eq(shown).into()
+    }
+
     pub fn hidden_in(&self, text: &str) -> String {
-        let hidden = if self.0.is_empty() { text.to_owned() } else { text.replace(&self.0, "[key]") };
+        let secret = self.exposed();
+        let hidden = if secret.is_empty() { text.to_owned() } else { text.replace(secret, "[key]") };
         hidden.chars().take(SHOWN_REFUSAL_CHARS).collect()
     }
 
     fn lane(&self) -> [u8; 32] {
-        Sha256::digest(self.0.as_bytes()).into()
+        Sha256::digest(self.exposed().as_bytes()).into()
     }
 }
 
@@ -323,7 +362,7 @@ impl Provider {
 
     async fn send_once(&self, sent: Sent<'_>) -> Result<Value, Refused> {
         let Sent { endpoint, body, shows_images } = sent;
-        let mut request = self.http.post(&endpoint.url).timeout(endpoint.timeout).bearer_auth(&endpoint.key.0).json(body);
+        let mut request = self.http.post(&endpoint.url).timeout(endpoint.timeout).bearer_auth(endpoint.key.exposed()).json(body);
         if shows_images {
             request = request.header(IMAGE_CONSENT_HEADER, "true");
         }
@@ -435,7 +474,7 @@ mod tests {
         Endpoint {
             url: url.to_owned(),
             model: "m".to_owned(),
-            key: Secret("sk-office-secret".to_owned()),
+            key: Secret::from("sk-office-secret"),
             routing,
             own_key: false,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
@@ -449,11 +488,11 @@ mod tests {
 
     #[test]
     fn a_key_is_never_shown_and_never_quoted() {
-        let key = Secret("sk-office-secret".to_owned());
+        let key = Secret::from("sk-office-secret");
         assert_eq!(format!("{key:?} {:?}", endpoint(DEFAULT_BASE_URL, Routing::ZeroRetention)).matches("sk-office-secret").count(), 0);
         let said = key.hidden_in("Incorrect API key provided: sk-office-secret. You can find your key at ...");
         assert_eq!(said, "Incorrect API key provided: [key]. You can find your key at ...");
-        assert_eq!(Secret(String::new()).hidden_in("no key"), "no key");
+        assert_eq!(Secret::from("").hidden_in("no key"), "no key");
     }
 
     #[test]
@@ -493,7 +532,7 @@ mod tests {
     #[test]
     fn calls_wait_for_a_turn_on_their_key_and_among_all() {
         let gate = Gate::new(AtOnce { all: 3, per_key: 2 });
-        let (platform, office) = (Secret("sk-platform".to_owned()), Secret("sk-office".to_owned()));
+        let (platform, office) = (Secret::from("sk-platform"), Secret::from("sk-office"));
         let enters = |key: &Secret| pin!(gate.enter(key)).poll(&mut Context::from_waker(Waker::noop()));
         let (Poll::Ready(first), Poll::Ready(second)) = (enters(&platform), enters(&platform)) else { return assert!(waits(gate.enter(&platform)), "two fit") };
         assert!(waits(gate.enter(&platform)), "a third call on the key waits");
@@ -559,7 +598,7 @@ mod tests {
         let address = listener.local_addr()?;
         let routes = axum::Router::new().route("/v1/chat", provider_route).route("/allowance", allowance_route);
         tokio::spawn(async move { axum::serve(listener, routes).await });
-        let allowances = crate::allowance::Allowances::new(Url::parse(&format!("http://{address}/allowance"))?, "token".to_owned())?;
+        let allowances = crate::allowance::Allowances::new(Url::parse(&format!("http://{address}/allowance"))?, Secret::from("token"))?;
         let (provider, called) = (Provider::new(AtOnce::default())?, endpoint(&format!("http://{address}/v1/chat"), Routing::Unrestricted));
         let body = json!({});
         let sent = || provider.send(Sent { endpoint: &called, body: &body, shows_images: false }, Ok);

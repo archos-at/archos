@@ -144,7 +144,7 @@ fn endpoint(base: &str, path: &str, model: &str) -> Endpoint {
     Endpoint {
         url: format!("{base}{path}"),
         model: model.to_owned(),
-        key: Secret(STAND_IN_KEY.to_owned()),
+        key: Secret::from(STAND_IN_KEY),
         routing: Routing::ZeroRetention,
         own_key: false,
         preferred_providers: Vec::new(),
@@ -452,7 +452,7 @@ fn sink(host: &str) -> Sink {
     Sink {
         host: host.to_owned(),
         public_key: "pk".to_owned(),
-        secret_key: Secret("sk".to_owned()),
+        secret_key: Secret::from("sk"),
         environment: Some("production".to_owned()),
         release: Some("abc123".to_owned()),
         tags: vec!["deployment:dev".to_owned()],
@@ -626,7 +626,7 @@ async fn understand_a_read_lands_in_langfuse() -> Fallible<()> {
     let setting = |name: &str| std::env::var(name).map_err(|_| format!("{name} is not set"));
     let (host, public_key, secret_key) = (setting("LANGFUSE_HOST")?, setting("LANGFUSE_PUBLIC_KEY")?, setting("LANGFUSE_SECRET_KEY")?);
     let org = format!("org_{}", Uuid::new_v4().simple());
-    let landed = Sink { host: host.clone(), public_key: public_key.clone(), secret_key: Secret(secret_key.clone()), ..sink(&host) };
+    let landed = Sink { host: host.clone(), public_key: public_key.clone(), secret_key: Secret::from(secret_key.clone()), ..sink(&host) };
     let (tracer, sending) = Tracer::start(landed)?;
     let trace = tracer.open(FileRead { org: Org::parse(&org)?, document: DocumentId(Uuid::new_v4()), file: FileId(Uuid::new_v4()) });
     let since = time::OffsetDateTime::now_utc() - Duration::from_secs(60);

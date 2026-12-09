@@ -104,7 +104,7 @@ fn servers() -> Fallible<Servers> {
     Ok(Servers {
         qdrant_url: setting("FILES_INDEX_QDRANT_URL")?,
         qdrant_key: None,
-        redis_url: Secret(setting("FILES_INDEX_REDIS_URL")?),
+        redis_url: Secret::from(setting("FILES_INDEX_REDIS_URL")?),
         embed_base_url: service::provider::DEFAULT_BASE_URL.to_owned(),
         embed_model: DEFAULT_MODEL.to_owned(),
         office_shards: 1,
@@ -211,7 +211,7 @@ impl World {
     async fn open() -> Fallible<Self> {
         let servers = servers()?;
         let qdrant = Qdrant::from_url(&servers.qdrant_url).skip_compatibility_check().build()?;
-        let redis = redis::Client::open(servers.redis_url.0.as_str())?;
+        let redis = redis::Client::open(servers.redis_url.exposed())?;
         let (embedder, _, _) = stand_in_provider("stand-in/embedding").await?;
         Ok(Self { index: Index::new(servers)?, embedder, qdrant, redis })
     }
@@ -543,7 +543,7 @@ async fn counted_redis(redis_url: &str) -> Fallible<(String, Arc<AtomicUsize>)> 
 async fn index_writes_raise_the_version_over_one_connection() -> Fallible<()> {
     let world = World::open().await?;
     let (redis_url, opened) = counted_redis(&setting("FILES_INDEX_REDIS_URL")?).await?;
-    let index = Index::new(Servers { redis_url: Secret(redis_url), ..servers()? })?;
+    let index = Index::new(Servers { redis_url: Secret::from(redis_url), ..servers()? })?;
     let file = a_file(&scope("office_versions_"), "Raumprogramm.pdf", "")?;
     world.write(&file, &Facts::default(), &passages_of(&THREE_PAGES)?).await?;
     let version = world.version(file.scope.as_str()).await?;

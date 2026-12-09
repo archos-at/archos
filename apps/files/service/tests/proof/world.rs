@@ -736,7 +736,7 @@ impl Service {
     async fn answers(&mut self, http: &Client) -> Proof {
         let started = Instant::now();
         loop {
-            if let Ok(answer) = http.get(format!("{}/healthz", self.base)).send().await
+            if let Ok(answer) = http.get(format!("{}/readyz", self.base)).send().await
                 && answer.status() == StatusCode::NO_CONTENT
             {
                 return Ok(());

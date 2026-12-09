@@ -21,6 +21,7 @@ class Section:
     number: str
     heading: str
     body: str
+    opening: str = ""
 
     @property
     def label(self) -> str:
@@ -36,6 +37,7 @@ def split_sections(text: str) -> list[Section]:
             number=match.group(3),
             heading=_heading_below(lines, index, match) or _heading_above(lines, index),
             body="\n".join(lines[index : _end_of(starts, position, len(lines))]).strip(),
+            opening=_opening(lines, index, _end_of(starts, position, len(lines)), match),
         )
         for position, (index, match) in enumerate(starts)
     ]
@@ -58,6 +60,14 @@ def _provision_rank(section: Section) -> tuple[bool, int]:
 
 def _end_of(starts: list[tuple[int, object]], position: int, total: int) -> int:
     return starts[position + 1][0] if position + 1 < len(starts) else total
+
+
+def _opening(lines: list[str], start: int, end: int, marker: re.Match[str]) -> str:
+    own = lines[start : end - 1] if end < len(lines) and _heading_above(lines, end) else lines[start:end]
+    text = " ".join(" ".join([own[0][marker.end() :], *own[1:]]).split())
+    if len(text) <= _HEADING_MAX_CHARS:
+        return text
+    return text[:_HEADING_MAX_CHARS].rsplit(" ", 1)[0] + " …"
 
 
 def _heading_above(lines: list[str], index: int) -> str:
@@ -113,7 +123,15 @@ def cut_on_subsection(text: str, limit: int = PASSAGE_MAX_CHARS) -> str:
 
 def headings_index(sections: list[Section]) -> str:
     shown = sections[:MAX_HEADINGS]
-    lines = [f"{section.label}{f' — {section.heading}' if section.heading else ''}" for section in shown]
+    lines = [_index_line(section) for section in shown]
     if len(sections) > len(shown):
         lines.append(f"… and {len(sections) - len(shown)} more §§ (index truncated)")
     return "\n".join(lines)
+
+
+def _index_line(section: Section) -> str:
+    if section.heading:
+        return f"{section.label} — {section.heading}"
+    if section.opening:
+        return f'{section.label} begins: "{section.opening}"'
+    return section.label

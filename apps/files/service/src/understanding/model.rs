@@ -3,7 +3,9 @@ use crate::provider::{
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use schemars::JsonSchema;
+use schemars::generate::SchemaSettings;
+use schemars::transform::{Transform, transform_subschemas};
+use schemars::{JsonSchema, Schema};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -32,7 +34,7 @@ impl Models {
         let endpoint = |url: String, model: &str, routing, timeout| Endpoint {
             url,
             model: model.to_owned(),
-            key: Secret(key.to_owned()),
+            key: Secret::from(key),
             routing,
             own_key: false,
             preferred_providers: DEFAULT_PREFERRED_PROVIDERS.map(str::to_owned).to_vec(),
@@ -146,33 +148,24 @@ pub fn yes_or_no(instructions: &str, yes: &str, no: &str) -> Value {
 }
 
 pub fn shape_of<T: JsonSchema>() -> Value {
-    let mut schema = serde_json::to_value(schemars::schema_for!(T)).unwrap_or(Value::Null);
-    strict(&mut schema);
-    schema
+    let shape = SchemaSettings::draft2020_12().with_transform(Strict).into_generator().into_root_schema_for::<T>();
+    serde_json::to_value(shape).unwrap_or(Value::Null)
 }
 
-fn strict(schema: &mut Value) {
-    let Value::Object(fields) = schema else { return };
-    for unknown_to_providers in ["$schema", "title", "format", "minimum", "maximum"] {
-        fields.remove(unknown_to_providers);
-    }
-    let mut every = None;
-    if let Some(Value::Object(properties)) = fields.get_mut("properties") {
-        every = Some(properties.keys().map(|name| json!(name)).collect::<Vec<_>>());
-        properties.values_mut().for_each(strict);
-    }
-    if let Some(every) = every {
+#[derive(Debug, Clone, Copy)]
+struct Strict;
+
+impl Transform for Strict {
+    fn transform(&mut self, schema: &mut Schema) {
+        transform_subschemas(self, schema);
+        let Some(fields) = schema.as_object_mut() else { return };
+        for unknown_to_providers in ["$schema", "title", "format", "minimum", "maximum"] {
+            fields.remove(unknown_to_providers);
+        }
+        let Some(Value::Object(properties)) = fields.get("properties") else { return };
+        let every = properties.keys().map(|name| json!(name)).collect();
         fields.insert("required".to_owned(), Value::Array(every));
         fields.insert("additionalProperties".to_owned(), Value::Bool(false));
-    }
-    if let Some(Value::Object(named)) = fields.get_mut("$defs") {
-        named.values_mut().for_each(strict);
-    }
-    if let Some(items) = fields.get_mut("items") {
-        strict(items);
-    }
-    if let Some(Value::Array(options)) = fields.get_mut("anyOf") {
-        options.iter_mut().for_each(strict);
     }
 }
 
@@ -382,6 +375,47 @@ mod understand_model {
         }
         assert_eq!(shape_of::<Titled>().pointer("/properties/title/type"), Some(&json!(["string", "null"])));
         assert_eq!(serde_json::from_value::<Titled>(json!({ "title": "Plan" })).ok().and_then(|titled| titled.title), Some("Plan".to_owned()));
+    }
+
+    #[derive(Debug, Deserialize, JsonSchema)]
+    #[allow(dead_code)]
+    enum Mark {
+        Line { length: f64, label: Option<String> },
+        Point { x: f64, y: f64 },
+    }
+
+    #[derive(Debug, Deserialize, JsonSchema)]
+    #[allow(dead_code)]
+    struct Marked {
+        marks: Vec<Mark>,
+        pair: (Inner, Mark),
+        by_name: std::collections::BTreeMap<String, Mark>,
+    }
+
+    fn objects(schema: &Value, found: &mut Vec<Value>) {
+        match schema {
+            Value::Object(fields) => {
+                if fields.contains_key("properties") {
+                    found.push(schema.clone());
+                }
+                fields.values().for_each(|value| objects(value, found));
+            }
+            Value::Array(values) => values.iter().for_each(|value| objects(value, found)),
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_object_of_a_shape_requires_every_field_and_allows_no_other_wherever_it_is_nested() {
+        let mut found = Vec::new();
+        objects(&shape_of::<Marked>(), &mut found);
+        assert!(found.len() >= 5, "{found:?}");
+        for object in found {
+            let every: Vec<Value> =
+                object.get("properties").and_then(Value::as_object).map(|properties| properties.keys().map(|name| json!(name)).collect()).unwrap_or_default();
+            assert_eq!(object.get("required"), Some(&Value::Array(every)), "{object}");
+            assert_eq!(object.get("additionalProperties"), Some(&json!(false)), "{object}");
+        }
     }
 
     fn body_for(url: &str, routing: Routing) -> Value {

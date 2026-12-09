@@ -2,6 +2,7 @@ use crate::db::{Db, DbError};
 use crate::domain::{Document, DocumentId, Org};
 use crate::http::TOKEN;
 use crate::outbox::Outbox;
+use crate::provider::Secret;
 use reqwest::{Client, StatusCode, Url};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -150,7 +151,7 @@ impl<'a> From<&'a Spent> for Event<'a> {
 pub struct Booker {
     pub db: Db,
     pub route: Url,
-    pub token: String,
+    pub token: Secret,
 }
 
 #[derive(Debug, thiserror::Error)]

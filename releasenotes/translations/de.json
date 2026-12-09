@@ -4,6 +4,10 @@
     "de": "„Foto prüfen“ erscheint jetzt nur noch bei einem Baustellenfoto. Die Seitenleiste eines Berichts oder einer Zeichnung bietet keinen Vergleich mit den offenen Markierungen mehr an."
   },
   {
+    "en": "\"Erneut lesen\" on a single document no longer ends in an error page. A document whose file is gone is marked as such, and when reading is busy you are asked to try again shortly.",
+    "de": "„Erneut lesen“ bei einem einzelnen Dokument führt nicht mehr zu einer Fehlerseite. Fehlt die Datei eines Dokuments, wird dies entsprechend gekennzeichnet. Ist das Einlesen gerade ausgelastet, werden Sie gebeten, es in Kürze erneut zu versuchen."
+  },
+  {
     "en": "\"For me\" now holds everything new or waiting on you, so the number on the inbox matches what you find inside; opening an entry moves it out, and \"u\" brings it back.",
     "de": "„Für mich“ enthält jetzt alles Neue und alles, bei dem Ihre Rückmeldung aussteht, sodass die Zahl im Posteingang mit den Einträgen darin übereinstimmt; wenn Sie einen Eintrag öffnen, wird er daraus entfernt, und mit „u“ holen Sie ihn zurück."
   },
@@ -4602,6 +4606,10 @@
   {
     "en": "Questions now reach Piloti with everything it can do, so “zeig mir die Grundrisse” or “was weißt du über das Projekt” can show and read files instead of answering from the project description alone.",
     "de": "Fragen erreichen Piloti jetzt mit allem, was es kann, sodass „zeig mir die Grundrisse“ oder „was weißt du über das Projekt“ Dateien zeigen und lesen kann, statt nur aus der Projektbeschreibung zu antworten."
+  },
+  {
+    "en": "Questions on a regulation whose paragraphs have no headings, such as the Wiener Bautechnikverordnung, can now be answered from the paragraph that says it, with its source. Before, the law lookup saw only bare paragraph numbers and came back without a source.",
+    "de": "Fragen zu Vorschriften, deren Paragraphen keine Überschriften haben, wie der Wiener Bautechnikverordnung, können jetzt anhand des Paragraphen beantwortet werden, in dem die Regelung steht – inklusive Quelle. Bisher erkannte die Gesetzessuche nur bloße Paragraphennummern und lieferte keine Quelle."
   },
   {
     "en": "Questions on fire safety for garages, covered parking and parking decks are now answered from OIB-Richtlinie 2.2 and its explanatory notes. Before, Piloti missed this Richtlinie and returned excerpts from its list of changes.",

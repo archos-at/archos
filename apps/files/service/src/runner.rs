@@ -1,5 +1,7 @@
 use crate::db::Db;
 use crate::domain::{Document, Failure, Outcome};
+use crate::health::Heartbeat;
+use crate::meters;
 use crate::outbox::Outbox;
 use crate::patience::Patience;
 use crate::work::{self, Hands};
@@ -21,12 +23,14 @@ pub struct Runner {
     pub lease: Duration,
     pub deadline: Duration,
     pub patience: Patience,
+    pub heartbeat: Heartbeat,
 }
 
 impl Runner {
     pub async fn run(self, mut stop: watch::Receiver<bool>) {
         let free = Arc::new(Semaphore::new(self.at_once));
         while !*stop.borrow() {
+            self.heartbeat.beat();
             work::probe(&self.hands).await;
             let claimed = match self.hands.db.claim(free.available_permits() as i64, self.lease).await {
                 Ok(claimed) => claimed,
@@ -103,7 +107,10 @@ async fn carry_out(document: &Document, hands: &Hands, Timing { lease, deadline 
             () = &mut past_deadline => break Ended::Overran,
             () = tokio::time::sleep(lease / BEATS_PER_LEASE) => match hands.db.extend(document, lease).await {
                 Ok(true) => {}
-                Ok(false) => return,
+                Ok(false) => {
+                    meters::lease_lost();
+                    return;
+                }
                 Err(error) => error!(document = %document.id.0, %error, "lease could not be extended"),
             },
         }
@@ -118,6 +125,7 @@ async fn carry_out(document: &Document, hands: &Hands, Timing { lease, deadline 
             work::failed(document, hands, Failure::GaveUp).await
         }
     };
+    meters::read_settled(outcome.name(), started.elapsed());
     match hands.db.settle(document, &outcome).await {
         Ok(true) => info!(document = %document.id.0, outcome = outcome.name(), "work settled"),
         Ok(false) => info!(document = %document.id.0, "work was taken over by another claim"),

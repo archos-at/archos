@@ -22,6 +22,9 @@ import {
   type FilesUsage,
   type FilesZipWanted,
 } from '../files-contract.generated'
+import { FilesRefusal } from './refusal'
+
+export { FilesRefusal }
 
 const ORGANIZATION_HEADER = 'x-organization-id'
 
@@ -54,16 +57,6 @@ const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnai
 type Route = keyof typeof FILES_ROUTES
 type Query = Record<string, string | number | undefined>
 
-export class FilesRefusal extends Error {
-  constructor(
-    readonly route: Route,
-    readonly status: number,
-    readonly refused: FilesRefused
-  ) {
-    super(`the file service refused ${route}: ${refused.error} (${refused.message})`)
-    this.name = 'FilesRefusal'
-  }
-}
 
 export function filesUrl(): string {
   return (process.env.FILES_URL || 'http://localhost:8700').replace(/\/$/, '')

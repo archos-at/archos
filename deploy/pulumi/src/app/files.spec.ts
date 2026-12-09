@@ -38,6 +38,8 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
 const NETPOL = "kubernetes:networking.k8s.io/v1:NetworkPolicy";
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SERVICE = "kubernetes:core/v1:Service";
+const CONFIG_MAP = "kubernetes:core/v1:ConfigMap";
+const JOB = "kubernetes:batch/v1:Job";
 const ROUTE = "kubernetes:gateway.networking.k8s.io/v1:HTTPRoute";
 type EnvVar = { name: string; value?: string; valueFrom?: { secretKeyRef: { name: string; key: string } } };
 
@@ -84,12 +86,14 @@ describe("files", () => {
     installNetworkPolicies(cfg, provider, "grid");
     await new Promise((done) => files.service.id.apply(done));
     await new Promise((done) => files.pdb.id.apply(done));
+    await new Promise((done) => files.alerts.id.apply(done));
+    await new Promise((done) => files.migrate.id.apply(done));
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     env = await resolve(spec.template.spec.containers[0].env);
   });
 
-  it("runs from the registry the app images come from, with a pool of five connections per replica", async () => {
-    const { loadFiles, filesPgConnections } = await import("../config/files");
+  it("runs from the registry the app images come from, with a pool that holds every conversion and three more connections", async () => {
+    const { loadFiles, filesDbConnections, filesPgConnections } = await import("../config/files");
     const images = { registry: "ghcr.io/archos-at", tag: "sha-abc", commits: {} };
     const config = (values: Record<string, string>) =>
       ({
@@ -101,8 +105,36 @@ describe("files", () => {
     const files = loadFiles(config({}), images);
     expect(files).toEqual({ image: "ghcr.io/archos-at/files:sha-abc", replicas: 2, atOnce: 8 });
     expect(loadFiles(config({ filesImage: "r/x@sha256:1" }), images).image).toBe("r/x@sha256:1");
+    expect(filesDbConnections()).toBe(2 + 3);
     expect(filesPgConnections(files)).toBe((2 + 1) * 5);
     expect(env.find((e) => e.name === "FILES_DB_CONNECTIONS")?.value).toBe("5");
+  });
+
+  it("migrates its schema in a Job as the owning role, which grants the pods' role its rows and nothing more", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const job = await resolve(find(JOB, filesMigrateJobName()).inputs.spec);
+    const c = job.template.spec.containers[0];
+
+    expect(c.command).toEqual(["/usr/local/bin/files", "migrate"]);
+    expect(c.env).toEqual([
+      { name: "FILES_DATABASE_URL", valueFrom: { secretKeyRef: { name: secretName, key: "FILES_MIGRATION_DATABASE_URL" } } },
+      { name: "FILES_RUNTIME_ROLE", value: "files_rw" },
+    ]);
+    expect(c.securityContext.readOnlyRootFilesystem).toBe(true);
+    expect(env.find((e) => e.name === "FILES_MIGRATES_AT_START")?.value).toBe("false");
+    expect(env.find((e) => e.name === "FILES_DATABASE_URL")?.valueFrom?.secretKeyRef.key).toBe("FILES_DATABASE_URL");
+  });
+
+  it("names its migration Job by the migrations, so a new one runs only when they change", async () => {
+    const { filesMigrateJobName } = await import("./files");
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "files-migrations-"));
+    writeFileSync(join(dir, "first"), "one change");
+    const before = filesMigrateJobName(dir);
+    expect(filesMigrateJobName(dir)).toBe(before);
+    writeFileSync(join(dir, "second"), "another change");
+    expect(filesMigrateJobName(dir)).not.toBe(before);
   });
 
   it("runs as the image's non-root user with a read-only root, no token and no service links", async () => {
@@ -123,15 +155,15 @@ describe("files", () => {
     expect(pod.imagePullSecrets).toEqual([{ name: "pull" }]);
   });
 
-  it("answers its health route on 8700, and gets five minutes to migrate its schema before the first probe counts", async () => {
+  it("is restarted only when its process or work loop is stuck, taken out of the Service while its database or store is unreachable, and gets five minutes to migrate its schema before the first probe counts", async () => {
     const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
     const c = spec.template.spec.containers[0];
     const svc = await resolve(find(SERVICE, "files").inputs.spec);
 
     expect(c.ports).toEqual([{ containerPort: 8700, name: "http" }]);
-    for (const probe of [c.startupProbe, c.readinessProbe, c.livenessProbe]) {
-      expect(probe.httpGet).toEqual({ path: "/healthz", port: 8700 });
-    }
+    expect(c.startupProbe.httpGet).toEqual({ path: "/livez", port: 8700 });
+    expect(c.livenessProbe.httpGet).toEqual({ path: "/livez", port: 8700 });
+    expect(c.readinessProbe.httpGet).toEqual({ path: "/readyz", port: 8700 });
     expect(c.startupProbe.periodSeconds * c.startupProbe.failureThreshold).toBe(300);
     expect(svc.ports).toEqual([{ port: 8700, targetPort: 8700, name: "http" }]);
     expect(svc.type).toBeUndefined();
@@ -155,6 +187,23 @@ describe("files", () => {
 
     expect(spec.template.spec.containers[0].resources).toEqual(scaledCpuRequest(FILES.resources));
     expect(FILES.resources.limits.memory).toBe("2Gi");
+    expect(FILES.resources.requests.memory).toBe(FILES.resources.limits.memory);
+  });
+
+  it("is scraped for its work gauges on its own port, and ships the rules that alert on a stale queue and failing reads", async () => {
+    const spec = await resolve(find(DEPLOYMENT, "files").inputs.spec);
+    const annotations = spec.template.metadata.annotations;
+    const { FILES_ALERT_RULES, filesAlertRules } = await import("./files-alerts");
+    const { objectName } = await import("../names");
+    const rules = await resolve(find(CONFIG_MAP, FILES_ALERT_RULES).inputs.data);
+
+    expect(annotations["prometheus.io/scrape"]).toBe("true");
+    expect(annotations["prometheus.io/port"]).toBe("8700");
+    expect(annotations["prometheus.io/path"]).toBe("/metrics");
+    expect(rules["files.rules.yaml"]).toBe(filesAlertRules(objectName("namespace")));
+    expect(rules["files.rules.yaml"]).toContain("alert: FilesQueueStale");
+    expect(rules["files.rules.yaml"]).toContain('expr: "max(files_queue_oldest_seconds) > 1800"');
+    expect(rules["files.rules.yaml"]).toContain("alert: FilesReadsFailing");
   });
 
   it("takes no file larger than a quarter of its memory, which is also the most file bytes its reads and pictures hold at once", async () => {

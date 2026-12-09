@@ -228,7 +228,7 @@ impl World {
         let world =
             Self { http, base: format!("http://127.0.0.1:{port}"), bucket_at, endpoint, tenant_buckets, qdrant, database, outside, service: command.spawn()? };
         let started = Instant::now();
-        while !world.http.get(format!("{}/healthz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
+        while !world.http.get(format!("{}/readyz", world.base)).send().await.is_ok_and(|answer| answer.status() == StatusCode::NO_CONTENT) {
             assert!(started.elapsed() < PATIENCE, "the service did not come up");
             tokio::time::sleep(LOOK).await;
         }
@@ -716,6 +716,30 @@ async fn flow_screening_holds_before_any_model_is_asked_and_releases_by_the_byte
     assert_eq!(text_of(&released, "screened"), "released", "{released}");
     assert_eq!(world.points(&scope, shown).await?, number_of(&released, "passages") as u64);
     assert_eq!(world.asked().0, before.0, "a released file is read like any other");
+    world.closed().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_the_service_says_it_is_alive_ready_and_how_its_work_stands_and_names_every_request() -> Fallible<()> {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let world = World::open().await?;
+    let at = |path: &str| world.http.get(format!("{}{path}", world.base));
+
+    assert_eq!(at("/livez").send().await?.status(), StatusCode::NO_CONTENT);
+    assert_eq!(at("/readyz").send().await?.status(), StatusCode::NO_CONTENT);
+    world
+        .until("the work gauges are sampled", async || {
+            let answer = at("/metrics").send().await?;
+            Ok(answer.status() == StatusCode::OK && answer.text().await?.contains("files_documents{state=\"queued\"}"))
+        })
+        .await?;
+
+    let named = world.ask(Method::GET, &format!("/v1/files/{}", Uuid::new_v4())).header("x-request-id", "flow-asked").send().await?;
+    assert_eq!(named.headers().get("x-request-id").and_then(|id| id.to_str().ok()), Some("flow-asked"));
+    let unnamed = world.ask(Method::GET, &format!("/v1/files/{}", Uuid::new_v4())).send().await?;
+    let given = unnamed.headers().get("x-request-id").and_then(|id| id.to_str().ok()).map(Uuid::parse_str);
+    assert!(matches!(given, Some(Ok(_))), "a request that brings no id is given one: {given:?}");
+    assert!(at("/livez").send().await?.headers().get("x-request-id").is_none(), "the probes stay out of the access log");
     world.closed().await
 }
 

@@ -335,10 +335,10 @@ impl fmt::Debug for Index {
 
 impl Index {
     pub fn new(servers: Servers) -> Result<Self, IndexError> {
-        let key = servers.qdrant_key.as_ref().map(|key| key.0.clone());
+        let key = servers.qdrant_key.as_ref().map(|key| key.exposed().to_owned());
         let qdrant = Qdrant::from_url(&servers.qdrant_url).api_key(key).timeout(REQUEST_TIMEOUT).skip_compatibility_check().build()?;
         let unusable = |error: redis::RedisError| IndexError::Refused(format!("the Redis address is not usable: {error}"));
-        let redis = redis::Client::open(servers.redis_url.0.as_str()).map_err(unusable)?;
+        let redis = redis::Client::open(servers.redis_url.exposed()).map_err(unusable)?;
         let patience =
             ConnectionManagerConfig::new().set_number_of_retries(1).set_connection_timeout(Some(VERSION_WITHIN)).set_response_timeout(Some(VERSION_WITHIN));
         let versions = ConnectionManager::new_lazy_with_config(redis, patience).map_err(unusable)?;

@@ -149,7 +149,7 @@ async function sent(organizationId: string, declared: FilesDeclaredAs[]): Promis
   try {
     return await files.declareMany(organizationId, declared)
   } catch (error) {
-    if (!(error instanceof FilesRefusal) || declared.length === 1) throw error
+    if (!(error instanceof FilesRefusal)) throw error
   }
   const answered: FilesDocument[] = []
   for (const one of declared) {

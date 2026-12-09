@@ -3,17 +3,18 @@ use crate::http::TOKEN;
 use crate::provider::{Endpoint, Secret, on_openrouter};
 use crate::understanding::Understander;
 use crate::understanding::model::Models;
+use moka::Expiry;
+use moka::future::Cache;
 use reqwest::{Client, Url};
 use serde::Deserialize;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::fmt;
 use std::time::{Duration, Instant};
 use tracing::info;
 
 const HELD: Duration = Duration::from_secs(60);
 const NONE_HELD: Duration = Duration::from_secs(30);
 const ANSWER_WITHIN: Duration = Duration::from_secs(3);
-const MOST_HELD: usize = 512;
+const MOST_HELD: u64 = 512;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the office's own model key could not be fetched: {0}")]
@@ -25,14 +26,27 @@ pub struct OfficeKey {
     pub key: Secret,
 }
 
-type Held = HashMap<Org, (Option<OfficeKey>, Instant)>;
-
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct OfficeKeys {
     http: Client,
     route: Url,
-    token: String,
-    held: Arc<Mutex<Held>>,
+    token: Secret,
+    held: Cache<Org, Option<OfficeKey>>,
+}
+
+impl fmt::Debug for OfficeKeys {
+    fn fmt(&self, shown: &mut fmt::Formatter<'_>) -> fmt::Result {
+        shown.debug_struct("OfficeKeys").field("route", &self.route).finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct HeldLongerWhenThereIsOne;
+
+impl Expiry<Org, Option<OfficeKey>> for HeldLongerWhenThereIsOne {
+    fn expire_after_create(&self, _: &Org, key: &Option<OfficeKey>, _: Instant) -> Option<Duration> {
+        Some(if key.is_some() { HELD } else { NONE_HELD })
+    }
 }
 
 #[derive(Deserialize)]
@@ -48,34 +62,28 @@ struct Credential {
 }
 
 impl OfficeKeys {
-    pub fn new(route: Url, token: String) -> Result<Self, reqwest::Error> {
-        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, held: Arc::default() })
+    pub fn new(route: Url, token: Secret) -> Result<Self, reqwest::Error> {
+        let held = Cache::builder().max_capacity(MOST_HELD).expire_after(HeldLongerWhenThereIsOne).build();
+        Ok(Self { http: Client::builder().timeout(ANSWER_WITHIN).build()?, route, token, held })
     }
 
     pub async fn of(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
-        let now = Instant::now();
-        if let Some((key, until)) = self.held.lock().unwrap_or_else(PoisonError::into_inner).get(org)
-            && *until > now
-        {
-            return Ok(key.clone());
-        }
-        let key = self.pulled(org).await.map_err(Unfetched)?;
-        if key.is_some() {
-            info!(organisation = org.as_str(), "the office's own model key is used");
-        }
-        let mut all = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if all.len() >= MOST_HELD {
-            all.retain(|_, (_, until)| *until > now);
-        }
-        all.insert(org.clone(), (key.clone(), now + if key.is_some() { HELD } else { NONE_HELD }));
-        Ok(key)
+        self.held.try_get_with_by_ref(org, self.pulled(org)).await.map_err(|unfetched| *unfetched)
     }
 
     pub async fn understander(&self, org: &Org, platform: &Understander) -> Result<Option<Understander>, Unfetched> {
         Ok(self.of(org).await?.map(|key| Understander { models: applied(&platform.models, &key), ..platform.clone() }))
     }
 
-    async fn pulled(&self, org: &Org) -> Result<Option<OfficeKey>, &'static str> {
+    async fn pulled(&self, org: &Org) -> Result<Option<OfficeKey>, Unfetched> {
+        let key = self.asked(org).await.map_err(Unfetched)?;
+        if key.is_some() {
+            info!(organisation = org.as_str(), "the office's own model key is used");
+        }
+        Ok(key)
+    }
+
+    async fn asked(&self, org: &Org) -> Result<Option<OfficeKey>, &'static str> {
         let mut route = self.route.clone();
         route.query_pairs_mut().append_pair("organizationId", org.as_str());
         let asked = self.http.get(route).header(TOKEN, &self.token);
@@ -86,7 +94,7 @@ impl OfficeKeys {
         let body = answer.bytes().await.map_err(|_| "the answer broke off")?;
         let answer: Answer = serde_json::from_slice(&body).map_err(|_| "the answer is not of the expected shape")?;
         let usable = answer.credential.filter(|credential| !credential.api_key.is_empty() && !credential.base_url.is_empty());
-        Ok(usable.map(|credential| OfficeKey { base_url: credential.base_url, key: Secret(credential.api_key) }))
+        Ok(usable.map(|credential| OfficeKey { base_url: credential.base_url, key: Secret::from(credential.api_key) }))
     }
 }
 
@@ -115,13 +123,14 @@ fn own(endpoint: &mut Endpoint, office: &OfficeKey) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Arc, Mutex};
 
     fn office(base_url: &str) -> OfficeKey {
-        OfficeKey { base_url: base_url.to_owned(), key: Secret("sk-office".to_owned()) }
+        OfficeKey { base_url: base_url.to_owned(), key: Secret::from("sk-office") }
     }
 
     fn uses(endpoint: &Endpoint) -> (&str, &str, bool) {
-        (endpoint.url.as_str(), endpoint.key.0.as_str(), endpoint.own_key)
+        (endpoint.url.as_str(), endpoint.key.exposed(), endpoint.own_key)
     }
 
     #[test]
@@ -159,7 +168,7 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         tokio::spawn(async move { axum::serve(listener, axum::Router::new().route("/key", route)).await });
-        let keys = OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, "token".to_owned())?;
+        let keys = OfficeKeys::new(Url::parse(&format!("http://{address}/key"))?, Secret::from("token"))?;
         let org = Org::parse("org_1")?;
         let asks = || asked.lock().map_or(0, |asked| asked.len());
         assert_eq!(keys.of(&org).await.map(|key| key.is_some()), Err(Unfetched("the web app refused")));

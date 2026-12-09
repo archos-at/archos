@@ -6,9 +6,9 @@ use crate::patience::Patience;
 use crate::spend::{Spending, Spent};
 use crate::tell::Listener;
 use crate::understanding::{PageRead, Progress};
-use sqlx::postgres::{PgPoolOptions, PgRow};
+use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions, PgRow};
 use sqlx::types::Json;
-use sqlx::{AssertSqlSafe, FromRow, PgPool, Postgres, Row, Transaction};
+use sqlx::{AssertSqlSafe, Connection, FromRow, PgPool, Postgres, Row, Transaction};
 use std::collections::HashMap;
 use std::time::Duration;
 use tracing::error;
@@ -16,6 +16,13 @@ use uuid::Uuid;
 
 const SCHEMA: &str = "files";
 const MIGRATIONS_APPLIED: &str = "files._sqlx_migrations";
+const RUNTIME_GRANTS: [&str; 5] = [
+    "GRANT USAGE ON SCHEMA files TO %I",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA files TO %I",
+    "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA files TO %I",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA files GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I",
+    "ALTER DEFAULT PRIVILEGES IN SCHEMA files GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I",
+];
 const MAX_CRASHES: i16 = 3;
 const FIRST_DELAY_SECONDS: f64 = 5.0;
 const REFUSED_FIRST: Duration = Duration::from_secs(5);
@@ -23,6 +30,9 @@ const REFUSED_LONGEST: Duration = Duration::from_secs(900);
 const LONGEST_DELAY_SECONDS: f64 = 900.0;
 const TRANSIENT_CLASSES: [&str; 4] = ["08", "53", "57", "58"];
 const TRANSIENT_STATES: [&str; 3] = ["40001", "40P01", "55P03"];
+const ACQUIRE_WITHIN: Duration = Duration::from_secs(10);
+const STATEMENT_TIMEOUT: &str = "30s";
+const WAIT_FOR_A_FORM_MADE_ELSEWHERE: &str = "SET LOCAL statement_timeout = '300s'";
 
 macro_rules! documents {
     ($prefix:literal, $suffix:literal) => {
@@ -40,6 +50,20 @@ macro_rules! documents {
 const USED: &str = "SELECT coalesce(sum(size), 0)::bigint FROM files.file WHERE org = $1 AND NOT gone";
 const FORGET_DOCUMENTS: &str =
     "UPDATE files.document SET gone = true, asked = asked + 1, failed = NULL, held = NULL, waiting = NULL, waiting_since = NULL, due = now(), changed = now()";
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, sqlx::FromRow)]
+pub struct Counted {
+    pub queued: i64,
+    pub working: i64,
+    pub waiting: i64,
+    pub held: i64,
+    pub failed: i64,
+    pub crashed: i64,
+    pub oldest_queued_seconds: f64,
+    pub untold_web_app: i64,
+    pub untold_agent_host: i64,
+    pub unbooked: i64,
+}
 
 #[derive(Debug, Clone)]
 pub struct Db {
@@ -82,12 +106,57 @@ fn transient(sql_state: &str) -> bool {
 
 impl Db {
     pub async fn connect(url: &str, connections: u32) -> Result<Self, DbError> {
-        let pool = PgPoolOptions::new().max_connections(connections).connect(url).await?;
+        Self::migrate(url, None).await?;
+        Self::reach(url, connections).await
+    }
+
+    pub async fn migrate(url: &str, runtime_role: Option<&str>) -> Result<(), DbError> {
+        let reached: PgConnectOptions = url.parse()?;
+        let mut owner = PgConnection::connect_with(&reached).await?;
         let mut migrations = sqlx::migrate!();
         migrations.create_schema(SCHEMA);
         migrations.dangerous_set_table_name(MIGRATIONS_APPLIED);
-        migrations.run(&pool).await?;
+        migrations.run(&mut owner).await?;
+        for grant in runtime_role.into_iter().flat_map(|role| RUNTIME_GRANTS.map(|grant| (grant, role))) {
+            let granted: String = sqlx::query_scalar("SELECT format($1, $2::text)").bind(grant.0).bind(grant.1).fetch_one(&mut owner).await?;
+            sqlx::query(AssertSqlSafe(granted)).execute(&mut owner).await?;
+        }
+        owner.close().await?;
+        Ok(())
+    }
+
+    pub async fn reach(url: &str, connections: u32) -> Result<Self, DbError> {
+        let reached: PgConnectOptions = url.parse()?;
+        let bounded = reached.options([("statement_timeout", STATEMENT_TIMEOUT)]);
+        let pool = PgPoolOptions::new().max_connections(connections).acquire_timeout(ACQUIRE_WITHIN).connect_with(bounded).await?;
         Ok(Self { pool, patience: Patience::FULL })
+    }
+
+    pub async fn reachable(&self) -> Result<(), DbError> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+
+    pub async fn counted(&self) -> Result<Counted, DbError> {
+        Ok(sqlx::query_as::<_, Counted>(
+            "SELECT
+               count(*) FILTER (WHERE failed IS NULL AND held IS NULL AND waiting IS NULL AND done < asked AND due <= now()
+                                  AND (lease_until IS NULL OR lease_until <= now())) AS queued,
+               count(*) FILTER (WHERE lease_until > now()) AS working,
+               count(*) FILTER (WHERE failed IS NULL AND held IS NULL AND waiting IS NOT NULL AND done < asked) AS waiting,
+               count(*) FILTER (WHERE held IS NOT NULL) AS held,
+               count(*) FILTER (WHERE failed IS NOT NULL) AS failed,
+               count(*) FILTER (WHERE failed = 'crashed') AS crashed,
+               coalesce(extract(epoch FROM now() - min(due) FILTER (
+                 WHERE failed IS NULL AND held IS NULL AND waiting IS NULL AND done < asked AND due <= now()
+                   AND (lease_until IS NULL OR lease_until <= now()))), 0)::float8 AS oldest_queued_seconds,
+               count(*) FILTER (WHERE told < revision) + (SELECT count(*) FROM files.forgotten WHERE told < revision) AS untold_web_app,
+               count(*) FILTER (WHERE told_agent < revision) + (SELECT count(*) FROM files.forgotten WHERE told_agent < revision) AS untold_agent_host,
+               (SELECT count(*) FROM files.spent) AS unbooked
+             FROM files.document WHERE NOT gone",
+        )
+        .fetch_one(&self.pool)
+        .await?)
     }
 
     #[must_use]
@@ -225,6 +294,7 @@ impl Db {
 
     pub async fn making_a_form_of(&self, id: FileId) -> Result<Transaction<'static, Postgres>, DbError> {
         let mut alone = self.pool.begin().await?;
+        sqlx::query(WAIT_FOR_A_FORM_MADE_ELSEWHERE).execute(&mut *alone).await?;
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('form:' || $1::text, 0))").bind(id).execute(&mut *alone).await?;
         Ok(alone)
     }

@@ -475,7 +475,14 @@ def test_the_files_job_holds_no_secret_so_no_test_can_reach_a_paid_provider():
 def test_the_files_job_runs_the_tasks_a_contributor_runs():
     runs_tasks = [task for step in JOBS["files"]["steps"] for task in TASK.findall(step.get("run", ""))]
 
-    assert runs_tasks == ["files:install", "files:lint", "files:test", "files:stores:up", "files:test:index"]
+    assert runs_tasks == [
+        "files:install",
+        "files:deny",
+        "files:lint",
+        "files:test",
+        "files:stores:up",
+        "files:test:index",
+    ]
 
 
 def test_the_files_job_saves_its_crates_only_after_a_miss_on_a_push():
@@ -1069,6 +1076,38 @@ def test_the_trivy_scan_runs_the_binary_on_a_runner_without_docker(tmp_path):
     log = calls.read_text(encoding="utf-8").splitlines()
     assert log and all(line.startswith("trivy ") for line in log)
     assert f"--ignorefile {tmp_path}/.trivyignore.yaml" in log[-1]
+
+
+def test_the_trivy_scan_reads_a_built_image_from_its_archive(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("trivy", "docker"):
+        (bin_dir / tool).write_text(f'#!/bin/sh\necho "{tool} $*" >> "$CALLS"\n', encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    (tmp_path / "files-image.tar").write_bytes(b"layers")
+    calls = tmp_path / "calls.log"
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "TRIVY_VERSION": "0.0.0", "CALLS": str(calls)}
+
+    subprocess.run(
+        ["bash", str(ROOT / "ci" / "trivy_scan.sh"), "--archive", "files-image.tar"], cwd=tmp_path, env=env, check=True
+    )
+
+    scan = calls.read_text(encoding="utf-8").splitlines()[-1]
+    assert scan.startswith("docker run ") and f"-v {tmp_path}:/work:ro" in scan
+    assert scan.endswith("--exit-code 1 --input /work/files-image.tar")
+
+
+def test_the_file_service_image_a_pull_request_builds_is_scanned_and_its_crates_are_checked():
+    build = next(s for s in JOBS["image"]["steps"] if s.get("uses") == "./.github/actions/build-image")
+    scan = next(s for s in JOBS["image"]["steps"] if "trivy_scan.sh --archive" in s.get("run", ""))
+    assert build["with"]["load"] == "${{ matrix.name == 'files' }}"
+    assert scan["if"] == "matrix.name == 'files'"
+    assert 'docker save "$IMAGE"' in scan["run"]
+    action = yaml.safe_load((WORKFLOWS.parent / "actions/build-image/action.yml").read_text())
+    built = next(s for s in action["runs"]["steps"] if s.get("uses", "").startswith("docker/build-push-action"))
+    assert built["with"]["load"] == "${{ inputs.load == 'true' }}"
+    files = [s.get("run", "") for s in JOBS["files"]["steps"]]
+    assert files.index("task files:deny") < files.index("task files:lint")
 
 
 def test_one_commit_publishes_its_sha_tag_once_across_branches():

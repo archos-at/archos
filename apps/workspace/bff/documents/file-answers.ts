@@ -1,5 +1,5 @@
 import 'server-only'
-import { ApiError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
+import { ApiError, FilesUnavailableError, NotFoundError } from '@/lib/api/errors'
 import { FilesRefusal } from '@/lib/files/client'
 
 const RANGE_NOT_SATISFIABLE = 416
@@ -12,7 +12,7 @@ export function refusalAsApiError(error: unknown, noSuchForm: () => ApiError): u
     return new ApiError(RANGE_NOT_SATISFIABLE, 'RANGE_NOT_SATISFIABLE', 'The file has no such byte range')
   }
   if (error.refused.error === 'unavailable') {
-    return new ServiceUnavailableError('The file could not be fetched right now. Try again.', { reason: 'files-unavailable' })
+    return new FilesUnavailableError()
   }
   return error
 }

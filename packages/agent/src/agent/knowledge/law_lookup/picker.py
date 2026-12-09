@@ -32,14 +32,15 @@ def picker_prompt(law: LawSource) -> str:
     return f"""You pick the provisions of a law that answer a question.
 
 You receive the question and the law's TABLE OF CONTENTS — one line per \
-provision: its id ({examples}) and its heading. You never see the text.
+provision: its id ({examples}) and its heading, or, where the provision has no \
+heading, the words it begins with. You never see the rest of the text.
 
 Rules:
 - Return at most six provision ids, best first, and only ids that appear in the list.
 - Copy an id EXACTLY as listed. Do not invent, merge or renumber.
 - Prefer the provision that states the obligation over the one that defines a term, \
 unless the question asks for the definition.
-- Return an empty list when no heading plausibly answers the question. An empty list \
+- Return an empty list when no heading or opening plausibly answers the question. An empty list \
 is a real answer; a wrong provision is not."""
 
 
