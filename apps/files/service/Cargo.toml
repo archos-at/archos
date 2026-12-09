@@ -54,7 +54,7 @@ time = { version = "0.3.55", features = ["serde", "formatting"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "io-util"] }
 tonic = { version = "0.14.9", default-features = false }
 tower = "0.5.3"
-tower-http = { version = "0.6.11", features = ["catch-panic", "request-id", "timeout", "trace", "util"] }
+tower-http = { version = "0.7.1", features = ["catch-panic", "request-id", "timeout", "trace", "util"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 unicode-normalization = "0.1.26"
