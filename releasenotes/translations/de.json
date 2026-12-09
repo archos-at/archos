@@ -392,6 +392,10 @@
     "de": "Ein Dokument weist jetzt darauf hin, wenn seine gespeicherte Datei verloren gegangen ist, und fordert Sie zum erneuten Upload auf, statt beim Öffnen oder Herunterladen einen Serverfehler auszulösen."
   },
   {
+    "en": "A document's \"…\" menu no longer offers \"Erneut lesen\" for a file that would fail the same way again; it now agrees with the preview, which asks you to upload a new version instead.",
+    "de": "Für eine Datei, bei der derselbe Fehler erneut auftreten würde, bietet das Menü „…“ eines Dokuments nicht mehr „Erneut lesen“ an; es stimmt nun mit der Vorschau überein, die Sie stattdessen zum Upload einer neuen Version auffordert."
+  },
+  {
     "en": "A document's revisions and their approval now use one word each, everywhere: every state of a document is a revision, numbered \"Revision 3 of 5\", and a revision sent back reads \"Changes requested\", matching the button.",
     "de": "Fassungen und Freigabe heißen jetzt überall gleich: Jeder Stand eines Dokuments ist eine Fassung, nummeriert als „Fassung 3 von 5“, und eine zurückgegebene Fassung heißt „Änderungen angefordert“, wie die Schaltfläche."
   },
