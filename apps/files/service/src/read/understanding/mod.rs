@@ -399,8 +399,7 @@ impl Understander {
                 return (page, step);
             };
             step.drawn += 1;
-            let text = own.text();
-            let looking = look::look(&self.asker, &self.models.decision, own, &text, drawn.look.clone());
+            let looking = look::look(&self.asker, &self.models.decision, own, drawn.look.clone());
             let Some(asked) = pace.ask(looking).await else { return (page, step) };
             let described = matches!(pictures, Pictures::Picture(_));
             let looked = step.took(asked, &mut page, NotRead::VisionFailed, |page, mut seen| {

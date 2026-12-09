@@ -1,7 +1,7 @@
 use crate::outside::provider::{Endpoint, Provider, Step};
 use crate::read::understanding::model::{Asked, Decided, Part, choice, yes_or_no};
-use crate::read::understanding::title_block::storey_named;
-use reader::{Block, Page};
+use crate::read::understanding::title_block::{names_a_drawing, storey_named};
+use reader::{Block, Ink, Page};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -13,9 +13,11 @@ pub(crate) const LOOK_JPEG_QUALITY: u8 = 80;
 const KIND_FROM: f64 = 0.6;
 const VIEW_FROM: f64 = 0.6;
 const STOREY_FROM: f64 = 0.8;
+const PICTURE_KINDS: [PageKind; 2] = [PageKind::Drawing, PageKind::Photo];
 const USABLE_TEXT_CHARS: usize = 200;
 const JUDGEABLE_CHARS: usize = 40;
 const LINEWORK_SEGMENTS: u32 = 1500;
+const FEWEST_PIXELS_TO_TRANSCRIBE: u32 = 1000;
 const MOST_UNMAPPED: f32 = 0.1;
 const MOST_REPLACED: f32 = 0.02;
 const FEWEST_VOWELS: f32 = 0.22;
@@ -66,11 +68,14 @@ impl Storey {
     }
 
     pub(crate) fn abbreviated(word: &str) -> Option<Self> {
-        match word.to_lowercase().replace('ß', "ss").as_str() {
+        match word.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase().replace('ß', "ss").as_str() {
             "eg" | "erdgeschoss" => Some(Self::Ground),
             "kg" | "kellergeschoss" => Some(Self::Basement),
-            "ug" | "untergeschoss" => Some(Self::LowerGround),
+            "ug" | "untergeschoss" | "tiefparterre" | "souterrain" => Some(Self::LowerGround),
+            "og" | "obergeschoss" => Some(Self::Upper1),
             "dg" | "dachgeschoss" => Some(Self::Attic),
+            "hochparterre" | "parterre" | "ground floor" => Some(Self::Ground),
+            "basement" => Some(Self::Basement),
             _ => None,
         }
     }
@@ -139,10 +144,24 @@ impl OwnText {
     }
 }
 
+fn sparse_drawing(page: &Page) -> bool {
+    page.ink.segments > 0 && names_a_drawing(page)
+}
+
+fn lettering_read(text: OwnText, ink: &Ink) -> Reading {
+    let lettered_only_in_pictures = !text.usable() && ink.pictures > 0;
+    match (text.garbled, lettered_only_in_pictures) {
+        (true, _) => Reading::Transcribe,
+        (false, true) if ink.largest_picture_long_side >= FEWEST_PIXELS_TO_TRANSCRIBE => Reading::Transcribe,
+        (false, true) => Reading::Describe,
+        (false, false) => Reading::None,
+    }
+}
+
 pub(crate) fn settled_by_rule(page: &Page) -> Option<PageLook> {
     let text = OwnText::of(page);
     let nothing_drawn = page.ink.pictures == 0 && page.ink.segments < LINEWORK_SEGMENTS;
-    (nothing_drawn && !text.garbled).then(|| PageLook {
+    (nothing_drawn && !text.garbled && !sparse_drawing(page)).then(|| PageLook {
         kind: Some(if text.in_tables * 2 > text.chars { PageKind::Table } else { PageKind::Text }),
         view: None,
         storey: None,
@@ -153,21 +172,14 @@ pub(crate) fn settled_by_rule(page: &Page) -> Option<PageLook> {
 }
 
 pub(crate) fn routed_by_rule(page: &Page) -> PageLook {
-    let text = OwnText::of(page);
-    let linework = page.ink.segments >= LINEWORK_SEGMENTS;
-    let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
-    let reading = match (linework, nothing_of_its_own) {
-        (true, _) => Reading::Describe,
-        (false, true) => Reading::Transcribe,
-        (false, false) => Reading::None,
-    };
+    let drawing = page.ink.segments >= LINEWORK_SEGMENTS || sparse_drawing(page);
     PageLook {
-        kind: linework.then_some(PageKind::Drawing),
+        kind: drawing.then_some(PageKind::Drawing),
         view: None,
         storey: None,
-        needs_looking: if linework { 1.0 } else { 0.0 },
+        needs_looking: if drawing { 1.0 } else { 0.0 },
         settled_by: SettledBy::Rule,
-        reading,
+        reading: if drawing { Reading::Describe } else { lettering_read(OwnText::of(page), &page.ink) },
     }
 }
 
@@ -208,25 +220,24 @@ pub(crate) fn questions() -> Value {
     })
 }
 
-pub(crate) fn judged(decided: &Decided, page: &Page, page_text: &str) -> PageLook {
-    let text = OwnText::of(page);
+pub(crate) fn judged(decided: &Decided, page: &Page) -> PageLook {
     let kind: Option<PageKind> = decided.chosen("kind", KIND_FROM);
     let view: Option<View> = decided.chosen("view", VIEW_FROM);
     let needs_looking = decided.likelihood("look").unwrap_or(0.0);
-    let storey = (view == Some(View::FloorPlan)).then(|| storey_named(page_text).or_else(|| decided.chosen("storey", STOREY_FROM))).flatten();
+    let storey = (view == Some(View::FloorPlan)).then(|| storey_named(page).or_else(|| decided.chosen("storey", STOREY_FROM))).flatten();
     let reads_as_text = matches!(kind, Some(PageKind::Text | PageKind::Table | PageKind::Form));
-    let nothing_of_its_own = text.garbled || (!text.usable() && page.ink.pictures > 0);
-    let reading = match (needs_looking >= NEEDS_LOOKING_FROM, reads_as_text && nothing_of_its_own) {
+    let pictured = kind.is_some_and(|kind| PICTURE_KINDS.contains(&kind));
+    let reading = match (pictured || needs_looking >= NEEDS_LOOKING_FROM, reads_as_text) {
         (true, _) => Reading::Describe,
-        (false, true) => Reading::Transcribe,
+        (false, true) => lettering_read(OwnText::of(page), &page.ink),
         (false, false) => Reading::None,
     };
     PageLook { kind, view, storey, needs_looking, settled_by: SettledBy::Model, reading }
 }
 
-pub(crate) async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, page_text: &str, picture: Vec<u8>) -> Asked<PageLook> {
+pub(crate) async fn look(asker: &Provider, endpoint: &Endpoint, page: &Page, picture: Vec<u8>) -> Asked<PageLook> {
     let asked = asker.decide(Step::Look, endpoint, &[Part::Jpeg(picture)], &questions()).await;
-    Asked { outcome: asked.outcome.map(|decided| judged(&decided, page, page_text)), observed: asked.observed }
+    Asked { outcome: asked.outcome.map(|decided| judged(&decided, page)), observed: asked.observed }
 }
 
 #[cfg(test)]
@@ -236,9 +247,11 @@ mod understand_look {
 
     fn page(text: &str, ink: Ink) -> Page {
         let bounds = Rect { x0: 0.0, y0: 0.0, x1: 500.0, y1: 12.0 };
-        let lines = vec![Line { text: text.to_owned(), bounds, size: 10.0, bold: false }];
+        let lines = text.lines().map(|line| Line { text: line.to_owned(), bounds, size: 10.0, bold: false }).collect();
         Page { number: 1, width: 595.0, height: 842.0, blocks: vec![Block::Text(TextBlock { bounds, turn: 0, lines })], ink }
     }
+
+    const SPARSE_PLAN: &str = "0.01 Living\n1.02 Bedroom\nFloor plan ground floor\nIndex B\n1:100";
 
     fn prose() -> String {
         "Die Wohnungen werden über ein notwendiges Treppenhaus erschlossen. ".repeat(6)
@@ -259,15 +272,32 @@ mod understand_look {
     }
 
     #[test]
-    fn without_a_decision_a_picture_is_transcribed_linework_described_and_text_beside_a_picture_kept() {
+    fn a_sparse_plan_whose_text_names_a_drawing_is_looked_at_and_the_same_text_without_linework_is_not() {
+        assert_eq!(settled_by_rule(&page(SPARSE_PLAN, Ink { glyphs: 60, segments: 240, ..Ink::default() })), None);
+        let unlined = settled_by_rule(&page(SPARSE_PLAN, Ink { glyphs: 60, ..Ink::default() }));
+        assert_eq!(unlined.map(|look| look.kind), Some(Some(PageKind::Text)));
+        let named_in_passing =
+            page("Testprojekt - Grundriss EG, Index A\nTestdokument fuer die Projekt-E-Mail.", Ink { glyphs: 80, segments: 12, ..Ink::default() });
+        assert!(settled_by_rule(&named_in_passing).is_some());
+    }
+
+    #[test]
+    fn without_a_decision_a_sharp_picture_is_transcribed_a_coarse_one_and_linework_described_and_text_beside_a_picture_kept() {
         let routed = |text: &str, ink: Ink| routed_by_rule(&page(text, ink)).reading;
-        assert_eq!(routed("", Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed("", Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: 2480, ..Ink::default() }), Reading::Transcribe);
+        assert_eq!(routed("", Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: 400, ..Ink::default() }), Reading::Describe);
+        assert_eq!(
+            routed(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, largest_picture_long_side: 400, pictures: 1, ..Ink::default() }),
+            Reading::Transcribe
+        );
         assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }), Reading::Describe);
         assert_eq!(routed("Grundriss", Ink { glyphs: 9, segments: 3128, pictures: 1, ..Ink::default() }), Reading::Describe);
         assert_eq!(routed(&prose(), Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() }), Reading::Transcribe);
         assert_eq!(routed(&prose(), Ink { glyphs: 400, pictures: 1, ..Ink::default() }), Reading::None);
         let sheet = routed_by_rule(&page("Grundriss", Ink { glyphs: 9, segments: 3128, ..Ink::default() }));
         assert_eq!((sheet.kind, sheet.settled_by), (Some(PageKind::Drawing), SettledBy::Rule));
+        let sparse = routed_by_rule(&page(SPARSE_PLAN, Ink { glyphs: 60, segments: 240, ..Ink::default() }));
+        assert_eq!((sparse.kind, sparse.reading), (Some(PageKind::Drawing), Reading::Describe));
     }
 
     #[test]

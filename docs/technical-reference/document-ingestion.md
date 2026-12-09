@@ -6,7 +6,7 @@ The file service (`apps/files`) stores every file and reads every file kind. The
 web app stores the bytes there, declares the document, and hears its state back;
 it holds no object store client and starts no ingest job. An IFC model is the one
 exception in the web app: the `bim_extract` job extracts it, and its digest is
-what gets declared.
+what gets declared, at the priority the read of the model was asked at.
 
 ---
 
@@ -107,12 +107,12 @@ For each document the web app sends (`FilesDeclaredAs`):
 |---|---|
 | `id` | The document id |
 | `file` | The file to read: the document's file, the published version's file for a document the agent wrote, or the digest of an IFC model |
-| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under |
+| `scope`, `name`, `folder` | The collection, the file name and the folder path the passages are filed under. The name goes without control characters (`\p{Cc}`), which the service refuses in a name, so a stored name holding one is still read |
 | `wanted` | `searchable`, or `kept` for a document that must not be in the index: archived, in the bin, a BCF file, an agent's document with no published version, a text held by the office's licence guard, a read a person stopped |
 | `round` | A counter that grows by one when a person asks for the file to be read again |
-| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, the sweep) |
+| `reading.priority` | `normal`, or `bulk` for work nobody waits on (a folder upload, a mail import, „Alle erneut lesen“, the organization's re-read of failed documents, the copy job, the sweep). An IFC model's `bim_extract` job carries the priority in its payload, and the digest is declared at it |
 | `reading.facts` | What the reader needs to know and cannot find in the bytes: the office shelf's licence mark, the project's facts, whether it is filed mail, who wrote an agent's document |
-| `reading.screening` | The organization's upload screening policy, or `off` |
+| `reading.screening` | The organization's upload screening policy, or `off`; `released` with the sha256 of the declared `file` once a reviewer released the bytes the document holds. The service checks that sha256 against the file it is declared with, so a released IFC model names its digest's, which the web app asks the service for (`releasedSha256Of` in `bff/files/declaration.ts`) |
 
 The service refuses (`400`) a scope without an office prefix (`proj_`,
 `office_shelf_`, `archiv_`, `personal_`, `s_`) from any organization but
@@ -201,7 +201,12 @@ lost push or a failed declaration cost minutes and never strand a row.
 The service decides what is read and when. It screens the text against the
 declared policy before the first model call, reads the file by its kind, and
 writes the passages to the search index. A document moves through these states,
-each with a `revision` that only grows:
+each with a `revision` that only grows. Every revision is drawn from one sequence
+(`files.revision`), so a document forgotten and declared again under the same id
+starts its new life above every revision of the old one, even after the old
+life's tombstone was told and deleted. A change takes `files.next_revision(revision)`,
+the larger of the next sequence value and the row's revision plus one, so a
+revision a replica of the last release wrote during a rollout is passed too:
 
 | State | Meaning |
 |---|---|
@@ -218,6 +223,12 @@ deploy costs at most the pages still being asked. A pod asked to stop claims
 nothing more and gives back what it is reading without counting an attempt, so
 a deploy never makes a read `crashed`.
 
+A PDF page's own text is what its fonts map each glyph to, less any control
+character: a glyph a font maps to nothing but control characters (`U+0000`,
+`U+0003`) counts as unmapped like one it maps to nothing, so a page of such
+glyphs goes to the model to be transcribed, and no page text holds a character
+Postgres refuses.
+
 A document is findable long before it is `searchable`. Its text goes into the
 index first, in batches (16 passages, then 64 at a time), and the first batch
 raises `searchable_passages` above 0 and is pushed at once. Everything slower
@@ -229,6 +240,22 @@ streams in after it while the state stays `reading`:
   each once there is [memory](#memory) for it.
   A busy provider halves that number for the file and the page is asked again
   later; the file's other pages go on.
+- A page is plain text when its text layer reads, it shows no picture and fewer
+  than 1,500 line segments, and its text names no drawing. A picture counts when
+  any part of it shows on the page, cropped by a clip or reaching past the page
+  edge. Text names a drawing with a sheet number (*Plan-Nr.*) or with a view title
+  (*Grundriss*, *Schnitt*, *Ansicht*, *Detail*) and a scale or *nicht maßstäblich*,
+  each on a line of at most eight words.
+- A page the look calls a drawing or a photo is described, and so is any page it
+  is at least 0.8 sure must be looked at. A page of text is transcribed when its
+  own text is garbled, or when its only lettering is in a picture at least
+  1,000 px on its long side; below that the picture is described, not copied out
+  line by line. Without a decision model
+  the same rules settle the page, and linework or a text naming a drawing is
+  described.
+- A floor plan's storey comes from its own text first: a *Geschoss* field, a plan
+  title (*Grundriss EG*), or a line that is only a storey (*Hochparterre*). Two
+  different storeys name none. Without one, the look's answer counts from 0.8.
 - A described drawing's passages go into the index as each description returns.
 - The document's summary of a file whose every page is plain text is asked
   for as soon as the file is open; any other file's waits for its pages.
@@ -283,9 +310,9 @@ the worst pages and a bulk read at full concurrency on every pull request.
 
 The service keeps the system allocator. On that bulk read every allocator
 `memory/tests/resident_*.rs` measures peaks below a third of the pod; jemalloc's
-peak is the lowest by less than a tenth and takes a tenth longer, and mimalloc's
-is the highest. The system allocator keeps what it freed for the next read
-rather than handing it back, which the reserve covers.
+peak is the lowest, about a tenth lower, and its read takes about a tenth
+longer; mimalloc's peak is the highest. The system allocator keeps what it
+freed for the next read rather than handing it back, which the reserve covers.
 
 ### How a read is cut into passages
 

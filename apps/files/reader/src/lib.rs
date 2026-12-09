@@ -113,6 +113,7 @@ pub struct Ink {
     pub segments: u32,
     pub pictures: u32,
     pub picture_cover: f32,
+    pub largest_picture_long_side: u32,
 }
 
 impl Page {

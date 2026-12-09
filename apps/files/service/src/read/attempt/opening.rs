@@ -52,7 +52,7 @@ async fn unpictured(document: &Document, bytes: Held, read: impl FnOnce(&[u8]) -
 
 fn opened_picture(bytes: Held) -> Result<Opened, Failure> {
     let (width, height) = Raster::dimensions(&bytes).map_err(|_| Failure::Unreadable)?;
-    let ink = Ink { pictures: 1, picture_cover: 1.0, ..Ink::default() };
+    let ink = Ink { pictures: 1, picture_cover: 1.0, largest_picture_long_side: width.max(height), ..Ink::default() };
     let page = Page { number: 1, width: width as f32, height: height as f32, blocks: Vec::new(), ink };
     Ok(Opened { pages: vec![page], count: 1, pictures: Pictures::Picture(Arc::new(bytes)), bytes: None })
 }
