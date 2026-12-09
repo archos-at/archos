@@ -16,7 +16,7 @@ const MAX_SIDE: u32 = 16_000;
 const FINEST: f32 = 1200.0 / 72.0;
 const RGB_BYTES_PER_PIXEL: u64 = 3;
 const FITTING_BYTES_PER_PIXEL: u64 = 16;
-const SCALED_BYTES_PER_PIXEL: u64 = 8;
+const SCALED_BYTES_PER_PIXEL: u64 = 6;
 const COEFFICIENT_BYTES_PER_SAMPLE: u64 = 2;
 
 #[derive(Debug, Clone)]
@@ -128,6 +128,19 @@ fn pixels(width: u32, height: u32) -> u64 {
     u64::from(width) * u64::from(height)
 }
 
+fn fitted_bytes(width: u32, height: u32, long_side: u32) -> u64 {
+    let longest = width.max(height);
+    if longest <= long_side || longest == 0 {
+        return pixels(width, height).saturating_mul(RGB_BYTES_PER_PIXEL);
+    }
+    let scaled = |side: u32| (u64::from(side) * u64::from(long_side) / u64::from(longest)).max(1);
+    let (to_width, to_height) = (scaled(width), scaled(height));
+    u64::from(width)
+        .saturating_mul(to_height)
+        .saturating_mul(FITTING_BYTES_PER_PIXEL)
+        .saturating_add(to_width.saturating_mul(to_height).saturating_mul(RGB_BYTES_PER_PIXEL))
+}
+
 impl Raster {
     pub fn decode(bytes: &[u8]) -> Result<Self, ImageError> {
         image::load_from_memory(bytes).map(|picture| Self { pixels: picture.into_rgb8() })
@@ -163,7 +176,11 @@ impl Raster {
             let shown = shares.on_page(decoded_width as f32, decoded_height as f32);
             ((f64::from(shown.width()) * f64::from(shown.height())) as u64).saturating_mul(RGB_BYTES_PER_PIXEL)
         });
-        Ok(decoded.saturating_add(cut).saturating_add(Self::fitting_bytes(decoded_width.max(decoded_height), long_side)))
+        let fitting = match part {
+            Some(_) => Self::fitting_bytes(decoded_width.max(decoded_height), long_side),
+            None => fitted_bytes(decoded_width, decoded_height, long_side),
+        };
+        Ok(decoded.saturating_add(cut).saturating_add(fitting))
     }
 
     pub fn fitting_bytes(from_long_side: u32, to_long_side: u32) -> u64 {

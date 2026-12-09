@@ -36,7 +36,7 @@ pub fn of(pages: &[(&str, usize)]) -> Vec<u8> {
 
 const A4: (f32, f32) = (595.0, 842.0);
 const PATH_SEGMENTS: usize = 500;
-const STEP: f32 = 2.0;
+const STEP: f32 = 8.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {

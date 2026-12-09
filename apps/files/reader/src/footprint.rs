@@ -14,8 +14,8 @@ use jpeg_decoder::{CodingProcess, Decoder, ImageInfo};
 use std::collections::HashSet;
 
 const ROWS: usize = 128;
-const SEGMENT_BYTES: f64 = 64.0;
-const LENGTH_BYTES: f64 = 24.0;
+const SEGMENT_BYTES: f64 = 8.0;
+const LENGTH_BYTES: f64 = 16.0;
 const GLYPH_SEGMENTS: f64 = 16.0;
 const GLYPH_OUTLINE_EMS: f64 = 3.0;
 const GLYPH_EM_UNITS: f64 = 1000.0;
@@ -25,7 +25,6 @@ const BAND_BYTES_PER_PIXEL: u64 = 4;
 const SOFT_MASK_BYTES_PER_PIXEL: u64 = 9;
 const KEPT_BYTES_PER_PIXEL: u64 = 4;
 const RESAMPLED_BYTES_PER_PIXEL: u64 = 4;
-const COPIED_BYTES_PER_PIXEL: u64 = 3;
 const BAND_SCENE: u64 = 48 << 20;
 const MOST_BANDS: u32 = 64;
 const LEAST_BAND_HEIGHT: u32 = 64;
@@ -153,11 +152,10 @@ impl Picture {
         let stored = width.saturating_mul(height);
         let decoded = stored.saturating_mul(self.decoded_bits) / BITS_PER_BYTE;
         if target_width < width || target_height < height {
-            let resampled = width.saturating_mul(target_height).saturating_add(target_width.saturating_mul(height)).saturating_mul(RESAMPLED_BYTES_PER_PIXEL);
-            let kept = target_width.saturating_mul(target_height).saturating_mul(KEPT_BYTES_PER_PIXEL);
-            (kept, decoded.saturating_add(resampled))
+            let shown = target_width.saturating_mul(target_height);
+            (shown.saturating_mul(KEPT_BYTES_PER_PIXEL), decoded.saturating_add(shown.saturating_mul(RESAMPLED_BYTES_PER_PIXEL)))
         } else {
-            (stored.saturating_mul(KEPT_BYTES_PER_PIXEL), decoded.saturating_add(stored.saturating_mul(COPIED_BYTES_PER_PIXEL)))
+            (stored.saturating_mul(KEPT_BYTES_PER_PIXEL), decoded)
         }
     }
 }
