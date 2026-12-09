@@ -1,11 +1,14 @@
 use super::{Db, MOST_RECUT_ATTEMPTS, NotRecut, Recut};
 use crate::api::wire::{Priority, Reading, Screened, Screening};
 use crate::domain::{
-    Admission, Admitted, Claims, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted,
+    Admission, Admitted, Claims, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, PageText, Scope, Waiting, Wanted,
 };
 use crate::outside::changes::Listener;
 use crate::outside::guard::spend::Spending;
-use crate::read::understanding::{Coverage, Learned};
+use crate::outside::index::Facts;
+use crate::read::understanding::title_block::TitleBlock;
+use crate::read::understanding::{Coverage, Learned, PageRead, SheetFacts, Versions};
+use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, PgPool};
 use std::collections::HashSet;
 use std::time::Duration;
@@ -552,5 +555,59 @@ async fn flow_db_a_sweep_that_stops_for_a_dependency_spends_no_attempt() -> Fall
     }
     assert!(world.db.give_up_crashed_recuts().await?.is_empty(), "waiting for a dependency is no crash");
     assert_eq!(ids(&world.outdated(100).await?), vec![outdated]);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_nul_whatever_source_it_came_from_is_dropped_where_it_is_written_and_the_write_holds() -> Fallible<()> {
+    let world = World::open().await?;
+    let (file, id, org) = (world.stored("org_owner").await?, DocumentId(Uuid::new_v4()), Org::parse("org_owner")?);
+    let declaration = Declaration {
+        id,
+        file,
+        scope: Scope::parse("proj_one")?,
+        name: "Grund\0riss.pdf".to_owned(),
+        folder: "Ent\0wurf".to_owned(),
+        wanted: Wanted::Searchable,
+        round: 0,
+        reading: Reading { priority: Priority::Normal, facts: Facts { doc_class: Some("plan\0".to_owned()), ..Facts::default() }, screening: Screening::Off },
+    };
+    world.db.declare_all(&org, std::slice::from_ref(&declaration)).await?.map_err(|not| format!("{not:?}"))?;
+    let titled = |title: &str| TitleBlock { title: Some(title.to_owned()), ..TitleBlock::default() };
+    let page = |number: i32, text: &str| PageText {
+        number,
+        width: 595.0,
+        height: 842.0,
+        text: text.to_owned(),
+        read: Some(Json(PageRead {
+            page: number.unsigned_abs(),
+            look: None,
+            title_block: titled("Grund\0riss EG"),
+            title_block_frame: None,
+            transcript: Some(format!("{text}\0")),
+            depiction: None,
+            not_read: None,
+            versions: Versions::default(),
+        })),
+    };
+
+    world.db.keep_pages(file, &[page(1, "Erd\0geschoss")]).await?;
+    world.db.keep_page(file, &page(2, "Ober\0geschoss")).await?;
+    let claimed = world.claimed(id).await?;
+    let learned =
+        Learned { coverage: Coverage::default(), sheet: Some(SheetFacts { page: 1, printed: titled("Grund\0riss EG") }), document: None, permit: None };
+    let read = Outcome::Searchable { pages: 2, passages: 3, screened: Screened::Clean, learned: Box::new(learned) };
+    assert!(world.db.settle(&claimed, &read).await?, "the read settles");
+
+    let texts: Vec<String> = world.db.pages(file, 1, 10).await?.into_iter().map(|page| page.text).collect();
+    assert_eq!(texts, ["Erdgeschoss", "Obergeschoss"]);
+    let reads = world.db.pages_read(file).await?;
+    let printed: Vec<_> = reads.iter().map(|read| (read.transcript.as_deref(), read.title_block.title.as_deref())).collect();
+    assert_eq!(printed, [(Some("Erdgeschoss"), Some("Grundriss EG")), (Some("Obergeschoss"), Some("Grundriss EG"))]);
+    let seen = world.seen("org_owner", id).await?;
+    assert_eq!((seen.name.as_str(), seen.folder.as_str(), seen.reading.0.facts.doc_class.as_deref()), ("Grundriss.pdf", "Entwurf", Some("plan")));
+    let sheet = seen.learned.as_ref().and_then(|learned| learned.0.sheet.as_ref()).ok_or("what the read learned is kept")?;
+    assert_eq!(sheet.printed.title.as_deref(), Some("Grundriss EG"));
+    assert!(seen.shows_this_cut(), "the label kept is the one the kept name and class make: {seen:?}");
     Ok(())
 }
