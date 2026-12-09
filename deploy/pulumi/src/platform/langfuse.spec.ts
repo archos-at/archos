@@ -326,11 +326,21 @@ describe("with the Langfuse tier enabled", () => {
     it("leaves the worker's egress open so the PostHog export can reach its host", async () => {
       const policies = RESOURCES.filter((r) => r.type === "kubernetes:networking.k8s.io/v1:NetworkPolicy");
       expect(policies.length).toBeGreaterThan(0);
+      const worker: Record<string, string> = { "app.kubernetes.io/name": "langfuse-worker" };
+      type Requirement = { key: string; operator: "In" | "NotIn" | "Exists" | "DoesNotExist"; values?: string[] };
+      const meets = ({ key, operator, values = [] }: Requirement): boolean =>
+        ({
+          In: key in worker && values.includes(worker[key]),
+          NotIn: !(key in worker) || !values.includes(worker[key]),
+          Exists: key in worker,
+          DoesNotExist: !(key in worker),
+        })[operator];
       for (const policy of policies) {
         const spec = (await resolve(policy.inputs.spec)) as any;
+        const selector = spec.podSelector ?? {};
         const selectsWorker =
-          spec.podSelector?.matchLabels?.["app.kubernetes.io/name"] === "langfuse-worker" ||
-          spec.podSelector?.matchExpressions !== undefined;
+          Object.entries(selector.matchLabels ?? {}).every(([key, value]) => worker[key] === value) &&
+          ((selector.matchExpressions ?? []) as Requirement[]).every(meets);
         if (selectsWorker) expect(spec.policyTypes, policy.name).not.toContain("Egress");
       }
     });
@@ -348,7 +358,7 @@ describe("with the Langfuse tier enabled", () => {
       ]);
     });
 
-    it("names the purger, bff-jobs and the file service as the only API callers, on the web port", async () => {
+    it("names the purger, bff-jobs and the file service's pods, interactive and bulk, as the only API callers, on the web port", async () => {
       const spec = (await resolve(
         find("kubernetes:networking.k8s.io/v1:NetworkPolicy", "allow-workers-to-langfuse").inputs.spec,
       )) as any;
@@ -356,7 +366,7 @@ describe("with the Langfuse tier enabled", () => {
       expect(spec.podSelector.matchLabels["app.kubernetes.io/name"]).toBe("langfuse-web");
       expect(
         (spec.ingress[0].from as any[]).map((f) => f.podSelector.matchLabels["app.kubernetes.io/name"]).sort(),
-      ).toEqual(["bff-jobs", "files", "purger"]);
+      ).toEqual(["bff-jobs", "files", "files-bulk", "purger"]);
       expect(spec.ingress[0].ports).toEqual([{ protocol: "TCP", port: 3000 }]);
     });
   });

@@ -158,6 +158,26 @@ impl Failure {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, strum::EnumString, strum::VariantNames)]
+#[strum(serialize_all = "snake_case")]
+pub(crate) enum Claims {
+    #[default]
+    All,
+    Interactive,
+    Bulk,
+}
+
+impl Claims {
+    #[must_use]
+    pub(crate) fn only_bulk(self) -> Option<bool> {
+        match self {
+            Self::All => None,
+            Self::Interactive => Some(false),
+            Self::Bulk => Some(true),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, ToSchema)]
 pub(crate) struct File {
     pub(crate) id: FileId,

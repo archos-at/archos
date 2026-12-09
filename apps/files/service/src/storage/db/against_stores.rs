@@ -1,10 +1,13 @@
 use super::{Db, MOST_RECUT_ATTEMPTS, NotRecut, Recut};
-use crate::api::wire::{Reading, Screened, Screening};
-use crate::domain::{Admission, Admitted, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted};
+use crate::api::wire::{Priority, Reading, Screened, Screening};
+use crate::domain::{
+    Admission, Admitted, Claims, Cut, Declaration, Digest, Document, DocumentId, FileId, Home, NotDeclared, Org, Outcome, Scope, Waiting, Wanted,
+};
 use crate::outside::changes::Listener;
 use crate::outside::guard::spend::Spending;
 use crate::read::understanding::{Coverage, Learned};
 use sqlx::{AssertSqlSafe, PgPool};
+use std::collections::HashSet;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -52,6 +55,10 @@ impl World {
     }
 
     async fn declared(&self, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
+        self.declared_at(Priority::Normal, org, id, file, name).await
+    }
+
+    async fn declared_at(&self, priority: Priority, org: &str, id: DocumentId, file: FileId, name: &str) -> Fallible<Document> {
         let declaration = Declaration {
             id,
             file,
@@ -60,7 +67,7 @@ impl World {
             folder: String::new(),
             wanted: Wanted::Searchable,
             round: 0,
-            reading: Reading { priority: Default::default(), facts: Default::default(), screening: Screening::Off },
+            reading: Reading { priority, facts: Default::default(), screening: Screening::Off },
         };
         match self.db.declare_all(&Org::parse(org)?, std::slice::from_ref(&declaration)).await? {
             Ok(mut documents) => Ok(documents.pop().ok_or("the document was not declared: its id is taken")?),
@@ -69,7 +76,7 @@ impl World {
     }
 
     async fn claimed(&self, id: DocumentId) -> Fallible<Document> {
-        let claimed = self.db.claim(100, LEASE).await?;
+        let claimed = self.db.claim(100, LEASE, Claims::All).await?;
         Ok(claimed.into_iter().find(|document| document.id == id).ok_or("the document was not claimed")?)
     }
 
@@ -401,12 +408,29 @@ async fn flow_db_a_claimed_document_whose_reading_no_longer_decodes_is_queued_to
     world.declared("org_owner", document, file, "Plan.pdf").await?;
     sqlx::query("UPDATE files.document SET learned = '{\"coverage\": \"written by no version\"}' WHERE id = $1").bind(document).execute(&world.pool).await?;
 
-    let claimed = world.db.claim(100, LEASE).await?;
+    let claimed = world.db.claim(100, LEASE, Claims::All).await?;
 
     assert!(claimed.iter().all(|claimed| claimed.id != document), "a row that does not decode is not handed out");
     let seen = world.seen("org_owner", document).await?;
     assert_eq!((seen.learned.is_none(), seen.failed, seen.active), (true, None, false), "{seen:?}");
     assert_eq!(world.claimed(document).await?.id, document, "the next claim takes it to read it again");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_bulk_replica_claims_the_bulk_reads_and_leaves_uploads_and_forgetting_to_the_others() -> Fallible<()> {
+    let world = World::open().await?;
+    let (upload, bulk, forgotten) = (DocumentId(Uuid::new_v4()), DocumentId(Uuid::new_v4()), DocumentId(Uuid::new_v4()));
+    world.declared_at(Priority::Normal, "org_owner", upload, world.stored("org_owner").await?, "Upload.pdf").await?;
+    world.declared_at(Priority::Bulk, "org_owner", bulk, world.stored("org_owner").await?, "Import.pdf").await?;
+    world.declared_at(Priority::Bulk, "org_owner", forgotten, world.stored("org_owner").await?, "Gelöscht.pdf").await?;
+    assert!(world.db.forget_document(&Org::parse("org_owner")?, forgotten).await?);
+
+    let by_bulk = world.db.claim(100, LEASE, Claims::Bulk).await?;
+    assert_eq!(ids(&by_bulk), vec![bulk], "a bulk replica takes the bulk read alone");
+    let by_interactive: HashSet<_> = ids(&world.db.claim(100, LEASE, Claims::Interactive).await?).into_iter().collect();
+    assert_eq!(by_interactive, HashSet::from([upload, forgotten]), "the upload and the forgetting go to the replicas that serve the office");
+    assert!(world.db.claim(100, LEASE, Claims::All).await?.is_empty(), "each read was claimed once");
     Ok(())
 }
 
